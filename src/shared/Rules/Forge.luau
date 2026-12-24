@@ -94,7 +94,7 @@ function Forge.starNeeds(profile: any, beastId: string): Loot.List?
 	if not owned or owned.star >= Config.Beast.maxStar then
 		return nil
 	end
-	return { [Loot.piece(Ranks.byId[owned.rank].order, owned.level)] = Grind.Beast.starPieces * (owned.star + 1) }
+	return { [Loot.piece(Ranks.byId[Loot.rankOf(beastId, owned)].order, owned.level)] = Grind.Beast.starPieces * (owned.star + 1) }
 end
 
 -- What will be taken from the chest for that star, nil when there is not enough. Better pieces from the same level count

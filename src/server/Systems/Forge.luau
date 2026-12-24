@@ -60,8 +60,8 @@ local function giveBeast(person: Person, got: Mix.Outcome, factor: number, level
 		if not held or LootRules.beastShare(got.id, own) > LootRules.beastShare(profile.beast, held) then
 			profile.beast = got.id
 		end
-	elseif order(got.rank) > order(own.rank) then
-		item.from = own.rank
+	elseif order(got.rank) > order(LootRules.rankOf(got.id, own)) then
+		item.from = LootRules.rankOf(got.id, own)
 		own.rank = got.rank
 	elseif own.star < Config.Beast.maxStar then
 		own.star += 1
@@ -81,6 +81,7 @@ local function take(profile: any, cost: LootRules.List)
 end
 
 -- Everybody in the lobby sees the fire in the colour of the rank, and a really good beast is news for the whole server.
+-- Which devil it was stays the secret of its owner: nobody else is told its name.
 local function news(person: Person, items: { Item })
 	local best: Item? = nil
 	for _, item in items do
@@ -91,16 +92,16 @@ local function news(person: Person, items: { Item })
 	if not best then
 		return
 	end
-	local name = Content.beast[best.id].name
+	local who, devil = person.player.DisplayName, best.devil
 	for _, other in People.all() do
 		if other ~= person then
 			if Runs.inLobby(other) then
-				Link.send(other.player, "Run", { { name = "forged", fields = { by = person.player.DisplayName, id = best.id, rank = best.rank, devil = best.devil } } })
+				Link.send(other.player, "Run", { { name = "forged", fields = { by = who, id = if devil then nil else best.id, rank = best.rank, devil = devil } } })
 			end
-			if best.devil then
-				Link.toast(other.player, `{person.player.DisplayName} forged a devil: {name}!`, "good")
+			if devil then
+				Link.toast(other.player, `{who} forged a devil!`, "good")
 			elseif order(best.rank) >= order("S") then
-				Link.toast(other.player, `{person.player.DisplayName} forged {name}, rank {best.rank}!`, "good")
+				Link.toast(other.player, `{who} forged {Content.beast[best.id].name}, rank {best.rank}!`, "good")
 			end
 		end
 	end

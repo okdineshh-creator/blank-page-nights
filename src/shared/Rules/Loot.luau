@@ -81,6 +81,11 @@ for id in Grind.Beast.devils do
 	usual[id] = Grind.Beast.devil.rank
 end
 
+-- The rank of a beast somebody owns. One that came without a rank, like those of the TEST tab, has the usual one of its kind.
+function Loot.rankOf(id: string, owned: any): string
+	return if Ranks.byId[owned.rank] then owned.rank else usual[id] or "F"
+end
+
 function Loot.repair(profile: any)
 	profile.bag, profile.loot = clean(profile.bag, item), clean(profile.loot, item)
 	profile.ups = clean(profile.ups, recipe)
@@ -96,9 +101,7 @@ function Loot.repair(profile: any)
 	end
 	local best = 1 + Grind.Forge.sockets * Grind.Forge.link + Grind.Forge.work
 	for id, owned in profile.beasts do
-		if not Ranks.byId[owned.rank] then
-			owned.rank = usual[id] or "F"
-		end
+		owned.rank = Loot.rankOf(id, owned)
 		local factor = owned.factor
 		owned.factor = if type(factor) == "number" and factor == factor then math.clamp(factor, 1, best) else nil
 		owned.level = math.max(1, whole(owned.level, 1e7))
@@ -164,46 +167,55 @@ end
 -- level: only pieces from there count. Without it they may come from anywhere, the lowest level goes first.
 -- Returns what will be taken, nil if it is not enough, and how much of each part is there, for the screens.
 function Loot.cover(list: List, needs: List, level: number?): (List?, List)
-	local have: { [string]: { string } } = {} -- plain id -> the ids there are of it, the lowest level first
-	for id in list do
-		local row = item[id]
-		if not level or row.level == level then
-			have[row.plain] = have[row.plain] or {}
-			table.insert(have[row.plain], id)
-		end
-	end
-	for _, ids in have do
-		table.sort(ids, function(a, b)
-			return item[a].level < item[b].level
-		end)
-	end
 	local parts = {}
 	for id in needs do
 		table.insert(parts, id)
 	end
+	if #parts == 0 then
+		return {}, {}
+	end
 	table.sort(parts, function(a, b) -- the best part first: it has the fewest pieces to choose from
 		return Loot.value(a) > Loot.value(b)
 	end)
-	local taken: List, there: List = {}, {}
+	local have: { [string]: { string } }, all: List = {}, {} -- plain id -> the ids there are of it, and how many pieces
+	for id, n in list do
+		local row = item[id]
+		if not level or row.level == level then
+			have[row.plain] = have[row.plain] or {}
+			table.insert(have[row.plain], id)
+			all[row.plain] = (all[row.plain] or 0) + n
+		end
+	end
+	local used: List, there: List = {}, {}
 	local enough = true
 	for _, id in parts do
+		local plain = item[id].plain
 		local left, rank = needs[id], Loot.value(id)
 		repeat
-			for _, from in have[if rank > #Ranks.list then item[id].plain else byRank[rank]] or {} do
-				local some = math.min(left, list[from] - (taken[from] or 0))
-				Loot.add(taken, from, some)
-				left -= some
-			end
+			local from = if rank > #Ranks.list then plain else byRank[rank]
+			local some = math.min(left, (all[from] or 0) - (used[from] or 0))
+			Loot.add(used, from, some)
+			left -= some
 			rank += 1
 		until left <= 0 or rank > #Ranks.list
-		local own = 0
-		for _, from in have[item[id].plain] or {} do
-			own += list[from]
-		end
-		there[id] = math.max(own, needs[id] - left)
+		there[id] = math.max(all[plain] or 0, needs[id] - left)
 		enough = enough and left <= 0
 	end
-	return if enough then taken else nil, there
+	if not enough then
+		return nil, there
+	end
+	local taken: List = {}
+	for plain, n in used do
+		table.sort(have[plain], function(a, b)
+			return item[a].level < item[b].level
+		end)
+		for _, id in have[plain] do
+			local some = math.min(n, list[id])
+			Loot.add(taken, id, some)
+			n -= some
+		end
+	end
+	return taken, there
 end
 
 -- The plain piece of a rank, 1 to 8, from a level.
@@ -223,13 +235,14 @@ end
 
 -- The same list in rows, the best first, and the highest level first among equals.
 function Loot.rows(list: List): { { id: string, n: number } }
-	local out = {}
+	local out: { { id: string, n: number } } = {}
+	local order: List = {}
 	for id, n in list do
+		order[id] = Loot.value(id) * 1e6 + item[id].level
 		table.insert(out, { id = id, n = n })
 	end
 	table.sort(out, function(a, b)
-		local x, y = Loot.value(a.id), Loot.value(b.id)
-		return if x == y then item[a.id].level > item[b.id].level else x > y
+		return order[a.id] > order[b.id]
 	end)
 	return out
 end
@@ -320,7 +333,7 @@ end
 -- bond has grown. The star is the stage of the bond.
 function Loot.beastShare(id: string, owned: any): number
 	local power = Grind.Beast.power
-	local share = if Loot.isDevil(id) then power.devil else power[owned.rank or usual[id] or "F"]
+	local share = if Loot.isDevil(id) then power.devil else power[Loot.rankOf(id, owned)]
 	return share * (owned.factor or 1) * Loot.levelTimes(owned.level) * Bond.strength(owned.star or 0)
 end
 

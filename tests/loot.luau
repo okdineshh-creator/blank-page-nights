@@ -1071,8 +1071,27 @@ for _, one in sim.out do
 		text = one.args[1]
 	end
 end
-check("the others hear about a devil beast", text ~= nil and string.find(text, "Anna") ~= nil and string.find(text, "Infernal") ~= nil, text)
+check("the others hear about a devil beast", text ~= nil and string.find(text, "Anna") ~= nil, text)
 check("and see the fire", last(sim, ben, "Run") ~= nil and last(sim, ben, "Run")[1].name == "forged")
+local function names(value): boolean -- does a message say which devil it was, anywhere in it?
+	if type(value) == "table" then
+		for key, inner in value do
+			if names(key) or names(inner) then
+				return true
+			end
+		end
+		return false
+	end
+	local word = string.lower(tostring(value))
+	return string.find(word, "overlord") ~= nil or string.find(word, "cinderbound") ~= nil
+end
+local told = 0
+for _, one in sim.out do -- everything the server ever sent to the other player
+	if one.player == ben and names(one.args) then
+		told += 1
+	end
+end
+check("but nobody else is ever told which devil it was", told == 0, told)
 check("the Ultra Luck is used up", profile.ultra == 0)
 check("nothing promises a devil", reveal.before == nil and reveal.pity == nil)
 local before = profile.forges
@@ -1289,10 +1308,11 @@ check("a skill gains a level for ink", profile.ups["power.strength"] == 1 and pr
 ask(sim, player, "Forge", "power.strength", 1)
 sim:run(1)
 check("and not without", profile.ups["power.strength"] == 1 and profile.ink == 1)
-profile.ink = 100
+price = Forge.ink(profile, "power.luck")
+profile.ink = price + 2
 ask(sim, player, "Forge", "power.luck", 1)
 sim:run(1)
-check("luck can be raised with ink", profile.ups["power.luck"] == 1 and profile.ink == 40, profile.ink)
+check("luck can be raised with ink", profile.ups["power.luck"] == 1 and profile.ink == 2, profile.ink)
 check("and it counts", person.boosts.luck == nil or person.boosts.luck > 0)
 ask(sim, player, "Forge", "power.luck", 1)
 sim:run(1)

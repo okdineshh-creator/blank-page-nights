@@ -19,4 +19,5 @@ return {
 	-- only ever comes with the Infernal Overlord, see Rules/Forge
 	{ id = "cinderbound", name = "Cinderbound", element = "fire", rarity = "mythic", withBeast = "overlord", about = "Everything it burned is still inside" },
 	{ id = "blackWindow", name = "Black Window", element = "frost", rarity = "mythic", withBeast = "naberius", about = "Do not lean out of it" },
+	{ id = "hollowHive", name = "Hollow Hive", element = "earth", rarity = "mythic", withBeast = "beelzebub", about = "Every word in it has wings" },
 }
