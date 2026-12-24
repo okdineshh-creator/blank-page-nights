@@ -208,14 +208,21 @@ end
 sim.game:GetService("RunService"):BindToRenderStep("FilmCamera", 200, camera)
 
 -- spells in the order a person would press them, and the ultimate when the film wants it
-local began, asked = math.huge, false
+local began, asked, again = math.huge, false, 0
 local press = bot.press
 bot.press = function(self)
 	local t = sim.now - began
-	if t >= tonumber(set.ultimate) and not asked and next(self.foes) and self.phase == "fight" then
-		asked = true
-		self:ask("Cast", "ultimate")
-		self.nextBasic, self.nextSkill = sim.now + 4, sim.now + 4
+	if client("Stage").busy() then
+		if t >= tonumber(set.ultimate) and not asked then
+			asked = true
+			print(string.format("%6.2f  the great attack", t))
+			self.nextBasic, self.nextSkill = sim.now + 4, sim.now + 4
+		end
+	elseif t >= tonumber(set.ultimate) and not asked and next(self.foes) and self.phase == "fight" then
+		if sim.now >= again then -- the server says no while the player is hurt or busy
+			again = sim.now + 0.25
+			self:ask("Cast", "ultimate")
+		end
 		return
 	end
 	if sim.now < (self.nextBasic or 0) and self.nextBasic and self.nextBasic - sim.now > 2 then
