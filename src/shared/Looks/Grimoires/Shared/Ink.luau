@@ -218,12 +218,22 @@ export type Show = {
 	-- from level 10: small things that rise off the pages. at looks to the reader, w is their size
 	sign: ((d: any, at: CFrame, w: number, alpha: number, i: number, t: number) -> ())?,
 }
+-- Can the one who looks see what is on the pages? Not from behind the covers, and not from far away.
+-- c.eye is where he stands. Nobody said: yes, he can.
+function Ink.seen(book: CFrame, d: any, c: any): boolean
+	local eye: CFrame? = c.eye
+	if not eye then
+		return true
+	end
+	local from = book:PointToObjectSpace(eye.Position)
+	return from.Z < 0.5 and from.Magnitude < (if d.low then 34 else 70)
+end
+
 -- Draws what the open pages show. The bone Ink says which drawing (y), how far the next one has come (z)
 -- and how many pages are turning over on the way to it (x, 0 for one). See turning.
 function Ink.show(b: Book, d: any, t: number, c: any, drawings: { Drawing }, o: Show?)
 	local book = c.bone("Book")
-	-- on somebody else's book the drawings are too small to see from far away
-	if Binding.ajar(c) < 0.6 or (d.eye.Position - book.Position).Magnitude > (if d.low then 34 else 70) then
+	if Binding.ajar(c) < 0.6 or not Ink.seen(book, d, c) then
 		return
 	end
 	local opts: Show = o or {}
@@ -299,8 +309,9 @@ end
 -- ───────────────────────── pages that turn ─────────────────────────
 -- Adds turning pages to the moments of a loop. plan: { { when, how many, seconds for one }, ... }
 -- When a page has landed it hops back unseen: the page it lies on shows the same drawing by then.
-function Ink.turning(b: Book, length: number, moments: { any }, plan: { { number } }): { any }
-	local out: { any } = table.clone(moments)
+-- Also gives the rustle of every page, which Binding.film takes as its last word.
+function Ink.turning(b: Book, length: number, moments: { any }, plan: { { number } }, sound: string?): ({ any }, { any })
+	local out: { any }, cues: { any } = table.clone(moments), {}
 	local function add(when: number, pose: any, e: string?)
 		table.insert(out, { math.min(when, length - 0.02), pose, e = e } :: any)
 	end
@@ -310,6 +321,7 @@ function Ink.turning(b: Book, length: number, moments: { any }, plan: { { number
 		for j = 1, many do
 			local i = 2 + j -- 3 lies on top, 4 below it
 			local from, rest = when + 0.16 * (j - 1), b.rests[i]
+			table.insert(cues, { from + long * 0.3, sound or "page" })
 			add(from, b:leafAt(i, rest), "smooth")
 			add(from + long * 0.2, b:leafAt(i, rest * 0.86, 16), "smooth") -- the outer edge lifts first
 			add(from + long * 0.55, b:leafAt(i, 0.02, -24), "in")
@@ -323,7 +335,7 @@ function Ink.turning(b: Book, length: number, moments: { any }, plan: { { number
 	table.sort(out, function(x: any, y: any): boolean
 		return x[1] < y[1]
 	end)
-	return out
+	return out, cues
 end
 
 return Ink

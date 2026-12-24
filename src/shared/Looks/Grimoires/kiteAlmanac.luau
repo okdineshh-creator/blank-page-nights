@@ -198,7 +198,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── animation ─────
 	-- spark: x storm, y ring (0 to 1), z clouds. Reel turns with every pull
 	local waves: { { any } } = { { "Book", "rz", 5, 3 }, { "Book", "ry", 6, 6, 0.2 }, { "Book", "x", 0.12, 3, 0.25 }, { "CoverF", "ry", 5, 1.5 }, { "CoverB", "ry", -5, 1.5 }, { "Reel", "y", 0.1, 3 }, { "Reel", "rz", 8, 6 } }
-	b:film("idle", { length = 6, loop = true, waves = b:flutter(5, 0.75, waves) }, Ink.turning(b, 6, {
+	b:film("idle", { length = 6, loop = true, cues = { { 2.15, "kite" }, { 2.5, "kite" } }, waves = b:flutter(5, 0.75, waves) }, Ink.turning(b, 6, {
 		{ 0, { pitch = 14, spark = { 0.2, 0, 0 } } }, { 1.5, { pitch = 20, y = 0.34, open = 1.05, Reel = { -60, 0, 0 } }, e = "smooth" }, { 2.1, { pitch = 24, y = 0.46, open = 1.08, Reel = { -90, 0, 0 }, spark = { 0.3, 0, 0 } }, e = "smooth" }, { 2.22, { pitch = 2, y = 0.12, open = 0.9, Reel = { -90, 0, 0, y = 0.16 }, spark = { 0.8, 0, 0.4 } }, e = "in" }, { 2.42, { pitch = 18, y = 0.26, open = 1.05, Reel = { -60, 0, 0, y = 0 } }, e = "out" }, { 2.56, { pitch = 5, y = 0.1, open = 0.92, Reel = { -60, 0, 0, y = 0.1 }, spark = { 0.5, 0, 0.2 } }, e = "in" },
 		{ 2.9, { pitch = 15, y = 0.12, open = 1.03, Reel = { -20, 0, 0, y = 0 } }, e = "out" }, { 3.8, { pitch = 14, y = 0, open = 1, Reel = { 0, 0, 0 }, spark = { 0.2, 0, 0 } }, e = "smooth" }, { 6, { pitch = 14, spark = { 0.2, 0, 0 } } },
 	}, { { 2.2, 2, 0.55 }, { 5.0, 1, 0.75 } }))

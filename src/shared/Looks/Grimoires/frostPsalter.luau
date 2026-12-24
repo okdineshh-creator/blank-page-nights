@@ -227,7 +227,7 @@ return function(s: Kit.Builder, tier: number?)
 		return o
 	end
 	local slow: { { any } } = { { "Book", "y", 0.07, 6 }, { "Book", "ry", 4, 6, 0.2 }, { "CoverF", "ry", 1.2, 3 }, { "CoverB", "ry", -1.2, 3 } }
-	b:film("idle", { length = 6, loop = true, waves = slow }, Ink.turning(b, 6, {
+	b:film("idle", { length = 6, loop = true, cues = { { 2.0, "ice" } }, waves = slow }, Ink.turning(b, 6, {
 		{ 0, crystal({ open = 1, pitch = 10 }, 0) }, { 1.6, crystal({ open = 0.92, pitch = 12, y = 0.1, spark = { 0.1, 0, 0 } }, -0.12), e = "smooth" }, { 2.0, crystal({ open = 0.92, pitch = 12, y = 0.1, spark = { 0.1, 0, 0 } }, -0.12) }, { 2.9, crystal({ open = 1.06, pitch = 7, y = -0.02, spark = { 0.4, 0, 1 } }, 0.16), e = "smooth" }, { 4.4, crystal({ open = 1.03, pitch = 9, y = 0, spark = { 0.3, 0, 0.8 } }, 0.08), e = "smooth" }, { 6, crystal({ open = 1, pitch = 10, spark = { 0, 0, 0 } }, 0), e = "smooth" },
 	}, { { 0.5, 1, 0.9 }, { 4.7, 1, 0.9 } }))
 	-- cold even in its sleep: now and then it shivers

@@ -349,7 +349,7 @@ return function(s: Kit.Builder, tier: number?)
 	} do
 		table.insert(quiet, m)
 	end
-	b:film("idle", { length = 6, loop = true, waves = b:flutter(2.4, 1.5, alive({ { "Book", "y", 0.09, 3 }, { "Book", "ry", 3, 6, 0.1 }, { "Book", "rz", 1.2, 3, 0.3 } })) }, Ink.turning(b, 6, quiet, { { 0.5, 1, 0.8 }, { 3.3, 1, 0.8 } }))
+	b:film("idle", { length = 6, loop = true, cues = { { 1.65, "tap" }, { 1.72, "tap" }, { 1.80, "tap" }, { 1.88, "tap" }, { 2.11, "tap" }, { 2.19, "tap" }, { 2.26, "tap" }, { 2.33, "tap" }, { 2.85, "tap" }, { 2.93, "tap" }, { 3.00, "tap" }, { 3.08, "tap" }, { 4.68, "snap" }, { 4.84, "chain" } }, waves = b:flutter(2.4, 1.5, alive({ { "Book", "y", 0.09, 3 }, { "Book", "ry", 3, 6, 0.1 }, { "Book", "rz", 1.2, 3, 0.3 } })) }, Ink.turning(b, 6, quiet, { { 0.5, 1, 0.8 }, { 3.3, 1, 0.8 } }))
 
 	-- shut: the hands are folded over it, and drum
 	local shut: { any } = { { 0, grip({ open = 0 }, 0.3) } }

@@ -228,7 +228,7 @@ return function(s: Kit.Builder, tier: number?)
 	local g1, g2, g3 = hop(4.5)
 	local j1, j2, j3 = hop(7.5)
 	b:film("idle", {
-		length = 9, loop = true,
+		length = 9, loop = true, cues = { { 1.6, "match" }, { 4.5, "hop" } },
 		waves = b:flutter(2.2, 1.3, {
 			{ "Book", "y", 0.1, 3 }, { "Book", "rz", 2.6, 4.5, 0.1 }, { "CoverF", "ry", 3, 3, 0.1 }, { "CoverB", "ry", -3, 3, 0.1 }, { "Comb", "rz", 4, 1.5 },
 			{ "M1", "rz", 2, 0.8 }, { "M5", "rz", 2, 0.8, 0.4 }, { "M3", "rx", 3, 1 },

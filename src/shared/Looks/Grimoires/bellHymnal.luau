@@ -211,7 +211,7 @@ return function(s: Kit.Builder, tier: number?)
 	for i = 2, #beat do
 		table.insert(tune2, { beat[i][1] + 2.8, beat[i][2], e = beat[i].e } :: any)
 	end
-	b:film("idle", { length = 5.6, loop = true, waves = b:flutter(3, 1.4, { { "CoverF", "ry", 3, 1.4 }, { "CoverB", "ry", -3, 1.4 } }) }, Ink.turning(b, 5.6, tune2, { { 0.9, 1, 0.75 }, { 3.9, 1, 0.75 } }))
+	b:film("idle", { length = 5.6, loop = true, cues = { { 2.8, "chimes" } }, waves = b:flutter(3, 1.4, { { "CoverF", "ry", 3, 1.4 }, { "CoverB", "ry", -3, 1.4 } }) }, Ink.turning(b, 5.6, tune2, { { 0.9, 1, 0.75 }, { 3.9, 1, 0.75 } }))
 	b:film("rest", { length = 2.8, loop = true, waves = { { "Book", "ry", 4, 2.8 } } }, {
 		{ 0, swing({ open = 0 }, 5, -9) }, { 1.4, swing({ open = 0 }, -5, 9), e = "smooth" }, { 2.8, swing({ open = 0 }, 5, -9), e = "smooth" },
 	})

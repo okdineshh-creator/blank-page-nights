@@ -230,7 +230,7 @@ return function(s: Kit.Builder, tier: number?)
 			table.insert(list, { "Puff" .. i, "x", 0.03, 3, i * 0.23 })
 		end
 	end
-	b:film("idle", { length = 6, loop = true, waves = b:flutter(2.5, 2, waves) }, Ink.turning(b, 6, {
+	b:film("idle", { length = 6, loop = true, cues = { { 4.1, "leaves" } }, waves = b:flutter(2.5, 2, waves) }, Ink.turning(b, 6, {
 		{ 0, tree({ pitch = 10 }) }, { 0.7, tree({ pitch = 10 }) }, { 1.5, tree({ pitch = 13 }, 34, 9) }, { 2.4, tree({ pitch = 13 }, 36, 9) }, { 3.0, tree({ pitch = 13 }, 36, -11) }, { 3.9, tree({ pitch = 13 }, 34, -11) }, { 4.5, tree({ pitch = 9 }, -9, 2), e = "smooth" }, { 5.0, tree({ pitch = 10 }, 3, -1) }, { 6, tree({ pitch = 10 }) },
 	}, { { 0.4, 1, 0.8 }, { 4.7, 1, 0.8 } }))
 	b:film("rest", { length = 6, loop = true, waves = still }, { { 0, shut({}) }, { 2.4, shut({}) }, { 2.7, shut({ y = 0.06, lean = 9 }), e = "out" }, { 3.0, shut({ lean = -9 }), e = "smooth" }, { 3.3, shut({ lean = 5 }) }, { 3.7, shut({}) }, { 6, shut({}) } })

@@ -258,7 +258,7 @@ return function(s: Kit.Builder, tier: number?)
 		return { 0, 0, 0, x = n, y = 0, z = 0 }
 	end
 	-- it writes three lines, admires them, and flicks the page over
-	b:film("idle", { length = 8, loop = true, waves = waves }, Ink.turning(b, 8, {
+	b:film("idle", { length = 8, loop = true, cues = { { 0.45, "write" }, { 2.05, "write" }, { 3.65, "write" } }, waves = waves }, Ink.turning(b, 8, {
 		{ 0, pen({ pitch = 12, Word = word(0) }, { -0.4, 0.9, -1.1 }, { -8, 0, 12 }, 0) }, { 0.4, pen({ Word = word(0) }, spotOn(1, 0)), e = "smooth" }, { 1.0, pen({ Word = word(0.5) }, spotOn(1, 0.5)) }, { 1.6, pen({ Word = word(1) }, spotOn(1, 1)) }, { 1.8, pen({}, off(1, 0.5)), e = "out" }, { 2.0, pen({ Word = word(1) }, spotOn(2, 0)), e = "in" }, { 2.6, pen({ Word = word(1.5) }, spotOn(2, 0.5)) }, { 3.2, pen({ Word = word(2) }, spotOn(2, 1)) }, { 3.4, pen({}, off(2, 0.5)), e = "out" }, { 3.6, pen({ Word = word(2) }, spotOn(3, 0)), e = "in" }, { 4.3, pen({ Word = word(3) }, spotOn(3, 1)) },
 		{ 4.8, pen({ pitch = 9 }, { -1.55, 0.7, -1.25 }, { 6, 0, -14 }), e = "back" }, { 5.4, pen({}, { -1.5, 0.78, -1.25 }, { 10, 0, 20 }), e = "smooth" }, { 5.8, pen({ pitch = 9, Word = word(3) }, { -1.7, 0.6, -1.2 }, { 0, 0, 46 }), e = "smooth" }, { 6.05, pen({ pitch = 14, roll = -3 }, { 0.3, 0.1, -1.0 }, { 0, 0, -38 }), e = "in" }, { 6.79, { Word = { 0, 0, 0, x = 0, y = 0, z = 0, e = "hold" } } }, { 7.2, pen({ pitch = 12, roll = 0 }, { -0.2, 0.8, -1.15 }, { -4, 0, -6 }), e = "smooth" }, { 8, pen({ pitch = 12, Word = word(0) }, { -0.4, 0.9, -1.1 }, { -8, 0, 12 }, 0), e = "smooth" },
 	}, { { 6.0, 1, 0.78 } }))

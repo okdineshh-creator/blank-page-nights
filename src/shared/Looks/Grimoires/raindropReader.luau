@@ -193,7 +193,7 @@ return function(s: Kit.Builder, tier: number?)
 		return o
 	end
 	b:film("idle", {
-		length = 5, loop = true,
+		length = 5, loop = true, cues = { { 3.4, "spray" } },
 		waves = b:flutter(4, 1.6, {
 			{ "Book", "y", 0.13, 2.5 }, { "Book", "ry", 4, 5 }, { "CoverF", "ry", 4, 2.5, 0.12 }, { "CoverB", "ry", -4, 2.5, 0.12 }, { "Canopy", "ry", 18, 5 }, { "Canopy", "y", 0.04, 2.5, 0.3 }, { "Brolly", "rz", 3, 2.5, 0.2 },
 		}),

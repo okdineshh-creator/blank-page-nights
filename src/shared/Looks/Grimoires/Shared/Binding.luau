@@ -453,7 +453,8 @@ end
 
 -- A clip told in moments. Name only what changes; what is left out of the first and last moment is as built.
 -- Covers lead and loose pages follow by themselves.
-function Binding.film(self: Book, name: string, def: Opts, moments: { Moment })
+-- cues: { { when, word } }, what is heard, for the book you hold yourself. The words are in Content/Sounds.
+function Binding.film(self: Book, name: string, def: Opts, moments: { Moment }, cues: { any }?)
 	local keys: { [string]: { any } } = {}
 	local length = def.length
 	local first, last = self:pose(moments[1][2]), self:pose(moments[#moments][2])
@@ -489,6 +490,10 @@ function Binding.film(self: Book, name: string, def: Opts, moments: { Moment })
 	end
 	local clip = table.clone(def)
 	clip.keys = keys
+	clip.cues = table.clone(def.cues or {})
+	for _, cue in cues or {} do
+		table.insert(clip.cues, cue)
+	end
 	clip.waves = self:even(def.waves or {}, length, def.loop)
 	self.s:clip(name, clip :: any)
 end

@@ -214,7 +214,7 @@ return function(s: Kit.Builder, tier: number?)
 
 	-- ───── animation ─────
 	-- spark: x heat, y ring (0 to 1), z breath: smoke from the chimney and fire leaning out
-	b:film("idle", { length = 4, loop = true, waves = b:flutter(2.5, 1.6, { { "Book", "y", 0.08, 4 }, { "Book", "rz", 1.4, 4, 0.2 }, { "Book", "ry", 3, 4, 0.1 } }) }, Ink.turning(b, 4, {
+	b:film("idle", { length = 4, loop = true, cues = { { 1.6, "puff" } }, waves = b:flutter(2.5, 1.6, { { "Book", "y", 0.08, 4 }, { "Book", "rz", 1.4, 4, 0.2 }, { "Book", "ry", 3, 4, 0.1 } }) }, Ink.turning(b, 4, {
 		{ 0, { open = 1, pitch = 10, spark = { 0, 0, 0 } } }, { 1.3, { open = 1.09, pitch = 12.5, y = 0.05, spark = { 0, 0, 0 } }, e = "smooth" }, { 1.62, { open = 0.88, pitch = 8, y = -0.03, spark = { 0.8, 0, 0.6 } }, e = "in" },
 		{ 1.95, { open = 0.98, pitch = 10, spark = { 0.5, 0, 0.3 } }, e = "out" }, { 2.6, { open = 1, pitch = 10, spark = { 0.1, 0, 0 } }, e = "smooth" }, { 4, { open = 1, pitch = 10, spark = { 0, 0, 0 } } },
 	}, { { 0.4, 1, 0.8 }, { 2.4, 1, 0.8 } }))
@@ -274,7 +274,7 @@ return function(s: Kit.Builder, tier: number?)
 			end
 		end
 		-- fire in both walls. Whoever reads the open pages cannot see it
-		local reading = open > 0.6 and spine:PointToObjectSpace(d.eye.Position).Z < -1
+		local reading = open > 0.6 and Ink.seen(c.bone("Book"), d, c)
 		for _, side in { 1, -1 } do
 			local cf = c.bone(if side == 1 then "CoverF" else "CoverB") * CFrame.new(side * 0.98, -0.96, 0.26)
 			if not reading then

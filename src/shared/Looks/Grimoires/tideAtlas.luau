@@ -235,7 +235,7 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	-- low water, a page turns by itself, the tide comes back
 	b:film("idle", {
-		length = 10, loop = true,
+		length = 10, loop = true, cues = { { 4.7, "wave" }, { 9.3, "wave" } },
 		waves = b:flutter(3, 2, {
 			{ "Book", "y", 0.15, 3.3 }, { "Book", "ry", 4, 5 }, { "Book", "rz", 2, 3.3, 0.2 }, { "CoverF", "ry", 3.5, 3.3, 0.1 }, { "CoverB", "ry", -3.5, 3.3, 0.1 }, { "Needle", "rz", 24, 1.6 }, { "Needle", "rz", 9, 0.4 },
 		}),

@@ -245,7 +245,7 @@ return function(s: Kit.Builder, tier: number?)
 		return o
 	end
 	b:film("idle", {
-		length = 6, loop = true, waves = b:flutter(2, 2, { { "Book", "y", 0.08, 3 }, { "Book", "rz", 1.6, 6 }, { "CoverF", "ry", 2, 3, 0.1 }, { "CoverB", "ry", -2, 3, 0.1 }, { "Worm3", "rz", 5, 1.5 }, { "Worm4", "rz", 6, 1.5, 0.12 }, { "Worm5", "rz", 7, 1.5, 0.24 } }),
+		length = 6, loop = true, cues = { { 0.65, "pop" }, { 5.2, "dig" } }, waves = b:flutter(2, 2, { { "Book", "y", 0.08, 3 }, { "Book", "rz", 1.6, 6 }, { "CoverF", "ry", 2, 3, 0.1 }, { "CoverB", "ry", -2, 3, 0.1 }, { "Worm3", "rz", 5, 1.5 }, { "Worm4", "rz", 6, 1.5, 0.12 }, { "Worm5", "rz", 7, 1.5, 0.24 } }),
 	}, Ink.turning(b, 6, {
 		{ 0, mix({ pitch = 12 }, -0.95, 0) }, { 0.5, mix({ pitch = 12 }, -0.95, 0) }, { 0.8, mix({ pitch = 12 }, 0.12, 4), e = "back" }, { 1.5, mix({ pitch = 12 }, 0.08, 13, -30) }, { 2.3, mix({ pitch = 12 }, 0.08, 13, -30) }, { 2.8, mix({ pitch = 12 }, 0.1, -13, 34) },
 		{ 3.8, mix({ pitch = 12 }, 0.08, -13, 34) }, { 4.3, mix({ pitch = 12 }, 0.12, 0, 0) }, { 5.1, mix({ pitch = 12 }, 0.12, 0, 0) }, { 5.25, mix({ pitch = 14, y = -0.04 }, -0.95, 0), e = "in" }, { 6, mix({ pitch = 12 }, -0.95, 0) },

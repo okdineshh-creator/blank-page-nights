@@ -202,7 +202,7 @@ return function(s: Kit.Builder, tier: number?)
 		table.insert(waves, { "QuillB" .. j, "rz", j - 5, 2, 0.1 })
 	end
 	-- the wind reads it: a page goes over every second or two, and sometimes two at once
-	b:film("idle", { length = 6, loop = true, waves = waves }, Ink.turning(b, 6, {
+	b:film("idle", { length = 6, loop = true, cues = { { 2.3, "gust" } }, waves = waves }, Ink.turning(b, 6, {
 		{ 0, { pitch = 10, Wheel = { 0, 0, 0 } } }, { 6, { pitch = 10, Wheel = { 0, 0, -1440, e = "lin" } } },
 	}, { { 0.7, 1, 0.65 }, { 2.4, 2, 0.6 }, { 4.6, 1, 0.65 } }))
 	local still: { { any } } = { { "Book", "y", 0.1, 4 }, { "Book", "ry", 6, 4 } }

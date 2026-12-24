@@ -243,7 +243,7 @@ return function(s: Kit.Builder, tier: number?)
 		table.insert(waves, { arm[1] .. 2, "rx", 9, 2, k * 0.27 })
 		table.insert(sway, { arm[1] .. 4, "rx", 12, 1.5, k * 0.2 })
 	end
-	b:film("idle", { length = 6, loop = true, waves = b:flutter(3, 2, waves) }, Ink.turning(b, 6, {
+	b:film("idle", { length = 6, loop = true, cues = { { 1.0, "bubbles" }, { 5.08, "splash" } }, waves = b:flutter(3, 2, waves) }, Ink.turning(b, 6, {
 		{ 0, it({ pitch = 10 }, 0) }, { 0.7, it({ pitch = 10 }, 0) }, { 1.2, it({ pitch = 10 }, 1, 0, 6), e = "back" }, { 1.9, it({ pitch = 10 }, 1.05, 30, 4) }, { 2.8, it({ pitch = 10 }, 1.05, 30, 4) }, { 3.3, it({ pitch = 10 }, 1.05, -30, 8) },
 		{ 4.2, it({ pitch = 10 }, 1.05, -30, 8) }, { 4.6, it({ pitch = 10 }, 1.15, 0, 12) }, { 5.0, it({ pitch = 10 }, 1.15, 0, 12) }, { 5.16, it({ pitch = 12, y = -0.03 }, -0.05, 0, -10, 34), e = "in" }, { 6, it({ pitch = 10 }, 0) },
 	}, { { 0.15, 1, 0.8 }, { 5.0, 1, 0.8 } }))

@@ -191,7 +191,7 @@ return function(s: Kit.Builder, tier: number?)
 		return o
 	end
 	local waves: { { any } } = { { "Book", "y", 0.12, 2.6 }, { "Book", "ry", 4, 5.2 }, { "Book", "rz", 1.6, 2.6, 0.25 }, { "CoverF", "ry", 3.5, 2.6, 0.1 }, { "CoverB", "ry", -3.5, 2.6, 0.1 }, { "Pipe", "rz", 6, 2.6, 0.2 }, { "Pot", "rx", 4, 2.6, 0.4 } }
-	b:film("idle", { length = 5.2, loop = true, waves = b:flutter(3, 1.7, waves) }, Ink.turning(b, 5.2, {
+	b:film("idle", { length = 5.2, loop = true, cues = { { 2.0, "tink" } }, waves = b:flutter(3, 1.7, waves) }, Ink.turning(b, 5.2, {
 		{ 0, rose({ pitch = 10, spark = { 0.2, 0, 0 } }, 0) }, { 1.7, { pitch = 10, Pot = { 0, 0, 0 }, spark = { 0.2, 0, 0 } } }, { 2.1, { pitch = 9, roll = 2, Pot = { 0, 0, -20 }, spark = { 0.7, 0, 0.4 } }, e = "back" }, { 2.5, { roll = 1, Pot = { 0, 0, -17 }, spark = { 0.6, 0, 0.4 } } }, { 3.0, { pitch = 10, roll = 0, Pot = { 0, 0, 7 }, spark = { 0.3, 0, 0.2 } }, e = "smooth" }, { 3.4, { Pot = { 0, 0, 0 } }, e = "smooth" }, { 5.2, rose({ pitch = 10, spark = { 0.2, 0, 0 } }, 60) },
 	}, { { 0.5, 1, 0.75 }, { 3.6, 1, 0.75 } }))
 	b:film("rest", { length = 4, loop = true, waves = { { "Book", "y", 0.09, 2 }, { "Book", "ry", 5, 4 }, { "Pipe", "rz", 5, 2 } } }, {

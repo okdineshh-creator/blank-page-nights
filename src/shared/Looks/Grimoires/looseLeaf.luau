@@ -243,7 +243,7 @@ return function(s: Kit.Builder, tier: number?)
 		table.insert(waves, { "SheetB" .. i, "rz", 4, 2.2 + i * 0.4, i * 0.27 + 0.4 })
 		table.insert(waves, { "SheetF" .. i, "x", 0.04, 1.5 + i * 0.5, i * 0.3 })
 	end
-	b:film("idle", { length = 6, loop = true, waves = b:flutter(7, 1.5, waves) }, Ink.turning(b, 6, {
+	b:film("idle", { length = 6, loop = true, cues = { { 1.7, "flutter" }, { 5.1, "rustle" } }, waves = b:flutter(7, 1.5, waves) }, Ink.turning(b, 6, {
 		{ 0, { pitch = 10, Stray = { 0, 0, 0 } } }, { 1.6, { pitch = 10, Stray = { 0, 0, 0 } } }, { 2.1, { pitch = 10, Stray = { -20, 30, -10, x = 0.9, y = 0.9, z = 0.2 } }, e = "smooth" },
 		{ 2.8, { pitch = 10, Stray = { -10, 100, 14, x = 3.1, y = 0.1, z = -0.2 } } }, { 3.5, { pitch = 10, Stray = { 10, 190, -8, x = 1.0, y = -1.9, z = 0.9 } } }, { 4.2, { pitch = 10, Stray = { -14, 280, 10, x = -1.7, y = -0.9, z = 0.4 } } },
 		{ 4.8, { pitch = 10, Stray = { 6, 340, -4, x = -1.0, y = 0.5, z = 0.3 } } }, { 5.2, { pitch = 10, Stray = { 0, 360, 0 } }, e = "back" }, { 6, { pitch = 10, Stray = { 0, 360, 0 } } },
