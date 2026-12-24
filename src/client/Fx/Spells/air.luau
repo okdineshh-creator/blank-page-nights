@@ -48,14 +48,24 @@ return {
 					if dir.Magnitude > 0.01 then
 						local cf = CFrame.lookAt(p, p + dir) * CFrame.Angles(0, 0, roll) * CFrame.new(0, 0, 1.7)
 						if i == 0 then
-							S.blade(d, cf, 2.8 * big, 165, 1.5 * big, S.white, 1, col.deep)
+							-- a wide dark edge, the teal body, and only the cutting line is white
+							S.blade(d, cf * CFrame.new(0, -0.06, 0), 3.5 * big, 172, 2 * big, col.deep, 1)
+							S.blade(d, cf, 3.4 * big, 160, 1.5 * big, col.main, 1)
+							S.blade(d, cf * CFrame.new(0, 0.05, 0), 3.4 * big, 140, 0.55 * big, S.white, 1)
 						else
-							d:ring(cf, (2.8 - i * 0.2) * big, (1.2 - i * 0.25) * big, col.main, 1 - i * 0.2, 140 - i * 20)
+							d:ring(cf, (3.3 - i * 0.2) * big, (1.3 - i * 0.3) * big, if i == 1 then col.main else col.deep, 0.75 - i * 0.2, 140 - i * 20)
 						end
 					end
 				end
 			end
 			S.streak(d, fly, t, 0.2, 5, 0.32 * big, col.light, 0.8)
+			for i = 1, if d.low then 1 else 4 do -- torn air stays hanging on its way
+				local at = 0.05 * i - 0.02
+				local q, qx = fly(at)
+				if qx > 0 and qx < 1 then
+					S.soft(d, c, t, at, "mist", q, { n = 2, size = 2 * big, colors = { S.white, col.light }, speed = { 1, 5 }, see = 0.8, seed = i })
+				end
+			end
 			S.land(d, c, t, S.hit(c, 1), 3 * big, c.seed)
 		end,
 		cues = { { 0, "sound", "air.cast" } },
@@ -166,7 +176,7 @@ return {
 			local hit = c.hit
 			if t < hit then
 				local x = t / hit
-				d:glyph(ground, 11, col.main, 0.95, -t * 2.2, Ease.at(x, 0, 0.5), 3)
+				S.glyph(d, ground, 11, col.main, 0.95, -t * 2.2, Ease.at(x, 0, 0.5), 3)
 				local n = if d.low then 6 else 11
 				for i = 1, n do
 					local own = (t * 1.25 + i / n) % 1
@@ -186,6 +196,11 @@ return {
 			end)
 			-- the column
 			funnel(d, c, mid, t * 0.8, 38 * Ease.outQuint(Ease.at(late, 0, 0.3)), 8, 21 + 10 * late, fade, 13)
+			-- earth and mist torn up by it
+			S.puffs(d, c, mid, late, { n = 22, size = 8, spread = radius * 0.8, rise = 9, life = 1, color = Color3.fromHex("C9D6C4"), seed = c.seed, up = 2, kind = "dust" })
+			for i = 0, if d.low then 0 else 2 do
+				S.soft(d, c, t, hit + i * 0.16, "mist", mid + S.UP * (4 + i * 8), { n = 16, size = 9 + i * 3, colors = { S.white, col.light }, wide = Vector3.new(16 + i * 8, 4, 16 + i * 8), speed = { 6, 22 }, life = { 0.6, 1.2 }, rise = 10, see = 0.7, seed = i })
+			end
 			-- blades thrown to the edge
 			local n = if d.low then 8 else 16
 			for i = 1, n do

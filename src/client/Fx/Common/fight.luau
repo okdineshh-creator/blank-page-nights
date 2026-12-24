@@ -46,7 +46,7 @@ local function launch(d: Draw, t: number, c: Cast)
 	S.wave(d, flat(at), Ease.at(t, 0.06, 0.5), 0.5, 4.6 * size, 0.8 * size, c.color.main, 1)
 	lift(d, at, t, { n = 11, radius = 2.3 * size, high = 12 * size, width = 0.3 * size, color = c.color.light, color2 = S.white, seed = c.seed, time = 0.42 })
 	S.puffs(d, c, at, t, { n = 12, bunch = 3, size = 2.4 * size, spread = 4.8 * size, rise = 1.1, life = 0.55, color = dust(c), seed = c.seed })
-	d:sparks(at, t, { n = 8, seed = c.seed, color = STONE_TOP, color2 = STONE, speed = 27 * size, spread = 0.12, gravity = 62, size = 0.62 * size, life = 0.55, kind = "box", mat = "smooth" })
+	d:sparks(at, t, { n = 8, seed = c.seed, color = STONE_TOP, color2 = STONE, speed = 27 * size, spread = 0.12, gravity = 62, size = 0.62 * size, life = 0.42, kind = "box", mat = "smooth" })
 end
 
 local function slam(d: Draw, t: number, c: Cast)
@@ -66,7 +66,7 @@ local function slam(d: Draw, t: number, c: Cast)
 		S.star(d, c, at + UP * 1.4 * size, 7.5 * size * Ease.outQuint(t / 0.08), S.white, 1 - t / 0.14, 0.2, 8, 0.1, c.color.main)
 	end
 	S.puffs(d, c, at, t, { n = 15, bunch = 3, size = 3 * size, spread = 8.5 * size, rise = 2, life = 0.75, color = dust(c), seed = c.seed + 2, up = 0.8 })
-	d:sparks(at, t, { n = 9, seed = c.seed, color = STONE_TOP, color2 = c.color.light, speed = 24 * size, spread = 0.3, gravity = 58, size = 0.7 * size, life = 0.8, kind = "box", mat = "smooth" })
+	d:sparks(at, t, { n = 9, seed = c.seed, color = STONE_TOP, color2 = c.color.light, speed = 24 * size, spread = 0.3, gravity = 58, size = 0.7 * size, life = 0.7, kind = "box", mat = "smooth" })
 	d:light(at + UP * 2, c.color.light, 16 * size, 2.4 * (1 - Ease.at(t, 0, 0.3)))
 end
 
@@ -111,6 +111,8 @@ local function finish(d: Draw, t: number, c: Cast)
 		S.wave(d, flat(c.to, 0.26), Ease.at(late, 0.07, 0.55), 2, 15 * size, 1.4 * size, S.white, 1)
 		S.wave(d, S.facing(d, c, at), Ease.at(late, 0, 0.3), 2, 11 * size, 1.5 * size, c.color.light, 1, c.color.deep)
 		S.blot(d, c.to, 4.6 * size * Ease.outQuint(math.min(1, late / 0.14)) * (1 - Ease.inCubic(Ease.at(late, 0.55, 1))), c.color.main, 1, c.seed, 9)
+		S.soft(d, c, t, FREE, "embers", at, { n = 36, size = 0.8 * size, colors = { S.white, c.color.light, c.color.main }, wide = Vector3.new(2, 3, 2) * size, speed = { 12 * size, 44 * size }, life = { 0.4, 1.1 }, rise = -8, seed = c.seed })
+		S.puffs(d, c, c.to, late, { n = 14, bunch = 3, size = 3 * size, spread = 14 * size, rise = 2.5, life = 0.8, color = dust(c), seed = c.seed + 5, up = 0.6 })
 		S.scraps(d, at, late, { n = 14, seed = c.seed, speed = 30 * size, up = 9 * size, size = 1 * size, life = 1.05, color = S.paper, color2 = c.color.light, fall = 5 })
 		lift(d, c.to, late, { n = 8, radius = 4 * size, high = 15 * size, width = 0.26 * size, color = c.color.main, color2 = c.color.light, seed = c.seed + 3, time = 0.5 })
 	end
@@ -212,6 +214,20 @@ local function fall(d: Draw, t: number, c: Cast)
 	end
 end
 
+-- Burning ground licks at someone who stands on it, in the colour of the magic that burns.
+local function singe(d: Draw, t: number, c: Cast)
+	local size = c.size or 1
+	S.soft(d, c, t, 0, "embers", c.to + UP, { n = 7, size = 0.6 * size, colors = { c.color.light, c.color.main }, wide = Vector3.new(2.6, 1, 2.6) * size, speed = { 2, 8 }, life = { 0.3, 0.7 }, rise = 12, seed = c.seed })
+	for i = 1, if d.low then 2 else 5 do
+		local x = Ease.at(t, 0.025 * i, 0.25 + 0.025 * i)
+		if x > 0 and x < 1 then
+			local a = c.seed * 1.7 + i * 2.4
+			local at = c.to + Vector3.new(math.cos(a), 0, math.sin(a)) * 1.5 * size
+			d:cone(CFrame.new(at), 0.46 * size * Ease.bump(0.2 + 0.8 * x), (1.7 + 1.5 * rand(c.seed + i)) * size * Ease.outCubic(x), if i % 2 == 0 then c.color.light else c.color.main, 1 - x * x)
+		end
+	end
+end
+
 -- The body folds up into paper and is gone.
 local function poof(d: Draw, t: number, c: Cast)
 	local size = c.size or 1
@@ -231,6 +247,7 @@ return {
 	dash = { length = 0.45, draw = dash, cues = { { 0, "sound", "dash" } } },
 	castRing = { length = 0.6, draw = castRing },
 	spawn = { length = 0.92, draw = spawn, cues = { { 0, "sound", "spawn" } } },
+	singe = { length = 0.42, draw = singe, cues = { { 0, "sound", "hit.burn" } } },
 	fall = { length = 1.12, draw = fall, cues = { { 0.1, "sound", "fall" } } },
 	poof = { length = 0.86, draw = poof, cues = { { 0, "sound", "poof" } } },
 }

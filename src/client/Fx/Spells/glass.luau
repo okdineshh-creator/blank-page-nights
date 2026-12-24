@@ -268,7 +268,7 @@ return {
 						end
 					end
 				end
-				d:glyph(ground, 11, col.main, 0.95, t, Ease.at(x, 0, 0.5), 6)
+				S.glyph(d, ground, 11, col.main, 0.95, t, Ease.at(x, 0, 0.5), 6)
 				d:light(mid + S.UP * 16, col.glow, 40, 2.6 * x)
 				return
 			end
@@ -279,6 +279,8 @@ return {
 			end)
 			S.star(d, c, mid + S.UP * 14, 32 * Ease.outQuint(Ease.at(late, 0, 0.09)), S.white, 1 - Ease.at(late, 0.07, 0.18), 0.35, 10, 0.06, col.main)
 			S.wave(d, ground, Ease.at(late, 0.05, 0.6), 5, radius * 1.12, 4, col.light, 1, col.deep)
+			S.puffs(d, c, mid, late, { n = 20, size = 7, spread = radius * 0.85, rise = 4, life = 0.9, color = Color3.fromHex("D9CCD6"), seed = c.seed, up = 1.5, kind = "dust" })
+			S.soft(d, c, t, hit, "embers", mid + S.UP * 5, { n = 60, size = 1, colors = { S.white, col.light, AMBER }, wide = Vector3.new(radius * 1.2, 10, radius * 1.2), speed = { 6, 30 }, life = { 0.7, 1.9 }, rise = -4, seed = c.seed })
 			S.wave(d, ground, Ease.at(late, 0.2, 0.8), 4, radius * 0.92, 2, VIOLET, 1, LEAD)
 			-- shards fall, stick in the floor, light up and burst
 			local n = if d.low then 12 else 28

@@ -235,7 +235,7 @@ return {
 			end
 			if t < hit then
 				local x = t / hit
-				d:glyph(ground * CFrame.new(0, 0.14, 0), 11, col.main, 0.95, t * 0.7, Ease.at(x, 0, 0.5), 5)
+				S.glyph(d, ground * CFrame.new(0, 0.14, 0), 11, col.main, 0.95, t * 0.7, Ease.at(x, 0, 0.5), 5)
 				-- the last colour is pulled up into the pen
 				local drop = Ease.inCubic(Ease.at(t, hit - 0.24, hit))
 				local come = Ease.back(Ease.at(t, 0.3, 0.7))
@@ -270,6 +270,8 @@ return {
 			S.star(d, c, mid + S.UP * 4, 36 * Ease.outQuint(Ease.at(late, 0, 0.1)), col.deep, 1 - Ease.at(late, 0.1, 0.26), 0.2, 10, 0.085, col.main)
 			S.wave(d, ground * CFrame.new(0, 0.5, 0), Ease.at(late, 0, 0.55), 5, radius * 1.12, 4.6, col.deep, 1, col.main)
 			S.wave(d, ground * CFrame.new(0, 0.55, 0), Ease.at(late, 0.12, 0.72), 4, radius * 0.95, 1.4, col.light, 1, col.deep)
+			S.puffs(d, c, mid, late, { n = 24, size = 9, spread = radius * 0.7, rise = 9, life = 1.05, color = Color3.fromHex("241B36"), seed = c.seed, up = 2, alpha = 0.8, kind = "smoke" })
+			S.soft(d, c, t, hit, "embers", mid + S.UP * 4, { n = 40, size = 0.9, colors = { col.light, col.main }, wide = Vector3.new(radius, 6, radius), speed = { 10, 40 }, life = { 0.6, 1.5 }, rise = 6, seed = c.seed })
 			crown(d, c, mid, Ease.at(late, 0, 0.8), 26, radius * 0.72, 15, 3.2, c.seed)
 			crown(d, c, mid, Ease.at(late, 0.06, 0.62), 12, radius * 0.34, 22, 2.4, c.seed + 5)
 			S.rush(d, c, mid + S.UP * 5, Ease.at(late, 0, 0.4), 14, 60, 20, col.deep, 1, c.seed)

@@ -44,8 +44,14 @@ local function branches(d: Draw, c: S.Cast, a: Vector3, b: Vector3, width: numbe
 	end
 end
 
--- Dark thunder cloud from flat round puffs. grow 0 to 1.
-local function cloud(d: Draw, c: S.Cast, at: Vector3, wide: number, t: number, grow: number, n: number, flash: number)
+-- Thunder cloud: heavy dark layers without hard edges, with real smoke in between. grow 0 to 1. long: seconds it stays.
+local function cloud(d: Draw, c: S.Cast, at: Vector3, wide: number, t: number, grow: number, n: number, flash: number, long: number)
+	for i = 0, 2 do -- the smoke comes in three breaths
+		S.soft(d, c, t, 0.05 + i * long * 0.28, "smoke", at, {
+			n = n * 2, size = wide * 1.05, colors = { CLOUD:Lerp(S.ink, 0.25), CLOUD, CLOUD:Lerp(S.ink, 0.4) }, wide = Vector3.new(wide * 1.8, wide * 0.16, wide * 1.3),
+			life = { long * 0.4, long * 0.6 }, speed = { 0.5, 2.5 }, rise = 0, see = 1.2, seed = i + 1,
+		})
+	end
 	if grow <= 0 then
 		return
 	end
@@ -54,12 +60,17 @@ local function cloud(d: Draw, c: S.Cast, at: Vector3, wide: number, t: number, g
 		local a = i / count * TAU + rand(i) * 0.6
 		local r = wide * (0.25 + 0.7 * rand(i * 3.1)) * grow
 		local p = at + Vector3.new(math.cos(a) * r, math.sin(t * 2 + i) * 0.4 + rand(i * 5) * 1.6, math.sin(a) * r * 0.7)
-		local size = wide * (0.32 + 0.24 * rand(i * 7)) * grow
-		local cf = S.facing(d, c, p)
-		d:disc(cf - cf.UpVector * wide * 0.4, size * 1.12, c.color.deep, 1)
-		d:disc(cf, size, CLOUD:Lerp(c.color.main, 0.15 * rand(i) + flash * 0.75), 1)
+		local size = wide * (0.34 + 0.26 * rand(i * 7)) * grow
+		local cf = S.facing(d, c, p, i + t * 0.1)
+		local lit = flash * (0.35 + 0.5 * rand(i * 11 + math.floor(t * 24)))
+		-- several thin layers, each wider and fainter, so the edge melts away
+		local body = CLOUD:Lerp(S.ink, 0.35 * rand(i)):Lerp(c.color.main, lit)
+		d:disc(cf - cf.UpVector * wide * 0.5, size * 1.45, S.ink:Lerp(c.color.deep, 0.4), 0.13)
+		d:disc(cf - cf.UpVector * wide * 0.4, size * 1.2, S.ink:Lerp(c.color.deep, 0.5), 0.22)
+		d:disc(cf, size * 0.95, body, 0.36)
 		if not d.low then
-			d:disc(cf * CFrame.new(-size * 0.25, 0.05, -size * 0.32), size * 0.55, CLOUD:Lerp(c.color.light, 0.2 + flash * 0.7), 1)
+			d:disc(cf * CFrame.new(-size * 0.08, 0.05, -size * 0.1), size * 0.68, body, 0.4)
+			d:disc(cf * CFrame.new(-size * 0.2, 0.1, -size * 0.24), size * 0.4, CLOUD:Lerp(c.color.light, 0.05 + lit * 0.8), 0.32)
 		end
 	end
 end
@@ -181,7 +192,7 @@ return {
 					d:sparks(h.at + S.UP * 0.4, late, { n = 4, seed = i, color = col.light, color2 = col.main, speed = 22, spread = 0.5, gravity = 44, size = 0.3, long = 3, life = 0.36 })
 				end
 			end
-			cloud(d, c, sky, 11, t, grow, 8, if c.calm then flash * 0.3 else flash)
+			cloud(d, c, sky, 11, t, grow, 8, if c.calm then flash * 0.3 else flash, last + 0.4)
 		end,
 		cues = { { 0, "sound", "storm.skill2" }, { "each", "sound", "storm.thunder" }, { "each", "shake", 0.13 } },
 	},
@@ -203,7 +214,7 @@ return {
 			local flicker = if c.calm then 0.5 else 0.6 + 0.4 * math.sin(t * 70)
 			-- sky
 			local grow = Ease.outCubic(Ease.at(t, 0.05, 0.7)) * (1 - gone)
-			cloud(d, c, mid + S.UP * 33, 26, t, grow, 9, strike * 0.8 * flicker)
+			cloud(d, c, mid + S.UP * 33, 26, t, grow, 12, strike * 0.8 * flicker, hit + 0.9)
 			-- kites
 			local kites = if d.low then 4 else 5
 			local hand = mid + S.UP * 5.5
@@ -239,7 +250,7 @@ return {
 			end
 			if t < hit then
 				local x = t / hit
-				d:glyph(ground, 11, col.main, 0.95, t * 1.8, Ease.at(x, 0, 0.5), 3)
+				S.glyph(d, ground, 11, col.main, 0.95, t * 1.8, Ease.at(x, 0, 0.5), 3)
 				-- crackle over the floor
 				local n = if d.low then 3 else 6
 				for i = 1, n do
@@ -261,6 +272,8 @@ return {
 			S.wave(d, ground, Ease.at(late, 0, 0.5), 5, radius * 1.12, 4.4, col.light, 1, col.deep)
 			S.wave(d, ground, Ease.at(late, 0.14, 0.75), 4, radius * 0.95, 2, col.main, 1, col.deep)
 			S.cracks(d, mid, radius * 0.55, 6, Ease.outQuint(Ease.at(late, 0, 0.1)), S.ink, col.glow, 1 - Ease.at(late, 0.8, 1.4), c.seed)
+			S.soft(d, c, t, hit, "embers", mid + S.UP * 3, { n = 50, size = 1, colors = { S.white, col.light, col.main }, wide = Vector3.new(radius, 4, radius), speed = { 20, 70 }, life = { 0.4, 1.3 }, rise = 6, seed = c.seed })
+			S.puffs(d, c, mid, late, { n = 20, size = 8, spread = radius * 0.7, rise = 5, life = 1, color = CLOUD:Lerp(S.white, 0.25), seed = c.seed, up = 2, kind = "dust" })
 			d:sparks(mid + S.UP * 2, late, { n = 20, seed = c.seed, color = col.light, color2 = col.main, speed = 70, spread = 0.7, gravity = 40, size = 0.7, long = 3.4, life = 0.8, drag = 1 })
 			d:light(mid + S.UP * 10, col.glow, 60, 4.5 * (1 - gone) * flicker)
 		end,

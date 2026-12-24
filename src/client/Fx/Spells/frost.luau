@@ -54,13 +54,12 @@ return {
 			local fly = S.flight(c, 1, S.swing(c, 3, 1))
 			S.launch(d, c, t, 1.9 * big)
 			S.streak(d, fly, t, 0.17, 4, 0.55 * big, SNOW, 0.75)
-			for i = 1, if d.low then 2 else 4 do
-				local when = 0.05 * i
+			for i = 1, if d.low then 2 else 5 do -- cold breath hangs on its way, with splinters falling out of it
+				local when = 0.045 * i - 0.02
 				local q, x = fly(when)
-				local age = Ease.at(t, when, when + 0.3)
-				if x > 0 and x < 1 and age > 0 and age < 1 then
-					local cf = S.facing(d, c, q + S.UP * age)
-					d:disc(cf, (0.5 + 0.7 * age) * big * (1 - age * age), if i % 2 == 0 then ICE else SNOW, 0.9)
+				if x > 0 and x < 1 then
+					S.soft(d, c, t, when, "mist", q, { n = 3, size = 1.9 * big, colors = { S.white, SNOW, ICE }, wide = Vector3.new(0.6, 0.6, 0.6), speed = { 0.5, 3 }, rise = -1, seed = i })
+					d:sparks(q, t - when, { n = 2, seed = c.seed + i * 3, color = S.white, color2 = ICE, speed = 4, gravity = 18, size = 0.32 * big, long = 2.4, life = 0.3 })
 				end
 			end
 			local p, x = fly(t)
@@ -188,16 +187,16 @@ return {
 			-- the white breath rolls out as a low wall
 			local roll = Ease.at(late, 0, 0.5)
 			if roll < 1 then
-				local n = if d.low then 9 else 14
+				local n = if d.low then 9 else 18
 				local r = 4 + (radius - 4) * Ease.outQuad(roll)
-				for i = 1, n do
+				for i = 1, n do -- splinters of ice driven in front of it
 					local a = i / n * TAU + rand(i) * 0.3
-					local size = (4.5 + 3 * rand(i * 3)) * (1 - roll * roll)
-					local cf = S.facing(d, c, mid + Vector3.new(math.cos(a) * r, size * 0.7, math.sin(a) * r))
-					d:disc(cf - cf.UpVector * 2, size * 1.1, col.deep, 1)
-					d:disc(cf, size, SNOW, 1)
+					local out = Vector3.new(math.cos(a), 0, math.sin(a))
+					d:cone(along(mid + out * r + S.UP * (0.6 + 1.4 * rand(i * 7)), out + S.UP * 0.15), 0.5 * (1 - roll), 5 + 4 * rand(i * 3), if i % 2 == 0 then ICE else S.white, 1 - roll * roll)
 				end
 			end
+			S.puffs(d, c, mid, late, { n = 26, bunch = 1, size = 8, spread = radius * 0.92, rise = 1.5, life = 0.8, color = SNOW, seed = c.seed, up = 1.6, kind = "mist" })
+			S.soft(d, c, t, hit, "mist", mid + S.UP * 2, { n = 30, size = 11, colors = { S.white, SNOW, ICE }, wide = Vector3.new(radius * 1.2, 2, radius * 1.2), speed = { 4, 16 }, life = { 0.8, 1.6 }, rise = 0.5, seed = c.seed })
 			S.wave(d, ground, Ease.at(late, 0.06, 0.65), 5, radius * 1.1, 3, S.white, 1, col.deep)
 			-- the ice: small in front, tall at the edge. It breaks from the middle outward
 			for ringNo = 1, 3 do

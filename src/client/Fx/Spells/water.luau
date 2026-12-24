@@ -198,15 +198,23 @@ return {
 				-- ribbons of water climb to the ball overhead
 				local w = 1 + 12.5 * Ease.inQuad(x)
 				local arms = if d.low then 3 else 6
+				local eye = S.eye(d, c).Position
 				for i = 1, arms do
 					local points = {}
 					for k = 0, if d.low then 5 else 9 do
 						local f = k / 9
 						local a = i / arms * TAU + t * 5 + f * 3.6
 						local r = 13 * (1 - f) ^ 1.4 + w * 0.42 * f
-						points[k + 1] = mid + Vector3.new(math.cos(a) * r, 0.3 + 12.5 * f * f, math.sin(a) * r)
+						local p = mid + Vector3.new(math.cos(a) * r, 0.3 + 12.5 * f * f, math.sin(a) * r)
+						if (p - eye).Magnitude < 8 then -- it begins behind the lens, not in it
+							table.clear(points)
+						else
+							table.insert(points, p)
+						end
 					end
-					d:path(points, 0.2, 0.9 * math.min(1, x * 2.5), if i % 2 == 0 then LIGHT else MAIN, 0.2, 0.95, "smooth")
+					if #points > 1 then
+						d:path(points, 0.2, 0.9 * math.min(1, x * 2.5), if i % 2 == 0 then LIGHT else MAIN, 0.2, 0.95, "smooth")
+					end
 				end
 				-- the sea overhead holds its breath in the last moment
 				local still = Ease.at(t, hit - 0.22, hit - 0.04)

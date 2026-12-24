@@ -1,6 +1,6 @@
 --!strict
 -- What a hit looks like for each kind of magic. Every kind has its own shape, so you can tell it without colour:
--- fire pops, water splashes, air slices, earth cracks, sound ripples, paper flutters, glass shatters, storm forks, frost snaps, ink blots.
+-- fire flares, water splashes, air slices, earth cracks, sound ripples, paper flutters, glass shatters, storm forks, frost snaps, ink blots.
 -- impact(d, t, c, at, size, seed): t seconds since the hit, at = middle of the body, size 1 for a normal knight.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
@@ -21,26 +21,28 @@ local function floor(at: Vector3): Vector3
 	return Vector3.new(at.X, math.max(0.1, at.Y - 2.6), at.Z)
 end
 
--- Fire: round balls of flame pop one after another, then curl into smoke.
+-- Fire: tongues of flame flare out like the points of a star, bend upward and burn away from the root.
 BY.fire = function(d: Draw, t: number, c: S.Cast, at: Vector3, size: number, seed: number)
 	local col = c.color
 	local face = S.facing(d, c, at)
-	local n = if d.low then 4 else 6
-	for i = 0, n do
+	local n = if d.low then 5 else 8
+	for i = 1, n do
 		local s = seed * 2.3 + i * 1.7
-		local x = Ease.at(t, 0.022 * i, 0.022 * i + 0.4)
+		local x = Ease.at(t, 0.012 * (i % 3), 0.3 + 0.16 * rand(s))
 		if x > 0 and x < 1 then
-			local a = i / n * TAU + seed
-			local go = if i == 0 then 0 else (1.2 + 1.1 * Ease.outCubic(x)) * size * (0.8 + 0.4 * rand(s))
-			local p = at + face:VectorToWorldSpace(Vector3.new(math.sin(a) * go, 0, -math.cos(a) * go)) + Vector3.new(0, x * x * 1.6 * size, 0)
-			local w = (if i == 0 then 2.3 else 1.25 + 0.6 * rand(s + 2)) * size * (if x < 0.3 then Ease.back(x / 0.3) else 1 - Ease.inQuad((x - 0.3) / 0.7))
-			S.glob(d, c, p, w, col.deep:Lerp(S.ink, x), col.main:Lerp(col.deep, x * x), col.light:Lerp(col.main, x), 1)
+			local a = (i + (rand(s + 1) - 0.5) * 0.7) / n * TAU + seed
+			local reach = (2.6 + 2.1 * rand(s + 2)) * size
+			local out = face:VectorToWorldSpace(Vector3.new(math.sin(a), 0, -math.cos(a)))
+			local root = at + out * reach * (0.12 + 0.8 * x * x) + Vector3.new(0, reach * 0.55 * x * x, 0)
+			S.tongue(d, c, along(root, out + Vector3.new(0, 0.25 + 1.1 * x, 0)), 1.25 * size * (1 - x * x), reach * Ease.outQuint(math.min(1, x * 5)) * (1 - x * x * 0.7), 1)
 		end
 	end
 	S.star(d, c, at, 4 * size * Ease.outQuint(Ease.at(t, 0, 0.07)), S.white, 1 - Ease.at(t, 0.05, 0.12), seed, 8, 0.12, col.main)
 	S.wave(d, floor(at), Ease.at(t, 0, 0.34), 0.6 * size, 4.4 * size, 0.7 * size, col.main, 0.95, col.deep)
-	d:sparks(at, t, { n = 9, seed = seed, color = col.light, color2 = col.main, speed = 17 * size, gravity = 14, size = 0.24 * size, long = 2.6, life = 0.5, drag = 2 })
-	S.puffs(d, c, at, t - 0.16, { n = 4, size = 1.5 * size, spread = 1.6 * size, rise = 3, life = 0.44, color = S.smoke, seed = seed, alpha = 0.8 })
+	d:sparks(at, t, { n = 7, seed = seed, color = col.light, color2 = col.main, speed = 17 * size, gravity = 14, size = 0.24 * size, long = 2.6, life = 0.5, drag = 2 })
+	S.soft(d, c, t, 0, "flame", at, { n = 9, size = 2.3 * size, colors = { col.light, col.main, col.deep }, wide = Vector3.new(1.6, 2.2, 1.6) * size, speed = { 3 * size, 11 * size }, seed = seed })
+	S.soft(d, c, t, 0.02, "embers", at, { n = 9, size = 0.5 * size, colors = { col.light, col.main }, speed = { 5 * size, 18 * size }, seed = seed })
+	S.puffs(d, c, at, t - 0.12, { n = 4, size = 1.9 * size, spread = 1.7 * size, rise = 3, life = 0.5, color = S.smoke, seed = seed, alpha = 0.8 })
 end
 
 -- Water: a crown of drops jumps up, a ring runs over the floor.
@@ -60,6 +62,7 @@ BY.water = function(d: Draw, t: number, c: S.Cast, at: Vector3, size: number, se
 	d:ball(at, 1.9 * size * (0.5 + x), col.light, 0.6 * (1 - x), "field")
 	S.wave(d, floor(at), x, 0.5 * size, 3.8 * size, 0.55 * size, col.light, 0.95, col.deep)
 	S.wave(d, floor(at), Ease.at(t, 0.1, 0.55), 0.4 * size, 2.8 * size, 0.35 * size, col.main, 0.8)
+	S.soft(d, c, t, 0, "mist", at, { n = 5, size = 2.2 * size, colors = { S.white, col.light }, wide = Vector3.new(1.2, 1.6, 1.2) * size, rise = -4, seed = seed })
 end
 
 -- Air: two crossing cuts and thin blades that spin off.
@@ -85,6 +88,7 @@ BY.air = function(d: Draw, t: number, c: S.Cast, at: Vector3, size: number, seed
 		end
 	end
 	d:sparks(at, t, { n = 5, seed = seed, color = col.light, speed = 15 * size, gravity = 0, drag = 3, size = 0.15 * size, long = 8, life = 0.36 })
+	S.soft(d, c, t, 0.03, "mist", at, { n = 5, size = 2 * size, colors = { S.white, col.light }, speed = { 5 * size, 14 * size }, see = 0.7, seed = seed })
 end
 
 -- Earth: the floor splits under the target, chips fly, dust rolls out low.
@@ -105,10 +109,10 @@ BY.earth = function(d: Draw, t: number, c: S.Cast, at: Vector3, size: number, se
 			d:box(CFrame.new(p) * CFrame.Angles(t * 9 + s, t * 7, s), Vector3.new(w, w * 0.8, w), if i % 3 == 0 then col.main else col.deep, 1, "smooth")
 		end
 	end
-	S.puffs(d, c, ground, t, { n = 6, size = 1.5 * size, spread = 2.9 * size, rise = 0.7, life = 0.55, color = Color3.fromHex("C9B78C"), seed = seed, alpha = 0.7 })
+	S.puffs(d, c, ground, t, { n = 8, size = 2 * size, spread = 3.6 * size, rise = 0.9, life = 0.6, color = Color3.fromHex("BFAE86"), seed = seed, alpha = 0.95, up = 0.8 })
 end
 
--- Sound: rings facing you, one inside the other, and a small note that jumps out.
+-- Sound: rings facing you, one inside the other, and lines that shiver like a struck string.
 BY.sound = function(d: Draw, t: number, c: S.Cast, at: Vector3, size: number, seed: number)
 	local col = c.color
 	for i = 0, 2 do
@@ -117,12 +121,17 @@ BY.sound = function(d: Draw, t: number, c: S.Cast, at: Vector3, size: number, se
 	end
 	d:ball(at, 1.3 * size * (1 - Ease.at(t, 0, 0.16)), S.white, 1)
 	S.wave(d, floor(at), Ease.at(t, 0.04, 0.5), 0.5 * size, 4.4 * size, 0.3 * size, col.main, 0.8)
-	local x = Ease.at(t, 0.03, 0.58)
+	S.soft(d, c, t, 0, "embers", at, { n = 7, size = 0.5 * size, colors = { S.white, col.light, col.main }, rise = 2, seed = seed })
+	-- the tone itself: thin lines that stand up around the body and shiver
+	local x = Ease.at(t, 0.02, 0.5)
+	local n = if d.low then 3 else 6
 	if x < 1 then
-		local side = if rand(seed) > 0.5 then 1 else -1
 		local right = S.eye(d, c).RightVector
-		local p = at + right * side * (1 + 1.6 * Ease.outCubic(x)) * size + Vector3.new(0, 1 + 2.6 * Ease.outCubic(x), 0) * size
-		S.note(d, c, p, 1.6 * size * Ease.back(math.min(1, x * 3)) * (1 - x ^ 4), col.main, S.ink, 1 - x ^ 3, side * 0.3 * math.sin(t * 16), rand(seed + 1) > 0.6)
+		for i = 1, n do
+			local off = (i - (n + 1) / 2) * 0.95 * size * (0.4 + 0.8 * Ease.outCubic(x))
+			local tall = (3.4 - 1.1 * math.abs(i - (n + 1) / 2)) * size * (0.6 + 0.4 * math.sin(t * 46 + i * 1.9)) * Ease.bump(math.min(1, 0.12 + x * 0.88))
+			d:box(CFrame.new(at + right * off), Vector3.new(0.13 * size, math.max(0.1, tall), 0.13 * size), if i % 2 == 0 then S.white else col.light, 1 - x * x)
+		end
 	end
 end
 
@@ -181,6 +190,7 @@ BY.glass = function(d: Draw, t: number, c: S.Cast, at: Vector3, size: number, se
 		end
 	end
 	S.wave(d, floor(at), Ease.at(t, 0, 0.3), 0.6 * size, 3.4 * size, 0.3 * size, col.light, 0.95, col.deep)
+	S.soft(d, c, t, 0, "embers", at, { n = 8, size = 0.55 * size, colors = { S.white, col.light }, rise = -5, seed = seed })
 end
 
 -- Storm: forked arcs jump from the body to the floor and keep moving.
@@ -200,6 +210,8 @@ BY.storm = function(d: Draw, t: number, c: S.Cast, at: Vector3, size: number, se
 		end
 	end
 	S.wave(d, floor(at), Ease.at(t, 0, 0.3), 0.4 * size, 3.6 * size, 0.4 * size, col.main, 0.95, col.deep)
+	S.soft(d, c, t, 0, "embers", at, { n = 8, size = 0.5 * size, colors = { S.white, col.main }, speed = { 10 * size, 26 * size }, life = { 0.25, 0.6 }, rise = 0, seed = seed })
+	S.soft(d, c, t, 0.06, "smoke", at, { n = 3, size = 1.9 * size, colors = { col.deep, S.ink }, see = 0.7, seed = seed })
 	d:light(at, col.glow, 16, 2 * fade)
 end
 
@@ -218,6 +230,7 @@ BY.frost = function(d: Draw, t: number, c: S.Cast, at: Vector3, size: number, se
 		S.spike(d, c, ground + dir * 1.5 * size, 1.05 * size, (2.2 + 1.6 * rand(seed + i)) * size * grow, 0.45, dir, col.deep, col.main, S.white, 1)
 	end
 	d:sparks(at, t, { n = 7, seed = seed, color = S.white, color2 = col.main, speed = 9 * size, gravity = 12, size = 0.2 * size, life = 0.5, kind = "box", drag = 2 })
+	S.soft(d, c, t, 0, "mist", ground + Vector3.new(0, 0.6, 0), { n = 7, size = 2.4 * size, colors = { S.white, col.light }, wide = Vector3.new(2.4, 0.6, 2.4) * size, rise = -1, seed = seed })
 end
 
 -- Ink: a wet black spot, drops thrown wide, gold flecks in between.
@@ -234,6 +247,8 @@ BY.ink = function(d: Draw, t: number, c: S.Cast, at: Vector3, size: number, seed
 	d:sparks(at, t, { n = 9, seed = seed, color = col.deep, color2 = col.main, speed = 14 * size, gravity = 38, size = 0.5 * size, long = 1.9, life = 0.5, mat = "smooth" })
 	d:sparks(at, t, { n = 6, seed = seed + 4, color = col.light, speed = 11 * size, gravity = 14, size = 0.17 * size, life = 0.55, drag = 2 })
 	S.wave(d, floor(at), Ease.at(t, 0, 0.34), 0.5 * size, 4 * size, 0.26 * size, col.light, 0.95, col.deep)
+	S.soft(d, c, t, 0, "smoke", at, { n = 6, size = 2 * size, colors = { S.ink, col.deep }, speed = { 3 * size, 9 * size }, rise = -2, seed = seed })
+	S.soft(d, c, t, 0.02, "embers", at, { n = 5, size = 0.45 * size, colors = { col.light, col.main }, seed = seed })
 end
 
 -- The hit for whatever magic the effect carries. It is drawn a step toward the camera so the body never hides it.

@@ -1,5 +1,5 @@
 --!strict
--- Fire spells. Fire is round and popping: fat teardrops of flame with a dark red rim and a yellow heart.
+-- Fire spells. Fire is sharp and hungry: long tongues of flame with a dark red edge and a white-hot heart.
 -- Ember flies, Flare falls like a signal, Fire Wheel spins around you, Wildfire takes the whole field.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
@@ -14,24 +14,35 @@ type Draw = DrawModule.Draw
 
 local UP = Vector3.new(0, 1, 0)
 
--- a fireball flying along fly, flame tail behind it
+-- A burning spearhead flying along fly. Tongues of flame lick back from it and real fire stays hanging on its way.
 local function comet(d: Draw, c: S.Cast, fly: (number) -> (Vector3, number), t: number, width: number, seed: number)
+	local col = c.color
+	for i = 1, if d.low then 2 else 5 do -- fire left on the way, every 0.05 seconds
+		local at = 0.05 * i - 0.02
+		local q, qx = fly(at)
+		if qx > 0 and qx < 1 then
+			S.soft(d, c, t, at, "flame", q, { n = 3, size = width * 1.15, colors = { col.light, col.main, col.deep }, wide = Vector3.new(0.5, 0.5, 0.5) * width, speed = { 0.5, 3 }, rise = 7, seed = i }, seed)
+		end
+	end
 	local p, x = fly(t)
 	if x <= 0 or x >= 1 then
 		return
 	end
-	local before = fly(t - 0.03)
-	local dir = p - before
-	local col = c.color
-	for i = 3, 1, -1 do
-		local q, qx = fly(t - 0.032 * i)
-		if qx > 0 then
-			local w = width * (1 - i * 0.24)
-			local shake = Vector3.new(rand(seed + i + math.floor(t * 30)) - 0.5, rand(seed + i * 2 + math.floor(t * 30)) - 0.5, 0) * width * 0.35
-			S.glob(d, c, q + shake, w, col.deep, col.main:Lerp(col.deep, i * 0.22), nil, 1 - i * 0.16)
-		end
+	local dir = (p - fly(t - 0.03))
+	if dir.Magnitude < 0.01 then
+		return
 	end
-	S.drop(d, c, along(p, -dir), width, width * 2.5, col.deep, col.main, col.light, 1)
+	local back = along(p, -dir)
+	local jump = math.floor(t * 30)
+	for i = 1, if d.low then 2 else 5 do -- licks that whip about behind the head
+		local s = seed + i * 3.1 + jump
+		local a = i / 5 * TAU + rand(s) * 1.5
+		local cf = back * CFrame.new(math.cos(a) * width * 0.28, width * 0.1, math.sin(a) * width * 0.28) * CFrame.Angles((rand(s + 1) - 0.5) * 0.7, 0, (rand(s + 2) - 0.5) * 0.7)
+		d:cone(cf, width * 0.3, width * (1.6 + 1.5 * rand(s + 3)), if i % 2 == 0 then col.deep else col.main, 1)
+	end
+	S.tongue(d, c, back, width * 1.05, width * 3.6, 1)
+	d:cone(along(p, dir), width * 0.5, width * 0.95, col.main, 1)
+	d:cone(along(p - dir.Unit * width * 0.1, dir), width * 0.3, width * 1.35, S.white, 1)
 	d:light(p, col.glow, 12, 1.4)
 end
 
@@ -44,8 +55,8 @@ return {
 			local fly = S.flight(c, 1, S.swing(c, 4, 1.5))
 			local big = S.grow(c)
 			S.launch(d, c, t, 2 * big)
-			S.streak(d, fly, t, 0.18, 6, 0.8 * big, c.color.light, 0.8)
-			comet(d, c, fly, t, 2.2 * big, c.seed)
+			S.streak(d, fly, t, 0.16, 6, 0.7 * big, c.color.light, 0.7)
+			comet(d, c, fly, t, 1.5 * big, c.seed)
 			for i = 1, if d.low then 1 else 3 do
 				local q, x = fly(t - 0.05 * i)
 				if x > 0 and x < 1 then
@@ -83,7 +94,7 @@ return {
 				end
 				S.launch(d, c, t, 2.4)
 				S.streak(d, fly, t, hit * 0.4, 8, 0.8, col.light, 0.9)
-				comet(d, c, fly, t, 1.9, c.seed)
+				comet(d, c, fly, t, 1.5, c.seed)
 				local x = Ease.outQuad(math.clamp(t / hit, 0, 1))
 				local ground = S.ground(c, at)
 				d:ring(ground, radius * (1.5 - 0.5 * x), 0.35, col.main, x)
@@ -106,8 +117,10 @@ return {
 			S.star(d, c, at + Vector3.new(0, 4, 0), 12 * Ease.outQuint(Ease.at(late, 0, 0.09)), S.white, 1 - Ease.at(late, 0.06, 0.17), 0.3, 8, 0.09, col.main)
 			S.wave(d, ground, Ease.at(late, 0, 0.42), 2, radius * 1.35, 1.9, col.main, 1, col.deep)
 			S.wave(d, ground, Ease.at(late, 0.09, 0.55), 1, radius * 1.05, 0.8, col.light, 1, col.deep)
-			S.puffs(d, c, at + Vector3.new(0, 7, 0), late - 0.28, { n = 5, size = 4.4, spread = 4.5, rise = 6, life = 0.62, color = S.smoke, seed = c.seed, alpha = 0.85 })
-			d:sparks(at + Vector3.new(0, 2, 0), late, { n = 18, seed = c.seed, color = col.light, color2 = col.main, speed = 26, spread = 0.5, gravity = 9, size = 0.42, long = 2.4, life = 0.68, drag = 1.6 })
+			S.puffs(d, c, at + Vector3.new(0, 6, 0), late - 0.2, { n = 8, size = 5, spread = 5.5, rise = 7, life = 0.75, color = S.smoke, seed = c.seed, alpha = 0.85, up = 4 })
+			S.soft(d, c, t, hit, "flame", at + Vector3.new(0, 3, 0), { n = 26, size = 5.2, colors = { col.light, col.main, col.deep }, wide = Vector3.new(radius, 4, radius), speed = { 4, 20 }, life = { 0.35, 0.85 }, rise = 26, seed = c.seed })
+			S.soft(d, c, t, hit + 0.02, "embers", at + Vector3.new(0, 3, 0), { n = 24, size = 0.75, colors = { col.light, col.main }, wide = Vector3.new(radius, 3, radius), speed = { 8, 30 }, life = { 0.7, 1.7 }, rise = 9, seed = c.seed })
+			d:sparks(at + Vector3.new(0, 2, 0), late, { n = 14, seed = c.seed, color = col.light, color2 = col.main, speed = 26, spread = 0.5, gravity = 9, size = 0.42, long = 2.4, life = 0.68, drag = 1.6 })
 			d:light(at + Vector3.new(0, 5, 0), col.glow, 34, 3 * fade)
 		end,
 		cues = { { 0, "sound", "fire.skill1" }, { "hit", "sound", "fire.boom" }, { "hit", "shake", 0.28 } },
@@ -142,7 +155,16 @@ return {
 					local tail = root * CFrame.new(0, bob - 0.12 * k, 0) * CFrame.Angles(0, a + math.rad(9 + 13 * k), 0)
 					d:ring(tail, r + 0.2, 1.5 - k * 0.36, if k == 1 then col.light elseif k == 2 then col.main else col.deep, alpha * (1 - k * 0.2), 26)
 				end
-				S.drop(d, c, head * CFrame.Angles(0, 0, 0) * CFrame.Angles(0, 0, -math.pi / 2 - 0.15), 2.3 * alpha, 5, col.deep, col.main, col.light, alpha)
+				local tail = head * CFrame.Angles(0, 0, -math.pi / 2 - 0.15)
+				S.tongue(d, c, tail, 2 * alpha, 6.5, alpha)
+				d:cone(tail * CFrame.Angles(math.pi, 0, 0), 0.95 * alpha, 1.9, col.main, alpha)
+				d:cone(tail * CFrame.new(0, 0.3, 0) * CFrame.Angles(math.pi, 0, 0), 0.55 * alpha, 2.5, S.white, alpha)
+				for k = 1, if d.low then 2 else 6 do
+					local when = c.hit + (k - 1) * (c.attack.time or 2.4) / 6 + i * 0.04
+					if t >= when then
+						S.soft(d, c, t, when, "flame", head.Position, { n = 3, size = 2.6, colors = { col.light, col.main, col.deep }, wide = Vector3.new(1.5, 1, 1.5), speed = { 1, 6 }, rise = 14, seed = i + k }, i * 100)
+					end
+				end
 				-- spoke
 				d:beam((turn * CFrame.new(0, 1.2, -r * 0.24)).Position, head.Position, 0.3, col.main, 0.55 * alpha)
 				-- sparks thrown off the rim
@@ -178,7 +200,7 @@ return {
 			if t < hit then
 				local x = t / hit
 				local heart = mid + Vector3.new(0, 6 + 5 * Ease.smooth(x), 0)
-				d:glyph(ground, 11, col.main, 0.95, t * 1.6, Ease.at(x, 0, 0.55), 5)
+				S.glyph(d, ground, 11, col.main, 0.95, t * 1.6, Ease.at(x, 0, 0.55), 5)
 				-- embers fall inward to one burning point
 				local n = if d.low then 14 else 34
 				for i = 1, n do
@@ -235,7 +257,9 @@ return {
 			end
 			S.wave(d, ground, Ease.at(late, 0, 0.55), 6, radius * 1.12, 5, col.main, 1, col.deep)
 			S.wave(d, ground, Ease.at(late, 0.12, 0.75), 3, radius * 0.95, 2.4, col.light, 1, col.deep)
-			S.puffs(d, c, mid + Vector3.new(0, 16, 0), late - 0.5, { n = 10, size = 9, spread = 16, rise = 12, life = 0.95, color = S.smoke, seed = c.seed, alpha = 0.8 })
+			S.puffs(d, c, mid + Vector3.new(0, 14, 0), late - 0.4, { n = 18, size = 11, spread = 20, rise = 14, life = 1.05, color = S.smoke, seed = c.seed, alpha = 0.85, up = 10 })
+			S.soft(d, c, t, hit, "flame", mid + Vector3.new(0, 4, 0), { n = 46, size = 9, colors = { col.light, col.main, col.deep }, wide = Vector3.new(radius * 1.2, 4, radius * 1.2), speed = { 6, 30 }, life = { 0.4, 1.1 }, rise = 34, seed = c.seed })
+			S.soft(d, c, t, hit + 0.05, "embers", mid + Vector3.new(0, 4, 0), { n = 60, size = 1.1, colors = { col.light, col.main }, wide = Vector3.new(radius * 1.4, 6, radius * 1.4), speed = { 10, 46 }, life = { 1, 2.6 }, rise = 9, seed = c.seed })
 			d:sparks(mid + Vector3.new(0, 4, 0), late, { n = 22, seed = c.seed, color = col.light, color2 = col.main, speed = 58, spread = 0.75, gravity = 12, size = 0.95, long = 2.2, life = 1.05, drag = 1.5 })
 			d:light(mid + Vector3.new(0, 10, 0), col.glow, 60, 4 * fade)
 		end,

@@ -171,7 +171,9 @@ end
 
 local function onHit(e: any)
 	local foe = e.foe
-	if foe and foe.kind == "knight" then
+	if e.burn then
+		return
+	elseif foe and foe.kind == "knight" then
 		say(foe, "hurt", 0.3, 0.35, 0.7)
 	elseif foe and e.stagger then
 		say(foe, if foe.kind == "boss" then "voice" else "cry", 1, 2, 0.9)
@@ -293,7 +295,7 @@ local function forge()
 			fire = world and world:FindFirstChild("forgeFire", true)
 		end
 		local at = if fire and fire:IsA("Attachment") then fire.WorldPosition elseif fire and fire:IsA("BasePart") then fire.CFrame.Position else nil
-		if at and (at - root.Position).Magnitude < FIRE.near and Sound.play("fire.crackle", { at = at, seconds = FIRE.every, volume = 0.7 }) then
+		if at and (at - root.CFrame.Position).Magnitude < FIRE.near and Sound.play("fire.crackle", { at = at, seconds = FIRE.every, volume = 0.7 }) then
 			task.wait(FIRE.every - 4)
 		end
 	end

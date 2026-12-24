@@ -1,9 +1,12 @@
 --!strict
--- Shapes every effect can reuse: stars, blades, crystals, smoke, cranes, notes, cracks, blots and colour-split copies.
+-- Shapes every effect can reuse: stars, blades, crystals, smoke, cranes, tuning forks, cracks, blots, magic circles in our
+-- own writing and colour-split copies.
 -- Like Kit.Draw, each call only says what is on screen in this one frame.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local DrawModule = require(ReplicatedStorage.Shared.Kit.Draw)
+local Letters = require(ReplicatedStorage.Shared.Looks.Areas.Letters)
+local Soft = require(script.Parent.Soft)
 
 local Ease = Kit.Ease
 local along = DrawModule.along
@@ -60,7 +63,8 @@ function S.ground(c: Cast, at: Vector3, lift: number?): CFrame
 	return CFrame.new(at.X, at.Y + (lift or 0.1), at.Z) * c.root.Rotation
 end
 
--- Camera for a book's own burst: close on the caster while the magic gathers, then thrown back so the whole field shows.
+-- Camera for a book's own burst: first right at the book while it wakes, then on the caster while the magic gathers,
+-- then thrown back so the whole field shows.
 -- side: which shoulder (-1 or 1). tall: how far up the camera looks while it waits, for things that form overhead.
 -- See "Ultimates" in docs/INTERFACES.md.
 function S.scene(side: number, tall: number?)
@@ -75,7 +79,18 @@ function S.scene(side: number, tall: number?)
 			local far = (root * CFrame.new(side * 3, 30, 47)).Position
 			local lookNear = (root * CFrame.new(0, 4.2 + (1 + up * 0.55) * x, 0)).Position
 			local lookFar = (root * CFrame.new(0, 4, -8)).Position
-			return near:Lerp(far, pull), lookNear:Lerp(lookFar, pull), 52 - 6 * x + 14 * pull, side * 5 * (1 - pull)
+			local go = Ease.smooth(Ease.at(t, hit * 0.36, hit * 0.62)) -- from the book to the caster
+			if go < 1 then
+				local book: Vector3 = c.from.Position
+				local by = if (root:Inverse() * CFrame.new(book)).X < 0 then -1 else 1 -- it floats at this side
+				local come = Ease.outCubic(Ease.at(t, 0, hit * 0.45))
+				local close = book + root:VectorToWorldSpace(Vector3.new(by * (2.6 - 1.8 * come), -1.2 + 0.5 * come, -5.4 + 0.5 * come))
+				local beside = book + root:VectorToWorldSpace(Vector3.new(by * -0.9, 0.25, 0))
+				near = close:Lerp(near, go)
+				lookNear = beside:Lerp(lookNear, go)
+			end
+			local swing = root:VectorToWorldSpace(Vector3.new(side * 20 * math.sin(pull * math.pi), 0, 0)) -- around what hangs overhead, not through it
+			return near:Lerp(far, pull) + swing, lookNear:Lerp(lookFar, pull), 52 - 6 * x + 14 * pull, side * 5 * (1 - pull)
 		end,
 		dim = function(t: number, c: Cast): number
 			return 0.55 * Ease.at(t, 0, 0.25) * (1 - Ease.at(t, c.hit, c.hit + 0.35))
@@ -307,6 +322,21 @@ function S.drop(d: Draw, c: Cast, cf: CFrame, width: number, length: number, rim
 	end
 end
 
+-- One pointed tongue of flame along the up of cf: dark behind, then the body, then a short hot heart.
+function S.tongue(d: Draw, c: Cast, cf: CFrame, width: number, length: number, alpha: number)
+	if width < 0.05 or length < 0.1 or alpha < 0.02 then
+		return
+	end
+	local col = c.color
+	local gap = S.eye(d, c).Position - cf.Position
+	local to = if gap.Magnitude < 0.1 then UP else gap.Unit
+	if not d.low then
+		d:cone(cf - to * width * 0.25, width * 0.66, length * 1.12, col.deep, alpha)
+	end
+	d:cone(cf, width * 0.5, length, col.main, alpha)
+	d:cone(cf + to * width * 0.3, width * 0.26, length * 0.62, col.light, alpha)
+end
+
 -- Flame standing on `at`: one tall tongue with a hot heart and a small one on each side.
 -- x is its life 0 to 1: it shoots up, licks and lets go of the ground. `small` leaves out what only a close look shows.
 function S.flame(d: Draw, c: Cast, at: Vector3, width: number, height: number, x: number, t: number, seed: number, lean: Vector3?, small: boolean?)
@@ -341,18 +371,65 @@ function S.flame(d: Draw, c: Cast, at: Vector3, width: number, height: number, x
 	end
 end
 
--- Drawn cloud of smoke or dust: flat round puffs that face the camera and share one dark outline. t in seconds.
--- bunch: how many puffs stay together in one small cloud.
-function S.puffs(d: Draw, c: Cast, at: Vector3, t: number, o: { n: number, size: number, spread: number, rise: number?, life: number?, color: Color3, rim: Color3?, seed: number?, alpha: number?, up: number?, bunch: number? })
+-- Real particles, thrown once when t passes `when`: "smoke", "dust", "mist", "flame" or "embers", see Soft.luau.
+-- key tells apart calls of one effect that have the same kind and the same moment.
+function S.soft(d: Draw, c: Cast, t: number, when: number, kind: string, at: Vector3, o: Soft.Options, key: number?)
+	local since = t - when
+	if since < 0 then
+		return
+	end
+	local show = (d.to :: any).soft :: ((any, string, Vector3, Soft.Options, number) -> ())?
+	if show then -- a preview that can show them
+		show(d.to, kind, at, o, since)
+		return
+	elseif not Soft.real or since > 0.25 then
+		return
+	end
+	local done: { [string]: { [number]: boolean } } = c.soft or {}
+	c.soft = done
+	local own: { [number]: boolean } = done[kind] or {}
+	done[kind] = own
+	local id = when + (key or 0)
+	if own[id] then
+		return
+	end
+	own[id] = true
+	local plan = Soft.plan(kind, o, d.low)
+	if plan then
+		local ok, why = pcall(Soft.play, kind, at, plan)
+		if not ok then
+			Soft.real = false
+			warn(`[Blank Page Nights] soft effects: {why}`)
+		end
+	end
+end
+
+-- Cloud of smoke or dust. t in seconds. In the game it is made of real particles, in our previews of soft round layers.
+-- kind: "smoke" hangs in the air, "dust" rolls out over the ground. Without it dark clouds are smoke and pale ones dust.
+-- bunch: how many puffs stay together in one small cloud (previews only).
+type Puffs = { n: number, size: number, spread: number, rise: number?, life: number?, color: Color3, rim: Color3?, seed: number?, alpha: number?, up: number?, bunch: number?, kind: string? }
+function S.puffs(d: Draw, c: Cast, at: Vector3, t: number, o: Puffs)
 	local life = o.life or 0.8
-	if t <= 0 or t >= life then
+	if t <= 0 or t >= life * (if (d.to :: any).soft then 1.4 else 1) then
+		return
+	end
+	local seed = o.seed or 1
+	local rise = o.rise or 1
+	if Soft.real or (d.to :: any).soft then
+		if t < 0.25 or not Soft.real then
+			local dark = o.color.R + o.color.G + o.color.B < 1.2
+			local kind = o.kind or (if dark then "smoke" else "dust")
+			local flat = o.spread * 0.55
+			S.soft(d, c, t, 0, kind, at + Vector3.new(0, o.size * 0.3 + (o.up or 0) * 0.5, 0), {
+				n = o.n * 1.2, size = o.size * 1.5, colors = { o.color, o.color:Lerp(if dark then S.ink else S.white, 0.25) }, wide = Vector3.new(flat, math.max(0.5, o.up or 0.5), flat),
+				life = { life * 0.75, life * 1.4 }, speed = { o.spread * 0.4, o.spread * 1.7 }, rise = rise * 1.2 / (life * life), see = o.alpha, seed = seed,
+			}, seed * 131 + o.size * 17 + o.spread * 7 + math.floor(at.X / 3) * 3.1 + math.floor(at.Z / 3) * 5.3)
+		end
 		return
 	end
 	local n = if d.low then math.ceil(o.n * 0.5) else o.n
-	local seed = o.seed or 1
-	local rim = o.rim or o.color:Lerp(S.ink, 0.62)
-	local shine = o.color:Lerp(S.white, 0.16)
 	local bunch = o.bunch or 1
+	local shade = o.color:Lerp(S.ink, 0.22)
 	for i = 1, n do
 		local s = seed * 3.7 + i * 1.93
 		local own = life * (0.72 + 0.28 * rand(s))
@@ -361,16 +438,14 @@ function S.puffs(d: Draw, c: Cast, at: Vector3, t: number, o: { n: number, size:
 			local group = math.ceil(i / bunch)
 			local a = (group + rand(seed * 2.3 + group) * 0.7) / math.ceil(n / bunch) * TAU + (if bunch > 1 then (rand(s + 1) - 0.5) * 0.8 else 0)
 			local go = Ease.outCubic(x) * o.spread * (0.55 + 0.5 * rand(s + 2))
-			local r = 0.5 * o.size * (0.65 + 0.6 * rand(s + 3)) * math.min(1, x * 7) * (1 - x * x)
-			if r > 0.05 then
-				local p = at + Vector3.new(math.cos(a) * go, (o.rise or 1) * x + (o.up or 0) * rand(s + 4) + r * 0.7, math.sin(a) * go)
-				local cf = S.facing(d, c, p)
-				local alpha = (o.alpha or 1) * math.min(1, (1 - x) * 4)
-				d:disc(cf - cf.UpVector * o.size * 0.55, r * 1.1 + o.size * 0.055, rim, alpha)
-				d:disc(cf, r, o.color, alpha)
-				if not d.low then
-					d:disc(cf * CFrame.new(-r * 0.24, 0.05, -r * 0.3), r * 0.56, shine, alpha)
-				end
+			local r = 0.5 * o.size * (0.75 + 0.6 * rand(s + 3)) * (0.45 + 0.8 * Ease.outCubic(math.min(1, x * 1.6)))
+			local alpha = (o.alpha or 1) * math.min(1, x * 9) * (1 - x) ^ 1.3
+			local p = at + Vector3.new(math.cos(a) * go, rise * x + (o.up or 0) * rand(s + 4) + r * 0.6, math.sin(a) * go)
+			local cf = S.facing(d, c, p, s)
+			d:disc(cf, r * 1.25, shade, alpha * 0.2)
+			d:disc(cf * CFrame.new(0, 0.04, -r * 0.05), r * 0.95, o.color, alpha * 0.32)
+			if not d.low then
+				d:disc(cf * CFrame.new(r * 0.12, 0.08, -r * 0.14), r * 0.6, o.color, alpha * 0.4)
 			end
 		end
 	end
@@ -541,28 +616,80 @@ function S.scraps(d: Draw, at: Vector3, t: number, o: { n: number, seed: number,
 	end
 end
 
--- Music note that faces the camera, with a dark rim.
+-- The mark of sound magic: a golden tuning fork that faces the camera and shivers, with a dark edge. double: a ring hums around it.
 function S.note(d: Draw, c: Cast, at: Vector3, size: number, color: Color3, rim: Color3, alpha: number, roll: number?, double: boolean?)
 	if size < 0.05 or alpha < 0.02 then
 		return
 	end
-	local front = S.facing(d, c, at, roll) * CFrame.Angles(-math.pi / 2, 0, 0) -- now x is right and y is up on screen
+	local flat = S.facing(d, c, at, (roll or 0) * 0.6)
+	local front = flat * CFrame.Angles(-math.pi / 2, 0, 0) -- now x is right and y is up on screen
 	local s = size
+	local hum = 0.035 * math.sin((at.X + at.Y + at.Z) * 9)
 	for layer = if d.low then 2 else 1, 2 do
-		local cf = if layer == 1 then front * CFrame.new(0, 0, -s * 0.3) else front
-		local g = if layer == 1 then s * 0.14 else 0
-		local col = if layer == 1 then rim else color
-		local function head(x: number)
-			d:ball(cf * CFrame.new(x, -s * 0.42, 0) * CFrame.Angles(0, 0, 0.45), Vector3.new(s * 0.56 + g, s * 0.4 + g, s * 0.3), col, alpha)
-			d:box(cf * CFrame.new(x + s * 0.23, s * 0.1, 0), Vector3.new(s * 0.09 + g, s * 1.02 + g, s * 0.09), col, alpha)
+		local cf = if layer == 1 then front * CFrame.new(0, 0, -s * 0.25) else front
+		local g = if layer == 1 then s * 0.13 else 0
+		local tone = if layer == 1 then rim else color
+		for side = -1, 1, 2 do -- the two prongs
+			d:box(cf * CFrame.new(side * s * (0.2 + hum), s * 0.3, 0), Vector3.new(s * 0.1 + g, s * 1.02 + g, s * 0.1), tone, alpha)
 		end
-		if double then
-			head(-s * 0.42)
-			head(s * 0.38)
-			d:box(cf * CFrame.new(s * 0.21, s * 0.56, 0) * CFrame.Angles(0, 0, 0.12), Vector3.new(s * 0.92 + g, s * 0.2 + g, s * 0.1), col, alpha)
+		d:box(cf * CFrame.new(0, -s * 0.24, 0), Vector3.new(s * 0.5 + g, s * 0.11 + g, s * 0.1), tone, alpha)
+		d:cone(cf * CFrame.new(0, -s * 0.24, 0) * CFrame.Angles(math.pi, 0, 0), s * 0.09 + g * 0.5, s * 0.72 + g, tone, alpha)
+	end
+	if double and not d.low then
+		d:ring(flat, s * 0.78, s * 0.07, color, alpha * 0.8)
+	end
+end
+
+-- One letter of our own ink script lying on cf, its head towards -Z. size: how high it is. which: any number.
+function S.letter(d: Draw, cf: CFrame, size: number, color: Color3, alpha: number, which: number)
+	local k = size / 1.6
+	for _, mark in Letters[math.floor(math.abs(which)) % #Letters + 1] do
+		local at = cf * CFrame.new(mark[2] * k, 0, -mark[3] * k)
+		local wide = mark[4] * k
+		if mark[1] == "drop" then
+			d:disc(at, wide / 2, color, alpha)
+		elseif mark[1] == "leaf" then
+			d:box(at * CFrame.Angles(0, math.pi / 4, 0), Vector3.new(wide * 0.75, 0.04, wide * 0.75), color, alpha)
 		else
-			head(0)
-			d:box(cf * CFrame.new(s * 0.38, s * 0.44, 0) * CFrame.Angles(0, 0, -0.75), Vector3.new(s * 0.42 + g, s * 0.16 + g, s * 0.09), col, alpha)
+			d:box(at, Vector3.new(wide, 0.04, mark[5] * k), color, alpha)
+		end
+	end
+end
+
+-- Magic circle: a band of our own writing between two rings, and a star that turns inside it. open 0 to 1 writes it.
+-- Takes the same as d:glyph, so either can stand in for the other. sides 0 leaves out the star.
+function S.glyph(d: Draw, at: CFrame, radius: number, color: Color3, alpha: number, t: number, open: number?, sides: number?)
+	local o = math.min(1, open or 1)
+	if o <= 0 or alpha < 0.02 or radius < 0.1 then
+		return
+	end
+	local arc = 360 * o
+	local w = math.max(0.06, radius * 0.026)
+	local turn = -t * 0.35
+	d:ring(at * CFrame.Angles(0, t * 0.6, 0), radius, w * 1.5, color, alpha, arc)
+	d:ring(at * CFrame.new(0, 0.02, 0) * CFrame.Angles(0, turn, 0), radius * 0.79, w, color, alpha * 0.9, arc)
+	d:ring(at * CFrame.new(0, 0.02, 0) * CFrame.Angles(0, t, 0), radius * 0.4, w, color, alpha * 0.9, arc)
+	local n = if d.low then 8 else 14
+	for i = 1, n do
+		local x = Ease.at(o, i / n * 0.85, i / n * 0.85 + 0.15) -- one letter after the other
+		if x > 0 then
+			local cf = at * CFrame.Angles(0, turn - i / n * TAU, 0) * CFrame.new(0, 0.03, -radius * 0.895)
+			if d.low then
+				d:box(cf, Vector3.new(w * 1.2, 0.03, radius * (if i % 2 == 0 then 0.13 else 0.07)), color, alpha * x)
+			else
+				S.letter(d, cf, radius * 0.125 * (1.6 - 0.6 * x), color, alpha * x, i * 7 + (sides or 0))
+			end
+		end
+	end
+	local points = sides or 4
+	if points > 0 and o > 0.5 then
+		local r = radius * 0.77 * (o - 0.5) * 2
+		for layer = 0, 1 do
+			for i = 1, points do
+				local a = (i + layer * 0.5) / points * TAU + t * 0.5
+				local b = a + TAU / points
+				d:beam(at * Vector3.new(math.cos(a) * r, 0.03, math.sin(a) * r), at * Vector3.new(math.cos(b) * r, 0.03, math.sin(b) * r), w * 0.7, color, alpha * 0.85)
+			end
 		end
 	end
 end

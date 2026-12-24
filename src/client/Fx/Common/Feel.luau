@@ -161,12 +161,18 @@ local function onHit(e: any)
 	local caster = Players:GetPlayerByUserId(e.by)
 	local color = if caster then Pose.color(caster, e.source or "book") else foe.color
 	local attack = Content.attack[e.attack] or { id = "", fx = "" }
-	local heavy = heavyStep(e)
-	local power = e.lift or Blows.power(attack, heavy)
+	local heavy = not e.burn and heavyStep(e)
+	local power = if e.burn then 0 else e.lift or Blows.power(attack, heavy)
 	local tall = (foe.rig.height or (if foe.boss then 12 else 5.5)) + 1
 	Screen.number(foe.id, function()
 		return foe.pos + Vector3.new(0, tall, 0)
-	end, e.n, { big = e.big or heavy or power >= 3, color = color.light })
+	end, e.n, { big = not e.burn and (e.big or heavy or power >= 3), color = color.light })
+	if e.burn then -- they stand on burning ground: it licks at them, but it is no blow
+		if crowded() <= CROWD then
+			play("singe", foe.pos, color, { size = if foe.boss then 1.7 else 1, seed = foe.id + math.floor(os.clock() * 10) })
+		end
+		return
+	end
 	if caster == me then
 		count(e, color.light)
 	end

@@ -115,7 +115,7 @@ local function gather(d: Draw, c: Cast, at: Vector3, floor: number, x: number, t
 		return
 	end
 	local grow = Ease.smooth(math.min(1, x))
-	d:glyph(flat(at, floor + 0.02), wide, c.color.main, 1, t, grow, sides)
+	S.glyph(d, flat(at, floor + 0.02), wide, c.color.main, 1, t, grow, sides)
 	local n = if d.low then 9 else 22
 	for i = 1, n do
 		local s = c.seed + i * 2.3
@@ -172,7 +172,7 @@ local function result(word: string, plan: Plan): (Draw, number, Cast) -> ()
 		end
 		if plan.order >= 6 then -- A and better: a circle on the ground, a flash and light that climbs around the pillar
 			local shut = 1 - Ease.inQuad(Ease.at(crown, life * 0.6, life * 0.95))
-			d:glyph(flat(at, floor + 0.02), 5 + 7 * grade, main, shut, t, Ease.outQuint(Ease.at(crown, 0, 0.35)), plan.order - 2)
+			S.glyph(d, flat(at, floor + 0.02), 5 + 7 * grade, main, shut, t, Ease.outQuint(Ease.at(crown, 0, 0.35)), plan.order - 2)
 			if crown < 0.36 then
 				S.star(d, c, at + UP * 5, (9 + 9 * grade) * Ease.pop(crown / 0.36, 0.25), light, 1 - crown / 0.36, 0, 8, 0.08, main)
 			end
@@ -250,7 +250,7 @@ local function devil(d: Draw, t: number, c: Cast)
 		if crown < 0.4 then
 			S.star(d, c, at + UP * 9, 24 * Ease.pop(crown / 0.4, 0.25), HOT, 1 - crown / 0.4, 0, 10, 0.07, BLOOD)
 		end
-		d:glyph(flat(at, floor + 0.04), 13, c.color.main, gone, t, Ease.outQuint(Ease.at(crown, 0, 0.35)), 5)
+		S.glyph(d, flat(at, floor + 0.04), 13, c.color.main, gone, t, Ease.outQuint(Ease.at(crown, 0, 0.35)), 5)
 		rank(d, c, at + UP * (6.5 + 0.4 * math.sin(t * 2.4)), "SS", 5, plan.wide * calm * 1.2 + 1, crown / 0.24, 1 - Ease.at(crown, 1.9, 2.5))
 	end
 	d:light(at + UP * 5, if crown > 0 then HOT else BLOOD, 50, 3 * gone)

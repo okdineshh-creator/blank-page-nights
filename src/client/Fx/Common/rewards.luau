@@ -120,6 +120,7 @@ local function levelUp(d: Draw, t: number, c: Cast)
 	S.wave(d, flat(at, 0.2), Ease.at(t, 0.12, 0.7), 1, 6, 0.8, S.white, 1)
 	local shut = 1 - Ease.at(t, 0.95, 1.35)
 	d:ring(flat(at, 0.13) * CFrame.Angles(0, t * 1.6, 0), 3.4, 0.3, GOLD, shut, 360 * Ease.outQuint(Ease.at(t, 0.05, 0.4)))
+	S.soft(d, c, t, 0.05, "embers", at + UP, { n = 34, size = 0.55, colors = { S.white, GOLD_PALE, GOLD }, wide = Vector3.new(6, 1, 6), speed = { 2, 9 }, life = { 0.7, 1.5 }, rise = 13, seed = c.seed })
 	pillar(d, at, t, { n = 14, radius = 2.7, high = 15, width = 0.24, color = GOLD, color2 = GOLD_PALE, seed = c.seed, time = 1.2 })
 	spiral(d, at, t, { n = 8, radius = 3.4, high = 9, time = 1.35, size = 1.2, seed = c.seed, trim = GOLD })
 	if t < 0.3 then
@@ -158,7 +159,9 @@ local function rankUp(d: Draw, t: number, c: Cast)
 	if late > 0 then
 		S.wave(d, flat(at, 0.2), Ease.at(late, 0, 0.6), 4, 19, 3.4, GOLD, 1, S.ink)
 		S.wave(d, flat(at, 0.26), Ease.at(late, 0.1, 0.75), 3, 13, 1.3, S.white, 1)
-		d:glyph(flat(at, 0.18), r * 0.84, GOLD_PALE, shut, t, Ease.outQuint(Ease.at(late, 0, 0.3)), 4)
+		S.glyph(d, flat(at, 0.18), r * 0.84, GOLD_PALE, shut, t, Ease.outQuint(Ease.at(late, 0, 0.3)), 4)
+		S.soft(d, c, t, CLOSED, "embers", at + UP, { n = 70, size = 0.75, colors = { S.white, GOLD_PALE, GOLD }, wide = Vector3.new(11, 1, 11), speed = { 3, 16 }, life = { 0.8, 1.9 }, rise = 16, seed = c.seed })
+		S.puffs(d, c, at, late, { n = 14, bunch = 3, size = 3.4, spread = 13, rise = 1.5, life = 0.9, color = Color3.fromHex("D8C79C"), seed = c.seed })
 		pillar(d, at, late, { n = 20, radius = 5, high = 26, width = 0.36, color = GOLD, color2 = GOLD_PALE, seed = c.seed, time = 1.3 })
 		spiral(d, at, late, { n = 14, radius = 5, high = 14, time = 1.5, size = 1.7, seed = c.seed, trim = c.color.main })
 		if late < 0.35 then

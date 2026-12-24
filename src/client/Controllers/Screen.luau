@@ -258,7 +258,7 @@ end
 -- Numbers that would lie on top of each other move apart.
 
 -- kind: "hurt" or "heal", nothing for damage. "total" is one large number in the upper middle of the screen, `at` is not used
-export type Look = { big: boolean?, color: Color3?, kind: string? }
+export type Look = { big: boolean?, color: Color3?, kind: string?, sign: string? }
 
 type Count = {
 	box: Frame, scale: UIScale, main: TextLabel, red: TextLabel, blue: TextLabel,
@@ -270,11 +270,14 @@ type Count = {
 local PLACES = {
 	{ 0, 0 }, { 0, -1 }, { 1, -0.5 }, { -1, -0.5 }, { 1, 0.5 }, { -1, 0.5 }, { 0, -2 }, { 1, -1.5 }, { -1, -1.5 }, { 0, 1 },
 	{ 2, 0 }, { -2, 0 }, { 2, -1 }, { -2, -1 }, { 0, -3 }, { 1, -2.5 }, { -1, -2.5 }, { 2, -2 }, { -2, -2 }, { 0, -4 },
+	{ 1, 1.5 }, { -1, 1.5 }, { 0, 2 },
 }
 
 local STAY, LEAVE, OLD = 0.75, 0.22, 1.7 -- seconds
+local TOP = 0.13 -- the upper part of the screen that belongs to the boss bar and the round, no number goes there
 local counts: { Count } = {}
 local room = 1 -- all numbers get smaller when many are on screen
+local roof = 0 -- where that upper part ends, in pixels
 
 local function make(class: string, parent: Instance, props: { [string]: any }): any
 	local it: any = Instance.new(class :: any)
@@ -341,7 +344,7 @@ function Screen.number(key: any, at: any, amount: number, look: Look?)
 	one.at, one.last = at, now
 	one.total += amount
 	one.blows += 1
-	one.sign = if kind == "heal" then "+" elseif kind == "hurt" then "-" else ""
+	one.sign = if look and look.sign then look.sign elseif kind == "heal" then "+" elseif kind == "hurt" then "-" else ""
 	one.fixed = kind == "total"
 	one.main.TextColor3 = if kind == "heal" then C.health elseif kind == "hurt" then C.danger else (look and look.color) or C.white
 	if look and look.big then
@@ -384,6 +387,7 @@ local function drawCount(one: Count, camera: Camera, now: number, dt: number, fi
 	-- its size without the jump, so that neighbours do not twitch with every hit
 	local calm = fit * (if one.fixed then 1.7 else (1 + grown) * room)
 	one.wide, one.high = (#words * 17 + 10) * calm, 34 * calm
+	one.y = math.max(one.y, roof + one.high / 2) -- a tall boss stands with its head up there
 	local apart = fresh < 0.24 and not Screen.calm()
 	one.red.Visible, one.blue.Visible = apart, apart
 	if apart then
@@ -394,6 +398,9 @@ local function drawCount(one: Count, camera: Camera, now: number, dt: number, fi
 end
 
 local function taken(one: Count, x: number, y: number, before: { Count }): boolean
+	if one.y + y < roof + one.high / 2 then
+		return true
+	end
 	for _, other in before do
 		if math.abs(one.x + x - other.x - other.goX) < (one.wide + other.wide) / 2 and math.abs(one.y + y - other.y - other.goY) < (one.high + other.high) / 2 then
 			return true
@@ -436,7 +443,7 @@ local function spread(now: number, dt: number)
 			one.fresh = false
 			one.dx += (one.goX - one.dx) * step
 			one.dy += (one.goY - one.dy) * step
-			one.box.Position = UDim2.fromOffset(one.x + one.dx, one.y + one.dy)
+			one.box.Position = UDim2.fromOffset(one.x + one.dx, math.max(one.y + one.dy, roof + one.high / 2))
 			if now - one.last < STAY then -- one that is leaving takes no room
 				table.insert(before, one)
 			end
@@ -482,6 +489,7 @@ local function drawAll(dt: number)
 	local size = camera.ViewportSize
 	drawPicture(dt, size)
 	local now, fit = os.clock(), math.clamp(size.Y / 640, 0.62, 1.4)
+	roof = size.Y * TOP
 	for _, one in counts do
 		if one.box.Visible or now - one.last < STAY then
 			drawCount(one, camera, now, dt, fit)

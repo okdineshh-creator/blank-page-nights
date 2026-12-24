@@ -165,8 +165,9 @@ return {
 			S.cracks(d, mid, radius * (0.3 + 0.7 * Ease.at(t, hit - 0.12, hit + 0.1)), 9, Ease.outQuad(open), S.ink, col.glow, fade, c.seed)
 			if t < hit then
 				local x = t / hit
-				d:glyph(ground, 11, col.main, 0.95, t * 0.8, Ease.at(x, 0, 0.5), 4)
+				S.glyph(d, ground, 11, col.main, 0.95, t * 0.8, Ease.at(x, 0, 0.5), 4)
 				local n = if d.low then 6 else 12
+				local eye = S.eye(d, c).Position
 				for i = 1, n do
 					local s = i * 1.9 + c.seed
 					local a = i / n * TAU + t * (0.5 + 0.5 * x)
@@ -174,7 +175,10 @@ return {
 					local lift = Ease.smooth(Ease.at(x, 0.12 * rand(s + 1), 0.8)) * (4 + 11 * rand(s + 2))
 					local shake = 0.18 * x * math.sin(t * 60 + i)
 					local p = mid + Vector3.new(math.cos(a) * r + shake, lift - 0.4, math.sin(a) * r)
-					S.rock(d, CFrame.new(p) * CFrame.Angles(t * 2 + s, t * 1.4, s), 1.6 + 2 * rand(s + 3), STONE, col.main)
+					local size = 1.6 + 2 * rand(s + 3)
+					if (p - eye).Magnitude > size + 5 then -- none of them in the lens
+						S.rock(d, CFrame.new(p) * CFrame.Angles(t * 2 + s, t * 1.4, s), size, STONE, col.main)
+					end
 				end
 				d:motes(mid, t, { n = 14, radius = 14, height = 12, color = col.glow, size = 0.5, period = 1.1, alpha = x })
 				d:light(mid + Vector3.new(0, 3, 0), col.glow, 34, 2.4 * x)

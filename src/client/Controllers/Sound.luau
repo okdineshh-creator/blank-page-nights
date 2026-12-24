@@ -25,6 +25,7 @@ local CLIMB = { 1, 9 / 8, 5 / 4, 4 / 3, 3 / 2, 5 / 3, 15 / 8, 2 } -- repeats tha
 local CLIMB_GAP = 0.6 -- seconds without a repeat before the scale starts again
 local FADE = 0.9 -- seconds for one music to become another, and for a long sound to end
 local FAR = 220 -- studs. Nothing is heard from further away
+local NEAR = 34 -- full loudness up to here
 local AIR = 0.75 -- how loud the background life of a place is
 
 local Sound = {}
@@ -105,7 +106,6 @@ local function newVoice(): Voice
 	local sound = Instance.new("Sound")
 	sound.PlaybackRegionsEnabled = true
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
-	sound.RollOffMinDistance, sound.RollOffMaxDistance = 34, FAR
 	sound.SoundGroup = effects
 	sound.Parent = spot
 	return { sound = sound, spot = spot, name = "", free = 0, weight = 0, at = nil, long = nil }
@@ -173,6 +173,10 @@ function Sound.play(name: string, options: Options?): boolean
 	local what = find(name)
 	local real = what.name
 	local entry = Sounds.list[real or ""]
+	if entry and entry.spare and idOf(entry.file) == "" then -- its file is not there yet: the closest older sound
+		real = entry.spare
+		entry = Sounds.list[real or ""]
+	end
 	local id = if entry then idOf(entry.file) else ""
 	if not real or id == "" then
 		return false
@@ -182,7 +186,8 @@ function Sound.play(name: string, options: Options?): boolean
 	local since = now - (lastPlayed[name] or -9)
 	local place = placeOf(o.at)
 	local camera = Workspace.CurrentCamera
-	if since < (entry.gap or 0.03) or place and camera and (camera.CFrame.Position - place).Magnitude > FAR then
+	local reach = entry.reach or 1
+	if since < (entry.gap or 0.03) or place and camera and (camera.CFrame.Position - place).Magnitude > FAR * reach then
 		return false
 	end
 	local heavy = o.heavy or o.step == 3
@@ -199,6 +204,7 @@ function Sound.play(name: string, options: Options?): boolean
 	sound.PlaybackRegion = NumberRange.new(cut[1], cut[2])
 	sound.LoopRegion = sound.PlaybackRegion
 	sound.Looped = entry.long == true
+	sound.RollOffMinDistance, sound.RollOffMaxDistance = NEAR * reach, FAR * reach
 	sound.PlaybackSpeed = pitch
 	sound.Volume = LOUD * what.volume * (entry.volume or 1) * (o.volume or 1) * (if heavy then 1.25 elseif o.step == 2 then 1.1 else 1)
 	sound.Parent = if place then voice.spot else SoundService
@@ -248,13 +254,14 @@ end
 
 local function newDeck(name: string, mood: string): Deck?
 	local track = Sounds.music[name]
-	if not track or idOf(track.file) == "" then
+	local from: any = if track and idOf(track.file) == "" then track.spare else track
+	if not from or idOf(from.file) == "" then
 		return nil
 	end
 	local deck: Deck = { name = name, layers = {}, loud = {}, mood = mood, on = true, going = false }
 	local all: { Instance } = {}
-	for layer, region in track.layers do
-		local sound = newLoop(name .. "." .. layer, track.file, region, music)
+	for layer, region in from.layers do
+		local sound = newLoop(name .. "." .. layer, from.file, region, music)
 		deck.layers[layer], deck.loud[layer] = sound, 0
 		table.insert(all, sound)
 	end

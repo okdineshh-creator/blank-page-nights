@@ -10,6 +10,7 @@ local Ease = Kit.Ease
 local along = DrawModule.along
 local rand = Ease.rand
 local TAU = 2 * math.pi
+local BRONZE = Color3.fromHex("7A5424")
 type Draw = DrawModule.Draw
 type Fly = (number) -> (Vector3, number)
 
@@ -55,32 +56,36 @@ local function bars(d: Draw, c: S.Cast, cf: CFrame, radius: number, n: number, t
 	end
 end
 
--- Bell hanging from cf: a round shoulder, a wide skirt and a dark lip. swing in degrees.
+-- Outline of a real bell from the shoulder down: how wide it is at each step, 1 = its size.
+local WAIST = { 0.5, 0.64, 0.7, 0.73, 0.76, 0.8, 0.86, 0.95, 1.08, 1.24 }
+
+-- Bronze bell hanging from cf, cut with letters. swing in degrees.
 local function bell(d: Draw, c: S.Cast, cf: CFrame, size: number, swing: number, alpha: number)
 	local col = c.color
 	local hang = cf * CFrame.Angles(0, 0, math.rad(swing))
-	local front = (S.eye(d, c).Position - (cf * CFrame.new(0, -size * 0.6, 0)).Position).Unit * size * 0.17
-	local clap = cf * CFrame.Angles(0, 0, math.rad(-swing * 0.7)) * CFrame.new(0, -size * 1.06, 0)
-	d:ball(clap, size * 0.3, col.deep, alpha)
-	d:ball(clap + front * 0.6, size * 0.2, col.light, alpha)
-	d:ring(hang * CFrame.new(0, size * 0.1, 0) * CFrame.Angles(math.pi / 2, 0, 0), size * 0.17, size * 0.07, col.deep, alpha)
-	-- dark outline, then the gold a step nearer to the camera, then a strip of light
-	d:ball(hang * CFrame.new(0, -size * 0.42, 0), Vector3.new(size * 0.98, size * 0.94, size * 0.98), col.deep, alpha)
-	d:cone(hang * CFrame.new(0, -size * 1.02, 0), size * 0.86, size * 1.02, col.deep, alpha)
-	local near = hang + front
-	d:ball(near * CFrame.new(0, -size * 0.42, 0), Vector3.new(size * 0.9, size * 0.86, size * 0.9), col.main, alpha)
-	d:cone(near * CFrame.new(0, -size * 0.97, 0), size * 0.77, size * 0.94, col.main, alpha)
-	d:post(hang * CFrame.new(0, -size * 0.99, 0), size * 1.76, size * 0.09, col.main, alpha)
-	d:post(hang * CFrame.new(0, -size * 1.04, 0), size * 1.8, size * 0.05, col.deep, alpha)
-	d:post(near * CFrame.new(0, -size * 0.74, 0), size * 1.02, size * 0.05, col.deep, alpha)
-	d:post(near * CFrame.new(0, -size * 0.24, 0), size * 0.83, size * 0.045, col.deep, alpha)
-	local side = S.eye(d, c).RightVector * -size
-	d:ball((hang * CFrame.new(0, -size * 0.45, 0)) + front * 3.3 + side * 0.2, Vector3.new(size * 0.1, size * 0.5, size * 0.1), col.light, alpha)
-	d:ball((hang * CFrame.new(0, -size * 0.86, 0)) + front * 4 + side * 0.32, Vector3.new(size * 0.09, size * 0.16, size * 0.09), col.light, alpha)
+	local clap = cf * CFrame.Angles(0, 0, math.rad(-swing * 0.7)) * CFrame.new(0, -size * 1.2, 0)
+	d:ball(clap, size * 0.26, BRONZE:Lerp(S.ink, 0.4), alpha, "metal")
+	d:ring(hang * CFrame.new(0, size * 0.1, 0) * CFrame.Angles(math.pi / 2, 0, 0), size * 0.15, size * 0.07, BRONZE, alpha)
+	d:ball(hang * CFrame.new(0, -size * 0.16, 0), Vector3.new(size * 0.62, size * 0.42, size * 0.62), BRONZE, alpha, "metal")
+	local step = size * 0.115
+	for i, wide in WAIST do
+		d:post(hang * CFrame.new(0, -size * 0.08 - step * i, 0), size * wide, step * 1.06, BRONZE:Lerp(S.ink, 0.12 * (i % 2)), alpha, "metal")
+	end
+	-- only the bands, the lip and the letters glow
+	local lip = -size * 0.08 - step * (#WAIST + 0.5)
+	d:post(hang * CFrame.new(0, lip, 0), size * 1.3, size * 0.05, col.main, alpha)
+	d:post(hang * CFrame.new(0, lip + step * 2.6, 0), size * 0.94, size * 0.028, col.main, alpha)
+	d:post(hang * CFrame.new(0, -size * 0.3, 0), size * 0.72, size * 0.028, col.main, alpha)
+	if not d.low then
+		for i = 1, 11 do -- a line of our own writing runs around its waist
+			local turn = hang * CFrame.Angles(0, i / 11 * TAU, 0) * CFrame.new(0, -size * 0.56, -size * 0.4)
+			S.letter(d, turn * CFrame.Angles(-math.pi / 2, 0, 0) * CFrame.Angles(0, math.pi, 0), size * 0.2, col.light, alpha, i * 3)
+		end
+	end
 end
 
 return {
-	-- One note rides a ribbon of five lines and leaves round echoes behind.
+	-- A tuning fork rides a ribbon of five lines and leaves round echoes behind.
 	["sound.basic"] = {
 		length = function(c: S.Cast): number
 			return c.hit + 0.24
@@ -143,7 +148,7 @@ return {
 		cues = { { 0, "sound", "sound.skill1" }, { "hit", "shake", 0.18 } },
 	},
 
-	-- The melody jumps from foe to foe on a ribbon of lines. Every landing is one note higher.
+	-- A tuning fork jumps from foe to foe on a ribbon of lines. Every landing sounds one note higher.
 	["sound.skill2"] = {
 		length = function(c: S.Cast): number
 			return S.last(c) + 0.55
@@ -182,7 +187,7 @@ return {
 		cues = { { 0, "sound", "sound.skill2" }, { "each", "sound", "sound.scale" }, { "each", "shake", 0.08 } },
 	},
 
-	-- A golden bell the size of a house swings once above the caster. The sound of it knocks the field flat.
+	-- A bronze bell the size of a house, cut with letters, swings once above the caster. The sound of it knocks the field flat.
 	["sound.burst"] = {
 		length = function(c: S.Cast): number
 			return c.hit + 1.5
@@ -205,7 +210,7 @@ return {
 			end
 			if t < hit then
 				local x = t / hit
-				d:glyph(ground, 11, col.main, 0.95, t, Ease.at(x, 0, 0.5), 5)
+				S.glyph(d, ground, 11, col.main, 0.95, t, Ease.at(x, 0, 0.5), 5)
 				-- quiet rings run inward and notes climb toward the bell
 				for i = 0, 2 do
 					local own = (t * 1.5 + i / 3) % 1
@@ -227,6 +232,9 @@ return {
 				d:ring(S.facing(d, c, core) + off, 26 * Ease.outQuint(Ease.at(late, 0, 0.3)), 1.2, color, alpha)
 			end)
 			S.star(d, c, core, 30 * Ease.outQuint(Ease.at(late, 0, 0.1)), S.white, 1 - Ease.at(late, 0.08, 0.2), 0.2, 8, 0.08, col.main)
+			-- the ground jumps: a ring of dust and gold dust in the air
+			S.puffs(d, c, mid, late, { n = 24, size = 8, spread = radius * 0.85, rise = 4, life = 0.95, color = Color3.fromHex("CDB58A"), seed = c.seed, up = 1.5, kind = "dust" })
+			S.soft(d, c, t, hit, "embers", mid + S.UP * 6, { n = 46, size = 0.9, colors = { col.light, col.main }, wide = Vector3.new(radius, 10, radius), speed = { 8, 34 }, life = { 0.7, 1.7 }, rise = 3, seed = c.seed })
 			-- sound you can see: round waves off the bell, rings of bars over the ground
 			for i = 0, if d.low then 1 else 3 do
 				S.wave(d, S.facing(d, c, core), Ease.at(late, i * 0.12, i * 0.12 + 0.5), 5, 34 - i * 3, 2.4 - i * 0.4, if i % 2 == 0 then col.light else col.main, 0.95, col.deep)

@@ -12,11 +12,14 @@ export type Entry = {
 	climb: boolean?, -- fast repeats walk up the scale
 	long: boolean?, -- made to go round and round, see `seconds` in Sound.play
 	tune: boolean?, -- a clean note, so its pitch does not wander
+	reach: number?, -- heard this many times further than others
+	spare: string?, -- the sound that plays while the file above is not uploaded
 }
 export type Track = {
 	file: string, volume: number,
 	place: boolean, -- the music of a place. Anything else is a show, and the place's music comes back after it
 	layers: { [string]: { number } }, -- calm, fight and boss: same length, they play on top of each other
+	spare: { file: string, layers: { [string]: { number } } }?, -- plays while the file above is not uploaded
 }
 
 return {
@@ -26,11 +29,13 @@ return {
 		["bpn-effects-1"] = "",
 		["bpn-effects-2"] = "",
 		["bpn-effects-3"] = "",
+		["bpn-effects-4"] = "",
 		["bpn-places"] = "",
 		["bpn-music-1"] = "",
 		["bpn-music-2"] = "",
 		["bpn-music-3"] = "",
 		["bpn-music-4"] = "",
+		["bpn-music-5"] = "",
 	} :: { [string]: string },
 
 	list = {
@@ -366,6 +371,34 @@ return {
 		["frost.hush"] = { file = "bpn-effects-3", cuts = { { 133.56, 137.56 } }, most = 2, long = true },
 		["water.trickle"] = { file = "bpn-effects-3", cuts = { { 137.9, 141.9 } }, most = 2, long = true },
 		["wind.long"] = { file = "bpn-effects-3", cuts = { { 142.24, 146.24 } }, most = 2, long = true },
+		["library.dark"] = { file = "bpn-effects-3", cuts = { { 146.48, 148.1 } }, most = 1, weight = 6 },
+		["library.out"] = { file = "bpn-effects-3", cuts = { { 148.22, 148.66 }, { 148.78, 149.22 } }, most = 4, gap = 0.02 },
+		["library.heart"] = { file = "bpn-effects-3", cuts = { { 149.34, 150.26 } }, most = 1, weight = 6 },
+		["library.eyes"] = { file = "bpn-effects-3", cuts = { { 150.38, 151.4 } }, most = 2, weight = 4 },
+		["library.crush"] = { file = "bpn-effects-3", cuts = { { 151.52, 152.04 } }, most = 1, weight = 5 },
+		["library.tear"] = { file = "bpn-effects-3", cuts = { { 152.16, 153.13 } }, most = 1, weight = 7 },
+		["library.grip"] = { file = "bpn-effects-3", cuts = { { 153.25, 153.87 }, { 153.99, 154.61 } }, most = 2, weight = 5 },
+		["library.rip"] = { file = "bpn-effects-3", cuts = { { 154.73, 156.05 } }, most = 1, weight = 7 },
+		["library.leap"] = { file = "bpn-effects-3", cuts = { { 156.17, 157.19 } }, most = 1, weight = 6 },
+		["library.slam"] = { file = "bpn-effects-3", cuts = { { 157.31, 159.73 } }, most = 1, weight = 9 },
+		["library.devil"] = { file = "bpn-effects-3", cuts = { { 159.85, 165.27 } }, most = 1, weight = 10, tune = true },
+		["library.drop"] = { file = "bpn-effects-3", cuts = { { 165.39, 166.31 } }, most = 1, weight = 6 },
+		["library.chain"] = { file = "bpn-effects-3", cuts = { { 166.43, 167.2 }, { 167.32, 168.09 } }, most = 3, weight = 6 },
+		["library.stamp"] = { file = "bpn-effects-3", cuts = { { 168.21, 168.73 } }, most = 2, weight = 6 },
+		["porthole.roll"] = { file = "bpn-effects-4", cuts = { { 1, 2.52 }, { 2.64, 4.16 } }, most = 1, weight = 3, spare = "any.roll" },
+		["porthole.clonk"] = { file = "bpn-effects-4", cuts = { { 4.28, 5.1 }, { 5.22, 6.04 }, { 6.16, 6.98 } }, most = 2, weight = 3, spare = "any.clang" },
+		["porthole.hop"] = { file = "bpn-effects-4", cuts = { { 7.1, 7.67 }, { 7.79, 8.36 } }, spare = "any.jump" },
+		["porthole.slap"] = { file = "bpn-effects-4", cuts = { { 8.48, 9.3 }, { 9.42, 10.24 }, { 10.36, 11.18 } }, most = 2, weight = 4, spare = "water.slam" },
+		["porthole.whirl"] = { file = "bpn-effects-4", cuts = { { 11.3, 13.52 } }, most = 1, weight = 4, spare = "water.wave" },
+		["porthole.pull"] = { file = "bpn-effects-4", cuts = { { 13.64, 14.41 }, { 14.53, 15.3 } }, most = 2, weight = 2, spare = "any.breath" },
+		["porthole.spout"] = { file = "bpn-effects-4", cuts = { { 15.42, 17.04 } }, most = 2, weight = 5, spare = "water.slam" },
+		["porthole.lid"] = { file = "bpn-effects-4", cuts = { { 17.16, 19.58 } }, most = 1, weight = 7, spare = "any.boom.big" },
+		["porthole.squeak"] = { file = "bpn-effects-4", cuts = { { 19.7, 20.22 }, { 20.34, 20.86 }, { 20.98, 21.5 } }, most = 2, spare = "any.slide" },
+		["porthole.gong"] = { file = "bpn-effects-4", cuts = { { 21.62, 25.84 } }, most = 1, weight = 8, spare = "any.bell.big" },
+		["porthole.burst"] = { file = "bpn-effects-4", cuts = { { 25.96, 28.78 } }, most = 1, weight = 8, spare = "water.burst" },
+		["porthole.tide"] = { file = "bpn-effects-4", cuts = { { 28.9, 31.52 } }, most = 1, weight = 5, spare = "water.wave" },
+		["hit.burn"] = { file = "bpn-effects-4", cuts = { { 31.64, 32.08 }, { 32.2, 32.64 }, { 32.76, 33.2 } }, most = 2, gap = 0.08, spare = "any.snuff" },
+		["world.dolour"] = { file = "bpn-effects-4", cuts = { { 33.32, 41.84 } }, most = 1, weight = 2, reach = 5, spare = "any.bell.big" },
 	} :: { [string]: Entry },
 
 	-- Creatures may call a sound "<their id>.<word>", their animations just "<word>". These are the words.
@@ -538,6 +571,8 @@ return {
 		rattle = "any.chain",
 		net = "any.chain",
 		rope = "any.chain",
+		hook = "any.chain",
+		hooks = "any.chain",
 		steam = "any.steam",
 		hiss = "any.steam",
 		whistle = "any.steam",
@@ -647,6 +682,7 @@ return {
 		cymbal = "any.cymbal",
 		whirlpool = "water.skill2",
 		swirl = "water.skill2",
+		stir = "water.skill2",
 		crack = "earth.crack",
 		rock = "earth.crack",
 		stone = "earth.crack",
@@ -712,8 +748,8 @@ return {
 	} :: { [string]: string },
 
 	music = {
-		city = { file = "bpn-music-1", volume = 0.5, place = true, layers = { calm = { 0.9, 58.5 } } },
-		chimewick = { file = "bpn-music-1", volume = 0.5, place = true, layers = { calm = { 59.9, 115.2846 }, fight = { 116.6846, 172.0693 }, boss = { 173.4693, 228.8539 } } },
+		city = { file = "bpn-music-5", volume = 0.5, place = true, layers = { calm = { 0.9, 76.6895 } }, spare = { file = "bpn-music-1", layers = { calm = { 0.9, 58.5 } } } },
+		chimewick = { file = "bpn-music-5", volume = 0.5, place = true, layers = { calm = { 78.0895, 131.4228 }, fight = { 132.8228, 186.1561 }, boss = { 187.5561, 240.8895 } }, spare = { file = "bpn-music-1", layers = { calm = { 59.9, 115.2846 }, fight = { 116.6846, 172.0693 }, boss = { 173.4693, 228.8539 } } } },
 		library = { file = "bpn-music-1", volume = 0.5, place = false, layers = { calm = { 230.2539, 256.9205 } } },
 		libraryBright = { file = "bpn-music-1", volume = 0.5, place = false, layers = { calm = { 258.3205, 279.1901 } } },
 		paperwood = { file = "bpn-music-2", volume = 0.5, place = true, layers = { calm = { 0.9, 58.5 }, fight = { 59.9, 117.5 }, boss = { 118.9, 176.5 } } },

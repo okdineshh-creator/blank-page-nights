@@ -144,6 +144,7 @@ local function enter(d: Draw, t: number, c: Cast)
 		S.star(d, c, at + UP * 3 * size, 11 * size * flash, S.white, 1, 0.15, 8, 0.08, c.color.main)
 	end
 	S.puffs(d, c, at, late, { n = 15, bunch = 3, size = 4.1 * size, spread = 15 * size, rise = 4, life = 1.15, color = S.paper:Lerp(c.color.main, 0.22), seed = c.seed, up = 1.5 })
+	S.soft(d, c, t, t - late, "embers", at + UP * 2, { n = 50, size = 0.9 * size, colors = { S.white, c.color.light, c.color.main }, wide = Vector3.new(9, 2, 9) * size, speed = { 10 * size, 38 * size }, life = { 0.7, 1.8 }, rise = 5, seed = c.seed })
 	d:sparks(at, late, { n = 16, seed = c.seed, color = STONE_TOP, color2 = c.color.main, speed = 36 * size, spread = 0.24, gravity = 60, size = 1 * size, life = 1.1, kind = "box", mat = "smooth" })
 	d:light(at + UP * 4, c.color.light, 40 * size, 3.4 * flash)
 end
@@ -153,7 +154,7 @@ return {
 	barrierBreak = {
 		length = 2.25,
 		draw = burst,
-		cues = { { 0, "sound", "barrier.break" }, { 0, "split", 1 }, { 0.02, "flash", "light" }, { 0, "shake", 0.8 } },
+		cues = { { 0, "sound", "barrier.break" }, { 0.05, "sound", "earth.crack" }, { 0.6, "sound", "any.slam" }, { 1.1, "sound", "earth.thud" }, { 0, "split", 1 }, { 0.02, "flash", "light" }, { 0, "shake", 0.8 } },
 	},
 	bossEnter = {
 		length = function(c: Cast): number
