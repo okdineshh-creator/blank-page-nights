@@ -363,4 +363,115 @@ function Devil.slabs(d: any, at: CFrame, t: number, radius: number, open: number
 	end
 end
 
+-- ───────────── windows onto the night ─────────────
+export type Night = { pane: Color3, glow: { Color3 }, frame: Color3, star: Color3, seed: number?, stars: number?, edge: number?, deep: number?, bare: boolean? }
+local THICK_IN_MIDDLE = { 0, 1, 1, 0 }
+-- Not a picture but a hole: the stars behind it move when you walk past, because they are far away. cf: its middle, x to the side,
+-- y up. alpha also closes it. Costs about 8 + stars pieces.
+function Devil.window(d: any, cf: CFrame, wide: number, high: number, t: number, alpha: number, o: Night)
+	if wide < 0.1 or high < 0.1 or alpha <= 0.02 then
+		return
+	end
+	local seed, small = o.seed or 1, math.min(wide, high)
+	local e = (o.edge or 0.06) * small
+	d:box(cf, Vector3.new(wide, high, math.min(0.16, small * 0.03)), o.pane, alpha, "neon")
+	local eye = cf:PointToObjectSpace(d.eye.Position)
+	local face = if eye.Z < 0 then -1 else 1
+	local off = face * (math.min(0.16, small * 0.03) * 0.5 + 0.03)
+	local far = math.max(math.abs(eye.Z), 1)
+	-- light that drifts across it, slowly
+	if small > 1.2 then
+		for i = 1, if d.low then 1 else 2 do
+			local lean = 0.7 + i * 1.5 + 0.12 * math.sin(t * 0.3 + i + seed)
+			local dir = Vector3.new(math.cos(lean), math.sin(lean), 0) * small * 0.42
+			local mid = Vector3.new((Ease.rand(seed + i * 3) - 0.5) * wide * 0.3, (Ease.rand(seed + i * 7) - 0.5) * high * 0.3, off)
+			local bend = Vector3.new(-dir.Y, dir.X, 0) * 0.25
+			d:lick(cf * (mid - dir), cf * (mid - dir * 0.33 + bend), cf * (mid + dir * 0.33 - bend), cf * (mid + dir), small * 0.5, small * 0.5, o.glow, THICK_IN_MIDDLE, 0.75 * alpha, "soft")
+		end
+	end
+	local n = o.stars or 9
+	for i = 1, if d.low then math.ceil(n / 2) else n do
+		local a, b, c = Ease.rand(seed + i * 7.3), Ease.rand(seed + i * 3.1), Ease.rand(seed + i * 11.7)
+		local deep = (o.deep or 2) * small * (0.4 + 2.6 * c)
+		local k = deep / (far + deep)
+		local x = (a + k * eye.X / wide) % 1 - 0.5
+		local y = (b + k * eye.Y / high) % 1 - 0.5
+		local size = small * (0.016 + 0.03 * c * c) * (0.8 + 0.3 * math.sin(t * (1.5 + 3 * a) + i))
+		d:ball(cf * Vector3.new(x * wide * 0.94, y * high * 0.94, off), size, o.star, alpha)
+	end
+	if not o.bare then
+		d:box(cf * CFrame.new(0, high / 2 + e / 2, 0), Vector3.new(wide + e * 2, e, e * 1.3), o.frame, alpha, "neon")
+		d:box(cf * CFrame.new(0, -high / 2 - e / 2, 0), Vector3.new(wide + e * 2, e, e * 1.3), o.frame, alpha, "neon")
+		d:box(cf * CFrame.new(wide / 2 + e / 2, 0, 0), Vector3.new(e, high, e * 1.3), o.frame, alpha, "neon")
+		d:box(cf * CFrame.new(-wide / 2 - e / 2, 0, 0), Vector3.new(e, high, e * 1.3), o.frame, alpha, "neon")
+	end
+end
+
+-- a window in black wood with a line of light inside. glass and frame: how much of each is there (0 to 1)
+function Devil.sash(d: any, cf: CFrame, wide: number, high: number, t: number, glass: number, frame: number, thick: number, dark: Color3, o: Night)
+	Devil.window(d, cf, wide, high, t, glass, o)
+	if frame > 0.02 then
+		local line = math.max(0.06, thick * 0.26)
+		local w, h = math.max(0.05, wide - thick * 1.9), math.max(0.05, high - thick * 1.9)
+		for k = -1, 1, 2 do
+			d:box(cf * CFrame.new(0, k * high / 2, 0), Vector3.new(wide + thick * 1.9, thick * 1.9, thick * 1.7), dark, frame, "smooth")
+			d:box(cf * CFrame.new(k * wide / 2, 0, 0), Vector3.new(thick * 1.9, high, thick * 1.7), dark, frame, "smooth")
+			d:box(cf * CFrame.new(0, k * h / 2, 0), Vector3.new(w + line, line, thick * 1.8), o.frame, frame)
+			d:box(cf * CFrame.new(k * w / 2, 0, 0), Vector3.new(line, h, thick * 1.8), o.frame, frame)
+		end
+	end
+end
+
+-- the same as a part of a body: its stars stand still, the frame glows. rot leans it
+function Devil.pane(s: S, bone: string, at: V, wide: number, high: number, edge: number, night: string, frame: string, star: string, stars: number, o: any?)
+	local own: any = o or {}
+	local glow: any = { mat = "neon", shadow = false, line = false, d = own.d }
+	s:box(bone, { wide, high, own.thick or 0.1 }, at, night, { mat = "neon", shadow = false, d = own.d, line = own.line } :: any)
+	for side = -1, 1, 2 do
+		s:box(bone, { edge, high + edge * 2, edge * 1.3 }, { at[1] + side * (wide + edge) / 2, at[2], at[3] }, frame, glow)
+		s:box(bone, { wide, edge, edge * 1.3 }, { at[1], at[2] + side * (high + edge) / 2, at[3] }, frame, glow)
+	end
+	for i = 1, stars do
+		local a, b, c = Ease.rand(i * 7.3 + (own.seed or 1)), Ease.rand(i * 3.7 + (own.seed or 1)), Ease.rand(i * 5.9 + (own.seed or 1))
+		local size = math.min(wide, high) * (0.035 + 0.05 * c * c)
+		for side = if own.both then -1 else (own.side or -1), own.side or -1, 2 do
+			s:ball(bone, { size, size, size * 0.6 }, { at[1] + (a - 0.5) * wide * 0.86, at[2] + (b - 0.5) * high * 0.86, at[3] + side * (own.thick or 0.1) * 0.6 }, star, { mat = "neon", shadow = false, line = false, d = math.max(own.d or 1, if i > 3 then 2 else 1) })
+		end
+	end
+end
+
+-- cubes instead of rocks: black, with a line of light all the way round, and one or two that are only their own edges
+function Devil.cubes(d: any, at: CFrame, t: number, o: Rocks)
+	local seed, up = o.seed or 1, o.rise or 1
+	for i = 1, if d.low then math.ceil(o.n / 2) else o.n do
+		local a, b, c = Ease.rand(i * 7 + seed), Ease.rand(i * 13 + seed), Ease.rand(i * 29 + seed)
+		local own = Ease.back(math.clamp(up * 1.5 - a * 0.5, 0, 1))
+		if own > 0.02 then
+			local turn = (i / o.n + a * 0.08) * math.pi * 2 + t * (o.spin or 0.12) * (0.7 + 0.6 * c)
+			local far = o.near + (o.far - o.near) * b
+			local high = o.low + (o.high - o.low) * ((i * 0.618) % 1) + math.sin(t * (0.7 + 0.5 * a) + i * 2) * 0.22 * o.size
+			-- it turns in clicks, a quarter at a time
+			local beat = t * (0.35 + 0.3 * a) + b
+			local click = math.floor(beat) + Ease.smooth(math.clamp((beat % 1 - 0.72) / 0.28, 0, 1))
+			local size = o.size * (0.45 + 0.85 * c) * math.min(1, own)
+			local cf = at * CFrame.new(math.cos(turn) * far, high * own, math.sin(turn) * far) * CFrame.Angles(0.5 + i, click * math.pi / 2, 0.6 * a)
+			d:box(cf, Vector3.new(size, size, size), o.dark, 1, o.mat or "smooth")
+			d:box(cf * CFrame.new(0, size * (a - 0.5) * 0.4, 0), Vector3.new(size * 1.03, size * 0.05, size * 1.03), o.glow, 1, "neon")
+			d:box(cf * CFrame.new(size * (b - 0.5) * 0.4, 0, 0), Vector3.new(size * 0.05, size * 1.03, size * 1.03), o.glow, 1, "neon")
+		end
+	end
+end
+
+-- a cube that is only its edges. turn: how it lies
+function Devil.wire(d: any, cf: CFrame, size: number, thick: number, color: Color3, alpha: number)
+	local h = size / 2
+	for i = -1, 1, 2 do
+		for k = -1, 1, 2 do
+			d:box(cf * CFrame.new(0, i * h, k * h), Vector3.new(size + thick, thick, thick), color, alpha, "neon")
+			d:box(cf * CFrame.new(i * h, 0, k * h), Vector3.new(thick, size + thick, thick), color, alpha, "neon")
+			d:box(cf * CFrame.new(i * h, k * h, 0), Vector3.new(thick, thick, size + thick), color, alpha, "neon")
+		end
+	end
+end
+
 return Devil
