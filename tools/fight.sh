@@ -13,7 +13,7 @@ if [ -z "$KEEP" ] || [ ! -f dist/game.rbxl ]; then
   lune run tools/world/bake dist/game.rbxl >/dev/null || exit 1
   lune run tools/world/look "$AREA" "out/world/$AREA.json" "${PAINT:-100}" 4 day 20 0.1 >/dev/null || exit 1
 fi
-S="out/fight.json"
+S="${OUT:-out/fight}.json"
 lune run tools/lune/fight -- "$S" "$@" || exit 1
-bash tools/view/film.sh "$S" "out/fight-world.$KIND" || exit 1
-node tools/view/screens.js "$S" "out/fight-world.$KIND" "out/fight.$KIND"
+bash tools/view/film.sh "$S" "${S%.json}-world.$KIND" || exit 1
+node tools/view/screens.js "$S" "${S%.json}-world.$KIND" "${S%.json}.$KIND"

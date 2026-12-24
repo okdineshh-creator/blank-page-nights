@@ -7,176 +7,274 @@ local sim = Sim.new("dist/game.rbxl")
 local function need(p)
 	return sim:need("ReplicatedStorage/Shared/" .. p)
 end
-local Config, Content, Rounds, Odds, Fmt, Theme = need("Config"), need("Content"), need("Rules/Rounds"), need("Rules/Odds"), need("Util/Fmt"), need("Theme")
+local Config, Content, Theme, Fmt = need("Config"), need("Content"), need("Theme"), need("Util/Fmt")
+local Rounds, Levels, Skills, Yard, Chapters, Depth =
+	need("Rules/Rounds"), need("Rules/Levels"), need("Rules/Skills"), need("Rules/Yard"), need("Rules/Chapters"), need("Kit/Depth")
+
 local out = {}
 local function w(s)
 	table.insert(out, s or "")
 end
+local function head(level, title)
+	w("")
+	w(string.rep("#", level) .. " " .. title)
+end
+-- rows of a table; the first row names the columns
+local function grid(rows)
+	w("")
+	for i, row in rows do
+		w("| " .. table.concat(row, " | ") .. " |")
+		if i == 1 then
+			w("|" .. string.rep("---|", #row))
+		end
+	end
+end
 local function cap(s)
 	return string.upper(string.sub(s, 1, 1)) .. string.sub(s, 2)
 end
-local function list(attacks)
-	local names = {}
-	for _, a in attacks do
-		table.insert(names, a.name)
-	end
-	return table.concat(names, ", ")
+local function percent(x)
+	return `{math.floor(x * 100 + 0.5)}%`
 end
+local function names(items)
+	local t = {}
+	for _, item in items do
+		table.insert(t, item.name)
+	end
+	return table.concat(t, ", ")
+end
+local RARITIES = { "common", "uncommon", "rare", "epic", "legendary", "mythic" }
+local R = Config.Run
+
+-- ───────────── the short version ─────────────
 
 w("# Blank Page Nights: the rules")
 w("")
-w("*Draft 1, 24 Dec 2026. Written straight from the game's data. Numbers may still move while a test bot plays the game; names and rules are settled unless you change them. Every name, knight, boss, beast and book here is our own.*")
-w("")
-w("## The game in one minute")
+w("*Draft 2, 25 Dec 2026, for the new loop: walls, levels, a bag you can lose, training, forging, rebirth every six levels. Written straight from the game's data. Numbers may still move while a test bot plays the game. Every name, knight, boss, beast and book here is our own.*")
+head(2, "The game in one minute")
 w("1. The Unwriter wiped the colour out of the world. You are an ink knight with one blank book.")
-w("2. Pick fire, water, air or earth and press your hand on the page. You get **one free grimoire**, common (75%) or uncommon (25%). Then choose a clan.")
-w("3. Break the barrier of an area. Clear waves of drained knights. **After every second wave a boss appears.**")
-w("4. You attack only with your **grimoire** and your **beast**. Hold to cast, aim is automatic, dodge the floor warnings.")
-w("5. Every win pours colour back into the area, and it never leaves again.")
-w("6. Ink buys stronger books and book levels. Torn pages from beasts and bosses open the **Endless Library**, where beasts and ally knights climb out of a vessel.")
-w("7. At **level 50** you can be reborn: twice the damage and ink, then three times, then four.")
+w(`2. Pick fire, water, air or earth and press your hand on the page. You get **one free grimoire**, uncommon {percent(Config.Starter.uncommon)} of the time and otherwise common. Then choose a clan.`)
+w("3. Go through the gate into **Level 1**. Break the wall, beat the wave, collect the loot. **After every second wave a boss appears.**")
+w("4. Then choose: break the next wall and earn more with every wave, or **go home and keep your bag**. If you fall, the bag is lost.")
+w("5. You attack only with your **grimoire** and your **beast**. They fight by themselves; your own taps go first.")
+w("6. In the lobby you sell loot, forge grimoires, beasts and power-ups from it, raise your spells, and let your beast train.")
+w(`7. After Level {Config.Level.rebirth} you can be **reborn**. Your power starts again, everything else stays, and you grow faster than ever.`)
+
+-- ───────────── a run ─────────────
+
+head(2, "A run")
+w(`- **The wall.** Every wave stands behind a wall. One or two spells break it.`)
+w(`- **The clock.** After a win a new wall stands and a clock runs for {R and R.respawn or 25} seconds. Break the wall for the next wave, go home, or wait: then the same enemies come back, so you can stay in one place and farm.`)
+w("- **The way on.** Behind a captain's wall lies the next level. The run goes on, with the same bag.")
+w(`- **Run bonus.** Every new wave in a run adds {percent(R and R.bonus or 0.04)} to power, ink and loot luck, up to {percent(R and R.bonusMost or 1)}. It ends with the run.`)
+w("- **Falling** ends the run. You lose the bag, your place in the level and the run bonus. Power, ink, grimoires, beasts, allies, forged upgrades and opened levels stay. Three seconds later you are in the lobby.")
+w("- Everybody fights their own waves, so nobody steals kills, and friends nearby raise your ink.")
+
+-- ───────────── loot, forge, luck ─────────────
+
 w("")
-w("## Clans")
-w("| Clan | What it gives |")
-w("|---|---|")
-for _, c in Content.clans do
-	local t = {}
-	for _, p in c.perks do
-		table.insert(t, p.text)
-	end
-	w(`| **{c.name}** | {c.line}. {table.concat(t, ", ")} |`)
+require("./lootrules")(w, need)
+
+-- ───────────── grimoires and spells ─────────────
+
+head(2, "Grimoires")
+local rows = { { "Book", "Rarity", "Magic", "" } }
+for _, b in Content.books do
+	table.insert(rows, { `**{b.name}**`, cap(b.rarity), cap(b.element), b.about .. (if b.starter then " *(a first grimoire)*" else "") })
 end
+grid(rows)
 w("")
-w("## Areas, knights and bosses")
-for _, area in Content.openAreas do
-	local first, last = Rounds.get(area, 1).recommended, Rounds.get(area, #area.rounds).recommended
-	w("")
-	w(`### {area.order}. {area.name}`)
-	w(`*{area.line}.* {cap(area.element)} magic. Recommended power {Fmt.number(first)} to {Fmt.number(last)}. {#area.rounds} rounds, then it loops and gets harder.`)
-	w("")
-	w("| Who | What | Fights with | As your ally |")
-	w("|---|---|---|---|")
-	local ks = {}
-	for _, k in Content.knight do
-		if k.area == area.id then
-			table.insert(ks, k)
+do
+	local t = {}
+	for _, rarity in RARITIES do
+		if Config.Power.rarity[rarity] then
+			table.insert(t, `{rarity} {Config.Power.rarity[rarity]}`)
 		end
 	end
-	table.sort(ks, function(a, b)
-		return Theme.Rarity[a.rarity].order < Theme.Rarity[b.rarity].order
+	w(`Rarity multiplies your power: {table.concat(t, ", ")}. Ink raises the book level, and that level belongs to you, so a new book is never weaker. The cover changes at book level {table.concat(Config.Book.lookLevels, ", ")}.`)
+end
+
+head(2, "Spells")
+rows = { { "Magic", "Basic", "Skill 1", "Skill 2", "Burst" } }
+for _, id in { "fire", "water", "air", "earth", "sound", "paper", "glass", "storm", "frost", "ink" } do
+	local s = Content.spells[id]
+	table.insert(rows, { `**{Content.element[id].name}**`, s.basic.name, s.skill1.name, s.skill2.name, s.burst.name })
+end
+grid(rows)
+w("")
+w(`- The basic spell and the burst are yours from the start. The two skills are learned in the lobby for {Config.Skills.price.skill1} and {Config.Skills.price.skill2} ink.`)
+w(`- Every rank makes a spell hit {percent(Config.Skills.gain)} harder. There is no highest rank.`)
+w("- The burst is your ultimate until you own a beast. An ultimate waits 60 seconds, and every hit makes it shorter.")
+
+-- ───────────── beasts and ultimates ─────────────
+
+head(2, "Beasts")
+w("One beast walks at your side and fights by itself. Its special and its ultimate have their own buttons.")
+rows = { { "Beast", "Rarity", "Magic", "", "Special", "Ultimate" } }
+for _, b in Content.beasts do
+	table.insert(rows, { `**{b.name}**`, cap(b.rarity), cap(b.element), b.about, b.special.name, b.ultimate.name })
+end
+grid(rows)
+
+head(3, "The rarer the beast, the bigger the ultimate")
+rows = { { "Rarity", "First blow after", "Blows", "The ground stays marked", "It burns enemies", "Camera scene", "The arena turns into its world" } }
+for _, rarity in RARITIES do
+	local d = Depth.By[rarity]
+	if d then
+		table.insert(rows, {
+			cap(rarity), `{d.hit} s`, tostring(#d.blows), `{d.after} s`, if d.burn > 0 then "Yes" else "No",
+			if d.camera then "Yes" else "No", if d.realm then "Yes" else "No",
+		})
+	end
+end
+grid(rows)
+
+-- ───────────── training ─────────────
+
+head(2, "Training in the lobby")
+w("Your beast can attack a target in the lobby for as long as you like, even while you are away from the keyboard. Training pays less than fighting, so going out is always worth it.")
+rows = { { "Target", "", "Power, compared with the first", "Opens at" } }
+for _, target in Yard.targets do
+	local opens = if target.opens.level then `Level {target.opens.level}` elseif target.opens.rebirths then `Rebirth {target.opens.rebirths}` else "The start"
+	table.insert(rows, { `**{target.name}**`, target.line, `x{target.gain}`, opens })
+end
+grid(rows)
+w("")
+w(`- The beast itself gets better too: {percent(Yard.perLevel)} stronger for each training level, for good.`)
+w("- Tap the golden mark when it shows for a bonus. Three in a row pay the most.")
+w(`- Others who train beside you help: {percent(Yard.friend)} more for each, up to {Yard.friends}.`)
+
+-- ───────────── levels, knights, bosses ─────────────
+
+head(2, "Levels")
+w(`Levels go on without end. Levels 1 to {#Content.openAreas} are the areas below; after that they start again, stronger each time. Beating a captain opens the next level. Every rebirth opens {Config.Level.rebirth} more.`)
+for i, area in Content.openAreas do
+	local list = {}
+	for n = 1, #area.rounds do
+		table.insert(list, Rounds.get(area, n).recommended)
+	end
+	head(3, `Level {i}: {area.name}`)
+	w(`*{area.line}.* {cap(area.element)} magic. Power asked: {Fmt.number(math.min(table.unpack(list)))} to {Fmt.number(math.max(table.unpack(list)))}.`)
+	rows = { { "Who", "", "Fights with", "As your ally" } }
+	local knights = {}
+	for _, k in Content.knight do
+		if k.area == area.id then
+			table.insert(knights, k)
+		end
+	end
+	table.sort(knights, function(a, b)
+		local x, y = Theme.Rarity[a.rarity].order, Theme.Rarity[b.rarity].order
+		return if x == y then a.name < b.name else x < y
 	end)
-	for _, k in ks do
-		w(`| **{k.name}** | {cap(k.role)} knight. {k.about} | {k.attack.name} | {k.ally.text} ({k.rarity}) |`)
+	for _, k in knights do
+		table.insert(rows, { `**{k.name}**`, `{cap(k.role)} knight. {k.about}`, k.attack.name, `{k.ally.text} ({k.rarity})` })
 	end
 	for _, kind in { "mid", "captain" } do
 		for _, r in area.rounds do
 			if r.kind == kind then
 				local b = Content.boss[r.boss]
-				w(`| **{b.name}** | {if kind == "mid" then "Mid boss" else "Captain"}. {b.title} | {list(b.attacks)} | {if b.book then "Can drop the " .. Content.book[b.book].name else ""} |`)
+				table.insert(rows, { `**{b.name}**`, `{if kind == "mid" then "Boss" else "Captain"}. {b.title}`, names(b.attacks), if b.book then `Forge its trophies into {Content.book[b.book].name}` else "" })
 				break
 			end
 		end
 	end
+	grid(rows)
 	if #area.wild > 0 then
-		local n = {}
+		local wild = {}
 		for _, id in area.wild do
-			table.insert(n, Content.beast[id].name)
+			table.insert(wild, Content.beast[id])
 		end
 		w("")
-		w(`Wild beasts here: {table.concat(n, ", ")}.`)
+		w(`Wild beasts here: {names(wild)}.`)
 	end
 end
-w("")
-w("### Sealed at launch, seen from far away")
+head(3, "Sealed for now, seen from far away")
 for _, area in Content.areas do
 	if not area.open then
-		w(`- **{area.name}** ({area.element}). {area.line}. {if area.id == "sleepingGiant" then "Bosses: Burr the Roller, Baron Flea. First update." else "Bosses: The Red Pen, The Unwriter. The ending."}`)
+		w(`- **{area.name}** ({area.element}). {area.line}.`)
 	end
 end
-w("")
-w("## Beasts")
-w("Beat it in the wild first, then it can climb out of a vessel. Each one fights beside you on its own, has a special with its own button and an ultimate with a cutscene.")
-w("")
-w("| Beast | | Lives in | On its own | Special | Ultimate |")
-w("|---|---|---|---|---|---|")
-for _, b in Content.beasts do
-	w(`| **{b.name}** | {cap(b.rarity)}, {b.element}. {b.about} | {Content.area[b.area].name} | {b.basic.name} | {b.special.name} | {b.ultimate.name} |`)
+
+-- ───────────── rebirth ─────────────
+
+head(2, "Rebirth")
+w(`Ready as soon as you have opened the last level: {Levels.cap(0)}, then {Levels.cap(1)}, then {Levels.cap(2)} and on. **Only your power starts again.** Ink, loot, grimoires, beasts, allies, forged upgrades and levels stay. Damage and ink become x2, then x3, then x4, without end.`)
+rows = { { "Rebirth", "You also get", "" } }
+for _, p in Config.Rebirth.perks do
+	table.insert(rows, { tostring(p.at), `**{p.name}**`, p.text })
 end
-w("")
-w("## Grimoires")
-w("| Book | Rarity | Magic | | Where from |")
-w("|---|---|---|---|---|")
-for _, b in Content.books do
-	w(`| **{b.name}** | {cap(b.rarity)} | {cap(b.element)} | {b.about} | {if b.starter then "Starter or altar" elseif b.area then "Altar, or its captain in " .. Content.area[b.area].name else "Altar only"} |`)
+grid(rows)
+
+head(3, "The Lost Chapters")
+w(`Every {Chapters.every} rebirths a Lost Chapter opens. Each one adds a new way to play and multiplies your power for good, by more than the one before.`)
+rows = { { "Rebirth", "Chapter", "", "All power" } }
+for n = 1, #Chapters.list do
+	local chapter = Chapters.get(n)
+	table.insert(rows, { tostring(chapter.at), `**{chapter.name}**`, chapter.text .. (if chapter.sealed then " *(sealed until an update)*" else ""), `x{chapter.times}` })
 end
+grid(rows)
 w("")
-w("## Spells")
-w(`Skill 1 opens at level {Config.Skill.skill1}, skill 2 at level {Config.Skill.skill2}. The burst is your ultimate until you own a beast.`)
-w("")
-w("| Magic | Hold to cast | Skill 1 | Skill 2 | Burst |")
-w("|---|---|---|---|---|")
-for _, id in { "fire", "water", "air", "earth", "sound", "paper", "glass", "storm", "frost", "ink" } do
-	local s = Content.spells[id]
-	w(`| **{Content.element[id].name}** | {s.basic.name} | {s.skill1.name} | {s.skill2.name} | {s.burst.name} |`)
+do
+	local notes = {}
+	for _, note in Chapters.notes do
+		table.insert(notes, note)
+	end
+	table.sort(notes, function(a, b)
+		return a.name < b.name
+	end)
+	local t = {}
+	for _, note in notes do
+		table.insert(t, `{note.name} ({string.lower(string.sub(note.text, 1, 1))}{string.sub(note.text, 2)})`)
+	end
+	w(`- **Margin Notes** last until the run ends: {table.concat(t, ", ")}.`)
+	w(`- **Red Ink** has {Chapters.curses} steps. Each makes enemies {percent(Chapters.harder)} stronger and power, ink and luck {percent(Chapters.richer)} better.`)
 end
-w("")
-w("## Power and levels")
-w("- **Power** is the one big number: level x book x book level x rebirths x boosts x beast. It is exactly the damage you do.")
-w(`- Each level adds {math.floor((Config.Power.perLevel - 1) * 100 + 0.5)}%. Book rarity multiplies: common 1, uncommon {Config.Power.rarity.uncommon}, rare {Config.Power.rarity.rare}, epic {Config.Power.rarity.epic}, legendary {Config.Power.rarity.legendary}, mythic {Config.Power.rarity.mythic}.`)
-w("- Each round shows its recommended power as **Easy**, **Fair** or **Hard**.")
-w(`- Book levels go to {Config.Book.maxLevel} and belong to you, so a new book is never weaker. The cover changes at 5, 10, 15 and 20.`)
-w("- Losing costs nothing. You are up again in three seconds, same round.")
-w("- The ultimate waits 60 seconds; every hit makes it shorter.")
-w("")
-w("## Rebirth")
-w(`At level {Config.Level.rebirth}, always. You lose your level and ink. You keep books, book level, beasts, allies, areas and colour. Damage and ink become x2, then x3, x4 and on.`)
-w("")
-for i, p in Config.Rebirth.perks do
-	w(`{i}. **{p.name}.** {p.text}.`)
+
+-- ───────────── clans, allies, away, boards ─────────────
+
+head(2, "Clans")
+rows = { { "Clan", "", "What it gives" } }
+for _, c in Content.clans do
+	local t = {}
+	for _, p in c.perks do
+		table.insert(t, p.text)
+	end
+	table.insert(rows, { `**{c.name}**`, c.line, table.concat(t, ", ") })
 end
+grid(rows)
+
+head(2, "The Endless Library")
+w(`Captains and wild beasts leave torn pages. {Config.Vessel.pages} of them fill a vessel in the Endless Library, and somebody climbs out of it: mostly an **ally knight**, and {percent(Config.Vessel.beastChance)} of the time a beast you have beaten in the wild, always by the {Config.Vessel.beastSure}th vessel. Your very first vessel always holds a beast.`)
 w("")
-w("Ranks: " .. (function()
+w(`Allies stand in your squad and give the boosts from the tables above, {Config.Ally.slots} at a time. A double gives a star, up to {Config.Ally.maxStar}.`)
+
+head(2, "Farming while away")
+w("- **Auto-farm** plays the runs for you: it breaks walls, collects loot and goes home when the bag is full. It never dodges, so playing yourself is still faster.")
+w("- **Training** goes on in the lobby for as long as you are in the game.")
+w(`- **Offline pay** is {percent(Config.Offline.share)} of your farm speed for up to {Config.Offline.hours} hours. Roblox disconnects idle players after 20 minutes, so this takes over from there.`)
+
+head(2, "Leaderboards and ranks")
+w("Three boards stand in the lobby: power, ink earned and waves cleared.")
+w("")
+do
 	local t = {}
 	for _, r in Config.Ranks do
 		table.insert(t, if r.rebirths == 0 then r.name else `{r.name} ({r.rebirths})`)
 	end
-	return table.concat(t, ", ")
-end)() .. `. The ten strongest are called {Config.TopRank}.`)
-w("")
-w("## Farming while away")
-w("- **Auto-farm** opens after your first captain. Full pay. It never dodges and saves the ultimate for bosses, so playing yourself is still faster.")
-w(`- **Offline pay** is {Config.Offline.share * 100}% of your farm speed for up to {Config.Offline.hours} hours. Roblox disconnects idle players after 20 minutes, so this takes over from there.`)
-w("")
-w("## Chances, shown in the game too")
-w(`**Altar** (one roll costs about {Config.Altar.waves} waves of ink, no Robux):`)
-w("")
-w("| Common | Uncommon | Rare | Epic | Legendary | Mythic |")
-w("|---|---|---|---|---|---|")
-local row = {}
-for _, r in Config.Altar.odds do
-	table.insert(row, r.chance .. "%")
+	w(`Your title grows with your rebirths: {table.concat(t, ", ")}. The ten strongest are called {Config.TopRank}.`)
 end
-w("| " .. table.concat(row, " | ") .. " |")
+
+-- ───────────── Robux ─────────────
+
+head(2, "For Robux")
+w("Everything that makes you stronger can also be earned by playing. Ink, torn pages and loot are never sold.")
+rows = { { "Item", "", "Robux", "" } }
+for _, item in Content.shop do
+	table.insert(rows, { `**{item.name}**`, item.line, tostring(item.price), if item.kind == "pass" then "Once, forever" elseif item.limit then "Once" else "As often as you like" })
+end
+grid(rows)
 w("")
-w(`Certain by: epic {Config.Altar.sure.epic} rolls, legendary {Config.Altar.sure.legendary}, mythic {Config.Altar.sure.mythic}. A captain drops its own book {Config.Altar.captainBook * 100}% of the time, and always by the {Config.Altar.captainBookSure}th win.`)
+w("Items that change chances show the exact numbers first and are hidden where Roblox does not allow them.")
 w("")
-w(`**Endless Library** ({Config.Vessel.pages} torn pages fill one vessel). Captains from area 2 give {Config.Vessel.fromCaptain}, a wild beast gives {Config.Vessel.fromWild}, the first win over each wild beast gives {Config.Vessel.fromWildFirst}.`)
-w("")
-w(`- Your **first vessel always holds a beast**. After that a beast comes {Config.Vessel.beastChance * 100}% of the time and always by the {Config.Vessel.beastSure}th vessel. The counter is on screen.`)
-w("- Otherwise an ally knight climbs out. Allies follow you home and give the boosts listed above. Three at a time.")
-w("- Only beasts you have beaten can appear. Between them, rare counts 60, epic 30, legendary 9.")
-w("- A double makes the one you have stronger, up to five stars.")
-w("")
-w("## What the council kept, cut and added")
-w("**Kept:** clans, one free starter grimoire, the breakable barrier, waves with a boss after every second one, automatic aim, a dodge, ultimates with a cutscene, beasts at your side, the altar, book levels, rebirth at 50, auto-farm, offline pay, colour that comes back for good, ranks, codes, three leaderboards (power, ink earned, waves cleared), friends bonus, an effects setting for weak phones.")
-w("")
-w("**Changed:** you pick the magic of your first book and luck only decides common or uncommon. Everyone fights their own waves, so nobody steals kills. The briar maze became a sleeping giant. The ice boss breaks into shards instead of making copies.")
-w("")
-w("**Cut:** trading (scams), duels (a second combat system), skill trees (homework), potions (timers), anything sold for Robux.")
-w("")
-w("**Later:** daily reward, clan war, joining a friend's fight, the last two areas.")
-w("")
-w("**Added:** losing costs nothing, a collection that gives 1% more ink for each new thing you meet, ally knights, a huge shadow beast that lands and leaves after your first captain, switches to turn off any broken part without publishing again.")
-w("")
+
 fs.writeFile("docs/RULES.md", table.concat(out, "\n"))
 print(`docs/RULES.md: {#out} lines`)

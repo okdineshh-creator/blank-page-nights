@@ -2,7 +2,7 @@
 -- Films the real game: its server, its phone side and its screens run together on the test machine, and a pretend
 -- player fights. Nothing is staged, so what goes wrong here goes wrong in the game too.
 --   tools/fight.sh [name=value ...]        writes out/fight.mp4
--- Settings: area=chimewick round=4 (which round the film starts with) seconds=20 level=14 power=1 (health of foes)
+-- Settings: area=chimewick round=4 (which round the film starts with) seconds=20 level=14 booklevel=12
 --   book=tideAtlas beast=puddle element=water clan=saltHerons seed=4 ultimate=12 (seconds into the film) look=0 (camera turn)
 --   stills="2 5 8" (a sheet of these moments instead of a film)
 local fs = require("@lune/fs")
@@ -171,6 +171,14 @@ bot.press = function(self)
 	press(self)
 end
 
+local ask = bot.ask
+bot.ask = function(self, what, ...)
+	if what ~= "Rebirth" then -- not in the middle of a film
+		return ask(self, what, ...)
+	end
+	return nil
+end
+
 local dt = 1 / FPS
 local function step()
 	screens.move(sim.now + dt)
@@ -249,6 +257,13 @@ local function see(label)
 		f.gone = { round(blot.X), round(blot.Z), round(reach) }
 	end
 	most = math.max(most, #f.fx)
+	for _, d in me.PlayerGui:GetDescendants() do -- text that fills its box: the page that draws the screens wants a size
+		if d.ClassName == "TextLabel" and d.TextScaled then
+			local size = d.Size
+			local box = Vector2.new(size.X.Scale * W + size.X.Offset, size.Y.Scale * H + size.Y.Offset)
+			d.TextSize = math.floor(math.min(100, box.Y / 1.2, box.X / math.max(1, #d.Text * 0.45)))
+		end
+	end
 	table.insert(pages, serde.encode("json", screens.snapshot(me.PlayerGui)))
 	scene.frames[#scene.frames] = serde.encode("json", f) -- as text, a long film would not fit into memory otherwise
 end
@@ -257,6 +272,13 @@ if film then
 	scene.cells = nil
 end
 began = sim.now + tonumber(set.lead)
+for _, event in { "round", "clear", "over", "enter", "barrier" } do -- what happens when, to choose the length of a film
+	client("RunView").on(event, function(e)
+		if event ~= "barrier" or e.hp == e.max or e.hp == 0 then
+			print(string.format("%6.2f  %s %s", sim.now - began, event, tostring(e.kind or e.how or e.hp or "")))
+		end
+	end)
+end
 local length = if film then tonumber(set.seconds) else times[#times]
 local next_ = 1
 for i = 1, math.floor((length + tonumber(set.lead)) * FPS + 0.5) do
