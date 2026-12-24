@@ -36,6 +36,55 @@ function material(name, color, alpha) {
   mats.set(key, m);
   return m;
 }
+// painted paper: its colours run from top to bottom and no light changes them
+const PAPER = new THREE.MeshBasicMaterial({ color: "#E9DDC2", side: THREE.BackSide });
+function sheet(x) {
+  const g = new THREE.BufferGeometry(), at = [], col = [], tri = [], c = new THREE.Color();
+  const stops = x.g.length > 1 ? x.g : [x.g[0], [1, x.g[0][1]]];
+  stops.forEach(([t, h], i) => {
+    c.set(h);
+    for (const side of [0.5, -0.5]) { at.push(side * x.w, (0.5 - t) * x.h, -0.1); col.push(c.r, c.g, c.b); }
+    if (i) { const k = i * 2; tri.push(k - 2, k, k - 1, k - 1, k, k + 1); }
+  });
+  g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(tri);
+  const front = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.FrontSide, transparent: x.a < 0.999, opacity: x.a, depthWrite: true }));
+  front.add(new THREE.Mesh(g, PAPER));
+  front.userData.sheet = true;
+  return front;
+}
+// what stands inside the painted circle is gone for now, like Controllers/Stage does it
+let stood = null, was = "";
+function swallow(gone) {
+  const key = JSON.stringify(gone || 0);
+  if (key === was) return;
+  was = key;
+  if (!stood) {
+    stood = [];
+    const m = new THREE.Matrix4();
+    world.children.forEach((mesh) => {
+      if (!mesh.isInstancedMesh) return;
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, m);
+        const e = m.elements; // the columns already hold the sizes
+        const tall = Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9]);
+        if (e[13] + tall / 2 > 0.17) stood.push({ mesh, i, m: m.clone(), x: e[12], z: e[14], gone: false });
+      }
+    });
+  }
+  const none = new THREE.Matrix4().makeScale(0, 0, 0);
+  for (const s of stood) {
+    const now = !!gone && (s.x - gone[0]) ** 2 + (s.z - gone[1]) ** 2 < gone[2] ** 2;
+    if (now !== s.gone) { s.gone = now; s.mesh.setMatrixAt(s.i, now ? none : s.m); s.mesh.instanceMatrix.needsUpdate = true; }
+  }
+}
+// Roblox lamps shine at full strength out to about 70% of their range and only then fall to nothing
+THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replace(
+  /float getDistanceAttenuation\([^)]*\) \{[\s\S]*?\n\}/,
+  "float getDistanceAttenuation( const in float lightDistance, const in float cutoffDistance, const in float decayExponent ) {\n\treturn clamp( cutoffDistance * cutoffDistance / max( lightDistance * lightDistance, 0.01 ) - 1.0, 0.0, 1.0 );\n}",
+);
+const LAMP = 2.5;
 const live = new THREE.Group(), glows = new THREE.Group();
 scene.add(live, glows);
 for (let i = 0; i < 4; i++) glows.add(new THREE.PointLight(0xffffff, 0, 10, 1.4));
@@ -75,16 +124,19 @@ function put(mesh, p, sx, sy, sz) {
 window.draw = (index, cam) => {
   window.last = index;
   const f = film.frames[index], c = cam || f.cam;
+  live.children.forEach((m) => { if (m.userData.sheet) { m.geometry.dispose(); m.material.dispose(); } });
   live.clear();
+  swallow(f.gone);
   let light = 0;
   for (const x of Array.isArray(f.fx) ? f.fx : []) {
     if (x.k === "light") {
       const g = glows.children[light++];
-      if (g) { g.color.set(x.c); g.intensity = x.power * 9; g.distance = x.r * 1.4; g.position.set(...x.p); }
+      if (g) { g.color.set(x.c); g.intensity = x.power * LAMP * Math.PI; g.distance = x.r; g.position.set(...x.p); }
       continue;
     }
     let mesh;
-    if (x.k === "ring") { mesh = new THREE.Mesh(ringGeo(x.i, x.arc || 360), material("flat", x.c, x.a)); put(mesh, x.p, x.r, 1, x.r); }
+    if (x.k === "sheet") { mesh = sheet(x); put(mesh, x.p, 1, 1, 1); }
+    else if (x.k === "ring") { mesh = new THREE.Mesh(ringGeo(x.i, x.arc || 360), material("flat", x.c, x.a)); put(mesh, x.p, x.r, 1, x.r); }
     else { mesh = new THREE.Mesh(FG[x.k], material(x.m || "neon", x.c, x.a)); put(mesh, x.p, ...x.s); mesh.castShadow = x.m !== "neon" && x.m !== "flat" && x.m !== "field" && x.a > 0.7; mesh.receiveShadow = x.a > 0.5; }
     mesh.frustumCulled = false;
     mesh.userData.o = x.o;
@@ -149,7 +201,11 @@ function overlay(frame) {
   for (const p of Array.isArray(h.plates) ? h.plates : []) { // health bars and other plain boxes: x y w h in shares of the screen
     g.save(); g.globalAlpha = p.a ?? 1; g.translate((p.x + p.w / 2) * w, (p.y + p.h / 2) * H); g.rotate(p.r || 0);
     g.fillStyle = p.c;
-    if (Array.isArray(p.g)) { const q = g.createLinearGradient((-p.w / 2) * w, 0, (p.w / 2) * w, 0), c = p.c; q.addColorStop(0, c + Math.round(p.g[0] * 255).toString(16).padStart(2, "0")); q.addColorStop(1, c + Math.round(p.g[1] * 255).toString(16).padStart(2, "0")); g.fillStyle = q; }
+    if (Array.isArray(p.g)) {
+      const a = ((p.gr || 0) * Math.PI) / 180, X = (Math.cos(a) * p.w * w) / 2, Y = (Math.sin(a) * p.h * H) / 2, q = g.createLinearGradient(-X, -Y, X, Y);
+      p.g.forEach((v, i) => q.addColorStop(i / (p.g.length - 1), p.c + Math.round(v * 255).toString(16).padStart(2, "0")));
+      g.fillStyle = q;
+    }
     g.fillRect((-p.w / 2) * w, (-p.h / 2) * H, p.w * w, p.h * H); g.restore();
   }
   for (const t of Array.isArray(h.texts) ? h.texts : []) words(t.t, t.title ? TITLE : LABEL, Math.round(H * t.size), t.x * w, t.y * H, t.c || "#F6EEDC", H * t.size * 0.16, 1, t.a ?? 1);

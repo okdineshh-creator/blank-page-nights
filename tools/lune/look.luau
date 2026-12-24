@@ -108,6 +108,9 @@ local function capture(a, frame, offset, drained, recorder, power)
 		for _, fn in sheet.auras do
 			fn(d, pose.clock, c)
 		end
+		pose:ribbons(d, function(name)
+			return Kit.Sheet.color(sheet, name)
+		end)
 	end
 end
 local function newFrame()
@@ -258,6 +261,24 @@ if FOLDER[kind] then
 			f.cam = cam
 			table.insert(scene.frames, f)
 			step(1 / 20, if moving then 8 else nil)
+		end
+	elseif string.sub(what, -1) == "!" then -- the strike itself, from just before the blow to just after it
+		local name = string.sub(what, 1, -2)
+		local clip = sheet.clips[name]
+		assert(clip, `no clip called {name}`)
+		local hit = clip.hit or clip.length * 0.5
+		reset()
+		a.pose:play(name)
+		local function run(seconds)
+			local n = math.max(1, math.floor(seconds * 60 + 0.5))
+			for _ = 1, n do
+				a.pose:update(base, seconds / n)
+			end
+		end
+		run(hit - 0.14)
+		for i = 0, 7 do
+			shoot(string.format("%s %.2fs", name, hit - 0.14 + i * 0.034), camera(35, h, reach * 2.1, 36, h * 1.5, look))
+			run(0.034)
 		end
 	elseif what ~= "" and what ~= "sheet" then
 		local clip = sheet.clips[what]

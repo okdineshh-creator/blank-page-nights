@@ -11,7 +11,7 @@ if [ "$1" = build ]; then
 fi
 case "$2" in *.mp4) ;; *) exec node tools/view/shoot.js "$1" "$2";; esac
 W="$(mktemp -d)"
-N=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1])).frames.length)' "$1")
+N=$(node -e 'const s=JSON.parse(require("fs").readFileSync(process.argv[1]));console.log(s.count||s.frames.length)' "$1")
 STEP=$(( (N + 2) / 3 ))
 part() { FROM=$(($1 * STEP)) TO=$((($1 + 1) * STEP)) node tools/view/shoot.js "$SRC" "$W/$1.mp4" >/dev/null 2>"$W/$1.log"; }
 SRC="$1"

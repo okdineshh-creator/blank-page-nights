@@ -2,6 +2,7 @@
 # See a model or an effect without Studio. The picture lands in out/.
 #   tools/look.sh knight ringer              four sides, drained, key moments of every clip
 #   tools/look.sh knight ringer attack       eight frames of one clip
+#   tools/look.sh knight ringer attack!      eight frames of the blow itself, with the weapon's trail
 #   tools/look.sh knight ringer attack.mp4   that clip as a film (.gif works too)
 #   tools/look.sh beast puddle turn.mp4      a slow turn
 #   tools/look.sh book tideAtlas sheet 3     a book at cover tier 3 (0 to 4)
@@ -18,6 +19,7 @@ case "$WHAT" in
   reel.*) EXT="${WHAT##*.}"; CLIP=reel; NAME="$2-reel";;
   *.mp4|*.gif) EXT="${WHAT##*.}"; CLIP="film:${WHAT%.*}"; NAME="$2-${WHAT%.*}";;
   sheet) CLIP=sheet;;
+  *!) CLIP="$WHAT"; NAME="$2-${WHAT%!}-blow";;
   *) CLIP="$WHAT"; NAME="$2-$WHAT";;
 esac
 TIER="${4:-0}"; [ "$TIER" != 0 ] && NAME="$NAME-t$TIER"
