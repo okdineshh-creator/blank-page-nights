@@ -1,132 +1,147 @@
 --!strict
--- Ringer: a small bell knight. His coat is a bell, his hat is a bell, and his hand bell is bigger than his head.
+-- Ringer: a young bell knight, quick on his feet. His helm is an iron bell, and so is the weapon on his short pole.
 -- Habit: he checks whether the bell still rings, then hushes it.
 local Kit = require(script.Parent.Parent.Parent.Kit)
+local Moves = require(script.Parent.Parts.moves)
+local Human = require(script.Parent.Parts.human)
 local Aura = Kit.Aura
 
 local GOLD, PALE = Color3.fromHex("F5C542"), Color3.fromHex("FFF0B3")
 
 return function(s: Kit.Builder)
 	s:palette({
-		skin = "F4CFA8", coat = "4B3A8C", coatDeep = "2E2460", lining = "C8324B", brass = "E0A33C", brassPale = "FFE08A",
-		brassDeep = "8A5A12", hair = "2B2338", glove = "F3E9D2", boot = "2A2536", eye = "D9912B", glow = "FFDD66", cheek = "EE9C86",
+		skin = "D8A680", shade = "93624D", coat = "383461", coatDeep = "221F3B", wine = "7E2A3A", bronze = "946B3A", bronzePale = "D2A85C",
+		bronzeDeep = "553C22", iron = "42414F", leather = "4B3427", hair = "5A3826", boot = "2B2631", eye = "D9912B", glow = "FFD15A", ink = "17131C",
 	})
+	s.info.height, s.info.radius = 5.8, 1.6
 
-	-- body: low hips, a bell shaped coat, a big round head
-	s:bone("Hips", "Root", { 0, 1.35, 0 })
-	s:bone("Chest", "Hips", { 0, 0.62, 0 })
-	s:bone("Neck", "Chest", { 0, 0.98, 0 })
-	s:bone("Head", "Neck", { 0, 0.12, -0.04 })
-	s:bone("Hat", "Head", { 0.02, 1.28, 0.1 }, { -6, 0, -7 })
+	s:bone("Hips", "Root", { 0, 2.15, 0 })
+	s:bone("Chest", "Hips", { 0, 0.66, 0 })
+	s:bone("Neck", "Chest", { 0, 1.0, 0 })
+	s:bone("Head", "Neck", { 0, 0.1, -0.04 })
+	s:bone("Hat", "Head", { 0, 0.74, 0.05 }, { -3, 0, -3 })
 	s:bone("Coat", "Hips", { 0, 0.5, 0 })
 
-	-- coat: a smooth bell with a flared hem, open at the front with a red lining
-	s:ball("Coat", { 1.86, 2.3, 1.62 }, { 0, -0.36, 0.03 }, "coat")
-	s:cyl("Coat", 2.02, 0.34, { 0, -0.52, 0.03 }, "coat")
-	s:cyl("Coat", 2.24, 0.3, { 0, -0.78, 0.03 }, "coat")
-	s:cyl("Coat", 2.42, 0.13, { 0, -0.94, 0.03 }, "brass", { mat = "metal" })
-	s:cyl("Coat", 2.3, 0.08, { 0, -1.02, 0.03 }, "lining", { d = 2 })
-	s:cyl("Coat", 2.08, 0.06, { 0, -0.36, 0.03 }, "brassDeep", { mat = "metal", d = 3 })
-	s:box("Coat", { 0.62, 0.98, 0.2 }, { 0, -0.46, -0.96 }, "lining", { rot = { 15, 0, 0 } })
-	s:mirror(function(side)
-		s:box("Coat", { 0.09, 1.0, 0.24 }, { side * 0.35, -0.46, -0.96 }, "brass", { mat = "metal", rot = { 15, 0, side * 3 }, d = 2 })
-	end)
-	for i, a in { -52, 52, -112, 112 } do
+	-- riding coat: a tight waist, long tails that open like a bell, bare legs in front
+	s:ball("Hips", { 1.06, 0.8, 0.86 }, { 0, 0.06, 0 }, "coatDeep")
+	s:cone("Coat", 0.98, 1.5, { 0, -0.62, 0.02 }, "coat")
+	s:cyl("Coat", 2.02, 0.12, { 0, -0.62, 0.02 }, "bronze", { mat = "metal" })
+	s:cyl("Coat", 1.62, 0.07, { 0, -0.34, 0.02 }, "bronzeDeep", { mat = "metal", d = 3 })
+	for i, a in { 180, 130, -130, 82, -82 } do
 		local r = math.rad(a)
-		s:ball("Coat", { 0.2, 0.24, 0.2 }, { math.sin(r) * 1.14, -0.72, -math.cos(r) * 1.14 + 0.03 }, "brassPale", { mat = "metal", d = if i < 3 then 2 else 3 })
+		local x, z = math.sin(r), -math.cos(r)
+		local long = if i == 1 then 1.5 elseif i < 4 then 1.36 else 1.08
+		s:box("Coat", { 0.92, long, 0.1 }, { x * (0.86 + long * 0.1), -0.5 - long * 0.48, z * (0.86 + long * 0.1) }, if i == 1 then "wine" else "coat", { rot = { 12, -a, 0 }, d = if i == 1 then 2 else 1 })
+		s:box("Coat", { 0.95, 0.09, 0.14 }, { x * (0.86 + long * 0.2), -0.5 - long * 0.95, z * (0.86 + long * 0.2) }, "bronze", { rot = { 12, -a, 0 }, mat = "metal", d = if i < 4 then 2 else 3 })
 	end
+	s:box("Coat", { 0.5, 1.5, 0.08 }, { 0, -1.05, -0.88 }, "wine", { rot = { 6, 0, 0 } })
+	s:tri("Coat", { -0.25, -1.79, -0.96 }, { 0.25, -1.79, -0.96 }, { 0, -2.15, -1.0 }, 0.08, "wine", { d = 2 })
+	-- a small gold bell stitched on the front cloth
+	s:cone("Coat", 0.17, 0.34, { 0, -1.12, -0.95 }, "bronzePale", { d = 2, shadow = false })
+	s:box("Coat", { 0.42, 0.07, 0.06 }, { 0, -1.14, -0.97 }, "bronzePale", { rot = { 6, 0, 0 }, d = 2, shadow = false })
 
-	-- chest with a high collar and crossed straps
-	s:ball("Chest", { 1.5, 1.5, 1.12 }, { 0, 0.32, 0 }, "coat")
-	s:ball("Chest", { 1.02, 0.96, 0.5 }, { 0, 0.42, -0.4 }, "coatDeep", { d = 2 })
-	s:cyl("Chest", 1.62, 0.2, { 0, -0.2, 0 }, "brassDeep", { mat = "metal" })
-	s:box("Chest", { 0.46, 0.34, 0.14 }, { 0, -0.2, -0.82 }, "brassPale", { mat = "metal", d = 2 })
-	s:ball("Chest", { 0.17, 0.17, 0.12 }, { 0, -0.2, -0.9 }, "glow", { mat = "neon", d = 2 })
-	s:box("Chest", { 0.17, 1.3, 0.1 }, { 0.02, 0.36, -0.6 }, "brass", { rot = { 6, 0, 34 }, d = 2 })
-	s:cyl("Chest", 1.12, 0.24, { 0, 0.94, 0.02 }, "lining")
-	s:mirror(function(side, L)
-		s:wedge("Chest", { 0.3, 0.46, 0.34 }, { side * 0.36, 1.0, -0.34 }, "coat", { rot = { 0, side * 24, side * -12 }, d = 2 })
-		-- shoulder bells
-		s:bone("Arm" .. L, "Chest", { side * 0.8, 0.68, 0 }, { 0, 0, side * 14 })
-		s:ball("Arm" .. L, { 0.82, 0.58, 0.82 }, { side * 0.04, 0.1, 0 }, "brass", { mat = "metal" })
-		s:cyl("Arm" .. L, 0.92, 0.09, { side * 0.04, -0.08, 0 }, "brassPale", { mat = "metal", d = 2 })
-		s:tube("Arm" .. L, { { 0, 0, 0 }, { side * 0.06, -0.62, 0 } }, 0.52, 0.46, "coat")
-		s:bone("Fore" .. L, "Arm" .. L, { side * 0.06, -0.64, 0 }, { 26, 0, 0 })
-		s:tube("Fore" .. L, { { 0, 0, 0 }, { 0, -0.5, 0 } }, 0.48, 0.5, "coat")
-		s:cyl("Fore" .. L, 0.6, 0.18, { 0, -0.46, 0 }, "lining", { d = 2 })
-		s:bone("Hand" .. L, "Fore" .. L, { 0, -0.68, 0 })
-		s:ball("Hand" .. L, { 0.46, 0.48, 0.46 }, { 0, 0, 0 }, "glove")
-		s:ball("Hand" .. L, { 0.17, 0.3, 0.17 }, { side * -0.2, 0.05, -0.12 }, "glove", { rot = { 20, 0, side * 30 }, d = 3 })
-		-- short legs in big boots
-		s:bone("Leg" .. L, "Hips", { side * 0.42, 0.1, 0 })
-		s:tube("Leg" .. L, { { 0, 0, 0 }, { 0, -0.6, 0 } }, 0.5, 0.44, "coatDeep")
-		s:bone("Foot" .. L, "Leg" .. L, { 0, -0.86, 0 })
-		s:ball("Foot" .. L, { 0.62, 0.62, 0.68 }, { 0, 0, 0 }, "boot")
-		s:ball("Foot" .. L, { 0.66, 0.46, 0.86 }, { 0, -0.2, -0.2 }, "boot")
-		s:box("Foot" .. L, { 0.6, 0.1, 1.0 }, { 0, -0.42, -0.14 }, "brassDeep", { d = 2 })
-		s:cyl("Foot" .. L, 0.66, 0.12, { 0, 0.22, 0 }, "brass", { mat = "metal", d = 2 })
-	end)
-
-	-- head: round face, messy fringe, wide eyes
-	s:ball("Head", { 1.78, 1.6, 1.62 }, { 0, 0.78, 0 }, "skin")
-	s:ball("Head", { 1.92, 1.3, 1.64 }, { 0, 1.08, 0.18 }, "hair")
-	s:ball("Head", { 1.72, 1.2, 0.96 }, { 0, 0.62, 0.5 }, "hair", { d = 2 })
-	-- fringe: thick locks that cross each other
-	for i, f in { { -0.56, 1.2, -0.66, 52, 0.84, 0.44 }, { -0.12, 1.3, -0.78, 30, 0.74, 0.44 }, { 0.36, 1.26, -0.74, -46, 0.9, 0.46 }, { 0.9, 0.84, -0.26, -14, 1.0, 0.36 }, { -0.9, 0.84, -0.26, 14, 1.0, 0.36 } } do
-		s:ball("Head", { f[6], f[5], 0.26 }, { f[1], f[2] - 0.04, f[3] }, "hair", { rot = { 10, 0, f[4] }, d = if i > 3 then 2 else 1, shadow = false })
-	end
-	s:eyes("Head", { 0.36, 0.7, -0.75 }, { 0.32, 0.46 }, "eye", { brow = "hair", tilt = 5, turn = 16, on = "full" })
-	s:mask("Head", { 1.66, 1.42, 0.7 }, { 0, 0.7, -0.52 }, { glow = "glow", drop = -0.04 })
+	-- breastplate over a dark jerkin, belt with a round buckle
+	s:ball("Chest", { 1.3, 1.36, 0.94 }, { 0, 0.4, 0 }, "coat")
+	s:ball("Chest", { 1.16, 1.16, 0.8 }, { 0, 0.48, -0.16 }, "bronze", { mat = "metal" })
+	s:box("Chest", { 0.07, 0.94, 0.1 }, { 0, 0.42, -0.55 }, "bronzePale", { rot = { 2, 0, 0 }, mat = "metal", d = 2 })
+	s:cyl("Chest", 1.24, 0.22, { 0, -0.2, 0 }, "leather")
+	s:ball("Chest", { 0.32, 0.32, 0.16 }, { 0, -0.2, -0.62 }, "bronzePale", { mat = "metal", d = 2 })
+	s:box("Chest", { 0.16, 1.5, 0.09 }, { 0.02, 0.36, -0.56 }, "leather", { rot = { 3, 0, 38 }, d = 2 })
+	-- wine scarf and a stiff collar
+	s:cyl("Chest", 0.94, 0.26, { 0, 0.96, 0 }, "wine")
+	s:ball("Chest", { 0.4, 0.26, 0.3 }, { -0.26, 0.9, -0.36 }, "wine", { d = 2 })
 	s:mirror(function(side)
-		s:ball("Head", { 0.3, 0.14, 0.08 }, { side * 0.56, 0.42, -0.66 }, "cheek", { rot = { 0, side * -26, 0 }, d = 3, shadow = false, on = "full" })
-		s:ball("Head", { 0.2, 0.36, 0.28 }, { side * 0.9, 0.68, 0.02 }, "skin", { d = 2 })
+		s:tri("Chest", { side * 0.12, 0.92, 0.46 }, { side * 0.56, 0.86, 0.1 }, { side * 0.62, 1.42, 0.34 }, 0.09, "coatDeep", { d = 2 })
 	end)
-	s:box("Head", { 0.2, 0.05, 0.06 }, { 0.02, 0.32, -0.76 }, "hair", { rot = { 0, 0, 5 }, face = "open|blink", d = 2, shadow = false, on = "full" })
-	s:ball("Head", { 0.26, 0.24, 0.1 }, { 0.02, 0.3, -0.74 }, "lining", { face = "angry|hurt", d = 2, shadow = false, on = "full" })
-	s:ball("Head", { 0.34, 0.2, 0.1 }, { 0.02, 0.32, -0.74 }, "lining", { face = "happy", d = 2, shadow = false, on = "full" })
 
-	-- hat: a little brass bell worn at an angle, with a clapper that swings
-	s:ball("Hat", { 1.36, 1.9, 1.36 }, { 0, 0.36, 0 }, "brass", { mat = "metal" })
-	s:cyl("Hat", 1.52, 0.26, { 0, 0.22, 0 }, "brass", { mat = "metal" })
-	s:cyl("Hat", 1.78, 0.16, { 0, 0.08, 0 }, "brass", { mat = "metal" })
-	s:cyl("Hat", 2.0, 0.1, { 0, 0, 0 }, "brassPale", { mat = "metal" })
-	s:cyl("Hat", 1.4, 0.16, { 0, 0.5, 0 }, "coat", { d = 2 })
-	s:ball("Hat", { 0.32, 0.34, 0.32 }, { 0, 1.36, 0 }, "brassPale", { mat = "metal", d = 2 })
-	s:bone("Tassel1", "Hat", { 0.16, 1.3, 0.1 }, { 0, 0, -58 })
-	s:bone("Tassel2", "Tassel1", { 0, 0.42, 0 })
-	s:tube("Tassel1", { { 0, 0, 0 }, { 0, 0.44, 0 } }, 0.13, 0.11, "lining")
-	s:tube("Tassel2", { { 0, 0, 0 }, { 0, 0.36, 0 } }, 0.11, 0.1, "lining")
-	s:ball("Tassel2", { 0.26, 0.4, 0.26 }, { 0, 0.52, 0 }, "brassPale")
+	s:mirror(function(side, L)
+		-- shoulder bells
+		s:bone("Arm" .. L, "Chest", { side * 0.72, 0.74, 0 }, { 0, 0, side * 14 })
+		s:ball("Arm" .. L, { 0.8, 0.78, 0.84 }, { side * 0.05, 0.08, 0 }, "iron", { mat = "metal" })
+		s:cyl("Arm" .. L, 0.94, 0.1, { side * 0.06, -0.06, 0 }, "bronzePale", { mat = "metal", rot = { 0, 0, side * -10 } })
+		s:cone("Arm" .. L, 0.1, 0.34, { side * 0.2, 0.38, 0 }, "bronzePale", { mat = "metal", rot = { 0, 0, side * -26 }, d = 2 })
+		s:tube("Arm" .. L, { { 0, 0, 0 }, { side * 0.05, -0.8, 0 } }, 0.44, 0.38, "coat")
+		s:bone("Fore" .. L, "Arm" .. L, { side * 0.05, -0.8, 0 }, { 26, 0, 0 })
+		s:tube("Fore" .. L, { { 0, 0.02, 0 }, { 0, -0.62, 0 } }, 0.36, 0.34, "coatDeep")
+		s:cyl("Fore" .. L, 0.44, 0.42, { 0, -0.38, 0 }, "bronze", { mat = "metal" })
+		s:cyl("Fore" .. L, 0.52, 0.08, { 0, -0.16, 0 }, "bronzePale", { mat = "metal", d = 2 })
+		s:bone("Hand" .. L, "Fore" .. L, { 0, -0.78, 0 })
+		s:ball("Hand" .. L, { 0.34, 0.38, 0.36 }, { 0, 0, 0 }, "leather")
+		s:ball("Hand" .. L, { 0.13, 0.24, 0.13 }, { side * -0.15, 0.04, -0.1 }, "leather", { rot = { 20, 0, side * 30 }, d = 3 })
+		-- long legs, knee plates, riding boots
+		s:bone("Leg" .. L, "Hips", { side * 0.3, 0.02, 0 })
+		s:tube("Leg" .. L, { { 0, 0, 0 }, { 0, -0.96, 0 } }, 0.5, 0.38, "coatDeep")
+		s:tube("Leg" .. L, { { 0, -0.92, 0 }, { 0, -1.8, 0.03 } }, 0.42, 0.34, "boot")
+		s:ball("Leg" .. L, { 0.42, 0.46, 0.32 }, { 0, -0.96, -0.12 }, "bronze", { mat = "metal" })
+		s:box("Leg" .. L, { 0.2, 0.62, 0.1 }, { 0, -1.38, -0.18 }, "bronze", { mat = "metal", rot = { -3, 0, 0 }, d = 2 })
+		s:bone("Foot" .. L, "Leg" .. L, { 0, -1.86, 0 })
+		s:ball("Foot" .. L, { 0.42, 0.44, 0.46 }, { 0, -0.02, 0.02 }, "boot")
+		s:wedge("Foot" .. L, { 0.4, 0.3, 0.56 }, { 0, -0.13, -0.34 }, "boot")
+		s:box("Foot" .. L, { 0.42, 0.07, 0.9 }, { 0, -0.28, -0.18 }, "bronzeDeep", { d = 2 })
+	end)
+
+	-- head: sharp young face, dark hair that sticks out under the helm
+	s:cyl("Neck", 0.38, 0.4, { 0, 0.02, 0 }, "shade", { d = 2 })
+	Human.head(s, 0.96, { skin = "skin", shade = "shade", eye = "eye", brow = "hair", jaw = 0.88, tilt = 9, open = 1.12, on = "full" })
+	s:ball("Head", { 0.84, 0.62, 0.9 }, { 0, 0.7, 0.1 }, "hair")
+	s:ball("Head", { 0.76, 0.66, 0.44 }, { 0, 0.42, 0.28 }, "hair", { d = 2 })
+	for _, x in { -0.24, 0.02, 0.26 } do
+		s:tri("Head", { x - 0.16, 0.4, 0.44 }, { x + 0.16, 0.4, 0.44 }, { x * 1.2, -0.02, 0.6 }, 0.1, "hair", { d = 2, shadow = false, line = false })
+	end
+	s:mask("Head", { 0.84, 0.98, 0.5 }, { 0, 0.46, -0.24 }, { glow = "glow", drop = 0 })
+
+	-- iron bell helm: a high crown with the loop it once hung from, a bronze lip, plates over the cheeks
+	s:ball("Hat", { 0.98, 1.46, 1.06 }, { 0, 0.14, 0 }, "iron", { mat = "metal" })
+	s:cyl("Hat", 1.1, 0.2, { 0, 0.06, 0 }, "iron", { mat = "metal" })
+	s:cyl("Hat", 1.24, 0.1, { 0, -0.05, 0 }, "bronze", { mat = "metal" })
+	s:cyl("Hat", 1.03, 0.07, { 0, 0.4, 0 }, "bronze", { mat = "metal", d = 2 })
+	s:tri("Hat", { -0.12, 0.04, -0.6 }, { 0.12, 0.04, -0.6 }, { 0, 0.62, -0.44 }, 0.08, "bronzePale", { mat = "metal" })
+	s:curve("Hat", { { -0.15, 0.8, 0, 0.09 }, { -0.16, 1.02, 0, 0.09 }, { 0, 1.14, 0, 0.09 }, { 0.16, 1.02, 0, 0.09 }, { 0.15, 0.8, 0, 0.09 } }, 5, "bronzePale", { mat = "metal", d = 2 })
+	s:mirror(function(side)
+		s:box("Head", { 0.07, 0.52, 0.36 }, { side * 0.45, 0.46, 0.0 }, "iron", { mat = "metal", rot = { 8, side * 8, side * 4 } })
+		s:tri("Head", { side * 0.44, 0.24, 0.16 }, { side * 0.44, 0.24, -0.18 }, { side * 0.4, -0.02, -0.16 }, 0.07, "iron", { mat = "metal" })
+	end)
+	s:bone("Tassel1", "Hat", { 0, 0.94, 0.06 }, { 0, 0, -58 })
+	s:bone("Tassel2", "Tassel1", { 0, 0.52, 0 })
+	s:ball("Tassel1", { 0.24, 0.8, 0.22 }, { 0, 0.32, 0 }, "wine")
+	s:ball("Tassel2", { 0.3, 1.05, 0.24 }, { 0, 0.3, 0 }, "wine")
 	s:sway({ "Tassel1", "Tassel2" }, { stiff = 55, damp = 5, lift = 60, wind = 7 })
 
-	-- the hand bell
+	-- the war bell: leather grip, iron collar, a heavy bronze mouth
 	s:bone("Bell", "HandR", { 0, -0.05, -0.08 }, { -118, 0, 0 })
-	s:cyl("Bell", 0.2, 0.7, { 0, 0.02, 0 }, "boot")
-	s:ball("Bell", { 0.3, 0.3, 0.3 }, { 0, -0.36, 0 }, "brassPale", { mat = "metal", d = 2 })
-	s:ball("Bell", { 0.34, 0.24, 0.34 }, { 0, 0.42, 0 }, "brassDeep", { mat = "metal" })
-	s:ball("Bell", { 1.04, 1.36, 1.04 }, { 0, 0.98, 0 }, "brass", { mat = "metal" })
-	s:cyl("Bell", 1.16, 0.3, { 0, 1.14, 0 }, "brass", { mat = "metal" })
-	s:cyl("Bell", 1.36, 0.22, { 0, 1.36, 0 }, "brass", { mat = "metal" })
-	s:cyl("Bell", 1.56, 0.1, { 0, 1.5, 0 }, "brassPale", { mat = "metal" })
-	s:cyl("Bell", 1.3, 0.04, { 0, 1.56, 0 }, "brassDeep", { mat = "metal" })
-	s:cyl("Bell", 1.1, 0.08, { 0, 0.88, 0 }, "coat", { d = 2 })
-	s:bone("Clapper", "Bell", { 0, 0.9, 0 })
-	s:ball("Clapper", { 0.36, 0.36, 0.36 }, { 0, 0.74, 0 }, "glow", { mat = "neon" })
-	s:socket("Hand", "Bell", { 0, 1.6, 0 })
-	s:socket("Mouth", "Head", { 0, 0.3, -0.8 })
-
-	-- half cape on the left shoulder
-	s:chain("Cape", "Chest", 3, { -0.3, 0.78, 0.52 }, { 0, -0.62, 0 }, { 14, 0, 0 })
-	for i = 1, 3 do
-		local w = 0.86 + i * 0.22
-		s:box("Cape" .. i, { w, 0.74, 0.1 }, { -0.1, -0.32, 0 }, "lining", { rot = { 0, 12, -6 } })
-		s:box("Cape" .. i, { w * 0.7, 0.74, 0.09 }, { 0.1 + w * 0.5, -0.3, -0.06 }, "lining", { rot = { 0, -16, 5 }, d = 2, shadow = false })
+	s:cyl("Bell", 0.17, 1.5, { 0, 0.22, 0 }, "leather")
+	s:cone("Bell", 0.12, 0.36, { 0, -0.5, 0 }, "iron", { mat = "metal", rot = { 180, 0, 0 } })
+	s:cyl("Bell", 0.26, 0.12, { 0, -0.5, 0 }, "bronzePale", { mat = "metal", d = 2 })
+	s:cyl("Bell", 0.3, 0.3, { 0, 0.94, 0 }, "iron", { mat = "metal" })
+	s:ball("Bell", { 0.96, 1.14, 0.96 }, { 0, 1.42, 0 }, "bronze", { mat = "metal" })
+	s:cyl("Bell", 1.02, 0.3, { 0, 1.5, 0 }, "bronze", { mat = "metal" })
+	s:cyl("Bell", 1.18, 0.22, { 0, 1.72, 0 }, "bronze", { mat = "metal" })
+	s:cyl("Bell", 1.42, 0.12, { 0, 1.88, 0 }, "bronzePale", { mat = "metal" })
+	s:cyl("Bell", 1.18, 0.05, { 0, 1.94, 0 }, "ink")
+	s:cyl("Bell", 1.06, 0.07, { 0, 1.34, 0 }, "bronzeDeep", { d = 2, mat = "metal" })
+	for i = 1, 4 do
+		local a = math.rad(i * 90 + 45)
+		s:cone("Bell", 0.09, 0.3, { math.cos(a) * 0.62, 1.82, math.sin(a) * 0.62 }, "iron", { mat = "metal", rot = { 0, -i * 90 - 45, -78 }, d = 2 })
 	end
-	s:box("Cape3", { 1.56, 0.1, 0.13 }, { -0.1, -0.66, 0 }, "brass", { mat = "metal", rot = { 0, 12, -6 }, d = 2 })
-	s:box("Cape3", { 1.1, 0.1, 0.12 }, { 0.86, -0.64, -0.06 }, "brass", { mat = "metal", rot = { 0, -16, 5 }, d = 3 })
+	s:bone("Clapper", "Bell", { 0, 1.3, 0 })
+	s:ball("Clapper", { 0.34, 0.34, 0.34 }, { 0, 0.72, 0 }, "glow", { mat = "neon" })
+	s:trail("Bell", { 0, 0.9, 0 }, { 0, 2.0, 0 }, "FFF0B3")
+	s:socket("Hand", "Bell", { 0, 2.0, 0 })
+	s:socket("Mouth", "Head", { 0, 0.22, -0.5 })
+
+	-- torn half cape on the left shoulder
+	s:chain("Cape", "Chest", 3, { -0.3, 0.86, 0.44 }, { 0, -0.76, 0 }, { 14, 0, 0 })
+	for i = 1, 3 do
+		local w = 0.8 + i * 0.12
+		s:soft("Cape" .. i, { w, 0.88, 0.1 }, { -0.12, -0.36, 0 }, "wine", 0.04, { rot = { 0, 10, -5 } })
+		s:box("Cape" .. i, { 0.07, 0.88, 0.13 }, { -0.12 - w * 0.48, -0.36, 0.02 }, "bronze", { rot = { 0, 10, -5 }, mat = "metal", d = 2 })
+	end
+	for i, x in { -0.42, -0.04, 0.3 } do
+		s:tri("Cape3", { x - 0.2, -0.74, 0 }, { x + 0.2, -0.74, 0 }, { x + 0.05, -1.1 - (i % 2) * 0.22, 0.04 }, 0.09, "wine", { d = if i == 2 then 2 else 1 })
+	end
 	s:sway({ "Cape1", "Cape2", "Cape3" }, { stiff = 60, damp = 8, lift = 55, wind = 5, hang = 4 })
 
-	-- ───── animation ─────
+	-- ───── clips ─────
 	s:clip("idle", {
 		length = 4, loop = true,
 		waves = {
@@ -135,9 +150,9 @@ return function(s: Kit.Builder)
 		},
 		keys = {
 			-- shakes the bell by his ear, listens, hushes it with the other hand
-			ArmR = { { 0, 8, 0, 10 }, { 1.6, 8, 0, 10 }, { 2.0, 98, 0, 26, e = "back" }, { 2.2, 90, 0, 26 }, { 2.35, 104, 0, 26 }, { 2.5, 90, 0, 26 }, { 3.2, 92, 0, 24 }, { 3.6, 8, 0, 10 } },
+			ArmR = { { 0, 8, 0, 10 }, { 1.6, 8, 0, 10 }, { 2.0, 98, 0, -16, e = "back" }, { 2.2, 90, 0, -16 }, { 2.35, 104, 0, -16 }, { 2.5, 90, 0, -16 }, { 3.2, 92, 0, -14 }, { 3.6, 8, 0, 10 } },
 			ForeR = { { 0, 16, 0, 0 }, { 1.6, 16, 0, 0 }, { 2.0, 44, 0, 0 }, { 3.2, 44, 0, 0 }, { 3.6, 16, 0, 0 } },
-			ArmL = { { 0, -6, 0, -4 }, { 2.6, -6, 0, -4 }, { 2.95, 82, -30, 0, e = "out" }, { 3.2, 82, -30, 0 }, { 3.6, -6, 0, -4 } },
+			ArmL = { { 0, -6, 0, -4 }, { 2.6, -6, 0, -4 }, { 2.95, 128, -34, 0, e = "out" }, { 3.2, 128, -34, 0 }, { 3.6, -6, 0, -4 } },
 			Head = { { 0, 0, 0, 0 }, { 1.7, 0, 0, 0 }, { 2.05, 2, -18, -12, e = "back" }, { 3.1, 2, -18, -12 }, { 3.5, 0, 0, 0 } },
 		},
 		faces = { { 2.05, "open" }, { 2.95, "happy" }, { 3.4, "open" } },
@@ -175,15 +190,16 @@ return function(s: Kit.Builder)
 		keys = { Chest = { { 0, 0, 0, 0 }, { 0.08, 26, 12, 0, e = "out" }, { 0.36, 0, 0, 0 } }, Head = { { 0, 0, 0, 0 }, { 0.1, 24, 0, 8, e = "out" }, { 0.36, 0, 0, 0 } }, Hat = { { 0, 0, 0, 0 }, { 0.12, 18, 0, 0, y = 0.3, e = "out" }, { 0.36, 0, 0, 0, e = "fall" } }, ArmL = { { 0, 0, 0, 0 }, { 0.1, 30, 0, -40, e = "out" }, { 0.36, 0, 0, 0 } } },
 		faces = { { 0, "hurt" } },
 	})
+	Moves.launch(s, { low = 1.35 })
 	-- spins, sits down hard, hat drops over his eyes
 	s:clip("fall", {
 		length = 1.1, hold = true, fade = 0.05,
 		keys = {
-			Hips = { { 0, 0, 0, 0 }, { 0.3, 20, 160, 0, y = 0.7, z = 0.8, e = "out" }, { 0.55, 34, 330, 0, y = -0.75, z = 1.3, e = "fall" }, { 0.66, 28, 345, 0, y = -0.6, z = 1.3 }, { 0.8, 32, 345, 0, y = -0.78, z = 1.3 } },
+			Hips = { { 0, 0, 0, 0 }, { 0.3, 20, 160, 0, y = 0.7, z = 0.8, e = "out" }, { 0.55, 34, 330, 0, y = -1.6, z = 1.3, e = "fall" }, { 0.66, 28, 345, 0, y = -1.42, z = 1.3 }, { 0.8, 32, 345, 0, y = -1.62, z = 1.3 } },
 			LegL = { { 0, 0, 0, 0 }, { 0.55, 74, 0, -18 } }, LegR = { { 0, 0, 0, 0 }, { 0.55, 74, 0, 18 } },
 			ArmL = { { 0, 0, 0, 0 }, { 0.3, 60, 0, -70 }, { 0.6, 10, 0, -30 } }, ArmR = { { 0, 0, 0, 0 }, { 0.3, 60, 0, 70 }, { 0.6, 4, 0, 26 } },
 			Head = { { 0, 0, 0, 0 }, { 0.5, 20, 0, 0 }, { 0.75, -26, 0, 10, e = "back" } },
-			Hat = { { 0, 0, 0, 0 }, { 0.4, 0, 0, 0, y = 0.9, e = "out" }, { 0.72, -16, 0, 6, y = -0.42, z = -0.16, e = "fall" } },
+			Hat = { { 0, 0, 0, 0 }, { 0.4, 0, 0, 0, y = 0.9, e = "out" }, { 0.72, -16, 0, 6, y = -0.2, z = -0.08, e = "fall" } },
 		},
 		faces = { { 0, "hurt" } },
 	})
@@ -209,7 +225,7 @@ return function(s: Kit.Builder)
 	})
 
 	-- ───── aura: sound you can see ─────
-	-- rings of sound swell out from the bell; small notes circle him
+	-- rings of sound swell out from the bell; sparks of it circle him
 	s:aura(function(d, t, c)
 		local bell = c.socket("Hand")
 		for i = 0, 1 do
@@ -219,18 +235,13 @@ return function(s: Kit.Builder)
 		end
 	end)
 	s:aura(Aura.orbit({
-		n = 3, radius = 1.9, y = 2.6, speed = 0.9, bob = 0.5,
+		n = 3, radius = 1.8, y = 3, speed = 0.9, bob = 0.5,
 		draw = function(d, at, i)
-			-- a tiny music note: head, stem, flag
-			local tilt = at * CFrame.Angles(0, 0, math.rad(-12))
-			d:ball(tilt, Vector3.new(0.24, 0.17, 0.14), GOLD, 0.95)
-			d:box(tilt * CFrame.new(0.1, 0.22, 0), Vector3.new(0.045, 0.44, 0.045), GOLD, 0.95)
-			d:box(tilt * CFrame.new(0.17, 0.4, 0) * CFrame.Angles(0, 0, math.rad(-35)), Vector3.new(0.18, 0.06, 0.045), GOLD, 0.95)
-			if i == 1 and not d.low then
-				d:box(tilt * CFrame.new(0.17, 0.29, 0) * CFrame.Angles(0, 0, math.rad(-35)), Vector3.new(0.18, 0.06, 0.045), GOLD, 0.95)
-			end
+			-- a sharp spark of sound
+			d:box(at * CFrame.Angles(0, i, math.rad(45)), Vector3.new(0.2, 0.2, 0.06), GOLD, 0.95)
+			d:box(at * CFrame.Angles(0, i, 0), Vector3.new(0.05, 0.62, 0.05), PALE, 0.8)
 		end,
 	}))
 	s:aura(Aura.motes({ n = 8, radius = 1.5, height = 4.6, color = PALE, size = 0.12, period = 2.6 }))
-	s:aura(Aura.glow({ color = GOLD, range = 9, power = 0.6, bone = "Clapper" }))
+	s:aura(Aura.glow({ color = GOLD, range = 9, power = 0.25, bone = "Clapper" }))
 end

@@ -1,121 +1,126 @@
 --!strict
--- Chorister: a choir knight built like an organ. Pipes climb his back like stairs, his staff is a tuning fork.
+-- Chorister: a cantor knight in wine red. Organ pipes stand behind him like a cathedral, his glaive is a tuning fork.
 -- Habit: taps the fork, listens to it, hums along.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Moves = require(script.Parent.Parts.moves)
+local Human = require(script.Parent.Parts.human)
 
 local GOLD, PALE = Color3.fromHex("F5C542"), Color3.fromHex("FFF0B3")
 
 return function(s: Kit.Builder)
 	s:palette({
-		skin = "F2C9A6", robe = "7A2540", robeDeep = "4E162C", linen = "F3E9D2", brass = "E0A33C", brassPale = "FFE08A", brassDeep = "8A5A12",
-		hair = "D9702E", ink = "241A28", glow = "FFDD66", eye = "3F8F7A", cheek = "EE9C86",
+		skin = "D9B08F", shade = "9A7263", robe = "64213A", robeDeep = "3A1526", linen = "D8CBB0", brass = "A97C3C", brassPale = "D9B05E", iron = "3C3A49",
+		hair = "CDB68C", ink = "1C1721", glow = "FFD15A", eye = "3F9A80",
 	})
-	s.info.height = 5.6
+	s.info.height = 5.8
 
-	s:bone("Hips", "Root", { 0, 1.3, 0 })
+	s:bone("Hips", "Root", { 0, 2.35, 0 })
 	s:bone("Robe", "Hips", { 0, 0.3, 0 })
 	s:bone("Hem", "Robe", { 0, -0.5, 0 })
-	s:bone("Chest", "Hips", { 0, 0.75, 0 })
-	s:bone("Neck", "Chest", { 0, 1.0, 0 })
-	s:bone("Head", "Neck", { 0, 0.14, -0.04 })
+	s:bone("Chest", "Hips", { 0, 0.72, 0 })
+	s:bone("Neck", "Chest", { 0, 0.98, 0.02 })
+	s:bone("Head", "Neck", { 0, 0.12, -0.04 })
 
-	-- robe: one long smooth cone, a shorter linen one over it
-	s:cone("Hem", 1.36, 3.4, { 0, -1.02, 0 }, "robe")
-	s:cyl("Hem", 2.6, 0.05, { 0, -1.08, 0 }, "robeDeep", { d = 2 })
-	s:cyl("Hem", 2.74, 0.16, { 0, -0.98, 0 }, "brass", { mat = "metal" })
-	s:cone("Robe", 1.2, 2.3, { 0, -0.2, 0 }, "linen")
-	s:cyl("Robe", 2.42, 0.1, { 0, -0.17, 0 }, "brassPale", { mat = "metal", d = 2 })
-	-- little gold drops along the linen edge
-	for i = 0, 7 do
-		local a = math.rad(i * 45 + 22)
-		s:ball("Robe", { 0.2, 0.32, 0.2 }, { math.sin(a) * 1.18, -0.32, -math.cos(a) * 1.18 }, "brass", { mat = "metal", d = if i == 0 or i == 7 then 1 else 3 })
+	-- a long robe, darker inside, with a tabard down the front and the back
+	s:cone("Hem", 1.18, 4.5, { 0, -1.95, 0 }, "robe")
+	s:cyl("Hem", 2.3, 0.06, { 0, -1.96, 0 }, "robeDeep", { d = 2 })
+	s:cyl("Hem", 2.38, 0.12, { 0, -1.88, 0 }, "brass", { mat = "metal" })
+	for _, back in { 0, 180 } do
+		local z = if back == 0 then -1 else 1
+		s:box("Robe", { 0.62, 2.3, 0.1 }, { 0, -1.0, z * 0.84 }, "linen", { rot = { z * -13, 0, 0 }, d = if back == 0 then 1 else 2 })
+		s:tri("Robe", { -0.31, -2.1, z * 1.1 }, { 0.31, -2.1, z * 1.1 }, { 0, -2.5, z * 1.2 }, 0.1, "linen", { d = if back == 0 then 1 else 2 })
+		s:mirror(function(side)
+			s:box("Robe", { 0.07, 2.3, 0.13 }, { side * 0.31, -1.0, z * 0.84 }, "brassPale", { rot = { z * -13, 0, 0 }, mat = "metal", d = 2 })
+		end)
 	end
-	-- a long stole with a note on each end
+	-- his sign: a small tuning fork
+	s:box("Robe", { 0.07, 0.36, 0.12 }, { 0, -1.42, -0.97 }, "robe", { rot = { 13, 0, 0 }, d = 3, shadow = false })
+	s:box("Robe", { 0.34, 0.07, 0.12 }, { 0, -1.24, -0.93 }, "robe", { rot = { 13, 0, 0 }, d = 3, shadow = false })
 	s:mirror(function(side)
-		s:box("Robe", { 0.34, 1.9, 0.08 }, { side * 0.36, 0.72, -0.78 }, "robe", { rot = { 16, 0, side * -4 } })
-		s:ball("Robe", { 0.24, 0.18, 0.08 }, { side * 0.36, -0.02, -1.02 }, "glow", { mat = "neon", rot = { 16, 0, 20 }, d = 2 })
+		s:box("Robe", { 0.07, 0.36, 0.12 }, { side * 0.135, -1.06, -0.89 }, "robe", { rot = { 13, 0, 0 }, d = 3, shadow = false })
 	end)
-	s:ball("Chest", { 1.5, 1.3, 1.16 }, { 0, 0.3, 0 }, "linen")
-	-- pleated ruff
-	for i = 0, 11 do
-		local a = math.rad(i * 30)
-		s:ball("Neck", { 0.4, 0.2, 0.66 }, { math.sin(a) * 0.72, 0.02, -math.cos(a) * 0.72 }, "linen", { rot = { if i % 2 == 0 then 14 else -14, -i * 30, 0 }, d = if i % 2 == 0 then 1 else 2 })
-	end
 
-	-- organ pipes on his back, each one taller than the last
+	-- breastplate, belt, short cape with a stiff collar
+	s:ball("Chest", { 1.12, 1.5, 0.84 }, { 0, 0.26, 0 }, "iron", { mat = "metal" })
+	s:ball("Chest", { 0.92, 0.9, 0.5 }, { 0, 0.42, -0.24 }, "brass", { mat = "metal" })
+	s:cyl("Chest", 0.36, 0.1, { 0, 0.42, -0.48 }, "glow", { mat = "neon", rot = { 90, 0, 0 }, d = 2 })
+	s:cyl("Chest", 0.24, 0.12, { 0, 0.42, -0.49 }, "brass", { mat = "metal", rot = { 90, 0, 0 }, d = 2 })
+	s:cyl("Robe", 0.96, 0.24, { 0, 0.02, 0 }, "ink")
+	s:cyl("Robe", 0.3, 0.12, { 0, 0.02, -0.47 }, "brassPale", { mat = "metal", rot = { 90, 0, 0 }, d = 2 })
+	s:cone("Chest", 1.02, 1.0, { 0, 0.44, 0.06 }, "robe")
+	s:cyl("Chest", 2.06, 0.1, { 0, 0.46, 0.06 }, "brassPale", { mat = "metal", d = 2 })
+	s:mirror(function(side)
+		s:tri("Neck", { side * 0.1, -0.12, 0.4 }, { side * 0.44, -0.12, -0.24 }, { side * 0.5, 0.52, 0.2 }, 0.1, "robeDeep")
+	end)
+
+	-- organ pipes: a tall fan behind his back, the longest in the middle
 	for i = 1, 5 do
-		local h = 1.5 + i * 0.52
-		local x = (i - 3) * 0.47
+		local far = math.abs(i - 3)
+		local h = 3.7 - far * 0.72
 		local name = "Pipe" .. i
-		s:bone(name, "Chest", { x, 0.1, 0.78 - math.abs(i - 3) * 0.09 }, { -5, 0, (3 - i) * 2.5 })
-		s:cyl(name, 0.42, h, { 0, h / 2 - 0.5, 0 }, "brass", { mat = "metal" })
-		s:cyl(name, 0.5, 0.12, { 0, h - 0.52, 0 }, "brassPale", { mat = "metal", d = 2 })
-		s:cyl(name, 0.32, 0.04, { 0, h - 0.45, 0 }, "ink", { d = 3 })
-		s:box(name, { 0.24, 0.12, 0.08 }, { 0, h - 0.95, -0.2 }, "ink", { d = 2 })
-		s:wedge(name, { 0.24, 0.2, 0.1 }, { 0, h - 0.8, -0.2 }, "brassPale", { mat = "metal", d = 3 })
+		s:bone(name, "Chest", { (i - 3) * 0.34, 0.1, 0.62 + far * 0.04 }, { -4, 0, (3 - i) * 11 })
+		s:cyl(name, 0.36, h, { 0, h / 2 - 0.7, 0 }, "brass", { mat = "metal" })
+		s:cone(name, 0.2, 0.7, { 0, h - 0.7, 0 }, "iron", { mat = "metal" })
+		s:cone(name, 0.18, 0.55, { 0, -0.68, 0 }, "iron", { rot = { 180, 0, 0 }, mat = "metal", d = 2 })
+		s:cyl(name, 0.46, 0.14, { 0, h - 0.74, 0 }, "brassPale", { mat = "metal", d = 2 })
+		s:box(name, { 0.2, 0.34, 0.1 }, { 0, h - 1.35, -0.16 }, "ink", { d = 2 })
 	end
-	s:box("Chest", { 2.4, 0.26, 0.2 }, { 0, 0.5, 0.92 }, "brassDeep", { mat = "wood", rot = { 0, 0, 8 }, d = 2 })
+	s:box("Chest", { 1.9, 0.22, 0.2 }, { 0, 0.5, 0.84 }, "iron", { mat = "metal", d = 2 })
 
-	-- arms in wide bell sleeves
+	-- arms: tight sleeves, brass bracers, a hanging half sleeve
 	s:mirror(function(side, L)
-		s:bone("Arm" .. L, "Chest", { side * 0.66, 0.62, 0 }, { if side > 0 then 12 else 26, 0, if side > 0 then 34 else -16 })
-		s:ball("Arm" .. L, { 0.62, 0.6, 0.62 }, { 0, 0.02, 0 }, "robe")
-		s:tube("Arm" .. L, { { 0, 0, 0 }, { side * 0.04, -0.66, 0 } }, 0.5, 0.48, "robe")
-		s:bone("Fore" .. L, "Arm" .. L, { side * 0.04, -0.68, 0 }, { if side > 0 then 50 else 62, if side > 0 then 0 else -24, 0 })
-		s:cone("Fore" .. L, 0.52, 1.5, { 0, -0.72, 0 }, "robe")
-		s:cyl("Fore" .. L, 1.08, 0.1, { 0, -0.7, 0 }, "brass", { mat = "metal" })
-		s:cyl("Fore" .. L, 0.92, 0.04, { 0, -0.76, 0 }, "robeDeep", { d = 2 })
-		s:bone("Hand" .. L, "Fore" .. L, { 0, -0.86, 0 })
-		s:ball("Hand" .. L, { 0.42, 0.44, 0.42 }, { 0, 0, 0 }, "skin")
-		s:ball("Hand" .. L, { 0.16, 0.28, 0.16 }, { side * -0.18, 0.04, -0.12 }, "skin", { rot = { 20, 0, side * 30 }, d = 3 })
-		-- only the shoe tips show under the robe
-		s:bone("Leg" .. L, "Hips", { side * 0.42, 0, 0 })
-		s:bone("Foot" .. L, "Leg" .. L, { 0, -1.02, 0 })
-		s:ball("Foot" .. L, { 0.56, 0.44, 0.96 }, { 0, -0.06, -0.56 }, "ink")
-		s:ball("Foot" .. L, { 0.2, 0.2, 0.2 }, { 0, 0.12, -0.92 }, "brassPale", { mat = "metal", d = 2 })
+		s:bone("Arm" .. L, "Chest", { side * 0.62, 0.6, 0 }, { if side > 0 then 12 else 26, 0, if side > 0 then 34 else -16 })
+		s:ball("Arm" .. L, { 0.62, 0.5, 0.7 }, { side * 0.04, 0.06, 0 }, "iron", { mat = "metal" })
+		s:cone("Arm" .. L, 0.1, 0.5, { side * 0.2, 0.2, 0 }, "brassPale", { rot = { 0, 0, side * -50 }, mat = "metal", d = 2 })
+		s:tube("Arm" .. L, { { 0, 0, 0 }, { side * 0.03, -0.78, 0 } }, 0.42, 0.36, "robe")
+		s:bone("Fore" .. L, "Arm" .. L, { side * 0.03, -0.78, 0 }, { if side > 0 then 50 else 62, if side > 0 then 0 else -24, 0 })
+		s:tube("Fore" .. L, { { 0, 0, 0 }, { 0, -0.72, 0 } }, 0.36, 0.3, "robeDeep")
+		s:cyl("Fore" .. L, 0.42, 0.42, { 0, -0.56, 0 }, "brass", { mat = "metal" })
+		s:tri("Fore" .. L, { 0, -0.1, 0.12 }, { 0, -0.74, 0.16 }, { 0, -0.95, 0.95 }, 0.12, "robe")
+		s:bone("Hand" .. L, "Fore" .. L, { 0, -0.9, 0 })
+		s:ball("Hand" .. L, { 0.3, 0.38, 0.34 }, { 0, 0, 0 }, "ink")
+		s:ball("Hand" .. L, { 0.12, 0.26, 0.12 }, { side * -0.14, 0.04, -0.12 }, "ink", { rot = { 20, 0, side * 30 }, d = 3 })
+		-- iron shoe tips show under the robe
+		s:bone("Leg" .. L, "Hips", { side * 0.3, 0, 0 })
+		s:bone("Foot" .. L, "Leg" .. L, { 0, -2.1, 0 })
+		s:wedge("Foot" .. L, { 0.4, 0.34, 1.0 }, { 0, -0.08, -0.62 }, "iron", { mat = "metal" })
 	end)
 
-	-- head: bowl cut with a dead straight fringe
-	s:ball("Head", { 1.7, 1.62, 1.56 }, { 0, 0.78, 0 }, "skin")
-	s:ball("Head", { 1.98, 1.5, 1.82 }, { 0, 1.08, 0.14 }, "hair")
-	s:cyl("Head", 1.92, 0.5, { 0, 0.86, 0.24 }, "hair")
-	for i = -2, 2 do
-		s:box("Head", { 0.44, 0.5, 0.14 }, { i * 0.36, 1.12, -0.8 + math.abs(i) ^ 1.6 * 0.09 }, "hair", { rot = { -10, i * -17, 0 }, d = if i % 2 == 0 then 1 else 2, shadow = false })
-	end
-	-- two short loops on top, like the end of a note
-	s:bone("Curl", "Head", { 0.1, 1.76, 0.1 }, { 0, 0, -8 })
-	s:curve("Curl", { { 0, 0, 0, 0.2 }, { 0.06, 0.34, 0, 0.17 }, { 0.36, 0.42, 0, 0.13 }, { 0.44, 0.2, 0, 0.09 } }, 5, "hair", { d = 2 })
-	s:sway({ "Curl" }, { stiff = 90, damp = 6, lift = 40, wind = 6 })
-	s:eyes("Head", { 0.36, 0.72, -0.72 }, { 0.32, 0.46 }, "eye", { brow = "hair", tilt = -4, turn = 16, on = "full" })
-	s:mask("Head", { 1.6, 1.36, 0.7 }, { 0, 0.68, -0.5 }, { glow = "glow", drop = -0.04 })
-	-- the mouth is always a little open; when he sings it is most of his face
-	s:ball("Head", { 0.2, 0.24, 0.1 }, { 0, 0.32, -0.73 }, "robeDeep", { face = "open|blink", d = 2, shadow = false, on = "full" })
-	s:ball("Head", { 0.46, 0.62, 0.16 }, { 0, 0.3, -0.7 }, "robeDeep", { face = "angry", shadow = false })
-	s:ball("Head", { 0.3, 0.2, 0.12 }, { 0, 0.14, -0.74 }, "cheek", { face = "angry", d = 2, shadow = false })
-	s:ball("Head", { 0.26, 0.2, 0.1 }, { 0, 0.3, -0.72 }, "robeDeep", { face = "hurt", d = 2, shadow = false, on = "full" })
-	s:ball("Head", { 0.36, 0.22, 0.1 }, { 0, 0.32, -0.72 }, "robeDeep", { face = "happy", d = 2, shadow = false, on = "full" })
+	-- head: long pale hair parted in the middle, a brass circlet
+	s:cyl("Neck", 0.36, 0.4, { 0, 0.06, 0 }, "shade", { d = 2 })
+	Human.head(s, 0.98, { skin = "skin", shade = "shade", eye = "eye", brow = "hair", jaw = 0.88, tilt = 4, open = 1.35, on = "full" })
+	s:ball("Head", { 0.86, 0.72, 0.96 }, { 0, 0.74, 0.1 }, "hair")
+	s:ball("Head", { 0.8, 1.5, 0.42 }, { 0, 0.08, 0.36 }, "hair")
 	s:mirror(function(side)
-		s:ball("Head", { 0.3, 0.16, 0.08 }, { side * 0.55, 0.42, -0.64 }, "cheek", { rot = { 0, side * -26, 0 }, d = 3, shadow = false, on = "full" })
+		s:tube("Head", { { side * 0.06, 1.02, -0.32 }, { side * 0.32, 0.88, -0.34 }, { side * 0.43, 0.45, -0.2 }, { side * 0.44, -0.2, -0.22 }, { side * 0.4, -0.75, -0.42 } }, 0.24, 0.1, "hair")
+		s:tube("Head", { { side * 0.36, 0.8, 0.1 }, { side * 0.46, 0.1, 0.1 }, { side * 0.5, -0.6, -0.06 } }, 0.3, 0.1, "hair", { d = 2 })
 	end)
+	s:cyl("Head", 0.9, 0.09, { 0, 0.8, 0.02 }, "brassPale", { mat = "metal", rot = { -8, 0, 0 }, d = 2 })
+	s:cone("Head", 0.09, 0.42, { 0, 0.84, -0.44 }, "brassPale", { mat = "metal", rot = { 8, 0, 0 } })
+	s:bone("Curl", "Head", { 0, 0.7, 0.5 }, { 0, 0, 0 })
+	s:cone("Curl", 0.24, 1.7, { 0, 0, 0 }, "hair", { rot = { 172, 0, 0 }, d = 2 })
+	s:sway({ "Curl" }, { stiff = 60, damp = 6, lift = 40, wind = 6 })
+	s:mask("Head", { 0.86, 1.0, 0.5 }, { 0, 0.48, -0.26 }, { glow = "glow", drop = 0 })
 
-	-- the tuning fork
+	-- the tuning fork, long enough to lean on, its ends ground to points
 	s:bone("Fork", "HandR", { 0, 0, -0.06 }, { -59.3, 13.2, -44.8 })
-	s:cyl("Fork", 0.17, 3.3, { 0, 0.02, 0 }, "brassDeep", { mat = "wood" })
-	s:ball("Fork", { 0.34, 0.34, 0.34 }, { 0, -1.68, 0 }, "brass", { mat = "metal" })
-	s:ball("Fork", { 0.36, 0.42, 0.36 }, { 0, 1.7, 0 }, "brassPale", { mat = "metal", d = 2 })
+	s:cyl("Fork", 0.14, 4.7, { 0, -0.45, 0 }, "ink")
+	s:cone("Fork", 0.14, 0.5, { 0, -2.6, 0 }, "iron", { rot = { 180, 0, 0 }, mat = "metal" })
+	s:cyl("Fork", 0.24, 0.5, { 0, 0, 0 }, "robe", { d = 2 })
+	s:ball("Fork", { 0.3, 0.42, 0.3 }, { 0, 1.8, 0 }, "brassPale", { mat = "metal" })
 	s:bone("Tines", "Fork", { 0, 1.9, 0 })
-	s:curve("Tines", { { -0.4, 0.42, 0, 0.24 }, { -0.36, 0.12, 0, 0.26 }, { 0, -0.06, 0, 0.28 }, { 0.36, 0.12, 0, 0.26 }, { 0.4, 0.42, 0, 0.24 } }, 6, "brass", { mat = "metal" })
+	s:curve("Tines", { { -0.42, 0.5, 0, 0.2 }, { -0.36, 0.14, 0, 0.24 }, { 0, -0.02, 0, 0.26 }, { 0.36, 0.14, 0, 0.24 }, { 0.42, 0.5, 0, 0.2 } }, 6, "brass", { mat = "metal" })
 	s:mirror(function(side)
-		s:cyl("Tines", 0.22, 1.5, { side * 0.4, 1.08, 0 }, "brass", { mat = "metal" })
-		s:cyl("Tines", 0.27, 0.3, { side * 0.4, 1.78, 0 }, "glow", { mat = "neon" })
+		s:box("Tines", { 0.14, 1.3, 0.26 }, { side * 0.42, 1.05, 0 }, "brass", { mat = "metal" })
+		s:cone("Tines", 0.14, 0.9, { side * 0.42, 1.66, 0 }, "glow")
+		s:cone("Tines", 0.1, 0.5, { side * 0.5, 0.55, 0 }, "iron", { rot = { 0, 0, side * -70 }, mat = "metal", d = 2 })
 	end)
-	s:trail("Tines", { 0, -0.2, 0 }, { 0, 1.5, 0 }, "FFF0B3")
+	s:trail("Tines", { 0, -0.2, 0 }, { 0, 2.2, 0 }, "FFF0B3")
 	s:socket("Hand", "Tines", { 0, 1.2, 0 })
-	s:socket("Mouth", "Head", { 0, 0.3, -0.8 })
+	s:socket("Mouth", "Head", { 0, 0.25, -0.5 })
 	s:socket("Top", "Head", { 0, 1.9, 0 })
 
-	-- ───── animation ─────
+	-- ───── clips ─────
 	-- the pipes breathe in turn
 	local function pump(size: number, time: number): { any }
 		local out = {}
@@ -174,12 +179,12 @@ return function(s: Kit.Builder)
 		length = 2.3, hit = 1.3, keys = sing, waves = { { "Curl", "rx", 10, 0.1 } },
 		faces = { { 0, "open" }, { 0.5, "blink" }, { 1.24, "angry" }, { 2.0, "open" } }, cues = { { 0.34, "tap" }, { 0.6, "breath" }, { 1.3, "note" } },
 	})
-	Moves.hits(s, { low = 0.75, fall = "back", hurt = { Curl = { { 0, 0, 0, 0 }, { 0.1, 40, 0, 0, e = "out" }, { 0.36, 0, 0, 0 } } } })
+	Moves.hits(s, { low = 1.4, fall = "back", hurt = { Curl = { { 0, 0, 0, 0 }, { 0.1, 40, 0, 0, e = "out" }, { 0.36, 0, 0, 0 } } } })
 	-- rises out of the floor on one long note
 	s:clip("spawn", {
 		length = 1, fade = 0,
 		keys = {
-			Hips = { { 0, 0, 300, 0, y = -5.8 }, { 0.6, 0, 0, 0, y = 0.4, e = "out" }, { 0.8, 0, 0, 0, y = -0.06, e = "in" }, { 1, 0, 0, 0 } },
+			Hips = { { 0, 0, 300, 0, y = -7 }, { 0.6, 0, 0, 0, y = 0.4, e = "out" }, { 0.8, 0, 0, 0, y = -0.06, e = "in" }, { 1, 0, 0, 0 } },
 			ArmL = { { 0, 150, 0, -10 }, { 0.6, 120, 0, -50, e = "out" }, { 0.95, 0, 0, 0 } }, ArmR = { { 0, 30, 0, 0 }, { 0.6, 30, 0, 20, e = "out" }, { 0.8, -4, 0, 0, e = "in" }, { 0.95, 0, 0, 0 } },
 			Head = { { 0, -20, 0, 0 }, { 0.6, 22, 0, 0, e = "out" }, { 1, 0, 0, 0 } },
 		},
@@ -205,7 +210,7 @@ return function(s: Kit.Builder)
 			local last: Vector3? = nil
 			for i = 0, n do
 				local a = i / n * 2 * math.pi
-				local y = 1.6 + line * 0.34 + 0.34 * math.sin(a * 3 + t * 2.4) + math.sin(t * 0.8) * 0.2
+				local y = 2.4 + line * 0.34 + 0.34 * math.sin(a * 3 + t * 2.4) + math.sin(t * 0.8) * 0.2
 				local p = (c.root * CFrame.new(math.cos(a) * 2.1, y, math.sin(a) * 2.1)).Position
 				if last then
 					d:beam(last, p, 0.05, if line == 0 then GOLD else PALE, 0.7 * c.power)
@@ -213,14 +218,12 @@ return function(s: Kit.Builder)
 				last = p
 			end
 		end
-		-- the notes ride on it
+		-- bright points ride on it
 		for i = 1, 3 do
 			local a = i * 2.094 + t * 0.9
-			local y = 1.78 + 0.34 * math.sin(a * 3 + t * 2.4) + math.sin(t * 0.8) * 0.2
-			local at = c.root * CFrame.new(math.cos(a) * 2.1, y, math.sin(a) * 2.1) * CFrame.Angles(0, -a, 0)
-			d:ball(at, Vector3.new(0.3, 0.22, 0.22), GOLD, c.power)
-			d:box(at * CFrame.new(0.12, 0.3, 0), Vector3.new(0.05, 0.6, 0.05), GOLD, c.power)
+			local y = 2.58 + 0.34 * math.sin(a * 3 + t * 2.4) + math.sin(t * 0.8) * 0.2
+			d:box(c.root * CFrame.new(math.cos(a) * 2.1, y, math.sin(a) * 2.1) * CFrame.Angles(0.8, -a, 0.8), Vector3.new(0.18, 0.18, 0.18), PALE, c.power)
 		end
-		d:light((c.root * CFrame.new(0, 2.4, 0)).Position, GOLD, 9, 0.6 * c.power)
+		d:light((c.root * CFrame.new(0, 2.4, 0)).Position, GOLD, 9, 0.2 * c.power)
 	end)
 end

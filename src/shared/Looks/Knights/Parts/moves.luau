@@ -93,19 +93,22 @@ function Moves.walk(s: any, o: { time: number, stride: number, bob: number, arms
 	s:clip("walk", { length = t, loop = true, keys = keys, waves = waves, cues = { { 0.02, o.cue or "step" }, { half + 0.02, o.cue or "step" } } })
 end
 
--- The flinch, being thrown and the fall. low = how far the hips drop before the body rests on the floor.
--- heavy ones land flat on their back, light ones turn over in the air. fall = "spin", "front" or "back".
-function Moves.hits(s: any, o: { low: number, heavy: boolean?, fall: string, side: number?, hurt: any?, launch: any?, down: any? })
-	local low, side = o.low, o.side or 1
-	s:clip("hurt", {
-		length = 0.36, fade = 0.04, faces = { { 0, "hurt" } },
-		keys = merge({
-			Chest = { { 0, 0, 0, 0 }, { 0.07, 24, 14 * side, 0, e = "out" }, { 0.36, 0, 0, 0 } },
-			Head = { { 0, 0, 0, 0 }, { 0.1, 24, 0, 9 * side, e = "out" }, { 0.36, 0, 0, 0 } },
-			Hips = { { 0, 0, 0, 0 }, { 0.08, 6, 0, 0, z = 0.25, e = "out" }, { 0.36, 0, 0, 0 } },
-		}, o.hurt),
-	})
+-- moves that start from the way a fighter holds the weapon, and end there again if `back` is set
+local function from(grip: any, keys: any, back: boolean): any
+	for bone, held in grip or {} do
+		local list = if keys[bone] then table.clone(keys[bone]) else { held[1] }
+		list[1] = Moves.at(0, held[1])
+		if back and #list > 1 then
+			list[#list] = Moves.at(list[#list][1], held[1])
+		end
+		keys[bone] = list
+	end
+	return keys
+end
 
+-- thrown into the air: turns over, lands on the back, bounces, gets up. `low` = how far the hips sink when lying
+function Moves.launch(s: any, o: { low: number, heavy: boolean?, grip: any?, launch: any? })
+	local low = o.low
 	local body, legL, legR
 	if o.heavy then
 		body = { { 0, 0, 0, 0 }, { 0.12, 30, 0, 0, y = 1.1, z = 0.4, e = "out" }, { 0.32, 62, 0, 0, y = 1.5, z = 1.0 }, { 0.55, 88, 0, 0, y = -low, z = 1.6, e = "in" }, { 0.64, 82, 0, 0, y = 0.4 - low, z = 1.6, e = "out" }, { 0.73, 88, 0, 0, y = -low, z = 1.6, e = "in" }, { 0.88, 34, 0, 0, y = -low * 0.55, z = 0.7 }, { 1, 0, 0, 0 } }
@@ -119,12 +122,29 @@ function Moves.hits(s: any, o: { low: number, heavy: boolean?, fall: string, sid
 	local flung = { { 0, 0, 0, 0 }, { 0.12, 80, 0, -50, e = "out" }, { 0.36, 140, 0, -40 }, { 0.56, 50, 0, -56, e = "in" }, { 0.78, 34, 0, -24 }, { 1, 0, 0, 0 } }
 	s:clip("launch", {
 		length = 1, fade = 0.03, faces = { { 0, "hurt" }, { 0.8, "angry" } }, cues = { { 0.55, "land" } },
-		keys = merge({
+		keys = merge(from(o.grip, {
 			Hips = body, LegL = legL, LegR = legR, ArmL = flung, ArmR = Moves.flip(flung),
 			Chest = { { 0, 0, 0, 0 }, { 0.08, 26, 0, 0, e = "out" }, { 0.32, -24, 0, 0 }, { 0.56, -20, 0, 0 }, { 0.8, -12, 0, 0 }, { 1, 0, 0, 0 } },
 			Head = { { 0, 0, 0, 0 }, { 0.08, 34, 0, 0, e = "out" }, { 0.32, -30, 0, 0 }, { 0.56, -20, 0, 0 }, { 0.72, 10, 0, 0 }, { 1, 0, 0, 0 } },
-		}, o.launch),
+		}, true), o.launch),
 	})
+end
+
+-- The flinch, being thrown and the fall. low = how far the hips drop before the body rests on the floor.
+-- heavy ones land flat on their back, light ones turn over in the air. fall = "spin", "front" or "back".
+-- grip = how the weapon is held (see Moves.grip), so that no blow makes it jump.
+function Moves.hits(s: any, o: { low: number, heavy: boolean?, fall: string, side: number?, grip: any?, hurt: any?, launch: any?, down: any? })
+	local low, side = o.low, o.side or 1
+	s:clip("hurt", {
+		length = 0.36, fade = 0.04, faces = { { 0, "hurt" } },
+		keys = merge(from(o.grip, {
+			Chest = { { 0, 0, 0, 0 }, { 0.07, 24, 14 * side, 0, e = "out" }, { 0.36, 0, 0, 0 } },
+			Head = { { 0, 0, 0, 0 }, { 0.1, 24, 0, 9 * side, e = "out" }, { 0.36, 0, 0, 0 } },
+			Hips = { { 0, 0, 0, 0 }, { 0.08, 6, 0, 0, z = 0.25, e = "out" }, { 0.36, 0, 0, 0 } },
+		}, true), o.hurt),
+	})
+
+	Moves.launch(s, o)
 
 	local keys: any
 	if o.fall == "back" then
@@ -154,7 +174,16 @@ function Moves.hits(s: any, o: { low: number, heavy: boolean?, fall: string, sid
 			Head = { { 0, 0, 0, 0 }, { 0.5, 20, 0, 0 }, { 0.78, -24, 0, 10 * side, e = "back" } },
 		}
 	end
-	s:clip("fall", { length = 1.2, hold = true, fade = 0.05, faces = { { 0, "hurt" } }, keys = merge(keys, o.down), cues = { { if o.fall == "spin" then 0.55 else 0.95, "land" } } })
+	s:clip("fall", { length = 1.2, hold = true, fade = 0.05, faces = { { 0, "hurt" } }, keys = merge(from(o.grip, keys, false), o.down), cues = { { if o.fall == "spin" then 0.55 else 0.95, "land" } } })
+end
+
+-- only the arms and what they hold, taken from a pose
+function Moves.grip(s: any, pose: any, hang: any?): any
+	local keys = Moves.act(s, { { 0, pose } }, hang)
+	for _, bone in { "Root", "Hips", "Chest", "Head", "LegL", "LegR", "ShinL", "ShinR", "FootL", "FootR" } do
+		keys[bone] = nil
+	end
+	return keys
 end
 
 -- An idle habit (a wave, a sip, a shiver) must not carry on underneath an attack: every other clip holds those bones itself.
