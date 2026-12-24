@@ -12,6 +12,7 @@ import numpy as np
 
 import render
 from dsp import SR, count, fit, level
+from onset import late
 from parts import bar
 from words import WORDS
 
@@ -101,19 +102,22 @@ def main(project):
     else:
         new = [name for name in render.names() if name not in cuts]
         if new:
-            put("bpn-effects-6", pack(new, "bpn-effects-6"))
+            put("bpn-effects-7", pack(new, "bpn-effects-7"))
     tracks, places = DONE["music"], DONE["places"]
     for name, t in (json.load(open("music67.json")) if os.path.exists("music67.json") else {}).items():
         old = tracks[name]
         if old["file"] != t["file"]:  # the song that is there now plays while the new file is not uploaded
             tracks[name] = t | {"spare": {"file": old["file"], "layers": old["layers"]}}
     files = sorted(set(home.values())) + ["bpn-places"] + sorted({f["file"] for t in tracks.values() for f in (t, t.get("spare", t))})
-    rows = []
+    rows = {file: [] for file in sorted(set(home.values()))}
     for name, e in sounds.items():
         list_ = ", ".join(f"{{ {a:g}, {b:g} }}" for a, b in cuts[name])
         extra = "".join(f", {k} = {lua(v)}" for k, v in e["play"].items())
-        rows.append(f"\t\t{key(name)} = {{ file = \"{home[name]}\", cuts = {{ {list_} }}{extra} }},")
+        rows[home[name]].append(f"\t{key(name)} = {{ file = \"{home[name]}\", cuts = {{ {list_} }}{extra} }},")
+    part = {file: file.removeprefix("bpn-").replace("-", "") for file in rows}  # bpn-effects-1 is the table effects1
+    tables = "\n".join(f"local {part[file]}: Rows = {{\n{chr(10).join(some)}\n}}" for file, some in rows.items())
     words = [f"\t\t{key(w)} = \"{name}\"," for name, line in WORDS.items() for w in line.split()]
+    skips = [f"\t\t{key(name)} = {{ {', '.join(f'{v:g}' for v in skip)} }}," for name, (_, skip, _, _) in sorted(late(project)[0].items())]
     known = set(cuts)
     assert not [n for n in WORDS if n not in known], [n for n in WORDS if n not in known]
     assert len(words) == len({w.split()[0] for w in words}), "a word stands twice"
@@ -148,6 +152,17 @@ export type Track = {{
 	layers: {{ [string]: {{ number }} }}, -- calm, fight and boss: same length, they play on top of each other
 	spare: {{ file: string, layers: {{ [string]: {{ number }} }} }}?, -- plays while the file above is not uploaded
 }}
+type Rows = {{ [string]: Entry }}
+
+-- One table for each uploaded file: a single one with every sound is too much for the type checker.
+{tables}
+
+local list: Rows = {{}}
+for _, rows in {{ {", ".join(part.values())} }} do
+	for name, row in rows do
+		list[name] = row
+	end
+end
 
 return {{
 	-- The asset id of each uploaded file, like "rbxassetid://123". While one is empty the game looks for a Sound with
@@ -156,9 +171,12 @@ return {{
 {chr(10).join(f'		["{f}"] = "",' for f in files)}
 	}} :: {{ [string]: string }},
 
-	list = {{
-{chr(10).join(rows)}
-	}} :: {{ [string]: Entry }},
+	list = list,
+
+	-- These begin with a run-up, but are only played on the moment of a blow: seconds to leave out, for each cut.
+	late = {{
+{chr(10).join(skips)}
+	}} :: {{ [string]: {{ number }} }},
 
 	-- Creatures may call a sound "<their id>.<word>", their animations just "<word>". These are the words.
 	-- Each creature gets its own pitch.

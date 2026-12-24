@@ -8,7 +8,7 @@ import render
 from dsp import SR
 from words import WORDS
 
-LOUD, AIR, MUSIC = 0.7, 0.75, 0.75
+LOUD, AIR, MUSIC = 0.66, 0.75, 0.75 * 1.25  # as in Controllers/Sound.luau
 CLIMB = [1, 9 / 8, 5 / 4, 4 / 3, 3 / 2, 5 / 3, 15 / 8, 2]
 LAYERS = {"calm": {"calm": 1}, "fight": {"calm": 0.75, "fight": 1}, "boss": {"calm": 0.5, "fight": 1, "boss": 1}}
 words = {w: n for n, line in WORDS.items() for w in line.split()}
@@ -63,7 +63,7 @@ def mix(rows, long, song, bar, moods, place, seed=3):
             k += 1
         for l in g:
             level[l] += np.clip(LAYERS[mood].get(l, 0) - level[l], -1 / grid / 0.9, 1 / grid / 0.9); g[l][i] = level[l]
-        duck += ((0.35 if quiet else 1) - duck) * (1 - np.exp(-(14 if quiet else 2.5) / grid)); low[i] = duck
+        duck += ((0.55 if quiet else 1) - duck) * (1 - np.exp(-(14 if quiet else 2.5) / grid)); low[i] = duck
     at0 = int((bar[1] * bar[2] - bar[0]) * SR)
     for l in g:
         x = np.load(f"out/music/{song}.{l}.npy").astype(float)

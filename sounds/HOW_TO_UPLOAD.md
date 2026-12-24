@@ -1,8 +1,16 @@
 # Sounds and music: how to put them into the game
 
-Nine files, all made for this game in code. No samples, no other game's sounds, no sound library, so there is nothing to license.
+Ten files, all made for this game in code. No samples, no other game's sounds, no sound library, so there is nothing to license.
 
-**Have you uploaded the earlier set already?** Then only these four are new: `bpn-effects-4`, `bpn-effects-5`, `bpn-music-6`, `bpn-music-7` (`bpn-sounds-extra.zip`). The others have not changed. `bpn-music-1` to `bpn-music-4` are no longer needed. If they are uploaded, they do no harm.
+**Which files do you need?**
+
+| What you have uploaded so far | Upload now |
+|---|---|
+| Nothing | all ten, `bpn-sounds.zip` |
+| The nine files from 25 December, 02:00 (with `bpn-effects-4` and `bpn-music-7`) | only `bpn-effects-6.ogg` |
+| The first set from 25 December, 01:00 (without `bpn-effects-4`) | the five in `bpn-sounds-extra.zip` |
+
+Files you have already uploaded have not changed and stay valid. `bpn-music-1` to `bpn-music-4` are no longer needed. If they are uploaded, they do no harm.
 
 ## What to do in Roblox Studio
 
@@ -30,13 +38,14 @@ Uploading is free. Roblox allows 100 audio uploads in 30 days, or 2,000 with an 
 | `bpn-effects-3` | 2:49 | bag and chest, the forge, training, the 25-second clock, falling, rebirth unlocks, Ember Hound, Infernal Overlord, the devil's scene, burning ground |
 | `bpn-effects-4` | 6:24 | the new devils: voices, attacks, bond stages, the small devil and its change into the great one. Also storm and ice bosses, Porthole, the war bell, the sealed walls, your robe |
 | `bpn-effects-5` | 4:19 | the serious versions: voices of 12 bosses, knights and wild beasts, victories, rewards, forge ranks, buttons |
+| `bpn-effects-6` | 5:01 | the scene of the first rebirth, the 3D forge: emblems, dials, fire, bellows, hammer, pressure, the burst for every rank from F to SS and devil. Also your eight beasts: Ember Hound, Tollwing, Cairnhorn, Shardtail, Drownlight, Hollow Stag, Gatewarden, Duskwyrm |
 | `bpn-places` | 3:12 | background life: lobby, Chimewick, Paperwood, Kiln Deep, Saltstair, Kite Reach, Mirrorwinter |
 | `bpn-music-5` | 4:02 | lobby and Chimewick (calm, fight, boss) |
 | `bpn-music-6` | 5:49 | Paperwood and Kiln Deep (calm, fight, boss), the Endless Library |
 | `bpn-music-7` | 6:35 | Saltstair, Kite Reach and Mirrorwinter (calm, fight, boss) |
 
-If a file is missing, the game still runs. Without `bpn-effects-5` the first versions of its sounds play, without another file its sounds are silent.
+If a file is missing, the game still runs. Without `bpn-effects-5` or `bpn-effects-6` older sounds of ours stand in for theirs, without another file its sounds are silent.
 
 ## For whoever changes a sound
 
-The recipes are in `make/`. `render.py` makes the sounds, `music.py`, `epic.py` and `epic2.py` the songs, `places.py` the background life, and `pack.py <project folder>` writes the files and `src/shared/Content/Sounds.luau`. All files listed above are closed: their timings are in the code and in `make/uploaded.json`, so they are never packed again. New sounds go into `bpn-effects-6` by themselves. `freeze.py` closes a file once it has been handed out.
+The recipes are in `make/`. `render.py` makes the sounds, `music.py`, `epic.py` and `epic2.py` the songs, `places.py` the background life, and `pack.py <project folder>` writes the files and `src/shared/Content/Sounds.luau`. All files listed above are closed: their timings are in the code and in `make/uploaded.json`, so they are never packed again. New sounds go into the next file, `bpn-effects-7`, by themselves. `freeze.py` closes a file once it has been handed out.
