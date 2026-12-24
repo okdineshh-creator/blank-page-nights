@@ -13,8 +13,9 @@ type Options = {
 	at: any?, -- Vector3, or a function that returns where it is now. Nothing = not in the world, always as loud
 	pitch: number?, volume: number?,
 	step: number?, heavy: boolean?, -- combo step: the second is higher, the heavy one deep with a thump under it
+	seconds: number?, -- only for sounds made to go on, like fire.crackle: this long, then they fade out
 }
-type Voice = { sound: Sound, spot: Attachment, name: string, free: number, weight: number, at: any? }
+type Voice = { sound: Sound, spot: Attachment, name: string, free: number, weight: number, at: any?, long: number? }
 type Deck = { name: string, layers: { [string]: Sound }, loud: { [string]: number }, mood: string, on: boolean, going: boolean }
 type Air = { name: string, sound: Sound, loud: number }
 
@@ -22,7 +23,7 @@ local LOUD = 0.7 -- how loud a normal sound is, before the player's own setting
 local VARY = 0.06 -- pitch wanders this much, so no two hits sound the same
 local CLIMB = { 1, 9 / 8, 5 / 4, 4 / 3, 3 / 2, 5 / 3, 15 / 8, 2 } -- repeats that come fast walk up the scale
 local CLIMB_GAP = 0.6 -- seconds without a repeat before the scale starts again
-local FADE = 0.9 -- seconds for one music to become another
+local FADE = 0.9 -- seconds for one music to become another, and for a long sound to end
 local FAR = 220 -- studs. Nothing is heard from further away
 local AIR = 0.75 -- how loud the background life of a place is
 
@@ -107,7 +108,7 @@ local function newVoice(): Voice
 	sound.RollOffMinDistance, sound.RollOffMaxDistance = 34, FAR
 	sound.SoundGroup = effects
 	sound.Parent = spot
-	return { sound = sound, spot = spot, name = "", free = 0, weight = 0, at = nil }
+	return { sound = sound, spot = spot, name = "", free = 0, weight = 0, at = nil, long = nil }
 end
 
 -- A free voice, or the least important one that is nearly over.
@@ -196,11 +197,14 @@ function Sound.play(name: string, options: Options?): boolean
 	sound:Stop()
 	sound.SoundId = id
 	sound.PlaybackRegion = NumberRange.new(cut[1], cut[2])
+	sound.LoopRegion = sound.PlaybackRegion
+	sound.Looped = entry.long == true
 	sound.PlaybackSpeed = pitch
 	sound.Volume = LOUD * what.volume * (entry.volume or 1) * (o.volume or 1) * (if heavy then 1.25 elseif o.step == 2 then 1.1 else 1)
 	sound.Parent = if place then voice.spot else SoundService
 	voice.name, voice.weight, voice.at = name, entry.weight or 1, if type(o.at) == "function" then o.at else nil
-	voice.free = now + (cut[2] - cut[1]) / pitch + 0.03
+	voice.free = now + (if entry.long and o.seconds then o.seconds else (cut[2] - cut[1]) / pitch + 0.03)
+	voice.long = if entry.long then sound.Volume else nil
 	if place then
 		voice.spot.WorldPosition = place
 	end
@@ -216,7 +220,7 @@ function Sound.stop(name: string)
 	for _, v in voices do
 		if v.name == name and v.free > os.clock() then
 			v.sound:Stop()
-			v.free = 0
+			v.free, v.long = 0, nil
 		end
 	end
 end
@@ -369,10 +373,18 @@ local function every(dt: number)
 	quiet += (goal - quiet) * (1 - math.exp(-dt * (if goal < quiet then 14 else 2.5)))
 	music.Volume = setting("music", 75) / 100 * quiet
 	effects.Volume = setting("sound", 100) / 100
+	local now = os.clock()
 	for _, v in voices do
-		local place = if v.at and v.free > os.clock() then placeOf(v.at) else nil
+		local place = if v.at and v.free > now then placeOf(v.at) else nil
 		if place then
 			v.spot.WorldPosition = place
+		end
+		if v.long then -- it would go round forever
+			v.sound.Volume = v.long * math.clamp((v.free - now) / FADE, 0, 1)
+			if v.free <= now then
+				v.sound:Stop()
+				v.long = nil
+			end
 		end
 	end
 end
@@ -380,7 +392,7 @@ end
 function Sound.start()
 	effects, music = group("Effects"), group("Music")
 	RunService.Heartbeat:Connect(every)
-	for _, file in { "bpn-effects-1", "bpn-effects-2" } do -- so that the first hit is not silent
+	for _, file in { "bpn-effects-1", "bpn-effects-2", "bpn-effects-3" } do -- so that the first hit is not silent
 		local id = idOf(file)
 		if id ~= "" then
 			local first = Instance.new("Sound")

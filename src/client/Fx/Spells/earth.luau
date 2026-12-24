@@ -188,7 +188,7 @@ return {
 			S.star(d, c, mid + Vector3.new(0, 6, 0), 28 * Ease.outQuint(Ease.at(late, 0, 0.1)), col.light, 1 - Ease.at(late, 0.08, 0.2), 0.4, 8, 0.1)
 			for ringNo = 1, 3 do
 				local r = radius * (0.05 + 0.27 * ringNo)
-				local n = (if d.low then 4 else 6) + ringNo * (if d.low then 2 else 4)
+				local n = (if d.low then 4 else 5) + ringNo * (if d.low then 2 else 3)
 				local start = 0.075 * (ringNo - 1)
 				for i = 1, n do
 					local s = ringNo * 11 + i
@@ -203,7 +203,7 @@ return {
 				S.wave(d, at, Ease.at(late, start, start + 0.45), r * 0.6, r * 1.35, 2.6, DUST, 0.95, col.deep)
 			end
 			S.puffs(d, c, mid, late, { n = 14, size = 10, spread = radius * 0.86, rise = 5, life = 1.2, color = DUST, seed = c.seed, alpha = 0.7 })
-			d:sparks(mid + Vector3.new(0, 1, 0), late, { n = 30, seed = c.seed, color = STONE, color2 = col.main, speed = 62, spread = 0.62, gravity = 62, size = 2, life = 1.05, kind = "box", mat = "smooth" })
+			d:sparks(mid + Vector3.new(0, 1, 0), late, { n = 22, seed = c.seed, color = STONE, color2 = col.main, speed = 62, spread = 0.62, gravity = 62, size = 2, life = 1.05, kind = "box", mat = "smooth" })
 			d:light(mid + Vector3.new(0, 8, 0), col.glow, 60, 3.4 * fade)
 		end,
 		cues = {

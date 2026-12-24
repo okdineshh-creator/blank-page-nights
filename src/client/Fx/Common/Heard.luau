@@ -3,8 +3,10 @@
 -- voices of knights, bosses and beasts. Common/Feel starts it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Content = require(Shared.Content)
 local Cutscene = require(Shared.Kit.Cutscene)
 local Controllers = script.Parent.Parent.Parent:WaitForChild("Controllers")
 local Pose = require(Controllers.Pose)
@@ -15,6 +17,8 @@ local HUB = "city"
 local GROUND = { chimewick = "stone", paperwood = "leaf", kilnDeep = "stone", saltstair = "wood", kiteReach = "grass", mirrorwinter = "snow" } :: { [string]: string }
 local REST = 2.4 -- seconds after a wave before the music calms down. The next wave usually comes first
 local CALL = { 24, 50 } -- seconds between two calls of your beast while nobody fights
+local TICKS = 5 -- the clock is heard for the last seconds before beaten enemies come back
+local FIRE = { every = 11, near = 90 } -- the forge crackles while you are this near
 
 local Heard = {}
 local me = Players.LocalPlayer
@@ -32,9 +36,13 @@ local function mood(name: string)
 	Sound.music(Run.area or HUB, name)
 end
 
+local bonus = 0 -- the run bonus that was heard last
 local WIN = { wave = "win.wave", mid = "win.boss", captain = "win.captain", wild = "win.beast" } :: { [string]: string }
 
 local function onRound(e: any)
+	if e.again then
+		Sound.play("foes.back")
+	end
 	mood(if e.kind == "wave" then "fight" else "boss")
 end
 
@@ -42,11 +50,93 @@ local function onClear(e: any)
 	if WIN[e.kind] then
 		later(0.35, WIN[e.kind], nil)
 	end
+	if e.bonus and e.bonus > bonus then
+		bonus = e.bonus
+		later(1.5, "bonus.up", nil)
+	end
 	task.delay(if e.kind == "wave" then REST else 0.4, function()
 		if Run.phase ~= "fight" then
 			mood("calm")
 		end
 	end)
+end
+
+-- ───────────────────────── the run: walls, the clock, loot, going home ─────────────────────────
+
+local reached: number? = nil -- the level of the run that is on
+local clock = 0 -- counts up with every new wall, so an old clock falls silent
+local fullAt = 0
+local takeAt, takes = 0, 0
+
+local function onEnter(e: any)
+	local further = reached ~= nil and e.level == (reached :: number) + 1
+	if not further then
+		bonus = 0
+		Sound.play("book.open")
+	end
+	reached = e.level
+	mood("calm")
+	Sound.play(if further then "run.next" else "place.enter")
+end
+
+local function onGate(e: any)
+	clock += 1
+	local mine = clock
+	Sound.play("gate.rise", { at = Vector3.new(e.x or 0, 8, e.z or 0) })
+	local back = e.back
+	if not back then
+		return
+	end
+	task.spawn(function()
+		for left = TICKS, 1, -1 do
+			local wait = back - left - Workspace:GetServerTimeNow()
+			if wait > 0 then
+				task.wait(wait)
+			end
+			if clock ~= mine or Run.phase == "fight" or not Run.area then
+				return
+			elseif wait > -0.5 then
+				Sound.play(if left == 1 then "clock.last" else "clock.tick")
+			end
+		end
+	end)
+end
+
+local function onOver(e: any)
+	clock += 1
+	reached, bonus = nil, 0
+	Sound.play(if e.how == "home" then "run.home" else "run.fell")
+end
+
+-- One sound for everything that falls at once: the best piece decides which.
+local function onDrop(e: any)
+	local best, order = nil :: any, 0
+	for _, one in e.list or {} do
+		local item = Content.lootItem[one.item]
+		local rank = item and Content.rank[item.rank]
+		if rank and rank.order > order then
+			best, order = one, rank.order
+		end
+	end
+	if best then
+		Sound.play(if order >= 7 then "loot.best" elseif order == 6 then "loot.fine" else "loot.drop", { at = Vector3.new(best.x, 2, best.z) })
+	end
+end
+
+-- Every further piece in a row sounds a little higher.
+local function onTake()
+	local now = os.clock()
+	takes = if now - takeAt < 1.2 then math.min(takes + 1, 8) else 0
+	takeAt = now
+	Sound.play("loot.take", { pitch = 1 + 0.045 * takes })
+end
+
+local function onBagFull()
+	local now = os.clock()
+	if now - fullAt > 8 then
+		fullAt = now
+		Sound.play("bag.full")
+	end
 end
 
 -- ───────────────────────── voices ─────────────────────────
@@ -188,6 +278,27 @@ local function wander()
 	end
 end
 
+-- The fire of the forge in the lobby.
+local function forge()
+	local fire: Instance? = nil
+	while true do
+		task.wait(3)
+		local body = me.Character
+		local root = body and body:FindFirstChild("HumanoidRootPart")
+		if Run.area or not (root and root:IsA("BasePart")) then
+			continue
+		end
+		if not (fire and fire.Parent) then
+			local world = Workspace:FindFirstChild("World")
+			fire = world and world:FindFirstChild("forgeFire", true)
+		end
+		local at = if fire and fire:IsA("Attachment") then fire.WorldPosition elseif fire and fire:IsA("BasePart") then fire.CFrame.Position else nil
+		if at and (at - root.Position).Magnitude < FIRE.near and Sound.play("fire.crackle", { at = at, seconds = FIRE.every, volume = 0.7 }) then
+			task.wait(FIRE.every - 4)
+		end
+	end
+end
+
 -- ───────────────────────── footsteps ─────────────────────────
 
 -- Our own steps take the place of the ones Roblox gives every character.
@@ -204,12 +315,10 @@ end
 
 function Heard.start(fx: any)
 	Fx = fx
-	Run.on("enter", function()
-		mood("calm")
-		Sound.play("book.open")
-		Sound.play("place.enter")
-	end)
+	Run.on("enter", onEnter)
 	Run.on("leave", function()
+		clock += 1
+		reached, bonus = nil, 0
 		mood("calm")
 		Sound.play("book.close")
 	end)
@@ -224,9 +333,18 @@ function Heard.start(fx: any)
 	Run.on("spawn", onSpawn)
 	Run.on("phase", onPhase)
 	Run.on("cast", onCast)
+	Run.on("gate", onGate)
+	Run.on("over", onOver)
+	Run.on("drop", onDrop)
+	Run.on("take", onTake)
+	Run.on("bagFull", onBagFull)
+	Run.on("bagHome", function()
+		later(0.7, "chest.fill", nil)
+	end)
 	mood("calm")
 	task.spawn(wander)
 	task.spawn(heart)
+	task.spawn(forge)
 end
 
 return Heard

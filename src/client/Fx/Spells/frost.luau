@@ -188,7 +188,7 @@ return {
 			-- the white breath rolls out as a low wall
 			local roll = Ease.at(late, 0, 0.5)
 			if roll < 1 then
-				local n = if d.low then 9 else 18
+				local n = if d.low then 9 else 14
 				local r = 4 + (radius - 4) * Ease.outQuad(roll)
 				for i = 1, n do
 					local a = i / n * TAU + rand(i) * 0.3
@@ -214,7 +214,9 @@ return {
 					local tall = 7 + 5 * rand(s + 1) + ringNo * 1.6
 					if late < stop then
 						pillar(d, c, spot, 3 + 1.2 * rand(s + 2), tall, out * 0.32, up)
-						pillar(d, c, spot + Vector3.new(-out.Z, 0, out.X) * 2, 1.7, tall * 0.5, out * 0.5 + Vector3.new(-out.Z, 0, out.X) * 0.5, up)
+						if i % 2 == 0 or ringNo == 1 then
+							pillar(d, c, spot + Vector3.new(-out.Z, 0, out.X) * 2, 1.7, tall * 0.5, out * 0.5 + Vector3.new(-out.Z, 0, out.X) * 0.5, up)
+						end
 					elseif late < stop + 0.42 then
 						d:sparks(spot + S.UP * tall * 0.4, late - stop, { n = 5, seed = s, color = S.white, color2 = ICE, speed = 17, gravity = 30, size = 1.1, life = 0.31, kind = "box" })
 					end

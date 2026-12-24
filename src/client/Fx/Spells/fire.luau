@@ -223,20 +223,20 @@ return {
 			-- three rings of flames, each a moment later
 			for ringNo = 1, 3 do
 				local r = radius * (0.08 + 0.27 * ringNo)
-				local n = (if d.low then 3 else 5) + ringNo * (if d.low then 1 else 2)
+				local n = (if d.low then 3 else 4) + ringNo * (if d.low then 1 else 2)
 				local start = 0.05 * ringNo
 				for i = 1, n do
 					local s = ringNo * 13 + i
 					local a = (i + ringNo * 0.5) / n * TAU + (rand(s) - 0.5) * 0.3
 					local out = Vector3.new(math.cos(a), 0, math.sin(a))
 					local x = Ease.at(late, start + 0.08 * rand(s + 2), start + 0.7 + 0.2 * rand(s + 3))
-					S.flame(d, c, mid + out * r, 4.6 + 1.5 * rand(s), 12 + 5 * rand(s + 1), x, t, s, out * 0.3)
+					S.flame(d, c, mid + out * r, 4.6 + 1.5 * rand(s), 12 + 5 * rand(s + 1), x, t, s, out * 0.3, true)
 				end
 			end
 			S.wave(d, ground, Ease.at(late, 0, 0.55), 6, radius * 1.12, 5, col.main, 1, col.deep)
 			S.wave(d, ground, Ease.at(late, 0.12, 0.75), 3, radius * 0.95, 2.4, col.light, 1, col.deep)
 			S.puffs(d, c, mid + Vector3.new(0, 16, 0), late - 0.5, { n = 10, size = 9, spread = 16, rise = 12, life = 0.95, color = S.smoke, seed = c.seed, alpha = 0.8 })
-			d:sparks(mid + Vector3.new(0, 4, 0), late, { n = 30, seed = c.seed, color = col.light, color2 = col.main, speed = 58, spread = 0.75, gravity = 12, size = 0.95, long = 2.2, life = 1.05, drag = 1.5 })
+			d:sparks(mid + Vector3.new(0, 4, 0), late, { n = 22, seed = c.seed, color = col.light, color2 = col.main, speed = 58, spread = 0.75, gravity = 12, size = 0.95, long = 2.2, life = 1.05, drag = 1.5 })
 			d:light(mid + Vector3.new(0, 10, 0), col.glow, 60, 4 * fade)
 		end,
 		cues = {

@@ -50,7 +50,7 @@ return {
 						if i == 0 then
 							S.blade(d, cf, 2.8 * big, 165, 1.5 * big, S.white, 1, col.deep)
 						else
-							d:ring(cf, (2.8 - i * 0.2) * big, (0.85 - i * 0.22) * big, col.main, 0.75 - i * 0.22, 130 - i * 20)
+							d:ring(cf, (2.8 - i * 0.2) * big, (1.2 - i * 0.25) * big, col.main, 1 - i * 0.2, 140 - i * 20)
 						end
 					end
 				end

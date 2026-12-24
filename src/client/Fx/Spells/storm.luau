@@ -203,9 +203,9 @@ return {
 			local flicker = if c.calm then 0.5 else 0.6 + 0.4 * math.sin(t * 70)
 			-- sky
 			local grow = Ease.outCubic(Ease.at(t, 0.05, 0.7)) * (1 - gone)
-			cloud(d, c, mid + S.UP * 33, 26, t, grow, 11, strike * 0.8 * flicker)
+			cloud(d, c, mid + S.UP * 33, 26, t, grow, 9, strike * 0.8 * flicker)
 			-- kites
-			local kites = if d.low then 4 else 6
+			local kites = if d.low then 4 else 5
 			local hand = mid + S.UP * 5.5
 			for i = 1, kites do
 				local s = i * 2.3 + c.seed
@@ -224,9 +224,9 @@ return {
 					local reach = radius * (0.5 + 0.36 * rand(s))
 					local foot = mid + Vector3.new(math.cos(b) * reach, 0, math.sin(b) * reach)
 					local shape = s * 7 + math.floor(t * 20) * 7.3
+					d:beam(p + S.UP * 16 + Vector3.new(rand(shape) - 0.5, 0, rand(shape + 1) - 0.5) * 7, p, 0.8 * strike, col.light, 1)
 					local near = S.eye(d, c).LookVector * -1.2
-					d:zap(p + S.UP * 16, p, 0.9 * strike, col.light, 1, shape, 0.16)
-					d:zap(p, foot, 1.5 * strike, col.main, 1, shape + 5, 0.13)
+					d:zap(p, foot, 1.6 * strike, col.main, 1, shape + 5, 0.13)
 					d:zap(p + near, foot + near, 0.6 * strike, S.white, 1, shape + 5, 0.13)
 				end
 				if late > 0 then

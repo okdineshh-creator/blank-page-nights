@@ -253,17 +253,28 @@ function Screen.buzz(power: number)
 end
 
 -- ───────────────────────── damage numbers ─────────────────────────
--- One number for each enemy. New hits add to it and make it jump and grow. It leaves when nothing lands for a while.
+-- One number for each enemy. New hits add to it and make it jump and grow. It leaves when nothing lands for a while,
+-- or after a combo's worth of time, and the next hit starts a new one.
+-- Numbers that would lie on top of each other move apart.
 
-export type Look = { big: boolean?, color: Color3?, kind: string? } -- kind: "hurt" or "heal", nothing for damage
+-- kind: "hurt" or "heal", nothing for damage. "total" is one large number in the upper middle of the screen, `at` is not used
+export type Look = { big: boolean?, color: Color3?, kind: string? }
 
 type Count = {
 	box: Frame, scale: UIScale, main: TextLabel, red: TextLabel, blue: TextLabel,
-	key: any, at: any, total: number, shown: number, blows: number, last: number, big: number, side: number, sign: string,
+	key: any, at: any, total: number, shown: number, blows: number, born: number, last: number, big: number, side: number, sign: string, fixed: boolean,
+	x: number, y: number, wide: number, high: number, -- where it wants to be and its size, in pixels
+	place: number, goX: number, goY: number, dx: number, dy: number, fresh: boolean, -- the place it got instead
+}
+-- Places around its own spot for a number that finds its spot taken, in its own widths and heights, nearest first
+local PLACES = {
+	{ 0, 0 }, { 0, -1 }, { 1, -0.5 }, { -1, -0.5 }, { 1, 0.5 }, { -1, 0.5 }, { 0, -2 }, { 1, -1.5 }, { -1, -1.5 }, { 0, 1 },
+	{ 2, 0 }, { -2, 0 }, { 2, -1 }, { -2, -1 }, { 0, -3 }, { 1, -2.5 }, { -1, -2.5 }, { 2, -2 }, { -2, -2 }, { 0, -4 },
 }
 
-local STAY, LEAVE = 0.75, 0.22 -- seconds
+local STAY, LEAVE, OLD = 0.75, 0.22, 1.7 -- seconds
 local counts: { Count } = {}
+local room = 1 -- all numbers get smaller when many are on screen
 
 local function make(class: string, parent: Instance, props: { [string]: any }): any
 	local it: any = Instance.new(class :: any)
@@ -288,7 +299,8 @@ local function newCount(parent: Instance): Count
 	end
 	return {
 		box = box, scale = make("UIScale", box, { Scale = 1 }), red = text(RED, 1, false), blue = text(BLUE, 1, false), main = text(C.white, 2, true),
-		key = nil, at = nil, total = 0, shown = 0, blows = 0, last = -9, big = -9, side = 0, sign = "",
+		key = nil, at = nil, total = 0, shown = 0, blows = 0, born = 0, last = -9, big = -9, side = 0, sign = "", fixed = false,
+		x = 0, y = 0, wide = 0, high = 0, place = 1, goX = 0, goY = 0, dx = 0, dy = 0, fresh = true,
 	}
 end
 
@@ -296,7 +308,7 @@ end
 local function pick(key: any, now: number): Count?
 	local free: Count? = nil
 	for _, one in counts do
-		if one.key == key and now - one.last < STAY then
+		if one.key == key and now - one.last < STAY and now - one.born < OLD then
 			return one
 		end
 	end
@@ -312,6 +324,7 @@ local function pick(key: any, now: number): Count?
 	end
 	if free then
 		free.key, free.total, free.shown, free.blows, free.big = key, 0, 0, 0, -9
+		free.place, free.fresh, free.born = 1, true, now
 		free.side = (Ease.rand(now * 7) - 0.5) * 2
 	end
 	return free
@@ -329,6 +342,7 @@ function Screen.number(key: any, at: any, amount: number, look: Look?)
 	one.total += amount
 	one.blows += 1
 	one.sign = if kind == "heal" then "+" elseif kind == "hurt" then "-" else ""
+	one.fixed = kind == "total"
 	one.main.TextColor3 = if kind == "heal" then C.health elseif kind == "hurt" then C.danger else (look and look.color) or C.white
 	if look and look.big then
 		one.big = now
@@ -341,12 +355,19 @@ local function drawCount(one: Count, camera: Camera, now: number, dt: number, fi
 		one.box.Visible = false
 		return
 	end
-	local at: Vector3 = if type(one.at) == "function" then (one.at :: any)() else one.at
 	local gone = Ease.at(since, STAY, STAY + LEAVE)
-	local spot = camera:WorldToViewportPoint(at + Vector3.new(0, 1.2 * Ease.outCubic(math.min(1, since / 0.3)) + 3 * gone, 0))
-	one.box.Visible = spot.Z > 0
-	if spot.Z <= 0 then
-		return
+	if one.fixed then
+		local size = camera.ViewportSize
+		one.box.Visible = true
+		one.x, one.y = size.X * 0.5, size.Y * (0.3 - 0.03 * gone)
+	else
+		local at: Vector3 = if type(one.at) == "function" then (one.at :: any)() else one.at
+		local spot = camera:WorldToViewportPoint(at + Vector3.new(0, 1.2 * Ease.outCubic(math.min(1, since / 0.3)) + 3 * gone, 0))
+		one.box.Visible = spot.Z > 0
+		if spot.Z <= 0 then
+			return
+		end
+		one.x, one.y = spot.X + one.side * 14 * fit, spot.Y
 	end
 	one.shown += (one.total - one.shown) * math.min(1, dt * 24)
 	if one.total - one.shown < one.total * 0.01 then
@@ -355,17 +376,71 @@ local function drawCount(one: Count, camera: Camera, now: number, dt: number, fi
 	local fresh = now - one.big -- seconds since a heavy blow
 	local jump = 0.5 * (1 - Ease.outCubic(math.min(1, since / 0.18))) + (if fresh < 0.3 then 0.45 * (1 - fresh / 0.3) else 0)
 	local grown = math.min(0.75, 0.09 * (one.blows - 1)) + (if one.big > 0 then 0.25 else 0)
-	one.scale.Scale = fit * (1 + grown + jump) * (1 - Ease.inQuad(gone))
-	one.box.Position = UDim2.fromOffset(spot.X + one.side * 14 * fit, spot.Y)
-	one.box.Rotation = one.side * 5 * (1 + 2 * jump)
+	local scale = fit * (if one.fixed then 1.7 + 0.5 * jump else (1 + grown + jump) * room) * (1 - Ease.inQuad(gone))
+	one.scale.Scale = scale
+	one.box.Rotation = if one.fixed then 0 else one.side * 5 * (1 + 2 * jump)
 	local words = one.sign .. Fmt.number(math.max(1, one.shown))
 	one.main.Text = words
+	-- its size without the jump, so that neighbours do not twitch with every hit
+	local calm = fit * (if one.fixed then 1.7 else (1 + grown) * room)
+	one.wide, one.high = (#words * 17 + 10) * calm, 34 * calm
 	local apart = fresh < 0.24 and not Screen.calm()
 	one.red.Visible, one.blue.Visible = apart, apart
 	if apart then
 		local gap = 5 * (1 - fresh / 0.24)
 		one.red.Text, one.blue.Text = words, words
 		one.red.Position, one.blue.Position = UDim2.new(0.5, -gap, 0.5, 0), UDim2.new(0.5, gap, 0.5, 0)
+	end
+end
+
+local function taken(one: Count, x: number, y: number, before: { Count }): boolean
+	for _, other in before do
+		if math.abs(one.x + x - other.x - other.goX) < (one.wide + other.wide) / 2 and math.abs(one.y + y - other.y - other.goY) < (one.high + other.high) / 2 then
+			return true
+		end
+	end
+	return false
+end
+
+-- Each number keeps its place as long as it is free, so nothing swaps back and forth.
+local before: { Count } = {}
+local function spread(now: number, dt: number)
+	table.clear(before)
+	local many = 0
+	for _, one in counts do
+		if one.box.Visible and not one.fixed and now - one.last < STAY then
+			many += 1
+		end
+	end
+	room += ((if many > 5 then 0.68 elseif many > 3 then 0.84 else 1) - room) * math.min(1, dt * 12)
+	for _, one in counts do
+		if one.box.Visible and one.fixed then
+			one.goX, one.goY, one.dx, one.dy = 0, 0, 0, 0
+			one.box.Position = UDim2.fromOffset(one.x, one.y)
+			table.insert(before, one)
+		end
+	end
+	for _, one in counts do
+		if one.box.Visible and not one.fixed then
+			local own = PLACES[one.place]
+			if taken(one, own[1] * one.wide, own[2] * one.high, before) then
+				for i, place in PLACES do
+					one.place = i
+					if not taken(one, place[1] * one.wide, place[2] * one.high, before) then
+						break
+					end
+				end
+			end
+			one.goX, one.goY = PLACES[one.place][1] * one.wide, PLACES[one.place][2] * one.high
+			local step = if one.fresh then 1 else 1 - math.exp(-16 * dt)
+			one.fresh = false
+			one.dx += (one.goX - one.dx) * step
+			one.dy += (one.goY - one.dy) * step
+			one.box.Position = UDim2.fromOffset(one.x + one.dx, one.y + one.dy)
+			if now - one.last < STAY then -- one that is leaving takes no room
+				table.insert(before, one)
+			end
+		end
 	end
 end
 
@@ -412,6 +487,7 @@ local function drawAll(dt: number)
 			drawCount(one, camera, now, dt, fit)
 		end
 	end
+	spread(now, dt)
 	shakeCamera(dt)
 end
 

@@ -69,6 +69,19 @@ local function play(id: string, at: Vector3, color: any, more: { [string]: any }
 	end
 end
 
+-- For everybody: any shared effect at a place, with its sounds. Feel.at("hit", place), Feel.at("forge.S", place, Content.rank.S).
+-- color: an element, a rank, a colour or its hex code. more: whatever else the effect asks for.
+function Feel.at(id: string, at: Vector3, color: any?, more: { [string]: any }?)
+	local look: any = color or Pose.color(me, "book")
+	local plain: Color3? = if typeof(color) == "Color3" then color elseif type(color) == "string" then Color3.fromHex(color) else nil
+	if plain then
+		look = { id = "ink", main = plain, light = plain:Lerp(Color3.new(1, 1, 1), 0.6), deep = plain:Lerp(Color3.new(), 0.6) }
+	elseif not look.main then
+		look = { id = "ink", main = look.color, light = look.light, deep = look.deep }
+	end
+	play(id, at, look, more)
+end
+
 -- An effect that stays with the player.
 local function onMe(id: string, more: { [string]: any }?)
 	local at = feet()
@@ -122,6 +135,24 @@ local function throw(foe: any, color: any, lift: number)
 	end)
 end
 
+-- One of our own big spells that hits several enemies also shows what it did in all.
+local whole = { attack = "", from = 0, foes = 0, sum = 0 }
+local function count(e: any, color: Color3)
+	if not string.find(e.attack, "%.burst$") and not string.find(e.attack, "%.ultimate$") then
+		return
+	end
+	local now = os.clock()
+	if whole.attack ~= e.attack or now - whole.from > 4 then
+		whole.attack, whole.from, whole.foes, whole.sum = e.attack, now, 0, 0
+	end
+	whole.foes += 1
+	whole.sum += e.n
+	if whole.foes >= 3 then
+		Screen.number("whole", nil, whole.sum, { kind = "total", color = color, big = whole.foes == 3 })
+		whole.sum = 0
+	end
+end
+
 local function onHit(e: any)
 	local foe = e.foe
 	if not foe then
@@ -136,6 +167,9 @@ local function onHit(e: any)
 	Screen.number(foe.id, function()
 		return foe.pos + Vector3.new(0, tall, 0)
 	end, e.n, { big = e.big or heavy or power >= 3, color = color.light })
+	if caster == me then
+		count(e, color.light)
+	end
 
 	local n = crowded()
 	local now = os.clock()

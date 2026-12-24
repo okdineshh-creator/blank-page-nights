@@ -125,11 +125,11 @@ local function enter(d: Draw, t: number, c: Cast)
 	end
 	local late = t - land
 	local gone = 1 - Ease.at(late, 1, 1.5)
-	S.cracks(d, at, 15 * size, 9, Ease.outQuint(Ease.at(late, 0, 0.16)), S.ink, c.color.main, gone, c.seed, 3)
+	S.cracks(d, at, 15 * size, 8, Ease.outQuint(Ease.at(late, 0, 0.16)), S.ink, c.color.main, gone, c.seed, 2)
 	S.wave(d, flat(at, 0.2), Ease.at(late, 0, 0.65), 3 * size, 27 * size, 4.4 * size, c.color.main, 1, S.ink)
 	S.wave(d, flat(at, 0.26), Ease.at(late, 0.1, 0.8), 2 * size, 19 * size, 1.8 * size, S.white, 1)
 	S.wave(d, flat(at, 0.3), Ease.at(late, 0.24, 1), 2 * size, 14 * size, 1.4 * size, c.color.light, 1)
-	local n = if d.low then 6 else 11
+	local n = if d.low then 6 else 9
 	for i = 1, n do
 		local a = (i + rand(c.seed + i)) / n * TAU
 		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
@@ -143,7 +143,7 @@ local function enter(d: Draw, t: number, c: Cast)
 		end)
 		S.star(d, c, at + UP * 3 * size, 11 * size * flash, S.white, 1, 0.15, 8, 0.08, c.color.main)
 	end
-	S.puffs(d, c, at, late, { n = 21, bunch = 3, size = 3.7 * size, spread = 15 * size, rise = 4, life = 1.15, color = S.paper:Lerp(c.color.main, 0.22), seed = c.seed, up = 1.5 })
+	S.puffs(d, c, at, late, { n = 15, bunch = 3, size = 4.1 * size, spread = 15 * size, rise = 4, life = 1.15, color = S.paper:Lerp(c.color.main, 0.22), seed = c.seed, up = 1.5 })
 	d:sparks(at, late, { n = 16, seed = c.seed, color = STONE_TOP, color2 = c.color.main, speed = 36 * size, spread = 0.24, gravity = 60, size = 1 * size, life = 1.1, kind = "box", mat = "smooth" })
 	d:light(at + UP * 4, c.color.light, 40 * size, 3.4 * flash)
 end

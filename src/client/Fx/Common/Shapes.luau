@@ -308,8 +308,8 @@ function S.drop(d: Draw, c: Cast, cf: CFrame, width: number, length: number, rim
 end
 
 -- Flame standing on `at`: one tall tongue with a hot heart and a small one on each side.
--- x is its life 0 to 1: it shoots up, licks and lets go of the ground.
-function S.flame(d: Draw, c: Cast, at: Vector3, width: number, height: number, x: number, t: number, seed: number, lean: Vector3?)
+-- x is its life 0 to 1: it shoots up, licks and lets go of the ground. `small` leaves out what only a close look shows.
+function S.flame(d: Draw, c: Cast, at: Vector3, width: number, height: number, x: number, t: number, seed: number, lean: Vector3?, small: boolean?)
 	if x <= 0 or x >= 1 then
 		return
 	end
@@ -327,11 +327,14 @@ function S.flame(d: Draw, c: Cast, at: Vector3, width: number, height: number, x
 	local heart = along(foot + to * w * 0.5, dir)
 	d:ball(heart, w * 0.56, col.light, 1)
 	d:cone(heart * CFrame.new(0, w * 0.06, 0), w * 0.27, h * 0.46, col.light, 1)
+	if small and d.low then
+		return
+	end
 	local right = S.eye(d, c).RightVector
 	for side = -1, 1, 2 do
 		local tall = h * (0.5 + 0.13 * math.sin(t * 17 + side * 2 + seed) + side * 0.12 * (rand(seed) - 0.5) * 2)
 		local cf = along(foot + right * side * w * 0.42, UP + right * side * 0.42 - sway + (lean or Vector3.zero))
-		if not d.low then
+		if not d.low and not small then
 			d:cone(cf, w * 0.36, tall * 1.12, col.deep, 1)
 		end
 		d:cone(cf + to * w * 0.16, w * 0.27, tall, col.main, 1)
