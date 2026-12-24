@@ -17,6 +17,8 @@ export type Line = {
 	c: any,
 	opening: number, -- length of the book part, 0 for a book's own burst
 	hit: number, -- seconds after the tap
+	begin: number, -- where in the scene it starts
+	late: number, -- seconds before it starts, when there is no book part
 	rate: number, -- how fast the scene runs up to its hit
 	length: number,
 	side: number, -- which shoulder the camera starts at
@@ -40,26 +42,35 @@ Cutscene.Stop = 0.46 -- the picture stands still from here
 Cutscene.Dive = 0.66
 
 -- opening: true for a beast's ultimate. c.hit counts from the tap.
+-- Without the book part a scene waits until it fits, or skips its beginning and hurries (the short version in waves).
 function Cutscene.new(entry: any, c: any, opening: boolean, side: number?): Line
 	local first = if opening then Cutscene.Opening else 0
-	local hit = c.hit
-	local own = entry.hit or (hit - first)
+	local hit: number = c.hit
+	local real = math.max(0.05, hit - first)
+	local own: number = entry.hit or real
 	local long: any = entry.length
 	local length: number = if type(long) == "function" then (long :: any)(c) else long
-	return { entry = entry, c = c, opening = first, hit = hit, rate = own / math.max(0.05, hit - first), length = hit + math.max(0.3, length - own), side = side or -1 }
+	local rate, begin, late = own / real, 0, 0
+	if not opening then
+		rate = math.clamp(rate, 1, 2)
+		begin = math.max(0, own - real * rate)
+		late = math.max(0, real - own)
+	end
+	return {
+		entry = entry, c = c, opening = first, hit = hit, begin = begin, late = late, rate = rate,
+		length = hit + math.max(0.3, length - own), side = side or -1,
+	}
 end
 
--- time in the scene's own clock
+-- time in the scene's own clock, nil before it starts
 function Cutscene.clock(line: Line, t: number): number?
-	local s = t - line.opening
+	local s = t - line.opening - line.late
 	if s < 0 then
 		return nil
+	elseif t < line.hit then
+		return line.begin + s * line.rate
 	end
-	local real = line.hit - line.opening
-	if s < real then
-		return s * line.rate
-	end
-	return (line.entry.hit or real) + s - real
+	return (line.entry.hit or line.hit - line.opening) + t - line.hit
 end
 
 -- ───────────── the book part ─────────────

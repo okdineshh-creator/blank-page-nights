@@ -40,7 +40,7 @@ export type Rig = typeof(setmetatable({} :: {
 	at: CFrame, scale: number, detail: number, height: number, radius: number,
 	colourNow: number, colourTo: number, flashLeft: number, face: string, full: boolean, big: boolean,
 	layer: Painter.Layer, d: any, context: any, own: boolean, shown: boolean, alive: boolean, wait: number, turn: number,
-	dust: { at: Vector3, t: number, size: number }?, order: number,
+	dust: { at: Vector3, t: number, size: number }?, thrown: boolean, order: number,
 }, Rig))
 
 -- ───────────── sheets ─────────────
@@ -393,6 +393,7 @@ function Rig.freeze(self: Rig, seconds: number, shake: number?)
 end
 
 function Rig.launch(self: Rig, dir: Vector3, height: number, time: number, rest: number?, flips: number?)
+	self.thrown = true
 	self.pose:launch(dir, height / self.scale, time, rest, flips)
 end
 
@@ -471,7 +472,9 @@ end
 
 -- ───────────── making them ─────────────
 local function onCue(self: Rig, name: string, value: any)
-	if name == "land" and type(value) == "number" then
+	if name == "land" and self.thrown then
+		self.thrown = false -- a throw ends in Common/Feel's slam
+	elseif name == "land" and type(value) == "number" then
 		local at = self.at.Position
 		self.dust = { at = Vector3.new(at.X, at.Y, at.Z), t = 0, size = math.clamp(self.radius * 0.8, 0.8, 3) }
 		if soundOf then
@@ -503,7 +506,7 @@ local function create(sheet: Sheet, kind: string, key: string, o: Options, view:
 		at = o.at or CFrame.new(), scale = scale, detail = o.detail or 2, height = sheet.height * scale, radius = sheet.radius * scale,
 		colourNow = colour, colourTo = colour, flashLeft = 0, face = "", full = false, big = pose.big,
 		layer = layer, d = layer:draw(), context = pose:context(CFrame.new(), 1, false), own = view ~= nil, shown = true, alive = true,
-		wait = 0, turn = o.turn or 0, dust = nil, order = orders,
+		wait = 0, turn = o.turn or 0, dust = nil, thrown = false, order = orders,
 	}, Rig) :: any
 	pose.onCue = function(name: string, value: any)
 		onCue(rig, name, value)
@@ -518,9 +521,12 @@ local function create(sheet: Sheet, kind: string, key: string, o: Options, view:
 		glow.FillTransparency = 1
 		glow.Enabled = not Painter.low
 	end
-	if not (view and o.still) then
-		table.insert(live, rig)
-	end
+	return rig
+end
+
+-- From now on it moves with every frame.
+local function wake(rig: Rig): Rig
+	table.insert(live, rig)
 	return rig
 end
 
@@ -532,12 +538,12 @@ function Rigs.spawn(kind: string, id: string, options: Options?): Rig
 		o = table.clone(o)
 		o.scale = sheet.info.wild or WILD
 	end
-	return create(sheet, kind, `{kind}/{id}/{o.tier or 0}`, o, nil)
+	return wake(create(sheet, kind, `{kind}/{id}/{o.tier or 0}`, o, nil))
 end
 
 -- The same from any finished Kit sheet.
 function Rigs.build(sheet: Sheet, options: Options?): Rig
-	return create(sheet, "Own", `own/{sheet.id}`, options or {}, nil)
+	return wake(create(sheet, "Own", `own/{sheet.id}`, options or {}, nil))
 end
 
 -- A model inside a screen. still = one picture that never moves, for pages with many cards.
@@ -557,7 +563,7 @@ function Rigs.show(kind: string, id: string, view: ViewportFrame, options: Optio
 	local wide: number = 0.5
 	for _, item in rig.shell.items do
 		if item.shape.a > 0.3 and item.seen then
-			local p = item.part.Position
+			local p = item.part.CFrame.Position
 			local r = math.min(item.size.X, item.size.Y, item.size.Z) / 2
 			low = math.min(low, p.Y - r)
 			high = math.max(high, p.Y + r)
@@ -580,7 +586,7 @@ function Rigs.show(kind: string, id: string, view: ViewportFrame, options: Optio
 	view.Ambient = Color3.fromHex("9A92B8")
 	view.LightColor = Color3.fromHex("FFF3DC")
 	view.LightDirection = Vector3.new(0.5, -0.9, 0.75)
-	return rig
+	return if o.still then rig else wake(rig)
 end
 
 function Rigs.start()

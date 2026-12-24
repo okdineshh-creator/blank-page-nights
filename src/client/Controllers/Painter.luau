@@ -399,6 +399,7 @@ local running = false
 local Screen: any = nil
 
 local frames = 0
+local late = 0 -- seconds the picture has fallen behind in a hit-stop. It catches up a little faster than time runs
 local said: { [any]: boolean } = {}
 local function frame(dt: number)
 	local camera = Workspace.CurrentCamera
@@ -413,9 +414,18 @@ local function frame(dt: number)
 	if frames % 40 == 1 and Screen and Screen.low then
 		Painter.low = (Screen :: any).low()
 	end
+	local real = math.min(dt, 0.25)
+	local pass = real * speed
+	if speed < 1 then
+		late = math.min(late + real - pass, 0.2)
+	else
+		local catch = math.min(late, real * 0.35)
+		late -= catch
+		pass += catch
+	end
 	local eye = camera.CFrame
 	for _, step in steps do
-		local ok, why = pcall(step.run, math.min(dt, 0.1) * speed, eye)
+		local ok, why = pcall(step.run, pass, eye)
 		if not ok and not said[step] then
 			said[step] = true
 			warn(`[Blank Page Nights] drawing stopped for a frame: {why}`)

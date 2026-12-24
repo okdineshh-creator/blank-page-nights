@@ -2,7 +2,7 @@
 -- Shows what the game itself builds, part by part, not what the previewer draws from the sheets. Runs the real
 -- client controllers on the test machine and turns every part, drawing and light into a scene for the viewer.
 --   lune run tools/lune/ingame -- models <scene.json> knights/ringer beasts/puddle ...
---   lune run tools/lune/ingame -- fx <scene.json> water.skill1
+--   lune run tools/lune/ingame -- fx <scene.json> water.skill1 !dob.attack1      (! = done by an enemy, with floor warning)
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -114,6 +114,80 @@ if mode == "models" then
 		rig:Destroy()
 		sim:run(0.1, 1 / 30)
 	end
+elseif mode == "fx" then
+	-- the real Fx.play with a real beast, book and foes, as RunView would call it. A name that starts with ! is an enemy's
+	local Content = sim:need("ReplicatedStorage/Shared/Content")
+	local Rigs = sim:need(CLIENT .. "Controllers/Rigs")
+	local Fx = sim:need(CLIENT .. "Fx")
+	Fx.start()
+	for i = 3, #args do
+		local enemy = string.sub(args[i], 1, 1) == "!"
+		local id = string.gsub(args[i], "^!", "")
+		local group = string.split(id, ".")[1]
+		local attack = Content.attack[id]
+		assert(attack, `no attack called {id}`)
+		local thing = Content.beast[group] or Content.boss[group] or Content.knight[group]
+		local element = if thing then thing.element or Content.area[thing.area].element else group
+		local far = math.min(attack.range or 26, if attack.radius and attack.radius > 9 then 20 else 30)
+		local rig = nil
+		if thing then
+			local kind = if Content.beast[group] then "Beasts" elseif Content.boss[group] then "Bosses" else "Knights"
+			rig = Rigs.spawn(kind, group, { at = CFrame.new(), detail = 3, colour = if enemy then 0 else 1 })
+		end
+		local spots = nil
+		if attack.shape == "rain" or attack.shape == "flood" or attack.shape == "chain" or (attack.count or 1) > 1 and attack.shape == "bolt" then
+			spots = {}
+			for k = 1, attack.count or 3 do
+				local a = k * 2.4
+				local r = if attack.shape == "flood" then 26 else 7
+				spots[k] = Vector3.new(math.cos(a) * r, 0, -(if attack.shape == "flood" then 0 else far) + math.sin(a) * r)
+			end
+		end
+		local to = Vector3.new(0, 0, -far)
+		local function socket(name)
+			return if rig then rig:socket(name) else CFrame.new(1.2, 3.4, -1.4)
+		end
+		local hit = attack.warn or 0.35
+		local c = setmetatable({
+			attack = attack, color = Content.element[element], root = CFrame.new(), to = to, hit = hit, spots = spots, hits = { { t = hit, at = to, big = false } },
+			seed = 3, power = 1, mine = not enemy, enemy = enemy, low = false, calm = false, socket = socket, bone = socket, target = function()
+				return to
+			end,
+		}, { __index = function(_, key)
+			return if key == "from" then socket(nil) else nil
+		end })
+		if rig then
+			rig:play(attack.clip or "attack", { hit = hit })
+		end
+		local foes = {}
+		if not enemy then
+			for k = 1, 3 do
+				foes[k] = Rigs.spawn("Knights", "ringer", { at = CFrame.new(to + Vector3.new(k * 5 - 10, 0, (k % 2) * 3)) * CFrame.Angles(0, math.pi, 0), detail = 2, colour = 0 })
+			end
+		end
+		Fx.play(attack.fx or id, c)
+		local cam = look({ 19, 15, 13 }, { 0, 2, -far * 0.6 }, 52)
+		local last = 0
+		for _, t in { hit * 0.25, hit * 0.7, hit * 0.96, hit + 0.12, hit + 0.35, hit + 0.8, hit + 1.4, hit + 2 } do
+			sim:run(t - last, 1 / 30)
+			last = t
+			shoot(string.format("%s %.2f", id, t), cam)
+		end
+		sim:run(6, 1 / 20)
+		print(`{id}: {Fx.count()} effects left over`)
+		for _, foe in foes do
+			foe:Destroy()
+		end
+		if rig then
+			rig:Destroy()
+		end
+		sim:run(0.1)
+	end
+	local names = {}
+	for name, n in sim.played do
+		table.insert(names, `{name} x{n}`)
+	end
+	print("sounds asked for: " .. table.concat(names, ", "))
 elseif mode == "many" then
 	-- how long one frame takes with a full fight on screen
 	local Rigs = sim:need(CLIENT .. "Controllers/Rigs")
