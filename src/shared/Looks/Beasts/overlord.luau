@@ -127,7 +127,6 @@ return function(s: Kit.Builder, tier: number?)
 			cut(s, h, { i * 0.52 - side * 0.24, -0.7, -0.35 }, { i * 0.52 + side * 0.26, -0.7, -0.35 }, { i * 0.6 - side * 0.1, -2.0, -0.75 }, 0.36, "dark", if i == 0 then nil else fine)
 		end
 		cut(s, h, { side * -0.8, -0.2, -0.8 }, { side * -0.8, -0.65, -0.45 }, { side * -0.95, -1.35, -1.2 }, 0.3, "dark", fine)
-		s:trail(h, { side * -0.5, -0.4, -0.3 }, { side * 0.5, -2.0, -0.6 }, "glow")
 		s:socket("Claw" .. L, h, { 0, -1.3, -0.5 })
 	end)
 
@@ -215,8 +214,6 @@ return function(s: Kit.Builder, tier: number?)
 		Devil.wing(s, "Chest", side, L, HIGH)
 		Devil.wing(s, "Chest", side, L, LOW)
 	end)
-	s:trail("WingL1", { 0, -7.5, 0 }, { 0, -8.8, 0 }, "glow")
-	s:trail("WingR1", { 0, -7.5, 0 }, { 0, -8.8, 0 }, "glow")
 	s:socket("Mouth", "Head", { 0, 0.45, -1.5 })
 	s:socket("Heart", "Chest", { 0, 1.0, -1.7 })
 	s:socket("Crown", "Crown", { 0, 0.6, 0 })
@@ -438,8 +435,8 @@ return function(s: Kit.Builder, tier: number?)
 	both(burn, "Hand", "", { { 0, 20, 0, 0 }, { 0.76, -40, 0, 0, e = "out" }, { 1.4, 30, 0, 0 }, { 1.56, -44, 0, 0, e = "out" }, { 2.07, 24, 0, 0 }, { 2.72, -40, 0, 0 }, { 3.4, 20, 0, 0 }, { 3.96, -46, 0, 0 }, { 4.1, 50, 0, 0, e = "in" }, { 4.6, 50, 0, 0 } })
 	both(burn, "Leg", "", { { 0, 40, 0, 8 }, { 0.72, 8, 0, 8 }, { 1.4, 30, 0, 8 }, { 1.56, -4, 0, 12, e = "out" }, { 2.2, 34, 0, 14, e = "in" }, { 2.72, 4, 0, 12 }, { 3.4, 26, 0, 12 }, { 4.6, 20, 0, 10 } })
 	both(burn, "Leg", "b", { { 0, -80, 0, 0 }, { 0.72, -20, 0, 0 }, { 1.4, -60, 0, 0 }, { 1.56, -20, 0, 0, e = "out" }, { 2.2, -70, 0, 0, e = "in" }, { 2.72, -26, 0, 0 }, { 3.4, -56, 0, 0 }, { 4.6, -46, 0, 0 } })
-	wings(burn, HIGH, { { 0, 0.05, -12, -76 }, { 0.54, 0.05, -16, -80 }, { 0.76, 1.12, 22, 4, e = "out" }, { 1.0, 1.0, 14, 0 }, { 1.4, 0.8, 4, -14 }, { 1.58, 1.16, 30, 8, e = "out" }, { 2.07, 1.12, 34, 12 }, { 2.24, 1.0, 4, -16, e = "in" }, { 2.74, 1.14, 24, 8, e = "out" }, { 3.26, 1.1, 32, 10 }, { 3.42, 1.0, 8, -10, e = "in" }, { 3.96, 1.12, 28, 10 }, { 4.12, 1.0, 6, -22, e = "in" }, { 4.6, 1.0, 8, -18 } })
-	wings(burn, LOW, { { 0, 0.05, -8, -70 }, { 0.56, 0.05, -10, -74 }, { 0.8, 1.12, 12, 4, e = "out" }, { 1.0, 1.0, 8, 0 }, { 1.4, 0.8, 0, -12 }, { 1.6, 1.16, 16, 8, e = "out" }, { 2.07, 1.12, 18, 12 }, { 2.26, 1.0, 0, -14, e = "in" }, { 2.76, 1.14, 14, 8, e = "out" }, { 3.26, 1.1, 18, 10 }, { 3.44, 1.0, 4, -10, e = "in" }, { 3.96, 1.12, 16, 10 }, { 4.14, 1.0, 2, -20, e = "in" }, { 4.6, 1.0, 4, -16 } })
+	wings(burn, HIGH, { { 0, 0.05, -12, -76 }, { 0.54, 0.05, -16, -80 }, { 0.76, 0.98, 2, 0, e = "out" }, { 1.0, 0.86, -4, -4 }, { 1.4, 0.62, -12, -18 }, { 1.58, 1.0, 6, 4, e = "out" }, { 2.07, 0.97, 10, 8 }, { 2.24, 0.8, -14, -20, e = "in" }, { 2.74, 0.98, 4, 4, e = "out" }, { 3.26, 0.95, 9, 8 }, { 3.42, 0.82, -10, -14, e = "in" }, { 3.96, 0.96, 6, 6 }, { 4.12, 0.8, -12, -26, e = "in" }, { 4.6, 0.8, -10, -22 } })
+	wings(burn, LOW, { { 0, 0.05, -8, -70 }, { 0.56, 0.05, -10, -74 }, { 0.8, 0.69, 14, 4, e = "out" }, { 1.0, 0.62, 10, 0 }, { 1.4, 0.5, 2, -12 }, { 1.6, 0.72, 18, 8, e = "out" }, { 2.07, 0.69, 20, 12 }, { 2.26, 0.62, 2, -14, e = "in" }, { 2.76, 0.71, 16, 8, e = "out" }, { 3.26, 0.68, 20, 10 }, { 3.44, 0.62, 6, -10, e = "in" }, { 3.96, 0.69, 18, 10 }, { 4.14, 0.62, 4, -20, e = "in" }, { 4.6, 0.62, 6, -16 } })
 	s:clip("ultimate", { length = 4.6, hit = 2.2, hold = true, keys = burn, faces = { { 0, "blink" }, { 0.7, "open" }, { 1.46, "angry" } } })
 
 	-- a blow makes it look down at the spot, no more
@@ -505,8 +502,11 @@ return function(s: Kit.Builder, tier: number?)
 		local live = alive(c) * c.power
 		local size = if c.big then 1.12 else 1
 		local waist: Vector3 = c.bone("Waist").Position
-		Devil.gloom(d, waist + Vector3.new(0, 1.5 * size, 0), 18 * size, 19 * size, GLOOM, 0.9 * live)
+		if not c.big then -- as a giant it stands black against its own burning sky
+			Devil.gloom(d, waist + Vector3.new(0, 1.5 * size, 0), 18 * size, 19 * size, GLOOM, 0.9 * live)
+		end
 		local body = CFrame.new(waist)
+		live *= if c.big then 0.62 else 1 -- and its rings are thinner than its flames
 		Devil.halo(d, body * CFrame.new(0, -0.4 * size, 0) * CFrame.Angles(0.08, 0, 0.17), 8.6 * size, -t * 1.5, 0.75 * size, RING, live)
 		Devil.halo(d, body * CFrame.new(0, -3.2 * size, 0) * CFrame.Angles(-0.05, 0, -0.1), 6.8 * size, -t * 1.9 + 2.4, 0.65 * size, RING, live)
 		if not d.low then
