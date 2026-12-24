@@ -1,0 +1,206 @@
+--!strict
+-- Turns the area plans into real parts. tools/world/bake.luau runs this in Lune, so the finished world is already in the
+-- place file. A server that finds an area missing can run it too:
+--   local Build = require(ServerStorage.WorldBuild)
+--   Build.missing(Workspace.World, skies)      builds every finished area that is not there yet. Returns their ids
+--
+-- An area is a Model named after its id: Floor (invisible, holds people up), Main, Detail (weak phones drop it),
+-- Move (things the client moves), Named (groups the client looks up), Barrier, Spots (places and walk-up prompts).
+-- The parts sit in small models with an attribute At: the colour percent at which they get their colour back.
+-- A part's name says how it is painted: "wall F6E6C8", "light FFC861 neon". The skyline goes to skies/<id> instead.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Areas = Shared.Looks.Areas
+local Content = require(Shared.Content)
+local Theme = require(Shared.Theme)
+local Kit = require(script.Kit)
+local Plan = require(script.Plan)
+
+local Build = {}
+
+-- walk-up prompts: mark name -> name, button words, what it opens
+local PROMPT: { [string]: { string } } = {
+	altar = { "The Altar", "Roll a book", "altar" },
+	library = { "The Endless Library", "Fill a vessel", "library" },
+	rebirth = { "Rebirth Bell", "Be reborn", "rebirth" },
+	boardPower = { "Leaderboards", "Look", "boards" },
+	home = { "Chimewick", "Go back", "area:chimewick" },
+}
+local MATERIAL: { [string]: Enum.Material } = {
+	smooth = Enum.Material.SmoothPlastic, neon = Enum.Material.Neon, metal = Enum.Material.Metal, ice = Enum.Material.Ice,
+}
+local UPRIGHT = CFrame.Angles(0, 0, math.rad(90))
+local BARRIER = { Piece = true, Seal = true, Glow = true, Crack1 = true, Crack2 = true, Crack3 = true }
+
+local function part(parent: Instance, name: string, size: Vector3, cf: CFrame): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.Size, p.CFrame = size, cf
+	p.Parent = parent
+	return p
+end
+
+local function hidden(parent: Instance, name: string, size: Vector3, cf: CFrame): Part
+	local p = part(parent, name, size, cf)
+	p.Transparency, p.CastShadow = 1, false
+	return p
+end
+
+local function draw(parent: Instance, s: Kit.Shape, move: CFrame)
+	local round = s.kind == "cyl"
+	local name = `{s.slot} {s.color:ToHex()}` .. (if s.mat == "smooth" then "" else " " .. s.mat)
+	local p = part(parent, name, if round then Vector3.new(s.size.Y, s.size.X, s.size.Z) else s.size, move * (if round then s.cf * UPRIGHT else s.cf))
+	p.Color, p.Material, p.Transparency, p.CastShadow = s.color, MATERIAL[s.mat] or Enum.Material.SmoothPlastic, 1 - s.a, s.shade
+	if s.solid then
+		p.CanCollide, p.CanQuery = true, true
+	end
+	if round then
+		p.Shape = Enum.PartType.Cylinder
+	elseif s.kind == "wedge" then
+		p.Shape = Enum.PartType.Wedge
+	elseif s.kind == "corner" then
+		p.Shape = Enum.PartType.CornerWedge
+	elseif s.kind == "ball" then
+		if s.size.X == s.size.Y and s.size.Y == s.size.Z then
+			p.Shape = Enum.PartType.Ball
+		else
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = p
+		end
+	end
+end
+
+local function sign(parent: Instance, s: Kit.Sign, move: CFrame)
+	local p = hidden(parent, "sign", Vector3.new(s.w, s.h, 0.05), move * s.cf)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	local scale = math.min(50, 1000 / s.w)
+	gui.CanvasSize = Vector2.new(math.round(s.w * scale), math.round(s.h * scale))
+	gui.LightInfluence = 0
+	gui.Parent = p
+	local label = Instance.new("TextLabel")
+	label.Name = `trim {s.color:ToHex()}`
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.FontFace = if s.font == "label" then Theme.Font.label else Theme.Font.title
+	label.Text, label.TextScaled, label.TextColor3 = s.text, true, s.color
+	label.Parent = gui
+end
+
+local function prompt(spot: Part, name: string)
+	local words = PROMPT[name]
+	local gate = string.match(name, "^gate_(.+)$")
+	if gate then
+		words = { Content.area[gate].name, "Go in", "area:" .. gate }
+	end
+	if words then
+		local p = Instance.new("ProximityPrompt")
+		p.ObjectText, p.ActionText = words[1], words[2]
+		p.Style = Enum.ProximityPromptStyle.Custom
+		p.HoldDuration, p.MaxActivationDistance, p.RequiresLineOfSight = 0, 12, false
+		p:SetAttribute("Go", words[3])
+		p.Parent = spot
+	end
+end
+
+local function folder(parent: Instance, class: string, name: string): any
+	local f = Instance.new(class)
+	f.Name = name
+	f.Parent = parent
+	return f
+end
+
+-- One area: its model, and its skyline.
+function Build.area(id: string): (Model, Model)
+	local look = require((Areas :: any)[id]) :: any
+	local w = Kit.new(look.seed)
+	local plan = require((script :: any)[id]) :: (Kit.Kit) -> ()
+	plan(w)
+	local at = Plan.order(w)
+	local origin = Content.area[id].origin
+	local move = CFrame.new(origin.x, 0, origin.z)
+
+	local model = Instance.new("Model")
+	model.Name = id
+	local sky = Instance.new("Model")
+	sky.Name = id
+	local floor = folder(model, "Folder", "Floor")
+	local homes: { [string]: Instance } = {}
+	for _, name in { "Main", "Detail", "Move", "Named", "Barrier", "Spots" } do
+		homes[name] = folder(model, if name == "Barrier" then "Model" else "Folder", name)
+	end
+	(homes.Barrier :: Model).ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+
+	-- one small model for every object, or for every moving or named group of an object
+	local groups: { [string]: Model } = {}
+	local function group(thing: number, mover: number, fine: boolean, far: boolean): Model
+		local key = `{thing} {mover} {fine} {far}`
+		local g = groups[key]
+		if g then
+			return g
+		end
+		local m = w.movers[mover]
+		local home = if far then sky elseif fine then homes.Detail else homes.Main
+		g = folder(home, "Model", "o")
+		g:SetAttribute("At", at[thing])
+		if m then
+			g.Name = m.name or m.kind
+			if not far then
+				g.Parent = if m.kind ~= "named" then homes.Move elseif BARRIER[m.name or ""] then homes.Barrier else homes.Named
+				g.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+			end
+			if m.kind ~= "named" then
+				for name, value in { Pivot = move * m.cf, Kind = m.kind, Amount = m.amount, Period = m.period, Phase = m.phase, Extra = m.extra } :: { [string]: any } do
+					g:SetAttribute(name, value)
+				end
+			end
+			if fine then
+				g:SetAttribute("Fine", true)
+			end
+		end
+		groups[key] = g
+		return g
+	end
+
+	for _, s in w.shapes do
+		draw(group(s.thing, s.mover, s.fine, s.far), s, move)
+	end
+	for _, l in w.lights do
+		local p = hidden(group(l.thing, l.mover, l.fine, l.far), "lamp", Vector3.new(0.2, 0.2, 0.2), move * CFrame.new(l.at))
+		local lamp = Instance.new("PointLight")
+		lamp.Color, lamp.Range, lamp.Brightness, lamp.Shadows = l.color, math.min(60, l.range), l.power, false
+		lamp.Parent = p
+	end
+	for _, s in w.signs do
+		sign(group(s.thing, 0, false, false), s, move)
+	end
+	for _, m in w.marks do
+		if m.name == "floor" or m.name == "edge" then
+			hidden(floor, m.name, m.size, move * m.cf).CanCollide = true
+		elseif m.name == "barrier" then
+			hidden(homes.Barrier, "Wall", m.size, move * m.cf).CanCollide = true
+		else
+			prompt(hidden(homes.Spots, m.name, m.size, move * m.cf), m.name)
+		end
+	end
+	return model, sky
+end
+
+-- Builds every finished area that is not in the world yet.
+function Build.missing(world: Instance, skies: Instance): { string }
+	local made = {}
+	for _, area in Content.areas do
+		if script:FindFirstChild(area.id) and not world:FindFirstChild(area.id) then
+			local model, sky = Build.area(area.id)
+			model.Parent, sky.Parent = world, skies
+			table.insert(made, area.id)
+		end
+	end
+	return made
+end
+
+return Build
