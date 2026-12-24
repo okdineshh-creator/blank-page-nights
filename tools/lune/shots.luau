@@ -211,7 +211,12 @@ return function(sim, me)
 				end
 				table.insert(list, { k = "rib", q = q, w = { round(p.Width0), round(p.Width1) }, c = cs, f = fs, g = round(p.LightEmission), b = round(p.Brightness), t = if p.Texture ~= "" then PICTURES[name(p.Texture)] or "glow" else "flat" })
 			elseif class == "PointLight" and p.Enabled and p.Parent.ClassName == "Attachment" then
-				local at = p.Parent.WorldPosition
+				local spot, at = p.Parent, nil
+				if not pcall(function()
+					at = spot.WorldPosition
+				end) then
+					at = (spot.Parent.CFrame * spot.CFrame).Position -- nobody placed it in the world, so it hangs on its part
+				end
 				table.insert(lit, { k = "light", p = { round(at.X), round(at.Y), round(at.Z) }, c = "#" .. p.Color:ToHex(), r = p.Range, power = p.Brightness })
 			end
 		end

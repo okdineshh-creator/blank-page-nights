@@ -17,7 +17,7 @@ local function tally(root)
 	local kinds, sum, n = {}, sim.env.Vector3.zero, 0
 	local function walk(o, detail)
 		for _, d in o:GetChildren() do
-			local fine = detail or d.Name == "Detail"
+			local fine = detail or d.Name == "Detail" or d:GetAttribute("Fine") == true -- small things that move carry the attribute
 			if d:IsA("BasePart") then
 				t.parts += 1
 				if not fine then

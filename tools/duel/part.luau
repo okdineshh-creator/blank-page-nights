@@ -39,6 +39,7 @@ if mode == "duel" then
 	me:SetAttribute("Beast", id)
 	me:SetAttribute("Book", process.env.BOOK or if beast.element == "fire" then "matchbook" else "tideAtlas")
 	me:SetAttribute("BookLevel", 10)
+	me:SetAttribute("Form", if string.find(plan, "kid") then "kid" else "adult") -- a devil starts as what the timeline asks for
 	local player = Rigs.build(sim:need("ReplicatedStorage/Shared/Kit/Standin")(color.main), { at = base, detail = 3, colour = 1 })
 	Pose.start()
 
@@ -178,10 +179,12 @@ if mode == "duel" then
 		local from = petAt()
 		local near = Pose.nearest(from.Position) or middle()
 		local to = if slot == "basic" then near else middle()
-		local root = if ultimate then base else CFrame.lookAt(Vector3.new(from.X, 0, from.Z), Vector3.new(to.X, 0, to.Z))
+		-- as in the game: c.root is the player, c.start is the place where the beast really stands
+		local root = if ultimate then base else CFrame.lookAt(base.Position, Vector3.new(to.X, 0, to.Z))
+		local start = CFrame.lookAt(Vector3.new(from.X, 0, from.Z), Vector3.new(to.X, 0, to.Z))
 		local hit = if ultimate then Kit.Depth.of(full, false).hit else attack.warn or 0.55
 		local c = setmetatable({
-			attack = attack, color = color, root = root, to = to, hit = hit, hits = {}, seed = 3, power = math.clamp(attack.damage / 3, 0.2, 1), mine = true, low = false, calm = false, arena = 48,
+			attack = attack, color = color, root = root, start = start, to = to, hit = hit, hits = {}, seed = 3, power = math.clamp(attack.damage / 3, 0.2, 1), mine = true, low = false, calm = false, arena = 48,
 			target = function()
 				return if slot == "basic" then Pose.nearest(to) or to else to
 			end,
@@ -195,6 +198,13 @@ if mode == "duel" then
 			return if key == "from" then t.socket(nil) else nil
 		end })
 		local n, gap = attack.count or 1, attack.gap or 0
+		if attack.shape == "rain" then
+			c.spots = {}
+			for i = 1, n do
+				local f = foes[(i * 3) % #foes + 1]
+				c.spots[i] = if f.gone then to + Vector3.new(E.rand(i) * 16 - 8, 0, E.rand(i * 3) * 16 - 8) else f.at
+			end
+		end
 		if slot == "basic" then
 			c.hits[1] = { t = hit, at = to, big = false }
 			table.insert(blows, { at = now + hit, power = 1, heavy = 640, one = to })
@@ -251,6 +261,8 @@ if mode == "duel" then
 	local turn = nil
 	local SHOW = tonumber(process.env.SHOW or "") or 126
 	local deep = Kit.Depth.of(`{id}.ultimate`, false).radius >= 16
+	-- a devil is three times as tall as its player: the camera steps aside for all of its attacks, and further away
+	local devil = beast.rank == "DEVIL" and not string.find(plan, "kid")
 	local function camera(kind, t, first)
 		local pet = petAt()
 		local wantEye, wantLook, wantWide
@@ -262,6 +274,14 @@ if mode == "duel" then
 			wantEye = p + (base.Rotation * CFrame.Angles(0, a, 0)):VectorToWorldSpace(Vector3.new(0, h * 0.62, far))
 			wantLook, wantWide = p + Vector3.new(-0.9, h * 0.62, 0), 46
 			first = first or t == 0
+		elseif devil and kind ~= "rest" then
+			-- what the player sees: over the own shoulder, the enemies in the middle, the giant behind them
+			local mid = middle()
+			local focus = base.Position:Lerp(Vector3.new(mid.X, 0, mid.Z), 0.62)
+			local yaw = 24 + 15 * math.sin(now * 0.32)
+			local near = if kind == "special" then 1 else 0
+			wantEye = focus + (base.Rotation * CFrame.Angles(0, math.rad(yaw), 0)):VectorToWorldSpace(Vector3.new(0, 8.2 - 1.6 * near, 24 - 3.5 * near))
+			wantLook, wantWide = focus:Lerp(Vector3.new(pet.X, 0, pet.Z), 0.42) + Vector3.new(0, 5.2, 0), 60
 		else
 			-- the beast in front, the enemies behind it, and never from the enemies' side
 			local mid = middle()
@@ -293,7 +313,7 @@ if mode == "duel" then
 						across = -across
 					end
 					focus = p:Lerp(mid, 0.45)
-					far = math.max(13, 5 + 1.12 * (Content.attack[id .. ".special"].radius or 0))
+					far = if devil then 27 else math.max(13, 5 + 1.12 * (Content.attack[id .. ".special"].radius or 0))
 					wantEye = focus + across * far - line.Unit * 0.12 * far + Vector3.new(0, 2.6 + 1.1 * tall, 0)
 					wantLook = focus + Vector3.new(0, 1.9 * tall, 0)
 				end
@@ -392,7 +412,11 @@ if mode == "duel" then
 			started = t
 			if p.slot then
 				cast(p.name)
-			elseif p.name == "show" then
+			elseif p.name == "change" then
+				me:SetAttribute("Form", "adult")
+			elseif p.name == "back" then
+				me:SetAttribute("Form", "kid")
+			elseif p.name == "show" and not string.find(plan, "kid") then
 				Pose.info(me).rig:play("appear")
 			elseif p.name == "fight" then
 				spell()
@@ -403,7 +427,12 @@ if mode == "duel" then
 		player:move(base)
 		local own = Stage.busy()
 		if not own then
-			local cf, fov = camera(if p.name == "show" or p.name == "rest" or p.name == "special" then p.name elseif parts[part + 1] and parts[part + 1].name == "special" and parts[part + 1].from - t < 0.4 or (parts[part - 1] and parts[part - 1].name == "special" and t - p.from < 0.6) then "special" else "fight", t - p.from, i == 0 or (parts[part - 1] and parts[part - 1].name == "show" and t - p.from < dt * 0.5))
+			local function aside(q: any): boolean
+				return q ~= nil and q.slot and (q.name == "special" or devil and q.name ~= "ultimate")
+			end
+			local before, after = parts[part - 1], parts[part + 1]
+			local kind = if p.name == "show" or p.name == "rest" then p.name elseif aside(p) or (aside(after) and after.from - t < 0.4) or (aside(before) and t - p.from < 0.6) then "special" else "fight"
+			local cf, fov = camera(kind, t - p.from, i == 0 or (before and before.name == "show" and t - p.from < dt * 0.5))
 			sim.camera.CFrame, sim.camera.FieldOfView = cf, fov
 		end
 		clockNow = t

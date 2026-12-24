@@ -4,11 +4,11 @@
 --   tools/loop.sh [name=value ...]        writes out/loop.mp4
 -- play=loot   a round falls, its loot is fetched and the next wall breaks (step=6 is the captain)
 -- play=fight  only the fight, with ultimate=12 (seconds into the film)
--- play=home   from a wall with a full bag to the chest, then to the forge and one forge with the best loot
+-- play=home   from a wall with a full bag to the chest, then to the forge: mix=feather,gem,... goes into the ring, the fire is lit
 -- play=fall   enemies that are too strong: the bag burns
 -- Settings: level=1 step=1 seconds=20 lead=0 (seconds the story runs before the film starts)
---   times=1 (the player's power, times what the step asks for) bag=scrap:9,gem:2 charm=ultra open=forge
---   book=tideAtlas booklevel=12 beast=puddle element=water clan=saltHerons seed=4 look=0 (camera turn) back=21 up=9.5
+--   times=1 (the player's power, times what the step asks for) bag=scrap:9,gem:2 charm=ultra open=forge forges=9 (beasts made before)
+--   book=tideAtlas booklevel=12 rank=4 (how fine the robe is) beast=emberhound element=water clan=saltHerons seed=4 look=0 (camera turn) back=21 up=9.5
 --   stills="2 5 8" (a sheet of these moments instead of a film)
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -20,8 +20,8 @@ local CFrame, Vector2, Vector3 = roblox.CFrame, roblox.Vector2, roblox.Vector3
 
 local set = {
 	play = "loot", level = "1", step = "1", seconds = "20", lead = "0", times = "1", bag = "", charm = "", open = "forge",
-	book = "tideAtlas", booklevel = "12", beast = "puddle", element = "water", clan = "saltHerons",
-	seed = "4", ultimate = "999", look = "0", back = "21", up = "9.5", stills = "",
+	book = "tideAtlas", booklevel = "12", rank = "4", beast = "emberhound", element = "water", clan = "saltHerons",
+	mix = "feather,feather,gem,feather,frostTear", forges = "9", seed = "4", ultimate = "999", look = "0", back = "21", up = "9.5", stills = "",
 }
 local args = { table.unpack(process.args) }
 if args[1] == "--" then
@@ -96,7 +96,7 @@ local info = Rounds.get(level, step)
 local person = People.get(me)
 local profile = person.profile
 profile.clan = set.clan
-profile.settings.tutorial = "done"
+profile.settings.tutorial, profile.forges = "done", tonumber(set.forges)
 for _, cheat in { "level", "book", "booklevel", "beast" } do -- somebody who has been here for a while
 	Cheats.run(person, cheat, set[cheat])
 end
@@ -125,7 +125,8 @@ local Shots = require("./shots")(sim, me)
 local scene, round = Shots.scene, Shots.round
 
 -- The player's own body: the machine only has a bare root, so a figure walks along with it.
-local you = Rigs.build(sim:need(SHARED .. "Kit/Standin")(Content.element[set.element].main), { at = CFrame.new(0, 0, 0), detail = 3, colour = 1 })
+local robed = sim:need(SHARED .. "Kit/Standin")(Content.element[set.element].main, { clan = set.clan, rank = tonumber(set.rank), fine = 3 })
+local you = Rigs.build(robed, { at = CFrame.new(0, 0, 0), detail = 3, colour = 1 })
 local was, clip, castAt, lie = nil, "idle", -9, 0
 local function body(dt)
 	local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
@@ -187,16 +188,27 @@ function bot:press()
 	press(self)
 end
 
--- A button on the open page by its name or its words.
+-- A button by its name or its words, first on what lies on top.
 local function button(name)
-	for _, b in me.PlayerGui:GetDescendants() do
-		if b:IsA("GuiButton") and b.Visible then
-			if b.Name == name then
-				return b
-			end
-			for _, label in b:GetDescendants() do
-				if label.ClassName == "TextLabel" and string.find(label.Text, name, 1, true) == 1 then
+	local layers = {}
+	for _, layer in me.PlayerGui:GetChildren() do
+		if layer.ClassName == "ScreenGui" and layer.Enabled then
+			table.insert(layers, layer)
+		end
+	end
+	table.sort(layers, function(a, b)
+		return a.DisplayOrder > b.DisplayOrder
+	end)
+	for _, layer in layers do
+		for _, b in layer:GetDescendants() do
+			if b:IsA("GuiButton") and b.Visible then
+				if b.Name == name then
 					return b
+				end
+				for _, label in b:GetDescendants() do
+					if label.ClassName == "TextLabel" and string.find(label.Text, name, 1, true) == 1 then
+						return b
+					end
 				end
 			end
 		end
@@ -210,6 +222,69 @@ local function tap(name)
 	else
 		print("problem: no button " .. name)
 	end
+end
+
+-- A finger carries an emblem into a socket, or with no socket it holds a button. A pale spot shows where it is.
+local function finger(name, seconds, socket)
+	return function()
+		screens.Sim.place(me.PlayerGui)
+		local b = button(name)
+		local to = if socket then button("Socket" .. socket) else nil
+		if not b or (socket and not to) then
+			print("problem: nothing to touch, " .. name)
+			return
+		end
+		local service = sim.game:GetService("UserInputService")
+		local from = b.AbsolutePosition + b.AbsoluteSize / 2
+		local goal_ = if to then to.AbsolutePosition + to.AbsoluteSize / 2 else from
+		local touch = { UserInputType = roblox.Enum.UserInputType.Touch, Position = Vector3.new(from.X, from.Y, 0) }
+		local layer = sim.env.Instance.new("ScreenGui", me.PlayerGui)
+		layer.Name, layer.DisplayOrder, layer.IgnoreGuiInset = "Finger", 200, true
+		local spot = sim.env.Instance.new("Frame", layer)
+		spot.Size, spot.AnchorPoint = roblox.UDim2.fromOffset(H / 11, H / 11), Vector2.new(0.5, 0.5)
+		spot.BackgroundColor3, spot.BackgroundTransparency = roblox.Color3.new(1, 1, 1), 0.5
+		sim.env.Instance.new("UICorner", spot).CornerRadius = roblox.UDim.new(0.5, 0)
+		local function go(t)
+			local at = from:Lerp(goal_, t * t * (3 - 2 * t)) - Vector2.new(0, if to then math.sin(t * math.pi) * H / 14 else 0)
+			touch.Position = Vector3.new(at.X, at.Y, 0)
+			spot.Position = roblox.UDim2.fromOffset(at.X, at.Y)
+		end
+		go(0)
+		screens.Sim.signalOf(b, "InputBegan"):Fire(touch)
+		local count = math.floor(seconds * FPS)
+		for i = 1, count + 1 do
+			sim.env.task.delay(i / FPS, function()
+				if to then
+					go(math.min(1, i / count))
+					screens.Sim.signalOf(service, "InputChanged"):Fire(touch)
+				end
+				if i > count then
+					screens.Sim.signalOf(service, "InputEnded"):Fire(touch)
+					if b.Parent then
+						screens.Sim.signalOf(b, "InputEnded"):Fire(touch)
+					end
+					layer:Destroy()
+				end
+			end)
+		end
+	end
+end
+-- mix=feather,feather,gem,feather,frostTear: one emblem after another goes into the ring, then the fire is lit
+local function forging(cues, at)
+	local socket = 0
+	for id in string.gmatch(set.mix, "%w+") do
+		socket += 1
+		table.insert(cues, { at, finger(Content.lootItem[id].name, 0.55, socket) })
+		at += 1.05
+	end
+	if set.charm ~= "" then
+		table.insert(cues, { at + 0.5, function()
+			tap(if set.charm == "ultra" then "Ultra Luck" else "Lucky Ink")
+		end })
+		at += 1.5
+	end
+	table.insert(cues, { at + 0.7, finger("Gold", 1.4) })
+	return cues
 end
 
 -- cues = things that happen at a time of the film. ready = the moment the film starts
@@ -226,7 +301,7 @@ local STORIES = {
 		ready = function()
 			return Run.phase == "gate" and Run.gate ~= nil
 		end,
-		cues = {
+		cues = forging({
 			{ 1.2, function()
 				bot:ask("Leave")
 			end },
@@ -237,17 +312,13 @@ local STORIES = {
 				goal = hub("forge") + Vector3.new(-6, 0, -3)
 			end },
 			{ 8.4, function()
-				UI.open(set.open)
-			end },
-			{ 10.4, function()
-				if set.charm ~= "" then
-					tap(if set.charm == "ultra" then "Ultra Luck" else "Lucky Ink")
+				if set.open == "forge" then
+					tap("Forge") -- on the card that shows what came home
+				else
+					UI.open(set.open)
 				end
 			end },
-			{ 12.6, function()
-				tap("Forge ")
-			end },
-		},
+		}, 9.6),
 	},
 }
 local story = assert(STORIES[set.play], "no such story: " .. set.play)
@@ -259,6 +330,8 @@ if set.play == "fall" then
 end
 
 -- ───────────────────────── the camera ─────────────────────────
+
+local area = info and Levels.get(level).area
 
 -- Somebody who keeps the important thing in view: behind the player, turned slowly toward the enemies, the loot,
 -- the wall or the next place in the lobby.
@@ -290,6 +363,14 @@ local function camera(dt)
 		yaw += turn * (1 - math.exp(-1.1 * dt))
 	end
 	local want = at + CFrame.Angles(0, yaw, 0) * Vector3.new(0, tonumber(set.up), tonumber(set.back))
+	if Run.phase == "fight" then -- it stays inside the circle: behind its edge stand the magic seals
+		local ring = area.rings[Rounds.get(level, Run.index).circle]
+		local out = Vector3.new(want.X - area.origin.x - ring.x, 0, want.Z - area.origin.z - ring.z)
+		local over = out.Magnitude - (area.ringRadius + 6)
+		if over > 0 then
+			want += Vector3.new(0, over * 0.35, 0) - out.Unit * over
+		end
+	end
 	eye = if eye and (eye - want).Magnitude < 60 then eye:Lerp(want, 1 - math.exp(-9 * dt)) else want
 	sim.camera.CFrame = CFrame.lookAt(eye, at + CFrame.Angles(0, yaw, 0) * Vector3.new(0, 2.5, -7))
 end
@@ -349,6 +430,7 @@ local function tick()
 	bot:step(dt)
 	body(dt)
 	sim:run(dt, dt)
+	Shots.step(dt)
 	hearLoops()
 	local next_ = story.cues and story.cues[cue]
 	if next_ and filmed() >= next_[1] then
@@ -357,7 +439,6 @@ local function tick()
 	end
 end
 
-local area = info and Levels.get(level).area
 local mid = Vector3.new(area.origin.x + area.rings[info.circle].x, 0, area.origin.z + area.rings[info.circle].z)
 if set.play == "home" then
 	mid = Vector3.new(28, 0, 92)
@@ -431,10 +512,16 @@ for _, event in { "enter", "gate", "round", "clear", "drop", "take", "over", "le
 	end)
 end
 
-assert(Runs.enter(person, level), "this level is closed")
 if step > 1 then -- as if the steps before had just been won
-	person.run.info = Rounds.get(level, step - 1)
+	local World = sim:need(SERVER .. "World")
+	local move = World.move
+	function World.move(...)
+		World.move = move
+		person.run.info = Rounds.get(level, step - 1)
+		move(...)
+	end
 end
+assert(Runs.enter(person, level), "this level is closed")
 local watch = scenery()
 local waited, near = 0, false
 while not (story.ready() and waited > 1.2) do
@@ -454,7 +541,11 @@ while not (story.ready() and waited > 1.2) do
 	assert(waited < 90, "the story does not begin, phase " .. Run.phase)
 end
 watch()
-print(string.format("the story begins after %.1f s", waited))
+local tester = me.PlayerGui:FindFirstChild("Tester") -- the test tab is only there in Studio
+if tester then
+	tester:Destroy()
+end
+print(string.format("the story begins after %.1f s with round %d", waited, Run.index))
 
 local times = {}
 for t in string.gmatch(set.stills, "[%d%.]+") do

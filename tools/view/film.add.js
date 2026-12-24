@@ -139,7 +139,9 @@ window.draw = (index, cam) => {
   live.clear();
   swallow(f.gone);
   let light = 0;
+  const soft = []; // particles and ribbons, drawn together from back to front
   for (const x of Array.isArray(f.fx) ? f.fx : []) {
+    if (x.k === "par" || x.k === "rib") { soft.push(x); continue; }
     if (x.k === "light") {
       const g = glows.children[light++];
       if (g) { g.color.set(x.c); g.intensity = x.power * LAMP * Math.PI; g.distance = x.r; g.position.set(...x.p); }
@@ -161,13 +163,14 @@ window.draw = (index, cam) => {
   if (c.roll) camera.rotateZ((c.roll * Math.PI) / 180);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
+  pour(soft);
   sky.position.copy(camera.position);
   const at = film.focus || [0, 0, 0], r = film.shadow || 90;
   sun.target.position.set(...at); sun.position.set(...at).addScaledVector(sun.userData.d, 500); sun.target.updateMatrixWorld();
   const s = sun.shadow.camera; s.left = s.bottom = -r; s.right = s.top = r; s.near = 1; s.far = 1200; s.updateProjectionMatrix();
   // the outline mask: everything solid in black first, then the outlined models in white where nothing covers them
   const fog = scene.fog, seen = sky.visible;
-  sky.visible = false; scene.fog = null;
+  sky.visible = false; scene.fog = null; cloud.visible = false;
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false;
   renderer.setRenderTarget(mask); renderer.setClearColor(0x000000, 1); renderer.clear();
   renderer.autoClear = false;
@@ -179,7 +182,7 @@ window.draw = (index, cam) => {
   renderer.autoClear = true;
   renderer.setRenderTarget(null);
   renderer.shadowMap.autoUpdate = true; renderer.shadowMap.needsUpdate = true;
-  scene.overrideMaterial = null; world.visible = true; sky.visible = seen; scene.fog = fog;
+  scene.overrideMaterial = null; world.visible = true; sky.visible = seen; scene.fog = fog; cloud.visible = soft.length > 0;
   live.children.forEach((m) => { m.visible = true; });
   const u = ink.uniforms, gs = Array.isArray(f.grades) ? f.grades : [];
   u.tMask.value = mask.texture; u.px.value.set(1 / size[0], 1 / size[1]);

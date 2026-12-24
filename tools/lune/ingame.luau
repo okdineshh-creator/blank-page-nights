@@ -589,6 +589,7 @@ elseif mode == "change" then
 	local eye, look, wide = nil, nil, 60
 	local function camera(t, dt, z)
 		if Stage.busy() then
+			eye = nil -- afterwards the camera is back at its place at once, as in the game
 			return
 		end
 		local wantEye, wantLook = Vector3.new(0, 7, z + 12.5), Vector3.new(0, 4.4, z)
