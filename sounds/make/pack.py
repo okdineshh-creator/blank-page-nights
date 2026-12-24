@@ -14,7 +14,7 @@ import render
 from dsp import SR, count, fit, level
 from onset import late
 from parts import bar
-from words import LENT, WORDS
+from words import BORROWED, LENT, WORDS
 
 GAP = 0.14  # silence between two pieces
 LONGEST = 415  # seconds in one file
@@ -115,13 +115,19 @@ def main(project):
         extra = "".join(f", {k} = {lua(v)}" for k, v in e["play"].items())
         rows[home[name]].append(f"\t{key(name)} = {{ file = \"{home[name]}\", cuts = {{ {list_} }}{extra} }},")
     for name, (other, play) in LENT.items():
+        if play.pop("like", False):  # played the way the lent sound is played, only higher or lower
+            same = sounds[other]["play"]
+            play = same | play | {"volume": round(play["volume"] * same.get("volume", 1), 3), "pitch": round(play["pitch"] * same.get("pitch", 1), 3)}
+            play = {k: v for k, v in play.items() if not (k == "volume" and v == 1) and not (k == "pitch" and v == 1)}
         list_ = ", ".join(f"{{ {a:g}, {b:g} }}" for a, b in cuts[other])
         extra = "".join(f", {k} = {lua(v)}" for k, v in play.items())
         rows[home[other]].append(f"\t{key(name)} = {{ file = \"{home[other]}\", cuts = {{ {list_} }}{extra} }}, -- pieces of {other}")
     part = {file: file.removeprefix("bpn-").replace("-", "") for file in rows}  # bpn-effects-1 is the table effects1
     tables = "\n".join(f"local {part[file]}: Rows = {{\n{chr(10).join(some)}\n}}" for file, some in rows.items())
     words = [f"\t\t{key(w)} = \"{name}\"," for name, line in WORDS.items() for w in line.split()]
-    skips = [f"\t\t{key(name)} = {{ {', '.join(f'{v:g}' for v in skip)} }}," for name, (_, skip, _, _) in sorted(late(project)[0].items())]
+    slow = {name: skip for name, (_, skip, _, _) in late(project)[0].items()}
+    slow |= {name: slow[other] for name, (other, _) in LENT.items() if other in slow and name.split(".")[0] in BORROWED}
+    skips = [f"\t\t{key(name)} = {{ {', '.join(f'{v:g}' for v in skip)} }}," for name, skip in sorted(slow.items())]
     known = set(cuts)
     assert not [n for n in WORDS if n not in known], [n for n in WORDS if n not in known]
     assert len(words) == len({w.split()[0] for w in words}), "a word stands twice"

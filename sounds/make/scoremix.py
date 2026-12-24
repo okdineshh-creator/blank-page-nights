@@ -5,9 +5,10 @@ Each line, fields parted by tabs:
   second  level:name  volume  [pitch]           Sound.level
   second  stop:name                             Sound.stop
   second  hush  seconds                         Sound.hush
-  second  duck  seconds                         Sound.duck
+  second  duck  seconds [level]                 Sound.duck. level: how much of the music is left (0.55 in the game)
   second  music:name  [mood] [start] [now]      Sound.music. start: second of the song at the beginning of the film, so that a
-                                                bar falls on a blow. now: it is there at once, for the blow after a silence
+                                                bar falls on a blow, a new one counts from there on. now: it is there at once, for the blow after a silence
+  0       gain  factor                          louder or softer as a whole, to meet -14 LUFS
   second  end                                   how long the whole thing is, if there is no film"""
 import subprocess
 import sys
@@ -44,10 +45,10 @@ def mix(rows, long, seed=5, place=None):
     n, m = int(long * SR), int(long * GRID) + 2
     fx, music = np.zeros((n + SR * 8, 2)), np.zeros((n, 2))
     hushes = [(t, a[0]) for t, name, a in rows if name == "hush"]
-    ducks = [(t, a[0]) for t, name, a in rows if name == "duck"]
+    ducks = [(t, a[0], a[1] if len(a) > 1 else 0.55) for t, name, a in rows if name == "duck"]
     last, climbs, before = {}, {}, {}
     for t, name, a in rows:
-        if name in ("hush", "duck", "end") or name.startswith(("level:", "stop:", "music:")):
+        if name in ("hush", "duck", "end", "gain") or name.startswith(("level:", "stop:", "music:")):
             continue
         real, pitch, vol = find(name)
         if not real:
@@ -102,14 +103,14 @@ def mix(rows, long, seed=5, place=None):
         fx[i : i + len(x), 0] += x * np.sqrt((1 - pan) / 2) * 1.3
         fx[i : i + len(x), 1] += x * np.sqrt((1 + pan) / 2) * 1.3
     songs = [(t, k[6:], (a[0] if a else "calm")) for t, k, a in rows if k.startswith("music:")]
-    starts = {k[6:]: a[1] for _, k, a in rows if k.startswith("music:") and len(a) > 1}
+    starts = [(t, k[6:], a[1]) for t, k, a in rows if k.startswith("music:") and len(a) > 1 and a[1] != "now"]
     at_once = [t for t, k, a in rows if k.startswith("music:") and "now" in a]
     now = np.arange(m) / GRID
     quiet, still, q, s = np.ones(m), np.ones(m), 1.0, 1.0
     for i, t in enumerate(now):
         if any(t - 1 / GRID < b <= t for b in at_once):
             q = s = 1
-        goal = 0.55 if any(a <= t < a + b for a, b in ducks) else 1
+        goal = min([c for a, b, c in ducks if a <= t < a + b] + [1])
         q += (goal - q) * (1 - np.exp(-(14 if goal < q else 2.5) / GRID))
         s = max(0, s - 40 / GRID) if any(a <= t < a + b for a, b in hushes) else min(1, s + 1.6 / GRID)
         quiet[i], still[i] = q, s
@@ -127,7 +128,14 @@ def mix(rows, long, seed=5, place=None):
                 g[i] = v
             if g.any():
                 env = np.interp(np.arange(n) / SR * GRID, np.arange(m), g * quiet * still)
-                music += x[(np.arange(n) + int(starts.get(song, 0) * SR)) % len(x)] * env[:, None] * 0.5 * MUSIC
+                shift = np.zeros(n, dtype=np.int64)
+                for t, k, start in starts:
+                    if k == song:
+                        shift[0 if shift.max() == 0 and t < 0.01 else int(t * SR) :] = int(start * SR)
+                music += x[(np.arange(n) + shift) % len(x)] * env[:, None] * 0.5 * MUSIC
+    for _, name, a in rows:
+        if name == "gain":
+            fx, music = fx * a[0], music * a[0]
     total = fx[:n] + music
     if place:
         x = np.load(f"out/places/{place}.npy").astype(float)

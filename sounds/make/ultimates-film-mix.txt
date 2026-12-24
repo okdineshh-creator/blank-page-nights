@@ -1,0 +1,157 @@
+0	gain	0.93
+0	music:kilnDeep2	fight	0.186
+0.02	emberhound.bite	0.55
+0.04	hit.land	0.6
+0.42	hit.land	0.42	1.0
+0.67	hit.land	0.42	1.12
+0.92	hit.land	0.42	1.24
+1.22	emberhound.growl
+1.32	emberhound.chain
+1.62	emberhound.leap
+1.95	emberhound.flare	1.1
+1.95	any.slam	0.8
+1.97	hit.big	0.8
+2.18	hit.land.big	0.6
+4.0	hit.land	0.42	1.0
+4.25	tollwing.ring	0.55
+4.27	hit.land	0.6
+4.42	hit.land	0.42	1.12
+4.67	hit.land	0.42	1.24
+4.92	hit.land	0.42	1.3599999999999999
+5.22	tollwing.wings
+5.72	tollwing.cry
+5.9	tollwing.knell	1.1
+5.9	any.slam	0.8
+5.92	hit.big	0.8
+6.15	hit.land.big	0.6
+8.0	hit.land	0.42	1.0
+8.17	cairnhorn.ram	0.55
+8.19	hit.land	0.6
+8.42	hit.land	0.42	1.12
+8.67	hit.land	0.42	1.24
+9.0	ultimate.open
+9.0	duck	1.2	0.45
+9.345	ultimate.eye
+9.465	ultimate.dive
+9.533	ultimate.paper
+9.64	cairnhorn.growl
+10.3	cairnhorn.stones
+10.3	any.stomp	0.9
+10.8	cairnhorn.cry
+11.2	cairnhorn.quake	1.1
+11.2	library.slam	0.7
+11.22	hit.big	0.9
+11.45	hit.land.big	0.8
+11.85	any.fall	0.7
+13.33	hit.land	0.42	1.0
+13.66	shardtail.sting	0.55
+13.68	hit.land	0.6
+14.0	hit.land	0.42	1.12
+14.33	ultimate.open
+14.33	duck	1.2	0.45
+14.675	ultimate.eye
+14.795	ultimate.dive
+14.863	ultimate.paper
+14.97	shardtail.cry
+15.43	shardtail.skitter
+16.43	shardtail.sting
+16.53	shardtail.prism	1.1
+16.53	library.slam	0.7
+16.55	hit.big	0.9
+16.78	hit.land.big	0.8
+17.08	shardtail.shards
+18.71	music:kilnDeep2	boss
+18.79	hit.land	0.42	1.0
+19.13	drownlight.jaws	0.55
+19.15	hit.land	0.6
+19.46	hit.land	0.42	1.12
+19.71	ultimate.open
+19.71	duck	1.2999999999999998	0.45
+20.113	ultimate.eye
+20.253	ultimate.dive
+20.331	ultimate.paper
+20.46	drownlight.lure
+20.91	drownlight.dive
+21.27	drownlight.sonar
+21.71	drownlight.growl
+22.21	drownlight.jaws	1.1
+22.21	library.slam	0.7
+22.23	hit.big	0.9
+22.61	ground.water	1	1	2.0
+22.76	drownlight.flood	1.05
+22.76	water.burst	0.8
+22.79	hit.land.big	0.8
+24.59	hit.land	0.42	1.0
+24.92	hollowstag.antler	0.55
+24.94	hit.land	0.6
+25.25	hit.land	0.42	1.12
+25.42	ultimate.open
+25.42	duck	1.2999999999999998	0.45
+25.823	ultimate.eye
+25.963	ultimate.dive
+26.041	ultimate.paper
+26.18	hollowstag.breath
+27.12	hollowstag.growl
+27.62	hollowstag.cry
+27.92	hollowstag.winter	1.1
+27.92	library.slam	0.7
+27.94	hit.big	0.9
+28.32	ground.frost	1	1	2.2
+28.47	hollowstag.roar
+28.47	frost.burst	0.8
+28.5	hit.land.big	0.8
+30.33	hit.land	0.42	1.0
+30.5	gatewarden.bolt	0.55
+30.52	hit.land	0.6
+30.75	hit.land	0.42	1.12
+31.08	ultimate.open
+31.08	duck	1.4	0.45
+31.54	ultimate.eye
+31.7	ultimate.dive
+31.79	ultimate.paper
+31.93	gatewarden.growl
+32.58	gatewarden.grind
+33.28	gatewarden.bolt
+33.66	hush	0.22
+33.88	gatewarden.gate	1.1
+33.88	library.slam	0.8
+33.88	music:kilnDeep2	boss	27.072	now
+33.9	hit.big
+34.28	ground.storm	1	1	2.8
+34.38	gatewarden.fist
+34.38	storm.burst	0.8
+34.4	hit.big	0.7
+34.98	gatewarden.roar	1.1
+34.98	any.slam
+34.98	storm.burst	0.9
+35.02	hit.land.big	0.9
+36.88	hit.land	0.42	1.0
+36.96	duskwyrm.breath	0.55
+36.98	hit.land	0.6
+37.21	hit.land	0.42	1.12
+37.46	ultimate.open
+37.46	duck	1.4	0.45
+37.92	ultimate.eye
+38.08	ultimate.dive
+38.17	ultimate.paper
+38.3	duskwyrm.growl
+38.81	duskwyrm.wings
+39.16	duskwyrm.dusk
+39.4	duskwyrm.wings
+39.96	duskwyrm.cry
+40.24	hush	0.22
+40.46	duskwyrm.breath	1.1
+40.46	library.slam	0.9
+40.46	any.boom.big	0.8
+40.46	music:kilnDeep2	boss	35.73	now
+40.48	hit.big
+40.86	ground.ink	1	1	3.0
+40.96	duskwyrm.claw
+40.96	ink.burst	0.8
+40.98	hit.big	0.8
+41.32	duskwyrm.roar	1.1
+41.66	duskwyrm.dusk	1.15
+41.66	burst.SS	0.7
+41.66	any.slam
+41.68	hit.big
+41.76	hit.land.big	0.9

@@ -136,14 +136,19 @@ WORDS = {
     "imp.kid": "kid whisper",
     "devil.wings": "unfurl overlord.wings naberius.wings adramelech.wings astaroth.wings naamah.wings andras.wings mammon.wings",
     "devil.wingbeat": "wingbeat imp.wings gargoyle.wings",
-    "devil.step": "hoof hooves stride overlord.step naberius.step adramelech.step astaroth.step naamah.step andras.step mammon.step beelzebub.step lilith.step",
+    "devil.step": "hoof hooves stride overlord.step naberius.step adramelech.step astaroth.step naamah.step andras.step mammon.step beelzebub.step lilith.step hivecrown.step",
     "andras.howl": "howl",
     "andras.gallop": "gallop",
     "andras.blade": "blade greatsword",
     "andras.blades": "blades",
-    "beelzebub.swarm": "swarm flies",
-    "beelzebub.buzz": "buzz",
-    "beelzebub.rot": "rot decay",
+    "beelzebub.swarm": "swarm flies hivecrown.swarm",
+    "beelzebub.buzz": "buzz hivecrown.buzz",
+    "beelzebub.rot": "rot decay hivecrown.rot",
+    "beelzebub.cry": "hivecrown.cry",
+    "beelzebub.roar": "hivecrown.roar",
+    "beelzebub.growl": "hivecrown.growl",
+    "beelzebub.wings": "hivecrown.wings",
+    "beelzebub.burst": "hivecrown.burst",
     "lilith.feathers": "feathers",
     "lilith.night": "night eclipse",
     "lilith.hoot": "hoot owl",
@@ -175,4 +180,27 @@ LENT = {
     "blot.bite": ("any.bite", {"pitch": 1.5, "volume": 0.6, "most": 2, "gap": 0.099}),
     "blot.wet": ("ink.splat", {"pitch": 1.3, "volume": 0.6, "most": 2, "gap": 0.13}),
     "blot.pop": ("glass.bubble", {"volume": 1.15, "climb": True, "most": 5, "gap": 0.066, "chain": 0.5, "weight": 2}),
+    # ground that goes on burning after a great ultimate, for the elements that have no long sound of their own
+    "ground.earth": ("forge.strain", {"pitch": 0.78, "volume": 0.9, "most": 1, "weight": 3, "long": True, "spare": "seal.hum"}),
+    "ground.ink": ("forge.boil", {"pitch": 0.72, "volume": 0.7, "most": 1, "weight": 3, "long": True, "spare": "water.trickle"}),
+    "ground.glass": ("frost.hush", {"pitch": 1.3, "volume": 0.9, "most": 1, "long": True}),
+    "ground.sound": ("seal.hum", {"pitch": 0.75, "volume": 1.1, "most": 1, "long": True}),
+    "ground.paper": ("fire.crackle", {"pitch": 1.35, "volume": 0.6, "most": 1, "long": True}),
 }
+
+# The eight beasts that follow a player home after a boss fight. None of them has a recording of its own: each one borrows a
+# whole family of voices, mostly from devils that are not in the game yet, at a pitch that fits its size.
+# id: (pitch, loudness, { its word: the sound })
+BORROWED = {
+    "cinderhound": (1.26, 0.9, {w: f"emberhound.{w}" for w in ("cry", "roar", "growl", "bark", "run", "bite", "leap", "flare")} | {"gallop": "andras.gallop", "howl": "andras.howl", "step": "cairnhorn.step"}),
+    "ashimp": (1.14, 0.9, {w: f"imp.{w}" for w in ("cry", "roar", "growl", "dart", "spit")} | {"laugh": "imp.cry", "scratch": "imp.dart", "sneeze": "imp.spit", "chatter": "imp.kid", "step": "foe.step"}),
+    "bonecrawler": (1.0, 0.95, {w: f"gargoyle.{w}" for w in ("cry", "roar", "growl", "wake")} | {"ram": "cairnhorn.ram", "charge": "cairnhorn.charge", "step": "cairnhorn.step", "bones": "shardtail.skitter", "bone": "shardtail.skitter", "ribs": "cairnhorn.stones", "skull": "cairnhorn.ram"}),
+    "gloombat": (1.24, 0.9, {w: f"tollwing.{w}" for w in ("cry", "roar", "growl", "wings", "screech")} | {"flap": "tollwing.wings", "flutter": "tollwing.wings", "shriek": "tollwing.screech", "slash": "lilith.claw", "night": "lilith.night", "dark": "lilith.night", "step": "foe.step"}),
+    "hellmaw": (0.92, 1.0, {w: f"astaroth.{w}" for w in ("cry", "roar", "growl", "hiss", "strike", "venom", "coil", "nest")} | {"bite": "astaroth.strike", "jaws": "drownlight.jaws", "jaw": "drownlight.jaws", "slither": "astaroth.coil", "swallow": "drownlight.dive"}),
+    "veilstalker": (0.88, 1.0, {w: f"lilith.{w}" for w in ("cry", "roar", "growl", "hoot", "night", "claw")} | {"breath": "hollowstag.breath", "mist": "hollowstag.breath", "ghosts": "hollowstag.ghosts", "antler": "hollowstag.antler", "antlers": "hollowstag.antler", "step": "hollowstag.step"}),
+    "archdrake": (0.9, 1.0, {w: f"adramelech.{w}" for w in ("cry", "roar", "growl", "flare", "fan", "sun")} | {"wings": "duskwyrm.wings", "claw": "duskwyrm.claw", "tail": "duskwyrm.tail", "step": "duskwyrm.step", "breath": "overlord.breath", "sky": "adramelech.sun"}),
+    "colossus": (0.84, 1.05, {w: f"mammon.{w}" for w in ("cry", "roar", "growl", "melt")} | {"step": "gatewarden.step", "fist": "gatewarden.fist", "grind": "gatewarden.grind", "chain": "emberhound.chain", "chains": "emberhound.chain", "quake": "cairnhorn.quake", "stones": "cairnhorn.stones", "rumble": "overlord.rumble"}),
+}
+for _who, (_pitch, _loud, _family) in BORROWED.items():
+    for _word, _source in _family.items():
+        LENT[f"{_who}.{_word}"] = (_source, {"like": True, "pitch": _pitch, "volume": _loud})
