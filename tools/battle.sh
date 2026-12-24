@@ -17,7 +17,8 @@ lune run tools/lune/loop -- "$S.json" play=battle beast=overlord book=looseLeaf 
 bash tools/duel/film.sh "$S.json" "$S-world.$KIND" || exit 1
 node tools/view/screens.js "$S.json" "$S-world.$KIND" "$S-silent.$KIND" || exit 1
 if [ "$KIND" = mp4 ] && [ -d sounds/upload ]; then
-  python3 tools/view/sound.py "$S-silent.mp4" "$S.sounds" "$S.mp4"
+  python3 tools/view/sound.py "$S.sounds" "$S.wav" || exit 1
+  ffmpeg -y -loglevel error -i "$S-silent.mp4" -i "$S.wav" -c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart "$S.mp4"
 else
   mv "$S-silent.$KIND" "$S.$KIND"
 fi
