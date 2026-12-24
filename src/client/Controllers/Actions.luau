@@ -25,6 +25,9 @@ end
 function Actions.chooseElement(id: string)
 	ask("ChooseElement", id)
 end
+function Actions.opening()
+	ask("Opening")
+end
 function Actions.chooseClan(id: string)
 	ask("ChooseClan", id)
 end

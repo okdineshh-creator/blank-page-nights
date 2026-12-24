@@ -107,7 +107,7 @@ local function undress(player: Player)
 end
 
 -- the avatar's limbs hold their bones
-local function hold(w: Worn, rig: any)
+local function hold(w: { limbs: { Limb }, root: BasePart, feet: number }, rig: any)
 	local held = rig.pose.held
 	if not held then
 		held = {}
@@ -225,6 +225,9 @@ local function step(_dt: number, eye: CFrame)
 	end
 end
 
+-- For everything else that is worn on an avatar, see Marks: the limbs that lead with their sizes, and how they hold a rig.
+Robes.measure, Robes.hold = measure, hold
+
 -- What a player wears right now, for whoever wants to make it glow. nil: no robe.
 function Robes.of(player: Player): any
 	local w = worn[player]
@@ -248,9 +251,10 @@ function Robes.start()
 	local Pose: any = Try.load(script.Parent, "Pose")
 	if Pose then
 		Pose.onCast = function(player: Player, style: string)
-			local w = worn[player]
-			if w then
-				Robes.blow(player, w.root.CFrame:VectorToWorldSpace(BLAST[style] or BLAST.quick1))
+			local character = player.Character
+			local root = character and part(character, "HumanoidRootPart")
+			if root then
+				Robes.blow(player, root.CFrame:VectorToWorldSpace(BLAST[style] or BLAST.quick1))
 			end
 		end
 	end

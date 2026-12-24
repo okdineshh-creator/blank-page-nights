@@ -4,7 +4,7 @@
 
 local Config = {}
 
-Config.Version = "0.10.0"
+Config.Version = "0.11.0"
 Config.StoreName = "BlankPageNights_v1"
 Config.MaxPlayers = 20 -- also set in Studio: Game Settings > Places > Max players
 
@@ -16,6 +16,7 @@ Config.Flags = {
 	vessel = true,
 	boards = true,
 	codes = true,
+	opening = true, -- the start of a new player: ten seconds of fighting, then the first beast before the first barrier
 	joinRuns = false, -- turn on after a test with two real players
 	autoRejoin = false, -- idle players on auto-farm would move to a fresh server before Roblox's 20 minutes are over. Off: offline pay does it
 	colourSplit = true,
@@ -99,7 +100,7 @@ Config.Fight = {
 	regen = 0.04, -- share of health back each second when not hit for 4 seconds
 	-- health of a round = recommended power x seconds above x this. Found with the test bot.
 	efficiency = { wave = 1.4, mid = 1.7, captain = 1.6, wild = 1.6 } :: { [string]: number },
-	warmUp = { 0.45, 0.55, 0.7, 0.75, 0.85 }, -- the very first rounds are shorter, before the skills open
+	warmUp = { 0.45, 0.5, 0.55, 0.7, 0.7, 0.8, 0.9 }, -- the very first rounds are shorter, before the skills open
 	attackers = 3, -- knights that may wind up at the same moment
 	dread = { reach = 14, every = 4, time = 0.8 }, -- near a devil smaller enemies step back this often and this long
 	animalHealth = 1.8, -- an animal among the knights, a plain knight has 1
@@ -129,18 +130,30 @@ Config.Fight = {
 	strollPace = 0.5, -- at this share of their speed
 }
 
--- Recommended power inside a level = its base x step.
+-- The first ten seconds of the game: the new grimoire tears a few weak enemies apart, before any other choice.
+Config.Opening = {
+	knights = { ringer = 7 } :: { [string]: number }, power = 150, health = 7700, -- how hard they hit, and all their health together
+	from = 24, -- studs from the middle of the circle where the player stands
+	most = 25, after = 1.4, -- it never lasts longer than this, and the last blow can be seen for this long
+}
+
+-- Recommended power inside a level = its base x step. Three waves, a boss, three waves, the captain. Every round asks
+-- for about an eighth more than the one before it. The captain is the peak: a bigger step, and only a small one from
+-- there to the first wave of the next level.
 Config.Steps = {
-	first = 0.8, -- the easiest round of a level
-	short = { 0.8, 0.9, 1.0, 1.1, 1.25, 1.6 }, -- six rounds
-	long = { 1.0, 1.1, 1.25, 1.4, 1.6, 1.8, 2.0, 2.2, 2.5 }, -- nine rounds
+	rounds = { 0.8, 0.9, 1.02, 1.16, 1.3, 1.46, 1.65, 2.05 },
 	wild = 1.15, -- the wild beast after a captain = the captain's step times this
 }
 
 -- The way through the four circles of an area: 1 middle, 2 left, 3 right, 4 far. Captains wait in the far one.
-Config.Path = {
-	short = { 1, 3, 1, 2, 1, 4 },
-	long = { 1, 3, 1, 2, 1, 3, 1, 2, 4 },
+Config.Path = { 1, 3, 1, 2, 1, 3, 1, 4 }
+
+-- Enemies follow the player, so no round is a walk and none is a wall. Rules/Adapt
+Config.Adapt = {
+	up = 0.35, most = 2.5, -- somebody stronger than a round asks for meets enemies (how much stronger) ^ up times as strong
+	beast = 1, -- a beast counts for that at most as much as the book itself, so a devil stays far ahead of everything
+	down = 0.3, least = 0.75, -- somebody weaker meets softer ones
+	fall = 0.1, floor = 0.6, -- every fall in the same round takes this much off, down to this share
 }
 
 -- The walls of an area, by the circle they lead into; 5 is the way on to the next level. face = the way in, 0 is toward -z.
@@ -154,12 +167,13 @@ Config.Walls = {
 Config.Start = { x = 0, z = 42 } -- where a run begins, in front of the first wall
 
 Config.Pay = {
-	power = 0.06, -- a won wave gives this share of its recommended power
+	power = 0.075, -- a won wave gives this share of its recommended power
 	ink = 7, -- a wave in level 1. Stronger levels pay in step with their strength
 	mid = 2.5, -- a mid boss pays this many waves
 	captain = 6,
 	wild = 5,
 	born = 0.35, -- power comes faster after rebirths: (1 + rebirths) ^ this
+	far = 18, -- above this level a wave gives far / level of that share: the climb never ends, it only takes longer
 	pace = 0.06, -- waves worth of pay a fighting player wins per second, for training and offline pay
 }
 
@@ -265,7 +279,7 @@ Config.Auto = {
 	unlockCaptains = 1, -- captains beaten before the auto-farm switch appears
 	rejoin = 18 * 60, -- idle seconds before the player is sent into a fresh server, see Systems/Stay
 	-- auto-farm takes a round only with this many times its recommended power
-	need = { wave = 0.85, mid = 1.05, captain = 1.25, wild = 1.15 } :: { [string]: number },
+	need = { wave = 0.85, mid = 1, captain = 1.1, wild = 1.1 } :: { [string]: number },
 	care = 1.15, -- after a fall it asks for this many times more
 	careMost = 3,
 	calm = 0.98, -- and a little less again after every won round
@@ -283,7 +297,7 @@ Config.Shop = {
 
 Config.Offline = { share = 0.25, hours = 8, longHours = 12, minSeconds = 300 }
 
-Config.Friends = { ink = 0.10, max = 3 }
+Config.Friends = { each = 0.10, max = 3 } -- every friend in the same server gives this much more ink, power gained and loot
 Config.Collection = { ink = 0.01 } -- per thing seen
 
 Config.Ranks = {

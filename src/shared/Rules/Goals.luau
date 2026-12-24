@@ -1,9 +1,11 @@
 --!strict
 -- Where the gold line in the lobby leads: the next useful place. No tasks and no texts, the player decides.
--- go: "bind" "clan" (first choices), "rebirth", "forge", "train", "skills", "seller", or "wall", the door to a run
+-- go: "bind" "clan" (first choices), "rebirth", "forge", "train", "skills", a stall ("seller" "power" "enhance"), or
+-- "wall", the door to a run
+local Config = require(script.Parent.Parent.Config)
 local Economy = require(script.Parent.Economy)
-local Loot = require(script.Parent.Loot)
 local Mix = require(script.Parent.Mix)
+local Parts = require(script.Parent.Parts)
 local Skills = require(script.Parent.Skills)
 local Yard = require(script.Parent.Yard)
 
@@ -20,27 +22,27 @@ local function place(profile: any): string
 		return "rebirth"
 	elseif profile.forges == 0 and Mix.ready(profile) then
 		return "forge" -- the first beast
-	elseif Yard.unseen(profile) then
-		return "train" -- it has never been to the training yard
+	elseif profile.waves > 0 and Yard.unseen(profile) then
+		return "train" -- it has fought, but never been to the training yard
 	end
 	for _, slot in { "skill1", "skill2" } do
 		if Skills.rank(profile, slot) == 0 and profile.ink >= Skills.price(profile, slot) then
 			return "skills"
 		end
 	end
-	return if next(profile.loot or {}) then "seller" else "wall"
+	local stall = Parts.fn("Forge", "stall") -- a shop that has something for them and that they have never used
+	return (if stall then stall(profile) else nil) or "wall"
 end
 
--- Enough in the bag and in the chest for the very first beast?
-function Goals.firstBeast(profile: any): boolean
-	if profile.forges ~= 0 then
-		return false
-	end
-	local all = table.clone(profile.loot)
-	for id, n in profile.bag do
-		Loot.add(all, id, n)
-	end
-	return Mix.ready({ loot = all, forges = 0 })
+-- Right after the first grimoire comes a short fight with it, once.
+function Goals.opening(profile: any): boolean
+	return profile.book ~= "" and profile.clan == "" and profile.waves == 0 and (profile.stats.opening or 0) == 0
+end
+
+-- A new player makes a beast before the first real fight. The gate stays closed until then, or until they skip the tutorial.
+function Goals.beastFirst(profile: any): boolean
+	local new = profile.forges == 0 and profile.cleared == 0 and next(profile.beasts) == nil and profile.settings.tutorial == "new"
+	return Config.Flags.opening and new and Mix.ready(profile)
 end
 
 function Goals.next(profile: any): Goal

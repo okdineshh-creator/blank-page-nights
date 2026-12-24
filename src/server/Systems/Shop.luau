@@ -30,15 +30,18 @@ local free: { [Player]: boolean } = {} -- the rules of their country allow items
 local asking: { [Player]: boolean } = {}
 local host: Person? = nil -- whose Power Party is on
 
--- id -> true for everything this player can buy right now. Items without a number only show in Studio.
+-- Can it be sold at all? Items without a number from Creator Hub only work in Studio.
+function Shop.sells(person: Person, item: Item): boolean
+	local real = item.productId > 0 or studio
+	return Flags.on("shop") and real and (not item.random or Shop.random(person.player))
+end
+
+-- id -> true for everything this player can buy. The shop page leaves out the stations: those are sold where they stand.
 function Shop.sale(person: Person): { [string]: boolean }
 	local out = {}
-	if Flags.on("shop") then
-		for _, item in Content.shop do
-			local real = item.productId > 0 or studio
-			if real and (not item.random or Shop.random(person.player)) and Rules.useful(person.profile, item) then
-				out[item.id] = true
-			end
+	for _, item in Content.shop do
+		if Shop.sells(person, item) and Rules.useful(person.profile, item) then
+			out[item.id] = true
 		end
 	end
 	return out
@@ -57,7 +60,7 @@ end
 
 function Shop.buy(person: Person, id: string)
 	local item = Content.shopItem[id]
-	if not item or not Shop.sale(person)[id] then
+	if not item or not Shop.sells(person, item) or not Rules.useful(person.profile, item) then
 		Link.toast(person.player, "Not for sale right now", "bad")
 	elseif item.productId == 0 then
 		hand(person, item) -- Studio only, nothing is charged

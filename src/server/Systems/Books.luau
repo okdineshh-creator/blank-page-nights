@@ -4,6 +4,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Content = require(Shared.Content)
 local Economy = require(Shared.Rules.Economy)
+local Goals = require(Shared.Rules.Goals)
 local Odds = require(Shared.Rules.Odds)
 local Flags = require(script.Parent.Flags)
 local Link = require(script.Parent.Link)
@@ -27,7 +28,9 @@ function Books.choose(person: Person, element: string)
 			local item = Pay.book(profile, book.id)
 			People.changed(person, true)
 			Profiles.soon(person.player)
-			Link.send(person.player, "Reveal", { source = "starter", items = { item } })
+			if not (Flags.on("opening") and Goals.opening(profile)) then -- else the first fight shows it off
+				Link.send(person.player, "Reveal", { source = "starter", items = { item } })
+			end
 			return
 		end
 	end

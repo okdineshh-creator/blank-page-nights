@@ -7,8 +7,10 @@ return {
 		rounds = {
 			{ kind = "wave", knights = { ringer = 5 } },
 			{ kind = "wave", knights = { ringer = 5, chorister = 2 } },
-			{ kind = "mid", boss = "dob" },
 			{ kind = "wave", knights = { ringer = 4, chorister = 2, belfryGuard = 1 } },
+			{ kind = "mid", boss = "dob" },
+			{ kind = "wave", knights = { ringer = 5, chorister = 3 } },
+			{ kind = "wave", knights = { ringer = 3, chorister = 3, belfryGuard = 1 } },
 			{ kind = "wave", knights = { ringer = 3, chorister = 3, belfryGuard = 2 } },
 			{ kind = "captain", boss = "crackbell" },
 		},

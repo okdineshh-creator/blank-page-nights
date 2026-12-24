@@ -47,25 +47,33 @@ local function count(list)
 end
 
 local profile = People.get(player).profile
-Actions.cheat("loot")
-sim:run(0.5)
 
--- three times: the long first forge, and the shorter ones after it
+-- three times: the first forge with its four emblems, which closes by itself, and the shorter ones after it
 for round = 1, 3 do
 	local before, forges = count(profile.beasts), profile.forges or 0
 	sim:spawn(function()
 		UI.visit("forge")
 	end)
 	sim:run(1.5)
-	local gold = button("Gold")
-	check(`{round}: the forge is open and has its gold button`, gold ~= nil)
+	local gold = button(if round == 1 then "Paper Scrap" else "Gold")
+	check(`{round}: the forge is open and shows what to press`, gold ~= nil)
 	if not gold then
 		break
 	end
-	Sim.signalOf(gold, "Activated"):Fire() -- Fill it
+	if round == 1 then
+		for _ = 1, 4 do
+			local emblem = button("Paper Scrap")
+			if emblem then
+				touch(emblem, "Activated")
+			end
+			sim:run(0.7)
+		end
+	else
+		Sim.signalOf(gold, "Activated"):Fire() -- Fill it
+	end
 	sim:run(2.5)
 	local hold = button("Gold")
-	check(`{round}: five emblems lie in it`, hold ~= nil and hold:FindFirstChild("Light", true) ~= nil)
+	check(`{round}: all emblems lie in it`, hold ~= nil and hold:FindFirstChild("Light", true) ~= nil)
 	touch(hold, "InputBegan")
 	sim:run(3)
 	check(`{round}: the server took the emblems`, (profile.forges or 0) > forges, profile.forges)
@@ -86,7 +94,14 @@ for round = 1, 3 do
 	print(string.format("       %.1f seconds, %d beasts before, %d after", taps / 4, before, count(profile.beasts)))
 	check(`{round}: the beast is the player's`, count(profile.beasts) > before or (profile.forges or 0) > forges and next(profile.beasts) ~= nil)
 	sim:run(1.5)
-	check(`{round}: back at the forge`, UI.isOpen())
+	if round == 1 then
+		sim:run(4)
+		check("1: the forge closes by itself, so the way to the gate is free", not UI.isOpen())
+		Actions.cheat("loot")
+		sim:run(0.5)
+	else
+		check(`{round}: back at the forge`, UI.isOpen())
+	end
 end
 check("no errors", #sim.errors == 0, sim.errors[1])
 print(`forging: {good} checks passed{if bad > 0 then `, {bad} FAILED` else ""}`)

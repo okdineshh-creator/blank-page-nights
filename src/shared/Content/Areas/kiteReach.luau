@@ -7,10 +7,9 @@ return {
 		rounds = {
 			{ kind = "wave", knights = { windRunner = 6 } },
 			{ kind = "wave", knights = { windRunner = 4, spoolCaster = 3 } },
-			{ kind = "mid", boss = "weathervaneRook" },
 			{ kind = "wave", knights = { windRunner = 4, spoolCaster = 2, millGuard = 1 } },
-			{ kind = "wave", knights = { windRunner = 5, spoolCaster = 3 } },
 			{ kind = "mid", boss = "weathervaneRook" },
+			{ kind = "wave", knights = { windRunner = 5, spoolCaster = 3 } },
 			{ kind = "wave", knights = { windRunner = 3, spoolCaster = 3, millGuard = 1 } },
 			{ kind = "wave", knights = { windRunner = 3, spoolCaster = 2, millGuard = 2 } },
 			{ kind = "captain", boss = "kiteDuke" },

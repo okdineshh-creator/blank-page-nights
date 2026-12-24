@@ -123,7 +123,8 @@ local function slowStores(sim, seconds)
 	end
 end
 
--- options: stores (shared between servers), jobId, quiet, strict, storeLag (seconds), flags = { studio, touch }
+-- options: stores (shared between servers), jobId, quiet, strict, storeLag (seconds), flags = { studio, touch },
+-- opening = true: the real start of a new player, with the short first fight and the closed gate. Most tests go straight in.
 function Harness.new(options)
 	options = options or {}
 	local sim = Sim.new("dist/game.rbxl", options)
@@ -141,6 +142,7 @@ function Harness.new(options)
 		player.DisplayName = name
 		return player
 	end
+	sim:need("ReplicatedStorage/Shared/Config").Flags.opening = options.opening == true
 	sim.camera.ViewportSize = V2.new(812, 375)
 	local pads, gui = sim.game:GetService("UserInputService"), sim.game:GetService("GuiService")
 	local touch = options.flags ~= nil and options.flags.touch == true

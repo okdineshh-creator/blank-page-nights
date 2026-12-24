@@ -142,10 +142,11 @@ end)
 pass(1)
 check("a run has begun", entered == true and person(a, again).run ~= nil)
 local item = a:need("ReplicatedStorage/Shared/Content").loot[1].id
+local had = profile(a, again).loot[item] or 0 -- the emblems every new player starts with
 profile(a, again).bag[item] = 3
 a:leave(again)
 pass(4)
-check("the bag is in the chest after a lost connection", next(stored(2).data.bag) == nil and stored(2).data.loot[item] == 3)
+check("the bag is in the chest after a lost connection", next(stored(2).data.bag) == nil and stored(2).data.loot[item] == had + 3)
 
 -- 8. a broken number, and a save from a newer version of the game
 two = b:join("Bo", 2)

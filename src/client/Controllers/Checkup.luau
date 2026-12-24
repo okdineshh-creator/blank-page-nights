@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Content = require(Shared.Content)
+local Mix = require(Shared.Rules.Mix)
 local Theme = require(Shared.Theme)
 local Try = require(Shared.Util.Try)
 local Actions = require(script.Parent.Actions)
@@ -139,19 +140,33 @@ local function ultimate(): string?
 	return nil
 end
 
--- the first choices, if this is a new player
-local function begin()
-	local view = State.view
-	if view and view.book == "" then
-		Actions.chooseElement("fire")
-		task.wait(1)
-		Actions.chooseClan(Content.clans[1].id)
-		task.wait(1)
-	end
+-- the start of a new player: the grimoire, the ten seconds of fighting, the clan and the first beast
+local function begin(): string?
+	Actions.cheat("fresh")
+	hold(3, function()
+		return State.view.book == ""
+	end)
+	Actions.chooseElement("fire")
+	hold(3, function()
+		return Run.phase == "fight"
+	end)
+	hold(25, function()
+		return Run.phase == "hub" and not State.view.opening
+	end)
+	Actions.chooseClan(Content.clans[1].id)
+	hold(3, function()
+		return State.view.clan ~= ""
+	end)
+	Actions.ask("Forge", Mix.best(State.view), 1, "none")
+	local born = hold(5, function()
+		return next(State.view.beasts) ~= nil
+	end)
+	task.wait(3) -- the birth
 	local Library: any = Try.load(script.Parent.Parent, "Library")
 	if Library then
 		Library.stop()
 	end
+	return if born then nil else "the first beast was not born"
 end
 
 local function pages(UI: any, Menu: any): string?
@@ -244,7 +259,7 @@ local function show(gui: ScreenGui)
 	end)
 end
 
--- About three minutes. The player's own save comes back at the end.
+-- About four minutes. The player's own save comes back at the end.
 function Checkup.run()
 	if Checkup.running then
 		return
@@ -262,7 +277,7 @@ function Checkup.run()
 		measure(name, fn)
 	end
 	Actions.cheat("keep")
-	begin()
+	step("New player", begin)
 	step("Lobby", function()
 		task.wait(3)
 		return nil
@@ -271,6 +286,14 @@ function Checkup.run()
 	if UI then
 		step("Pages of the book", function()
 			return pages(UI, (require :: any)(script.Parent.Parent.UI.Screens.Menu))
+		end)
+	end
+	-- the forge and the summon scene are the heaviest pictures of the game
+	local Library: any = Try.load(script.Parent.Parent, "Library")
+	for _, name in if Library then Library.checks or {} else {} do
+		Library.stop() -- the forge page leaves its hearth burning for a moment
+		step(name, function(): string?
+			return Library.check(name)
 		end)
 	end
 	step("Level 1", function()

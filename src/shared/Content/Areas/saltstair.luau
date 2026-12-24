@@ -7,10 +7,9 @@ return {
 		rounds = {
 			{ kind = "wave", knights = { deckhand = 6 } },
 			{ kind = "wave", knights = { deckhand = 4, netCaster = 3 } },
-			{ kind = "mid", boss = "chainSal" },
 			{ kind = "wave", knights = { deckhand = 4, netCaster = 2, diverGuard = 1 } },
-			{ kind = "wave", knights = { deckhand = 5, netCaster = 3 } },
 			{ kind = "mid", boss = "chainSal" },
+			{ kind = "wave", knights = { deckhand = 5, netCaster = 3 } },
 			{ kind = "wave", knights = { deckhand = 3, netCaster = 3, diverGuard = 1 } },
 			{ kind = "wave", knights = { deckhand = 3, netCaster = 2, diverGuard = 2 } },
 			{ kind = "captain", boss = "tidewright" },

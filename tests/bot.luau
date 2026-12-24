@@ -234,17 +234,9 @@ function Bot:piece(x, z)
 	return best
 end
 
--- Time to bring the loot home: the bag is full, or it holds enough for the first beast.
+-- Time to bring the loot home: the bag is full.
 function Bot:loaded()
-	local v, Loot = self.view, self.looter.Loot
-	if v.forges == 0 then
-		local all = table.clone(v.loot)
-		for id, n in v.bag do
-			Loot.add(all, id, n)
-		end
-		return self.looter.Mix.ready({ loot = all, forges = 0 })
-	end
-	return Loot.count(v.bag) >= v.bagRoom
+	return self.looter.Loot.count(self.view.bag) >= self.view.bagRoom
 end
 
 -- Where to stand: out of every warning, inside the circle, at casting distance. Between rounds in front of the wall.
@@ -358,7 +350,8 @@ function Bot:decide()
 		return
 	end
 	local fair = power >= gate.recommended * (if gate.kind == "wave" then 0.75 else 0.95)
-	if fair and not gate.shut and not self:loaded() then
+	local new = gate.level > self.view.cleared -- with a full bag it only turns back on a level it has beaten before
+	if fair and not gate.shut and (new or not self:loaded()) then
 		self:ask("BreakWall")
 	elseif self.run and self.sim.now > self.gateAt + 4 then
 		self:ask("Leave")
@@ -396,12 +389,10 @@ function Bot:shop()
 			skill, cost = slot, price
 		end
 	end
-	for _, id in { "power.luck", "power.bag" } do
-		local price = self.looter.Forge.ink(v, id)
-		if price <= math.min(v.ink, cost, v.bookPrice) then
-			self:ask("Forge", id, 1, "none")
-			return true
-		end
+	local power = self.looter:power(math.min(v.ink, cost, v.bookPrice))
+	if power then
+		self:ask("Forge", power, 1, "none")
+		return true
 	end
 	if v.ink >= cost and cost <= v.bookPrice then
 		self:ask("Skill", skill)

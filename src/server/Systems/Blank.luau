@@ -13,6 +13,16 @@ Blank.Version = 3
 
 local SETTINGS = { effects = "auto", flashes = "on", shake = "on", music = "50", sound = "75", buzz = "on", guide = "on", tutorial = "new", bookAuto = "on", beastAuto = "on", robe = "on" }
 
+-- The four emblems for the very first beast lie in the chest until it is forged, so nobody can get stuck without them.
+local function firstBeast(profile: any)
+	local starter = Parts.fn("Loot", "starter")
+	if starter and profile.forges == 0 then
+		for id, n in starter() do
+			profile.loot[id] = math.max(profile.loot[id] or 0, n)
+		end
+	end
+end
+
 function Blank.new(now: number): Types.Profile
 	local new: Types.Profile = {
 		version = Blank.Version,
@@ -31,6 +41,7 @@ function Blank.new(now: number): Types.Profile
 	for key, value in Parts.fresh() do
 		(new :: any)[key] = value
 	end
+	firstBeast(new)
 	return new
 end
 
@@ -179,6 +190,7 @@ function Blank.repair(data: any, now: number): Types.Profile
 		p.owned[id] = if has == true then true else nil
 	end
 	Parts.each("repair", p)
+	firstBeast(p)
 	return p
 end
 

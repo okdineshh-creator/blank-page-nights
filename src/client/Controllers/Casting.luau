@@ -33,8 +33,9 @@ function Casting.of(o: Blow): any
 			(spots :: any)[i] = Vector3.new(s[1], to.Y, s[2])
 		end
 	end
+	local root = CFrame.lookAt(stand, Vector3.new(to.X, stand.Y, to.Z))
 	local c = {
-		attack = attack, color = o.color, root = CFrame.lookAt(stand, Vector3.new(to.X, stand.Y, to.Z)), to = to, hit = o.hit, spots = spots,
+		attack = attack, color = o.color, root = root, home = root, to = to, hit = o.hit, spots = spots,
 		hits = { { t = o.hit, at = to, big = o.big } }, seed = o.seed % 1000, step = o.step, power = math.clamp(attack.damage / 3, 0.2, 1),
 		mine = o.mine, low = Painter.low, calm = Screen.calm(), arena = o.arena, socket = o.socket, bone = o.socket,
 		target = function(): Vector3

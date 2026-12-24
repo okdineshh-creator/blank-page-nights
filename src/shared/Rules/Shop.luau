@@ -7,6 +7,7 @@ local Types = require(script.Parent.Parent.Types)
 local Boosts = require(script.Parent.Boosts)
 local Economy = require(script.Parent.Economy)
 local Levels = require(script.Parent.Levels)
+local Parts = require(script.Parent.Parts)
 local Power = require(script.Parent.Power)
 
 type Item = Types.ShopItem
@@ -50,7 +51,9 @@ function Shop.useful(profile: any, item: Item): boolean
 			and (item.gives == nil or Shop.separate(profile, item) > item.price)
 			and (item.id ~= "secondBeast" or not Boosts.perk(profile, "secondBeast"))
 	end
-	if item.limit and (profile.bought[item.id] or 0) >= item.limit then
+	if (item :: any).station then
+		return true -- one more for every level, Rules/Yard says for which
+	elseif item.limit and (profile.bought[item.id] or 0) >= item.limit then
 		return false
 	end
 	if item.seconds and (profile.timers[Shop.clock(item)] or 0) + item.seconds > Config.Shop.longest then
@@ -68,12 +71,19 @@ function Shop.give(profile: any, item: Item)
 		end
 		return
 	end
+	profile.bought[item.id] = (profile.bought[item.id] or 0) + 1
+	if (item :: any).station then
+		local give = Parts.fn("Yard", "give")
+		if give then
+			give(profile, item.id)
+		end
+		return
+	end
 	Economy.learn(profile, Boosts.of(profile), Shop.adds(profile, item))
 	if item.seconds then
 		local clock = Shop.clock(item)
 		profile.timers[clock] = (profile.timers[clock] or 0) + item.seconds
 	end
-	profile.bought[item.id] = (profile.bought[item.id] or 0) + 1
 end
 
 return Shop

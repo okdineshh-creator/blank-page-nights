@@ -53,7 +53,7 @@ local function play(seconds, until_)
 		phases[Run.phase] = true
 		local _, here = at()
 		if Run.phase == "hub" then
-			walk(V3.new(0, 0, 38), 0.1)
+			walk(V3.new(0, 0, 24), 0.1)
 		elseif Run.phase == "gate" and Run.front() then
 			local front = Run.front()
 			walk(Run.way(here, front), 0.1)
@@ -141,7 +141,7 @@ for _, step in { { "loot" }, { "visit", "6" }, { "ready" }, { "win" }, { "strong
 end
 check("a jump to level 6", Run.phase ~= "hub", Run.phase)
 print("steps: " .. table.concat(steps, " "))
-for _, name in { "walk", "barrier", "wave", "choice" } do
+for _, name in { "forge", "barrier", "wave", "choice" } do
 	check(`tutorial step {name}`, table.find(steps, name) ~= nil)
 end
 table.clear(steps)
@@ -157,7 +157,7 @@ check("starting over brings the first wave", play(40, function()
 	return Run.phase == "fight"
 end))
 sim:run(1)
-check("the tutorial starts over too", table.find(steps, "walk") ~= nil and table.find(steps, "wave") ~= nil, table.concat(steps, " "))
+check("the tutorial starts over too", table.find(steps, "forge") ~= nil and table.find(steps, "wave") ~= nil, table.concat(steps, " "))
 for i, text in sim.errors do
 	if i <= 6 then
 		print("  " .. tostring(text))

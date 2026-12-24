@@ -7,9 +7,11 @@ return {
 		rounds = {
 			{ kind = "wave", knights = { snipper = 6 } },
 			{ kind = "wave", knights = { snipper = 4, planeThrower = 3 } },
-			{ kind = "mid", boss = "edgewise" },
 			{ kind = "wave", knights = { snipper = 4, planeThrower = 2, boxKnight = 1 } },
-			{ kind = "wave", knights = { snipper = 3, planeThrower = 3, boxKnight = 2 } },
+			{ kind = "mid", boss = "edgewise" },
+			{ kind = "wave", knights = { snipper = 5, planeThrower = 3 } },
+			{ kind = "wave", knights = { snipper = 3, planeThrower = 3, boxKnight = 1 } },
+			{ kind = "wave", knights = { snipper = 3, planeThrower = 2, boxKnight = 2 } },
 			{ kind = "captain", boss = "grandmotherCrease" },
 		},
 	},

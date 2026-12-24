@@ -13,6 +13,7 @@ Net.Folder = "Net"
 Net.Requests = {
 	Ready = { args = {}, rate = 0.5, burst = 3 },
 	ChooseElement = { args = { "id" }, rate = 1, burst = 2 }, -- starter book: fire water air earth
+	Opening = { args = {}, rate = 1, burst = 3 }, -- the first short fight. view.opening says that it is still to come
 	ChooseClan = { args = { "id" }, rate = 1, burst = 2 },
 	EnterLevel = { args = { "int:1:100000" }, rate = 1, burst = 3 }, -- starts a run
 	Leave = { args = {}, rate = 1, burst = 3 }, -- ends it and goes home. Safe at a wall, giving up during a fight

@@ -86,7 +86,9 @@ function Boosts.of(profile: any, friends: number?, party: boolean?): Boosts
 		seen += 1
 	end
 	b.ink += seen * Config.Collection.ink
-	b.ink += math.min(friends or 0, Config.Friends.max) * Config.Friends.ink
+	local company = math.min(friends or 0, Config.Friends.max) * Config.Friends.each
+	b.ink += company
+	b.gain += company
 	if Boosts.perk(profile, "pageHunter") then
 		b.torn += 1
 	end
@@ -94,6 +96,7 @@ function Boosts.of(profile: any, friends: number?, party: boolean?): Boosts
 		b.gain += Config.Rebirth.quickStudy
 	end
 	Parts.each("boost", profile, b)
+	b.loot = (b.loot or 0) + company -- the loot rules have just set it
 	b.speed = math.min(b.speed, 0.4) -- waits never drop by more than 40%
 	b.ultimate = math.min(b.ultimate, 0.3) + (if Boosts.perk(profile, "calling") then Config.Rebirth.calling else 0)
 	return b

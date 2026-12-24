@@ -149,7 +149,7 @@ local DO: { [string]: (Person, string) -> () } = {
 	-- ten of everything that enemies drop
 	loot = function(person)
 		for _, item in Content.loot do
-			Loot.add((person.profile :: any).loot, item.id, 10)
+			Loot.add((person.profile :: any).loot, Loot.at(item.id, Levels.top(person.profile)), 10)
 		end
 	end,
 	-- a new save: the first choices, the tutorial, everything from the start

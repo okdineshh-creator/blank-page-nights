@@ -16,15 +16,20 @@ function Economy.gain(profile: any, boosts: Boosts.Boosts): number
 	return (1 + boosts.gain) * boosts.timesGain * (1 + profile.rebirths) ^ Config.Pay.born
 end
 
+-- The share of its recommended power that a wave of level n pays.
+local function share(n: number): number
+	return Config.Pay.power * math.min(1, Config.Pay.far / n)
+end
+
 -- The power a won round is worth. bonus = the run bonus, 0 to 1
 function Economy.roundPower(profile: any, boosts: Boosts.Boosts, info: Rounds.RoundInfo, bonus: number): number
-	return Config.Pay.power * info.recommended * Rounds.worth(info) * Economy.gain(profile, boosts) * (1 + bonus)
+	return share(info.level) * info.recommended * Rounds.worth(info) * Economy.gain(profile, boosts) * (1 + bonus)
 end
 
 -- The power so many won waves would give in the best place for this player: never more than their own strength allows.
 function Economy.trained(profile: any, boosts: Boosts.Boosts, waves: number): number
-	local best = Levels.get(Levels.top(profile)).base
-	return Config.Pay.power * math.min(Power.steady(profile, boosts), best) * waves * Economy.gain(profile, boosts)
+	local top = Levels.top(profile)
+	return share(top) * math.min(Power.steady(profile, boosts), Levels.get(top).base) * waves * Economy.gain(profile, boosts)
 end
 
 -- Adds power to the save: the trained part grows by what is left after all multipliers. Returns what the player
@@ -97,10 +102,12 @@ function Economy.canRebirth(profile: any): boolean
 	return Levels.top(profile) >= Economy.rebirthAt(profile)
 end
 
--- Only the power level starts over. Levels, beasts, books, loot and ink stay.
+-- Only the power level starts over. Levels, beasts, books, loot and ink stay. With the pass Keep Your Power it stays too.
 function Economy.rebirth(profile: any)
 	profile.rebirths += 1
-	profile.might = Config.Power.base * (if Boosts.perk(profile, "headStart") then Config.Rebirth.headStart else 1)
+	if not Boosts.owns(profile, "keepPower") then
+		profile.might = Config.Power.base * (if Boosts.perk(profile, "headStart") then Config.Rebirth.headStart else 1)
+	end
 end
 
 -- seconds away -> ink, power, counted seconds. farm holds the pay per second measured while playing. Power never

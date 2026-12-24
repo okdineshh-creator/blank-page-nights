@@ -5,6 +5,7 @@ local Boosts = require(Shared.Rules.Boosts)
 local Config = require(Shared.Config)
 local Content = require(Shared.Content)
 local Economy = require(Shared.Rules.Economy)
+local Loot = require(Shared.Rules.Loot)
 local Odds = require(Shared.Rules.Odds)
 local Flags = require(script.Parent.Flags)
 local Link = require(script.Parent.Link)
@@ -36,6 +37,7 @@ function Library.giveBeast(person: Person, id: string, aspect: string): { [strin
 	else
 		item.isNew = true
 		profile.beasts[id] = { star = 0, aspect = aspect }
+		Loot.repair(profile) -- its rank and level, which only the forge knows
 		Pay.seen(profile, id)
 		if profile.beast == "" then
 			profile.beast = id

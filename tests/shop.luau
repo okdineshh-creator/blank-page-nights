@@ -64,7 +64,7 @@ end
 local live = server()
 local Rules = live:need("ReplicatedStorage/Shared/Rules/Shop")
 for _, item in live.Content.shop do
-	check(item.id .. " has a fair price", item.price >= 49 and item.price <= 799)
+	check(item.id .. " has a fair price", item.price >= (if item.station then 10 else 49) and item.price <= 799)
 	check(item.id .. " says what it does", #item.line > 5 and #item.detail > 20)
 	for _, id in item.gives or {} do
 		check(id .. " is a pass", live.Content.shopItem[id].kind == "pass")

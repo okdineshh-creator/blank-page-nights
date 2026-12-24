@@ -47,8 +47,8 @@ end
 for _, area in Content.openAreas do
 	local bosses = 0
 	for i, r in area.rounds do
-		if i % 3 == 0 then
-			check(area.id .. " boss every third round", r.boss ~= nil)
+		if i % 4 == 0 then
+			check(area.id .. " boss after three waves", r.boss ~= nil)
 			bosses += 1
 		else
 			check(area.id .. " wave", r.kind == "wave" and r.knights ~= nil)
@@ -62,6 +62,7 @@ for _, area in Content.openAreas do
 	end
 	check(area.id .. " ends on a captain", area.rounds[#area.rounds].kind == "captain")
 	for _, id in area.wild do
+		check("devils stay a secret", need("Content/Grind").Beast.devils[id] == nil, `{area.id} shows {id}`)
 		check(id .. " exists", Content.beast[id] ~= nil)
 	end
 end
@@ -95,6 +96,19 @@ check("moths add 10%", Power.of(p) == 1100)
 p.beasts.puddle = { star = 0, aspect = "bright" }
 p.beast = "puddle"
 check("a rare beast adds power", Power.of(p) > 1300, tostring(Power.of(p)))
+-- enemies follow the player, but never so far that being stronger stops paying off
+local times = need("Rules/Adapt").times
+check("as strong as asked: nothing changes", times(1000, 1000, 1000, 0) == 1)
+local before = 0
+for _, power in { 1000, 1500, 3000, 10000, 1e6 } do
+	local t = times(1000, power, power, 0)
+	check("stronger players meet stronger enemies", t >= 1 and t <= Config.Adapt.most, t)
+	check("and still win faster than before", power / t > before, power)
+	before = power / t
+end
+check("a devil hardly counts: 26 times the power, less than 1.4 times the enemies", times(1000, 26000, 1000, 0) < 1.4)
+check("weaker players meet softer ones", times(1000, 500, 500, 0) < 0.9 and times(1000, 10, 10, 0) == Config.Adapt.least)
+check("every fall helps, down to a floor", times(1000, 1000, 1000, 1) < 1 and times(1000, 1000, 1000, 2) < times(1000, 1000, 1000, 1) and times(1000, 1000, 1000, 99) == Config.Adapt.floor)
 check("words", Power.word(100, 100) == "Easy" and Power.word(70, 100) == "Fair" and Power.word(50, 100) == "Hard")
 
 -- levels: the six areas, then the same six again as a stronger version, one step after another without a gap
@@ -106,10 +120,12 @@ for n = 1, 60 do
 	for i = 1, Rounds.count(n) do
 		local info = Rounds.get(n, i)
 		check("climbs", info.recommended > last, `level {n} round {i}`)
-		check("a boss after every second wave", (info.kind == "wave") == (i % 3 ~= 0), `level {n} round {i} is {info.kind}`)
+		check("a boss after every three waves", (info.kind == "wave") == (i % 4 ~= 0), `level {n} round {i} is {info.kind}`)
+		check("one step at a time", i == 1 or info.recommended < last * 1.25, `level {n} round {i} asks for {info.recommended}, before {last}`)
 		last = info.recommended
 	end
 	check("a level ends with its captain", Rounds.get(n, Rounds.count(n)).kind == "captain")
+	check("the next level goes on from there", n > 5 or Rounds.get(n + 1, 1).recommended / last > 1 and Rounds.get(n + 1, 1).recommended / last < 1.25)
 end
 check("numbers stay finite", Levels.get(5000).base < math.huge and Rounds.get(5000, 6).recommended < math.huge)
 

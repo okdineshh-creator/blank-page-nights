@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Content = require(Shared.Content)
 local Goals = require(Shared.Rules.Goals)
+local Stations = require(Shared.Rules.Yard)
 local Theme = require(Shared.Theme)
 local Try = require(Shared.Util.Try)
 local Actions = require(script.Parent.Actions)
@@ -16,16 +17,19 @@ local State = require(script.Parent.State)
 
 local C = Theme.Color
 local HUB = Content.areas[1]
-local STEPS = { "walk", "barrier", "wave", "dodge", "burst", "loot", "choice", "forgeHome", "forge", "train", "mark", "done" }
+local STEPS = { "forge", "walk", "barrier", "wave", "dodge", "burst", "loot", "choice", "train", "mark", "done" }
 
 local GAP = 3.6 -- studs between two arrows
 local FLOW = 8 -- studs a second they run
 local SEEN = 58 -- studs of the line that are drawn
 local WIDE, SLIM = 3.6, 2.2 -- half the width of an arrow, at the player's feet and further on
+local LIFT = 0.42 -- how far above the ground it lies: worn paving stones stand up to 0.2 out of the floor
+local BACK = 0.73 -- how far its two ends lie behind the tip, for every stud of half its width
 local CLOSE = 7 -- nearer than this the goal is reached
 local FAR = 420 -- a goal further away is in another area
 local NEWS = 25 -- seconds the line stays when it leads somewhere new
 local STILL = 7 -- standing around this long brings it back
+local BIG = 3 -- seconds into the opening fight before the guide shows the big spell
 
 local Guide = {}
 local UI: any, Library: any, Drops: any = nil, nil, nil
@@ -69,36 +73,96 @@ local function wall(): Vector3
 	return Vector3.new(HUB.origin.x + HUB.barrier.x, 0, HUB.origin.z + HUB.barrier.z + 9)
 end
 
+-- The place in the lobby that helps most: the goal, and for training the station itself, not the board beside the hill.
+local function whereTo(view: any): string
+	local training = if step == "mark" or view.goal.go == "train" then Stations.get(view, if view.training then view.training.target else Stations.best(view).id) else nil
+	return if training then training.spot else view.goal.go
+end
+
+-- The stations stand on a hill, and beside its stairs there are walls. So first to the middle of the stairs, then up.
+local function climb(at: Vector3, to: Vector3): Vector3
+	local foot = signs.Grind
+	if not foot or to.Y - at.Y < 2 then
+		return to
+	end
+	local own, up = if at.Y < 3 then foot else nil, nil
+	for i = 1, Stations.levels + 1 do
+		local way = signs[string.format("Way%02d", i)]
+		if way and math.abs(way.Y - at.Y) < 3 then
+			own = way
+		elseif way and math.abs(way.Y - to.Y) < 3 then
+			up = way
+		end
+	end
+	if not up then
+		return to
+	end
+	local along = Vector3.new(up.X - foot.X, 0, up.Z - foot.Z).Unit
+	local gap = Vector3.new(at.X - foot.X, 0, at.Z - foot.Z)
+	return if own and (gap - along * gap:Dot(along)).Magnitude > 8 then own else up
+end
+
 -- Where the line leads right now. The second result: it belongs to a run and is always shown.
 local function aim(at: Vector3, view: any): (Vector3?, boolean)
 	local centre = Run.centre
-	if Run.phase == "gate" then
+	if Run.phase == "gate" and Goals.beastFirst(view) then
+		return signs.forge, true
+	elseif Run.phase == "gate" then
 		return Run.front(), true
 	elseif Run.phase == "fight" and centre then
 		return if apart(at, centre) > Run.radius - 2 then centre else nil, true -- outside the circle: back into it
 	elseif Run.phase == "hub" then
-		local go = if step == "mark" and view.training then string.format("Train%02d", view.training.place) else view.goal.go
-		return signs[go] or wall(), false
+		return climb(at, signs[whereTo(view)] or wall()), false
 	end
 	return nil, true
 end
 
 -- ───────────────────────── the line ─────────────────────────
 
--- Every floor lies at height 0. Only bridges, steps and stages answer to a ray.
+-- How high the ground is at a place, for somebody who stands `from` high. Every floor lies at 0 and does not answer to a
+-- ray. Bridges, steps, stages and the land do.
 local sight = RaycastParams.new()
-local function ground(at: Vector3, from: number): Vector3
+local function height(at: Vector3, from: number): number
 	local hit = Workspace:Raycast(Vector3.new(at.X, from + 4.5, at.Z), Vector3.new(0, -4.5 - from, 0), sight)
-	return Vector3.new(at.X, if hit then hit.Position.Y else 0, at.Z)
+	return if hit then hit.Position.Y else 0
 end
 
--- One arrow: two gold strokes with a dark edge, so it reads on bright stone and on dark grass.
-local function arrow(d: any, at: CFrame, wide: number, color: Color3, alpha: number)
+local function ground(at: Vector3, from: number): Vector3
+	return Vector3.new(at.X, height(at, from), at.Z)
+end
+
+-- Lays an arrow with its tip at `at` on the ground: as steep as the ground is under its tip and its two ends, and so high
+-- that no step or stone under it looks through.
+local function laid(at: Vector3, way: Vector3, wide: number): CFrame
+	local right = Vector3.new(-way.Z, 0, way.X)
+	local spots = { { 0, 0 }, { -wide, -wide * BACK }, { wide, -wide * BACK }, { -wide / 2, -wide * BACK / 2 }, { wide / 2, -wide * BACK / 2 } } -- to the right, ahead
+	local high = {}
+	for i, spot in spots do
+		high[i] = height(at + right * spot[1] + way * spot[2], at.Y)
+	end
+	local up = math.clamp((high[1] - (high[2] + high[3]) / 2) / (wide * BACK), -1, 1)
+	local over = math.clamp((high[3] - high[2]) / (2 * wide), -0.7, 0.7)
+	local top = -math.huge
+	for i, spot in spots do
+		top = math.max(top, high[i] - spot[1] * over - spot[2] * up)
+	end
+	local ahead, across = (way + Vector3.new(0, up, 0)).Unit, (right + Vector3.new(0, over, 0)).Unit
+	local normal = across:Cross(ahead).Unit
+	return CFrame.fromMatrix(Vector3.new(at.X, top + LIFT, at.Z), ahead:Cross(normal), normal, -ahead)
+end
+
+-- One arrow: two gold strokes with a dark edge, so it reads on bright stone and on dark grass. It is never see-through:
+-- see-through pieces that lie on each other get drawn in the wrong order. It comes and goes by growing and shrinking.
+local function arrow(d: any, at: CFrame, wide: number, color: Color3, size: number)
+	if size < 0.08 then
+		return
+	end
+	wide *= size
 	for side = -1, 1, 2 do
 		local wing = at * CFrame.new(side * wide * 0.5, 0, wide * 0.36) * CFrame.Angles(0, math.rad(side * 54), 0)
 		local long = wide * 1.24
-		d:box(wing * CFrame.new(0, -0.05, 0), Vector3.new(0.62, 0.06, long + 0.3), C.ink, alpha * 0.6, "smooth")
-		d:box(wing, Vector3.new(0.32, 0.07, long), color, alpha, "neon")
+		d:box(wing * CFrame.new(0, -0.05, 0), Vector3.new(0.66 * size, 0.06, long + 0.34 * size), C.ink, 1, "smooth")
+		d:box(wing, Vector3.new(0.4 * size, 0.08, long), color, 1, "neon")
 	end
 end
 
@@ -115,14 +179,11 @@ local function arrows(d: any, from: Vector3, to: Vector3, now: number, alpha: nu
 		if s > math.min(far - 3, SEEN) then
 			break
 		end
-		local at = ground(from + way * s, last.Y)
-		local step = math.max(apart(at, last), 0.1)
-		local along = Vector3.new(way.X * step, math.clamp(at.Y - last.Y, -step, step), way.Z * step).Unit
-		last = at
+		last = ground(from + way * s, last.Y)
 		local fade = alpha * math.clamp(s / 1.4, 0, 1) * math.clamp((SEEN - s) / 12, 0, 1) * math.clamp((far - 3 - s) / 3, 0, 1)
 		local beat = 0.5 + 0.5 * math.cos((s - now * 16) * 0.32)
-		local spot = at + Vector3.new(0, 0.24, 0)
-		arrow(d, CFrame.lookAt(spot, spot + along), SLIM + (WIDE - SLIM) * math.clamp(1 - s / 16, 0, 1), C.gold:Lerp(C.goldPale, beat * 0.7), fade * (0.8 + 0.2 * beat))
+		local wide = SLIM + (WIDE - SLIM) * math.clamp(1 - s / 16, 0, 1)
+		arrow(d, laid(last, way, wide), wide, C.gold:Lerp(C.goldPale, beat * 0.7), math.sqrt(fade) * (0.88 + 0.12 * beat))
 	end
 end
 
@@ -131,7 +192,7 @@ local function beacon(d: any, to: Vector3, from: Vector3, now: number, alpha: nu
 	local at = ground(to, from.Y)
 	for i = 0, 1 do
 		local x = (now * 0.7 + i * 0.5) % 1
-		d:ring(CFrame.new(at + Vector3.new(0, 0.2, 0)), 1.4 + x * 3.8, 0.4 * (1 - x) + 0.05, C.gold, alpha * (1 - x))
+		d:ring(CFrame.new(at + Vector3.new(0, LIFT, 0)), 1.4 + x * 3.8, 0.4 * (1 - x) + 0.05, C.gold, alpha * (1 - x))
 	end
 	local size = math.clamp(apart(from, to) / 24, 1, 3.2)
 	local hop = math.abs(math.sin(now * 3)) * 0.8 * size
@@ -144,7 +205,7 @@ local stepAt = 0
 local did: { [string]: boolean } = {}
 local waves, dodges = 0, 0
 
--- From the first step until the first beast is forged and trains, or until the player clearly knows the way without it.
+-- From the first beast until it has fought and trains, or until the player clearly knows the way without all this.
 local function learned(view: any): boolean
 	return view.cleared >= 3 or (view.cleared >= 1 and view.forges > 0 and view.goal.go ~= "train")
 end
@@ -180,15 +241,15 @@ local function fresh(id: string, seconds: number): boolean
 end
 
 local function atWall(view: any): string?
-	if waves == 0 then
+	if Goals.beastFirst(view) then
+		return "forge"
+	elseif waves == 0 then
 		return "barrier"
 	elseif not did.loot and Drops and Drops.count() > 0 then
 		did.loot = true
 		return "loot"
 	elseif fresh("loot", 5) then
 		return "loot"
-	elseif Goals.firstBeast(view) then
-		return "forgeHome"
 	end
 	return if waves <= 3 then "choice" else nil
 end
@@ -214,12 +275,22 @@ local function atHome(view: any): string
 		did.train = step ~= "mark" or fresh("mark", 25)
 		return "mark"
 	end
-	return if view.forges > 0 then "done" else "walk"
+	return if view.waves > 0 then "done" else "walk"
+end
+
+-- The first ten seconds: hit them, then the big spell.
+local function inOpening(): string?
+	if Run.phase ~= "fight" then
+		return nil
+	end
+	return if step == "burst" or (step == "wave" and not fresh("wave", BIG) and ready("ultimate")) then "burst" else "wave"
 end
 
 -- Which step fits what is happening. nil = say nothing.
 local function lesson(view: any): string?
-	if view.book == "" or view.clan == "" or (Library and Library.busy()) or (UI and UI.isOpen()) then
+	if view.opening then
+		return inOpening()
+	elseif view.book == "" or view.clan == "" or (Library and Library.busy()) or (UI and UI.isOpen()) then
 		return nil
 	elseif Run.phase == "hub" then
 		return atHome(view)
@@ -229,11 +300,15 @@ local function lesson(view: any): string?
 	return if Run.phase == "fight" then inFight() else nil
 end
 
+local asked = 0
 local function teach()
 	local view = State.view
 	if view and view.book == "" then -- nothing done yet, or started over in Studio
 		waves, dodges = 0, 0
 		table.clear(did)
+	elseif view and view.opening and Run.phase == "hub" and os.clock() > asked + 2 then
+		asked = os.clock()
+		Actions.opening()
 	end
 	if step == "done" then
 		if os.clock() - stepAt > 3.5 then
@@ -303,7 +378,7 @@ function Guide.start(ui: any, library: any)
 	sight.FilterType = Enum.RaycastFilterType.Include
 	sight.RespectCanCollide = true
 	local home = Workspace:WaitForChild("World")
-	sight.FilterDescendantsInstances = { home }
+	sight.FilterDescendantsInstances = { home, Workspace:FindFirstChildOfClass("Terrain") } :: { Instance }
 	for _, thing in home:GetDescendants() do
 		note(thing)
 	end
@@ -313,7 +388,7 @@ function Guide.start(ui: any, library: any)
 		waves += 1
 	end)
 	Run.on("warn", function()
-		if step == "wave" and learning() and not did.dodge and dodges < 2 then
+		if step == "wave" and learning() and not State.view.opening and not did.dodge and dodges < 2 then
 			dodges += 1
 			say("dodge")
 		end
@@ -321,7 +396,7 @@ function Guide.start(ui: any, library: any)
 	Run.on("cool", function(e: any)
 		if e.slot == "dodge" then
 			did.dodge = true
-		elseif e.slot == "ultimate" and e.length - e.left < 1 then
+		elseif e.slot == "ultimate" and e.length - e.left < 1 and not State.view.opening then
 			did.burst = true
 		end
 	end)

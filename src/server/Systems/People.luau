@@ -24,6 +24,7 @@ export type Person = {
 	run: any?, -- Runs.Run, or nil in the lobby
 	lastClear: number,
 	care: number, -- auto-farm wants this many times more power, raised by every fall
+	lost: { level: number, index: number, times: number }?, -- the round they fell in last, until they win it
 	setOut: number, -- when it leaves the lobby again
 	stood: { number }, -- where the player stood when we last looked
 }

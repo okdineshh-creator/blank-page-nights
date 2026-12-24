@@ -3,14 +3,13 @@
 return {
 	area = {
 		id = "kilnDeep", order = 3, name = "Kiln Deep", line = "The fires were told to stop", element = "glass", open = true,
-		base = 1400, wild = { "smokestack", "candlehorn", "overlord" },
+		base = 1400, wild = { "smokestack", "candlehorn" },
 		rounds = {
 			{ kind = "wave", knights = { stoker = 6 } },
 			{ kind = "wave", knights = { stoker = 4, bottler = 3 } },
-			{ kind = "mid", boss = "puffCullet" },
 			{ kind = "wave", knights = { stoker = 4, bottler = 2, furnaceGuard = 1 } },
-			{ kind = "wave", knights = { stoker = 5, bottler = 3 } },
 			{ kind = "mid", boss = "puffCullet" },
+			{ kind = "wave", knights = { stoker = 5, bottler = 3 } },
 			{ kind = "wave", knights = { stoker = 3, bottler = 3, furnaceGuard = 1 } },
 			{ kind = "wave", knights = { stoker = 3, bottler = 2, furnaceGuard = 2 } },
 			{ kind = "captain", boss = "kilnjaw" },

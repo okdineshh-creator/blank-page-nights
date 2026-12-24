@@ -8,6 +8,7 @@ local Depth = require(Shared.Kit.Depth)
 local Feel = require(Shared.Kit.Feel)
 local Net = require(Shared.Net)
 local Combo = require(Shared.Rules.Combo)
+local Levels = require(Shared.Rules.Levels)
 local Shapes = require(Shared.Rules.Shapes)
 local Types = require(Shared.Types)
 
@@ -85,7 +86,7 @@ export type Fight = typeof(setmetatable({} :: {
 	x: number, z: number, radius: number, now: number, rng: () -> number, emit: Emit,
 	fighters: { [number]: Fighter }, foes: { [number]: Foe }, actives: { Active }, flights: { Flight },
 	patches: { Patch }, strikes: { Struck }, nextId: number, holdUntil: number, awaySince: number?, attackers: number, kind: string, foePower: number,
-	pourAt: number, pourFew: number, pourMost: number, smallHp: number, -- the small ones that pour in: when, how many, how strong
+	pourAt: number, pourFew: number, pourMost: number, small: any, smallHp: number, -- the small ones that pour in: when, how many, which, how strong
 	wallFrom: number, -- a wall that has just gone up cannot be hit before this moment
 	fell: ((Foe, boolean) -> ())?, struck: ((Foe, number, string) -> ())?, -- for whoever pays: an enemy fell, an enemy was hit
 }, Fight))
@@ -101,7 +102,7 @@ function Fight.new(o: { x: number, z: number, radius: number, emit: Emit, rng: (
 		x = o.x, z = o.z, radius = o.radius, now = o.now, rng = o.rng, emit = o.emit,
 		fighters = {}, foes = {}, actives = {}, flights = {}, patches = {}, strikes = {}, nextId = 0, holdUntil = 0, awaySince = nil :: number?,
 		attackers = o.attackers or F.attackers, kind = "none", foePower = 0, wallFrom = 0,
-		pourAt = math.huge, pourFew = 0, pourMost = 0, smallHp = 1,
+		pourAt = math.huge, pourFew = 0, pourMost = 0, small = Content.swarm.blot, smallHp = 1,
 		fell = nil :: ((Foe, boolean) -> ())?, struck = nil :: ((Foe, number, string) -> ())?,
 	}, Fight)
 end
@@ -566,9 +567,14 @@ local function farSide(self: Fight): number
 	return -math.pi / 2
 end
 
+local SMALL: { [string]: any } = {} -- the small creature of each place
+for _, small in Content.swarm do
+	SMALL[small.area] = small
+end
+
 -- Small ones out of the edge of the circle: a stream from the left or the right, where nothing hides them.
 local function pour(self: Fight, count: number)
-	local small, list = Content.swarm.blot, {}
+	local small, list = self.small, {}
 	local way = if self.rng() < 0.5 then -1 else 1
 	local side = farSide(self) + way * (0.8 + self.rng() * 0.6)
 	for i = 1, count do
@@ -595,7 +601,8 @@ function Fight.begin(self: Fight, info: { kind: string, level: number?, index: n
 	self.kind = info.kind
 	self.foePower = recommended * Config.Power.healthPerPower * F.enemyDamage
 	local W, level = F.swarm, info.level or 1
-	self.smallHp = max(1, math.floor(health * Content.swarm.blot.health))
+	self.small = SMALL[Levels.get(level).area.id]
+	self.smallHp = max(1, math.floor(health * self.small.health))
 	self.pourFew, self.pourMost = W.few[min(level, #W.few)], W.most[min(level, #W.most)]
 	self.pourAt = if info.kind == "wave" and (level > 1 or (info.index or 1) > 1) then self.now + W.wait else math.huge
 	local list = {}

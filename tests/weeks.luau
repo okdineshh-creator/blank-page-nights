@@ -30,6 +30,7 @@ for path, value in string.gmatch(changes, "([%w%.]+)=([%d%.]+)") do
 	at[if tonumber(last) then tonumber(last) else last] = tonumber(value)
 end
 local Economy, Rounds, Levels, Farm, Odds = shared("Rules/Economy"), shared("Rules/Rounds"), shared("Rules/Levels"), shared("Rules/Farm"), shared("Rules/Odds")
+local Adapt = shared("Rules/Adapt")
 local Skills, Boosts, Shop, Yard = shared("Rules/Skills"), shared("Rules/Boosts"), shared("Rules/Shop"), shared("Rules/Yard")
 local Blank, People, Pay, Library = system("Blank"), system("People"), system("Pay"), system("Library")
 
@@ -163,7 +164,8 @@ local function run()
 				return
 			end
 			local long = LONG[info.kind]
-			now += GAP + math.max(long[3], long[1] * (person.stats.power / info.recommended) ^ -long[2])
+			local enemies = info.recommended * Adapt.times(info.recommended, person.stats.power, person.stats.book, 0)
+			now += GAP + math.max(long[3], long[1] * (person.stats.power / enemies) ^ -long[2])
 			fights += 1
 			local bonus = math.min(Config.Bonus.most, Config.Bonus.step * waves)
 			waves += 1
@@ -182,13 +184,12 @@ local function run()
 	end
 end
 
--- The night in the training yard: power only, no ink and no loot.
+-- The night at the strongest station: power only, no ink and no loot. With nobody there to strike, it pays the least.
 local function sleepInYard(seconds)
-	local target = Yard.best(profile)
 	for _ = 1, 96 do
 		local step = seconds / 96
 		now += step
-		Economy.learn(profile, person.boosts, Economy.trained(profile, person.boosts, Yard.waves(target, #Yard.team(profile, profile.beast), step)))
+		Economy.learn(profile, person.boosts, Yard.pay(profile, person.boosts, Yard.best(profile).times, #Yard.team(profile, profile.beast), step))
 		People.changed(person)
 	end
 end

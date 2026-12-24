@@ -66,6 +66,7 @@ Link.on("Ready", function(player)
 	end
 end)
 on("ChooseElement", Books.choose)
+on("Opening", Runs.opening)
 on("ChooseClan", Rebirth.clan)
 on("EnterLevel", function(person, n)
 	Runs.enter(person, n)
@@ -180,7 +181,7 @@ World.start()
 Runs.start()
 Boards.start()
 Shop.start()
-for _, name in { "Loot", "Forge", "Yard", "Chapters", "Bond", "Forms" } do
+for _, name in { "Loot", "Forge", "Yard", "Chapters", "Bond", "Forms", "Daily" } do
 	local more = Systems:FindFirstChild(name)
 	if more then
 		(require :: any)(more).start()

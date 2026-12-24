@@ -4,7 +4,7 @@
 local Harness = require("./harness")
 local roblox = require("@lune/roblox")
 local check, done = Harness.checks("checkup")
-local sim = Harness.server({ quiet = true, strict = false })
+local sim = Harness.server({ quiet = true, strict = false, opening = true })
 local player = sim:join("Tester", 101)
 sim:run(0.5)
 Harness.client(sim, player)
@@ -18,7 +18,7 @@ Harness.log = {
 local before = #sim.errors
 sim:spawn(Checkup.run)
 local lasted = 0
-while Checkup.running and lasted < 240 do
+while Checkup.running and lasted < 400 do
 	sim:run(1)
 	lasted += 1
 end
@@ -33,7 +33,7 @@ for _, d in if gui then gui:GetDescendants() else {} do
 	end
 end
 local text = table.concat(all, "\n")
-for _, name in { "Lobby", "Pages of the book", "Level 1", "Boss", "Level 6", "Infernal Overlord", "Infernal Overlord, ultimate", "Way home" } do
+for _, name in { "New player", "Lobby", "Pages of the book", "First forge", "Devil", "Level 1", "Boss", "Level 6", "Infernal Overlord", "Infernal Overlord, ultimate", "Way home" } do
 	check(`it measured {name}`, string.find(text, name .. ": %d+") ~= nil)
 end
 check("every step went well", string.find(text, "Check finished: 1 problem.", 1, true) ~= nil, text)

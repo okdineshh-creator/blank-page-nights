@@ -11,6 +11,7 @@ local Theme = require(Shared.Theme)
 local Actions = require(script.Parent.Actions)
 local Checkup = require(script.Parent.Checkup)
 local State = require(script.Parent.State)
+local World = require(script.Parent.World)
 
 local Tester = {}
 
@@ -95,13 +96,14 @@ local CHOICES: { Choice } = {
 	end },
 }
 local LEVELS = { 1, 2, 3, 4, 5, 6, 7, 12 }
+local LIGHTS = { "Light A", "Light B", "Light C" } -- three evenings to choose from
 
 function Tester.start()
 	if not RunService:IsStudio() then
 		return
 	end
 	local gui: ScreenGui = make("ScreenGui", Players.LocalPlayer:WaitForChild("PlayerGui"), { Name = "Tester", ResetOnSpawn = false, DisplayOrder = 90 })
-	local rows = 1 + math.ceil(#CHOICES / 2) + math.ceil(#LEVELS / 4)
+	local rows = 2 + math.ceil(#CHOICES / 2) + math.ceil(#LEVELS / 4)
 	local high = 34 + rows * (ROW + GAP) + 26
 	local panel: Frame = make("Frame", gui, {
 		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 34, 0.5, 0), Size = UDim2.fromOffset(WIDE + 16, high), BackgroundColor3 = C.ink, BackgroundTransparency = 0.08,
@@ -115,7 +117,7 @@ function Tester.start()
 		})
 	end
 	words("Only in Studio. Players never see it.", 8)
-	button(panel, "Check the whole game (3 min)", 8, 34, WIDE, function()
+	button(panel, "Check the whole game (4 min)", 8, 34, WIDE, function()
 		panel.Visible = false
 		Checkup.run()
 	end)
@@ -128,6 +130,16 @@ function Tester.start()
 		end)
 	end
 	local top = first + math.ceil(#CHOICES / 2) * (ROW + GAP)
+	local third = (WIDE - 2 * GAP) / 3
+	for i, text in LIGHTS do
+		button(panel, text, 8 + (i - 1) * (third + GAP), top, third, function()
+			local try: ((number) -> ())? = (World :: any).tryLight
+			if try then
+				try(i)
+			end
+		end)
+	end
+	top += ROW + GAP
 	words("Go to level", top)
 	local quarter = (WIDE - 3 * GAP) / 4
 	for i, n in LEVELS do

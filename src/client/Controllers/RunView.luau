@@ -46,6 +46,7 @@ local Run = {
 	small = {} :: { [number]: Foe }, -- the little ones that pour in: not counted, no bar, nothing to aim at
 	cool = {} :: { [string]: { ready: number, length: number } }, auto = false,
 	centre = nil :: Vector3?, radius = 48, -- the circle that is fought in
+	inside = false, -- the player has stepped into it since the round began. The event "inside" says when
 }
 local origin = Vector3.zero -- enemy places arrive relative to this
 
@@ -504,7 +505,7 @@ function handle.barrier(e)
 end
 function handle.round(e)
 	clearFoes()
-	Run.round, Run.phase, Run.gate, Run.barrier = e, "fight", nil, nil
+	Run.round, Run.phase, Run.gate, Run.barrier, Run.inside = e, "fight", nil, nil, false
 	Run.index, Run.count, Run.bonus = e.index, e.count, e.bonus
 	Run.centre, Run.radius = flat(e.x, e.z), e.radius
 end
@@ -517,14 +518,14 @@ end
 function handle.swarm(e)
 	for i, one in e do
 		addFoe(one)
-		splash("blot.come", one, i)
+		splash(one.content .. ".come", one, i)
 	end
 end
 function handle.pop(e)
 	local foe = e.foe
 	if foe then
 		removeFoe(foe, false)
-		splash("blot.pop", { x = foe.pos.X, z = foe.pos.Z }, foe.id)
+		splash(foe.content .. ".pop", { x = foe.pos.X, z = foe.pos.Z }, foe.id)
 		if e.n and Screen then
 			Screen.number(foe.id, foe.pos + Vector3.new(0, 3, 0), e.n, { color = foe.color.light })
 		end
@@ -669,6 +670,25 @@ function handle.cool(e)
 	Run.cool[e.slot] = { ready = os.clock() + e.left, length = e.length }
 end
 
+local function tell(name: string, e: any)
+	for _, heard in table.clone(listeners[name] or {}) do
+		task.spawn(heard, e)
+	end
+end
+
+-- The wall is open, but the fight only counts once the player has walked in.
+local function lookInside()
+	local character, centre = me.Character, Run.centre
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if centre and root and root:IsA("BasePart") then
+		local off = root.CFrame.Position - centre
+		if off.X * off.X + off.Z * off.Z < Run.radius * Run.radius then
+			Run.inside = true
+			tell("inside", {})
+		end
+	end
+end
+
 local function take(list: { any })
 	for _, item in list do
 		local e = item.fields
@@ -687,9 +707,7 @@ local function take(list: { any })
 				warn(`[Blank Page Nights] event {item.name}: {why}`)
 			end
 		end
-		for _, heard in table.clone(listeners[item.name] or {}) do
-			task.spawn(heard, e)
-		end
+		tell(item.name, e)
 	end
 end
 
@@ -706,6 +724,9 @@ function Run.start()
 		local speed = if Screen and can(Screen, "speed") then Screen.speed() else 1
 		late = if speed < 1 then math.min(late + dt * (1 - speed), 0.3) else late * math.exp(-10 * dt)
 		local t = clock() - BEHIND - late
+		if Run.phase == "fight" and not Run.inside then
+			lookInside()
+		end
 		for _, foe in Run.enemies do
 			follow(foe, t)
 		end

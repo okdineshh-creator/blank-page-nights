@@ -51,7 +51,7 @@ end
 function Levels.fair(profile: any, power: number): number
 	local best = 1
 	for n = Levels.top(profile), 1, -1 do
-		if Levels.get(n).base * Config.Steps.first <= power then
+		if Levels.get(n).base * Config.Steps.rounds[1] <= power then
 			best = n
 			break
 		end

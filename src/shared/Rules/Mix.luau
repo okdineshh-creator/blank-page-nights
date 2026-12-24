@@ -82,15 +82,22 @@ end
 -- the one that comes closest.
 function Mix.best(profile: any, level: number?): Mix
 	if not level then
-		local most: Mix = {}
-		local levels = Loot.levels(profile.loot)
-		for i = #levels, 1, -1 do
-			local mix = Mix.best(profile, levels[i])
-			if #mix > #most then
-				most = mix
+		local each, open = Mix.pieces(profile, "scrap"), Mix.sockets(profile)
+		local emblems: { [number]: number } = {} -- level -> how many could be pressed there
+		for id, n in profile.loot do
+			local row = Content.lootItem[id]
+			if not row.trophy then
+				emblems[row.level] = (emblems[row.level] or 0) + n // each
 			end
 		end
-		return most
+		local best, most = 1, 0
+		for from, n in emblems do
+			local fit = math.min(n, open)
+			if fit > most or (fit == most and from > best) then
+				best, most = from, fit
+			end
+		end
+		return Mix.best(profile, best)
 	end
 	local out: Mix = {}
 	local n, open = 0, Mix.sockets(profile)

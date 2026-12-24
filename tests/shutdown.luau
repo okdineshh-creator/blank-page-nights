@@ -52,9 +52,11 @@ if not only or only == "close" then
 			end)
 		end
 		a:run(1, 1 / 10)
+		local had = {} -- what lay in the chest before: the four emblems for the first beast
 		for i, player in players do
 			local person = People.get(player)
 			inside += if person.run then 1 else 0
+			had[i] = person.profile.loot[item] or 0
 			person.profile.bag[item] = i
 		end
 		check(`{how}: twenty runs are on`, inside == 20, inside)
@@ -92,7 +94,7 @@ if not only or only == "close" then
 		for i, player in players do
 			local person = Later.get(player)
 			local p = person and person.profile
-			if p and p.ink == i * 100 and p.loot[item] == i and next(p.bag) == nil and person.run == nil then
+			if p and p.ink == i * 100 and p.loot[item] == had[i] + i and next(p.bag) == nil and person.run == nil then
 				good += 1
 			else
 				why = if p then `ink {p.ink}, chest {p.loot[item]}, bag {p.bag[item]}` else "no save"

@@ -16,18 +16,10 @@ export type RoundInfo = {
 	beasts: { [string]: number }?, -- animals that run with them
 	boss: string?,
 	beast: string?,
-	enraged: boolean?, -- the mid boss on its second visit
+	enraged: boolean?, -- the mid boss, once a player meets it for the second time
 	recommended: number,
 	circle: number, -- which of the four circles it is fought in
 }
-
-local function short(area: any): boolean
-	return #area.rounds <= 6
-end
-
-local function stepsFor(area: any): { number }
-	return if short(area) then Config.Steps.short else Config.Steps.long
-end
 
 function Rounds.count(n: number): number
 	return #Levels.get(n).area.rounds
@@ -45,25 +37,17 @@ function Rounds.wildIn(area: any, tier: number): { string }
 	return out
 end
 
--- From the second tier on, the last mid boss makes room for a wild beast.
-local function beastInstead(area: any, tier: number, index: number): string?
+-- In every second tier the mid boss makes room for a wild beast.
+local function beastInstead(area: any, tier: number): string?
 	local list = Rounds.wildIn(area, tier)
-	if tier < 2 or #list == 0 then
-		return nil
-	end
-	for i = index + 1, #area.rounds do
-		if area.rounds[i].kind == "mid" then
-			return nil
-		end
-	end
-	return list[tier % #list + 1]
+	return if tier % 2 == 0 and #list > 0 then list[(tier // 2) % #list + 1] else nil
 end
 
--- The animals that run with the knights: one from the second wave on, two in the later ones. New players meet the first
--- one after their first mid boss.
+-- The animals that run with the knights: one from the second wave on, two after the mid boss. New players meet the
+-- first ones after their first mid boss.
 local function animals(area: any, level: number, index: number): { [string]: number }?
 	local list = Config.Animals[area.id]
-	if not list or index < (if level == 1 then 4 else 2) then
+	if not list or index < (if level == 1 then 5 else 2) then
 		return nil
 	end
 	return { [list[(index + level) % #list + 1]] = if index > 4 then 2 else 1 }
@@ -76,19 +60,17 @@ function Rounds.get(n: number, index: number): RoundInfo
 	local round = area.rounds[index]
 	local info: RoundInfo = {
 		level = level.n, index = index, count = #area.rounds, kind = round.kind, knights = round.knights, boss = round.boss,
-		recommended = math.floor(level.base * stepsFor(area)[index] + 0.5),
-		circle = (if short(area) then Config.Path.short else Config.Path.long)[index],
+		recommended = math.floor(level.base * Config.Steps.rounds[index] + 0.5),
+		circle = Config.Path[index],
 	}
 	if round.kind == "wave" then
 		info.beasts = animals(area, level.n, index)
 	elseif round.kind == "mid" then
-		local beast = beastInstead(area, level.tier, index)
+		local beast = beastInstead(area, level.tier)
 		if beast then
 			info.kind, info.boss, info.beast = "wild", nil, beast
 		else
-			for i = 1, index - 1 do
-				info.enraged = info.enraged or area.rounds[i].kind == "mid"
-			end
+			info.enraged = level.tier > 1 or nil
 		end
 	end
 	return info

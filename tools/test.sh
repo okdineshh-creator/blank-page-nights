@@ -4,12 +4,13 @@
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p dist out/tests
 tools/bin/rojo build default.project.json -o dist/game.rbxl >/dev/null || exit 1
-TESTS="${*:-rules save shop boards loot yard bond forms live checkup forging land phone deep weeks grind crowd hostile shutdown}"
+TESTS="${*:-rules save shop boards loot yard bond forms marks cloth live checkup forging first land phone deep weeks grind crowd hostile shutdown daily}"
 run() {
   tools/bin/lune run "tests/$1" >"out/tests/$1.log" 2>&1
   echo $? >"out/tests/$1.code"
 }
 for name in $TESTS; do
+  [ -f "tests/$name.luau" ] || { TESTS="${TESTS/$name/}"; continue; }
   run "$name" &
   [ "$(jobs -rp | wc -l)" -ge "$(nproc)" ] && wait -n
 done

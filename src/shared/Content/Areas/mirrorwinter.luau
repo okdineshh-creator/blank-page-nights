@@ -7,10 +7,9 @@ return {
 		rounds = {
 			{ kind = "wave", knights = { snowFencer = 6 } },
 			{ kind = "wave", knights = { snowFencer = 4, auroraCaster = 3 } },
-			{ kind = "mid", boss = "rimeSkater" },
 			{ kind = "wave", knights = { snowFencer = 4, auroraCaster = 2, glacierGuard = 1 } },
-			{ kind = "wave", knights = { snowFencer = 5, auroraCaster = 3 } },
 			{ kind = "mid", boss = "rimeSkater" },
+			{ kind = "wave", knights = { snowFencer = 5, auroraCaster = 3 } },
 			{ kind = "wave", knights = { snowFencer = 3, auroraCaster = 3, glacierGuard = 1 } },
 			{ kind = "wave", knights = { snowFencer = 3, auroraCaster = 2, glacierGuard = 2 } },
 			{ kind = "captain", boss = "ladyFrostpane" },
