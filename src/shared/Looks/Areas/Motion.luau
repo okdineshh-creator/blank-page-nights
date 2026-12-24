@@ -14,9 +14,9 @@ local SHY = 20 -- studs, closer than this and a paper bird takes off
 local BRUSH = 6 -- closer than this and grass leans out of the way
 local PASS = 10 -- closer than this and a lantern swings as the player runs by
 -- how far from the camera each kind still moves. The others go on up to FAR
-local REACH: { [string]: number } = { leaf = 190, bend = 80, cloth = 190, flag = 200, sway = 160, press = 70, door = 120, hop = 90, page = 200 }
+local REACH: { [string]: number } = { leaf = 190, bend = 80, cloth = 190, flag = 200, sway = 160, press = 70, door = 120, hop = 90, page = 200, blink = 2000, wake = 90 }
 local FAR = 460
-local WEAK: { [string]: number } = { leaf = 0, bend = 0, cloth = 70, flag = 70, sway = 70, press = 40 } -- on weak phones
+local WEAK: { [string]: number } = { leaf = 0, bend = 0, cloth = 70, flag = 70, sway = 70, press = 40, kite = 460, tether = 460, blink = 2000 } -- on weak phones
 
 -- called with "plank", "bell", "wings", "door" or "flutter", a place and a pitch
 Motion.sound = nil :: ((string, Vector3, number) -> ())?
@@ -55,6 +55,11 @@ local function along(path: { Vector3 }, long: number, far: number): Vector3
 		left -= step
 	end
 	return path[1]
+end
+
+-- where a kite rides in the wind: a slow figure of eight
+local function ride(t: number, reach: number): Vector3
+	return Vector3.new(cos(t) * reach, sin(t * 2) * reach * 0.45, sin(t) * reach * 0.3)
 end
 
 local POSE: { [string]: (Mover, number, number, Vector3) -> CFrame } = {
@@ -138,6 +143,24 @@ local POSE: { [string]: (Mover, number, number, Vector3) -> CFrame } = {
 		local up = Vector3.new(0, m.extra * sin(now * TURN / m.period), 0)
 		return CFrame.lookAt(at + up, at + up + (ahead - behind)) * CFrame.Angles(0, 0, rad(m.extra * 9) * sin(now * 1.7 + m.phase))
 	end,
+	-- a kite and the pieces of its tail. amount = how far down the tail, extra = how wide it rides
+	kite = function(m, _, t)
+		local late = t - m.amount * 0.24
+		return (m.cf + ride(late, m.extra)) * CFrame.Angles(0.1 * sin(late * 2), 0, 0.2 * cos(late + 0.6))
+	end,
+	-- its string, from the ground to path[1], where the kite is at rest
+	tether = function(m, _, t)
+		return CFrame.lookAt(m.cf.Position, (m.path :: { Vector3 })[1] + ride(t, m.extra))
+	end,
+	-- lightning: there for a moment, twice, then gone
+	blink = function(m, now)
+		local x = (now / m.period + m.phase / TURN) % 1 * m.period
+		return if x < 0.12 or (x > 0.22 and x < 0.42) then m.cf else m.cf + Vector3.new(0, -900, 0)
+	end,
+	-- old writing that lights up when somebody comes near. It stays where it is
+	wake = function(m)
+		return m.cf
+	end,
 	-- a page that turns over, from the +x side to the -x side, then waits
 	page = function(m, now)
 		local x = min(1, ((now / m.period + m.phase / TURN) % 1) / 0.3)
@@ -205,6 +228,19 @@ function Motion.answer(m: Mover, now: number, dt: number, me: Vector3, speed: nu
 		else
 			m.stir *= max(0, 1 - dt * 1.1)
 		end
+	elseif kind == "wake" then
+		local awake = far < m.extra
+		if awake and m.stir == 0 then
+			call("windchime", m.cf.Position, 0.8)
+		end
+		local stir = math.clamp(m.stir + (if awake then dt * 1.6 else -dt * 0.5), 0, 1)
+		if stir ~= m.stir or m.since < 0 then
+			m.stir, m.since = stir, 0
+			for d in m.parts do
+				d.LocalTransparencyModifier = (1 - m.amount) * (1 - smooth(stir))
+			end
+		end
+		return false
 	elseif kind == "press" then
 		-- a plank is 20 wide, and extra is half its depth
 		local on = math.abs(gap.X) < 10 and math.abs(gap.Z) < m.extra and math.abs(gap.Y) < 8

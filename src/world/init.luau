@@ -5,10 +5,13 @@
 --   Build.missing(Workspace.World, skies)      builds every finished area that is not there yet. Returns their ids
 --
 -- An area is a Model named after its id: Floor (invisible, holds people up), Main, Detail (weak phones drop it),
--- Move (things the client moves), Named (groups the client looks up), Barrier, Spots (places and walk-up prompts).
+-- Move (things the client moves), Named (groups the client looks up), Spots (places and walk-up prompts), Barrier (the great
+-- seal) and Barrier2 to Barrier5 (the seals between the duel rings, and the way on).
+-- The land is Roblox terrain. A place file made in Lune cannot hold it, so the server writes it when it starts.
 -- The parts sit in small models with an attribute At: the colour percent at which they get their colour back.
 -- A part's name says how it is painted: "wall F6E6C8", "light FFC861 neon". The skyline goes to skies/<id> instead.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Areas = Shared.Looks.Areas
 local Air = require(Areas.Air)
@@ -16,6 +19,7 @@ local Content = require(Shared.Content)
 local Paint = require(Areas.Paint)
 local Theme = require(Shared.Theme)
 local Kit = require(script.Kit)
+local Land = require(script.Land)
 local Plan = require(script.Plan)
 
 local Build = {}
@@ -25,15 +29,27 @@ local PROMPT: { [string]: { string } } = {
 	altar = { "The Altar", "Roll a book", "altar" },
 	library = { "The Endless Library", "Fill a vessel", "library" },
 	rebirth = { "Rebirth Bell", "Be reborn", "rebirth" },
-	boardPower = { "Leaderboards", "Look", "boards" },
-	home = { "Chimewick", "Go back", "area:chimewick" },
+	boardPower = { "Wall of Names", "Look", "boards" },
+	seller = { "The Relic Trader", "Sell loot", "sell" },
+	forge = { "The Forge", "Forge", "forge" },
+	skills = { "The Spell Oak", "Learn", "skills" },
+	chest = { "Your Bag", "Open", "bag" },
+	boardTraining = { "Training Yard", "Train a beast", "train" },
+	home = { "Vigil Hold", "Go back", "area:chimewick" },
 }
 local MATERIAL: { [string]: Enum.Material } = {
 	smooth = Enum.Material.SmoothPlastic, neon = Enum.Material.Neon, metal = Enum.Material.Metal, ice = Enum.Material.Ice,
+	slate = Enum.Material.Slate, cobble = Enum.Material.Cobblestone, rock = Enum.Material.Rock, brick = Enum.Material.Brick,
+	planks = Enum.Material.WoodPlanks, wood = Enum.Material.Wood, shingle = Enum.Material.RoofShingles, clay = Enum.Material.ClayRoofTiles,
+	grass = Enum.Material.Grass, leaf = Enum.Material.LeafyGrass, ground = Enum.Material.Ground, mud = Enum.Material.Mud, sand = Enum.Material.Sand,
+	plaster = Enum.Material.Plaster, limestone = Enum.Material.Limestone, sandstone = Enum.Material.Sandstone, granite = Enum.Material.Granite,
+	marble = Enum.Material.Marble, basalt = Enum.Material.Basalt, lava = Enum.Material.CrackedLava, concrete = Enum.Material.Concrete,
+	pebble = Enum.Material.Pebble, pavement = Enum.Material.Pavement, rust = Enum.Material.CorrodedMetal, foil = Enum.Material.Foil,
+	fabric = Enum.Material.Fabric, leather = Enum.Material.Leather, snow = Enum.Material.Snow, glacier = Enum.Material.Glacier, glass = Enum.Material.Glass,
 }
 local POWER = 0.33 -- a Roblox lamp is at full strength for most of its range, so more than this burns out pale walls
 local UPRIGHT = CFrame.Angles(0, 0, math.rad(90))
-local BARRIER = { Piece = true, Seal = true, Glow = true, Crack1 = true, Crack2 = true, Crack3 = true }
+local BARRIER = { Piece = true, Seal = true, Glow = true, Crack1 = true, Crack2 = true, Crack3 = true, Lock = true }
 
 local function part(parent: Instance, name: string, size: Vector3, cf: CFrame): Part
 	local p = Instance.new("Part")
@@ -133,10 +149,17 @@ function Build.area(id: string): (Model, Model)
 	sky.Name = id
 	local floor = folder(model, "Folder", "Floor")
 	local homes: { [string]: Instance } = {}
-	for _, name in { "Main", "Detail", "Move", "Named", "Barrier", "Spots" } do
-		homes[name] = folder(model, if name == "Barrier" then "Model" else "Folder", name)
+	for _, name in { "Main", "Detail", "Move", "Named", "Spots" } do
+		homes[name] = folder(model, "Folder", name)
 	end
-	(homes.Barrier :: Model).ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	-- the model of seal number n
+	local function sealOf(n: number): Model
+		local key = if n > 1 then "Barrier" .. n else "Barrier"
+		homes[key] = homes[key] or folder(model, "Model", key)
+		local m = homes[key] :: Model
+		m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+		return m
+	end
 
 	-- one small model for every object, or for every moving or named group of an object
 	local groups: { [string]: Model } = {}
@@ -153,7 +176,7 @@ function Build.area(id: string): (Model, Model)
 		if m then
 			g.Name = m.name or m.kind
 			if not far then
-				g.Parent = if m.kind ~= "named" then homes.Move elseif BARRIER[m.name or ""] then homes.Barrier else homes.Named
+				g.Parent = if BARRIER[m.name or ""] then sealOf(m.seal) elseif m.kind ~= "named" then homes.Move else homes.Named
 				g.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 			end
 			if m.kind ~= "named" then
@@ -191,8 +214,11 @@ function Build.area(id: string): (Model, Model)
 		lamp.Parent = p
 	end
 	for _, m in w.sparks do
-		if m.smoke then
+		if m.kind == "smoke" then
 			Air.smoke(hidden(group(m.thing, 0, false, false), "smoke", Vector3.new(1, 0.2, 1), move * m.cf), m.size.X)
+			continue
+		elseif m.kind == "mist" then
+			Air.mist(hidden(group(m.thing, 0, true, false), "mist", m.size, move * m.cf), m.rate, look.life.mist)
 			continue
 		end
 		local kind = table.clone(look.life.motes)
@@ -206,15 +232,42 @@ function Build.area(id: string): (Model, Model)
 		if m.name == "floor" or m.name == "edge" then
 			hidden(floor, m.name, m.size, move * m.cf).CanCollide = true
 		elseif m.name == "barrier" then
-			hidden(homes.Barrier, "Wall", m.size, move * m.cf).CanCollide = true
+			hidden(sealOf(m.seal), "Wall", m.size, move * m.cf).CanCollide = true
 		else
-			prompt(hidden(homes.Spots, m.name, m.size, move * m.cf), m.name)
+			local spot = hidden(homes.Spots, m.name, m.size, move * m.cf)
+			-- a place for a beast: where its blows land, and how high it stands
+			if string.sub(m.name, 1, 5) == "Train" then
+				spot:SetAttribute("Hit", (spot.CFrame * CFrame.new(0, 5, -12)).Position)
+				spot:SetAttribute("Top", spot.CFrame.Y)
+			end
+			prompt(spot, m.name)
 		end
 	end
 	return model, sky
 end
 
--- Builds every finished area that is not in the world yet.
+-- Writes the land of every finished area, the lobby's first, a piece in every frame. Lune has no terrain to write to
+local function land(world: Instance)
+	local ground = Workspace:FindFirstChildOfClass("Terrain") :: any
+	local can = ground ~= nil and pcall(function()
+		return ground.WriteVoxels
+	end)
+	if not can then
+		return
+	end
+	task.spawn(function()
+		for _, area in Content.areas do
+			local plot = script.Lands:FindFirstChild(area.id)
+			if plot and world:FindFirstChild(area.id) then
+				Land.write(ground, require(plot) :: any, area.origin.x, area.origin.z, function()
+					task.wait()
+				end)
+			end
+		end
+	end)
+end
+
+-- Builds every finished area that is not in the world yet, and the land under all of them.
 function Build.missing(world: Instance, skies: Instance): { string }
 	local made = {}
 	for _, area in Content.areas do
@@ -224,6 +277,7 @@ function Build.missing(world: Instance, skies: Instance): { string }
 			table.insert(made, area.id)
 		end
 	end
+	land(world)
 	return made
 end
 

@@ -487,6 +487,43 @@ function P.pinwheel(w: W, high: number, d: number, a: string, b: string)
 	end, 90)
 end
 
+-- a flat diamond in the x, y plane around the current place: wide, up above the middle and down below it
+function P.diamond(w: W, wide: number, up: number, down: number, t: number, z: number, a: string, b: string)
+	for side = -1, 1, 2 do
+		w:wedge(t, up, wide / 2, side * wide / 4, 0, z, if side < 0 then a else b, { r = { 0, -90 * side, 0 }, shade = false })
+		w:wedge(t, down, wide / 2, side * wide / 4, -down, z, if side < 0 then b else a, { r = { 0, -90 * side, 180 }, shade = false })
+	end
+end
+
+-- a kite of size s at b on a string from a, both { x, y, z }. tail = how many bows hang on it. mark draws on the front
+function P.kite(w: W, a: { number }, b: { number }, s: number, turn: number, c1: string, c2: string, trim: string, tail: number, mark: (() -> ())?)
+	local period, phase, reach = 9 + s * 0.12, w:tempo(), s * 0.12
+	w:tether(a, b, math.max(0.2, s * 0.008), "ink", reach, period, phase)
+	w:put(b[1], b[2], b[3], turn, function()
+		w:put(0, 0, 0, 0, function()
+			w:moving("kite", 0, period, function()
+				P.diamond(w, s * 0.8, s * 0.4, s * 0.68, s * 0.02, 0, c1, c2)
+				P.diamond(w, s * 0.4, s * 0.2, s * 0.34, s * 0.02, -s * 0.02, trim, trim)
+				w:box(s * 0.02, s * 1.08, s * 0.03, 0, -s * 0.14, s * 0.02, "timber", { shade = false })
+				w:box(s * 0.8, s * 0.02, s * 0.03, 0, 0, s * 0.02, "timber", { shade = false })
+				if mark then
+					w:put(0, 0, -s * 0.045, 0, mark)
+				end
+			end, reach, phase)
+		end, -14)
+		for k = 1, tail do
+			w:put(0, -s * (0.68 + k * 0.17), s * (0.1 + k * 0.05), 0, function()
+				w:moving("kite", k, period, function()
+					w:box(s * 0.012, s * 0.18, s * 0.012, 0, 0, 0, "ink", { shade = false })
+					for side = -1, 1, 2 do
+						w:box(s * 0.09, s * 0.06, s * 0.012, side * s * 0.05, 0, 0, if k % 2 == 0 then trim else c1, { r = { 0, 0, side * 22 }, shade = false })
+					end
+				end, reach, phase)
+			end)
+		end
+	end)
+end
+
 -- a folded paper duck
 function P.duck(w: W, s: number, color: string)
 	w:box(1.3 * s, 0.9 * s, 1.9 * s, 0, 0.35 * s, 0, color)

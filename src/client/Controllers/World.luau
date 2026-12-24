@@ -1,7 +1,7 @@
 --!strict
 -- The world as this player sees it. Pages stay blank until waves are cleared, then colour runs out from where the last
--- enemy fell. Also the barrier, the light of each area and the skyline. What moves is in Looks/Areas: Motion (scenery),
--- Folk (people) and Air (scraps and motes). Nothing here is sent to anybody. How the parts are named: src/world/init.luau.
+-- enemy fell. Also the colours of the terrain, the light of each area and the skyline. The rest is in Looks/Areas: Seals,
+-- Motion (scenery), Folk (people) and Air (scraps, motes, mist). How the parts are named: src/world/init.luau.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -16,6 +16,7 @@ local Folk = require(Areas.Folk)
 local Light = require(Areas.Light)
 local Motion = require(Areas.Motion)
 local Paint = require(Areas.Paint)
+local Seals = require(Areas.Seals)
 local Run = require(script.Parent.RunView)
 local Sound = require(script.Parent.Sound)
 local State = require(script.Parent.State)
@@ -208,92 +209,68 @@ local function soak(now: number)
 	end
 end
 
--- ───────────────────────── the barrier ─────────────────────────
+-- ───────────────────────── the land ─────────────────────────
 
-type Piece = { model: Model, rest: CFrame, push: Vector3, turn: Vector3 }
-local cracks: { [string]: number } = {}
-local falling: { from: number, pieces: { Piece }, id: string }? = nil
+local ground: any = nil -- the Terrain, if it can be painted here
+local painted = -1 -- the percent the land shows now
+local SPREAD = 3 -- seconds the colour takes to run over the land
 
-local function wallOf(id: string): Instance?
-	local area = home:FindFirstChild(id)
-	return area and area:FindFirstChild("Barrier")
-end
-
-local function see(model: Instance, on: boolean)
-	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.LocalTransparencyModifier = if on then 0 else 1
-		end
-	end
-end
-
--- Shows the barrier of an area as it is for this player: whole, cracked or gone.
-local function setWall(id: string)
-	local wall = wallOf(id)
-	if not wall or (falling and falling.id == id) then
+-- Paints the terrain for the area the player is in. Its colours belong to this screen only.
+local function paintLand(percent: number)
+	local land = planOf(here).land
+	if not ground or not land or percent == painted then
 		return
 	end
-	local mine = save(id)
-	local gone = mine ~= nil and mine.open == true
-	local crack = cracks[id] or 0
-	for _, d in wall:GetChildren() do
-		if d:IsA("BasePart") then
-			d.CanCollide = not gone
-		else
-			local stage = tonumber(string.match(d.Name, "^Crack(%d)$"))
-			see(d, not gone and (stage == nil or crack >= stage))
+	painted = percent
+	for list, names in land do
+		if type(names) == "table" then
+			for name, text in names do
+				local hex, slot = string.match(text, "^(%x+) (%w+)$")
+				local whole = Color3.fromHex(hex :: string)
+				local mix = if list == "home" then 1 else percent / 100
+				ground:SetMaterialColor((Enum.Material :: any)[name], Paint.blank(slot :: string, whole):Lerp(whole, mix))
+			end
+		end
+	end
+	if land.water then
+		ground.WaterColor = Color3.fromHex("DAD6DC"):Lerp(Color3.fromHex(land.water), if here == HUB then 1 else percent / 100)
+	end
+end
+
+-- twelve small steps instead of one every frame
+local function soakLand(dt: number)
+	local want = shown[here] or 0
+	if painted ~= want then
+		local step = math.max(1, 100 * dt / SPREAD)
+		local next = if math.abs(want - painted) <= step then want else painted + step * math.sign(want - painted)
+		if next == want or math.floor(next / 8) ~= math.floor(painted / 8) then
+			paintLand(next)
 		end
 	end
 end
 
-local function breakWall(id: string)
-	local wall = wallOf(id)
-	if not wall then
-		return
-	end
-	local pieces: { Piece } = {}
-	for _, d in wall:GetChildren() do
-		if d:IsA("BasePart") then
-			d.CanCollide = false
-		elseif d.Name == "Piece" or d.Name == "Seal" then
-			local rest = (d :: Model):GetPivot()
-			table.insert(pieces, {
-				model = d :: Model, rest = rest,
-				push = Vector3.new((rest.Position.X - Content.area[id].origin.x) * 0.9, 10 + math.random() * 22, -34 - math.random() * 40),
-				turn = Vector3.new(math.random() * 6 - 3, math.random() * 6 - 3, math.random() * 6 - 3),
-			})
-		else
-			see(d, false)
-		end
-	end
-	falling = { from = os.clock(), pieces = pieces, id = id }
+-- ───────────────────────── the seals ─────────────────────────
+
+-- Is there a finished seal near this place? Where there is none, the fight draws a plain one.
+function World.seal(x: number, z: number): boolean
+	return Seals.at(x, z)
 end
 
-local function fall(now: number)
-	local f = falling
-	if not f then
-		return
-	end
-	local t = now - f.from
-	local over = t > 1.5
-	for _, p in f.pieces do
-		if over then
-			see(p.model, false)
-			p.model:PivotTo(p.rest)
-		else
-			local at = p.rest.Position + p.push * t + Vector3.new(0, -38 * t * t, 0)
-			p.model:PivotTo(CFrame.new(at) * p.rest.Rotation * CFrame.Angles(p.turn.X * t, p.turn.Y * t, p.turn.Z * t))
-		end
-	end
-	if over then
-		falling = nil
-		setWall(f.id)
-	end
+local function sealFacts(e: any): (number, number)
+	local area = Content.area[Run.area or here]
+	return e.x or area.origin.x + area.barrier.x, e.z or area.barrier.z
 end
 
 -- ───────────────────────── gates in the square ─────────────────────────
 
 local function gates()
+	local function see(model: Instance, on: boolean)
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.LocalTransparencyModifier = if on then 0 else 1
+			end
+		end
+	end
 	local hub = home:FindFirstChild(HUB)
 	local named = hub and hub:FindFirstChild("Named")
 	if not named then
@@ -311,6 +288,8 @@ end
 
 local ORDER = { "day", "sunset", "night", "" }
 local chosen = "" -- a preset picked by hand. "" lets every area use its own light
+local tier = 1 -- how often this land has come back: 1 its own light, 2 golden evening, 3 night
+local LATER = { "", "evening", "night" }
 local goal = "" -- the light we are heading for, in words
 local from: any, to: any, began = nil, nil, 0
 local seen: any = nil -- the light on the screen
@@ -357,9 +336,10 @@ local function shine(at: Vector3, now: number)
 	local look = planOf(here)
 	local square = here == HUB and at.Z > Content.area[HUB].barrier.z
 	local percent = if square then 100 else math.round(shown[here] or 0)
-	local name = `{here} {square} {percent} {chosen}`
+	local later = if square then "" else LATER[math.min(tier, 3)]
+	local name = `{here} {square} {percent} {chosen} {later}`
 	if name ~= goal then
-		local whole = lightOf(if chosen ~= "" then chosen elseif square then look.square else look.light)
+		local whole = lightOf(if chosen ~= "" then chosen elseif square then look.square elseif later ~= "" then later else look.light)
 		local new = if percent >= 100 then whole else Light.mix(lightOf("blank"), whole, percent / 100)
 		-- a new area shows its light at once, everything else fades
 		local jump = seen == nil or string.split(goal, " ")[1] ~= here
@@ -433,7 +413,9 @@ local function goTo(id: string)
 	skyline(id)
 	repaint(id)
 	settle()
-	setWall(id)
+	Seals.take(home:FindFirstChild(id), weak)
+	painted = -1
+	paintLand(shown[id] or 0)
 end
 
 local function watch(root: Instance, id: (Instance) -> string)
@@ -503,7 +485,11 @@ local function step(now: number)
 		shine(at, now)
 	end
 	soak(now)
-	fall(now)
+	Seals.step(now)
+	-- nobody is fighting: what was broken closes again behind the player
+	if not Run.area and Seals.broken() and at.Z > area.barrier.z + 4 then
+		Seals.mend()
+	end
 end
 
 -- the light can be picked by hand, to look at the presets
@@ -524,6 +510,10 @@ end
 
 function World.start()
 	home = Workspace:WaitForChild("World")
+	local terrain = Workspace:FindFirstChildOfClass("Terrain") :: any
+	ground = if pcall(function()
+		return terrain.SetMaterialColor
+	end) then terrain else nil
 	skies = ReplicatedStorage:FindFirstChild("WorldSky")
 	local far = Instance.new("Folder")
 	far.Name = "Skyline"
@@ -549,7 +539,6 @@ function World.start()
 				if percent < shown[area.id] or (percent > shown[area.id] and Run.area ~= area.id) then
 					World.colour(area.id, percent)
 				end
-				setWall(area.id)
 			end
 			gates()
 		end
@@ -562,17 +551,18 @@ function World.start()
 		end
 		Folk.cheer(place(), 5)
 	end)
+	Run.on("enter", function(e)
+		tier = e.tier or 1
+		Seals.mend()
+	end)
+	Run.on("gate", function(e)
+		local x, z = sealFacts(e)
+		Seals.lock(x, z, e.shut ~= nil and e.shut ~= false)
+	end)
 	Run.on("barrier", function(e)
-		local id = Run.area
-		if not id then
-			return
-		end
-		cracks[id] = e.crack
-		if e.hp <= 0 then
-			breakWall(id)
+		local x, z = sealFacts(e)
+		if Seals.hit(x, z, e.crack or 0, e.hp, place()) and e.hp <= 0 then
 			Folk.cheer(place(), 5)
-		else
-			setWall(id)
 		end
 	end)
 
@@ -596,6 +586,7 @@ function World.start()
 				Air.step(now, eye)
 			end
 			flicker(now)
+			soakLand(tick)
 			tick, last = 0, me
 		end
 		frames += 1

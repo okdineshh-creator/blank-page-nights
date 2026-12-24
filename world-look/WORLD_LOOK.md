@@ -19,15 +19,15 @@ Day is the baseline. The square always has it. Each area then picks a preset and
 
 | Property | Day | Sunset | Night |
 |---|---|---|---|
-| ClockTime | 14.3 (14:18) | 16.3 (16:18) | 2.4 (02:24) |
-| GeographicLatitude | 52 | 60 | 32 |
-| Brightness | 2.4 | 2.1 | 1.6 |
+| ClockTime | 15.5 (15:30) | 14.4 (14:24) | 2.4 (02:24) |
+| GeographicLatitude | 44 | 51 | 32 |
+| Brightness | 2.6 | 2.3 | 1.7 |
 | ExposureCompensation | 0 | 0 | 0 |
-| Ambient | 78, 77, 108 | 84, 66, 106 | 62, 62, 108 |
-| OutdoorAmbient | 100, 108, 152 | 110, 88, 128 | 90, 96, 160 |
-| ColorShift_Top | 40, 30, 16 | 92, 48, 18 | 24, 32, 64 |
-| ColorShift_Bottom | 18, 20, 44 | 40, 24, 60 | 20, 20, 46 |
-| ShadowSoftness | 0.12 | 0.18 | 0.25 |
+| Ambient | 62, 64, 86 | 90, 76, 110 | 62, 66, 104 |
+| OutdoorAmbient | 92, 100, 132 | 122, 116, 150 | 92, 102, 152 |
+| ColorShift_Top | 58, 40, 18 | 100, 56, 15 | 26, 38, 72 |
+| ColorShift_Bottom | 16, 20, 40 | 36, 24, 56 | 20, 22, 46 |
+| ShadowSoftness | 0.12 | 0.15 | 0.25 |
 | EnvironmentDiffuseScale | 0.45 | 0.55 | 0.5 |
 | EnvironmentSpecularScale | 0.35 | 0.45 | 0.5 |
 
@@ -35,45 +35,45 @@ Day is the baseline. The square always has it. Each area then picks a preset and
 
 | Property | Day | Sunset | Night |
 |---|---|---|---|
-| Density | 0.28 | 0.33 | 0.32 |
-| Offset | 0.15 | 0.1 | 0.2 |
-| Haze | 1.2 | 2 | 1.6 |
-| Glare | 0.15 | 0.5 | 0 |
-| Color | 191, 216, 247 | 240, 183, 154 | 124, 134, 216 |
-| Decay | 124, 155, 224 | 224, 122, 78 | 58, 63, 140 |
+| Density | 0.33 | 0.36 | 0.36 |
+| Offset | 0.12 | 0.06 | 0.12 |
+| Haze | 1.5 | 2.6 | 2 |
+| Glare | 0.25 | 0.3 | 0 |
+| Color | 196, 206, 218 | 217, 163, 140 | 118, 134, 192 |
+| Decay | 140, 154, 180 | 112, 82, 124 | 52, 60, 116 |
 
 **ColorCorrectionEffect**
 
 | Property | Day | Sunset | Night |
 |---|---|---|---|
 | Brightness | 0 | 0 | 0 |
-| Contrast | 0.07 | 0.08 | 0.07 |
-| Saturation | 0.14 | 0.16 | 0.16 |
-| TintColor | 255, 251, 241 | 255, 241, 226 | 240, 242, 255 |
+| Contrast | 0.12 | 0.12 | 0.1 |
+| Saturation | 0.02 | 0.04 | 0.04 |
+| TintColor | 255, 248, 236 | 255, 240, 226 | 238, 242, 255 |
 
 **BloomEffect**
 
 | Property | Day | Sunset | Night |
 |---|---|---|---|
-| Intensity | 0.2 | 0.28 | 0.32 |
-| Size | 18 | 20 | 20 |
-| Threshold | 2 | 1.9 | 1.8 |
+| Intensity | 0.3 | 0.4 | 0.42 |
+| Size | 24 | 24 | 24 |
+| Threshold | 1.8 | 1.6 | 1.6 |
 
 **SunRaysEffect**
 
 | Property | Day | Sunset | Night |
 |---|---|---|---|
-| Intensity | 0.07 | 0.13 | 0 |
-| Spread | 0.7 | 0.9 | 0.5 |
+| Intensity | 0.09 | 0.12 | 0 |
+| Spread | 0.75 | 0.9 | 0.5 |
 
 **DepthOfFieldEffect**
 
 | Property | Day | Sunset | Night |
 |---|---|---|---|
-| FarIntensity | 0.1 | 0.12 | 0.12 |
+| FarIntensity | 0.08 | 0.1 | 0.1 |
 | NearIntensity | 0 | 0 | 0 |
 | FocusDistance | 60 | 60 | 60 |
-| InFocusRadius | 320 | 300 | 280 |
+| InFocusRadius | 340 | 320 | 300 |
 
 **Sky**
 
@@ -81,15 +81,15 @@ Day is the baseline. The square always has it. Each area then picks a preset and
 |---|---|---|---|
 | StarCount | 0 | 0 | 5000 |
 | SunAngularSize | 13 | 18 | 13 |
-| MoonAngularSize | 9 | 9 | 14 |
+| MoonAngularSize | 9 | 9 | 15 |
 
 **Clouds (inside Terrain)**
 
 | Property | Day | Sunset | Night |
 |---|---|---|---|
-| Cover | 0.58 | 0.5 | 0.42 |
-| Density | 0.45 | 0.4 | 0.3 |
-| Color | 255, 255, 255 | 255, 211, 184 | 140, 152, 224 |
+| Cover | 0.62 | 0.62 | 0.5 |
+| Density | 0.5 | 0.55 | 0.35 |
+| Color | 244, 238, 230 | 240, 184, 150 | 127, 140, 196 |
 
 Same for all three: `LightingStyle` Realistic, `PrioritizeLightingQuality` on, `GlobalShadows` on.
 

@@ -116,10 +116,12 @@ end
 -- the barrier's parts come and go
 local function hidden(mover)
 	local m = w.movers[mover]
-	if not m or m.kind ~= "named" then
+	if not m or not m.name then
 		return false
 	elseif string.sub(m.name, 1, 5) == "Crack" then
 		return crack >= 4 or tonumber(string.sub(m.name, 6)) > crack
+	elseif m.name == "Lock" then
+		return true
 	end
 	return crack >= 4 and (m.name == "Piece" or m.name == "Seal" or m.name == "Glow")
 end
@@ -129,7 +131,7 @@ local most = {}
 for _, s in w.shapes do
 	local done = at[s.thing] <= percent
 	local mat = if s.slot == "pane" and lit and done then "neon" elseif s.mat == "neon" and not done and s.slot ~= "keep" then "smooth" else s.mat
-	local row = { KIND[s.kind], mat, s.a, hex(painted(s.thing, s.slot, s.color)), if s.shade then 1 else 0, r3(s.size.X), r3(s.size.Y), r3(s.size.Z) }
+	local row = { KIND[s.kind], mat, if w.movers[s.mover] and w.movers[s.mover].kind == "wake" then 0.6 else s.a, hex(painted(s.thing, s.slot, s.color)), if s.shade then 1 else 0, r3(s.size.X), r3(s.size.Y), r3(s.size.Z) }
 	table.move(round4(placeOf(s, start, me)), 1, 12, 9, row)
 	if not hidden(s.mover) then
 		table.insert(shapes, row)
@@ -150,7 +152,7 @@ local still = #shapes
 for _, p in folk do
 	local pose = Folk.pose(p, start)
 	for _, bit in p.bits do
-		local row = { KIND[bit.kind], "smooth", 1, hex(bit.color), 1, r3(bit.size.X), r3(bit.size.Y), r3(bit.size.Z) }
+		local row = { KIND[bit.kind], bit.mat, 1, hex(bit.color), 1, r3(bit.size.X), r3(bit.size.Y), r3(bit.size.Z) }
 		table.move(round4(pose[bit.limb] * bit.cf), 1, 12, 9, row)
 		table.insert(shapes, row)
 	end
@@ -202,6 +204,59 @@ for _, s in w.signs do
 	table.insert(signs, { p = { s.cf:GetComponents() }, w = s.w, h = s.h, text = s.text, c = hex(painted(s.thing, "trim", s.color)), font = s.font })
 end
 
+-- an empty list would be written as {}, which the viewer cannot read
+local function some(list)
+	return if #list > 0 then list else nil
+end
+
+-- the land, as the server writes it into the terrain
+local land = nil
+if fs.isFile("src/world/Lands/" .. id .. ".luau") then
+	local plot = load("src/world/Lands/" .. id)
+	local pal, place = {}, {}
+	for slot, list in { home = look.land.home or {}, page = look.land.page or {} } do
+		for name, text in list do
+			local color, kind = string.match(text, "^(%x+) (%w+)$")
+			local whole = Color3.fromHex(color)
+			table.insert(pal, { string.lower(name), hex(if slot == "page" then Paint.blank(kind, whole):Lerp(whole, percent / 100) else whole) })
+			place[name] = #pal - 1
+		end
+	end
+	local names = { cobblestone = "cobble", leafygrass = "leaf", crackedlava = "lava", pavement = "pavement", woodplanks = "planks" }
+	for _, p in pal do
+		p[1] = names[p[1]] or p[1]
+	end
+	land = { nx = (plot.x1 - plot.x0) // 4, nz = (plot.z1 - plot.z0) // 4, x0 = plot.x0, z0 = plot.z0, h = {}, id = {}, side = {}, pal = pal, grass = look.land.grass or 1.4 }
+	local tall, tops, sides = {}, {}, {}
+	for j = 0, land.nz - 1 do
+		for i = 0, land.nx - 1 do
+			local h, top, side = plot.at(plot.x0 + (i + 0.5) * 4, plot.z0 + (j + 0.5) * 4)
+			table.insert(tall, h)
+			table.insert(land.h, r3(h))
+			table.insert(tops, (assert(place[top], top .. " has no colour")))
+			table.insert(sides, (assert(place[side], side .. " has no colour")))
+		end
+	end
+	local bare = load("src/world/Land").bare
+	for k, top in tops do
+		local function near(by)
+			return tall[k + by] or tall[k]
+		end
+		land.id[k] = if bare(near(-1), near(1), near(-land.nx), near(land.nx)) then sides[k] else top
+		land.side[k] = sides[k]
+	end
+	land.blades = place.Grass or 0
+	if plot.water then
+		land.water = { y = plot.water, c = "#" .. (look.land.water or "2E5F6E") }
+	end
+end
+local mists = {}
+for _, m in w.sparks do
+	if m.kind == "mist" and at[m.thing] <= percent then
+		table.insert(mists, { p = { r3(m.cf.X), r3(m.cf.Y), r3(m.cf.Z) }, s = { m.size.X, m.size.Z }, n = m.rate * 13, c = "#" .. ((look.life and look.life.mist) or "E8EDF6") })
+	end
+end
+
 -- wiped sky and full sky, mixed by percent
 local function mix(a, b, f)
 	if type(a) == "string" and string.sub(a, 1, 1) == "#" then
@@ -228,5 +283,5 @@ local cams = {}
 for _, c in look.preview.cams do
 	table.insert(cams, c)
 end
-fs.writeFile(out, serde.encode("json", { name = id .. (if percent < 100 then "-" .. percent else "") .. (if light then "-" .. light else ""), size = look.preview.size or { 1280, 720 }, env = env, shapes = shapes, lights = lights, signs = signs, cams = cams, frames = frames, rate = rate }))
+fs.writeFile(out, serde.encode("json", { name = id .. (if percent < 100 then "-" .. percent else "") .. (if light then "-" .. light else ""), size = look.preview.size or { 1280, 720 }, env = env, shapes = shapes, lights = some(lights), signs = some(signs), cams = cams, frames = frames, rate = rate, land = land, mists = some(mists) }))
 print(`{id}: {count.all} parts ({count.all - count.fine} on weak phones, {count.far} skyline), {count.ovals} ovals, {count.clear} see-through, {count.neon} glowing, {count.moving} moving, {#w.lights} lights, {#w.signs} signs, {#w.things} objects, {#w.movers} movers, {#folk} people`)

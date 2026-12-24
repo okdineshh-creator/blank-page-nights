@@ -62,6 +62,23 @@ function Air.smoke(parent: Part, size: number)
 	e.Parent = parent
 end
 
+-- Slow banks of mist along the ground, the size of the part they are in. Roblox has no fog that light shines through, so a
+-- few very big, very faint puffs stand in for it. color = hex, white when left out
+function Air.mist(parent: Part, rate: number, color: string?)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "mist"
+	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	e.Shape, e.ShapeStyle = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume
+	e.Rate, e.Lifetime, e.Speed = rate, NumberRange.new(11, 16), NumberRange.new(0.1, 0.5)
+	e.SpreadAngle, e.Acceleration, e.Drag = Vector2.new(180, 20), Vector3.new(0.35, 0, 0.12), 0.2
+	e.Rotation, e.RotSpeed = NumberRange.new(0, 360), NumberRange.new(-5, 5)
+	e.Color = ColorSequence.new(Color3.fromHex(color or "E8EDF6"))
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 14, 3), NumberSequenceKeypoint.new(1, 26, 5) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.9), NumberSequenceKeypoint.new(0.7, 0.9), NumberSequenceKeypoint.new(1, 1) })
+	e.LightEmission, e.LightInfluence, e.ZOffset = 0.1, 0.9, 1
+	e.Parent = parent
+end
+
 function Air.set(new: any, weak: boolean)
 	clear()
 	plan = new

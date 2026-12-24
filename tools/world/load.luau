@@ -61,7 +61,8 @@ local env = {
 			local function at(_, key)
 				return node(assert(PLACES[name] and PLACES[name][key], `{name}.{key} is not known here`))
 			end
-			return setmetatable({ WaitForChild = at, FindFirstChild = at }, { __index = at })
+			local function none() end
+			return setmetatable({ WaitForChild = at, FindFirstChild = at, FindFirstChildOfClass = none }, { __index = at })
 		end,
 	},
 }

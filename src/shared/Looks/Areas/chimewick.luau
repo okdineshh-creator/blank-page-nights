@@ -1,8 +1,8 @@
 --!strict
--- Chimewick: a half-timbered town built inside an open book. The square stands in clear daylight. The streets behind the
--- barrier start as a white page and warm up to a golden evening as the waves are cleared.
+-- Vigil Hold and the war fields of Chimewick. The hold stands in a low golden sun and never loses its colour. The fields
+-- behind the great seal start as a white page and darken into a burning dusk as the waves are cleared.
 
--- places on the square: how far from the middle, and how far round (0 is toward the barrier, 90 is right)
+-- places on the square: how far from the middle, and how far round (0 is toward the great seal, 90 is right)
 local function at(far: number, turn: number, up: number?): { any }
 	local a = math.rad(turn)
 	return { math.sin(a) * far, 70 - math.cos(a) * far, up or 0 }
@@ -15,96 +15,69 @@ local function ring(far: number, step: number, from: number): { any }
 	end
 	return list
 end
--- over a bridge from the middle to the terrace
-local function over(turn: number, back: boolean?): { any }
-	local list = { at(30, turn), at(35, turn, 0.9), at(39.6, turn, 1.5), at(44, turn, 0.9), at(49.5, turn) }
-	if back then
-		list[1], list[2], list[4], list[5] = list[5], list[4], list[2], list[1]
-	end
-	return list
-end
-local function join(...: any): { any }
-	local list = {}
-	for _, part in { ... } do
-		for _, p in if type(part[1]) == "table" then part else { part } do
-			table.insert(list, p)
-		end
-	end
-	return list
-end
-local MIDDLE = { 0, 70 }
 
 return {
 	seed = 11,
-	square = { base = "day" },
+	square = { base = "evening" },
 	light = { base = "sunset" },
+	-- the colours of the terrain, by material: hex and paint slot. home never fades, page starts as white paper
+	land = {
+		home = { Grass = "5B6638 leaf", Rock = "77726C rock", Ground = "64543F ground", Cobblestone = "7A746B path" },
+		page = { LeafyGrass = "4A5432 leaf", Slate = "57565C rock", Mud = "4A3E33 ground", Limestone = "81776A path" },
+		water = "2F5661", grass = 1.3,
+	},
 	-- what drifts in the air: src/shared/Looks/Areas/Air.luau
 	life = {
-		scraps = { count = 18, colors = { "FFF6E2", "F6E6C8", "FFE08A" }, size = { 0.5, 0.04, 0.36 }, fall = 1.4, drift = 2.5, wind = 1.6, neon = false },
-		seeds = { rate = 6, colors = { "FFFFFF", "FFF3C8" }, size = 0.16, rise = 0.05, wind = 0.9, glow = 0.2 },
-		motes = { rate = 3, colors = { "FFE9A0", "FFC861" }, size = 0.22, rise = 0.25, wind = 0.2, glow = 0.9 },
+		scraps = { count = 12, colors = { "D9CDB2", "B9AB8E", "C9B88F" }, size = { 0.46, 0.04, 0.34 }, fall = 1.2, drift = 2.5, wind = 2.2, neon = false },
+		seeds = { rate = 5, colors = { "E9E4D4", "C9BFA0" }, size = 0.13, rise = 0.05, wind = 1.1, glow = 0.2 },
+		motes = { rate = 3, colors = { "FFD27A", "FF9C40" }, size = 0.2, rise = 0.4, wind = 0.3, glow = 0.9 },
+		mist = "D9DEE8",
 	},
 	-- who lives here: src/shared/Looks/Areas/Folk.luau. from = how much of the page has its colour back when they come home
-	talk = { "Hello there!", "Lovely day for ink!", "Which book is yours?", "Mind the ducks!", "Good luck out there!", "The bells sound happy today.", "Nice Grimoire!" },
+	talk = { "Well met, ink knight.", "Keep your Grimoire close.", "The seal hums louder tonight.", "Bring the colour back.", "My sword arm is ready.", "Old Dolour rang once. Once was enough." },
 	people = {
-		-- the square
-		{ job = "talk", at = { -12.5, 50 }, face = { -9.6, 52 }, coat = "C4453C", hat = "wide", hatColor = "F4C45C" },
-		{ job = "talk", at = { -9.6, 52.2 }, face = { -12.5, 50 }, coat = "4A6DB4", hat = "bun" },
-		{ job = "juggle", at = { 13, 52 }, face = { 4, 66 }, coat = "8E5478", trim = "F4C45C", hat = "paper", hold = "balls", say = { "Watch this!", "Three is easy.", "Never dropped one. Today." } },
-		{ job = "music", at = { 17.5, 55.5 }, face = { 6, 68 }, coat = "3F8E88", hat = "cap", hatColor = "C4453C", hold = "drum", say = { "Boom, tap, boom!", "This one is for you!" } },
-		{ job = "dance", at = { 16, 60.5 }, face = { 15, 54 }, coat = "F2A3AC", trim = "FFF3D6", hat = "bun", size = 0.72 },
-		{ job = "paint", at = { -20.8, 57.6 }, face = { -24.8, 54 }, coat = "FFF3D6", trim = "4A6DB4", hat = "cap", hatColor = "4A6DB4", hold = "brush", say = { "Red roof, blue sky...", "Colour is coming back!" } },
-		{ job = "sit", at = { -17, 45.4, 1.1 }, face = { 0, 70 }, coat = "6B8F47", hat = "tall", hatColor = "4A3F55", hold = "open", say = { "Shh. Good chapter." } },
-		{ job = "guard", at = { -13, 21 }, face = { 0, 60 }, coat = "8A8794", trim = "F4C45C", hat = "tall", hatColor = "C4453C", size = 1.12, say = { "The barrier is ahead!", "Break the wall, bring back the colour!", "Book ready?" } },
-		{ job = "sweep", at = { 11, 26 }, face = { 4, 24 }, coat = "D9775A", hat = "wide", hatColor = "E9C46A", hold = "broom" },
-		-- walks
-		{ route = ring(49.6, 15, 0), coat = "E2A544", hat = "bun", hold = "books", say = { "Library, library...", "So many books!" } },
-		{ route = ring(50.8, -15, 180), coat = "FFF3D6", trim = "C4453C", hat = "paper", hold = "tray", say = { "Warm buns!", "Coming through!" } },
-		{ route = ring(26, 30, 40), speed = 4, coat = "5B7FB8", hat = "wide", hatColor = "4A3F55", hold = "lantern", say = { "Every lamp needs a hello." } },
-		{
-			route = join(over(54.2), { 45, 41, 0, 3 }, over(54.2, true), MIDDLE, over(140), { 41, 118, 0, 3 }, over(140, true), MIDDLE),
-			speed = 6.5, coat = "4A6DB4", trim = "F4C45C", hat = "cap", hatColor = "4A6DB4", hold = "letters", say = { "Letter for you! Oh, no.", "Post!" },
-		},
-		-- children on the lawn, and two cats
-		{ route = { { 62, 62 }, { 71, 82 }, { 67, 99 }, { 54, 96 }, { 53, 74 } }, speed = 9.5, coat = "CB3B4C", hat = "bun", hold = "kite", size = 0.72, say = { "Higher! Higher!", "Look at my kite!" } },
-		{ route = { { 62, 62 }, { 71, 82 }, { 67, 99 }, { 54, 96 }, { 53, 74 } }, start = 5, speed = 9.5, coat = "3F8E88", hat = "cap", size = 0.68, say = { "Wait for me!" } },
-		{ cat = true, route = join(ring(45.6, 12, -40)), speed = 3, coat = "E2A05A" },
-		{ cat = true, route = { { -30, 78, 0, 6 }, { -22, 92, 0, 3 }, { -8, 98, 0, 8 }, { -24, 86, 0, 2 } }, speed = 4, coat = "4A3F55", trim = "FFFDF4" },
-		-- work
-		{ job = "sell", at = { -26.6, 15.7 }, face = { 0, 70 }, coat = "C4453C", trim = "FFF3D6", hat = "paper", say = { "Fresh apples!", "Two for a page!" } },
-		{ job = "sell", at = { 25.5, 16.8 }, face = { 0, 70 }, coat = "3F8E88", trim = "FFF3D6", hat = "bun", say = { "Ink! Red, blue, plum!", "Never dries out!" } },
-		{ job = "sell", at = { 18, 127.4 }, face = { 0, 70 }, coat = "E2A544", trim = "FFF3D6", hat = "wide", say = { "Honey cakes!", "Try one, knight!" } },
-		{ job = "talk", at = { -22.6, 24.6 }, face = { -26.6, 15.7 }, coat = "5B7FB8", hat = "wide", hatColor = "C4453C" },
-		{ job = "fish", at = at(33.6, 28, 0), face = at(60, 28), coat = "6B8F47", hat = "wide", hatColor = "E9C46A", hold = "rod", say = { "Shh. The ducks are winning.", "I caught a comma once." } },
-		{ job = "fish", at = at(33.6, -112, 0), face = at(60, -112), coat = "D9775A", hat = "cap", size = 0.72, hold = "rod", say = { "Something bit! ...No." } },
-		{ job = "ring", at = { -47.4, 103.4 }, face = { -60, 112 }, coat = "8E5478", trim = "F2A3AC", hat = "hood", hatColor = "8E5478", say = { "One ring, one new life.", "Come back at level 50." } },
-		{ job = "read", at = { 46.6, 48.4 }, face = { 30, 60 }, coat = "4A3F55", trim = "F4C45C", hat = "bun", hold = "open", say = { "The library never ends.", "Pick a book. Or let it pick you." } },
-		{ job = "talk", at = { 50.6, 107 }, face = { 62, 114 }, coat = "6B8F47", hat = "tall", hatColor = "3F8E88", say = { "One day my name goes there!" } },
-		-- they come home when the fight town gets its colour back
-		{ from = 25, route = { { 57.5, -12, 0, 2 }, { 57.5, -108, 0, 2 } }, coat = "E2A544", hat = "wide", hold = "books", say = { "My street! It's back!" } },
-		{ from = 25, job = "dance", at = { -57.5, -8 }, face = { 0, -30 }, coat = "F2A3AC", hat = "bun", say = { "You did it!" } },
-		{ from = 50, job = "sweep", at = { -58, -112 }, face = { -40, -116 }, coat = "3F8E88", hat = "cap", hold = "broom", say = { "So much dust in a blank page." } },
-		{ from = 50, job = "music", at = { 61, -118 }, face = { 30, -140 }, coat = "C4453C", hat = "paper", hold = "drum" },
-		{ from = 75, job = "talk", at = { 58, -146 }, face = { 61, -149 }, coat = "4A6DB4", hat = "tall", hatColor = "4A3F55" },
-		{ from = 75, job = "talk", at = { 61, -149 }, face = { 58, -146 }, coat = "D9775A", hat = "bun" },
-		{ from = 75, route = { { -57.5, -112, 0, 2 }, { -57.5, -16, 0, 2 } }, coat = "FFF3D6", hat = "paper", hold = "tray" },
-		{ from = 100, job = "dance", at = { -56, -204 }, face = { 0, -175 }, coat = "C4453C", hat = "wide", hatColor = "F4C45C" },
-		{ from = 100, job = "dance", at = { 55, -204 }, face = { 0, -175 }, coat = "3F8E88", hat = "cap" },
+		-- the watch at the seal
+		{ job = "guard", at = { -13, 26 }, face = { 0, 60 }, wear = "armour", hat = "helm", coat = "6E1E28", hatColor = "6E1E28", size = 1.08, say = { "Beyond this seal, only ink answers.", "Break it, and do not look back.", "Is your Grimoire open?" } },
+		{ job = "guard", at = { 13, 26 }, face = { 0, 60 }, wear = "armour", hat = "helm", coat = "25304F", hatColor = "25304F", size = 1.08, say = { "Nobody has come back from the last gate.", "Stand tall. They smell fear." } },
+		-- patrols
+		{ route = ring(47, 15, 0), wear = "armour", hat = "bare", coat = "25304F", speed = 4.4, say = { "All quiet on the wall.", "Six seals still hold." } },
+		{ route = ring(49, -15, 180), wear = "cloak", hat = "hood", coat = "3A3F4A", speed = 4.4, hold = "lantern", say = { "Every light we lose, the Blank gains." } },
+		-- people of the hold
+		{ job = "talk", at = { -26, 48 }, face = { -23, 50 }, wear = "cloak", hat = "bare", coat = "5C2B2E", say = { "I saw the giant move. I swear it." } },
+		{ job = "talk", at = { -22.8, 50.4 }, face = { -26, 48 }, wear = "robe", hat = "tied", coat = "3A3550", say = { "It only turned over in its sleep." } },
+		{ job = "read", at = { 41, 50 }, face = { 26, 62 }, wear = "robe", hat = "hood", coat = "2B3350", trim = "9C7A3C", hold = "open", say = { "The library has no last shelf. I have looked.", "A book picks its reader." } },
+		{ job = "talk", at = { -50, 74 }, face = { -38, 74 }, wear = "robe", hat = "bare", beard = true, coat = "6A6152", hair = "B9B4AC", say = { "Lay your hand on the altar.", "Every Grimoire remembers its first knight." } },
+		{ job = "sell", at = { 60.4, 64.2 }, face = { 0, 72 }, wear = "cloak", hat = "wide", coat = "57422F", hatColor = "3B2F27", say = { "Relics, scales, claws. I buy it all.", "Fair price. Mostly." } },
+		{ job = "hammer", at = { 57.4, 110 }, face = { 52, 107 }, wear = "smith", hat = "bare", beard = true, coat = "4A3526", hold = "hammer", size = 1.1, say = { "Bring me shards. I will give you teeth.", "Hot work. Good work." } },
+		{ job = "ring", at = { -43.6, 121 }, face = { -54, 128 }, wear = "robe", hat = "hood", coat = "4E4A5E", say = { "Leave your strength. Take a new life.", "Those who are reborn climb higher." } },
+		{ job = "talk", at = { -52, 92 }, face = { -40, 88 }, wear = "cloak", hat = "tied", coat = "34483C", say = { "The oak learned every spell that was cast under it." } },
+		{ job = "sit", at = { -20, 101.6, 0.8 }, face = { 0, 70 }, wear = "cloak", hat = "bare", coat = "4A4438", hold = "open", say = { "Four hundred years, and we still lack one page." } },
+		{ job = "music", at = { 24, 98 }, face = { 0, 74 }, wear = "cloak", hat = "hood", coat = "5C2B2E", hold = "drum", say = { "One beat for every knight who left." } },
+		{ route = { { 96, 74, 0, 2 }, { 112, 60 }, { 136, 40 }, { 164, 40, 0, 2 }, { 136, 40 }, { 112, 60 } }, wear = "armour", hat = "bare", coat = "57422F", speed = 5, say = { "Again! Your beast is not tired, you are.", "Hit the mark, not the post." } },
+		{ route = { at(60, 160, 0), at(38, 170), at(38, 60), at(60, 78, 0), at(38, 60), at(38, 170) }, wear = "cloak", hat = "hood", coat = "2F4852", speed = 6.4, hold = "letters", say = { "News from Saltstair. None of it good." } },
+		{ cat = true, route = { { -30, 78, 0, 6 }, { -22, 92, 0, 3 }, { -8, 98, 0, 8 }, { -24, 86, 0, 2 } }, speed = 4, coat = "2B262E", trim = "8C8478" },
+		-- they come home when the war fields get their colour back
+		{ from = 25, job = "talk", at = { 22, -8 }, face = { 0, -40 }, wear = "armour", hat = "bare", coat = "6E1E28", say = { "The ring is ours again." } },
+		{ from = 50, route = { { -36, -8, 0, 3 }, { -44, -30 }, { -52, -44, 0, 3 }, { -44, -30 } }, wear = "cloak", hat = "hood", coat = "3A3F4A", hold = "lantern", say = { "My house stood here. It will again." } },
+		{ from = 75, job = "read", at = { 30, -108 }, face = { 10, -100 }, wear = "robe", hat = "bare", coat = "3A3550", hold = "open", say = { "These letters were awake before we were." } },
+		{ from = 100, job = "guard", at = { -30, -222 }, face = { 0, -190 }, wear = "armour", hat = "helm", coat = "25304F", hatColor = "25304F", say = { "Go on. We hold this one." } },
 	},
 	-- only for tools/world/look.luau
 	preview = {
 		walk = { { 0, 78 }, { 0, 30 }, { 0, 16 } },
 		size = { 1280, 720 },
-		light = "day",
+		light = "evening",
 		cams = {
-			{ name = "arrive", p = { 0, 11.5, 95 }, l = { 0, 7, 55 }, f = 70, focus = { 0, 0, 0 } },
-			{ name = "canal", p = { 34, 12, 101 }, l = { 50, 4, 52 }, f = 68, focus = { 45, 0, 70 } },
-			{ name = "market", p = { -2, 12, 56 }, l = { -28, 5, 18 }, f = 66, focus = { -20, 0, 30 } },
-			{ name = "hub", p = { 62, 46, 132 }, l = { -6, 8, 44 }, f = 62, focus = { 0, 0, 30 } },
-			{ name = "fight", p = { 0, 14, -8 }, l = { 6, 14, -90 }, f = 70, focus = { 0, 0, -100 } },
-			{ name = "above", p = { -190, 190, 190 }, l = { 10, 0, -70 }, f = 60, focus = { 0, 0, -60 }, shadow = 330 },
-			{ name = "back", p = { 0, 13, 30 }, l = { 0, 24, 110 }, f = 70, focus = { 0, 0, 90 } },
-			{ name = "ring4", p = { -30, 14, -128 }, l = { 40, 26, -215 }, f = 70, focus = { 20, 0, -170 } },
+			{ name = "arrive", p = { 0, 11.5, 96 }, l = { 0, 12, 40 }, f = 70, focus = { 0, 0, 0 } },
+			{ name = "left", p = { 14, 11, 84 }, l = { -46, 12, 52 }, f = 70, focus = { -40, 0, 60 } },
+			{ name = "right", p = { -10, 11, 74 }, l = { 60, 13, 60 }, f = 70, focus = { 50, 0, 70 } },
+			{ name = "arena", p = { 101, 14, 100 }, l = { 160, 26, 76 }, f = 70, focus = { 130, 0, 84 } },
+			{ name = "south", p = { 0, 12, 44 }, l = { 0, 20, 140 }, f = 70, focus = { 0, 0, 120 } },
+			{ name = "hub", p = { 60, 60, 190 }, l = { -4, 6, 40 }, f = 62, focus = { 0, 0, 60 } },
+			{ name = "fight", p = { 0, 14, -8 }, l = { 6, 17, -90 }, f = 70, focus = { 0, 0, -100 } },
+			{ name = "side", p = { 76, 13, -40 }, l = { 150, 14, -74 }, f = 70, focus = { 110, 0, -60 } },
+			{ name = "above", p = { -230, 230, 240 }, l = { 10, 0, -60 }, f = 60, focus = { 0, 0, -30 }, shadow = 360 },
+			{ name = "last", p = { 0, 14, -128 }, l = { 0, 26, -226 }, f = 70, focus = { 0, 0, -190 } },
 		},
 	},
 }

@@ -1,951 +1,831 @@
 --!strict
--- Area 1 and the hub. A half-timbered town inside a giant open book: book roofs, blue ink canals, stone bridges, bells.
--- The square (z above 15) always keeps its colour. The fight ground beyond the barrier starts wiped.
--- Landmark: the Great Bell. Moves: bells, lanterns, paper boats. Joke: the bell in earmuffs.
+-- Vigil Hold, the last stronghold of the Ink Knights, and behind its great seal the war fields of Chimewick, where the bell
+-- Old Dolour hangs cracked in its tower. The hold is the lobby and never loses its colour.
+-- Angles on the square: 0 is toward the great seal, 90 is right. The middle is at 0, 70.
+local Content = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Content)
 local Kit = require(script.Parent.Kit)
-local Props = require(script.Parent.Props)
-local Stage = require(script.Parent.Stage)
+local Plot = require(script.Parent.Lands.chimewick)
+local Realm = require(script.Parent.Realm)
+local Relic = require(script.Parent.Relic)
+local Stone = require(script.Parent.Stone)
+local Wild = require(script.Parent.Wild)
 type W = Kit.Kit
 
-local COVERS = { "roofRed", "roofTeal", "roofPlum", "roofBlue", "roofOchre" }
-local TILES = { "tileA", "tileB", "tileC", "tileA", "roofOchre", "roofTeal" } -- mostly terracotta
-local WALLS = { "wallCream", "wallPeach", "wallRose", "wallBlue" }
-local LAMPS = { "lamp", "lampRose", "lamp", "lampTeal" }
+local sin, cos, rad = math.sin, math.cos, math.rad
 
-local function colours(w: W)
-	w:palette(Props.palette)
-	w:palette(Stage.palette)
-	w:palette({
-		roofRed = "C4453C roof", roofTeal = "3F8E88 roof", roofPlum = "8E5478 roof", roofBlue = "4A6DB4 roof", roofOchre = "E2A544 roof",
-		tileA = "CE6A40 roof", tileB = "B9563A roof", tileC = "DB8450 roof",
-		wallCream = "F5E6C8 wall", wallPeach = "EFD2AA wall", wallRose = "E9C0A2 wall", wallBlue = "E4DACB wall",
-		lampRose = "FFA98C light neon", lampTeal = "9BF0DC light neon",
-		meadow = "9CB65C ground", meadowDeep = "7F9E4E ground", lawn = "94B257 path", parchment = "F4E7C8 ground", street = "BFA782 path", streetLight = "D6C09A path",
-		pave = "C9AE86 path", paveLight = "E6D2A8 path", altarFloor = "5C7FC0 path", bellMetal = "96683C roof", mosaic = "F2E2BC path", mosaicBlue = "4C80C8 path",
-		ribbon = "CB3B4C cloth", ribbonEdge = "F4C45C trim", text = "7C7090 trim", cobble = "BBA585 path",
-		featherA = "FFF6E2 cloth", featherB = "8CCBE0 cloth", bark = "7A5238 wood",
-		leafRed = "7FAE4C leaf", leafGold = "A4C658 leaf", leafPink = "F4AFBC leaf", leafTeal = "5F9E58 leaf",
-		rockWarm = "CDBBA4 rock",
-		cover = "7E2F3C roof", coverDark = "5C2030 roof", glowSound = "FFD04A light neon", glowPink = "FF8FBE light neon",
-	})
+-- an object on the square, far from the middle, facing it
+local function place(w: W, turn: number, far: number, fn: () -> ())
+	local x, z = sin(rad(turn)) * far, 70 - cos(rad(turn)) * far
+	w:object(x, 0, z, Kit.facing(x, z, 0, 70), fn)
+end
+-- the ground under x, z, never above the square
+local function under(x: number, z: number): number
+	local h = Plot.at(x, z)
+	return h
 end
 
--- ───────────── the page everything stands on ─────────────
-local function ground(w: W)
-	-- flat middle, in tiles so colour can spread over it
-	for ix = -3, 3 do
-		for iz = 0, 4 do
-			w:object(ix * 54, 0, 0 - iz * 54 - 12, 0, function()
-				w:box(54, 2, 54, 0, -1.3, 0, "meadow", { tint = ((ix + iz) % 2) * 0.05, shade = false })
+-- ───────────── the square ─────────────
+local function square(w: W)
+	w:object(0, 0, 70, 0, function()
+		w:cyl(86, 0.8, 0, -0.62, 0, "ringDark", { shade = false })
+		for _, r in { { 38, 39, 6.8, "ringStone", "ringStoneB" }, { 30, 30.8, 6.4, "ringStoneB", "ringStone" }, { 24, 23.4, 7.4, "ringStone", "ringStoneB" }, { 18, 17, 4.6, "ringStoneB", "ringStone" } } do
+			w:around(r[1] :: number, r[2] :: number, function(k)
+				local wide = 2 * math.pi * (r[2] :: number) / (r[1] :: number)
+				w:box(wide - 0.3, 0.7, (r[3] :: number), 0, -0.47 + w:rand(-0.04, 0.04), 0, (if k % 3 == 0 then r[5] else r[4]) :: string, { shade = false, tint = w:rand(-0.12, 0.06), r = { 0, w:rand(-1, 1), 0 } })
 			end)
 		end
+		w:around(26, 34.4, function()
+			w:box(8, 0.7, 0.4, 0, -0.42, 0, "groove", { shade = false })
+		end)
+		w:cyl(29, 0.7, 0, -0.44, 0, "ringHeart", { shade = false })
+		w:around(20, 14.2, function()
+			w:box(4.5, 0.7, 0.6, 0, -0.41, 0, "ringStone", { shade = false })
+		end)
+		w:put(0, -0.13, 0, 0, function()
+			Stone.emblem(w, 32, "inlay")
+		end, -90)
+	end)
+	-- loose flagstones on the worn ways
+	for _, p in { { -34, 46, 34 }, { 36, 46, -36 }, { 0, 118, 0 }, { 0, 30, 0 }, { 60, 78, 84 }, { -48, 92, 70 } } do
+		w:object(p[1], 0, p[2], p[3], function()
+			w:fine(function()
+				Stone.paving(w, 13, 16, 3.4, 0.34)
+			end)
+		end)
 	end
-	-- the pages rise on both sides like an open book, with lines of writing
+end
+
+-- walls around the square: towers and curtain walls on the cliff edge
+local function walls(w: W)
 	for side = -1, 1, 2 do
-		local x, y, wide = 189, -0.3, 52
-		for i, tilt in { 7, 15, 25, 38 } do
-			local a = math.rad(tilt)
-			for part = 0, 1 do
-				w:object(side * (x + wide / 2 * math.cos(a)), y + wide / 2 * math.sin(a), 30 - part * 190 - 60, 0, function()
-					w:box(wide + 1, 2, 190, 0, -1, 0, if i < 3 then "meadowDeep" else "parchment", { r = { 0, 0, side * tilt }, tint = (i % 2) * 0.04, shade = false })
-					for line = 1, if i < 3 then 0 else 3 do
-						local lx = (line - 2) * 14
-						w:box(1.6, 0.5, w:rand(110, 168), side * lx * math.cos(a), lx * math.sin(a) + 0.15, w:rand(-10, 10), "text", { r = { 0, 0, side * tilt }, shade = false })
-					end
+		w:object(side * 88, 6, 10, side * 7, function()
+			Stone.wall(w, 50, 32, 9, { piers = 3, slits = 4, moss = 9 })
+		end)
+		w:object(side * 118, 2, 18, side * 16, function()
+			Stone.tower(w, 20, 62, { windows = 1, glass = "lit" })
+			for k = -1, 1, 2 do
+				w:put(k * 5, 40, -11, 0, function()
+					Stone.banner(w, 4.6, 20, if side < 0 then "clothB" else "clothA", function()
+						Stone.emblem(w, 2.6, "clothTrim")
+					end)
 				end)
 			end
-			x += wide * math.cos(a)
-			y += wide * math.sin(a)
-		end
-	end
-	-- the ribbon bookmark is the main road
-	local function ribbon(z0: number, z1: number)
-		w:object(0, 0, (z0 + z1) / 2, 0, function()
-			w:colourFirst()
-			local long = z0 - z1
-			w:box(17, 0.4, long, 0, -0.16, 0, "ribbonEdge", { shade = false })
-			w:box(14, 0.4, long, 0, -0.1, 0, "ribbon", { shade = false })
 		end)
 	end
-	ribbon(14, -13)
-	ribbon(-107, -128)
-	ribbon(-222, -290)
-	-- side roads
+	-- a low wall on the edge over the valley
+	for i = 0, 6 do
+		local a = 254 + i * 9
+		w:object(sin(rad(a)) * 93, 0, 70 - cos(rad(a)) * 93, 180 - a, function()
+			w:on(14.8, 3.2, 3, 0, -0.6, 0, "stone", { tint = (i % 2) * -0.06 })
+			w:on(15, 0.8, 3.8, 0, 2.6, 0, "trimStone")
+			if i % 2 == 0 then
+				w:on(4, 5.4, 4, 0, -0.6, 0, "stoneB")
+				w:on(4.8, 0.9, 4.8, 0, 4.8, 0, "trimStone")
+				w:put(0, 5.6, 0, 0, function()
+					Stone.brazier(w, 4.4)
+				end)
+			end
+			Stone.moss(w, 14, 3.4, -1.8, 2)
+		end)
+	end
+end
+
+-- ───────────── places ─────────────
+-- the Wall of Names: who is strongest, richest and has come furthest
+local function names(w: W)
+	w:on(42, 2, 12, 0, -0.6, 1, "base", { solid = true })
+	w:on(38, 27, 4, 0, 1, 2, "stoneB", { solid = true })
+	w:on(40, 1.6, 5.4, 0, 1.2, 2, "trimStone")
+	for _, x in { -19.4, -6.5, 6.5, 19.4 } do
+		w:on(2.6, 28, 3, x, 1, -0.4, "stone")
+		w:on(3.4, 1.6, 3.8, x, 1.2, -0.4, "trimStone")
+		w:on(3.4, 1.4, 3.8, x, 18.4, -0.4, "trimStone")
+		w:spire(3, 5, 3, x, 29, -0.4, "slateRoof")
+	end
+	w:on(41, 2, 6, 0, 28, 1.6, "trimStone")
+	w:gable(41, 8, 7, 0, 30, 1.6, "slateRoof")
+	for i, x in { -13, 0, 13 } do
+		w:put(x, 0, -0.3, 0, function()
+			w:box(12.6, 10.6, 0.8, 0, 10.4, 0, "gold")
+			w:box(11.8, 9.6, 1, 0, 10.4, 0, "hole", { shade = false })
+			w:put(0, 22.2, 0, 0, function()
+				Stone.window(w, 0, 0, 0.2, 5.4, 5, "lit")
+			end)
+		end)
+		w:mark(({ "boardInk", "boardPower", "boardWaves" })[i], x, 10.4, -0.9, { 11.6, 9.4, 0.2 })
+		w:box(9.4, 2.2, 0.8, x, 16.9, -0.7, "plank")
+		w:sign(9, 1.8, x, 16.9, -1.15, ({ "Ink", "Power", "Waves" })[i], "goldText", "title")
+	end
 	for side = -1, 1, 2 do
-		w:object(side * 57, 0, -60, 0, function()
-			w:colourFirst()
-			w:box(22, 0.4, 16, 0, -0.14, 0, "street", { shade = false })
+		w:put(side * 24.4, 0, -5, 0, function()
+			Stone.brazier(w, 7)
 		end)
 	end
+	w:light(0, 13, -9, "lamp", 34, 0.9)
 end
 
--- a fight circle: rings like the ripples of a bell
-local function circle(w: W, x: number, z: number, first: boolean?)
-	w:object(x, 0, z, 0, function()
-		if first then
-			w:colourFirst()
-		end
-		w:cyl(99, 0.5, 0, -0.39, 0, "ink", { shade = false })
-		w:cyl(96.5, 0.5, 0, -0.34, 0, "street", { shade = false })
-		w:cyl(82, 0.5, 0, -0.30, 0, "ink", { shade = false })
-		w:cyl(80.6, 0.5, 0, -0.27, 0, "streetLight", { shade = false })
-		w:cyl(52, 0.5, 0, -0.24, 0, "ink", { shade = false })
-		w:cyl(50.6, 0.5, 0, -0.21, 0, "mosaic", { shade = false })
-		w:cyl(24, 0.5, 0, -0.18, 0, "ribbonEdge", { shade = false })
-		w:cyl(22.4, 0.5, 0, -0.15, 0, "mosaicBlue", { shade = false })
-		-- a bell in the middle
-		w:cyl(9, 0.5, 0, -0.12, 0.5, "ribbonEdge", { shade = false })
-		w:box(12, 0.5, 5, 0, -0.12, 4, "ribbonEdge", { shade = false })
-		w:box(15, 0.5, 1.6, 0, -0.12, 6.6, "ribbonEdge", { shade = false })
-		w:cyl(3, 0.5, 0, -0.12, 8.6, "ribbonEdge", { shade = false })
-		for i = 1, 16 do
-			w:put(0, 0, 0, i * 22.5, function()
-				w:box(1, 0.5, 14, 0, -0.2, -33, "ink", { shade = false })
-			end)
-		end
-		-- low posts with ropes of light around the edge
-		w:around(8, 53, function(i)
-			w:post(1.1, 2.6, 0, 0, 0, "timber")
-			w:ball(1.3, 1.3, 1.3, 0, 3, 0, LAMPS[i % 4 + 1])
-		end, 22.5, 382.5)
-	end)
-end
-
--- ───────────── the hub square ─────────────
-local HX, HZ = 0, 70
-
--- something that stands at x, z and looks at the middle of the square
-local function facing(w: W, x: number, z: number, fn: () -> ())
-	w:object(x, 0, z, Kit.facing(x, z, HX, HZ), fn)
-end
-
-local GATES = {
-	{ id = "saltstair", x = -79, z = 88, cover = "gateSea", glow = "gateWater", name = "Saltstair Harbor" },
-	{ id = "kilnDeep", x = -83, z = 67, cover = "gateBlack", glow = "gateGlass", name = "Kiln Deep" },
-	{ id = "paperwood", x = -77, z = 46, cover = "roofRed", glow = "gatePaper", name = "Paperwood" },
-	{ id = "kiteReach", x = 80, z = 50, cover = "gateSky", glow = "gateStorm", name = "Kite Reach" },
-	{ id = "mirrorwinter", x = 84, z = 71, cover = "gateIce", glow = "gateFrost", name = "Mirrorwinter" },
-	{ id = "sleepingGiant", x = 79, z = 92, cover = "gateMoss", glow = "gateEarth", name = "Sleeping Giant" },
-}
-
--- what pops up on top of each gate
-local TOPPERS: { [string]: (W) -> () } = {
-	paperwood = function(w)
-		for _, t in { { -3.2, 5.5, "roofOchre" }, { 0, 8, "roofRed" }, { 3.2, 6, "roofTeal" } } do
-			local x, h, c = t[1] :: number, t[2] :: number, t[3] :: string
-			w:post(0.5, 1.4, x, 0, 0, "timber")
-			w:spire(3.4, h * 0.6, 3.4, x, 1, 0, c)
-			w:spire(2.5, h * 0.55, 2.5, x, h * 0.42, 0, c, { tint = 0.16 })
-		end
-	end,
-	kilnDeep = function(w)
-		w:post(6, 3.4, 0, 0, 0, "stoneDark")
-		w:post(4.4, 1.8, 0, 3.4, 0, "gateBlack", { tint = 0.12 })
-		w:post(2, 4, 0, 5, 0, "stoneDark")
-		w:post(2.8, 0.7, 0, 9, 0, "gateGlass")
-		w:box(2.4, 2, 0.6, 0, 1.6, -2.8, "gateGlass")
-	end,
-	saltstair = function(w)
-		w:put(0, 1.4, 0, 0, function()
-			w:on(6.4, 1.9, 2.8, 0, 0, 0, "bark", { tint = 0.3 })
-			w:wedge(2.8, 1.9, 2.2, 4.3, 0, 0, "bark", { r = { 180, 90, 0 }, tint = 0.3 })
-			w:wedge(2.8, 1.9, 2.2, -4.3, 0, 0, "bark", { r = { 180, -90, 0 }, tint = 0.3 })
-			w:post(0.5, 8, 0, 1.8, 0, "timber")
-			w:box(5, 4.4, 0.4, 0, 5.8, -0.4, "wallCream")
-			w:box(5.4, 0.4, 0.5, 0, 8.1, -0.4, "timber")
-		end)
-	end,
-	kiteReach = function(w)
-		w:put(0, 5.6, 0, 0, function()
-			w:box(4.4, 4.4, 0.4, 0, 0, 0, "roofOchre", { r = { 0, 0, 45 } })
-			w:box(0.35, 6.2, 0.5, 0, 0, -0.1, "timber")
-			w:box(6.2, 0.35, 0.5, 0, 0, -0.1, "timber")
-			w:bar(0, -3, 0, 1.6, -4.4, 0, 0.8, "roofRed")
-			w:bar(1.6, -4.4, 0, 0.4, -5.6, 0, 0.8, "gateStorm")
-		end, 0, 10)
-	end,
-	mirrorwinter = function(w)
-		for _, c in { { 0, 9, 2.4, 0 }, { -2.4, 6, 1.9, 14 }, { 2.4, 6.6, 1.9, -12 }, { -4, 3.4, 1.3, 26 }, { 4, 3.6, 1.3, -26 } } do
-			w:put(c[1], 0, 0, 0, function()
-				w:on(c[3], c[2] * 0.7, c[3], 0, 0, 0, "gateIce", { m = "ice" })
-				w:spire(c[3], c[2] * 0.3, c[3], 0, c[2] * 0.7, 0, "white", { m = "ice" })
-			end, 0, c[4])
-		end
-	end,
-	sleepingGiant = function(w)
-		w:ball(6, 6, 6, 0, 1.6, 0, "gateMoss")
-		w:ball(2.2, 2.2, 2.2, 0, 1.8, -3.1, "gateMoss", { tint = 0.15 })
-		for side = -1, 1, 2 do
-			w:box(1.7, 0.35, 0.3, side * 1.5, 3, -2.6, "ink")
-		end
-		w:post(0.4, 2, 1, 4.2, 0, "timber")
-		w:ball(2.4, 2.4, 2.4, 1, 7, 0, "leafGold")
-	end,
-}
-
--- An area gate: a standing book as tall as a house with a lit doorway cut in its cover.
--- The game hides Lock when the area is open and dims Portal while it is not.
-local function gate(w: W, g: any)
-	facing(w, g.x, g.z, function()
-		local sealed = g.id == "sleepingGiant"
-		w:post(17, 0.7, 0, 0, 0, "stone", { solid = true })
-		w:post(14.6, 0.6, 0, 0.7, 0, "stoneDark", { solid = true })
-		w:put(0, 1.3, 0, 0, function()
-			w:on(13, 21, 0.9, 0, 0, 2.4, g.cover, { tint = -0.1 })
-			w:on(12, 20, 3, -0.2, 0.5, 0.6, "pages")
-			w:on(13, 21, 0.9, 0, 0, -1.2, g.cover)
-			w:post(4.6, 21, 6.4, 0, 0.6, g.cover, { tint = -0.14 })
-			for _, y in { 2.6, 10, 17.4 } do
-				w:post(4.9, 0.7, 6.4, y, 0.6, "gold")
-			end
-			-- gold frame and corners on the cover
-			for _, e in { { 0, 0.6, 12.2, 0.5 }, { 0, 19.9, 12.2, 0.5 } } do
-				w:on(e[3], e[4], 0.3, e[1], e[2], -1.75, "gold")
-			end
-			w:on(0.5, 19.8, 0.3, -5.9, 0.6, -1.75, "gold")
-			w:on(0.5, 19.8, 0.3, 5.9, 0.6, -1.75, "gold")
-			-- the doorway
-			w:on(8, 9.4, 0.4, 0, 0, -1.7, "gold")
-			w:cyl(8, 0.4, 0, 9.4, -1.7, "gold", { r = { 90, 0, 0 } })
-			w:named("Portal_" .. g.id, function()
-				w:on(6.6, 9.3, 0.5, 0, 0, -1.76, if sealed then "ink" else g.glow)
-				w:cyl(6.6, 0.5, 0, 9.3, -1.76, if sealed then "ink" else g.glow, { r = { 90, 0, 0 } })
-			end)
-			w:light(0, 7, -6, g.glow, 22, if sealed then 0.4 else 1.3)
-			-- a round jewel above it
-			w:cyl(4.4, 0.4, 0, 16.6, -1.75, "gold", { r = { 90, 0, 0 } })
-			w:cyl(3.3, 0.5, 0, 16.6, -1.8, g.glow, { r = { 90, 0, 0 } })
-			if sealed then
-				w:named("Lock_" .. g.id, function()
-					for i = -1, 1, 2 do
-						w:box(16.5, 0.9, 0.7, 0, 8, -2.3, "stone", { r = { 0, 0, i * 32 } })
-					end
-					w:box(3.8, 3.4, 1.2, 0, 7.6, -2.7, "gold")
-					w:box(0.7, 1.4, 1.3, 0, 7.4, -2.8, "ink")
-				end)
-			end
-			w:put(0, 21, 0.6, 0, function()
-				TOPPERS[g.id](w)
-			end)
-		end)
-		w:put(0, 1.4, -7.2, 0, function()
-			w:box(12.4, 2.5, 0.5, 0, 0.6, 0, "ink", { r = { 16, 0, 0 } })
-			w:sign(11.8, 2.2, 0, 0.6, -0.3, g.name, "goldPale", "title", { 16, 0, 0 })
-		end)
-		w:mark("gate_" .. g.id, 0, 6, -7, { 14, 12, 9 })
-	end)
-end
-
-local function plate(w: W, wide: number, z: number, text: string)
-	w:put(0, 0, z, 0, function()
-		w:box(wide, 2.4, 0.5, 0, 1.4, 0, "ink", { r = { 16, 0, 0 } })
-		w:sign(wide - 0.6, 2.1, 0, 1.4, -0.3, text, "goldPale", "title", { 16, 0, 0 })
-	end)
-end
-
-local function altar(w: W)
-	facing(w, -50, 32, function()
-		w:post(26, 0.7, 0, 0, 0, "stone", { solid = true })
-		w:post(21, 0.7, 0, 0.7, 0, "stoneDark", { solid = true })
-		w:post(20, 0.12, 0, 1.4, 0, "glowSound")
-		w:post(19, 0.14, 0, 1.44, 0, "altarFloor", { solid = true })
-		w:post(12.6, 0.12, 0, 1.5, 0, "glowSound")
-		w:post(11.8, 0.14, 0, 1.54, 0, "altarFloor", { tint = 0.1 })
-		-- the desk and the great open book
-		w:post(6, 1.6, 0, 1.6, 0, "stoneDark")
-		w:post(3, 3, 0, 3, 0, "gold")
-		w:put(0, 7, 0, 0, function()
-			for side = -1, 1, 2 do
-				w:box(6.6, 0.4, 8.4, side * 3.1, -0.2, 0, "roofRed", { r = { 0, 0, side * 14 } })
-				w:box(6, 1, 7.8, side * 2.95, 0.45, 0, "pages", { r = { 0, 0, side * 14 } })
-				for _, z in { -2, -0.4, 1.2 } do
-					w:box(4.2, 0.1, 0.55, side * 3, 1.05, z, "glowSound", { r = { 0, 0, side * 14 } })
-				end
-			end
-			for i = 0, 2 do
-				w:put(0, 0.75 + i * 0.03, 0, 0, function()
-					w:put(0, 0, 0, 0, function()
-						w:moving("page", 152, 6, function()
-							w:box(5.7, 0.08, 7.5, 2.95, 0.42, 0, "pages")
-							w:box(3.8, 0.1, 0.5, 3, 0.45, -1.4 + i, "text")
-						end, 0, i / 3)
-					end, 0, 14)
-				end)
-			end
-			w:light(0, 4, 0, "glowSound", 32, 1.7)
-			w:motes(12, 14, 12, 0, 7, 0, 5)
-		end, 22)
-		-- books that circle it
-		w:put(0, 13, 0, 0, function()
-			w:moving("spin", 1, 26, function()
-				w:around(6, 8.4, function(i)
-					w:put(0, (i % 2) * 2, 0, 0, function()
-						local c = COVERS[(i - 1) % #COVERS + 1]
-						w:box(2.6, 3.6, 0.3, 0, 0, -0.55, c)
-						w:box(2.3, 3.2, 0.8, 0.05, 0, 0, "pages")
-						w:box(2.6, 3.6, 0.3, 0, 0, 0.55, c)
-					end, 12)
-				end)
-			end)
-		end)
-		-- four great quills around the floor
-		w:around(4, 10.4, function()
-			w:post(2.6, 1.6, 0, 1.4, 0, "ink")
-			w:put(0, 3, 0, 0, function()
-				w:post(0.6, 15, 0, 0, 0, "gold")
-				w:box(0.25, 10, 2.8, 0, 11.5, 1.2, "featherA", { r = { -8, 0, 0 } })
-				w:box(0.25, 7.5, 2, 0, 12, -0.9, "featherB", { r = { 8, 0, 0 } })
-			end, -8)
-		end, 45, 315)
-		w:mark("altar", 0, 4, -8, { 18, 10, 14 })
-		plate(w, 10, -12.6, "Book Altar")
-	end)
-end
-
-local SHELF = { "roofRed", "roofTeal", "roofOchre", "roofBlue", "wallRose", "roofPlum", "wallCream" }
-local function shelf(w: W, sx: number, rows: number, high: number, sz: number, dark: string)
-	w:on(sx + 1.4, rows * high + 1, sz, 0, 0, sz / 2, dark)
-	for r = 1, rows do
-		local y = (r - 1) * high + 0.8
-		local x = -sx / 2
-		while x < sx / 2 - 0.8 do
-			local wide = math.min(w:rand(1.4, 3), sx / 2 - x)
-			w:on(wide - 0.1, high * w:rand(0.6, 0.84), 0.9, x + wide / 2, y, -0.2, w:pick(SHELF), { shade = false })
-			x += wide
-		end
-		w:on(sx + 1.8, 0.5, 1.5, 0, y - 0.5, -0.2, "timber")
-	end
-end
-
+-- the Endless Library: a tall front with an open door full of light, and pages that fly out of it
 local function library(w: W)
-	facing(w, 54, 31, function()
-		w:on(36, 0.7, 17, 0, 0, 1, "stone", { solid = true })
-		w:on(31, 0.7, 13, 0, 0.7, 2.6, "stoneDark", { solid = true })
-		-- two towers of shelves
-		for side = -1, 1, 2 do
-			w:put(side * 11.4, 1.4, 0.6, side * -10, function()
-				shelf(w, 8.4, 5, 4.8, 7, "libraryDark")
-				w:on(11, 1, 9, 0, 24.8, 3.4, "gold")
-				w:put(0, 25.8, 3.4, 0, function()
-					Props.bookRoof(w, 9.4, 7, 7, 0, "roofBlue", "libraryDark", 1.4)
-					w:cyl(3.4, 0.4, 0, 2.6, -3.5, "libraryGlow", { r = { 90, 0, 0 } })
-				end)
-			end)
-		end
-		-- the doorway: a bright wing above, a burning archive below
-		w:put(0, 1.4, 1.6, 0, function()
-			w:on(14, 17, 2.4, 0, 0, 1.6, "libraryDark")
-			w:cyl(14, 2.4, 0, 17, 1.6, "libraryDark", { r = { 90, 0, 0 } })
-			w:on(11.4, 16.8, 0.5, 0, 0, 0.3, "gold")
-			w:cyl(11.4, 0.5, 0, 16.8, 0.3, "gold", { r = { 90, 0, 0 } })
-			w:on(9.8, 16.8, 0.6, 0, 0, 0.15, "libraryGlow")
-			w:cyl(9.8, 0.6, 0, 16.8, 0.15, "libraryGlow", { r = { 90, 0, 0 } })
-			w:on(9.8, 5, 0.7, 0, 0, 0.1, "libraryFire")
-			w:on(9.8, 1, 0.72, 0, 5, 0.1, "lampRose")
-			w:light(0, 14, -6, "libraryGlow", 36, 1.7)
-			w:motes(16, 18, 10, 0, 12, -6, 4)
-			w:light(0, 3, -6, "libraryFire", 24, 1.4)
-			for side = -1, 1, 2 do
-				w:put(side * 5.4, 0, 0, side * -34, function()
-					w:moving("door", side * -58, 1, function()
-						w:on(5, 17, 0.7, -side * 2.5, 0, 0, "roofBlue")
-						for _, y in { 1, 9 } do
-							w:on(3.9, 7, 0.9, -side * 2.5, y, 0, "gold")
-							w:on(3.2, 6.3, 1, -side * 2.5, y + 0.35, 0, "roofBlue", { tint = 0.12 })
-						end
-					end, 30, 0)
-				end)
-			end
-			-- the eye of the library
-			w:put(0, 27, 1.4, 0, function()
-				w:ball(4.4, 4.4, 4.4, 0, 0, 0, "libraryGlow")
-				w:moving("spin", 1, 18, function()
-					w:put(0, 0, 0, 0, function()
-						w:ring(12, 4.1, 0.6, 0.6, -0.3, "gold")
-					end, 70)
-				end)
-			end)
-		end)
-		-- books that climb into the sky
-		w:put(0, 33, 4, 0, function()
-			w:moving("spin", 1, 48, function()
-				for i = 1, 12 do
-					w:put(0, i * 5.4, 0, i * 47, function()
-						w:put(0, 0, -(13 - i * 0.45), 0, function()
-							local c = COVERS[i % #COVERS + 1]
-							w:box(4.4, 1.5, 3.2, 0, 0, 0, c, { shade = false })
-							w:box(4.2, 1, 3.3, 0.2, 0, 0, "pages", { shade = false })
-						end, 14)
-					end)
-				end
-			end)
-		end)
-		w:mark("library", 0, 6, -9, { 18, 12, 14 })
-		plate(w, 15, -9.4, "The Endless Library")
+	w:on(46, 3, 22, 0, -1.4, 10, "base", { solid = true })
+	for k = 0, 2 do
+		w:on(20 - k * 2, 0.7, 3, 0, k * 0.7 - 0.6, -3.4 + k * 1.6, "trimStone")
+	end
+	w:on(42, 40, 16, 0, 1.4, 11, "stone", { solid = true })
+	w:on(43.4, 1.6, 17.4, 0, 19, 11, "trimStone")
+	w:gable(44, 24, 18, 0, 41.4, 11, "slateRoof")
+	-- the middle part stands forward and higher, with a deep doorway
+	for side = -1, 1, 2 do
+		w:on(5.2, 50, 6, side * 7.4, 1.4, 1.6, "stoneB")
+	end
+	w:on(9.8, 30.6, 6, 0, 20.8, 1.6, "stoneB")
+	w:put(0, 51.4, 1.6, 90, function()
+		w:gable(7, 15, 21.6, 0, 0, 0, "slateRoof")
 	end)
-end
-
-local function rebirthBell(w: W)
-	facing(w, -60, 112, function()
-		w:post(23, 0.7, 0, 0, 0, "stone", { solid = true })
-		w:post(18.6, 0.7, 0, 0.7, 0, "stoneDark", { solid = true })
-		w:post(17.4, 0.12, 0, 1.4, 0, "glowPink")
-		w:post(16.4, 0.14, 0, 1.44, 0, "altarFloor")
-		-- a round moon gate holding the bell
+	w:put(0, 0, -1.5, 0, function()
+		w:on(9.8, 20, 0.4, 0, 1.4, 4.2, "doorGlow", { shade = false })
+		-- the shelves on both sides, full of books
+		for side = -1, 1, 2 do
+			w:on(1.4, 19, 3.8, side * 4.2, 1.4, 2.4, "plank")
+			for k = 0, 4 do
+				w:on(0.5, 2.5, 3.2, side * 3.4, 2 + k * 3.2, 2.4, w:pick({ "clothA", "clothB", "leather", "pages" }), { shade = false, tint = w:rand(-0.2, 0.1) })
+			end
+		end
+		w:put(0, 0, 3.8, 0, function()
+			w:cyl(5, 0.3, 0, 12, 0, "lit", { r = { 90, 0, 0 }, shade = false })
+			w:on(5, 10.6, 0.3, 0, 1.4, 0, "lit", { shade = false })
+		end)
 		w:put(0, 15.4, 0, 0, function()
+			Stone.arch(w, 10, 5.4, 2.2, 3.4, 9, "trimStone")
+			Stone.arch(w, 14.6, 8, 1.2, 2.6, 9, "gold")
+		end)
+		for side = -1, 1, 2 do
+			w:on(2.2, 14, 3.4, side * 6.1, 1.4, 0, "trimStone")
+		end
+		-- the round window over the door
+		w:cyl(13, 1, 0, 34, -0.2, "trimStone", { r = { 90, 0, 0 } })
+		w:cyl(11, 1.2, 0, 34, -0.2, "lit", { r = { 90, 0, 0 }, shade = false })
+		for k = 0, 5 do
+			w:box(0.6, 11.4, 1.5, 0, 34, -0.2, "trimStone", { r = { 0, 0, k * 30 } })
+		end
+		w:cyl(3.4, 1.7, 0, 34, -0.2, "gold", { r = { 90, 0, 0 } })
+	end)
+	for side = -1, 1, 2 do
+		w:put(side * 15.6, 0, 3, 0, function()
+			for k = 0, 1 do
+				Stone.window(w, (k - 0.5) * 7.4, 12 + 1.4, 0, 3, 9, "lit")
+				Stone.window(w, (k - 0.5) * 7.4, 30, 0, 3, 9, "lit")
+			end
+		end)
+		w:put(side * 22.4, 0, 4, 0, function()
+			Stone.tower(w, 8, 50, { windows = 1, glass = "lit" })
+		end)
+	end
+	-- pages that circle over the steps
+	for k = 1, 9 do
+		w:put(w:rand(-7, 7), 9 + k * 2.6, -9 + w:rand(-3, 3), 0, function()
+			w:moving("fly", 5 + (k % 3) * 2, 9 + k, function()
+				w:box(1.9, 0.1, 2.5, 0, 0, 0, "pages", { r = { 12, 0, 16 } })
+			end)
+		end)
+	end
+	w:light(0, 9, -8, "doorGlow", 40, 1.4)
+	w:motes(16, 10, 8, 0, 9, -7, 3)
+	w:mark("library", 0, 5, -9, { 12, 10, 8 })
+end
+
+-- the Altar of Books, under what is left of a dome
+local function altar(w: W)
+	w:post(25, 1, 0, -0.5, 0, "base", { solid = true })
+	w:post(21, 0.7, 0, 0.5, 0, "trimStone")
+	for k = 0, 5 do
+		local a = 30 + k * 60
+		w:put(sin(rad(a)) * 9.4, 1, cos(rad(a)) * 9.4, 0, function()
+			Stone.column(w, 2.1, 17, if k == 2 then 0.42 elseif k == 3 then 0.7 else 1)
+		end)
+	end
+	w:put(0, 19.4, 0, 0, function()
+		w:ring(12, 9.4, 2.6, 1.6, 0, "trimStone", nil, -120, 130)
+		w:ring(10, 8.6, 1.4, 2.4, 1.6, "stone", nil, -110, 100)
+		w:ring(7, 7.2, 1.4, 2.6, 3.8, "stoneB", nil, -80, 60)
+	end)
+	-- the altar itself, and the great book that turns its own pages
+	w:on(9, 3.6, 5, 0, 1.2, 0.6, "stoneB", { solid = true })
+	w:on(10.4, 0.8, 6.2, 0, 4.6, 0.6, "trimStone")
+	for k = -1, 1 do
+		Stone.glyph(w, k * 2.6, 3, -2, 1.5, "sealLight")
+	end
+	w:put(0, 6.6, 0.4, 0, function()
+		for side = -1, 1, 2 do
+			w:box(4.6, 0.6, 6, side * 2.2, 0, 0, "clothB", { r = { 0, 0, side * 12 } })
+			w:box(4.2, 0.9, 5.4, side * 2.1, 0.6, 0, "pages", { r = { 0, 0, side * 12 } })
+		end
+		for k = 0, 1 do
+			w:moving("page", 156, 5, function()
+				w:box(4.1, 0.08, 5.2, 2.05, 1.1, 0, "pages", { r = { 0, 0, 12 } })
+			end, 0, k * 0.5)
+		end
+	end, 14)
+	w:put(0, 13, 0.4, 0, function()
+		w:moving("bob", 0.5, 4, function()
 			w:put(0, 0, 0, 0, function()
-				w:ring(20, 11.4, 2.6, 3.4, -1.7, "roofPlum")
-				w:ring(20, 10.8, 0.6, 3.8, -1.9, "gold")
-			end, 90)
-			w:put(0, 10.6, 0, 0, function()
-				w:moving("toll", 11, 27, function()
-					w:post(1.2, 2.4, 0, -2.6, 0, "iron")
-					w:put(0, -2.4, 0, 0, function()
-						Props.bell(w, 12.5)
-					end)
-				end, 3.2, 0.3)
+				Stone.emblem(w, 3.6, "sealPale")
 			end)
-			w:light(0, -4, -5, "glowPink", 30, 1.2)
-			-- two paper wings, one for each life
+		end)
+	end)
+	w:light(0, 11, -2, "sealLight", 28, 1.1)
+	w:motes(9, 8, 9, 0, 9, 0, 4)
+	w:mark("altar", 0, 5, -6, { 14, 10, 8 })
+end
+
+-- the Rune Oak, where skills are learned: letters of light hang in an old tree
+local function runeOak(w: W)
+	Wild.oak(w, 46, 1)
+	for k = 0, 8 do
+		local a, far = k * 40, 9 + (k % 3) * 3.4
+		w:put(sin(rad(a)) * far, 17 + (k % 4) * 2.4, cos(rad(a)) * far, 0, function()
+			w:moving("sway", 7, 3, function()
+				w:box(0.14, 6, 0.14, 0, -3, 0, "iron", { shade = false })
+				w:box(1.9, 2.8, 0.7, 0, -7.2, 0, "stoneB", { r = { 0, 0, 6 } })
+				Stone.glyph(w, 0, -7.2, -0.42, 1.1, "homeGlow")
+				Stone.glyph(w, 0, -7.2, 0.42, 1.1, "homeGlow")
+			end)
+		end)
+	end
+	w:put(0, 0, -9, 0, function()
+		w:post(8, 1.2, 0, -0.4, 0, "base", { solid = true })
+		w:post(2.4, 3, 0, 0.8, 0, "stone")
+		w:box(5, 0.8, 4, 0, 4.2, 0, "trimStone", { r = { -20, 0, 0 } })
+		w:box(3.8, 0.3, 3, 0, 4.7, 0, "pages", { r = { -20, 0, 0 } })
+	end)
+	w:light(0, 12, -6, "homeGlow", 30, 0.9)
+	w:mark("skills", 0, 5, -12, { 10, 10, 8 })
+end
+
+-- where a knight is born again: a small bell over a well of light, inside a ring of old stones
+local function rebirth(w: W)
+	w:post(20, 0.8, 0, -0.4, 0, "base", { solid = true })
+	w:post(9.4, 1.4, 0, 0.2, 0, "trimStone")
+	w:post(8, 1.5, 0, 0.2, 0, "homePale", { shade = false })
+	w:cyl(7.4, 20, 0, 11, 0, "homeGlow", { a = 0.14, shade = false })
+	w:cyl(4.2, 26, 0, 14, 0, "homePale", { a = 0.12, shade = false })
+	for k = 0, 6 do
+		local a = 40 + k * 46.6
+		w:put(sin(rad(a)) * 12, 0, cos(rad(a)) * 12, a + 180, function()
+			Relic.stone(w, 9 + (k % 3) * 2.6, "homeGlow")
+		end)
+	end
+	for side = -1, 1, 2 do
+		w:bar(side * 7, 0, 0, side * 5.4, 19, 0, 2, "stone")
+		w:on(3.4, 1.4, 3.4, side * 7, 0, 0, "trimStone")
+	end
+	w:box(15, 1.8, 2.4, 0, 19.6, 0, "timber")
+	w:box(16.4, 0.7, 3, 0, 20.8, 0, "trimStone")
+	w:put(0, 18.7, 0, 0, function()
+		w:moving("toll", 9, 34, function()
+			Relic.bell(w, 6.4, "homeGlow")
+		end, 2.3)
+	end)
+	w:motes(6, 14, 6, 0, 8, 0, 5)
+	w:light(0, 7, -3, "homeGlow", 26, 1)
+	w:mark("rebirth", 0, 5, -10, { 14, 10, 8 })
+end
+
+local function crate(w: W, x: number, y: number, z: number, s: number, ry: number)
+	w:put(x, y, z, ry, function()
+		w:on(s, s, s, 0, 0, 0, "plank")
+		w:on(s + 0.16, s * 0.16, s + 0.16, 0, 0.02, 0, "timber")
+		w:on(s + 0.16, s * 0.16, s + 0.16, 0, s * 0.84, 0, "timber")
+	end)
+end
+local function barrel(w: W, x: number, y: number, z: number, s: number)
+	w:post(s, s * 1.3, x, y, z, "plank")
+	w:post(s * 1.06, s * 0.14, x, y + s * 0.22, z, "iron")
+	w:post(s * 1.06, s * 0.14, x, y + s * 0.94, z, "iron")
+end
+
+-- who buys what the knights bring home: a stall under a heavy cloth, with a scale and a strongbox
+local function seller(w: W)
+	w:on(20, 0.8, 13, 0, -0.5, 1, "base")
+	for sx = -1, 1, 2 do
+		for sz = -1, 1, 2 do
+			w:on(0.9, if sz < 0 then 11 else 13.6, 0.9, sx * 8.6, 0, 1 + sz * 5, "timber")
+		end
+	end
+	for k = 0, 5 do
+		w:put((k - 2.5) * 3.2, 12.6, 1, 0, function()
+			w:box(3.2, 0.3, 13.6, 0, 0, -0.4, if k % 2 == 0 then "clothA" else "clothOld", { r = { -13, 0, 0 } })
+			w:moving("cloth", 1, 3, function()
+				w:box(3.1, 2.2, 0.16, 0, -2.6, -6.9, if k % 2 == 0 then "clothA" else "clothOld")
+			end, 2.2, w:tempo())
+		end)
+	end
+	w:on(15, 3.4, 3.4, 0, 0, -3, "plank", { solid = true })
+	w:on(16, 0.5, 4.2, 0, 3.4, -3, "timber")
+	-- a scale, coins, and things people brought
+	w:put(4.4, 3.9, -3, 0, function()
+		w:post(0.4, 3, 0, 0, 0, "gold")
+		w:moving("swing", 7, 5, function()
+			w:box(4, 0.24, 0.3, 0, 3, 0, "goldBright")
 			for side = -1, 1, 2 do
-				for i = 1, 4 do
-					w:box(9 - i * 1.1, 2.1, 0.5, side * (15.6 - i * 0.7), 8 - i * 3, 0.6, "pages", { r = { 0, 0, side * (38 - i * 13) } })
-				end
+				w:post(1.5, 0.24, side * 1.9, 1.5, 0, "gold")
+				w:box(0.1, 1.5, 0.1, side * 1.9, 2.3, 0, "iron", { shade = false })
 			end
 		end)
-		w:on(7, 2.6, 5, 0, 1.4, 0, "stone")
-		w:mark("rebirth", 0, 4, -8, { 16, 10, 12 })
-		plate(w, 11, -11.4, "Rebirth Bell")
 	end)
-end
-
--- three open scrolls for the leaderboards. The screen thread writes on the marks
-local function boards(w: W)
-	for _, b in { { "boardPower", "Power", 62, 114 }, { "boardInk", "Ink", 47, 126 }, { "boardWaves", "Waves", 29, 134 } } do
-		facing(w, b[3] :: number, b[4] :: number, function()
-			w:on(16, 0.7, 5, 0, 0, 0, "stone", { solid = true })
-			for side = -1, 1, 2 do
-				w:post(1, 18, side * 7.4, 0.7, 0.8, "timber")
-				w:ball(2, 2, 2, side * 7.4, 19, 0.8, "gold")
-			end
-			w:on(13, 14, 0.5, 0, 2.6, 0, "pages")
-			w:cyl(2, 15.4, 0, 16.8, 0.2, "roofRed", { r = { 0, 0, 90 } })
-			w:cyl(2, 15.4, 0, 2.4, 0.2, "roofRed", { r = { 0, 0, 90 } })
-			w:sign(9, 2.6, 0, 14.4, -0.35, b[2] :: string, "ink", "title")
-			w:mark(b[1] :: string, 0, 8.2, -0.3, { 11.6, 9.4, 0.2 })
-			w:light(0, 12, -5, "lamp", 18, 0.8)
-		end)
+	for k = 0, 4 do
+		w:post(0.9, 0.3 + k * 0.16, -1 + k * 0.9, 3.9, -3.6 + (k % 2) * 1.1, "goldBright")
 	end
-end
-
-local function plaza(w: W)
-	w:put(HX, 0, HZ, 0, function()
-		w:object(0, 0, 0, 0, function()
-			w:cyl(90, 0.6, 0, -0.55, 0, "inkWater", { shade = false })
-			w:cyl(67, 1.6, 0, -1.06, 0, "ink", { shade = false })
-			w:cyl(65.4, 1.6, 0, -1.0, 0, "paveLight", { shade = false })
-			w:cyl(50, 1.6, 0, -0.96, 0, "ribbonEdge", { shade = false })
-			w:cyl(49, 1.6, 0, -0.93, 0, "pave", { shade = false })
-			w:cyl(33, 1.6, 0, -0.89, 0, "ribbonEdge", { shade = false })
-			w:cyl(31.6, 1.6, 0, -0.86, 0, "mosaicBlue", { shade = false })
-			-- an eight pointed star, gold under cream
-			for i = 0, 1 do
-				w:box(21.6, 0.3, 21.6, 0, -0.17 + i * 0.01, 0, "ribbonEdge", { r = { 0, i * 45, 0 }, shade = false })
-			end
-			for i = 0, 1 do
-				w:box(20, 0.3, 20, 0, -0.13 + i * 0.01, 0, "mosaic", { r = { 0, i * 45, 0 }, shade = false })
-			end
-			w:cyl(13, 0.3, 0, -0.09, 0, "ribbonEdge", { shade = false })
-			w:cyl(11.6, 0.3, 0, -0.06, 0, "ribbon", { shade = false })
-			w:cyl(3, 0.3, 0, -0.03, 0, "ribbonEdge", { shade = false })
-			w:around(16, 28.8, function()
-				w:cyl(2.2, 0.3, 0, -0.12, 0, "mosaicBlue", { shade = false })
-			end, 11.25, 371.25)
-			w:around(16, 20.6, function(i)
-				w:cyl(1.6, 0.3, 0, -0.1, 0, if i % 2 == 0 then "ribbonEdge" else "roofTeal", { shade = false })
-			end)
-		end)
-		-- the terrace around the canal
-		w:object(0, 0, 0, 0, function()
-			w:ring(24, 73, 50, 2, -2.06, "lawn", { shade = false }, 42, 318)
-			w:ring(6, 56, 16, 2, -2.06, "pave", { shade = false }, -42, 42)
-			w:ring(30, 50, 9, 2, -2.03, "pave", { shade = false })
-			w:ring(30, 45.4, 2.2, 2.3, -2.05, "paveLight", { shade = false })
-			w:ring(30, 33.6, 1, 1.1, -0.95, "paveLight", { shade = false })
+	w:put(-4.6, 3.9, -3, 12, function()
+		w:on(3, 1.5, 2, 0, 0, 0, "grip")
+		w:box(2.4, 0.5, 0.4, 0.3, 2, 0, "steelEdge", { r = { 0, 20, 14 } })
+		w:ball(1.1, 1.1, 1.1, -1, 2, 0.2, "sealLight", { shade = false })
+	end)
+	crate(w, -7, 0, 4.4, 3.4, 8)
+	crate(w, -6.6, 3.4, 4.4, 2.6, -14)
+	crate(w, -3, 0, 5.2, 2.8, 20)
+	barrel(w, 6.6, 0, 4.6, 2.8)
+	barrel(w, 3.4, 0, 5.4, 2.4)
+	w:put(0, 10.4, -5.4, 0, function()
+		w:moving("sway", 8, 2.4, function()
+			w:box(0.8, 1.6, 0.8, 0, -1.4, 0, "lamp", { shade = false })
+			w:box(1.1, 0.3, 1.1, 0, -0.5, 0, "iron")
+			w:box(1.1, 0.3, 1.1, 0, -2.3, 0, "iron")
+			w:light(0, -1.4, -0.6, "lamp", 22, 1)
 		end)
 	end)
-	-- coloured roads from the star to every place, over lantern bridges
-	for _, s in { { 0, 15, 20, "ribbon" }, { -50, 32, 10, "pathGold" }, { 54, 31, 10, "pathBlue" }, { -60, 112, 10, "pathRose" }, { 47, 126, 10, "pathTeal" }, { -83, 67, 14, "pathCream" }, { 84, 71, 14, "pathCream" } } do
-		local tx, tz, wide = s[1] :: number, s[2] :: number, s[3] :: number
-		local far = math.sqrt((tx - HX) ^ 2 + (tz - HZ) ^ 2)
-		w:object(HX, 0, HZ, Kit.facing(HX, HZ, tx, tz), function()
-			w:box(wide + 1.2, 0.3, 9, 0, -0.18, -28.8, "ribbonEdge", { shade = false })
-			w:box(wide, 0.3, 9.4, 0, -0.11, -28.8, s[4] :: string, { shade = false })
-			local rest = far - 46 - 9
-			if rest > 2 then
-				w:box(wide + 1.2, 0.3, rest, 0, -0.16, -46 - rest / 2, "ribbonEdge", { shade = false })
-				w:box(wide, 0.3, rest, 0, -0.1, -46 - rest / 2, s[4] :: string, { shade = false })
-			end
-			w:put(0, 0, -39.6, 0, function()
-				Props.bridge(w, 14, wide + 1.6, 1.5, "streetLight", "stone", true)
-			end)
-		end)
-	end
+	w:mark("seller", 0, 5, -8, { 14, 10, 8 })
 end
 
--- a bridge that plays a scale when somebody runs over it
-local NOTES = { 1, 9 / 8, 5 / 4, 4 / 3, 3 / 2, 5 / 3, 15 / 8, 2 }
-local function chimeBridge(w: W)
-	w:put(0, 0, 30.4, 0, function()
-		for i, note in NOTES do
-			local z = 6.2 - (i - 1) * 1.77
-			w:put(0, 1.5 * (1 - (z / 7) ^ 2) + 0.16, z, 0, function()
-				w:moving("press", 0.24, note, function()
-					w:box(18.6 - i * 0.5, 0.36, 1.5, 0, 0, 0, if i % 2 == 0 then "pathGold" else "pathCream", { r = { math.deg(math.atan(3 * z / 49)), 0, 0 }, shade = false })
-				end, 0.9, 0)
-			end)
+-- the forge: a stone smithy with a roof on heavy beams, a hearth that never goes out, and a wheel of water-worn iron
+local function forge(w: W)
+	w:on(32, 1, 24, 0, -0.5, 4, "base")
+	-- hearth and chimney
+	w:put(0, 0, 12, 0, function()
+		w:on(18, 7, 8, 0, 0, 0, "stoneB", { solid = true })
+		w:on(19, 1, 9, 0, 7, 0, "trimStone")
+		w:on(8, 3.6, 1, 0, 3.2, -3.8, "fire", { shade = false })
+		w:on(5, 2.2, 1.2, 0, 3.4, -3.8, "fireCore", { shade = false })
+		w:put(0, 3, -4, 0, function()
+			Stone.arch(w, 9.4, 5, 1.8, 2, 7, "trimStone")
+		end)
+		w:on(11, 13, 7, 0, 8, 0.6, "stoneB")
+		w:on(7.6, 18, 5.6, 0, 21, 0.8, "stone")
+		w:on(9, 1.4, 7, 0, 38, 0.8, "trimStone")
+		w:smoke(0, 40, 0.8, 7)
+		w:light(0, 5, -7, "fire", 34, 1.8)
+		w:mark("forgeFire", 0, 5, -4, { 8, 4, 2 })
+		w:motes(6, 3, 2, 0, 7, -5, 5)
+	end)
+	-- the roof
+	for sx = -1, 1, 2 do
+		for sz = 0, 1 do
+			w:on(1.8, 15, 1.8, sx * 13, 0, -4 + sz * 14, "timber")
+			w:on(3, 1.4, 3, sx * 13, 0, -4 + sz * 14, "base")
+		end
+		w:bar(sx * 13, 11, -4, sx * 8, 15, -4, 1, "timber")
+		w:box(1.6, 1.6, 20, sx * 13, 15.4, 3, "timber")
+	end
+	w:box(30, 1.6, 1.6, 0, 15.6, -4, "timber")
+	w:gable(33, 12, 24, 0, 16.2, 3, "slateRoof")
+	w:box(34, 1, 1, 0, 28.3, 3, "ridge")
+	-- the anvil on its block, a blade still hot
+	w:put(0, 0, -1, 0, function()
+		w:post(4.4, 2.6, 0, 0, 0, "timber", { solid = true })
+		w:on(1.8, 1.2, 1.5, 0, 2.6, 0, "steelB")
+		w:on(5, 1.2, 2, 0, 3.7, 0, "steel")
+		w:wedge(2, 1.2, 1.8, 0, 0, 0, "steel", { r = { 0, 90, 0 } })
+		w:box(4.6, 0.24, 0.6, 1.2, 5.05, 0, "fire", { r = { 0, 16, 0 }, shade = false })
+	end)
+	-- a rack of weapons, a trough, bellows
+	w:put(-11.6, 0, 3, 90, function()
+		w:on(12, 0.5, 1, 0, 3, 0, "timber")
+		w:on(12, 0.5, 1, 0, 7, 0, "timber")
+		for k = -2, 2 do
+			w:put(k * 2.3, 0.4, -0.7, 0, function()
+				Relic.sword(w, 10 + (k % 2) * 1.6, "sealLight")
+			end, 0, 180)
 		end
 	end)
+	w:put(11.4, 0, 4, 0, function()
+		w:on(4, 2.6, 9, 0, 0, 0, "stoneB", { solid = true })
+		w:on(3, 0.2, 8, 0, 2.5, 0, "homeGlow", { a = 0.7, shade = false })
+	end)
+	-- the strongbox
+	w:put(-9.6, 0, -9.4, 24, function()
+		w:on(6, 2.8, 3.8, 0, 0, 0, "plank", { solid = true })
+		w:cyl(3.8, 6, 0, 2.8, 0, "plank", { r = { 0, 0, 90 } })
+		for k = -1, 1 do
+			w:on(0.7, 3, 4, k * 2.3, 0, 0, "iron")
+			w:cyl(4.1, 0.7, k * 2.3, 2.8, 0, "iron", { r = { 0, 0, 90 } })
+		end
+		w:box(1.3, 1.5, 0.6, 0, 2.6, -2, "goldBright")
+		w:mark("chest", 0, 4, -4, { 8, 8, 6 })
+	end)
+	w:mark("forge", 0, 5, -5, { 12, 10, 8 })
 end
 
-local SIGNS = { "Bread", "Books", "Bells", "Tea", "Ink", "Maps", "Quills" }
-
--- market stalls, benches, flags and washing. The people themselves are in Looks/Areas/chimewick.luau
-local function busy(w: W)
-	chimeBridge(w)
-	for i, s in { { -25, 19, "roofRed", "wallCream" }, { 24, 20, "roofTeal", "wallCream" }, { 17, 124, "roofOchre", "wallCream" } } do
-		facing(w, s[1] :: number, s[2] :: number, function()
-			Props.stall(w, s[3] :: string, s[4] :: string, if i == 2 then { "roofRed", "roofBlue", "roofPlum" } else { "tileC", "leafGold", "tileA" })
-		end)
-	end
-	w:object(-24.8, 0, 54, Kit.facing(-24.8, 54, -20, 58.5), function()
-		Props.easel(w)
-	end)
-	for _, b in { { -17, 45.5 }, { -34, 118 }, { 36, 22 } } do
-		facing(w, b[1], b[2], function()
-			Props.bench(w)
-		end)
-	end
-	-- flags around the canal, and ropes of flags to the gate towers
-	for i, turn in { 25, -25, 72, -70, 115, -107, 160, 180 } do
-		local a = math.rad(turn)
-		w:object(HX + math.sin(a) * 45.9, 0, HZ - math.cos(a) * 45.9, 0, function()
-			w:post(1.4, 0.8, 0, 0, 0, "stone")
-			Props.pennant(w, 17, 8, COVERS[i % #COVERS + 1], "wallCream")
-		end)
-	end
-	for side = -1, 1, 2 do
-		w:object(0, 0, 0, 0, function()
-			Props.flags(w, side * 19.4, 15.5, 28.4, side * 31, 28, 19, 2, 7, COVERS)
-		end)
-	end
-	for _, l in { { -43, 3, -64, 8 }, { -92, 100, -80, 118 }, { 92, 100, 80, 118 } } do
-		w:object(0, 0, 0, 0, function()
-			Props.laundry(w, l[1], 12.6, l[2], l[3], 12.6, l[4], 6, { "wallCream", "wallRose", "featherB", "pathGold" })
-		end)
-	end
-	-- windmills behind the gate houses, and paper balloons over the town
-	for _, m in { { -99, -3, 50, "tileA" }, { 101, -2, 45, "roofBlue" } } do
-		facing(w, m[1] :: number, m[2] :: number, function()
-			Props.mill(w, m[3] :: number, "wallCream", m[4] :: string, "featherA")
-		end)
-	end
-	for i, b in { { 118, 66, 24, "roofRed" }, { 84, 88, 15, "roofTeal" } } do
-		w:object(0, b[2] :: number, 30, 0, function()
-			local lap = {}
-			for k = 1, 20 do
-				local t = k * math.pi / 10 * (if i == 1 then 1 else -1)
-				lap[k] = { math.sin(t) * (b[1] :: number), 4 * math.sin(k * 1.9), math.cos(t) * (b[1] :: number) * 0.8 }
-			end
-			w:path(lap, 7, function()
-				Props.balloon(w, b[3] :: number, b[4] :: string, "wallCream")
-			end, 0.5, if i == 1 then 0.42 else 0.6)
-		end)
-	end
-end
-
-local function hub(w: W)
-	plaza(w)
-	for _, g in GATES do
-		gate(w, g)
-	end
-	altar(w)
-	library(w)
-	rebirthBell(w)
-	boards(w)
-	-- boats and ducks going round the canal
-	w:put(HX, -0.8, HZ, 0, function()
-		local function lap(r: number): { { number } }
-			local list = {}
-			for i = 1, 24 do
-				local t = i * math.pi / 12
-				list[i] = { math.sin(t) * r, 0, math.cos(t) * r }
-			end
-			return list
-		end
-		for i = 1, 5 do
-			w:path(lap(40.6), 4.2, function()
-				Props.boat(w, 1.6, if i % 2 == 0 then "wallRose" else "wallCream")
-			end, 0.16, i / 5)
-		end
-		for i = 0, 3 do
-			w:path(lap(37), 2.6, function()
-				Props.duck(w, if i == 0 then 1.5 else 0.8, if i == 0 then "featherA" else "pathGold")
-			end, 0.1, 0.62 - i * 0.013 - (if i > 0 then 0.006 else 0))
-		end
-		-- light running on the water
-		for i = 0, 1 do
-			w:moving("spin", 1, 74 + i * 22, function()
-				w:around(9, 36.4 + i * 5.4, function(k)
-					w:box(3.4 - k % 3 * 0.8, 0.1, 0.34, 0, 0.56, k % 2 * 1.4, "waterLight", { shade = false })
-				end, i * 20, i * 20 + 360)
-			end)
-		end
-	end)
-	for _, t in { { -76, 25, 17 }, { 82, 27, 18 }, { -84, 106, 15 }, { 80, 112, 15 }, { -36, 134, 16 }, { 9, 140, 14 }, { -13, 140, 15 } } do
-		w:object(t[1], 0, t[2], w:rand(360), function()
-			Props.tree(w, t[3], w:pick({ "leafRed", "leafGold" }), w:pick({ "leafGold", "leafRed", "leafPink" }))
-			w:post(6, 1, 0, 0, 0, "stone", { solid = true })
-			w:post(5, 0.3, 0, 0.85, 0, "leafTeal", { tint = -0.3 })
-		end)
-	end
-	w:put(HX, 0, HZ, 0, function()
-		w:around(6, 31, function()
-			w:object(0, 0, 0, 0, function()
-				Props.lamp(w, 10, 26)
-			end)
-		end, 26, 334)
-	end)
-	busy(w)
-end
-
--- ───────────── houses ─────────────
-local function house(w: W, sx: number, h: number, sz: number, back: boolean)
-	Props.house(w, {
-		sx = sx, h = h, sz = sz, wall = w:pick(WALLS), roof = w:pick(TILES), door = w:pick(COVERS), back = back,
-		chimney = w:rand() < 0.45, bell = w:rand() < 0.16,
-	})
-end
-
-local function town(w: W)
-	-- behind the area gates, between the square and the fight ground. Seen from both sides
-	w:alwaysColour(function()
-		for _, h in { { -47, -3, 16 }, { -61, 1, 12 }, { -75, 10, 17 }, { -90, 24, 13 }, { 47, -3, 13 }, { 61, 1, 17 }, { 75, 10, 12 }, { 90, 24, 16 } } do
-			facing(w, h[1], h[2], function()
-				house(w, 10, h[3], 9, true)
-			end)
-		end
-		-- around the square
-		for i, h in { { -100, 44, 18 }, { -104, 63, 13 }, { -103, 84, 20 }, { -96, 106, 14 }, { -78, 128, 19 }, { -56, 143, 14 }, { -33, 151, 18 }, { 101, 44, 14 }, { 106, 64, 20 }, { 103, 86, 13 }, { 96, 108, 19 }, { 78, 129, 14 }, { 56, 143, 20 }, { 33, 152, 15 } } do
-			facing(w, h[1], h[2], function()
-				house(w, w:rand(10, 13), h[3], 10, false)
-				if i % 2 == 0 then
-					w:put(-3.6, 7.4, -6, 0, function()
-						Props.shopSign(w, COVERS[i % #COVERS + 1], SIGNS[i // 2 % #SIGNS + 1])
-					end)
-				end
-			end)
-		end
-	end)
-	-- the wiped part of town: rows that look at the nearest fight circle
-	for _, h in {
-		{ 92, -134, 16, 115, -60 }, { 113, -138, 12, 115, -60 },
-		{ -84, -136, 13, -115, -60 }, { -105, -138, 18, -115, -60 }, { -127, -136, 12, -115, -60 }, { -148, -127, 16, -115, -60 },
-		{ -70, -168, 18, 0, -175 }, { -69, -190, 13, 0, -175 }, { -58, -211, 17, 0, -175 },
-		{ 70, -196, 16, 0, -175 }, { 57, -214, 13, 0, -175 },
-		{ -118, 2, 12, -115, -60 }, { -140, -1, 17, -115, -60 }, { 118, 2, 16, 115, -60 }, { 140, -1, 12, 115, -60 },
-	} do
-		w:object(h[1], 0, h[2], Kit.facing(h[1], h[2], h[4], h[5]), function()
-			house(w, w:rand(10, 13), h[3], 10, false)
-		end)
-	end
-	-- towers of books
-	for _, t in { { -106, -172, 5, 21 }, { 170, -14, 4, 18 }, { -180, -100, 5, 19 }, { 34, -246, 4, 18 } } do
-		w:object(t[1], 0, t[2], w:rand(360), function()
-			local top = Props.stackTower(w, t[3], t[4], t[4] * 0.8, { w:pick(COVERS), w:pick(COVERS), w:pick(COVERS) }, 8)
-			w:put(0, top, 0, 0, function()
-				w:post(6, 5, 0, 0, 0, "timber")
-				w:post(5, 3.6, 0, 0.7, 0, "glow", { })
-				w:spire(10, 8, 10, 0, 5, 0, w:pick(COVERS))
-			end)
-		end)
-	end
-	-- houses climbing the pages on both sides
-	for side = -1, 1, 2 do
-		for row, s in { { 214, 2.9 }, { 252, 13 } } do
-			local z = 34 - row * 14
-			while z > -250 do
-				local x = side * (s[1] + w:rand(-5, 5))
-				w:object(x, s[2] - 2, z, Kit.facing(x, z, side * 60, z) + w:rand(-14, 14), function()
-					Props.farHouse(w, w:rand(13, 17), w:rand(13, 26), 12, w:pick(WALLS), w:pick(TILES))
-				end)
-				z -= w:rand(30, 46)
-			end
-		end
-	end
-end
-
--- ───────────── the Great Bell ─────────────
-local function greatBell(w: W)
-	w:object(176, 0, -166, Kit.facing(176, -166, 20, 40), function()
-		w:colourLast()
-		w:post(74, 2, 0, -0.6, 0, "stoneDark")
-		w:post(66, 1.6, 0, 1.4, 0, "stone")
-		for side = -1, 1, 2 do
-			w:put(side * 36, 3, 0, 0, function()
-				Props.stackTower(w, 9, 21, 21, if side < 0 then { "roofBlue", "roofRed", "roofOchre" } else { "roofPlum", "roofTeal", "roofRed" }, 12.4, 12)
-			end)
-		end
-		w:put(0, 118, 0, 0, function()
-			-- the beam is a giant pen
-			w:cyl(9, 98, 0, 0, 0, "timber", { r = { 0, 0, 90 } })
-			for _, x in { -42, -18, 18, 42 } do
-				w:cyl(10.4, 2.8, x, 0, 0, "gold", { r = { 0, 0, 90 } })
-			end
-			w:put(49, 0, 0, 0, function()
-				w:spire(8.6, 19, 6, 0, 0, 0, "gold")
-			end, 0, -90)
-			-- a book roof over it
-			w:put(0, 6, 0, 90, function()
-				Props.bookRoof(w, 28, 24, 86, 0, "roofRed", "wallCream", 4)
-			end)
-			w:moving("toll", 8, 38, function()
-				w:post(6, 10, 0, -14, 0, "iron")
-				w:put(0, -10, 0, 0, function()
-					Props.bell(w, 47)
-					w:cyl(39.4, 1.9, 0, -27, 0, "goldDeep")
-					w:cyl(44.4, 1.6, 0, -36.9, 0, "goldDeep")
-				end)
-			end, 5.2, 0)
-			w:light(0, -46, -16, "glowSound", 60, 1.6)
-		end)
-	end)
-	-- the joke: one small bell that would rather not
-	w:object(27, 0, -121, 150, function()
-		w:post(0.8, 9, -2.6, 0, 0, "timber")
-		w:post(0.8, 9, 2.6, 0, 0, "timber")
-		w:box(7, 0.8, 0.9, 0, 9, 0, "timber")
-		w:put(0, 8.6, 0, 0, function()
-			Props.bell(w, 3.8, true)
-			w:cyl(1.9, 0.9, -1.75, -2.1, 0, "leafRed", { r = { 0, 0, 90 } })
-			w:cyl(1.9, 0.9, 1.75, -2.1, 0, "leafRed", { r = { 0, 0, 90 } })
-			w:box(3.4, 0.4, 0.5, 0, -0.5, 0, "leafRed")
-			w:ball(0.4, 0.4, 0.4, -0.5, -2.2, -1.25, "ink")
-			w:ball(0.4, 0.4, 0.4, 0.5, -2.2, -1.25, "ink")
-		end)
-		w:box(5.4, 2, 0.3, 0, 1.8, -0.3, "wallCream")
-		w:sign(5, 1.8, 0, 1.8, -0.5, "Do not ring", "ink", "label")
-	end)
-end
-
--- ───────────── canals and small life in the fight town ─────────────
-local function canals(w: W)
-	for side = -1, 1, 2 do
-		w:object(side * 100, 0, -112, 0, function()
-			w:box(150, 0.5, 11, side * 22, -0.28, 0, "stone", { r = { 0, side * 6, 0 }, shade = false })
-			w:box(150, 0.5, 9, side * 22, -0.2, 0, "inkWater", { r = { 0, side * 6, 0 }, shade = false })
-			w:put(side * 14, 0, -0.8, side * 6, function()
-				Props.bridge(w, 14, 9, 1.6, "streetLight", "stone", true)
-			end)
-			w:put(0, 0, 0, side * 6, function()
-				for i = 0, 1 do
-					w:path({ { side * -42, 0, 1.8 }, { side * 90, 0, 1.8 }, { side * 92, 0, -2.4 }, { side * -42, 0, -2.4 } }, 4, function()
-						Props.boat(w, 1.4, if i == 0 then "wallCream" else "wallRose")
-					end, 0.14, i / 2)
-				end
-			end)
-		end)
-	end
-	for _, l in { { 60, -6, 200 }, { -60, -6, 160 }, { 57, -116, 320 }, { -57, -116, 40 }, { 60, -186, 250 }, { -60, -166, 100 }, { 172, -86, 280 }, { -172, -30, 80 } } do
-		w:object(l[1], 0, l[2], l[3], function()
-			Props.lamp(w, 12, 30)
-		end)
-	end
-	w:object(0, 0, -238, 0, function()
-		Props.lanternRope(w, -60, 20, 8, 60, 20, 8, 7, 9, LAMPS)
-		w:post(0.8, 20, -60, 0, 8, "timber")
-		w:post(0.8, 20, 60, 0, 8, "timber")
-	end)
-end
-
--- ───────────── gatehouse on both sides of the barrier ─────────────
-local function gatehouse(w: W)
-	w:alwaysColour(function()
-		for side = -1, 1, 2 do
-			w:object(side * 35.4, 0, 14, 0, function()
-				w:on(10, 36, 10, 0, 0, 0, "wallCream")
-				w:on(11.6, 3, 11.6, 0, 0, 0, "stoneDark")
-				for _, y in { 12, 24 } do
-					w:on(11, 1, 11, 0, y, 0, "timber")
-				end
-				for a = -1, 1, 2 do
-					for b = -1, 1, 2 do
-						w:on(1.2, 36, 1.2, a * 4.9, 0, b * 4.9, "timber")
+-- the six gates to the other lands, in a half circle at the foot of the keep
+local GATES = { 146, 158, 170, 190, 202, 214 }
+local GLOW = { paperwood = "waySand", kilnDeep = "wayFire", saltstair = "wayWater", kiteReach = "wayStorm", mirrorwinter = "wayFrost", sleepingGiant = "wayEarth" }
+local function gates(w: W)
+	local i = 0
+	for _, area in Content.areas do
+		local turn = GATES[i]
+		if GLOW[area.id] then
+			i += 1
+			turn = GATES[i]
+			place(w, turn, 88, function()
+				Realm.waygate(w, area.name, GLOW[area.id], "homePale")
+				-- chains across the ones that are still shut
+				w:named("Lock_" .. area.id, function()
+					w:on(8.4, 12, 0.5, 0, 0.4, 0.1, "hole", { shade = false })
+					for side = -1, 1, 2 do
+						Stone.chain(w, { side * -4.6, 13, -0.8 }, { side * 4.6, 2.4, -0.8 }, 0.5, 1.7, "lockIron")
 					end
-				end
-				for face = 0, 1 do
-					w:put(0, 0, 0, face * 180, function()
-						Props.window(w, 0, 30.4, -5, 3.4, 5, 1)
-						-- a long banner with a gold bell on it
-						w:put(0, 25, -5.8, 0, function()
-							Props.banner(w, 5, 14, if side < 0 then "ribbon" else "roofBlue", "gold", function()
-								w:cyl(2.6, 0.5, 0, 0, -0.1, "gold", { r = { 90, 0, 0 } })
-								w:box(3.4, 0.7, 0.5, 0, -1.4, -0.1, "gold")
-							end)
-						end)
-					end)
-				end
-				w:on(13, 1.4, 13, 0, 36, 0, "gold")
-				Props.bookRoof(w, 12, 12, 11, 37.4, if side < 0 then "roofRed" else "roofBlue", "wallCream")
-				w:put(0, 49.6, 0, 0, function()
-					Props.pennant(w, 11, 11, if side < 0 then "roofRed" else "roofBlue", "gold")
+					w:box(2.6, 2.6, 0.8, 0, 7.6, -1.4, "lockIron", { r = { 0, 0, 45 } })
 				end)
-				w:put(side * -1, 35, 8, 0, function()
-					w:moving("sway", 5, 3.8, function()
-						Props.lantern(w, 3.4, "lamp", 34)
+				w:mark("gate_" .. area.id, 0, 5, -5, { 10, 10, 7 })
+			end)
+		end
+	end
+end
+
+-- the keep on the cliff behind the gates
+local function keep(w: W)
+	w:object(0, 34, 214, 0, function()
+		w:on(86, 20, 50, 0, -22, 6, "stoneB")
+		Stone.wall(w, 84, 30, 10, { piers = 5, slits = 4, moss = 10 })
+		w:put(0, 0, -5, 0, function()
+			w:on(15, 19, 3, 0, 0, 0, "trimStone")
+			w:on(10, 14, 3.4, 0, 0, 0, "plank")
+			w:put(0, 14, -0.6, 0, function()
+				Stone.arch(w, 11, 6, 2.4, 4, 9, "stoneB")
+			end)
+		end)
+	end)
+	for side = -1, 1, 2 do
+		w:object(side * 46, 26, 212, 0, function()
+			Stone.tower(w, 22, 62, { windows = 2, glass = "lit", moss = 1 })
+		end)
+	end
+	w:object(0, 34, 238, 0, function()
+		Stone.tower(w, 34, 96, { windows = 2, glass = "lit" })
+		w:put(0, 62, -18, 0, function()
+			Stone.banner(w, 13, 40, "clothB", function()
+				Stone.emblem(w, 9, "clothTrim", true)
+			end)
+		end)
+	end)
+	for _, t in { { -24, 236, 14, 104 }, { 25, 242, 14, 92 } } do
+		w:object(t[1], 40, t[2], 0, function()
+			Stone.tower(w, t[3], t[4], { windows = 1, glass = "lit" })
+		end)
+	end
+end
+
+-- ───────────── the training arena ─────────────
+local function arena(w: W)
+	-- the way in: a tall arch with banners
+	w:object(86, 0, 81, 90, function()
+		for side = -1, 1, 2 do
+			w:put(side * 13, 0, 0, 0, function()
+				Stone.tower(w, 9, 38, { windows = 1, glass = "lit" })
+				w:put(0, 28, -5.4, 0, function()
+					Stone.banner(w, 5, 17, "clothA", function()
+						Stone.emblem(w, 3.4, "clothTrim", true)
 					end)
 				end)
 			end)
 		end
-		-- an arch over the barrier, and the name of the area
-		w:object(0, 0, 14, 0, function()
-			for i = -4, 4 do
-				w:box(7.4, 2.6, 3.4, i * 6.7, 42.4 - i * i * 0.36, 0, "timber", { r = { 0, 0, -i * 6.2 } })
-				w:box(7.5, 0.6, 3.8, i * 6.7, 43.9 - i * i * 0.36, 0, "gold", { r = { 0, 0, -i * 6.2 } })
+		w:put(0, 20, 0, 0, function()
+			Stone.arch(w, 18, 8.4, 3, 6, 9, "stone")
+			Stone.arch(w, 24, 12, 1.2, 7, 9, "trimStone")
+		end)
+		w:sign(16, 3.4, 0, 33.4, -1.2, "Training Yard", "sealPale", "title")
+		w:box(20, 4.6, 1.4, 0, 33.4, 0, "timber")
+	end)
+	w:object(150, 0, 84, 0, function()
+		w:cyl(122, 0.6, 0, -0.62, 0, "arenaSand", { shade = false })
+		w:ring(40, 59.4, 4.4, 0.7, -0.75, "ringStoneB", { shade = false })
+		w:ring(30, 40, 0.6, 0.6, -0.56, "groove", { shade = false })
+		-- the sword Last Word, left standing by the first warden
+		w:cyl(26, 0.7, 0, -0.5, 0, "ringHeart", { shade = false })
+		w:put(0, -7, 0, 28, function()
+			Relic.sword(w, 118, "sealLight")
+		end, 5, 4)
+		Stone.rubble(w, 12, 12, 5)
+		w:light(0, 14, 0, "sealLight", 40, 0.8)
+		w:motes(14, 20, 14, 0, 16, 0, 4)
+		-- twenty places for beasts around the edge, each in front of its own target
+		w:around(20, 0, function(k, a)
+			w:put(0, 0, -53, 0, function()
+				w:named(string.format("Target%02d", k), function()
+					-- a straw fighter with an old helmet, a shield and a painted heart to aim at
+					w:on(1.3, 3, 1.3, 0, 0, 0, "timber")
+					w:post(3.8, 4.6, 0, 2.4, 0, "clothOld")
+					w:post(4, 0.7, 0, 4.2, 0, "timber")
+					w:on(7, 0.9, 0.9, 0, 6, 0, "timber")
+					w:ball(2.7, 2.9, 2.7, 0, 8.4, 0, "clothOld")
+					w:post(3, 1.1, 0, 8.7, 0, "iron")
+					w:cyl(2.6, 0.5, 0, 4.9, 1.8, "clothA", { r = { 90, 0, 0 } })
+					w:cyl(1, 0.6, 0, 4.9, 1.9, "goldBright", { r = { 90, 0, 0 } })
+					w:cyl(3.6, 0.5, -3.3, 5.4, 0.7, "steel", { r = { 90, 0, 0 } })
+				end)
+				w:post(6, 0.7, 0, -0.5, 0, "ringStoneB", { shade = false })
+			end)
+			w:put(0, 0, -41, 0, function()
+				w:post(8.4, 0.5, 0, -0.44, 0, "ringStone", { shade = false })
+				w:mark(string.format("Train%02d", k), 0, 0, 0, { 9, 0.2, 6 })
+			end)
+		end)
+		-- the wall around it, with fires and banners
+		w:around(24, 66, function(k)
+			if k ~= 19 and k ~= 18 and k ~= 20 then
+				w:on(17.6, 13, 4, 0, -0.6, 0, if k % 3 == 0 then "stoneB" else "stone", { tint = w:rand(-0.06, 0.04) })
+				w:on(17.8, 1, 5, 0, 12.4, 0, "trimStone")
+				w:on(2.4, 16, 5, 8.6, -0.6, 0, "trimStone")
+				if k % 3 == 1 then
+					w:put(8.6, 15.4, 0, 0, function()
+						Stone.brazier(w, 4.6)
+					end)
+				elseif k % 3 == 2 then
+					w:put(0, 12, 2.3, 180, function()
+						Stone.banner(w, 4.4, 9, if k % 2 == 0 then "clothB" else "clothA")
+					end)
+				end
 			end
-			for face = 0, 1 do
-				w:put(0, 40.2, 0, face * 180, function()
-					w:box(27, 5, 0.8, 0, 0, -2.4, "ink")
-					w:box(28, 0.6, 1, 0, 2.6, -2.4, "gold")
-					w:box(28, 0.6, 1, 0, -2.6, -2.4, "gold")
-					w:sign(25, 4.6, 0, 0, -2.9, "Chimewick", "goldPale", "title")
+		end, 7.5, 367.5)
+	end)
+	-- its own board of names
+	w:object(104, 0, 116, Kit.facing(104, 116, 132, 88), function()
+		w:on(16, 1.4, 5, 0, -0.5, 0, "base", { solid = true })
+		w:on(14.6, 15, 2, 0, 0.8, 0.6, "stoneB")
+		w:box(12.6, 10.6, 0.8, 0, 8.4, -0.4, "gold")
+		w:box(11.8, 9.6, 1, 0, 8.4, -0.4, "hole", { shade = false })
+		w:gable(16, 4, 5, 0, 15.8, 0.6, "slateRoof")
+		w:mark("boardTraining", 0, 8.4, -1, { 11.6, 9.4, 0.2 })
+	end)
+end
+
+-- ───────────── the land around the square ─────────────
+local function town(w: W)
+	for i, h in { { 122, 92, 26, 18, 22 }, { 135, 96, 22, 18, 25 } } do
+		place(w, h[1], h[2], function()
+			w:put(0, 0, 11, 0, function()
+				Stone.house(w, h[3], h[4], h[5], i)
+			end)
+		end)
+	end
+	for i, t in { { -84, 122, 34 }, { 82, 136, 30 }, { -30, 158, 28 }, { 32, 160, 31 }, { -88, 44, 30 } } do
+		w:object(t[1], -0.4, t[2], i * 70, function()
+			Wild.oak(w, t[3], i)
+		end)
+	end
+	-- lamps along the ways
+	for _, l in { { -13, 44 }, { 13, 44 }, { -40, 74 }, { 42, 62 }, { -26, 104 }, { 28, 104 }, { -12, 132 }, { 12, 132 }, { 60, 92 } } do
+		w:object(l[1], 0, l[2], 0, function()
+			w:on(2.4, 1.2, 2.4, 0, -0.4, 0, "base")
+			w:post(0.8, 9.4, 0, 0.6, 0, "iron")
+			w:box(3.6, 0.4, 0.4, 1.2, 9.6, 0, "iron")
+			w:put(2.6, 9.5, 0, 0, function()
+				w:moving("sway", 6, 2.6, function()
+					w:box(1, 1.7, 1, 0, -1.5, 0, "lamp", { shade = false })
+					w:box(1.4, 0.4, 1.4, 0, -0.5, 0, "iron")
+					w:box(1.4, 0.3, 1.4, 0, -2.4, 0, "iron")
+					w:light(0, -1.5, 0, "lamp", 24, 0.9)
+				end)
+			end)
+		end)
+	end
+end
+
+local function forest(w: W)
+	-- on the cliffs around the square, always in colour
+	w:alwaysColour(function()
+		Realm.scatter(w, Plot, { -400, 400, 20, 296 }, 210, function(x, z, h, _, steep)
+			local lobby = math.min(math.sqrt(x * x + (z - 70) ^ 2) - 95, math.sqrt((x - 150) ^ 2 + (z - 84) ^ 2) - 70)
+			if lobby < 9 or steep > 1.1 or h < -70 or (math.abs(x) < 62 and z > 150 and z < 262) then
+				return nil
+			end
+			local i = math.floor(x + z)
+			return function()
+				if lobby > 90 then
+					w:far(function()
+						Wild.farPine(w, w:rand(24, 40))
+					end)
+				else
+					Wild.pine(w, w:rand(24, 42), i)
+				end
+			end
+		end)
+	end)
+	-- dead and dark ones over the war fields
+	Realm.scatter(w, Plot, { -330, 330, -460, 0 }, 150, function(x, z, h, out, steep)
+		if out < 9 or steep > 1.1 or h < -70 or (math.abs(x) < 64 and z < -250) then
+			return nil
+		end
+		local i = math.floor(x - z)
+		return function()
+			if out > 95 then
+				w:far(function()
+					Wild.farPine(w, w:rand(22, 36))
+				end)
+			elseif i % 3 == 0 then
+				Wild.dead(w, w:rand(20, 34), i)
+			else
+				Wild.pine(w, w:rand(22, 38), i)
+			end
+		end
+	end)
+	-- crags that stand out of the cliffs
+	for i, c in { { -146, 26, 30, 64 }, { -194, -120, 34, 84 }, { 196, -20, 38, 96 }, { 206, -104, 34, 78 }, { 152, -152, 36, 92 }, { -140, -160, 32, 70 }, { 88, -196, 30, 74 }, { -92, -204, 34, 88 }, { 122, 12, 22, 46 }, { -128, 10, 20, 40 } } do
+		w:object(c[1], under(c[1], c[2]) - 30, c[2], i * 60, function()
+			Wild.crag(w, c[3] * 1.2, c[4] + 26)
+		end)
+	end
+end
+
+-- ───────────── the war fields ─────────────
+-- the belfry where Old Dolour hangs
+local function belfry(w: W)
+	w:object(0, 14, -345, 0, function()
+		w:colourLast()
+		w:far(function()
+			for i, p in { { -1, -1, 236 }, { 1, -1, 196 }, { -1, 1, 214 }, { 1, 1, 150 } } do
+				w:put(p[1] * 47, 0, p[2] * 40, 0, function()
+					local h = p[3]
+					w:on(32, 26, 32, 0, -6, 0, "base")
+					w:on(27, h * 0.36, 27, 0, 18, 0, "stoneB")
+					w:on(29, 4, 29, 0, 18 + h * 0.36, 0, "trimStone")
+					w:on(23, h * 0.34, 23, 0, 20 + h * 0.36, 0, "stone")
+					w:on(25.4, 3.6, 25.4, 0, 20 + h * 0.7, 0, "trimStone")
+					w:on(19, h * 0.2, 19, 0, 22 + h * 0.7, 0, "stoneB")
+					for k = 0, 3 do
+						w:on(8, h * w:rand(0.03, 0.12), 8, (k % 2 - 0.5) * 10, 20 + h * 0.9, (k // 2 - 0.5) * 10, "stone", { r = { w:rand(-5, 5), w:rand(-9, 9), w:rand(-5, 5) } })
+					end
+					for face = 0, 3 do
+						w:put(0, 0, 0, face * 90, function()
+							w:wedge(9, h * 0.3, 14, 0, 0, -18, "stone")
+							w:box(3.4, h * 0.13, 0.8, 0, 18 + h * 0.2, -13.6, "hole")
+							w:box(3, h * 0.11, 0.8, 0, 20 + h * 0.52, -11.6, "hole")
+						end)
+					end
+					if i == 1 then
+						w:put(0, 22 + h * 0.62, -13, 0, function()
+							w:light(0, 0, -4, "sealLight", 60, 1)
+						end)
+					end
 				end)
 			end
-		end)
-		-- bell-metal shutters with a seal that hums
-		w:object(0, 0, 15, 180, function()
-			Props.barrier(w, 5, 3, "glowSound", function(pw, ph)
-				w:box(pw - 0.3, ph - 0.3, 1.4, 0, 0, 0, "bellMetal", { solid = true })
-				w:cyl(ph - 1.6, 0.4, 0, 0, -0.8, "goldDeep", { r = { 90, 0, 0 } })
-				w:cyl(ph - 2.6, 0.5, 0, 0, -0.85, "bellMetal", { r = { 90, 0, 0 } })
-				w:cyl(3, 0.7, 0, 0, -0.9, "gold", { r = { 90, 0, 0 } })
-			end, function()
-				w:cyl(19, 0.5, 0, 0, 0, "gold", { r = { 90, 0, 0 } })
-				w:cyl(17.6, 0.6, 0, 0, -0.1, "ink", { r = { 90, 0, 0 } })
-				w:cyl(13.4, 0.6, 0, 0, -0.2, "glowSound", { r = { 90, 0, 0 } })
-				w:cyl(12.4, 0.6, 0, 0, -0.3, "ink", { r = { 90, 0, 0 } })
-				w:cyl(8.6, 0.6, 0, 0, -0.4, "glowSound", { r = { 90, 0, 0 } })
-				w:cyl(7.6, 0.6, 0, 0, -0.5, "ink", { r = { 90, 0, 0 } })
-				-- a bell in the middle
-				w:cyl(3.4, 0.6, 0, 1, -0.7, "gold", { r = { 90, 0, 0 } })
-				w:box(3.4, 2.2, 0.6, 0, -0.1, -0.7, "gold")
-				w:box(4.8, 0.8, 0.7, 0, -1.4, -0.7, "gold")
-				w:cyl(1.1, 0.6, 0, -2.1, -0.7, "gold", { r = { 90, 0, 0 } })
-			end)
-		end)
-	end)
-end
-
--- ───────────── cliffs, old trees, grass and cobbles ─────────────
-local function nature(w: W)
-	for _, c in { { -276, 10, 110, 92, 70, -96 }, { -268, -96, 90, 52, 60, -76 }, { 272, -30, 104, 84, 64, 84 }, { 84, -292, 120, 58, 60, 196 }, { -96, -300, 110, 76, 60, 166 } } do
-		w:object(c[1], -2, c[2], c[6], function()
-			Props.cliff(w, c[3], c[4], c[5], "rockWarm", "moss")
-			w:put(c[3] * 0.1, c[4] * 0.98, 0, 0, function()
-				if c[4] > 70 then
-					Props.ruin(w, 1.5, "stone")
-					w:motes(40, 24, 30, 0, 12, 0, 3)
-				else
-					Props.tree(w, 26, "leafTeal", "leafRed")
-				end
-			end)
-		end)
-	end
-	w:alwaysColour(function()
-		w:object(-128, -1, 66, 0, function()
-			Props.oldTree(w, 74, "leafRed", "leafGold")
-		end)
-		w:object(134, -1, 96, 0, function()
-			Props.oldTree(w, 62, "leafTeal", "leafRed")
-		end)
-	end)
-	local function meadow(x: number, z: number, wide: number, deep: number, n: number)
-		Stage.meadow(w, x, z, wide, deep, n, { "bloom", "leafPink", "ribbonEdge" })
-	end
-	for side = -1, 1, 2 do
-		meadow(side * 120, -4, 110, 16, 9)
-		meadow(side * 92, -150, 60, 40, 9)
-		meadow(side * 176, -60, 12, 120, 7)
-		meadow(side * 60, -8, 14, 14, 4)
-		w:alwaysColour(function()
-			meadow(side * 88, 32, 16, 14, 4)
-			meadow(side * 92, 108, 10, 12, 4)
-			meadow(side * 24, 140, 18, 8, 3)
-		end)
-	end
-	-- loose cobbles along the main road and in the square
-	w:alwaysColour(function()
-		w:fine(function()
-			for i = 1, 42 do
-				local a, r = i * 2.4, w:rand(50, 86)
-				local x, z = math.sin(a) * r, 70 + math.cos(a) * r
-				if math.abs(x) > 14 or z > 70 then
-					w:cyl(w:rand(1.6, 3), 0.3, x, -0.12, z, "cobble", { shade = false, tint = w:rand(-0.05, 0.08) })
-				end
+			-- arches between the towers, most of them broken
+			for face = 0, 3 do
+				w:put(0, 92, 0, face * 90, function()
+					Stone.arch(w, 66, 34, 8, 13, 13, "stoneB", function(i)
+						return face == 0 and (i <= 4 or i >= 11) or face == 1 and i <= 5 or face == 2 and i ~= 7 or face == 3 and (i <= 6 or i >= 12)
+					end)
+				end, 0, 0)
 			end
+			-- the beam and the bell
+			w:box(118, 12, 13, 0, 196, 0, "timber", { r = { 0, 0, -3 } })
+			for _, x in { -30, -14, 14, 30 } do
+				w:box(5, 14, 15, x, 196 - x * 0.05, 0, "iron", { r = { 0, 0, -3 } })
+			end
+			for side = -1, 1, 2 do
+				Stone.chain(w, { side * 10, 192, 0 }, { side * 7, 182, 0 }, 0, 5)
+			end
+			w:put(0, 182, 0, 0, function()
+				w:moving("toll", 2.4, 40, function()
+					Relic.bell(w, 84, "sealLight")
+				end, 7)
+			end, 0, 2)
+			w:light(0, 120, -20, "sealLight", 60, 2)
 		end)
+	end)
+	-- the piece that broke off it
+	w:object(47, -1, -216, 40, function()
+		w:put(0, 4, 0, 0, function()
+			for k = -1, 1 do
+				w:box(5.6, 13, 1.6, k * 5.2, 0, math.abs(k) * 1.4, if k == 0 then "bronze" else "bronzeB", { r = { 14, k * 22, 0 } })
+				w:box(5.8, 1.6, 2.2, k * 5.2, -5.4, -1.2 + math.abs(k) * 1.4, "bronzeEdge", { r = { 14, k * 22, 0 } })
+			end
+			Stone.glyph(w, 0, 1.6, -1.1, 3, "groove")
+		end, 0, 20)
 	end)
 end
 
--- the inside of the front cover stands behind the square, with the game's name on it
-local function coverWall(w: W)
-	w:alwaysColour(function()
-		w:object(0, -4, 196, 0, function()
-			w:put(0, 0, 0, 0, function()
-				w:on(340, 176, 5, 0, 0, 2.5, "cover", { shade = false })
-				for _, b in { { 5, 316, 3 }, { 166, 316, 3 }, { 12, 302, 1 }, { 161, 302, 1 } } do
-					w:on(b[2], b[3], 1, 0, b[1], -0.4, "gold", { shade = false })
-				end
-				for side = -1, 1, 2 do
-					w:on(3, 164, 1, side * 158, 5, -0.4, "gold", { shade = false })
-					w:on(1, 150, 1, side * 151, 12, -0.4, "gold", { shade = false })
-				end
-				w:sign(236, 48, 0, 116, -0.6, "Blank Page Nights", "goldPale", "title")
-				w:cyl(30, 1, 0, 74, -0.6, "gold", { r = { 90, 0, 0 }, shade = false })
-				w:cyl(27, 1.2, 0, 74, -0.7, "coverDark", { r = { 90, 0, 0 }, shade = false })
-				-- a blank page and a pen
-				w:box(12, 16, 1.4, -1, 74, -0.9, "pages", { r = { 0, 0, 6 }, shade = false })
-				w:moving("drift", 2.2, 2.4, function()
-					w:box(1.6, 17, 1.6, 6, 75, -1.6, "gold", { r = { 0, 0, -28 }, shade = false })
-				end, 1.6)
-			end, 7)
-		end)
+-- weapons of the last battle, and stones that never came down
+local function relics(w: W)
+	w:object(196, under(196, -62) - 14, -62, 0, function()
+		w:put(0, 0, 0, 0, function()
+			Relic.spear(w, 190, "groove")
+		end, 12, 24)
 	end)
+	w:object(-196, -4, -96, Kit.facing(-196, -96, -115, -60), function()
+		w:put(0, 0, 0, 0, function()
+			Relic.helm(w, 40, "groove")
+		end, -10, 8)
+	end)
+	w:object(142, -9, -131, Kit.facing(142, -131, 108, -60), function()
+		w:put(0, 0, 0, 0, function()
+			Relic.shield(w, 58, "groove")
+		end, 13, -7)
+	end)
+	w:object(-74, under(-74, -150) - 6, -150, 30, function()
+		w:put(0, 0, 0, 0, function()
+			Relic.sword(w, 86, "groove")
+		end, -9, 13)
+	end)
+	for _, f in { { -186, 78, 38, 44, 60 }, { -268, 130, -40, 70, 80 }, { 168, 122, -178, 56, 50 }, { -128, 116, -214, 48, 60 }, { 74, 168, -262, 38, 40 } } do
+		w:object(f[1], f[2], f[3], w:rand(360), function()
+			w:far(function()
+				Relic.island(w, f[4], f[5], "sealLight", function()
+					w:on(f[4] * 0.34, f[4] * 0.26, f[4] * 0.05, 0, 0, 0, "stoneB", { r = { 0, 20, 0 } })
+					w:on(f[4] * 0.12, f[4] * 0.42, f[4] * 0.12, f[4] * 0.16, 0, f[4] * 0.05, "stone")
+					Wild.farPine(w, f[4] * 0.42)
+				end)
+			end)
+		end)
+	end
 end
 
+local function courts(w: W)
+	for i = 1, 4 do
+		Realm.ring(w, i)
+	end
+	Realm.walls(w, 5.6)
+	Realm.innerSeals(w)
+	Realm.around(w, function(kind, i)
+		if kind == 1 then
+			Stone.column(w, 3, 21, ({ 0.4, 0.75, 1, 0.55 })[i % 4 + 1])
+			Stone.rubble(w, 5, 4, 2.2)
+		elseif kind == 2 then
+			w:on(4.4, 2.6, 4.4, 0, -0.6, 0, "stoneB")
+			w:on(5.2, 0.8, 5.2, 0, 2, 0, "trimStone")
+			w:put(0, 2.8, 0, 0, function()
+				Stone.brazier(w, 5.4)
+			end)
+		else
+			Relic.stone(w, 15, "groove")
+		end
+	end)
+	-- broken watchtowers on the cliffs
+	for i, h in { { 92, 20, 15, 44 }, { 172, -132, 17, 56 }, { -168, 8, 15, 40 } } do
+		w:object(h[1], under(h[1], h[2]) - 6, h[2], i * 13, function()
+			Stone.tower(w, h[3], h[4], { top = "ruin", glass = "hole" })
+		end)
+	end
+	for _, m in { { 0, -96, 90, 26 }, { 112, -108, 90, 20 }, { -112, -12, 90, 20 }, { 0, -214, 100, 24 } } do
+		w:object(m[1], 0, m[2], 0, function()
+			w:mist(m[3], m[4], 0, 3, 0, 0.7)
+		end)
+	end
+end
+
+-- ───────────── all of it ─────────────
 return function(w: W)
-	colours(w)
-	w:palette({
-		goldPale = "FFE3A0 light", libraryDark = "6A4838 wall", libraryGlow = "A6D0FF light neon", libraryFire = "FF8A3C light neon", waterLight = "BFE6FF light",
-		pathGold = "F2C25C path", pathBlue = "6F9CE4 path", pathRose = "F2A3AC path", pathCream = "FAEFD2 path", pathTeal = "66BFB0 path",
-		gateBlack = "4A3A3E roof", gateSea = "2A6F94 roof", gateSky = "6C96E0 roof", gateIce = "A6D4F0 roof", gateMoss = "7D9A4A roof",
-		gatePaper = "FF6B5E light neon", gateGlass = "FF8A2E light neon", gateWater = "39B6FF light neon", gateStorm = "B08BFF light neon", gateFrost = "BFF4FF light neon", gateEarth = "B8E05A light neon",
+	Realm.palette(w, "chimewick", "paperwood", {
+		waySand = "F0C46A light neon", wayFire = "FF7A34 light neon", wayWater = "3FC0C8 light neon", wayStorm = "8C9CFF light neon", wayFrost = "BFE8FF light neon", wayEarth = "8FBF62 light neon",
+		arenaSand = "8E7B5E path sand", doorGlow = "E9A44A light neon", leather = "5A3B28 cloth", goldText = "E8C67A keep",
 	})
-	ground(w)
-	circle(w, 0, -60, true)
-	circle(w, 115, -60)
-	circle(w, -115, -60)
-	circle(w, 0, -175)
+	Realm.marks(w, false)
+	w:mark("floor", 0, -2, 90, { 250, 4, 150 })
+	w:mark("floor", 160, -2, 84, { 150, 4, 150 })
+	w:fence({ { -30, 15 }, { -52, 18 }, { -74, 24 }, { -90, 44 }, { -93, 70 }, { -90, 98 }, { -78, 122 }, { -56, 146 }, { -28, 159 }, { 0, 162 }, { 28, 159 }, { 56, 146 }, { 78, 122 }, { 88, 102 }, { 100, 108 }, { 112, 130 }, { 134, 142 }, { 166, 142 }, { 196, 126 }, { 212, 98 }, { 212, 70 }, { 196, 42 }, { 166, 26 }, { 134, 26 }, { 112, 38 }, { 100, 60 }, { 88, 62 }, { 86, 42 }, { 74, 24 }, { 52, 18 }, { 30, 15 } })
+
 	w:alwaysColour(function()
-		hub(w)
+		square(w)
+		walls(w)
+		w:object(-73, 0, 36, Kit.facing(-73, 36, -4, 74), function()
+			names(w)
+		end)
+		w:object(73, 0, 35, Kit.facing(73, 35, 4, 74), function()
+			library(w)
+		end)
+		w:object(-66, 0, 74, Kit.facing(-66, 74, 0, 72), function()
+			altar(w)
+		end)
+		w:object(-66, 0, 104, Kit.facing(-66, 104, 0, 78), function()
+			runeOak(w)
+		end)
+		w:object(-48, 0, 133, Kit.facing(-48, 133, 0, 80), function()
+			rebirth(w)
+		end)
+		w:object(70, 0, 63, Kit.facing(70, 63, 0, 72), function()
+			seller(w)
+		end)
+		w:object(62, 0, 113, Kit.facing(62, 113, 10, 78), function()
+			forge(w)
+		end)
+		gates(w)
+		keep(w)
+		arena(w)
+		town(w)
 	end)
-	gatehouse(w)
-	town(w)
-	greatBell(w)
-	canals(w)
-	coverWall(w)
-	nature(w)
-	Stage.sky(w, { base = "cutNear" })
-	Stage.birds(w, "pages")
-	Stage.marks(w, true)
+	Realm.gate(w)
+	courts(w)
+	Realm.wayOn(w)
+	forest(w)
+	belfry(w)
+	relics(w)
+	Realm.sky(w, {})
 end

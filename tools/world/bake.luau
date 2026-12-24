@@ -40,6 +40,29 @@ for name, value in { LightingStyle = roblox.Enum.LightingStyle.Realistic, Priori
 	end)
 end
 
+-- how the terrain and its water look. The server writes the land itself when it starts
+local workspace = place:GetService("Workspace")
+local terrain = workspace:FindFirstChildOfClass("Terrain")
+if not terrain then
+	terrain = roblox.Instance.new("Terrain")
+	terrain.Parent = workspace
+end
+local Color3 = roblox.Color3
+local set, missing = 0, {}
+for name, value in { Decoration = true, GrassLength = 0.18, WaterColor = Color3.fromHex("2F5661"), WaterTransparency = 0.35, WaterReflectance = 0.45, WaterWaveSize = 0.12, WaterWaveSpeed = 7 } do
+	if pcall(function()
+		terrain[name] = value
+	end) then
+		set += 1
+	else
+		table.insert(missing, name)
+	end
+end
+pcall(function()
+	place:GetService("MaterialService").Use2022Materials = true
+end)
+print(`terrain: {set} settings` .. (if #missing > 0 then `, not known here: {table.concat(missing, " ")}` else ""))
+
 fs.writeFile(file, roblox.serializePlace(place))
 local function count(root)
 	local n = 0

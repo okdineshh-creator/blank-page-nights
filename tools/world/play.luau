@@ -21,6 +21,7 @@ end)
 
 local sim = Harness.server()
 local player = sim:join("Tester", 101)
+player.Character.HumanoidRootPart.Position = Vector3.new(0, 4, 70) -- Lune does not work this one out from the CFrame
 sim:run(1)
 local client = Harness.client(sim, player)
 sim:run(1)
@@ -89,6 +90,41 @@ for _, area in Content.areas do
 end
 player.Character.HumanoidRootPart.CFrame = roblox.CFrame.new(0, 4, 70)
 sim:run(1)
+
+-- the seals: cracked, broken, mended
+local Seals = sim:need("ReplicatedStorage/Shared/Looks/Areas/Seals")
+local wall = model.chimewick.Barrier
+local function look()
+	local seen, away, all = 0, 0, 0
+	for _, piece in wall:GetChildren() do
+		if piece.Name == "Piece" then
+			local part = piece:FindFirstChildWhichIsA("BasePart")
+			all += 1
+			seen += if part.LocalTransparencyModifier < 0.5 then 1 else 0
+			away += if part.CFrame.Position.Z < 5 then 1 else 0
+		end
+	end
+	return seen, away, all, wall.Wall.CanCollide
+end
+local me = Vector3.new(0, 4, 40)
+assert(World.seal(0, 15) and World.seal(57.5, -60) and World.seal(-57.5, -60) and World.seal(0, -117.5) and World.seal(0, -226), "a seal is missing")
+assert(not World.seal(0, 70), "there is no seal where players arrive")
+Seals.hit(0, 15, 2, 40, me)
+sim:run(0.5)
+local seen, away, all, solid = look()
+print(`seal cracked: {seen} of {all} pieces to be seen, solid {solid}`)
+assert(seen == all and solid, "a cracked seal should still stand")
+Seals.hit(0, 15, 3, 0, me)
+sim:run(0.8)
+seen, away, all, solid = look()
+print(`seal broken for 0.8 s: {away} of {all} pieces have flown, solid {solid}`)
+assert(away > all / 4 and not solid, "a broken seal should fly apart")
+sim:run(1.5)
+seen, away = look()
+print(`afterwards: {seen} pieces to be seen, {away} out of place`)
+Seals.mend()
+seen, away, all, solid = look()
+assert(seen == all and away == 0 and solid, "a mended seal should be whole")
 
 -- the presets
 local light = place:GetService("Lighting")

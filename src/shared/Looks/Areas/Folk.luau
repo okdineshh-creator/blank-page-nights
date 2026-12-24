@@ -5,7 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
-export type Bit = { limb: string, kind: string, size: Vector3, cf: CFrame, color: Color3 }
+export type Bit = { limb: string, kind: string, size: Vector3, cf: CFrame, color: Color3, mat: string }
 export type Person = {
 	spec: any, s: number, cat: boolean, at: Vector3, yaw: number, bits: { Bit }, route: { any }?, leg: number, walked: number, going: number, phase: number,
 	wait: number, look: number, wave: number, hop: number, aside: Vector3, cheer: number, greeted: number, beat: number,
@@ -18,11 +18,12 @@ local HELLO = 10 -- closer than this and they wave
 local ROOM = 3.4 -- closer than this and they hop aside
 
 -- picked in turn when a person does not say
-local COATS = { "3F8E88", "C4453C", "4A6DB4", "E2A544", "8E5478", "6B8F47", "D9775A", "5B7FB8" }
-local TRIMS = { "F4C45C", "FFF3D6", "2B2433", "F2A3AC", "9BD7DD" }
-local SKINS = { "F6CFA6", "E8B48A", "C98F64", "9A6847", "FBDCC0" }
-local HAIRS = { "5A3A2C", "2F2830", "C9823C", "E9C46A", "8A8794", "A34A35" }
-local HATS = { "wide", "paper", "cap", "bun", "tall", "hood" }
+local COATS = { "3D4A5C", "5C2B2E", "4A4438", "34483C", "57422F", "3A3550", "6A6152", "2F4852" }
+local TRIMS = { "A08447", "8C8478", "2B2433", "7A5A38" }
+local SKINS = { "E3B48E", "C98F64", "9A6847", "F0CBA6", "7A5038" }
+local HAIRS = { "3A2A22", "211C22", "7E5530", "8C8680", "5E2E24", "B08A4C" }
+local WEARS = { "cloak", "robe", "cloak", "armour" }
+local HATS = { "hood", "bare", "tied", "bare", "wide" }
 
 -- ───────────────────────── bodies ─────────────────────────
 
@@ -125,64 +126,120 @@ local HOLD: { [string]: (Pen, any) -> () } = {
 	end,
 }
 
+-- what is on their heads. The head is about 1.2 wide, its middle 0.62 over the neck
 local HEAD: { [string]: (Pen, string, string) -> () } = {
+	bare = function() end,
+	tied = function() end,
+	-- a travelling hat
 	wide = function(add, hat, band)
-		add("head", "cyl", 2.9, 0.18, 2.9, 0, 1.5, 0, hat)
-		add("head", "cyl", 1.75, 0.95, 1.75, 0, 2, 0, hat)
-		add("head", "cyl", 1.82, 0.26, 1.82, 0, 1.72, 0, band)
-	end,
-	-- a hat folded from a page
-	paper = function(add)
-		add("head", "wedge", 0.5, 1.5, 1.35, 0.68, 2, 0, "FFFDF4", CFrame.Angles(0, -math.pi / 2, 0))
-		add("head", "wedge", 0.5, 1.5, 1.35, -0.68, 2, 0, "F1E7D2", CFrame.Angles(0, math.pi / 2, 0))
-		add("head", "box", 2.7, 0.5, 1.5, 0, 1.45, 0, "FFFDF4")
-	end,
-	cap = function(add, hat, band)
-		add("head", "ball", 2.12, 2.12, 2.12, 0, 1.12, 0.08, hat)
-		add("head", "box", 1.5, 0.16, 1, 0, 1.4, -1, band)
-	end,
-	bun = function() end,
-	tall = function(add, hat, band)
-		add("head", "cyl", 2.6, 0.18, 2.6, 0, 1.5, 0, hat)
-		add("head", "cyl", 1.5, 1.9, 1.5, 0, 2.45, 0, hat)
-		add("head", "cyl", 1.56, 0.3, 1.56, 0, 1.74, 0, band)
+		add("head", "cyl", 2.3, 0.12, 2.3, 0, 1.12, 0, hat .. " leather", CFrame.Angles(0.08, 0, 0.05))
+		add("head", "box", 1.16, 0.62, 1.16, 0, 1.42, 0.04, hat .. " leather", CFrame.Angles(0.06, 0, 0))
+		add("head", "box", 1.22, 0.18, 1.22, 0, 1.2, 0.02, band)
 	end,
 	hood = function(add, hat)
-		add("head", "ball", 2.3, 2.3, 2.3, 0, 0.98, 0.2, hat)
-		add("head", "ball", 0.9, 0.9, 0.9, 0, 2.1, 0.7, hat)
+		local cloth = hat .. " fabric"
+		for side = -1, 1, 2 do
+			add("head", "box", 0.22, 1.5, 1.5, side * 0.72, 0.62, 0.12, cloth, CFrame.Angles(0, 0, side * 0.1))
+			add("head", "box", 0.86, 0.22, 1.6, side * 0.36, 1.42, 0.1, cloth, CFrame.Angles(0, 0, side * -0.36))
+		end
+		add("head", "box", 1.4, 1.5, 0.24, 0, 0.6, 0.8, cloth, CFrame.Angles(-0.08, 0, 0))
+		add("head", "wedge", 0.7, 0.5, 0.7, 0, 1.36, 0.9, cloth, CFrame.Angles(0, math.pi, 0))
+	end,
+	helm = function(add, hat, band)
+		local steel = "7C828C metal"
+		add("head", "box", 1.4, 0.9, 1.42, 0, 1.02, 0.03, steel)
+		add("head", "wedge", 1.4, 0.36, 0.72, 0, 1.64, -0.33, steel)
+		add("head", "wedge", 1.4, 0.36, 0.72, 0, 1.64, 0.39, steel, CFrame.Angles(0, math.pi, 0))
+		add("head", "box", 0.2, 0.86, 0.2, 0, 0.6, -0.7, band .. " metal")
+		for side = -1, 1, 2 do
+			add("head", "box", 0.3, 0.86, 1.1, side * 0.6, 0.36, 0.05, steel)
+		end
+		add("head", "box", 0.22, 0.6, 1.5, 0, 1.96, 0.2, hat .. " fabric")
 	end,
 }
 
+-- About 5.8 studs tall. wear: cloak (tunic, belt and a long cloak), robe (down to the ground), armour (plate and a short
+-- cloak), smith (bare arms and a leather apron)
 local function person(add: Pen, spec: any, i: number)
 	local function turn(list: { string }, given: string?, n: number): string
 		return given or list[(i * n) % #list + 1]
 	end
 	local coat, trim = turn(COATS, spec.coat, 1), turn(TRIMS, spec.trim, 1)
 	local skin, hair = turn(SKINS, spec.skin, 3), turn(HAIRS, spec.hair, 1)
-	local hat = spec.hat or HATS[(i * 5) % #HATS + 1]
+	local wear, hat = turn(WEARS, spec.wear, 1), turn(HATS, spec.hat, 2)
+	local cloth, dark, plate = coat .. " fabric", "2E2A2C fabric", "7C828C metal"
+	local armour, robe, smith = wear == "armour", wear == "robe", wear == "smith"
 	for side = -1, 1, 2 do
 		local leg, arm = if side < 0 then "legL" else "legR", if side < 0 then "armL" else "armR"
-		add(leg, "box", 0.62, 1.35, 0.66, 0, -0.62, 0, "4A3F55")
-		add(leg, "box", 0.74, 0.42, 1.06, 0, -1.48, -0.16, "5A3A2C")
-		add(arm, "cyl", 0.62, 1.4, 0.62, 0, -0.6, 0, coat)
-		add(arm, "ball", 0.62, 0.62, 0.62, 0, -1.4, 0, skin)
+		add(leg, "box", 0.7, 1.5, 0.76, 0, -0.7, 0, dark)
+		add(leg, "box", 0.66, 1.1, 0.74, 0, -1.86, 0, if armour then plate else "3B2C22 leather")
+		add(leg, "box", 0.7, 0.36, 1.12, 0, -2.52, -0.16, if armour then plate else "2C211B leather")
+		add(arm, "box", 0.6, 1.1, 0.66, 0, -0.42, 0, if smith then skin elseif armour then "3A3B42 fabric" else cloth)
+		add(arm, "box", 0.52, 0.94, 0.56, 0, -1.36, 0, if armour then plate elseif smith then "3B2C22 leather" else cloth, CFrame.Angles(0.06, 0, 0))
+		add(arm, "box", 0.42, 0.44, 0.46, 0, -1.96, -0.02, skin)
+		if armour then
+			add(arm, "box", 1, 0.5, 1.06, side * 0.12, 0.1, 0, plate, CFrame.Angles(0, 0, side * -0.3))
+			add(arm, "box", 0.86, 0.36, 0.94, side * 0.2, -0.28, 0, trim .. " metal", CFrame.Angles(0, 0, side * -0.36))
+		end
 	end
-	add("body", "cyl", 2.3, 0.9, 2.3, 0, 0.1, 0, coat)
-	add("body", "cyl", 1.9, 1.5, 1.9, 0, 1.15, 0, coat)
-	add("body", "cyl", 2, 0.24, 2, 0, 0.62, 0, trim)
-	add("body", "cyl", 1.6, 0.4, 1.6, 0, 1.95, 0, trim)
-	add("head", "ball", 2, 2, 2, 0, 0.9, 0, skin)
-	add("head", "ball", 2.06, 2.06, 2.06, 0, 1.02, 0.2, hair)
+	-- chest, belt and skirt
+	add("body", "box", 1.66, 1.2, 0.96, 0, 1.3, 0, if armour then plate else cloth)
+	add("body", "box", 1.44, 0.8, 0.86, 0, 0.42, 0, if armour then "3A3B42 fabric" else cloth)
+	add("body", "box", 1.54, 0.24, 0.98, 0, 0.08, 0, trim .. " leather")
+	add("body", "box", 0.34, 0.34, 0.12, 0, 0.08, -0.52, "A08447 metal")
+	if armour then
+		add("body", "wedge", 1.5, 0.96, 0.3, 0, 1.34, -0.56, plate, CFrame.Angles(math.pi, 0, 0))
+		add("body", "box", 0.26, 1.1, 0.2, 0, 1.3, -0.66, trim .. " metal")
+		add("body", "box", 0.7, 1.3, 0.2, 0, -0.68, -0.5, cloth)
+	elseif robe then
+		add("body", "box", 1.7, 1.3, 1.3, 0, -0.66, 0, cloth)
+		add("body", "box", 2, 1.26, 1.6, 0, -1.9, 0, cloth)
+		add("body", "box", 0.46, 3.6, 0.16, 0, -0.7, -0.72, trim .. " fabric", CFrame.Angles(0.08, 0, 0))
+	elseif smith then
+		add("body", "box", 1.4, 2.7, 0.18, 0, 0, -0.56, "4A3526 leather")
+	else
+		add("body", "box", 1.6, 0.9, 1.08, 0, -0.44, 0, cloth)
+	end
+	-- the cloak
+	if wear == "cloak" or armour then
+		local cape = (spec.cape or coat) .. " fabric"
+		local long = if armour then 2.9 else 3.9
+		add("cape", "box", 1.9, long * 0.55, 0.16, 0, -long * 0.27, 0.02, cape)
+		add("cape", "box", 2.3, long * 0.5, 0.16, 0, -long * 0.74, 0.12, cape, CFrame.Angles(-0.09, 0, 0))
+		add("body", "box", 2, 0.4, 1.3, 0, 1.92, 0.06, cape)
+		add("body", "box", 0.4, 0.4, 0.14, 0.4, 1.86, -0.64, "A08447 metal", CFrame.Angles(0, 0, math.pi / 4))
+	else
+		add("body", "box", 1.3, 0.34, 1.02, 0, 1.94, 0, trim .. " fabric")
+	end
+	-- the head
+	add("body", "box", 0.5, 0.4, 0.5, 0, 2.1, 0, skin)
+	add("head", "box", 1.08, 1.16, 1.06, 0, 0.62, 0, skin)
+	add("head", "box", 0.8, 0.26, 0.9, 0, 0.02, -0.04, skin)
+	add("head", "box", 0.18, 0.3, 0.2, 0, 0.5, -0.58, skin)
 	for side = -1, 1, 2 do
-		add("head", "box", 0.24, 0.44, 0.14, side * 0.4, 0.88, -0.94, "2B2433")
+		add("head", "box", 0.2, 0.17, 0.06, side * 0.27, 0.68, -0.54, "F2EEE6")
+		add("head", "box", 0.11, 0.17, 0.08, side * 0.25, 0.68, -0.55, "241C22")
+		add("head", "box", 0.32, 0.09, 0.1, side * 0.28, 0.87, -0.55, hair, CFrame.Angles(0, 0, side * 0.14))
 	end
-	add("head", "ball", 0.28, 0.28, 0.28, 0, 0.62, -1, skin)
-	if hat == "bun" then
-		add("head", "ball", 0.95, 0.95, 0.95, 0, 2.15, 0.35, hair)
+	if hat ~= "helm" and hat ~= "hood" then
+		add("head", "box", 1.2, 0.42, 1.2, 0, 1.22, 0.04, hair)
+		add("head", "box", 1.18, 1.1, 0.34, 0, 0.72, 0.5, hair)
+		add("head", "wedge", 1.16, 0.36, 0.3, 0, 1.02, -0.6, hair, CFrame.Angles(math.pi, 0, 0))
+		if hat == "tied" then
+			add("head", "box", 0.5, 0.5, 0.46, 0, 1.24, 0.82, hair, CFrame.Angles(0.5, 0, 0))
+			add("head", "box", 0.34, 1.5, 0.3, 0, 0.5, 0.86, hair, CFrame.Angles(-0.12, 0, 0))
+		end
 	end
-	HEAD[hat](add, turn(COATS, spec.hatColor, 3), trim)
+	if spec.beard then
+		add("head", "box", 0.92, 0.6, 0.36, 0, 0.02, -0.44, hair)
+		add("head", "box", 0.6, 0.5, 0.26, 0, -0.36, -0.44, hair)
+	end
+	HEAD[if HEAD[hat] then hat else "bare"](add, turn(COATS, spec.hatColor or coat, 3), trim)
 	if spec.hold then
-		HOLD[spec.hold](add, spec)
+		-- things are drawn for a hand 1.45 under the shoulder
+		HOLD[spec.hold](function(limb: string, kind: string, sx: number, sy: number, sz: number, x: number, y: number, z: number, color: string, r: CFrame?)
+			add(limb, kind, sx, sy, sz, x, if limb == "armL" or limb == "armR" then y - 0.5 else y, z, color, r)
+		end, spec)
 	end
 end
 
@@ -207,8 +264,10 @@ end
 function Folk.make(spec: any, origin: Vector3, i: number): Person
 	local s = spec.size or ({ 1, 0.92, 1.08, 0.96, 1.04 })[i % 5 + 1]
 	local bits: { Bit } = {}
+	-- a colour may carry a material: "7C828C metal"
 	local function add(limb: string, kind: string, sx: number, sy: number, sz: number, x: number, y: number, z: number, color: string, r: CFrame?)
-		table.insert(bits, { limb = limb, kind = kind, size = Vector3.new(sx, sy, sz) * s, cf = CFrame.new(x * s, y * s, z * s) * (r or CFrame.new()), color = Color3.fromHex(color) })
+		local mat = string.match(color, " (%a+)$") or "smooth"
+		table.insert(bits, { limb = limb, kind = kind, size = Vector3.new(sx, sy, sz) * s, cf = CFrame.new(x * s, y * s, z * s) * (r or CFrame.new()), color = Color3.fromHex(string.sub(color, 1, 6)), mat = mat })
 	end
 	if spec.cat then
 		cat(add, spec)
@@ -312,7 +371,7 @@ function Folk.pose(p: Person, now: number): { [string]: CFrame }
 	if happy then
 		up += 1.3 * abs(sin(t * 5.2))
 	end
-	local swing = sin(p.walked * 1.75 / s) * p.going
+	local swing = sin(p.walked * (if p.cat then 1.75 else 1.15) / s) * p.going
 	local root = CFrame.new(p.at + p.aside + Vector3.new(0, up, 0)) * CFrame.Angles(0, p.yaw, 0)
 	if p.cat then
 		local body = root * CFrame.new(0, (0.95 + 0.05 * abs(swing)) * s, 0)
@@ -323,7 +382,7 @@ function Folk.pose(p: Person, now: number): { [string]: CFrame }
 		}
 	end
 
-	local hips = 1.72 * s + 0.12 * s * abs(swing)
+	local hips = 2.7 * s + 0.1 * s * abs(swing)
 	local bodyTurn, bodyTip, nod = 0, -0.07 * p.going, 0.05 * sin(t * 1.3)
 	local legL, legR = 0.62 * swing, -0.62 * swing
 	local lx, lz, rx, rz = -0.55 * swing, -0.12, 0.55 * swing, 0.12 -- arms: x forward, z outward
@@ -381,7 +440,7 @@ function Folk.pose(p: Person, now: number): { [string]: CFrame }
 		bodyTurn = 0.5 * sin(t * 2)
 	end
 	if job == "fish" or job == "sit" then
-		hips = 0.75 * s
+		hips = 0.5 * s
 		legL, legR = 1.25 + 0.22 * sin(t * 1.6), 1.25 - 0.22 * sin(t * 1.6)
 		if job == "fish" then
 			rx, lx, lz = 0.95 + (if sin(t * 0.7) > 0.93 then 0.3 else 0), 0.8, 0.4
@@ -408,12 +467,14 @@ function Folk.pose(p: Person, now: number): { [string]: CFrame }
 	end
 	local body = root * CFrame.new(0, hips, 0) * CFrame.Angles(bodyTip, bodyTurn, 0)
 	local out: { [string]: CFrame } = {
-		legL = root * CFrame.new(-0.5 * s, hips, 0) * CFrame.Angles(legL, 0, 0), legR = root * CFrame.new(0.5 * s, hips, 0) * CFrame.Angles(legR, 0, 0),
+		legL = root * CFrame.new(-0.42 * s, hips, 0) * CFrame.Angles(legL, 0, 0), legR = root * CFrame.new(0.42 * s, hips, 0) * CFrame.Angles(legR, 0, 0),
 		body = body,
-		armL = body * CFrame.new(-1.12 * s, (1.75 + breath) * s, 0) * CFrame.Angles(lx, 0, lz),
-		armR = body * CFrame.new(1.12 * s, (1.75 + breath) * s, 0) * CFrame.Angles(rx, 0, rz),
-		head = body * CFrame.new(0, (2.08 + breath) * s, 0) * CFrame.Angles(0, p.look - bodyTurn * 0.6, 0) * CFrame.Angles(nod, 0, 0),
-		hold = body * CFrame.new(0, 1.05 * s, -1.45 * s),
+		armL = body * CFrame.new(-1.12 * s, (1.62 + breath) * s, 0) * CFrame.Angles(lx, 0, lz),
+		armR = body * CFrame.new(1.12 * s, (1.62 + breath) * s, 0) * CFrame.Angles(rx, 0, rz),
+		head = body * CFrame.new(0, (2.2 + breath) * s, 0) * CFrame.Angles(0, p.look - bodyTurn * 0.6, 0) * CFrame.Angles(nod, 0, 0),
+		hold = body * CFrame.new(0, 0.86 * s, -1.4 * s),
+		-- the cloak trails behind a walker and moves with the wind
+		cape = body * CFrame.new(0, 1.9 * s, 0.56 * s) * CFrame.Angles(-0.1 - 0.34 * p.going - 0.05 * sin(t * 1.7), 0, 0.04 * sin(t * 1.1)),
 	}
 	if hold == "balls" then
 		for k = 1, 3 do
@@ -433,6 +494,7 @@ end
 
 -- ───────────────────────── in the game ─────────────────────────
 
+local MATERIAL = { smooth = Enum.Material.SmoothPlastic, metal = Enum.Material.Metal, fabric = Enum.Material.Fabric, leather = Enum.Material.Leather }
 local SHAPE = { box = Enum.PartType.Block, ball = Enum.PartType.Ball, cyl = Enum.PartType.Cylinder, wedge = Enum.PartType.Wedge }
 local TALK = { "Hello!", "Good day!", "Nice book!", "Go get them!" }
 
@@ -454,7 +516,7 @@ local function build(p: Person): Body
 		local d = Instance.new("Part")
 		d.Name = bit.limb
 		d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery = true, false, false, false
-		d.Material, d.Color, d.Shape = Enum.Material.SmoothPlastic, bit.color, SHAPE[bit.kind]
+		d.Material, d.Color, d.Shape = MATERIAL[bit.mat] or Enum.Material.SmoothPlastic, bit.color, SHAPE[bit.kind]
 		local round = bit.kind == "cyl"
 		d.Size = if round then Vector3.new(bit.size.Y, bit.size.X, bit.size.Z) else bit.size
 		d.CastShadow = bit.size.X > 1.4 * p.s
@@ -478,7 +540,7 @@ local function say(b: Body, words: string)
 	local Theme = require(ReplicatedStorage:WaitForChild("Shared").Theme)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Bubble"
-	gui.Size, gui.StudsOffsetWorldSpace = UDim2.fromScale(math.clamp(#words * 0.42, 3.4, 9), 1.5), Vector3.new(0, 3.2 * b.p.s, 0)
+	gui.Size, gui.StudsOffsetWorldSpace = UDim2.fromScale(math.clamp(#words * 0.42, 3.4, 9), 1.5), Vector3.new(0, 2.6 * b.p.s, 0)
 	gui.LightInfluence, gui.MaxDistance = 0, 70
 	local card = Instance.new("Frame")
 	card.Size, card.BackgroundColor3, card.BorderSizePixel = UDim2.fromScale(1, 1), Color3.fromHex("FFFDF4"), 0

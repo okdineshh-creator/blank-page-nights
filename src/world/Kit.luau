@@ -26,10 +26,10 @@ export type Shape = {
 	mover: number, -- which moving group it belongs to, 0 = none
 }
 export type Light = { at: Vector3, color: Color3, range: number, power: number, lamp: boolean, fine: boolean, far: boolean, thing: number, mover: number }
-export type Spark = { cf: CFrame, size: Vector3, rate: number, thing: number, smoke: boolean }
+export type Spark = { cf: CFrame, size: Vector3, rate: number, thing: number, kind: string } -- kind: motes smoke mist
 export type Sign = { cf: CFrame, w: number, h: number, text: string, color: Color3, font: string, thing: number, mover: number }
-export type Mark = { name: string, cf: CFrame, size: Vector3 }
-export type Mover = { kind: string, name: string?, cf: CFrame, amount: number, period: number, phase: number, extra: number, path: { Vector3 }? }
+export type Mark = { name: string, cf: CFrame, size: Vector3, seal: number }
+export type Mover = { kind: string, name: string?, seal: number, cf: CFrame, amount: number, period: number, phase: number, extra: number, path: { Vector3 }? }
 export type Thing = { at: Vector3, hub: boolean, last: boolean, first: boolean }
 
 local Kit = {}
@@ -39,7 +39,7 @@ export type Kit = typeof(setmetatable(
 	{} :: {
 		shapes: { Shape }, lights: { Light }, sparks: { Spark }, signs: { Sign }, marks: { Mark }, movers: { Mover }, things: { Thing },
 		colors: { [string]: { color: Color3, slot: string, mat: string } },
-		cf: CFrame, isFine: boolean, isFar: boolean, thing: number, mover: number, seed: number, hub: boolean,
+		cf: CFrame, isFine: boolean, isFar: boolean, thing: number, mover: number, seed: number, hub: boolean, sealNow: number,
 	},
 	Kit
 ))
@@ -50,7 +50,7 @@ function Kit.new(seed: number?): Kit
 	return setmetatable({
 		shapes = {}, lights = {}, sparks = {}, signs = {}, marks = {}, movers = {},
 		things = { { at = Vector3.zero, hub = false, last = false, first = true } },
-		colors = {}, cf = CFrame.new(), isFine = false, isFar = false, thing = 1, mover = 0, seed = seed or 1, hub = false,
+		colors = {}, cf = CFrame.new(), isFine = false, isFar = false, thing = 1, mover = 0, seed = seed or 1, hub = false, sealNow = 1,
 	}, Kit) :: any
 end
 
@@ -148,15 +148,20 @@ end
 --   sway   a hanging lantern or sign, swings harder when somebody runs past (amount degrees)
 --   leaf   a tree crown that leans with the wind   bend   grass: wind, and it leans away from the player
 --   cloth  strip number amount of a hanging banner, extra high      flag  the same, flying toward +x, extra long
+--   kite   rides in the wind (amount = 0 the kite, 1 and up the pieces of its tail, extra = how wide it rides)
+--   blink  lightning: there for a moment, then gone until the next period
 --   travel crosses the whole sky (amount = how far, period = how long)
 --   page   turns over like a page around z (amount degrees)         door  opens when somebody is within extra studs
 --   press  a plank 20 wide that sinks by amount underfoot, extra = half its depth, period = the pitch of its note
 --   hop    jumps amount high when somebody runs within extra studs
 --   fly    circles and flaps (extra = 1 left wing, 2 right wing)
 --   flee   sits until a player comes near, then flies three rounds (amount = how high, period = how long, extra as fly)
+--   wake   stands still, and lights up when somebody is within extra studs (amount = how much of it shows while it sleeps)
+-- Inside a named group the new group keeps that name, so a turning ring is still a part of its seal.
 function Kit.moving(self: Kit, kind: string, amount: number, period: number, fn: () -> (), extra: number?, phase: number?)
 	local keep = self.mover
-	table.insert(self.movers, { kind = kind, cf = self.cf, amount = amount, period = period, phase = phase or self:rand(), extra = extra or 0 })
+	local up = self.movers[keep]
+	table.insert(self.movers, { kind = kind, name = up and up.name, seal = self.sealNow, cf = self.cf, amount = amount, period = period, phase = phase or self:rand(), extra = extra or 0 })
 	self.mover = #self.movers
 	fn()
 	self.mover = keep
@@ -180,13 +185,35 @@ function Kit.path(self: Kit, points: { { number } }, speed: number, fn: () -> ()
 	self.movers[i].path = path
 end
 
+-- the string of a kite, from the ground at a to the kite at b. reach, period and phase are those of the kite
+function Kit.tether(self: Kit, a: { number }, b: { number }, wide: number, color: string, reach: number, period: number, phase: number)
+	local from, to = self.cf * Vector3.new(a[1], a[2], a[3]), self.cf * Vector3.new(b[1], b[2], b[3])
+	local long = (to - from).Magnitude
+	local keep = self.cf
+	self.cf = CFrame.lookAt(from, to)
+	local i = #self.movers + 1
+	self:moving("tether", 0, period, function()
+		self:box(wide, wide, long, 0, 0, -long / 2, color, { shade = false })
+	end, reach, phase)
+	self.movers[i].path = { to }
+	self.cf = keep
+end
+
 -- a group the game looks up by name, such as the barrier's cracks or a gate's lock
 function Kit.named(self: Kit, name: string, fn: () -> ())
 	local keep = self.mover
-	table.insert(self.movers, { kind = "named", name = name, cf = self.cf, amount = 0, period = 1, phase = 0, extra = 0 })
+	table.insert(self.movers, { kind = "named", name = name, seal = self.sealNow, cf = self.cf, amount = 0, period = 1, phase = 0, extra = 0 })
 	self.mover = #self.movers
 	fn()
 	self.mover = keep
+end
+
+-- everything drawn inside fn belongs to seal number n: 1 the great one at the gate, 2 to 4 between the fight circles,
+-- 5 the way on
+function Kit.seal(self: Kit, n: number, fn: () -> ())
+	self.sealNow = n
+	fn()
+	self.sealNow = 1
 end
 
 local function shape(self: Kit, kind: string, size: Vector3, at: CFrame, color: string, o: Opts?)
@@ -205,6 +232,10 @@ local function shape(self: Kit, kind: string, size: Vector3, at: CFrame, color: 
 	})
 end
 
+-- any shape, any way round: box ball cyl wedge corner
+function Kit.place(self: Kit, kind: string, sx: number, sy: number, sz: number, at: CFrame, color: string, o: Opts?)
+	shape(self, kind, Vector3.new(sx, sy, sz), at, color, o)
+end
 -- centre at x, y, z
 function Kit.box(self: Kit, sx: number, sy: number, sz: number, x: number, y: number, z: number, color: string, o: Opts?)
 	shape(self, "box", Vector3.new(sx, sy, sz), CFrame.new(x, y, z), color, o)
@@ -303,11 +334,15 @@ end
 -- ───────────── lights, signs, marks ─────────────
 -- glowing motes that rise inside a box, for ruins and magic places. rate = how many a second
 function Kit.motes(self: Kit, sx: number, sy: number, sz: number, x: number, y: number, z: number, rate: number)
-	table.insert(self.sparks, { cf = self.cf * CFrame.new(x, y, z), size = Vector3.new(sx, sy, sz), rate = rate, thing = self.thing, smoke = false })
+	table.insert(self.sparks, { cf = self.cf * CFrame.new(x, y, z), size = Vector3.new(sx, sy, sz), rate = rate, thing = self.thing, kind = "motes" })
+end
+-- low mist that drifts inside a box. rate = puffs a second, 0.3 to 1.5
+function Kit.mist(self: Kit, sx: number, sz: number, x: number, y: number, z: number, rate: number)
+	table.insert(self.sparks, { cf = self.cf * CFrame.new(x, y, z), size = Vector3.new(sx, 2, sz), rate = rate, thing = self.thing, kind = "mist" })
 end
 -- smoke from a chimney. size = how wide a puff gets
 function Kit.smoke(self: Kit, x: number, y: number, z: number, size: number)
-	table.insert(self.sparks, { cf = self.cf * CFrame.new(x, y, z), size = Vector3.new(size, 1, size), rate = 1, thing = self.thing, smoke = true })
+	table.insert(self.sparks, { cf = self.cf * CFrame.new(x, y, z), size = Vector3.new(size, 1, size), rate = 1, thing = self.thing, kind = "smoke" })
 end
 
 function Kit.light(self: Kit, x: number, y: number, z: number, color: string, range: number, power: number)
@@ -324,7 +359,7 @@ end
 -- a named place other code can find: "altar", "gate_paperwood". Faces -z
 function Kit.mark(self: Kit, name: string, x: number, y: number, z: number, size: { number }?, ry: number?)
 	local s = size or { 6, 6, 6 }
-	table.insert(self.marks, { name = name, cf = self.cf * CFrame.new(x, y, z) * turn({ 0, ry or 0, 0 }), size = Vector3.new(s[1], s[2], s[3]) })
+	table.insert(self.marks, { name = name, seal = self.sealNow, cf = self.cf * CFrame.new(x, y, z) * turn({ 0, ry or 0, 0 }), size = Vector3.new(s[1], s[2], s[3]) })
 end
 -- an invisible wall along a list of points { x, z }, so nobody walks out of the area
 function Kit.fence(self: Kit, points: { { number } })
@@ -333,7 +368,7 @@ function Kit.fence(self: Kit, points: { { number } })
 		local dx, dz = b[1] - a[1], b[2] - a[2]
 		local long = math.sqrt(dx * dx + dz * dz)
 		local cf = self.cf * CFrame.new((a[1] + b[1]) / 2, 30, (a[2] + b[2]) / 2) * CFrame.Angles(0, -math.atan2(dz, dx), 0)
-		table.insert(self.marks, { name = "edge", cf = cf, size = Vector3.new(long + 1, 60, 2) })
+		table.insert(self.marks, { name = "edge", seal = 1, cf = cf, size = Vector3.new(long + 1, 60, 2) })
 	end
 end
 
