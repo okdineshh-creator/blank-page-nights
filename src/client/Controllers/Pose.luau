@@ -217,6 +217,7 @@ function Pose.cast(player: Player, source: string, attack: Types.Attack, c: any)
 		if pet then
 			pet.rig:play(attack.clip or "attack", { hit = c.hit })
 			c.start = pet.shown or pet.at -- where it really stands. c.root is the player
+			c.home = c.start
 			pet.act = { fx = attack.fx or attack.id, at = os.clock(), c = c }
 		end
 		if ultimate then

@@ -244,7 +244,7 @@ local function show(gui: ScreenGui)
 	end)
 end
 
--- About two minutes. The player's own save comes back at the end.
+-- About three minutes. The player's own save comes back at the end.
 function Checkup.run()
 	if Checkup.running then
 		return
@@ -283,13 +283,16 @@ function Checkup.run()
 		end)
 	end
 	for _, beast in Content.beasts do
-		if Content.grind.Beast.devils[beast.id] then
-			Actions.cheat("beast", beast.id)
+		local devil = Content.grind.Beast.devils[beast.id]
+		Actions.cheat("beast", beast.id)
+		if devil then
 			step(beast.name, function()
 				return fight(3)
 			end)
-			step(`{beast.name}, ultimate`, ultimate)
+		elseif Run.phase ~= "fight" then
+			toFight()
 		end
+		step(`{beast.name}, ultimate`, ultimate)
 	end
 	step("Way home", function()
 		Actions.leave()

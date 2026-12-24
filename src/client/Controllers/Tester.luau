@@ -113,7 +113,7 @@ function Tester.start()
 		})
 	end
 	words("Only in Studio. Players never see it.", 8)
-	button(panel, "Check the whole game (2 min)", 8, 34, WIDE, function()
+	button(panel, "Check the whole game (3 min)", 8, 34, WIDE, function()
 		panel.Visible = false
 		Checkup.run()
 	end)

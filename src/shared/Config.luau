@@ -4,7 +4,7 @@
 
 local Config = {}
 
-Config.Version = "0.8.0"
+Config.Version = "0.9.0"
 Config.StoreName = "BlankPageNights_v1"
 Config.MaxPlayers = 20 -- also set in Studio: Game Settings > Places > Max players
 

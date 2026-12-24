@@ -5,18 +5,6 @@
 -- wild = how the same beast fights you before it trusts you (damage there = share of your health).
 return {
 	{
-		id = "emberhound", name = "Ember Hound", title = "Chases its own sparks", element = "fire", rarity = "uncommon", area = "paperwood",
-		about = "Every paper tree here has one scorched root",
-		basic = { id = "emberhound.basic", name = "Hot Bite", shape = "bolt", speed = 85, damage = 0.45, cooldown = 1.2 },
-		special = { id = "emberhound.special", name = "Three Barks", shape = "fan", range = 18, angle = 70, count = 3, gap = 0.28, damage = 0.8, warn = 0.8, cooldown = 11 },
-		ultimate = { id = "emberhound.ultimate", name = "Flare Leap", shape = "line", range = 26, radius = 4, damage = 9, cooldown = 45, clip = "ultimate" },
-		wild = { speed = 17, reach = 16, attacks = {
-			{ id = "emberhound.wild1", name = "Flare Leap", shape = "charge", range = 26, radius = 4, damage = 0.18, warn = 1.0, cooldown = 5, clip = "attack" },
-			{ id = "emberhound.wild2", name = "Three Barks", shape = "fan", range = 22, angle = 80, count = 3, gap = 0.35, damage = 0.1, warn = 1.0, cooldown = 7, clip = "special" },
-			{ id = "emberhound.wild3", name = "Flare Leap", shape = "burst", radius = 8, damage = 0.28, warn = 1.4, cooldown = 10, clip = "ultimate" },
-		} },
-	},
-	{
 		id = "amberhorn", name = "Amberhorn", title = "Seed in the amber", element = "earth", rarity = "rare", area = "paperwood",
 		about = "Grass follows wherever it walks",
 		basic = { id = "amberhorn.basic", name = "Horn Poke", shape = "bolt", speed = 70, damage = 0.55, cooldown = 1.4 },
@@ -50,24 +38,6 @@ return {
 			{ id = "candlehorn.wild1", name = "Eight Flames", shape = "rain", count = 8, gap = 0.16, range = 26, radius = 4.5, damage = 0.13, warn = 1.0, cooldown = 6, clip = "special" },
 			{ id = "candlehorn.wild2", name = "Antler Sweep", shape = "sweep", range = 22, angle = 200, time = 0.8, radius = 3, damage = 0.2, warn = 1.0, cooldown = 5, clip = "attack" },
 			{ id = "candlehorn.wild3", name = "Lights Out", shape = "flood", count = 3, radius = 9, damage = 0.36, warn = 2.4, cooldown = 13, clip = "ultimate" },
-		} },
-	},
-	{
-		id = "overlord", name = "Infernal Overlord", title = "Burnt the first library", element = "fire", rarity = "mythic", rank = "DEVIL", area = "kilnDeep", fromLoop = 3,
-		about = "They crowned it for the fire. The crown broke. The fire did not go out.",
-		basic = { id = "overlord.basic", name = "Black Claw", shape = "bolt", speed = 90, damage = 0.95, warn = 0.5, cooldown = 1.3 },
-		chain = { -- a devil goes through these one after the other instead of repeating the basic one
-			{ id = "overlord.claw", fx = "overlord.basic", name = "Black Claw", shape = "bolt", speed = 90, damage = 0.95, warn = 0.5, cooldown = 1.3 },
-			{ id = "overlord.wingstorm", name = "Wings of Ash", shape = "fan", range = 40, angle = 110, damage = 1.25, push = 10, warn = 0.68, cooldown = 2, clip = "wingstorm" },
-			{ id = "overlord.furnace", name = "Furnace", shape = "line", range = 46, radius = 6, damage = 1.6, warn = 0.7, cooldown = 2.4, clip = "furnace" },
-			{ id = "overlord.crownfall", name = "Falling Crown", shape = "rain", count = 5, gap = 0.14, range = 13, radius = 6, damage = 0.5, warn = 0.86, cooldown = 2.4, clip = "crownfall" },
-		},
-		special = { id = "overlord.special", name = "Crown of Cinders", shape = "burst", radius = 12, count = 2, gap = 0.7, damage = 2.6, stun = 1.2, warn = 0.8, cooldown = 11 },
-		ultimate = { id = "overlord.ultimate", name = "Burn the Page", shape = "burst", radius = 60, damage = 45, cooldown = 75, clip = "ultimate" },
-		wild = { speed = 13, reach = 24, attacks = {
-			{ id = "overlord.wild1", name = "Crown", shape = "burst", radius = 12, count = 2, gap = 0.8, damage = 0.18, warn = 1.1, cooldown = 6, clip = "special" },
-			{ id = "overlord.wild2", name = "Black Claw", shape = "fan", range = 24, angle = 140, damage = 0.22, warn = 0.95, cooldown = 5, clip = "attack" },
-			{ id = "overlord.wild3", name = "Burn the Page", shape = "burst", radius = 20, count = 2, gap = 1.4, damage = 0.3, warn = 2.0, cooldown = 13, clip = "ultimate", linger = { radius = 12, time = 8, gap = 0.75, damage = 0.05 } },
 		} },
 	},
 	{

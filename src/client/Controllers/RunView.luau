@@ -54,6 +54,7 @@ local Rigs: any, Fx: any, Stage: any, Screen: any = nil, nil, nil, nil
 local late = 0 -- seconds the picture has fallen behind in a hit-stop
 local KIND = { knight = "Knights", boss = "Bosses", beast = "Beasts", swarm = "Knights" }
 local ANIMAL = 1.25 -- size of an animal that runs with the knights
+local COLOUR = 0.85 -- enemies are a little pale until they fall, then they get all their colour back
 
 function Run.on(event: string, fn: (any) -> ()): () -> ()
 	listeners[event] = listeners[event] or {}
@@ -116,7 +117,7 @@ local function spawnRig(foe: Foe, at: CFrame): any
 	local rig: any = nil
 	if Rigs then
 		local size = if foe.kind == "beast" and not foe.boss then ANIMAL else nil
-		local ok, made = pcall(Rigs.spawn, KIND[foe.kind], foe.content, { at = at, detail = if low() then 1 elseif foe.boss then 3 else 2, colour = 0, scale = size })
+		local ok, made = pcall(Rigs.spawn, KIND[foe.kind], foe.content, { at = at, detail = if low() then 1 elseif foe.boss then 3 else 2, colour = COLOUR, scale = size })
 		rig = if ok then made else nil
 	end
 	return rig or Plain.rig(foe.kind, foe.content, at)
@@ -263,8 +264,9 @@ local function describe(attack: Types.Attack, e: any, color: Types.Element, o: a
 			(spots :: any)[i] = flat(s[1], s[2])
 		end
 	end
+	local root = stand(flat(e.x, e.z), e.face)
 	local fixed: { [string]: any } = {
-		attack = attack, color = color, root = stand(flat(e.x, e.z), e.face), to = to, hit = hit, spots = spots, hits = {},
+		attack = attack, color = color, root = root, home = root, to = to, hit = hit, spots = spots, hits = {},
 		seed = math.floor(e.hitAt * 1000) % 1000, power = math.clamp(attack.damage / 3, 0.2, 1), mine = o.mine, low = low(), calm = calm(),
 		arena = Run.radius,
 		socket = o.socket, bone = o.bone or o.socket,
