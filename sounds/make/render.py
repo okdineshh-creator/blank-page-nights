@@ -16,6 +16,7 @@ def names():
     import extra  # noqa: F401
     import life  # noqa: F401
     import fires  # noqa: F401
+    import dark  # noqa: F401
     import loop  # noqa: F401
 
     return effects.LIST

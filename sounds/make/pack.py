@@ -21,7 +21,7 @@ HEAD = 1.0  # the file starts with one clean tock at 0.5 s: the Studio check use
 
 
 DONE = json.load(open("uploaded.json"))
-NEW = "bpn-effects-3"
+NEW = "bpn-effects-4"
 
 
 def pack(names):
@@ -86,7 +86,7 @@ def main(project):
         cuts |= pack(new)
         home |= {name: NEW for name in new}
     tracks, places = DONE["music"], DONE["places"]
-    files = sorted(set(home.values())) + ["bpn-places"] + sorted({t["file"] for t in tracks.values()})
+    files = sorted(set(home.values())) + ["bpn-places"] + sorted({f["file"] for t in tracks.values() for f in (t, t.get("spare", t))})
     rows = []
     for name, e in render.names().items():
         list_ = ", ".join(f"{{ {a:g}, {b:g} }}" for a, b in cuts[name])
@@ -97,9 +97,12 @@ def main(project):
     assert not [n for n in WORDS if n not in known], [n for n in WORDS if n not in known]
     assert len(words) == len({w.split()[0] for w in words}), "a word stands twice"
     songs = []
+    def regions(t):
+        return ", ".join(f"{k} = {{ {sec4(a)}, {sec4(b)} }}" for k, (a, b) in t["layers"].items())
+
     for name, t in tracks.items():
-        layers = ", ".join(f"{k} = {{ {sec4(a)}, {sec4(b)} }}" for k, (a, b) in t["layers"].items())
-        songs.append(f"\t\t{key(name)} = {{ file = \"{t['file']}\", volume = {t['volume']:g}, place = {lua(t['place'])}, layers = {{ {layers} }} }},")
+        spare = f", spare = {{ file = \"{t['spare']['file']}\", layers = {{ {regions(t['spare'])} }} }}" if "spare" in t else ""
+        songs.append(f"\t\t{key(name)} = {{ file = \"{t['file']}\", volume = {t['volume']:g}, place = {lua(t['place'])}, layers = {{ {regions(t)} }}{spare} }},")
     air = [f"\t\t{key(name)} = {{ {a:g}, {b:g} }}," for name, (a, b) in places.items()]
     text = f"""--!strict
 -- Every sound and song by name. All of them are our own, made in code by sounds/*.py, which also writes this file:
@@ -120,6 +123,7 @@ export type Track = {{
 	file: string, volume: number,
 	place: boolean, -- the music of a place. Anything else is a show, and the place's music comes back after it
 	layers: {{ [string]: {{ number }} }}, -- calm, fight and boss: same length, they play on top of each other
+	spare: {{ file: string, layers: {{ [string]: {{ number }} }} }}?, -- plays while the file above is not uploaded
 }}
 
 return {{

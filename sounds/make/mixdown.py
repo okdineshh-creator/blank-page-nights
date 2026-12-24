@@ -1,6 +1,7 @@
 """Plays the sound log of a test fight the way the game would, so the whole mix can be measured and heard before any upload.
 mixdown.py log.tsv out.ogg [start] [length]"""
 import json
+import os
 import re
 import subprocess
 import sys
@@ -70,6 +71,7 @@ def main(log, out, start=0.0, length=60.0):
         played += 1
     # music: which place, which mood, second by second
     tracks = json.load(open("out/music.json"))
+    newer = {"city": "city2", "chimewick": "chimewick2"} if os.path.exists("music5.json") else {}
     grid = 100
     gains, home, mood, now = {}, None, "calm", None
     level = {}
@@ -102,7 +104,7 @@ def main(log, out, start=0.0, length=60.0):
     for (name, l), g in gains.items():
         if g.max() <= 0:
             continue
-        x = np.load(f"out/music/{name}.{l}.npy").astype(float)
+        x = np.load(f"out/music/{newer.get(name, name)}.{l}.npy").astype(float)
         i0 = int(begun[name] * SR)
         idx = (np.arange(n) - i0) % len(x)
         env = np.interp(np.arange(n), np.arange(len(g)) * SR / grid, g)

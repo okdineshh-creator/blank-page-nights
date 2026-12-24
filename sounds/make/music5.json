@@ -1,0 +1,32 @@
+{
+ "city": {
+  "file": "bpn-music-5",
+  "volume": 0.5,
+  "place": true,
+  "layers": {
+   "calm": [
+    0.9,
+    76.6895
+   ]
+  }
+ },
+ "chimewick": {
+  "file": "bpn-music-5",
+  "volume": 0.5,
+  "place": true,
+  "layers": {
+   "calm": [
+    78.0895,
+    131.4228
+   ],
+   "fight": [
+    132.8228,
+    186.1561
+   ],
+   "boss": [
+    187.5561,
+    240.8895
+   ]
+  }
+ }
+}
