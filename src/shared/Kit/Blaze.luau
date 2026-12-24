@@ -12,11 +12,13 @@ local UP = Vector3.new(0, 1, 0)
 local Blaze = {}
 
 -- one table for each run of colours, handed over again every frame
-export type Tone = { edge: { Color3 }, body: { Color3 }, heart: { Color3 }, pour: { Color3 }?, core: { Color3 }?, glow: Color3, vein: { Color3 } }
+export type Tone = { edge: { Color3 }, body: { Color3 }, heart: { Color3 }, pour: { Color3 }?, core: { Color3 }?, rise: { Color3 }?, shine: { Color3 }?, glow: Color3, vein: { Color3 } }
 Blaze.fireTone = {
 	edge = { hex("C8380C"), hex("8E1A08"), hex("330B08"), hex("140A0A") },
 	body = { hex("FFC256"), hex("FF7A1C"), hex("C62E08"), hex("4A0C04") },
 	heart = { hex("FFFBEA"), hex("FFE08A"), hex("FF8A2A") },
+	rise = { hex("FFC05A"), hex("FF8A2A"), hex("F0601A"), hex("C83E0E") },
+	shine = { hex("FFF2CC"), hex("FFD88A"), hex("FFB04A"), hex("FF8A2E") },
 	glow = hex("FF8A34"),
 	vein = { hex("5A1206"), hex("E04A10"), hex("FFC45C"), hex("FFF6DC") },
 } :: Tone
@@ -25,8 +27,10 @@ Blaze.hellTone = {
 	edge = { hex("A01410"), hex("5E0A10"), hex("1E070C"), hex("0C060A") },
 	body = { hex("FF9A3A"), hex("F03A14"), hex("9A0E12"), hex("2E0408") },
 	heart = { hex("FFF6E2"), hex("FFC46A"), hex("FF5A1E") },
-	pour = { hex("FFE9BE"), hex("FFA03E"), hex("F23C14"), hex("A01014"), hex("2A060A") },
-	core = { hex("FFF6E2"), hex("FFB04E"), hex("F0401A"), hex("6E0C10"), hex("16080A") },
+	pour = { hex("FFC070"), hex("FF7A2A"), hex("DE2E14"), hex("8E0E14"), hex("22060A") },
+	core = { hex("FFD9A0"), hex("FF9038"), hex("DE3216"), hex("6A0B10"), hex("16080A") },
+	rise = { hex("F4701F"), hex("DE3E18"), hex("AE2214"), hex("701014") },
+	shine = { hex("FFCB8A"), hex("FF923E"), hex("F05E22"), hex("C4341A") },
 	glow = hex("FF5A26"),
 	vein = { hex("3E060A"), hex("C41A14"), hex("FF7A2E"), hex("FFE9BE") },
 } :: Tone
@@ -79,7 +83,7 @@ function Blaze.fire(d: D, at: Vector3, t: number, o: Fire)
 	local body = o.body or 1
 	if body > 0 then
 		d:emit("blaze", cf * CFrame.new(0, high * 0.06, 0), Vector3.new(wide, high * 0.08, wide), scale, body * on, tone.pour)
-		d:emit("heart", cf * CFrame.new(0, high * 0.06, 0), Vector3.new(wide * 0.6, high * 0.05, wide * 0.6), scale * 0.8, body * on)
+		d:emit("heart", cf * CFrame.new(0, high * 0.06, 0), Vector3.new(wide * 0.6, high * 0.05, wide * 0.6), scale * 0.8, body * on * 0.6, tone.core)
 	end
 	if (o.smoke or 1) > 0 then
 		d:emit("soot", cf * CFrame.new(0, high * 0.85, 0), Vector3.new(wide * 0.7, high * 0.2, wide * 0.7), scale * 0.72, (o.smoke or 1) * on)
@@ -99,10 +103,11 @@ function Blaze.fire(d: D, at: Vector3, t: number, o: Fire)
 		Blaze.tongue(d, foot, lean, high * (0.72 + 0.5 * Ease.rand(s + k * 1.3)) * (1 - 0.5 * far / math.max(wide, 0.1)), x, t, s, tone, i % 2 == 0)
 	end
 	if (o.light or 1) > 0 then
-		d:light(at + up.Unit * high * 0.5, tone.glow, high * 4, 1.7 * on * (o.light or 1) * (0.88 + 0.12 * math.sin(t * 19 + seed)))
+		d:light(at + up.Unit * high * 0.5, tone.glow, high * 3.4, 0.9 * on * (o.light or 1) * (0.88 + 0.12 * math.sin(t * 19 + seed)))
 	end
 end
 
+local COLUMN_FADE = { 0.9, 1, 1, 0.75 }
 -- a column of fire that goes up through the sky. x 0 it breaks out, 1 it is gone. rich: the big one, with everything
 function Blaze.column(d: D, at: Vector3, t: number, x: number, wide: number, high: number, seed: number, rich: boolean, tone: Tone?)
 	if x <= 0 or x >= 1 then
@@ -113,14 +118,19 @@ function Blaze.column(d: D, at: Vector3, t: number, x: number, wide: number, hig
 	local thin = 1 - Ease.at(x, 0.5, 1) ^ 1.6
 	local r = wide * thin
 	local h = high * up
-	local beat = 1 + 0.06 * math.sin(t * 41 + seed)
-	-- the white heart
-	d:post(at + UP * h * 0.5, r * 0.5 * beat, h, look.heart[1], 1)
-	if not d.low then
-		d:post(at + UP * h * 0.5, r * 0.86 * beat, h, look.heart[2], 0.5)
+	local side = Vector3.new(d.eye.RightVector.X, 0, d.eye.RightVector.Z)
+	side = if side.Magnitude < 0.05 then Vector3.xAxis else side.Unit
+	local near = Vector3.new(d.eye.LookVector.X, 0, d.eye.LookVector.Z) * -0.2 * r
+	-- its body: broad ribbons that sway against each other, dark outside, bright inside
+	for i = 1, if d.low then 2 else 4 do
+		local sway = side * r * (0.14 + 0.05 * i) * math.sin(t * (5 + 2.3 * i) + seed + i * 2.1)
+		local off = side * r * 0.24 * (if i == 2 then 1 elseif i == 3 then -1 else 0) + near * i * 0.25
+		local w = r * (if i == 1 then 4.6 elseif i == 4 then 1.7 else 2.7) * (1 + 0.05 * math.sin(t * 37 + i))
+		local colors = if i == 1 then look.edge elseif i == 4 or d.low then (look.shine or look.heart) else (look.rise or look.body)
+		d:lick(at + off, at + off + UP * h * 0.33 + sway, at + off + UP * h * 0.66 - sway, at + off + UP * h * (if i == 4 then 0.86 else 1), w * 1.15, w * 0.8, colors, COLUMN_FADE, thin * (if i == 4 then 0.9 else 1), if i == 1 then "dark" else "soft")
 	end
 	-- fire racing up around it
-	local n = if d.low then 7 elseif rich then 22 else 9
+	local n = if d.low then 6 elseif rich then 24 else 9
 	for i = 1, n do
 		local s = seed + i * 2.17
 		local own = t * (2.1 + 0.9 * Ease.rand(s)) + Ease.rand(s + 4)
@@ -131,18 +141,18 @@ function Blaze.column(d: D, at: Vector3, t: number, x: number, wide: number, hig
 		local out = Vector3.new(math.cos(turn), 0, math.sin(turn))
 		local across = Vector3.new(-out.Z, 0, out.X)
 		local a = at + out * r * 0.55 + UP * math.max(0, y)
-		local b = at + out * r * (0.8 + 0.5 * k) + across * r * 0.4 + UP * math.min(h, y + long)
+		local b = at + out * r * (0.85 + 0.6 * k) + across * r * 0.4 + UP * math.min(h, y + long)
 		if (b - a).Magnitude > 1 then
 			local w = r * (0.9 + 0.4 * Ease.rand(s + 1)) * Ease.bump(math.clamp(0.12 + k * 0.8, 0, 1))
 			d:lick(a, a:Lerp(b, 0.33) + out * r * 0.35, a:Lerp(b, 0.7) - across * r * 0.45, b, w, w * 0.4, if i % 3 == 0 then look.edge else look.body, STREAK_FADE, thin, if i % 3 == 0 then "dark" else "soft")
 		end
 	end
 	local scale = wide / 1.9
-	d:emit("blaze", CFrame.new(at + UP * h * 0.42), Vector3.new(r * 1.5, h * 0.8, r * 1.5), scale, (if rich then 3.4 else 1.3) * thin, look.pour)
-	d:emit("fireball", CFrame.new(at + UP * wide * 0.3), Vector3.new(r * 1.4, 0.5, r * 1.4), scale * 0.8, (if rich then 0.5 else 0.2) * thin, look.core)
-	d:emit("soot", CFrame.new(at + UP * h * 0.75), Vector3.new(r * 2.6, h * 0.45, r * 2.6), scale * 0.95, (if rich then 2.4 else 0.8) * thin)
+	d:emit("blaze", CFrame.new(at + UP * h * 0.42), Vector3.new(r * 1.7, h * 0.8, r * 1.7), scale, (if rich then 2.6 else 1) * thin, look.pour)
+	d:emit("fireball", CFrame.new(at + UP * wide * 0.3), Vector3.new(r * 1.4, 0.5, r * 1.4), scale * 0.8, (if rich then 0.4 else 0.2) * thin, look.core)
+	d:emit("soot", CFrame.new(at + UP * h * 0.75), Vector3.new(r * 2.6, h * 0.45, r * 2.6), scale * 0.95, (if rich then 2.6 else 0.8) * thin)
 	d:emit("embers", CFrame.new(at + UP * h * 0.3), Vector3.new(r * 3, h * 0.6, r * 3), scale * 0.7, (if rich then 5 else 1.5) * thin)
-	d:light(at + UP * wide, look.glow, wide * 9, 4 * thin)
+	d:light(at + UP * wide, look.glow, wide * 6, 1.5 * thin)
 end
 
 -- fire that runs outward over the ground in a ring. r: where it is now. on fades it
@@ -294,7 +304,7 @@ function Blaze.field(d: D, at: Vector3, t: number, r: number, on: number, tone: 
 	for i = 0, seg - 1 do
 		d:ring(CFrame.new(at + UP * 0.3) * CFrame.Angles(0, i / seg * 2 * math.pi + 0.2 * math.sin(t * 0.7 + i), 0), r * on, 0.24 + 0.1 * math.sin(t * 5 + i * 2), look.vein[3], 0.9, 360 / seg * 0.8)
 	end
-	d:light(at + UP * 5, look.glow, r * 2.6, (1.7 + 0.25 * math.sin(t * 9) + 0.15 * math.sin(t * 23)) * on)
+	d:light(at + UP * 5, look.glow, r * 2.4, (0.9 + 0.14 * math.sin(t * 9) + 0.08 * math.sin(t * 23)) * on)
 end
 
 -- a hole blown into the floor: broken slabs thrown up around it, a black bowl that cools down. t from the blow.
@@ -348,7 +358,7 @@ function Blaze.blast(d: D, at: Vector3, t: number, size: number, tone: Tone?)
 		d:emit("burst", cf, Vector3.new(size * 0.3, 0.3, size * 0.3), size / 9, 1)
 		d:emit("roll", cf, Vector3.new(size * 0.4, 0.3, size * 0.4), size / 9, 1.4)
 	end
-	d:light(at + UP * size * 0.2, look.glow, size * 4, 3.4 * (1 - t / 0.3))
+	d:light(at + UP * size * 0.2, look.glow, size * 2.6, 1.5 * (1 - t / 0.3))
 end
 
 return Blaze

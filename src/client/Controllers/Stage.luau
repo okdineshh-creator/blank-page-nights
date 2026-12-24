@@ -19,6 +19,7 @@ local Rigs = require(script.Parent.Rigs)
 type Line = Kit.Line
 type Thing = { it: any, x: number, z: number, gone: boolean }
 type Show = {
+	cut: boolean?, -- the camera jumps back instead of flying
 	c: any, book: any, info: any, entry: any, line: Line, depth: Kit.Depth, t: number,
 	camera: boolean, hold: number, back: number?, -- back: seconds since the camera started to return
 	left: boolean, -- the player asked for it to end early
@@ -336,11 +337,13 @@ local function realm(show: Show, t: number, clock: number?)
 	end
 end
 
--- nobody looks at the painted paper from behind
+-- Nobody looks at the painted paper from behind, or stands inside the things in front of it. An enemy at the rim of the
+-- arena would otherwise push the camera in there.
+local RIM = 14
 local function inside(place: any, eye: Vector3): Vector3
 	local mid: Vector3 = place.at.Position
 	local flat = Vector3.new(eye.X - mid.X, 0, eye.Z - mid.Z)
-	local far = place.radius - 4
+	local far = place.radius - RIM
 	if flat.Magnitude > far then
 		flat = flat.Unit * far
 	end
@@ -388,6 +391,7 @@ local function finish(show: Show)
 		closeCurtain()
 	end
 	if show.view then
+		Painter.steady = false
 		return
 	end
 	if show.beast then
@@ -422,8 +426,8 @@ local function look(show: Show, view: any, camera: Camera, heat: number)
 	end
 	local now = os.clock()
 	local cf = CFrame.lookAt(eye, view.look) * CFrame.Angles(0, 0, math.rad(view.roll + 0.5 * heat * math.sin(now * 31)))
-	if k > 0 and (own.Position - eye).Magnitude > 150 then
-		k = if k > 0.4 then 1 else 0 -- the player was taken to another place meanwhile: cut, do not fly through the houses
+	if k > 0 and (show.cut or (own.Position - eye).Magnitude > 150) then
+		k = if k > 0.4 then 1 else 0 -- the player was taken to another place meanwhile, or a giant stands in the way: cut, do not fly through it
 	end
 	camera.CFrame = if k > 0 then cf:Lerp(own, k) else cf
 	camera.FieldOfView = view.fov + (lens - view.fov) * k + 1.3 * heat * math.sin(now * 23)
@@ -614,9 +618,10 @@ function Stage.scene(o: Scene): (() -> ())?
 	if held or not gui then
 		return nil
 	end
-	local show: any = { view = o.view, hold = o.length, t = 0, camera = true, back = nil, left = false }
+	local show: any = { view = o.view, hold = o.length, t = 0, camera = true, back = nil, left = false, cut = true }
 	table.insert(shows, show)
 	held = show
+	Painter.steady = true
 	local view = Workspace.CurrentCamera
 	lens = if view then view.FieldOfView else 70
 	openCurtain(o.title or "", o.under or "", o.color or C.goldPale, o.length)

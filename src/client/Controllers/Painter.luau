@@ -20,6 +20,7 @@ local FLAT = 0.06
 local PAPER = Color3.fromHex("E9DDC2") -- the back of a painted sheet
 
 Painter.low = false -- weak phone, or the light effects setting
+Painter.steady = false -- true while a scene must keep step with its sound: no hit pause and no slow motion then
 Painter.missed = 0 -- pieces that found no room, for tests
 -- How many parts all figures together may move in one picture. Yours and your enemies come first, everybody else takes turns
 -- with the rest (Rigs). It follows the device: less while pictures come late, more while there is time.
@@ -718,7 +719,9 @@ function Painter.pass(dt: number): number
 		return passed
 	end
 	local speed: number = 1
-	if Screen and Screen.speed then
+	if Painter.steady then
+		late = 0
+	elseif Screen and Screen.speed then
 		speed = (Screen :: any).speed()
 	end
 	local real = math.min(dt, 0.25)
