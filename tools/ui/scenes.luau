@@ -112,6 +112,22 @@ Scenes.wave = { play = function(stage)
 	end
 	return { settle = 0.25, world = { element = "sound", colour = 0.45, foes = drawn } }
 end }
+-- a fight with every Lost Chapter open: the giant beast, the open page and the pen have buttons of their own
+Scenes.allChapters = { play = function(stage)
+	stage.State.players.thirty = function()
+		local p = stage.State.players.late()
+		p.rebirths = 30
+		p.chapters = { twin = "matchbook", curse = 2, notes = {}, gauge = 1, page = 0, pen = 1e9 }
+		return p
+	end
+	local drawn = fight(stage, "chimewick", "thirty", { index = 4, count = 9, kind = "wave", loop = 1, recommended = 110, word = "Fair" }, {
+		{ content = "ringer", x = -16, z = -8, max = 260 }, { content = "ringer", x = -6, z = -20, max = 260 }, { content = "ringer", x = 12, z = -9, max = 260 },
+	})
+	stage.UI.start()
+	stage.run(0.6)
+	stage.place()
+	return { settle = 0.4, world = { element = "sound", colour = 0.45, foes = drawn } }
+end }
 Scenes.boss = { play = function(stage)
 	local drawn, Run = fight(stage, "kilnDeep", "mid", { index = 6, count = 9, kind = "captain", loop = 1, recommended = 2240, word = "Fair", boss = "kilnjaw" }, {
 		{ kind = "boss", content = "kilnjaw", x = 0, z = -26, max = 96000, hp = 61400, tall = 15, pic = "crackbell" },
@@ -153,6 +169,11 @@ local function during(settle, more)
 end
 Scenes.level = during(1.1, function(stage)
 	stage.State.set({ level = 7 })
+end)
+-- the beast at your side comes one step closer
+Scenes.bond = during(1.1, function(stage)
+	stage.State.set({ beast = "puddle", beasts = { puddle = { star = 1, rank = "C" } } })
+	stage.State.set({ beasts = { puddle = { star = 2, rank = "C" } } })
 end)
 Scenes.reborn = during(1.6, function(stage)
 	stage.State.set({ rebirths = 3 })
@@ -350,6 +371,11 @@ Scenes.sellNew = page("loot", "early")
 Scenes.forge = page("forge", "mid")
 Scenes.forgeNew = page("forge", "early")
 Scenes.forgeLate = page("forge", "late")
+-- Devil Ink still covers seven forges
+Scenes.forgeDevil = page("forge", "mid", function(stage)
+	stage.State.set({ devil = 7 })
+	stage.run(1)
+end)
 Scenes.forgeWish = page("forge", "early", function(stage)
 	press(stage, "Lucky Ink")
 	stage.run(1)
@@ -402,14 +428,16 @@ end)
 Scenes.rebirth = page("rebirth", "mid")
 Scenes.rebirthReady = page("rebirth", "late")
 -- the ninth one: the next rebirth opens a chapter
-Scenes.rebirthNine = { play = function(stage)
-	stage.State.players.nine = function()
-		local p = stage.State.players.late()
-		p.rebirths, p.level = 9, 60
-		return p
-	end
-	return page("rebirth", "nine").play(stage)
-end }
+for name, rebirths in { rebirthNine = 9, rebirthLast = 29 } do
+	Scenes[name] = { play = function(stage)
+		stage.State.players[name] = function()
+			local p = stage.State.players.late()
+			p.rebirths, p.level = rebirths, 6 * (rebirths + 1)
+			return p
+		end
+		return page("rebirth", name).play(stage)
+	end }
+end
 Scenes.welcome = { play = function(stage)
 	stage.State.players.back = function()
 		local p = stage.State.players.mid()
@@ -442,6 +470,8 @@ local function shop(patch, detail)
 	end, detail)
 end
 Scenes.shop = shop()
+Scenes.shopDevil = shop(nil, "devilInk")
+Scenes.shopLucky = shop(nil, "luckyInk")
 Scenes.shopOwned = shop({ owned = { doubleInk = true, vip = true } }, "everything")
 Scenes.shopBoost = shop({ owned = { vip = true }, timers = { power = 1512 } }, "power30")
 Scenes.shopLevels = shop(nil, "catchUp")

@@ -61,11 +61,18 @@ local function chapters(): { Spread.Tab }
 	end
 	return list
 end
+-- the chapter of a page. The long list of chances belongs to the page that opened it
+local function tabOf(name: string?, more: any?): string
+	local from = if name == "chances" and type(more) == "string" then PAGES[more] else nil
+	local page = from or PAGES[name or ""]
+	return if page then page.tab else ""
+end
+
 -- the chapter before or after the open one
 local function step(api: any, by: number)
-	local page, list = PAGES[current or ""], chapters()
+	local open, list = tabOf(current, detail), chapters()
 	for i, tab in list do
-		if page and tab.id == page.tab then
+		if tab.id == open then
 			Menu.open(api, (FIRST :: any)[list[(i - 1 + by) % #list + 1].id])
 			return
 		end
@@ -134,7 +141,7 @@ function Menu.open(api: any, name: string, more: any?)
 	local before = current
 	current = name
 	if not spread then
-		local book = Spread.open(chapters(), page.tab, function(tab)
+		local book = Spread.open(chapters(), tabOf(name, more), function(tab)
 			Menu.open(api, (FIRST :: any)[tab])
 		end, Menu.close)
 		spread = book
@@ -147,7 +154,7 @@ function Menu.open(api: any, name: string, more: any?)
 		Menu.changed:fire(true)
 	elseif before ~= name then
 		local back = (table.find(ORDER, before or "") or 0) > (table.find(ORDER, name) or 0)
-		spread:turn(page.tab, back)
+		spread:turn(tabOf(name, more), back)
 	else
 		return
 	end

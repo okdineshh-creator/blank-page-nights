@@ -34,7 +34,7 @@ local LOOKS: { [string]: { icon: string, color: Color3, line: string } } = {
 	life = { icon = "health", color = C.danger, line = "More health" },
 	ink = { icon = "ink", color = ELEMENT.ink.main, line = "More ink" },
 	gain = { icon = "star", color = ELEMENT.storm.main, line = "Faster power" },
-	luck = { icon = "luck", color = Content.rank.E.color, line = "Better beasts" },
+	luck = { icon = "luck", color = Content.rank.E.color, line = "Better beasts, not devils" },
 	bag = { icon = "bag", color = ELEMENT.earth.main, line = "Carry more loot" },
 	reach = { icon = "reach", color = ELEMENT.water.main, line = "Longer reach" },
 }

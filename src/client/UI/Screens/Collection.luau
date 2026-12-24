@@ -5,6 +5,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
+local Loot = require(Shared:WaitForChild("Rules"):WaitForChild("Loot"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
@@ -16,6 +17,7 @@ local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
+local Piece = require(Parts.Piece)
 local Show = require(Parts.Show)
 
 local C = Theme.Color
@@ -25,7 +27,7 @@ local MIDDLE = Vector2.new(0.5, 0.5)
 
 local Collection = {}
 
-type Thing = { id: string, name: string, line: string, where: string, magic: any, rarity: string? }
+type Thing = { id: string, name: string, line: string, where: string, magic: any, rarity: string?, rank: string? }
 type Kind = { id: string, word: string, icon: string, look: string, color: Color3, list: { Thing } }
 
 local function inOrder(set: { [string]: any }): { any }
@@ -54,8 +56,12 @@ local KINDS: { Kind } = {
 for _, book in Content.books do
 	table.insert(KINDS[1].list, { id = book.id, name = book.name, line = book.about, where = "Somewhere in the altar", magic = Content.element[book.element], rarity = book.rarity })
 end
-for _, beast in Content.beasts do
-	table.insert(KINDS[2].list, { id = beast.id, name = beast.name, line = beast.about, where = `Hides in {Content.area[beast.area].name}`, magic = Content.element[beast.element], rarity = beast.rarity })
+-- a beast you can own shows its rank, a devil its mask
+local mine: { [string]: boolean } = {}
+for _, beast in Content.beasts :: { any } do
+	mine[beast.id] = true
+	local rank = if Loot.isDevil(beast.id) then "devil" elseif beast.rank and Content.rank[beast.rank] then beast.rank else nil
+	table.insert(KINDS[2].list, { id = beast.id, name = beast.name, line = beast.about, where = "The forge can bring it to life", magic = Content.element[beast.element], rarity = beast.rarity, rank = rank })
 end
 for _, knight in inOrder(Content.knight) do
 	local area = Content.area[knight.area]
@@ -65,8 +71,19 @@ for _, boss in inOrder(Content.boss) do
 	table.insert(KINDS[4].list, { id = boss.id, name = boss.name, line = boss.title, where = `Rules in {Content.area[boss.area].name}`, magic = Content.element[boss.element] })
 end
 
+-- the animals of the wild have a shelf of their own once none of them can be yours
+local wild: { Thing } = {}
+for _, beast in inOrder(Content.beast) do
+	if not mine[beast.id] then
+		table.insert(wild, { id = beast.id, name = beast.name, line = beast.about, where = `Hides in {Content.area[beast.area].name}`, magic = Content.element[beast.element], rarity = beast.rarity })
+	end
+end
+if #wild > 0 then
+	table.insert(KINDS, 3, { id = "wild", word = "Wild", icon = "train", look = "Beasts", color = Content.element.earth.main, list = wild })
+end
+
 local function found(view: any, kind: Kind, id: string): boolean
-	return view.seen[id] == true or (kind.id == "books" and view.books[id] ~= nil) or (kind.id == "beasts" and (view.wild[id] or 0) > 0)
+	return view.seen[id] == true or (kind.id == "books" and view.books[id] ~= nil) or (kind.look == "Beasts" and (view.wild[id] or 0) > 0)
 end
 local function count(view: any, kind: Kind): number
 	local n = 0
@@ -119,16 +136,19 @@ function Collection.build(spread: any, clean: any, api: any)
 		sign.AnchorPoint, sign.Position = MIDDLE, UDim2.fromScale(0.5, 0.42)
 		local model = Make.box(panel, at(0, math.min(tall, w) * 0.98, 0.86, 0), UDim2.fromScale(0.5, 0.45), { AnchorPoint = MIDDLE, Name = "Model" })
 		inner:add(Show.model(model, current.look, chosen.id, UDim2.fromScale(1, 1), UDim2.new(), { dark = not met, fade = 0.12 }))
-		if chosen.rarity then
+		if chosen.rank then
+			local stone = if roomy then 66 else 44
+			Piece.rank(panel, chosen.rank, stone, at(1, -stone * 0.62, 0, stone * 0.62), { ZIndex = 4 })
+		elseif chosen.rarity then
 			Page.rarity(panel, chosen.rarity, roomy)
 		end
 		if again then
 			art.Position = at(0, 0, 0, 7)
 			Motion.to(art, "normal", { Position = UDim2.new() })
 		end
-		-- the four shelves
-		local gap = 6
-		local cw = (w - 3 * gap) / 4
+		-- the shelves
+		local gap = if #KINDS > 4 then 5 else 6
+		local cw = (w - (#KINDS - 1) * gap) / #KINDS
 		for i, kind in KINDS do
 			local on = kind == current
 			local color = if on then kind.color else kind.color:Lerp(C.ink, 0.5)
@@ -145,7 +165,7 @@ function Collection.build(spread: any, clean: any, api: any)
 			local size = if roomy then 22 else 17
 			local icon = Icon.draw(face, kind.icon, size * 1.2, words, color)
 			icon.AnchorPoint, icon.Position = MIDDLE, at(0.5, 0, 0.3, 0)
-			Make.text(face, "number", size, `{count(view, kind)} of {#kind.list}`, words, { Size = at(1, 0, 0, size), Position = at(0, 0, 0.72, -size / 2), TextXAlignment = CENTER })
+			Make.text(face, "number", size, `{count(view, kind)}{if #KINDS > 4 and not roomy then "/" else " of "}{#kind.list}`, words, { Size = at(1, 0, 0, size), Position = at(0, 0, 0.72, -size / 2), TextXAlignment = CENTER })
 		end
 		for id, card in cards do
 			card.on(id == chosen.id)
@@ -175,7 +195,7 @@ function Collection.build(spread: any, clean: any, api: any)
 		for i, thing in current.list do
 			local card = Card.new(page, grid, {
 				kind = current.look, id = thing.id, x = pad + (i - 1) % across * (cw + gap), y = gridY + (i - 1) // across * (ch + gap), w = cw, h = ch,
-				magic = thing.magic, name = if cw > 62 then thing.name else nil, rarity = thing.rarity, met = found(view, current, thing.id), wait = 0.08 + 0.03 * i, still = true,
+				magic = thing.magic, name = if cw > 62 then thing.name else nil, rarity = if thing.rank then nil else thing.rarity, rank = thing.rank, met = found(view, current, thing.id), wait = 0.08 + 0.03 * i, still = true,
 			}, function()
 				if chosen ~= thing then
 					chosen = thing

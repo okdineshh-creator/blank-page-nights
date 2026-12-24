@@ -1,6 +1,9 @@
 --!strict
--- What attacks and boosts do, in a few plain words.
+-- What attacks and boosts do, and how small the chance of a devil is, in a few plain words.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Forge = require(Shared:WaitForChild("Rules"):WaitForChild("Forge"))
+local Odds = require(Shared:WaitForChild("Rules"):WaitForChild("Odds"))
+local Chance = require(Shared:WaitForChild("Util"):WaitForChild("Chance"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 
 local Words = {}
@@ -38,6 +41,12 @@ local BOOST: { [string]: { icon: string, plus: string, words: string } } = {
 function Words.boost(stat: string, amount: number): (string, string, string)
 	local b = BOOST[stat] or BOOST.damage
 	return b.plus .. Fmt.percent(math.floor(amount * 1000 + 0.5) / 1000), b.words, b.icon
+end
+
+-- The chance of a devil for one forge: "0.01%" and "1 in 10,000". ink = with Devil Ink, the only thing that moves it
+function Words.devil(ink: boolean): (string, string)
+	local words = string.split(Chance(Forge.devil(ink) / Odds.Total), ", ")
+	return words[1], words[2]
 end
 
 return Words

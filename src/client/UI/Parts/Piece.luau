@@ -67,7 +67,8 @@ function Piece.rank(parent: Instance, id: string, size: number, position: UDim2,
 		Plate.gem(box, middle, size * 0.92, Content.devil.light)
 		Plate.gem(box, middle, size * 0.84, C.ink)
 		Plate.gem(box, middle, size * 0.76, Content.devil.color)
-		Plate.gem(box, middle, size * 0.3, C.ink)
+		local sign = Icon.draw(box, "devil", size * 0.5, C.ink, Content.devil.color, C.ink)
+		sign.AnchorPoint, sign.Position = MIDDLE, middle
 		return box
 	end
 	local rank = Content.rank[id]

@@ -6,6 +6,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Rules = Shared:WaitForChild("Rules")
+local Bond = require(Rules:WaitForChild("Bond"))
 local Chapters = require(Rules:WaitForChild("Chapters"))
 local Levels = require(Rules:WaitForChild("Levels"))
 local Parts = script.Parent.Parent.Parts
@@ -18,6 +19,7 @@ local Keys = require(Parts.Keys)
 local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
+local Page = require(Parts.Page)
 local Plate = require(Parts.Plate)
 
 local C = Theme.Color
@@ -206,28 +208,42 @@ function Moment.build(clean: any, api: any): ScreenGui
 			end
 		end)
 	end
-	-- a star with the number of the level, beside it where that level is. Flat, so it fits under the strip after a wave
-	local function levelUp(view: any)
+	-- a star with a number or a sign, and two ribbons beside it. Flat, so it fits under the strip after a wave
+	local function announce(name: string, magic: any, number: string, icon: string?, head: string, line: string, sound: string)
 		if shown then
 			shown:Destroy()
 		end
-		local level = Levels.get(view.level)
-		local magic = Content.element[level.area.element]
-		local box = Make.box(gui, at(0, 300, 0, 92), UDim2.fromScale(Fit.pick(0.4, 0.5, 0.5), Fit.pick(0.57, 0.42, 0.42)), { AnchorPoint = MIDDLE, Name = "Level" })
+		local box = Make.box(gui, at(0, 300, 0, 92), UDim2.fromScale(Fit.pick(0.4, 0.5, 0.5), Fit.pick(0.57, 0.42, 0.42)), { AnchorPoint = MIDDLE, Name = name })
 		shown = box
-		ribbon(box, at(0, 176, 0.5, -19), 210, 36, C.gold, "New level", 24, C.white)
-		ribbon(box, at(0, 186, 0.5, 18), 230, 34, magic.main, Levels.name(view.level), 21, magic.light)
-		local badge = star(box, at(0, 46, 0.5, 0), 92, magic.main, tostring(view.level))
+		ribbon(box, at(0, 176, 0.5, -19), 210, 36, C.gold, head, 24, C.white)
+		ribbon(box, at(0, 186, 0.5, 18), 230, 34, magic.main, line, 21, magic.light)
+		local badge = star(box, at(0, 46, 0.5, 0), 92, magic.main, number)
 		badge.ZIndex = 4
+		if icon then
+			local sign = Icon.draw(badge, icon, 40, C.white, C.ink, magic.light)
+			sign.AnchorPoint, sign.Position, sign.ZIndex = MIDDLE, CENTER, 3
+		end
 		Motion.pop(badge, 0.1, "big")
 		Burst.sparks(box, at(0, 46, 0.5, 0), magic.main, { count = 18, reach = 120, size = 13, seconds = 0.6, z = 0 })
 		Burst.ring(box, at(0, 46, 0.5, 0), magic.main, 70, 230, 0.5)
-		Link.sound("ui.level")
+		Link.sound(sound)
 		task.delay(2, function()
 			if box.Parent then
 				leave(box)
 			end
 		end)
+	end
+	local function levelUp(view: any)
+		announce("Level", Content.element[Levels.get(view.level).area.element], tostring(view.level), nil, "New level", Levels.name(view.level), "ui.level")
+	end
+	-- the beast at your side came one step closer
+	local function closer(view: any, old: any)
+		local id = view.beast
+		local now, before = view.beasts[id], if old then old[id] else nil
+		if now and before and now.star > before.star and gui.Enabled and not api.isOpen() then
+			local beast = Content.beast[id]
+			announce("Bond", Content.element[beast.element], "", Page.bondSigns[now.star], Bond.name(now.star) or "", `Your bond with {beast.name}`, "forge.star")
+		end
 	end
 
 	if Run then
@@ -235,6 +251,7 @@ function Moment.build(clean: any, api: any): ScreenGui
 			fell = os.clock()
 		end))
 	end
+	clean:add(State.on("beasts", closer))
 	clean:add(State.on("*", function(view: any, old: any)
 		if old.rebirths ~= nil and view.rebirths > old.rebirths then
 			if Chapters.count(view) > Chapters.count({ rebirths = old.rebirths }) then

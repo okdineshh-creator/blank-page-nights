@@ -113,7 +113,7 @@ local function blank()
 		areas = {}, area = "", waves = 0, powerBest = 0, seen = {}, codes = {}, settings = {}, farm = { ink = 0, xp = 0, at = 0 }, stats = {}, firstJoin = 0, lastSeen = 0,
 		owned = {}, timers = {}, receipts = {}, bought = {}, friends = 0,
 		might = 100, skills = { basic = 1, skill1 = 0, skill2 = 0, burst = 1 },
-		bag = {}, loot = {}, autoSell = "off", ups = {}, kills = 0, forges = 0, lucky = 0, ultra = 0, used = {}, ultraBar = 0, ultraDry = 0,
+		bag = {}, loot = {}, autoSell = "off", ups = {}, kills = 0, forges = 0, lucky = 0, ultra = 0, used = {}, ultraBar = 0, devil = 0,
 	}
 end
 State.players = {
@@ -134,10 +134,10 @@ State.players = {
 		p.bag = { scrap = 6, shard = 11, gear = 7, bone = 3, feather = 1, glassFang = 1 }
 		p.loot = { scrap = 182, shard = 96, gear = 44, bone = 21, feather = 6, scale = 1, bellTongue = 7, paperCrown = 3, glassFang = 2 }
 		p.ups = { ["power.strength"] = 7, ["power.life"] = 4, ["power.ink"] = 2, ["power.luck"] = 5, ["power.bag"] = 3, ["power.reach"] = 1 }
-		p.kills, p.forges, p.lucky, p.ultra, p.ultraBar, p.ultraDry = 1840, 12, 3, 1, 64, 4
+		p.kills, p.forges, p.lucky, p.ultra, p.ultraBar = 1840, 12, 3, 1, 64
 		p.book = "tideAtlas"
 		p.books = { raindropReader = { n = 3 }, bellHymnal = { n = 1 }, matchbook = { n = 6 }, hearthbook = { n = 2 }, thousandFolds = { n = 1 }, tideAtlas = { n = 1 } }
-		p.beast, p.beasts = "puddle", { puddle = { star = 2, aspect = "bright", rank = "C", train = 5200 }, amberhorn = { star = 1, aspect = "burning", rank = "D", train = 900 }, emberhound = { star = 0, rank = "F" } }
+		p.beast, p.beasts = "puddle", { puddle = { star = 1, bond = 312, aspect = "bright", rank = "C", train = 5200 }, amberhorn = { star = 1, aspect = "burning", rank = "D", train = 900 }, emberhound = { star = 0, rank = "F" } }
 		p.allies = { ringer = { star = 3 }, chorister = { star = 1 }, belfryGuard = { star = 0 }, snipper = { star = 2 }, boxKnight = { star = 0 }, bottler = { star = 1 } }
 		p.squad = { "belfryGuard", "chorister" }
 		p.wild = { amberhorn = 3, smokestack = 2, puddle = 1, candlehorn = 1 }

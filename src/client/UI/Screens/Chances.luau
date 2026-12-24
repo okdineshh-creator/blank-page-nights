@@ -65,14 +65,18 @@ local function forge(view: any): List
 	local recipe, charm = Anvil.now(view)
 	local rows: { Row } = {}
 	for _, entry in Rule.odds(view, recipe, charm) do
-		-- a great devil brings its own grimoire
-		local rank, book = if entry.devil then Content.devil else Content.rank[entry.rank], if entry.book then Content.book[entry.book] else nil
-		table.insert(rows, {
-			name = Content.beast[entry.id].name, word = if book then `With {book.name}` elseif entry.devil then "Devil" else `Rank {rank.name}`, color = rank.color, order = rank.order, share = entry.units / Odds.Total,
-		})
+		local rank = if entry.devil then Content.devil else Content.rank[entry.rank]
+		table.insert(rows, { name = Content.beast[entry.id].name, word = if entry.devil then rank.name else `Rank {rank.name}`, color = rank.color, order = rank.order, share = entry.units / Odds.Total })
 	end
-	local with = if charm == "ultra" then "Ultra Luck" elseif charm == "lucky" then "Lucky Ink" else ""
-	return { title = "Every beast", line = `{Content.lootItem[next(Rule.needs(view, recipe)) :: string].name}{if with ~= "" then " with " .. with else ""}, luck x{string.format("%.2f", Rule.strength(view.luck or 1, recipe, charm))}`, rows = rows }
+	local with: { string } = {}
+	if charm then
+		table.insert(with, if charm == "ultra" then "Ultra Luck" else "Lucky Ink")
+	end
+	if (view.devil or 0) > 0 then
+		table.insert(with, "Devil Ink")
+	end
+	local loot = Content.lootItem[next(Rule.needs(view, recipe)) :: string].name
+	return { title = "Every beast", line = `{loot}{if #with > 0 then " with " .. table.concat(with, " and ") else ""}, luck x{string.format("%.2f", Rule.strength(view.luck or 1, recipe, charm))}`, rows = rows }
 end
 
 local LISTS: { [string]: (any) -> List } = { altar = altar, library = vessel, forge = forge }
@@ -176,7 +180,7 @@ function Chances.build(spread: any, clean: any, api: any, detail: any?)
 	draw()
 	-- luck and new beasts change the numbers while you look at them
 	clean:add(State.on("*", function(_, old)
-		if old.boosts ~= nil or old.luck ~= nil or old.areas ~= nil or old.forges ~= nil or old.ultraDry ~= nil then
+		if old.boosts ~= nil or old.luck ~= nil or old.areas ~= nil or old.forges ~= nil or old.devil ~= nil then
 			draw()
 		end
 	end))

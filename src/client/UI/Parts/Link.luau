@@ -28,6 +28,7 @@ local Link = {
 	Screen = find("Screen"),
 	Rigs = find("Rigs"),
 	Painter = find("Painter"),
+	Pen = find("Pen"), -- draws for The Pen
 }
 
 -- calls a function of another part if both are there

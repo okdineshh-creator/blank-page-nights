@@ -6,11 +6,11 @@ local E = require(Shared:WaitForChild("Content")).element
 export type Look = { icon: string, magic: any, go: string?, word: string? }
 local LOOK: { [string]: Look } = {
 	twin = { icon = "twin", magic = E.glass, go = "book", word = "Pick a book" },
-	notes = { icon = "quill", magic = E.air },
+	notes = { icon = "page", magic = E.air },
 	colossus = { icon = "giant", magic = E.earth },
 	red = { icon = "ink", magic = E.fire, go = "map", word = "Pick a curse" },
 	slow = { icon = "hourglass", magic = E.frost },
-	pen = { icon = "star", magic = E.sound },
+	pen = { icon = "quill", magic = E.sound },
 }
 local BLANK: Look = { icon = "page", magic = E.ink }
 

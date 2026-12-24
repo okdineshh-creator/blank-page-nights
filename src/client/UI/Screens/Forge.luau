@@ -4,8 +4,8 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
-local Rules = Shared:WaitForChild("Rules")
-local Rule = require(Rules:WaitForChild("Forge"))
+local Odds = require(Shared:WaitForChild("Rules"):WaitForChild("Odds"))
+local Rule = require(Shared:WaitForChild("Rules"):WaitForChild("Forge"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
@@ -20,20 +20,20 @@ local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
 local Piece = require(Parts.Piece)
 local Plate = require(Parts.Plate)
+local Words = require(Parts.Words)
 
 local C = Theme.Color
 local at = Fit.at
 local MIDDLE = Vector2.new(0.5, 0.5)
 local CENTER, RIGHT = Enum.TextXAlignment.Center, Enum.TextXAlignment.Right
-local SURE = Content.grind.Beast.ultraSure
 
 local Forge = {}
 
-type Charm = { id: string?, name: string, sub: string, icon: string, color: Color3, win: string }
+type Charm = { id: string?, name: string, sub: string, color: Color3 }
 local CHARMS: { Charm } = {
-	{ id = nil, name = "No charm", sub = "Your own luck", icon = "forge", color = C.goldDeep, win = "" },
-	{ id = "lucky", name = "Lucky Ink", sub = "Luck x2", icon = "luck", color = Content.rank.E.color, win = "Wild beasts drop Lucky Ink" },
-	{ id = "ultra", name = "Ultra Luck", sub = "S or SS, sure", icon = "crown", color = Content.rank.S.color, win = "Forge beasts to fill the bar" },
+	{ id = nil, name = "No charm", sub = "Your own luck", color = C.goldDeep },
+	{ id = "lucky", name = "Lucky Ink", sub = "Luck x2", color = Content.rank.E.color },
+	{ id = "ultra", name = "Ultra Luck", sub = "S or SS, sure", color = Content.rank.S.color },
 }
 
 -- what goes in stays chosen until you leave the game
@@ -234,27 +234,50 @@ end
 
 -- ───────────── right page: the chances ─────────────
 
-type Row = { units: TextLabel, bar: Frame }
+type Row = { units: TextLabel, bar: Frame, words: TextLabel? }
 
 -- a rank with its chance. The colour fills as much of the row as the chance is of 100
-local function chanceRow(page: Frame, x: number, y: number, w: number, h: number, rankId: string, devil: boolean, roomy: boolean): Row
-	local rank = if devil then Content.devil else Content.rank[rankId]
+local function chanceRow(page: Frame, x: number, y: number, w: number, h: number, rankId: string, roomy: boolean): Row
+	local rank = Content.rank[rankId]
 	local box = Plate.panel(page, at(0, w, 0, h), at(0, x, 0, y), rank.deep:Lerp(C.ink, 0.25), 1.6)
 	box.Name = rank.name
 	box.ClipsDescendants = true
 	local bar = Make.box(box, UDim2.fromScale(0, 1), nil, { BackgroundColor3 = rank.color, BackgroundTransparency = 0.25, Name = "Share" })
 	local size = math.min(h * 0.72, if roomy then 28 else 21)
 	local stone = math.min(h * 0.92, if roomy then 40 else 27)
-	if devil then
-		Burst.motes(box, rank.light, 5)
-		Piece.rank(box, "devil", stone, at(0, stone * 0.66, 0.5, 0), { ZIndex = 3 })
-		Page.loud(box, "title", size * 1.1, "Devil", rank.light, { Size = at(0.6, 0, 1, 0), Position = at(0, stone * 1.34, 0, 0), ZIndex = 4 })
-	else
-		Piece.rank(box, rankId, stone, at(0, stone * 0.66, 0.5, 0), { ZIndex = 3 })
-	end
+	Piece.rank(box, rankId, stone, at(0, stone * 0.66, 0.5, 0), { ZIndex = 3 })
 	local units = Page.loud(box, "number", size, "", C.white, { Size = at(1, -9, 1, 0), TextXAlignment = RIGHT, ZIndex = 4, Name = "Chance" })
 	return { units = units, bar = bar }
 end
+
+-- the devil on top of the list, with its chance in words too. Where Devil Ink is for sale the whole row leads to it
+local function devilRow(page: Frame, y: number, w: number, h: number, roomy: boolean, more: (() -> ())?): Row
+	local devil = Content.devil
+	local size, place = at(0, w, 0, h), at(0, Page.pad, 0, y)
+	local holder: Instance = if more then Button.bare(page, size, place, more, nil, "ui.page") else Make.box(page, size, place)
+	holder.Name = devil.name
+	local box = Plate.panel(holder, UDim2.fromScale(1, 1), UDim2.new(), devil.deep:Lerp(C.ink, 0.25), 1.6)
+	box.ClipsDescendants = true
+	local bar = Make.box(box, UDim2.fromScale(0, 1), nil, { BackgroundColor3 = devil.color, BackgroundTransparency = 0.25, Name = "Share" })
+	Burst.motes(box, devil.light, 5)
+	local big, small = if roomy then 29 else 20, if roomy then 20 else 15
+	local stone = h * 0.94
+	Plate.rays(box, at(0, 2 * w, 0, 2 * w), at(0, stone * 0.6 - w, 0.5, -w), devil.color, 0.3, 16)
+	Piece.rank(box, "devil", stone, at(0, stone * 0.6, 0.5, 0), { ZIndex = 3 })
+	Page.loud(box, "title", big * 1.2, "Devil", devil.light, { Size = at(0, w * 0.4, 0, big * 1.2), Position = at(0, stone * 1.2, 0.5, -big * 1.2 + 3), ZIndex = 4 })
+	local words = Page.loud(box, "label", small, "", C.parchment, { Size = at(0, w * 0.5, 0, small), Position = at(0, stone * 1.2, 0.5, 4), ZIndex = 4, Name = "Words" })
+	local wide = 0
+	if more then
+		wide = if roomy then 112 else 78
+		local plate = Make.box(box, at(0, wide - 9, 0.62, 0), at(1, -wide, 0.19, 0), { BackgroundColor3 = devil.deep, ZIndex = 4, Name = "More" })
+		Make.corner(plate, 5)
+		Make.stroke(plate, devil.light, 1.6)
+		Make.text(plate, "label", small, "Devil Ink", devil.light, { Size = UDim2.fromScale(1, 1), TextXAlignment = CENTER, ZIndex = 5 })
+	end
+	local units = Page.loud(box, "number", big, "", C.white, { Size = at(1, -wide - 10, 1, 0), TextXAlignment = RIGHT, ZIndex = 4, Name = "Chance" })
+	return { units = units, bar = bar, words = words }
+end
+
 
 -- where the luck of this forge comes from, in numbers
 local function luckWords(view: any): (string, string)
@@ -265,11 +288,12 @@ local function luckWords(view: any): (string, string)
 end
 
 local function hint(view: any): string
-	if (charm or wish) == "ultra" then
-		local more = SURE - (view.ultraDry or 0)
-		return if more <= 1 then "This one is the devil, for sure" else `A devil for sure within {more} Ultra Lucks`
-	elseif wish then
-		return "Wild beasts drop Lucky Ink too"
+	local ink = view.devil or 0
+	if charm or wish then
+		local share, odds = Words.devil(ink > 0)
+		return `A devil stays at {share}, {odds}`
+	elseif ink > 0 then
+		return `Devil Ink: {ink} {if ink == 1 then "forge" else "forges"} left`
 	elseif (view.forges or 0) == 0 then
 		return "Your first beast is rank D or better"
 	end
@@ -336,7 +360,8 @@ function Forge.build(spread: any, clean: any, api: any)
 		for i, row in list do
 			keys[i] = if row.devil then "devil" else row.rank
 		end
-		local now = table.concat(keys, " ")
+		local sold = view.sale ~= nil and view.sale.devilInk ~= nil
+		local now = table.concat(keys, " ") .. tostring(sold)
 		if now ~= shape then
 			-- other ranks can come out: draw the rows again, the devil across the whole page
 			shape, rows = now, {}
@@ -346,23 +371,30 @@ function Forge.build(spread: any, clean: any, api: any)
 			local devil = list[#list].devil == true
 			local others = #list - (if devil then 1 else 0)
 			local lines = math.ceil(others / 2) + (if devil then 1 else 0)
-			local tall = math.min((listH - gap * (lines - 1)) / lines, if roomy then 66 else 40)
-			local y = listY + (listH - lines * tall - (lines - 1) * gap) / 2
+			local larger = if not devil then 0 elseif roomy then 0.3 else 0.6 -- the row of the devil is as much higher
+			local tall = math.min((listH - gap * (lines - 1)) / (lines + larger), if roomy then 66 else 40)
+			local y = listY + (listH - (lines + larger) * tall - (lines - 1) * gap) / 2
 			if devil then
-				rows.devil = chanceRow(page, pad, y, w, tall, "SS", true, roomy)
-				y += tall + gap
+				rows.devil = devilRow(page, y, w, tall * (1 + larger), roomy, if sold then function()
+					api.open("shop", "devilInk")
+				end else nil)
+				y += tall * (1 + larger) + gap
 			end
 			for i = 1, others do
 				local row = list[others - i + 1]
 				local half = (w - gap) / 2
 				local alone = i == others and others % 2 == 1
-				rows[row.rank] = chanceRow(page, pad + (i - 1) % 2 * (half + gap), y + (i - 1) // 2 * (tall + gap), if alone then w else half, tall, row.rank, false, roomy)
+				rows[row.rank] = chanceRow(page, pad + (i - 1) % 2 * (half + gap), y + (i - 1) // 2 * (tall + gap), if alone then w else half, tall, row.rank, roomy)
 			end
 		end
 		for i, row in list do
 			local mine = rows[keys[i]]
 			Motion.roll(mine.units, row.units, percent, 0.5)
-			Motion.to(mine.bar, "big", { Size = UDim2.fromScale(math.max(0.006, row.units / 100000), 1) })
+			Motion.to(mine.bar, "big", { Size = UDim2.fromScale(math.max(0.006, row.units / Odds.Total), 1) })
+			if mine.words then
+				local _, odds = Words.devil((view.devil or 0) > 0)
+				mine.words.Text = odds
+			end
 		end
 		local all, from = luckWords(view)
 		luckText.Text, fromText.Text = all, from
@@ -454,7 +486,7 @@ function Forge.build(spread: any, clean: any, api: any)
 	showChances()
 	showButtons()
 	clean:add(State.on("*", function(_, old)
-		local loot = old.loot ~= nil or old.lucky ~= nil or old.ultra ~= nil or old.ultraBar ~= nil or old.paidLuck ~= nil
+		local loot = old.loot ~= nil or old.lucky ~= nil or old.ultra ~= nil or old.ultraBar ~= nil or old.devil ~= nil or old.paidLuck ~= nil
 		if loot then
 			sort(State.view)
 			showFuel()
@@ -462,7 +494,7 @@ function Forge.build(spread: any, clean: any, api: any)
 		elseif wish and old.ink ~= nil then
 			showButtons()
 		end
-		if loot or old.luck ~= nil or old.forges ~= nil or old.ultraDry ~= nil or old.boosts ~= nil then
+		if loot or old.luck ~= nil or old.forges ~= nil or old.devil ~= nil or old.boosts ~= nil or old.sale ~= nil then
 			showChances()
 		end
 	end))

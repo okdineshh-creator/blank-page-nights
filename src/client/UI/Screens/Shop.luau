@@ -20,6 +20,7 @@ local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
 local Plate = require(Parts.Plate)
 local Timers = require(Parts.Timers)
+local Words = require(Parts.Words)
 
 local C = Theme.Color
 local at = Fit.at
@@ -36,7 +37,7 @@ local LOOK: { [string]: { icon: string, magic: string } } = {
 	starter = { icon = "gift", magic = "earth" }, power30 = { icon = "power", magic = "fire" }, levels10 = { icon = "up", magic = "frost" },
 	levels30 = { icon = "up", magic = "water" }, catchUp = { icon = "map", magic = "air" }, party = { icon = "xp", magic = "sound" },
 	bigBag = { icon = "bag", magic = "earth" }, giantBag = { icon = "bag", magic = "fire" }, magnet = { icon = "reach", magic = "glass" }, doubleLoot = { icon = "chest", magic = "water" },
-	luckyInk = { icon = "luck", magic = "earth" }, ultraLuck = { icon = "luck", magic = "sound" }, ultraLuck5 = { icon = "luck", magic = "fire" },
+	devilInk = { icon = "devil", magic = "fire" }, luckyInk = { icon = "luck", magic = "earth" }, ultraLuck = { icon = "luck", magic = "sound" }, ultraLuck5 = { icon = "luck", magic = "ink" },
 }
 local function look(item: any): (string, any)
 	local l = LOOK[item.id]
@@ -97,6 +98,15 @@ local function facts(view: any, item: any): { { icon: string, word: string } }
 			table.insert(out, { icon = "hourglass", word = `{item.seconds // 60} minutes` })
 		end
 	end
+	-- luck never hides how rare a devil stays
+	if item.id == "devilInk" then
+		local ink = Content.grind.Beast.devilInk
+		table.insert(out, { icon = "devil", word = `Devil {(Words.devil(false))} to {(Words.devil(true))}` })
+		table.insert(out, { icon = "forge", word = `{ink.forges} forges` })
+	elseif item.group == "luck" then
+		local share, odds = Words.devil((view.devil or 0) > 0)
+		table.insert(out, { icon = "devil", word = `A devil stays at {share}, {odds}` })
+	end
 	if item.group == "server" then
 		table.insert(out, { icon = "allies", word = "Everybody here" })
 	end
@@ -108,7 +118,11 @@ local function one(page: Frame, spread: any, clean: any, item: any)
 	local pad, roomy = Page.pad, spread.roomy
 	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
 	local icon, magic = look(item)
-	local tall = math.floor(h * (if roomy then 0.47 else 0.43))
+	local buttonH, factsH = if roomy then 66 else 48, if roomy then 34 else 24
+	local gapTop, gapEnd, letters = if roomy then 18 else 9, if roomy then 22 else 9, if roomy then 23 else 17
+	-- a long text takes room from the picture
+	local lines = math.ceil(#item.detail * letters * 0.46 / w) + 1
+	local tall = math.floor(math.clamp(h - buttonH - factsH - gapTop - gapEnd - lines * letters * 1.21, h * 0.27, h * (if roomy then 0.47 else 0.43)))
 	local panel = Page.picture(page, roomy, w, tall, magic, item.name, item.line)
 	-- the sign sits in a cut stone that turns to the light
 	local gem = tall * 0.78
@@ -124,11 +138,9 @@ local function one(page: Frame, spread: any, clean: any, item: any)
 	Motion.sway(stone, 1.9, { Position = at(0.755, 0, 0.48, -4) })
 
 	-- exactly what it does
-	local buttonH = if roomy then 66 else 48
-	local y = pad + tall + (if roomy then 18 else 9)
-	local factsH = if roomy then 34 else 24
-	local textH = h + pad - buttonH - (if roomy then 22 else 9) - factsH - y
-	Make.text(page, "body", if roomy then 23 else 17, item.detail, C.textOnPage, { Size = at(0, w, 0, textH), Position = at(0, pad, 0, y), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+	local y = pad + tall + gapTop
+	local textH = h + pad - buttonH - gapEnd - factsH - y
+	Make.text(page, "body", letters, item.detail, C.textOnPage, { Size = at(0, w, 0, textH), Position = at(0, pad, 0, y), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
 	local small = if roomy then 21 else 16
 	local row = Make.box(page, at(0, w, 0, factsH), at(0, pad, 0, y + textH), { Name = "Facts" })
 	Make.list(row, true, 5)

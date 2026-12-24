@@ -20,6 +20,7 @@ local Page = {
 	-- pages that share a tab
 	lootTabs = { { id = "loot", word = "Sell" }, { id = "forge", word = "Forge" }, { id = "pages", word = "Books" }, { id = "power", word = "Power" } },
 	bookTabs = { { id = "book", word = "Grimoire" }, { id = "skills", word = "Skills" }, { id = "altar", word = "Altar" }, { id = "library", word = "Vessel" } },
+	bondSigns = { "marked", "halfArmour", "armour", "united" }, -- the sign of each step of the bond with a beast
 	teamTabs = { { id = "beasts", word = "Beasts" }, { id = "train", word = "Train" }, { id = "allies", word = "Knights" } },
 	moreTabs = { { id = "boards", word = "Leaders" }, { id = "collection", word = "Found" }, { id = "settings", word = "Settings" } },
 }

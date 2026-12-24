@@ -1,6 +1,7 @@
 --!strict
 -- What the Lost Chapters add to the fight screen: three notes to pick from after a boss, the ring around the beast button
--- that fills until the beast can grow, the name of a mixed spell where it lands, and a red mark while Red Ink is on.
+-- that fills until the beast can grow, the buttons for the open page and the pen, drawing on the ground, the name of a
+-- mixed spell where it lands, and a red mark while Red Ink is on.
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -17,6 +18,7 @@ local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
 local Plate = require(Parts.Plate)
 local Ring = require(Parts.Ring)
+local Stamp = require(Parts.Stamp)
 
 local C = Theme.Color
 local at, px = Fit.at, Fit.px
@@ -29,6 +31,8 @@ local COLOR: { [string]: any } = {
 	power = E.earth, ink = E.ink, luck = E.air, bag = E.paper,
 }
 local KEY = Enum.KeyCode.T -- makes the beast grow
+local PAGE_KEY, PEN_KEY = Enum.KeyCode.X, Enum.KeyCode.C
+local DRAW = 6 -- seconds to begin a line before the pen is put away
 local FIRST = { [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3 } -- the keys that pick a note
 
 local Chapters = {}
@@ -109,6 +113,17 @@ end
 
 -- ───────────── the beast grows ─────────────
 
+-- The key of a button, for players without a touch screen.
+local function keyChip(button: GuiObject, y: number, text: string)
+	if Link.thumbs() or text == "" then
+		return
+	end
+	local chip = Make.box(button, at(0, 26, 0, 24), UDim2.fromScale(0.5, y), { AnchorPoint = MIDDLE, BackgroundColor3 = C.pageWhite, ZIndex = 6 })
+	Make.corner(chip, 5)
+	Make.stroke(chip, C.ink, 2.2)
+	Make.text(chip, "number", 18, text, C.ink, { TextXAlignment = CENTER, Size = UDim2.fromScale(1, 1) })
+end
+
 -- Lies over the beast button, wherever that is. The ring fills with damage. When it is full, the whole thing is a button.
 -- It has the same kind of layer as that button, so that both count their places from the same corner.
 local function growth(layer: ScreenGui): (any) -> ()
@@ -132,12 +147,8 @@ local function growth(layer: ScreenGui): (any) -> ()
 		local sign = Icon.draw(plate, "up", size / Fit.unit * 0.38, C.ink, C.gold)
 		sign.AnchorPoint, sign.Position = TOP, UDim2.fromScale(0.5, 0.05)
 		Make.text(plate, "number", 19, "Grow", C.ink, { TextXAlignment = CENTER, Size = UDim2.fromScale(1, 0.36), Position = UDim2.fromScale(0, 0.52), ZIndex = 2 })
-		if not Link.thumbs() then
-			local chip = Make.box(b, at(0, 26, 0, 24), UDim2.fromScale(0.5, 0.98), { AnchorPoint = MIDDLE, BackgroundColor3 = C.pageWhite, ZIndex = 4 })
-			Make.corner(chip, 5)
-			Make.stroke(chip, C.ink, 2.2)
-			Make.text(chip, "number", 18, KEY.Name, C.ink, { TextXAlignment = CENTER, Size = UDim2.fromScale(1, 1) })
-		end
+		keyChip(new, 0.92, Link.call(Link.Input, "label", "special") or "") -- the ring runs over the button's own one
+		keyChip(b, 0.98, KEY.Name)
 		home, box, button = spot, new, b
 	end
 	return function(view: any)
@@ -166,6 +177,141 @@ local function growth(layer: ScreenGui): (any) -> ()
 				Motion.pop(frame, 0.7)
 				Link.sound("ui.ready")
 			end
+		end
+	end
+end
+
+-- ───────────── the page and the pen ─────────────
+
+type Tool = { button: TextButton, update: (number?) -> boolean }
+
+-- A round button that fills up again. ready = server time. update says whether it can be used now.
+local function tool(layer: ScreenGui, icon: string, key: Enum.KeyCode, paint: Stamp.Paint, wait: number, fn: () -> ()): Tool
+	local size = Fit.pick(50, 62, 78)
+	local s = px(size)
+	local b = Button.bare(layer, UDim2.fromOffset(s, s), nil, fn, nil, "unlock.use")
+	b.AnchorPoint, b.Name, b.Visible = MIDDLE, icon, false
+	local round = Stamp.round(b, s, paint)
+	local sign = Icon.draw(round.face, icon, size * 0.5, paint.sign, paint.main)
+	sign.AnchorPoint, sign.Position = MIDDLE, UDim2.fromScale(0.5, 0.5)
+	local veil = Make.box(b, UDim2.new(1, -px(6), 1, -px(6)), UDim2.fromScale(0.5, 0.5), { AnchorPoint = MIDDLE, BackgroundColor3 = C.ink, BackgroundTransparency = 0.45, ZIndex = 3 })
+	Make.round(veil)
+	local ring = Ring.new(b, s, 4, C.white)
+	keyChip(b, 1, key.Name)
+	local waiting = false
+	return { button = b, update = function(ready: number?): boolean
+		local left = if ready then ready - Workspace:GetServerTimeNow() else 0
+		if waiting and left <= 0 then
+			Motion.beat(b, 1.2)
+			Link.sound("ui.ready")
+		end
+		waiting = left > 0
+		veil.Visible, ring.frame.Visible = waiting, waiting
+		ring:set(1 - left / wait)
+		return not waiting
+	end }
+end
+
+-- While somebody draws, the whole screen is paper: the next touch leaves ink on the ground.
+local function canvas(gui: ScreenGui): (GuiObject, (boolean) -> ())
+	local sheet = Make.new("TextButton", gui, { Name = "Canvas", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 0 })
+	local head = Make.box(sheet, at(0, 250, 0, 38), at(0.5, 0, 0, Fit.pick(84, 116, 126)), { AnchorPoint = TOP })
+	Plate.blade(head, 230, 36, UDim2.fromScale(0.5, 0.5), C.gold)
+	Page.loud(head, "title", 25, "Draw on the ground", C.goldPale, { TextXAlignment = CENTER, ZIndex = 4 })
+	local ink = Make.box(sheet, at(0, 160, 0, 8), at(0.5, 0, 0, Fit.pick(126, 160, 170)), { AnchorPoint = TOP, BackgroundColor3 = C.ink })
+	Make.corner(ink, 4)
+	local fill = Make.box(ink, UDim2.fromScale(1, 1), nil, { BackgroundColor3 = C.goldPale })
+	Make.corner(fill, 4)
+	local finger: any = nil
+	local til = 0
+	local function show(on: boolean)
+		sheet.Visible, finger, til = on, nil, os.clock() + DRAW
+		if on then
+			Motion.pop(head, 0.6)
+		end
+	end
+	local function done()
+		local text: string? = Link.call(Link.Pen, "up")
+		show(false)
+		if text then
+			ask("Pen", text)
+		end
+	end
+	sheet.InputBegan:Connect(function(input)
+		if not finger and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
+			finger = input
+			Link.call(Link.Pen, "down", input.Position.X, input.Position.Y)
+			Link.sound("ui.tap")
+		end
+	end)
+	local moved = UserInputService.InputChanged:Connect(function(input)
+		if finger and (input == finger or (finger.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement)) then
+			Link.call(Link.Pen, "to", input.Position.X, input.Position.Y)
+		end
+	end)
+	local ended = UserInputService.InputEnded:Connect(function(input)
+		if finger and (input == finger or input.UserInputType == finger.UserInputType) then
+			done()
+		end
+	end)
+	sheet.Destroying:Once(function()
+		moved:Disconnect()
+		ended:Disconnect()
+	end)
+	Motion.each(sheet, function()
+		if sheet.Visible then
+			fill.Size = UDim2.fromScale(Link.call(Link.Pen, "ink") or 1, 1)
+			if not finger and os.clock() > til then
+				show(false)
+			end
+		end
+	end)
+	return sheet, show
+end
+
+-- Both buttons. On a phone they stand on the arc of the spells, on a computer at the end of the row.
+local function tools(gui: ScreenGui, layer: ScreenGui): ((any) -> (), (Enum.KeyCode) -> ())
+	local sheet, draw = canvas(gui)
+	local function page()
+		ask("Page")
+	end
+	local function pen()
+		local again = sheet.Visible
+		draw(not again)
+		if again then -- a second tap: the pen finds its own way
+			ask("Pen", "")
+		end
+	end
+	local paper: Stamp.Paint = { main = C.pageWhite, deep = C.goldDeep, sign = C.ink }
+	local dark: Stamp.Paint = { main = C.night, deep = C.ink, sign = C.goldPale }
+	local one = tool(layer, "page", PAGE_KEY, paper, Rules.page.wait, page)
+	local two = tool(layer, "quill", PEN_KEY, dark, Rules.pen.wait, pen)
+	local canPage, canPen = false, false
+	local function place(b: TextButton, spot: GuiObject?, x: number, y: number, shown: boolean): boolean
+		b.Visible = spot ~= nil and shown and spot.Visible
+		if spot then
+			local middle = spot.AbsolutePosition + spot.AbsoluteSize / 2 - layer.AbsolutePosition
+			b.Position = UDim2.fromOffset(middle.X + px(x), middle.Y + px(y))
+		end
+		return b.Visible
+	end
+	local function update(view: any)
+		local mine = view.chapters
+		local shown = mine ~= nil and Link.Run.area ~= nil and not mine.offer
+		local spot = if Link.thumbs() then Link.spots.skill2 else Link.spots.dodge
+		local x, y = if Link.thumbs() then -5 else 122, if Link.thumbs() then -64 else 0
+		canPage = place(one.button, spot, x, y, shown and mine.page ~= nil) and one.update(mine.page)
+		x, y = if Link.thumbs() then -60 else 222, if Link.thumbs() then -28 else 0
+		canPen = place(two.button, spot, x, y, shown and mine.pen ~= nil) and two.update(mine.pen)
+		if sheet.Visible and not two.button.Visible then
+			draw(false)
+		end
+	end
+	return update, function(key: Enum.KeyCode)
+		if key == PAGE_KEY and canPage then
+			page()
+		elseif key == PEN_KEY and canPen then
+			pen()
 		end
 	end
 end
@@ -202,16 +348,21 @@ local function shout(gui: ScreenGui, e: any)
 	end)
 end
 
--- a red stone with the strength of the curse, right of the marks under the wave's name
-local function mark(gui: ScreenGui): (any) -> ()
-	local box = Make.box(gui, at(0, 26, 0, 26), at(0.5, 128, 0, 40), { Visible = false, Name = "Curse" })
+-- a red stone with the strength of the curse, on the corner of the player's own sign
+local function mark(layer: ScreenGui): (any) -> ()
+	local box = Make.box(layer, at(0, 26, 0, 26), nil, { AnchorPoint = MIDDLE, Visible = false, Name = "Curse" })
 	Plate.gem(box, UDim2.fromScale(0.5, 0.5), 30, C.ink)
 	Plate.gem(box, UDim2.fromScale(0.5, 0.5), 25, C.danger:Lerp(C.ink, 0.25), { ZIndex = 2 })
 	local number = Page.loud(box, "number", 17, "", C.white, { TextXAlignment = CENTER, ZIndex = 3 })
 	return function(view: any)
+		local spot = Link.spots.you
 		local n = if view.chapters and Rules.open(view, "red") then view.chapters.curse else 0
-		box.Visible = n > 0 and Link.Run.area ~= nil
+		box.Visible = n > 0 and spot ~= nil and Link.Run.area ~= nil
 		number.Text = tostring(n)
+		if spot and box.Visible then
+			local corner = spot.AbsolutePosition + spot.AbsoluteSize * 0.2 - layer.AbsolutePosition
+			box.Position = UDim2.fromOffset(corner.X, corner.Y)
+		end
 	end
 end
 
@@ -222,7 +373,8 @@ function Chapters.build(clean: any, _: any): ScreenGui
 		return gui
 	end
 	local above = clean:add(Fit.layer("Growth", Theme.Layer.hud + 2))
-	local grow, curse = growth(above), mark(gui)
+	local grow, curse = growth(above), mark(above)
+	local hands, press = tools(gui, above)
 	local cards: Frame?, shown = nil, 0
 	local function offers(view: any)
 		local mine = view.chapters
@@ -250,6 +402,8 @@ function Chapters.build(clean: any, _: any): ScreenGui
 		local mine = State.view and State.view.chapters
 		if input.KeyCode == KEY and not taken and mine and mine.gauge and mine.gauge >= 1 then
 			ask("Grow")
+		elseif not taken then
+			press(input.KeyCode)
 		end
 	end))
 	local wait = 0
@@ -260,6 +414,7 @@ function Chapters.build(clean: any, _: any): ScreenGui
 			wait = 0.1
 			grow(State.view)
 			curse(State.view)
+			hands(State.view)
 		end
 	end)
 	return gui

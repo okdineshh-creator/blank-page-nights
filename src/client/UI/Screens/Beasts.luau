@@ -1,11 +1,12 @@
 --!strict
--- Your beasts. Left page: one beast with its rank, what it adds, how far it is trained, its two big attacks and the loot
--- for its next star. Right page: all of them, your best first, as shadows until you have met them.
+-- Your beasts. Left page: one beast with its rank, what it adds, the four steps of your bond, how far it is trained, its
+-- two big attacks and the loot for the next step. Right page: all of them, your best first, as shadows until you met them.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Rules = Shared:WaitForChild("Rules")
+local Bond = require(Rules:WaitForChild("Bond"))
 local Loot = require(Rules:WaitForChild("Loot"))
 local Power = require(Rules:WaitForChild("Power"))
 local Rule = require(Rules:WaitForChild("Forge"))
@@ -64,6 +65,39 @@ local function born(id: string): { string }
 	return if Loot.isDevil(id) then { "devil" } else list
 end
 
+-- The bond with it: a road with four steps, filled as far as you came together. A tap says how to go on
+local function bond(page: Frame, roomy: boolean, y: number, w: number, h: number, beast: any, own: any, magic: any)
+	local b = Button.bare(page, at(0, w, 0, h), at(0, Page.pad, 0, y), function()
+		local have, need = Bond.progress(own)
+		Link.call(Link.Actions, "toast", if have and need then `Win {Fmt.number(need - have)} more waves with {beast.name}` else `You and {beast.name} are one`, "plain")
+	end, nil, "ui.page")
+	b.Name = "Bond"
+	local panel = Plate.panel(b, UDim2.fromScale(1, 1), UDim2.new(), magic.deep:Lerp(C.ink, 0.45), 1.8)
+	panel.ClipsDescendants = true
+	Plate.rays(panel, at(0, w * 2, 0, w * 2), at(0, -w, 0.5, -w), magic.main, 0.16, 16)
+	local gem, text, rail = if roomy then 36 else 24, if roomy then 18 else 14, if roomy then 9 else 6
+	local column, line = w / MOST, h * 0.42
+	local have, need = Bond.progress(own)
+	for i = 1, MOST do
+		local middle = (i - 0.5) * column
+		local from = if i == 1 then 8 else middle - column + gem * 0.62
+		local share = if i <= own.star then 1 elseif i == own.star + 1 and have and need then have / need else 0
+		local long = middle - gem * 0.62 - from
+		Bar.new(panel, long, rail, at(0, from, 0, line - rail / 2), { color = magic.main, light = magic.light, border = 1.4 }):set(share, true)
+		if share > 0 and share < 1 then
+			Page.loud(panel, "number", text, `{math.floor(share * 100)}%`, C.goldPale, { Size = at(0, long, 0, text), Position = at(0, from, 0, line - rail / 2 - text - 1), TextXAlignment = CENTER, ZIndex = 5 })
+		end
+		-- the stone of the step
+		local reached = i <= own.star
+		local spot = at(0, middle, 0, line)
+		Plate.gem(panel, spot, gem * 1.12, if reached then C.gold else C.ink, { ZIndex = 4 })
+		local stone = Plate.gem(panel, spot, gem, if reached then magic.main else C.night, { ZIndex = 4 })
+		local sign = Icon.draw(panel, Page.bondSigns[i], gem * 0.5, if reached then Make.over(magic.main) else C.oldPage, stone.BackgroundColor3)
+		sign.AnchorPoint, sign.Position, sign.ZIndex = MIDDLE, spot, 5
+		Page.loud(panel, "label", text, Bond.name(i) or "", if reached then C.white elseif i == own.star + 1 then C.goldPale else C.oldPage, { Size = at(0, column, 0, text), Position = at(0, middle - column / 2, 1, -text - (if roomy then 5 else 3)), TextXAlignment = CENTER, ZIndex = 5 })
+	end
+end
+
 -- how far it is trained, as a button that leads to the training yard
 local function trained(page: Frame, roomy: boolean, y: number, w: number, h: number, own: any, color: Color3, fn: () -> ())
 	local b = Button.bare(page, at(0, w, 0, h), at(0, Page.pad, 0, y), fn, nil, "ui.page")
@@ -78,7 +112,7 @@ local function trained(page: Frame, roomy: boolean, y: number, w: number, h: num
 	Make.text(b, "number", size, `x{string.format("%.2f", Yard.beastTimes(own))}`, C.textOnPage, { Size = at(0, endW, 1, 0), Position = at(1, -endW, 0, 0), TextXAlignment = RIGHT })
 end
 
--- the button for the next star, with the loot it takes and what it brings
+-- the button for the next step of the bond, with the loot it takes and what it brings
 local function enhance(page: Frame, roomy: boolean, size: UDim2, spot: UDim2, id: string, own: any, text: number)
 	local view = Link.State.view
 	local needs = Rule.starNeeds(view, id) or {}
@@ -94,7 +128,7 @@ local function enhance(page: Frame, roomy: boolean, size: UDim2, spot: UDim2, id
 	b.Name = "Enhance"
 	local face = b:FindFirstChild("Paint", true) :: Frame
 	local ink = Make.over(face.BackgroundColor3)
-	Make.text(face, "number", text, "Enhance", ink, { Size = at(1, 0, 0, text), Position = at(0, 0, 0.5, -text), TextXAlignment = CENTER, ZIndex = 2 })
+	Make.text(face, "number", text, "Raise the bond", ink, { Size = at(1, 0, 0, text), Position = at(0, 0, 0.5, -text), TextXAlignment = CENTER, ZIndex = 2 })
 	local small = text * 0.76
 	local row = Make.box(face, at(1, 0, 0, small), at(0, 0, 0.5, 2), { ZIndex = 2 })
 	Make.list(row, true, small * 0.36, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
@@ -109,7 +143,7 @@ local function enhance(page: Frame, roomy: boolean, size: UDim2, spot: UDim2, id
 		end
 	end
 	local more = Loot.beastShare(id, { rank = own.rank, star = own.star + 1 }) - Loot.beastShare(id, own)
-	Make.word(row, "label", small, `for +{Fmt.percent(more)}`, ink, { LayoutOrder = 9 })
+	Make.word(row, "label", small, `{if roomy then "for " else ""}+{Fmt.percent(more)}`, ink, { LayoutOrder = 9 })
 end
 
 -- the left page. Returns the picture, for the light when a star is added
@@ -120,8 +154,8 @@ local function one(page: Frame, spread: any, clean: any, api: any, id: string): 
 	local pad, roomy = Page.pad, spread.roomy
 	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
 	local buttonH, rowH, trainH = if roomy then 70 else 48, if roomy then 62 else 41, if own then (if roomy then 38 else 24) else 0
-	local gap = if roomy then 14 else 7
-	local tall = h - buttonH - rowH - trainH - (if own then 3 else 2) * gap
+	local gap, bondH = if roomy then 14 else 7, if own then (if roomy then 74 else 48) else 0
+	local tall = h - buttonH - rowH - bondH - trainH - (if own then 4 else 2) * gap
 
 	local panel = Page.picture(page, roomy, w, tall, magic, if known then beast.name else "Not met yet", if known then beast.title else "The forge can bring it to life")
 	local sign = Icon.draw(panel, Icon.ofElement(beast.element), tall * 0.86, magic.deep:Lerp(magic.main, 0.55), magic.deep, magic.deep:Lerp(magic.main, 0.28))
@@ -131,14 +165,14 @@ local function one(page: Frame, spread: any, clean: any, api: any, id: string): 
 
 	local text = if roomy then 21 else 16
 	if own then
-		-- its rank in the corner, with its stars and what it adds below
+		-- its rank in the corner, with what it adds below
 		local stone = if roomy then 66 else 44
 		local mark = Piece.rank(panel, seal(id, own), stone, at(1, -stone * 0.62, 0, stone * 0.62), { ZIndex = 4 })
 		Motion.pop(mark, 1.25)
 		if Loot.isDevil(id) then
 			Page.chip(panel, "Devil", Content.devil.color, at(1, -stone * 1.24 - text * 1.7, 0, stone * 0.62), text, text * 2.6, { ZIndex = 4 })
 		end
-		Page.worth(panel, roomy, own.star, MOST, `+{Fmt.percent(Loot.beastShare(id, own))}`, "power", true, stone * 1.3)
+		Page.worth(panel, roomy, 0, 0, `+{Fmt.percent(Loot.beastShare(id, own))}`, "power", true, stone * 1.18)
 	else
 		-- the ranks it can be born with
 		local stone = if roomy then 40 else 27
@@ -153,6 +187,8 @@ local function one(page: Frame, spread: any, clean: any, api: any, id: string): 
 
 	local y = pad + tall + gap
 	if own then
+		bond(page, roomy, y, w, bondH, beast, own, magic)
+		y += bondH + gap
 		trained(page, roomy, y, w, trainH, own, magic.main:Lerp(C.ink, 0.1), function()
 			api.open("train")
 		end)

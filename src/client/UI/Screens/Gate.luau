@@ -93,11 +93,12 @@ function Gate.build(clean: any, _: any): ScreenGui
 		return gui
 	end
 	local strip: Frame? = nil
+	local bagChanged: (() -> ())? = nil -- writes the numbers of the bag on the strip again
 	local wait = 0 -- the seconds this wall gives you
 
 	local function hide()
 		local old = strip
-		strip = nil
+		strip, bagChanged = nil, nil
 		if old then
 			Motion.to(old, "leave", { Position = old.Position - at(0, 0, 0, 170) }).Completed:Once(function()
 				old:Destroy()
@@ -124,15 +125,15 @@ function Gate.build(clean: any, _: any): ScreenGui
 		local function onward()
 			Link.call(Actions, "breakWall")
 		end
-		local function button(gold: boolean, x: number, color: Color3, words: string, sub: string, icon: string, fn: () -> ())
+		local function button(gold: boolean, x: number, color: Color3, words: string, sub: string, icon: string, fn: () -> ()): (TextButton, TextLabel)
 			local size, place = at(0, w, 0, h), at(0.5, x, 0, 0)
 			local b = if gold then Button.gold(bar, "", size, place, fn, { sound = "ui.slash" }) else Button.color(bar, "", size, place, color, fn)
-			Button.lines(b, words, sub, text, { icon = icon })
+			local _, second = Button.lines(b, words, sub, text, { icon = icon })
 			if gold then
 				Link.spots.wall = b
 				Keys.sign(b, "wall", 24, at(1, -9, 0, 1), { AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 6 })
 			end
-			return b
+			return b, second
 		end
 		-- onward
 		local next = boss(e)
@@ -153,12 +154,21 @@ function Gate.build(clean: any, _: any): ScreenGui
 			button(true, x, C.gold, "Next wave", word .. bonus, "wall", onward)
 		end
 		if not first then
-			local n = Loot.count(view.bag)
-			Link.spots.home = button(false, -middle / 2 - 8 - w, HOME, "Go home", keep(n), "leave", function()
+			local way, kept = button(false, -middle / 2 - 8 - w, HOME, "Go home", "", "leave", function()
 				Link.call(Actions, "leave")
 			end)
+			Link.spots.home = way
 			local tick = clock(bar, middle, wait)
-			risk(box, view, h + 7)
+			local function count()
+				local old = box:FindFirstChild("Risk")
+				if old then
+					old:Destroy()
+				end
+				kept.Text = keep(Loot.count(State.view.bag))
+				risk(box, State.view, h + 7)
+			end
+			count()
+			bagChanged = count
 			Motion.each(box, function()
 				tick(math.max(0, e.back - Workspace:GetServerTimeNow()))
 			end)
@@ -198,14 +208,10 @@ function Gate.build(clean: any, _: any): ScreenGui
 	for _, event in { "round", "leave", "over" } do
 		on(event, hide)
 	end
-	-- what is in the bag changes while the player picks things up
+	-- the last pieces may still fly into the bag
 	clean:add(State.on("bag", function()
-		if strip and Run.gate and Run.gate.back then
-			local old = strip:FindFirstChild("Risk")
-			if old then
-				old:Destroy()
-			end
-			risk(strip, State.view, Fit.pick(56, 64, 64) + 7)
+		if bagChanged then
+			bagChanged()
 		end
 	end))
 	clean:add(State.on("chapters", function(view: any)
