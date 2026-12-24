@@ -5,7 +5,7 @@
 local Content = require(script.Parent.Parent.Content)
 
 export type Depth = {
-	level: number, -- 1 shallow to 6 deep. 0 for a book's own burst
+	level: number, -- 1 shallow to 6 deep, 7 a devil. 0 for a book's own burst
 	open: number, -- the book, before the beast's own scene begins
 	hit: number, -- the first blow
 	hold: number, -- the camera is back with the player, enemies move again
@@ -35,6 +35,11 @@ Depth.By = {
 		level = 6, open = 0.8, hit = 3, hold = 5, safe = 5.3, after = 10, burn = 0.02, radius = 22, camera = true, realm = true,
 		blows = { { at = 0, share = 0.6 }, { at = 0.5, share = 0.15 }, { at = 1.2, share = 0.25 } },
 	},
+	-- a devil stands above every rank
+	devil = {
+		level = 7, open = 0.8, hit = 3, hold = 5.6, safe = 5.9, after = 12, burn = 0.025, radius = 26, camera = true, realm = true,
+		blows = { { at = 0, share = 0.5 }, { at = 0.5, share = 0.1 }, { at = 1.2, share = 0.15 }, { at = 1.9, share = 0.25 } },
+	},
 } :: { [string]: Depth }
 
 -- A grimoire's own burst, and the short one that auto-farm uses in waves.
@@ -53,7 +58,7 @@ function Depth.of(id: string, short: boolean?): Depth
 	end
 	local beast = Content.beast[string.match(id, "^(.-)%.ultimate$") or ""]
 	if beast then
-		return Depth.By[beast.rarity] or Depth.By.rare
+		return if (beast :: any).rank == "DEVIL" then Depth.By.devil else Depth.By[beast.rarity] or Depth.By.rare
 	end
 	return Depth.Burst
 end

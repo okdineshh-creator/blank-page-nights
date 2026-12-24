@@ -75,7 +75,7 @@ end
 
 -- The finished sheet of a creature or book. Made once, then kept.
 function Rigs.sheet(kind: string, id: string, tier: number?): Sheet
-	local level = if kind == "Grimoires" or kind == "Beasts" then tier or 0 else 0 -- a rank of the book, a stage of the bond with the beast
+	local level = if kind == "Grimoires" or kind == "Beasts" or kind == "Kids" then tier or 0 else 0 -- a rank of the book, a stage of the bond with the beast
 	local key = `{kind}/{id}/{level}`
 	local s = sheets[key]
 	if not s then
@@ -278,7 +278,7 @@ end
 
 local live: { Rig } = {}
 local frames, orders = 0, 0
-local SEES = { Knights = 48, Bosses = 120, Beasts = 60 } -- from how far they notice you
+local SEES = { Knights = 48, Bosses = 120, Beasts = 60, Kids = 40 } -- from how far they notice you
 local spectacle: Vector3? = nil -- something so big that everybody looks at it
 local room = 0 -- studs around the camera that enemies leave free
 local squeeze = 1 -- how much less often other people's figures move while there are too many for this device
@@ -612,6 +612,9 @@ local function create(sheet: Sheet, kind: string, key: string, o: Options, view:
 	put(rig)
 	if not view and rig.detail >= 2 then
 		local glow = glowOf(shell)
+		local line: any = sheet.info.line -- a look may choose the colour of its rim: devils glow
+		glow.OutlineColor = if line then Color3.fromHex(line) else INK
+		glow.OutlineTransparency = if line then 0.25 else 0
 		glow.FillTransparency = 1
 		glow.Enabled = not Painter.low
 	end
@@ -634,7 +637,7 @@ local function wake(rig: Rig): Rig
 	return rig
 end
 
--- kind: Knights Bosses Beasts Grimoires
+-- kind: Knights Bosses Beasts Kids Grimoires Targets
 function Rigs.spawn(kind: string, id: string, options: Options?): Rig
 	local o: Options = options or {}
 	local sheet = Rigs.sheet(kind, id, o.tier)

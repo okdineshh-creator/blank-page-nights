@@ -24,6 +24,7 @@ type Show = {
 	left: boolean, -- the player asked for it to end early
 	beast: any?, began: boolean, away: boolean, layer: Painter.Layer, d: any, cue: number,
 	realm: any?, place: any?, rolls: number, things: { Thing }, -- the beast's own world, and what of the real one stands inside it
+	view: ((number) -> any)?, -- a plain scene: only a camera, see Stage.scene
 }
 
 local RETURN = 0.34 -- seconds the camera needs to get back behind the player
@@ -182,22 +183,18 @@ local function call(part: any, name: string, ...: any)
 	end
 end
 
-local function openCurtain(show: Show)
+local function openCurtain(words: string, below: string, color: Color3, hold: number)
 	local screen = gui
 	if not screen then
 		return
 	end
-	local attack = show.c.attack
-	local beast = Content.beast[show.info.beast or ""]
-	title.Text = attack.name or ""
-	under.Text = if beast and show.line.opening > 0 then beast.name else ""
-	under.TextColor3 = show.c.color.light
+	title.Text, under.Text, under.TextColor3 = words, below, color
 	screen.Enabled = true
 	steer(false)
 	Rigs.room(5)
 	call(UI, "hud", false)
 	call(UI, "bars", true)
-	call(Sound, "duck", show.hold)
+	call(Sound, "duck", hold)
 end
 
 local function closeCurtain()
@@ -365,7 +362,7 @@ local function form(show: Show, at: CFrame?, scale: number, clock: number)
 		Rigs.spectacle(at.Position + Vector3.new(0, 1.6 * scale, 0))
 	end
 	if not rig then
-		rig = Rigs.spawn("Beasts", info.beast, { at = at, detail = 3, big = true, scale = scale, colour = 1, clip = "idle" })
+		rig = Rigs.spawn("Beasts", info.beast, { at = at, detail = 3, tier = info.bond, big = true, scale = scale, colour = 1, clip = "idle" })
 		show.beast = rig
 		local c = show.c
 		c.socket = function(name: string?): CFrame
@@ -389,6 +386,9 @@ end
 local function finish(show: Show)
 	if held == show then
 		closeCurtain()
+	end
+	if show.view then
+		return
 	end
 	if show.beast then
 		(show.beast :: any):Destroy()
@@ -443,6 +443,22 @@ local function look(show: Show, view: any, camera: Camera, heat: number)
 	end
 end
 
+-- a scene that is only a camera
+local function plain(show: Show, dt: number, camera: Camera, heat: number)
+	if show.back then
+		show.back += dt
+	elseif show.t > show.hold - RETURN then
+		show.back = 0
+	end
+	local ok, view = pcall(show.view :: any, show.t)
+	if ok then
+		look(show, view, camera, heat)
+	else
+		warn(`[Blank Page Nights] camera of a scene: {view}`)
+		show.back = RETURN
+	end
+end
+
 local function step(dt: number)
 	local camera = Workspace.CurrentCamera
 	local pass = Painter.pass(dt)
@@ -454,6 +470,14 @@ local function step(dt: number)
 	for i = #shows, 1, -1 do
 		local show = shows[i]
 		show.t += pass
+		if show.view then
+			plain(show, dt, camera, heat)
+			if show.back and show.back >= RETURN then
+				table.remove(shows, i)
+				finish(show)
+			end
+			continue
+		end
 		local t, line = show.t, show.line
 		local ok, view = pcall(Kit.Cutscene.view, line, t)
 		if not ok then
@@ -576,9 +600,31 @@ function Stage.ultimate(c: any, info: any): boolean
 		if beast and info.bookRig then
 			call(info.bookRig, "play", info.bookRig, "open", { hit = 0.14 })
 		end
-		openCurtain(show)
+		local own = Content.beast[ours.beast or ""]
+		openCurtain(c.attack.name or "", if own and line.opening > 0 then own.name else "", c.color.light, show.hold)
 	end
 	return true
+end
+
+export type Scene = { length: number, view: (number) -> any, title: string?, under: string?, color: Color3? }
+-- A short scene that is only a camera, for something that happens in the world by itself, such as a devil that changes.
+-- view(t) returns eye, look, fov, roll, dim, tint, tintPower, flash, name and nameAlpha. It gives back a function that ends
+-- the scene early, or nothing if the camera is busy.
+function Stage.scene(o: Scene): (() -> ())?
+	if held or not gui then
+		return nil
+	end
+	local show: any = { view = o.view, hold = o.length, t = 0, camera = true, back = nil, left = false }
+	table.insert(shows, show)
+	held = show
+	local view = Workspace.CurrentCamera
+	lens = if view then view.FieldOfView else 70
+	openCurtain(o.title or "", o.under or "", o.color or C.goldPale, o.length)
+	return function()
+		if held == show and not show.back then
+			show.back, show.left = 0, true
+		end
+	end
 end
 
 -- Is the camera ours right now?

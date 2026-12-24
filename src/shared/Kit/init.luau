@@ -30,4 +30,5 @@ return {
 	After = require(script.After),
 	Blaze = require(script.Blaze),
 	Emits = require(script.Emits),
+	Change = require(script.Change),
 }
