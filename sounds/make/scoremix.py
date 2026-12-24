@@ -1,12 +1,13 @@
 """Lays our sounds along a list of moments, the way Controllers/Sound.luau would play them, with levels and silence.
-scoremix.py list.txt out.mp3 [film.mp4 out.mp4]
+scoremix.py list.txt out.mp3 [film.mp4 out.mp4 [place]]      place: the background life under it, like chimewick
 Each line, fields parted by tabs:
   second  name  [volume] [pitch] [seconds]      a sound; seconds only for the ones that go on
   second  level:name  volume  [pitch]           Sound.level
   second  stop:name                             Sound.stop
   second  hush  seconds                         Sound.hush
   second  duck  seconds                         Sound.duck
-  second  music:name  [mood]                    Sound.music
+  second  music:name  [mood] [start] [now]      Sound.music. start: second of the song at the beginning of the film, so that a
+                                                bar falls on a blow. now: it is there at once, for the blow after a silence
   second  end                                   how long the whole thing is, if there is no film"""
 import subprocess
 import sys
@@ -100,14 +101,18 @@ def mix(rows, long, seed=5, place=None):
         pan = r.uniform(-0.2, 0.2) if not play.get("long") and e["loud"] < -13 else 0
         fx[i : i + len(x), 0] += x * np.sqrt((1 - pan) / 2) * 1.3
         fx[i : i + len(x), 1] += x * np.sqrt((1 + pan) / 2) * 1.3
+    songs = [(t, k[6:], (a[0] if a else "calm")) for t, k, a in rows if k.startswith("music:")]
+    starts = {k[6:]: a[1] for _, k, a in rows if k.startswith("music:") and len(a) > 1}
+    at_once = [t for t, k, a in rows if k.startswith("music:") and "now" in a]
     now = np.arange(m) / GRID
     quiet, still, q, s = np.ones(m), np.ones(m), 1.0, 1.0
     for i, t in enumerate(now):
+        if any(t - 1 / GRID < b <= t for b in at_once):
+            q = s = 1
         goal = 0.55 if any(a <= t < a + b for a, b in ducks) else 1
         q += (goal - q) * (1 - np.exp(-(14 if goal < q else 2.5) / GRID))
         s = max(0, s - 40 / GRID) if any(a <= t < a + b for a, b in hushes) else min(1, s + 1.6 / GRID)
         quiet[i], still[i] = q, s
-    songs = [(t, k[6:], (a[0] if a else "calm")) for t, k, a in rows if k.startswith("music:")]
     for song in {k for _, k, _ in songs}:
         for layer in ("calm", "fight", "boss"):
             try:
@@ -118,11 +123,11 @@ def mix(rows, long, seed=5, place=None):
             for i, t in enumerate(now):
                 on = [z for z in songs if z[0] <= t]
                 goal = LAYERS[on[-1][2]].get(layer, 0) if on and on[-1][1] == song else 0
-                v += np.clip(goal - v, -1 / GRID / FADE, 1 / GRID / FADE)
+                v = goal if any(t - 1 / GRID < b <= t for b in at_once) else v + np.clip(goal - v, -1 / GRID / FADE, 1 / GRID / FADE)
                 g[i] = v
             if g.any():
                 env = np.interp(np.arange(n) / SR * GRID, np.arange(m), g * quiet * still)
-                music += x[np.arange(n) % len(x)] * env[:, None] * 0.5 * MUSIC
+                music += x[(np.arange(n) + int(starts.get(song, 0) * SR)) % len(x)] * env[:, None] * 0.5 * MUSIC
     total = fx[:n] + music
     if place:
         x = np.load(f"out/places/{place}.npy").astype(float)
@@ -148,5 +153,5 @@ if __name__ == "__main__":
     rows = rows_of(sys.argv[1])
     film = sys.argv[3] if len(sys.argv) > 4 else None
     ends = [t for t, k, _ in rows if k == "end"]
-    y = mix(rows, length(film) if film else ends[0])
+    y = mix(rows, length(film) if film else ends[0], place=sys.argv[5] if len(sys.argv) > 5 else None)
     write(y, sys.argv[4] if film else sys.argv[2], film)

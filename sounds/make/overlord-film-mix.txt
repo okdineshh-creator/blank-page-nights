@@ -1,0 +1,69 @@
+0	music:chimewick2	calm	2.557
+0.10	devil.aura	1	1	4.6
+2.20	overlord.kid	1.9
+4.00	devil.turn
+2.1	duck	3.1
+4.10	any.dig
+5.25	devil.risen
+5.25	music:chimewick2	boss
+5.25	duck	2.2
+5.80	overlord.roar
+7.40	fire.cast
+9.11	overlord.glide
+9.52	overlord.claw
+9.55	hit.big	0.9
+9.75	hit.land.big	0.7
+10.32	fire.cast
+10.69	overlord.wings
+11.28	overlord.wave
+11.35	hit.big	0.8
+12.69	overlord.breath
+13.28	overlord.blast
+13.28	overlord.burn
+13.33	hit.big	0.8
+13.6	hit.land.big	0.7
+15.02	fire.cast
+15.32	overlord.breath
+16.07	overlord.slam
+16.1	hit.big	0.8
+16.65	overlord.hand
+16.68	hit.big	1
+17.82	overlord.breath
+18.52	overlord.crown
+18.55	hit.big	0.8
+19.23	overlord.slam
+19.26	hit.big	1
+19.5	hit.land.big	0.7
+20.61	fire.cast
+21.11	ultimate.open
+21.11	duck	2
+21.57	ultimate.eye
+21.73	ultimate.dive
+21.82	ultimate.paper
+21.90	overlord.burn
+22.19	overlord.rumble
+22.48	overlord.wings
+22.85	music:none	calm
+22.86	overlord.breath
+23.40	overlord.roar
+23.88	hush	0.225
+24.11	overlord.boom
+24.11	music:chimewick2	boss	2.557	now
+24.16	hit.big	1
+24.48	ground.fire	1	1	1.4
+24.61	overlord.wave
+24.94	overlord.write
+25.28	overlord.hand
+25.28	overlord.slam
+25.3	hit.big	0.9
+25.77	hush	0.2
+25.98	overlord.blast
+25.98	overlord.boom
+25.98	music:chimewick2	boss	2.557	now
+26.02	hit.big	1
+26.15	ultimate.paper
+26.2	ground.fire	0.9	1	5.2
+26.6	hit.land.big	0.7
+30.6	music:chimewick2	calm
+30.83	devil.back
+31.60	overlord.kid	1.9
