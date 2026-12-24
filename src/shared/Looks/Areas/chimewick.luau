@@ -53,7 +53,7 @@ return {
 		{ job = "talk", at = { -52, 92 }, face = { -40, 88 }, wear = "cloak", hat = "tied", coat = "34483C", say = { "The oak learned every spell that was cast under it." } },
 		{ job = "sit", at = { -20, 101.6, 0.8 }, face = { 0, 70 }, wear = "cloak", hat = "bare", coat = "4A4438", hold = "open", say = { "Four hundred years, and we still lack one page." } },
 		{ job = "music", at = { 24, 98 }, face = { 0, 74 }, wear = "cloak", hat = "hood", coat = "5C2B2E", hold = "drum", say = { "One beat for every knight who left." } },
-		{ route = { { 96, 74, 0, 2 }, { 112, 60 }, { 136, 40 }, { 164, 40, 0, 2 }, { 136, 40 }, { 112, 60 } }, wear = "armour", hat = "bare", coat = "57422F", speed = 5, say = { "Again! Your beast is not tired, you are.", "Hit the mark, not the post." } },
+		{ route = { { 96, 74, 0, 2 }, { 118, 74 }, { 130, 64 }, { 150, 58, 0, 2 }, { 170, 64 }, { 150, 58 }, { 130, 64 }, { 118, 74 } }, wear = "armour", hat = "bare", coat = "57422F", speed = 5, say = { "Again! Your beast is not tired, you are.", "Hit the mark, not the post." } },
 		{ route = { at(60, 160, 0), at(38, 170), at(38, 60), at(60, 78, 0), at(38, 60), at(38, 170) }, wear = "cloak", hat = "hood", coat = "2F4852", speed = 6.4, hold = "letters", say = { "News from Saltstair. None of it good." } },
 		{ cat = true, route = { { -30, 78, 0, 6 }, { -22, 92, 0, 3 }, { -8, 98, 0, 8 }, { -24, 86, 0, 2 } }, speed = 4, coat = "2B262E", trim = "8C8478" },
 		-- they come home when the war fields get their colour back

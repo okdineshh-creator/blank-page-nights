@@ -59,6 +59,9 @@ local function read(model: Instance): Seal?
 		crack = 0, gone = false, shut = false, hit = -9, burst = nil,
 	}
 	for _, group in model:GetChildren() do
+		if weak and group:GetAttribute("Fine") then
+			continue
+		end
 		local list = if group.Name == "Lock" then s.lock else s.light
 		local stage = tonumber(string.match(group.Name, "^Crack(%d)$"))
 		if stage then

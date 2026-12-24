@@ -414,7 +414,7 @@ return function(w: W)
 	Realm.palette(w, "kiteReach", "mirrorwinter", {
 		stone = "7F858E wall limestone", stoneB = "6A707B wall slate", base = "525761 wall cobble", trimStone = "A2A8AF wall limestone", slateRoof = "2E3850 roof shingle", rubble = "6C717A rock slate",
 		cragA = "62666E rock basalt", cragB = "545861 rock slate", cragC = "6E727A rock basalt", islandRock = "5F636C rock slate", islandRockB = "50545E rock basalt", islandTop = "53644A leaf grass",
-		ringDark = "4C515C path slate", ringStone = "8D929A path limestone", ringStoneB = "787D87 path slate", ringHeart = "5F6570 path granite", inlay = "B9A06A light metal", groove = "8E7CF8 light neon",
+		ringDark = "4C515C path slate", ringStone = "8D929A path limestone", ringStoneB = "787D87 path slate", ringHeart = "5F6570 path granite", inlay = "B9A06A trim metal", groove = "8E7CF8 trim neon",
 		paving = "787D86 path slate", pavingB = "686D77 path slate", moss = "5A6A44 leaf grass", ivy = "43563C leaf leaf",
 		pineA = "2C4238 leaf grass", pineB = "243831 leaf grass", pineC = "37503F leaf grass",
 		clothA = "4A2A5E cloth fabric", clothB = "22345A cloth fabric", clothOld = "8C8470 cloth fabric", steel = "5C6470 rock metal", steelB = "4B525E rock metal", rustIron = "57463E rock rust",

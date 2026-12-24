@@ -21,7 +21,7 @@ local MAGIC: { [string]: { string } } = {
 	saltstair = { "22BCCC", "5CD8E2", "127C96", "1CB4C6", "7CE4EE", "1C8292" },
 	kiteReach = { "7C6AF6", "A092FF", "4C3CC0", "745FF4", "B4A8FF", "5444B4" },
 	mirrorwinter = { "7CCAF4", "A8E0FF", "4C9ACC", "6CC6F2", "B4E6FF", "5698BC" },
-	sleepingGiant = { "9AC444", "BCDE70", "648A2A", "94C43A", "CCEA88", "709032" },
+	sleepingGiant = { "86A84A", "A6C46C", "56702E", "7FA440", "BAD48A", "5E7A36" },
 	lastPage = { "A256F4", "C48CFF", "6628B2", "9C4CF0", "CEA2FF", "6C38A2" },
 }
 
@@ -29,8 +29,8 @@ local MAGIC: { [string]: { string } } = {
 -- own values for the names it wants to change
 function Realm.palette(w: W, here: string, next: string, own: { [string]: string })
 	local lists: { { [string]: string } } = { Stone.palette, Wild.palette, Relic.palette, {
-		ringDark = "5C5854 path slate", ringStone = "A19888 path limestone", ringStoneB = "8A8274 path slate", ringHeart = "736D64 path granite", inlay = "C4A05A light metal",
-		groove = "E09A3C light neon",
+		ringDark = "5C5854 path slate", ringStone = "A19888 path limestone", ringStoneB = "8A8274 path slate", ringHeart = "736D64 path granite", inlay = "C4A05A trim metal",
+		groove = "E09A3C trim neon",
 		homeStone = "8A877F wall limestone", homeGlow = "7FB4FF light neon", homePale = "DCEBFF light neon",
 		shaft = "FFE2B0 light neon", lockIron = "3A3C44 trim metal",
 	} }
@@ -269,8 +269,43 @@ function Realm.innerSeals(w: W, post: ((number) -> ())?)
 end
 
 -- ───────────── the great gate ─────────────
--- The great gate that carries seal 1: two colossal wardens of stone, and between them an arch whose middle never fell but
--- floats. post(side) draws what stands at each side instead of a warden, about 28 wide and 66 high
+-- the arch over the great gate and the jambs that carry it. Its middle broke out and floats
+function Realm.arch(w: W)
+	-- the arch springs from the jambs and is broken in the middle
+	w:put(0, 36, 1, 0, function()
+		Stone.arch(w, 66, 24, 5, 7, 17, "stone", function(i)
+			return i <= 5 or i >= 14
+		end)
+		Stone.arch(w, 77, 30, 1.5, 8.4, 17, "trimStone", function(i)
+			return i <= 5 or i >= 15
+		end)
+	end)
+	for k = 1, 5 do
+		local a = math.pi * (0.33 + k * 0.066)
+		w:put(-cos(a) * 36, 36 + sin(a) * 26.4 + w:rand(-1, 2.4), 1 + w:rand(-2, 2), 0, function()
+			w:moving("bob", 0.8, 5 + k * 0.6, function()
+				w:box(6.6, 5.2, 7, 0, 0, 0, if k % 2 == 0 then "stone" else "stoneB", { r = { w:rand(-12, 12), w:rand(-14, 14), 90 - math.deg(a) + w:rand(-14, 14) } })
+				Stone.glyph(w, 0, 0, 3.8, 1.9, "sealLight")
+			end)
+		end)
+	end
+	-- jambs, so the seal has something to hold on to
+	for side = -1, 1, 2 do
+		w:on(4, 37, 6, side * 32, -0.6, 0, "stone")
+		w:on(5.4, 3, 7.6, side * 32, -0.6, 0, "base")
+		w:on(5.4, 2.4, 7.6, side * 32, 35, 0, "trimStone")
+		for k = 0, 4 do
+			w:put(side * 32, 6 + k * 6.2, 0, 0, function()
+				Stone.glyph(w, 0, 0, 3.1, 2, "sealLight")
+				w:fine(function()
+					Stone.glyph(w, 0, 0, -3.1, 2, "sealLight")
+				end)
+			end)
+		end
+	end
+end
+
+-- The great gate that carries seal 1: two colossal wardens of stone with the arch between them. post(side) draws what stands at each side instead of a warden, about 28 wide and 66 high
 function Realm.gate(w: W, post: ((number) -> ())?)
 	w:alwaysColour(function()
 		for side = -1, 1, 2 do
@@ -285,38 +320,7 @@ function Realm.gate(w: W, post: ((number) -> ())?)
 			end)
 		end
 		w:object(0, 0, 14, 0, function()
-			-- the arch springs from the jambs and is broken in the middle
-			w:put(0, 36, 1, 0, function()
-				Stone.arch(w, 66, 24, 5, 7, 17, "stone", function(i)
-					return i <= 5 or i >= 14
-				end)
-				Stone.arch(w, 77, 30, 1.5, 8.4, 17, "trimStone", function(i)
-					return i <= 5 or i >= 15
-				end)
-			end)
-			for k = 1, 5 do
-				local a = math.pi * (0.33 + k * 0.066)
-				w:put(-cos(a) * 36, 36 + sin(a) * 26.4 + w:rand(-1, 2.4), 1 + w:rand(-2, 2), 0, function()
-					w:moving("bob", 0.8, 5 + k * 0.6, function()
-						w:box(6.6, 5.2, 7, 0, 0, 0, if k % 2 == 0 then "stone" else "stoneB", { r = { w:rand(-12, 12), w:rand(-14, 14), 90 - math.deg(a) + w:rand(-14, 14) } })
-						Stone.glyph(w, 0, 0, 3.8, 1.9, "sealLight")
-					end)
-				end)
-			end
-			-- jambs, so the seal has something to hold on to
-			for side = -1, 1, 2 do
-				w:on(4, 37, 6, side * 32, -0.6, 0, "stone")
-				w:on(5.4, 3, 7.6, side * 32, -0.6, 0, "base")
-				w:on(5.4, 2.4, 7.6, side * 32, 35, 0, "trimStone")
-				for k = 0, 4 do
-					w:put(side * 32, 6 + k * 6.2, 0, 0, function()
-						Stone.glyph(w, 0, 0, 3.1, 2, "sealLight")
-						w:fine(function()
-							Stone.glyph(w, 0, 0, -3.1, 2, "sealLight")
-						end)
-					end)
-				end
-			end
+			Realm.arch(w)
 		end)
 		w:object(0, 0, 15, 180, function()
 			Realm.seal(w, 1, 60, 34, { cols = 8, rows = 5, lock = true })
@@ -435,8 +439,8 @@ end
 -- a leaning sheet of sunlight, long studs, from a hole in the leaves or walls. Points down along the current -y
 function Realm.shaft(w: W, wide: number, long: number)
 	w:fine(function()
-		w:box(wide, long, wide * 0.5, 0, long / 2, 0, "shaft", { a = 0.05, shade = false })
-		w:box(wide * 0.5, long, wide * 0.3, wide * 0.1, long / 2, 0, "shaft", { a = 0.06, shade = false })
+		w:box(wide, long, wide * 0.4, 0, long / 2, 0, "shaft", { a = 0.022, shade = false })
+		w:box(wide * 0.5, long, wide * 0.24, wide * 0.1, long / 2, 0, "shaft", { a = 0.03, shade = false })
 	end)
 end
 

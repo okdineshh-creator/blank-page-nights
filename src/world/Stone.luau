@@ -508,11 +508,13 @@ function Stone.seal(w: W, r: number, color: string, pale: string)
 	turning(46, 0, function()
 		band(24, r, 0.5, pale, 1.02)
 		band(18, r * 0.8, 0.3, color, 1.02)
-		for k = 1, 10 do
-			w:put(sin(rad(k * 36)) * r * 0.9, cos(rad(k * 36)) * r * 0.9, 0, 0, function()
-				Stone.glyph(w, 0, 0, 0, r * 0.074, color)
-			end, 0, -k * 36)
-		end
+		w:fine(function()
+			for k = 1, 10 do
+				w:put(sin(rad(k * 36)) * r * 0.9, cos(rad(k * 36)) * r * 0.9, 0, 0, function()
+					Stone.glyph(w, 0, 0, 0, r * 0.074, color)
+				end, 0, -k * 36)
+			end
+		end)
 	end)
 	turning(-32, -0.3, function()
 		band(9, r * 0.62, 0.6, pale, 0.62)

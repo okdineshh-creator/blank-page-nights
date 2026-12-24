@@ -12,7 +12,7 @@ local palette: { [string]: string } = {
 	pipeA = "5A5E66 rock slate", pipeB = "686C75 rock slate",
 	bark = "43362C wood wood", barkOld = "5B4E42 wood wood", deadWood = "6F665C wood wood",
 	pineA = "2F4630 leaf grass", pineB = "263A2B leaf grass", pineC = "3D5535 leaf grass",
-	oakA = "4B5F31 leaf leaf", oakB = "5F7038 leaf leaf", oakC = "3A4E2A leaf leaf",
+	oakA = "4B5F31 leaf leaf", oakB = "5F7038 leaf leaf", oakC = "3A4E2A leaf leaf", leafSun = "8C9440 leaf neon",
 	farRock = "6C7486 sky2 slate", farRockB = "828A9C sky2 slate", farSnow = "D9E2F0 sky2 snow", farWood = "3B4C43 sky2 grass", farPlain = "5D6A52 sky2 grass",
 }
 Wild.palette = palette
@@ -56,7 +56,7 @@ end
 -- far mountains: a jagged ridge of peaks, with snow from the height where the air is cold
 function Wild.mountain(w: W, wide: number, high: number, snow: number?)
 	local cold = high * (snow or 1)
-	for k = -4, 4 do
+	local function peak(k: number)
 		local t = k / 4
 		local h = high * (1 - 0.74 * math.abs(t) ^ 1.25) * w:rand(0.74, 1.04)
 		local d = wide * w:rand(0.24, 0.36)
@@ -71,6 +71,15 @@ function Wild.mountain(w: W, wide: number, high: number, snow: number?)
 				end)
 			end
 		end, lean, lean * 0.6)
+	end
+	for k = -4, 4 do
+		if k % 2 == 0 then
+			peak(k)
+		else
+			w:fine(function()
+				peak(k)
+			end)
+		end
 	end
 end
 
@@ -119,6 +128,72 @@ function Wild.oak(w: W, h: number, i: number)
 			w:box(s * 0.8, s * 0.8, s * 0.74, c[1] * h, (c[2] + 0.02) * h, c[3] * h, color, { r = { 45 + w:rand(-10, 10), w:rand(360), w:rand(20, 60) }, tint = 0.05 })
 		end
 	end, 0, w:tempo())
+end
+
+-- a tree older than the kingdom, h studs tall: a trunk like a tower, roots like walls, and leaves far overhead with the sun
+-- coming through them
+function Wild.titan(w: W, h: number, i: number)
+	local d = h * 0.1
+	local leaves = { "oakA", "oakB", "oakC" }
+	-- a cloud of leaves, s wide, from plates that lie every way
+	local function leaf(s: number, color: string)
+		w:box(s, s * 0.3, s * 0.72, 0, 0, 0, color, { r = { w:rand(-12, 12), w:rand(360), w:rand(-12, 12) } })
+		w:box(s * 0.62, s * 0.4, s * 0.6, s * 0.3, s * 0.12, s * 0.16, color, { r = { w:rand(-24, 24), w:rand(360), w:rand(-24, 24) }, tint = 0.07 })
+		w:box(s * 0.6, s * 0.36, s * 0.64, -s * 0.32, s * 0.05, -s * 0.12, color, { r = { w:rand(-24, 24), w:rand(360), w:rand(-24, 24) }, tint = -0.08 })
+		w:fine(function()
+			w:box(s * 0.5, s * 0.3, s * 0.5, s * 0.06, s * 0.05, -s * 0.44, color, { r = { w:rand(-30, 30), w:rand(360), w:rand(-30, 30) }, tint = 0.03 })
+			w:box(s * 0.46, s * 0.3, s * 0.5, -s * 0.1, s * 0.04, s * 0.46, color, { r = { w:rand(-30, 30), w:rand(360), w:rand(-30, 30) }, tint = -0.04 })
+			-- thin leaves at the edge, where the light goes through
+			w:box(s * 0.36, s * 0.05, s * 0.3, -s * 0.5, -s * 0.1, s * 0.2, "leafSun", { r = { w:rand(-20, 20), w:rand(360), w:rand(-20, 20) }, shade = false })
+			w:box(s * 0.3, s * 0.05, s * 0.34, s * 0.4, -s * 0.12, -s * 0.24, "leafSun", { r = { w:rand(-20, 20), w:rand(360), w:rand(-20, 20) }, tint = -0.2, shade = false })
+		end)
+	end
+	w:put(0, 0, 0, i * 47, function()
+		-- the trunk, in slabs of bark that twist as they climb
+		for k, s in { { 0, 1.24, 0, 0 }, { 0.2, 1.04, 17, 2 }, { 0.39, 0.86, 38, -2 }, { 0.57, 0.66, 61, 2 } } do
+			for t = 0, 2 do
+				w:on(d * s[2] * (0.94 - t * 0.06), h * 0.23, d * s[2] * (0.6 + t * 0.05), (k - 1) * d * 0.06, h * s[1] - 1, 0, if (t + k) % 2 == 0 then "bark" else "barkOld", { r = { s[4], s[3] + t * 60, 0 }, tint = w:rand(-0.12, 0.05) })
+			end
+		end
+		w:around(8, 0, function(k)
+			local far = d * w:rand(1.05, 1.7)
+			w:bar(0, h * w:rand(0.09, 0.2), -d * 0.36, 0, -h * 0.012, -far, d * w:rand(0.18, 0.28), if k % 2 == 0 then "bark" else "barkOld", nil, false, d * 0.5)
+			w:fine(function()
+				w:bar(0, h * 0.012, -far * 0.8, d * w:rand(-0.5, 0.5), -h * 0.016, -far * 1.35, d * 0.17, "barkOld")
+				w:box(d * 0.3, h * 0.012, d * 0.5, 0, h * 0.06, -d * 0.72, "moss", { r = { -52, 0, 0 }, shade = false })
+			end)
+		end)
+		-- the bark peels off in sheets, and there is writing on them
+		w:fine(function()
+			for k = 0, 5 do
+				w:put(0, h * (0.07 + k * 0.065), 0, k * 80 + 20, function()
+					w:box(d * 0.4, h * w:rand(0.035, 0.06), 0.24, 0, 0, -d * 0.62, "pages", { r = { w:rand(8, 26), 0, w:rand(-8, 8) }, tint = -0.1 })
+				end)
+			end
+		end)
+		w:moving("leaf", 0.7, 8, function()
+			for k = 1, 6 do
+				local a, y, far = rad(k * 137), h * (0.48 + k * 0.05), h * w:rand(0.19, 0.28)
+				local x, z = sin(a), cos(a)
+				w:bar(0, y, 0, x * far * 0.6, y + h * 0.05, z * far * 0.6, d * 0.32, "bark")
+				w:bar(x * far * 0.56, y + h * 0.045, z * far * 0.56, x * far, y + h * 0.13, z * far, d * 0.2, "barkOld")
+				w:put(x * far, y + h * 0.15, z * far, w:rand(360), function()
+					leaf(h * w:rand(0.15, 0.21), leaves[(k + i) % 3 + 1])
+				end)
+				w:fine(function()
+					for t = 0, 1 do
+						local long = h * w:rand(0.06, 0.16)
+						w:box(0.5, long, 0.5, x * far * (0.5 + t * 0.4), y + h * (0.05 + t * 0.06) - long / 2, z * far * (0.5 + t * 0.4), "ivy", { shade = false })
+					end
+				end)
+			end
+			for k = 0, 2 do
+				w:put(w:rand(-0.08, 0.08) * h, h * (0.86 + k * 0.06), w:rand(-0.08, 0.08) * h, k * 70, function()
+					leaf(h * (0.24 - k * 0.04), leaves[(k + i) % 3 + 1])
+				end)
+			end
+		end, 0, w:tempo())
+	end)
 end
 
 -- a bare tree on bad ground

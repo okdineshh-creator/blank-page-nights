@@ -146,7 +146,9 @@ for _, s in w.shapes do
 	count.neon += if s.mat == "neon" then 1 else 0
 	count.moving += if s.mover > 0 then 1 else 0
 	count.ovals += if s.kind == "ball" and not (s.size.X == s.size.Y and s.size.Y == s.size.Z) then 1 else 0
-	most[s.thing] = (most[s.thing] or 0) + 1
+	if not s.fine then
+		most[s.thing] = (most[s.thing] or 0) + 1
+	end
 end
 local still = #shapes
 for _, p in folk do
@@ -242,7 +244,7 @@ if fs.isFile("src/world/Lands/" .. id .. ".luau") then
 		local function near(by)
 			return tall[k + by] or tall[k]
 		end
-		land.id[k] = if bare(near(-1), near(1), near(-land.nx), near(land.nx)) then sides[k] else top
+		land.id[k] = if bare(plot, near(-1), near(1), near(-land.nx), near(land.nx)) then sides[k] else top
 		land.side[k] = sides[k]
 	end
 	land.blades = place.Grass or 0
@@ -285,3 +287,18 @@ for _, c in look.preview.cams do
 end
 fs.writeFile(out, serde.encode("json", { name = id .. (if percent < 100 then "-" .. percent else "") .. (if light then "-" .. light else ""), size = look.preview.size or { 1280, 720 }, env = env, shapes = shapes, lights = some(lights), signs = some(signs), cams = cams, frames = frames, rate = rate, land = land, mists = some(mists) }))
 print(`{id}: {count.all} parts ({count.all - count.fine} on weak phones, {count.far} skyline), {count.ovals} ovals, {count.clear} see-through, {count.neon} glowing, {count.moving} moving, {#w.lights} lights, {#w.signs} signs, {#w.things} objects, {#w.movers} movers, {#folk} people`)
+-- where weak phones spend the most parts
+local heavy = {}
+for thing, n in most do
+	table.insert(heavy, { n, w.things[thing].at })
+end
+table.sort(heavy, function(a, b)
+	return a[1] > b[1]
+end)
+local words = {}
+for i = 1, math.min(tonumber(process.env.HEAVY or "0"), #heavy) do
+	table.insert(words, `{heavy[i][1]} at {math.round(heavy[i][2].X)} {math.round(heavy[i][2].Y)} {math.round(heavy[i][2].Z)}`)
+end
+if #words > 0 then
+	print("heaviest: " .. table.concat(words, ", "))
+end

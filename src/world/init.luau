@@ -147,7 +147,9 @@ function Build.area(id: string): (Model, Model)
 	model.Name = id
 	local sky = Instance.new("Model")
 	sky.Name = id
-	local floor = folder(model, "Folder", "Floor")
+	-- always there on every phone, so nobody falls while the rest is still loading
+	local floor = folder(model, "Model", "Floor")
+	floor.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	local homes: { [string]: Instance } = {}
 	for _, name in { "Main", "Detail", "Move", "Named", "Spots" } do
 		homes[name] = folder(model, "Folder", name)

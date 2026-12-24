@@ -1,48 +1,49 @@
 --!strict
--- Paperwood: a forest folded from red, gold and teal paper, in late morning light.
+-- Paperwood: late sun through the leaves of a very old forest. Green haze, gold shafts of light, and pages that fall like
+-- leaves.
 return {
 	seed = 23,
 	light = {
-		base = "day", brightness = 2.5, top = "30200C", outdoor = "6E688E",
-		air = { haze = 1.4, color = "FBE3C8", decay = "E8B890" },
-		tone = { saturation = 0.18, tint = "FFF8EA" },
+		base = "evening", brightness = 2.5, ambient = "4A584A", outdoor = "6C7E68", top = "4E3A14", bottom = "122418",
+		air = { density = 0.4, offset = 0.06, haze = 2.3, glare = 0.4, color = "C9CFA4", decay = "66805E" },
+		tone = { contrast = 0.1, saturation = 0.05, tint = "FFFBEE" },
+		rays = { intensity = 0.16, spread = 1 },
+		clouds = { cover = 0.45, density = 0.45, color = "E6DDB6" },
+	},
+	land = {
+		page = { Grass = "4C5F35 leaf", LeafyGrass = "6E6A33 leaf", Ground = "5A4A38 path", Mud = "3A342C ground", Limestone = "8E8469 rock" },
+		water = "101A1E", grass = 1.5,
 	},
 	life = {
-		scraps = { count = 26, colors = { "D8432F", "F6BC3E", "2B9C93", "FFF7E6" }, size = { 0.7, 0.05, 0.7 }, fall = 1.2, drift = 3.2, wind = 1.4, neon = false },
-		seeds = { rate = 3, colors = { "FFF7E6", "FBD67E" }, size = 0.18, rise = 0.05, wind = 0.8, glow = 0.2 },
-		motes = { rate = 3, colors = { "FFB59A", "FFE08A" }, size = 0.24, rise = 0.25, wind = 0.2, glow = 0.9 },
+		scraps = { count = 26, colors = { "D9CCA8", "C9A24A", "9A5E28", "E6DCC0" }, size = { 0.62, 0.05, 0.8 }, fall = 1.2, drift = 3, wind = 1.2, neon = false },
+		seeds = { rate = 6, colors = { "F2E2A0", "CDE8B4" }, size = 0.15, rise = 0.15, wind = 0.6, glow = 0.7 },
+		motes = { rate = 3, colors = { "7EF0B0", "F6E8A0" }, size = 0.2, rise = 0.4, wind = 0.3, glow = 0.9 },
+		mist = "C6D0AE",
 	},
-	talk = { "Mind the folds!", "Hello, ink knight!", "Smells like fresh paper.", "It never rains here. Lucky us.", "The big one is only sleeping." },
+	talk = { "Do not read aloud here.", "It knocked again last night.", "Every tree was a book once. Or the other way round.", "Walk softly. The owls count.", "The ink in the lake is still wet." },
 	people = {
-		-- the arrival yard
-		{ job = "sell", at = { -29.6, 62.6 }, face = { 0, 66 }, coat = "D8432F", trim = "FFF7E6", hat = "paper", say = { "Paper stars! Three folds, one page.", "Frogs! They jump by themselves!" } },
-		{ job = "sit", at = { 28, 66, 1.1 }, face = { 0, 66 }, coat = "2B9C93", trim = "FFF7E6", hat = "bun", hold = "open", say = { "Fold here... or here?", "Page nine. Always page nine." } },
-		{ job = "dance", at = { 11, 48 }, face = { 0, 66 }, coat = "F6BC3E", hat = "paper", size = 0.7, hold = "pinwheel", say = { "It spins when you run!" } },
-		{ route = { { -14, 46 }, { -20, 74 }, { 0, 88 }, { 20, 74 }, { 14, 46 } }, speed = 8, coat = "FBC3B4", trim = "D8432F", hat = "bun", hold = "pinwheel", size = 0.7, say = { "Wheee!" } },
-		{ job = "guard", at = { -13, 24 }, face = { 0, 60 }, coat = "2B9C93", trim = "F6BC3E", hat = "tall", hatColor = "D8432F", size = 1.1, say = { "Fold it open, knight!", "The screen is locked with wax." } },
-		{ job = "sweep", at = { 12, 28 }, face = { 6, 26 }, coat = "F47A5C", hat = "wide", hatColor = "FBD67E", hold = "broom", say = { "Leaves, leaves, leaves." } },
-		{ cat = true, route = { { 24, 82, 0, 5 }, { 30, 58, 0, 7 }, { 21, 40, 0, 4 } }, speed = 3.5, coat = "FFF7E6", trim = "F6BC3E" },
-		{ job = "read", hold = "open", at = { -20, 34 }, face = { -6, 44 }, coat = "8E5478", hat = "wide", hatColor = "2B9C93", say = { "Step one: fold. Step two: hope." } },
-		-- home again
-		{ from = 25, route = { { 57, -14, 0, 2 }, { 57, -106, 0, 3 } }, coat = "FFF7E6", trim = "D8432F", hat = "paper", hold = "tray", say = { "Rice cakes for everybody!" } },
-		{ from = 25, job = "dance", at = { -57, -8 }, face = { 0, -40 }, coat = "D8432F", hat = "bun", say = { "The colours are back!" } },
-		{ from = 25, job = "talk", at = { 27, -4 }, face = { 30, -7 }, coat = "2B9C93", hat = "wide" },
-		{ from = 25, job = "talk", at = { 30, -7 }, face = { 27, -4 }, coat = "F6BC3E", hat = "cap" },
-		{ from = 50, job = "fish", at = { -40, -112.6 }, face = { -40, -120 }, coat = "6B8F47", hat = "wide", hatColor = "FBD67E", hold = "rod", say = { "Paper fish. Very light. Very fast." } },
-		{ from = 50, route = { { -57, -104, 0, 2 }, { -57, -18, 0, 3 } }, coat = "4A6DB4", hat = "tall", hold = "books" },
-		{ from = 75, job = "music", at = { 58, -146 }, face = { 0, -175 }, coat = "D8432F", trim = "FBD67E", hat = "cap", hold = "drum" },
-		{ from = 75, job = "dance", at = { 60, -152 }, face = { 58, -146 }, coat = "FBC3B4", hat = "bun", size = 0.75 },
-		{ from = 100, route = { { -56, -140 }, { -62, -176 }, { -52, -214 }, { -60, -176 } }, speed = 8, coat = "F6BC3E", hat = "paper", hold = "kite", size = 0.75 },
-		{ from = 100, job = "dance", at = { 56, -200 }, face = { 0, -175 }, coat = "2B9C93", hat = "wide", hatColor = "D8432F" },
+		{ job = "read", at = { 33, 71 }, face = { 10, 60 }, wear = "robe", hat = "bare", beard = true, coat = "3E4A38", hold = "open", say = { "Every beast that ever lived is written in that book.", "One night it opened by itself." } },
+		{ job = "sit", at = { 28, 80, 0.4 }, face = { 33, 72 }, wear = "cloak", hat = "hood", coat = "5A3426", say = { "Eight nails. It took eight nails." } },
+		{ job = "guard", at = { -14, 26 }, face = { 0, 62 }, wear = "armour", hat = "helm", coat = "2B4A3A", hatColor = "2B4A3A", size = 1.08, say = { "Beyond the owls the paths move.", "Keep your grimoire shut until you mean it." } },
+		{ job = "guard", at = { 14, 26 }, face = { 0, 62 }, wear = "armour", hat = "helm", coat = "5A3426", hatColor = "2B4A3A", size = 1.08, say = { "They blink. When you look away." } },
+		{ route = { { -32, 38, 0, 4 }, { -24, 66, 0, 3 }, { -8, 96, 0, 4 }, { 18, 92, 0, 3 }, { -8, 96 }, { -24, 66 } }, wear = "cloak", hat = "hood", coat = "46503C", hold = "lantern", speed = 4, say = { "One candle for every name we lost." } },
+		{ cat = true, route = { { 26, 60, 0, 6 }, { 8, 44, 0, 5 }, { 20, 34, 0, 7 } }, speed = 3.4, coat = "2A2724", trim = "C9B98A" },
+		{ from = 25, job = "guard", at = { 40, -9 }, face = { 0, -50 }, wear = "armour", hat = "bare", coat = "2B4A3A", say = { "The rings are older than the trees." } },
+		{ from = 50, job = "read", at = { -46, -112 }, face = { -20, -100 }, wear = "robe", hat = "tied", coat = "4A4432", hold = "open", say = { "This page has teeth marks." } },
+		{ from = 75, route = { { 50, -140, 0, 3 }, { 56, -176, 0, 3 }, { 50, -206, 0, 3 }, { 56, -176 } }, wear = "cloak", hat = "hood", coat = "5A3426", hold = "lantern", say = { "When the cover moves, I stop breathing." } },
+		{ from = 100, job = "talk", at = { -30, -220 }, face = { 0, -190 }, wear = "armour", hat = "bare", beard = true, coat = "46503C", say = { "Next comes the fire. Fill your flask." } },
 	},
 	-- only for tools/world/look.luau
 	preview = {
-		light = "paper",
+		size = { 1280, 720 },
+		light = "wood",
 		cams = {
-			{ name = "arrive", p = { 0, 12, 97 }, l = { 0, 12, 40 }, f = 70, focus = { 0, 0, 20 } },
-			{ name = "fight", p = { 0, 14, -8 }, l = { 4, 16, -90 }, f = 70, focus = { 0, 0, -90 } },
-			{ name = "last", p = { 0, 15, -112 }, l = { 0, 30, -230 }, f = 72, focus = { 0, 0, -180 } },
-			{ name = "above", p = { -170, 150, 150 }, l = { 10, 0, -90 }, f = 60, focus = { 0, 0, -70 }, shadow = 330 },
+			{ name = "arrive", p = { 0, 11.5, 97 }, l = { 0, 13, 40 }, f = 70, focus = { 0, 0, 20 } },
+			{ name = "fight", p = { 0, 14, -8 }, l = { 0, 21, -90 }, f = 70, focus = { 0, 0, -90 } },
+			{ name = "side", p = { 76, 13, -40 }, l = { 150, 15, -74 }, f = 70, focus = { 110, 0, -60 } },
+			{ name = "last", p = { 0, 14, -126 }, l = { 0, 28, -230 }, f = 70, focus = { 0, 0, -190 } },
+			{ name = "above", p = { -90, 330, 210 }, l = { 10, 0, -130 }, f = 60, focus = { 0, 0, -90 }, shadow = 360 },
+			{ name = "right", p = { 4, 11, 62 }, l = { 41, 9, 79 }, f = 70, focus = { 30, 0, 70 } },
 		},
 	},
 }

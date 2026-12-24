@@ -22,6 +22,16 @@ return {
 		lightDir = { -0.7, 0.55, 0.45 }, fog = { "#46567F", 0.0019 }, bloom = 0.6, sat = 1, con = 1.08, corners = 0.85,
 	},
 	-- areas that change a preset
+	wood = {
+		top = "#37586A", mid = "#93AD9C", low = "#F4DB9C", under = "#7C8C6C", sunDir = { -0.72, 0.5, 0.48 }, sun = "#FFE2A4", sunSize = 0.04, glow = 1, rays = 0.6,
+		stars = 0, cloud = "#EBE0BA", shade = "#7F9088", cover = 0.4, ambient = "#A9BDB0", bounce = "#948C62", ambientPower = 1.06, light = "#FFD48A", sunPower = 3.5,
+		lightDir = { -0.72, 0.5, 0.48 }, fog = { "#BFC6A2", 0.0016 }, bloom = 0.3, sat = 1.03, con = 1.08, tint = "#FFFCF2", corners = 0.8,
+	},
+	winter = {
+		top = "#22376E", mid = "#7388BE", low = "#F2BE9A", under = "#B9C4DA", sunDir = { -0.72, 0.5, 0.48 }, sun = "#FFD2A0", sunSize = 0.035, glow = 0.9, rays = 0.4,
+		stars = 0.25, cloud = "#F0C8B8", shade = "#7480AC", cover = 0.45, ambient = "#8FA6E0", bounce = "#A3B2CE", ambientPower = 0.98, light = "#FFCFA0", sunPower = 2.5,
+		lightDir = { -0.72, 0.5, 0.48 }, fog = { "#BDC2DA", 0.0012 }, bloom = 0.26, sat = 1.04, con = 1.07, tint = "#FAF9FF", corners = 0.82,
+	},
 	storm = {
 		top = "#27324F", mid = "#5B6B8E", low = "#E3C6A0", under = "#8592AC", sunDir = { -0.7, 0.52, 0.49 }, sun = "#FFE0A8", sunSize = 0.03, glow = 0.7, rays = 0.4,
 		stars = 0, cloud = "#A9B4CC", shade = "#3A4664", cover = 0.8, ambient = "#93A5D4", bounce = "#6E7890", ambientPower = 1.16, light = "#FFDDA8", sunPower = 3.1,

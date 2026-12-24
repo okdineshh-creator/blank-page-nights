@@ -28,10 +28,6 @@ function Paint.glow(color: Color3): Color3
 	return Color3.new(color.R * 0.66, color.G * 0.66, color.B * 0.66)
 end
 
-function Paint.isLine(slot: string): boolean
-	return LINES[slot] == true
-end
-
 -- colour while wiped, and whether it stops glowing. "keep" is the one thing that never fades
 function Paint.blank(slot: string, color: Color3): Color3
 	if slot == "keep" then

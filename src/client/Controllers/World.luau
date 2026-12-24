@@ -286,7 +286,7 @@ end
 
 -- ───────────────────────── light ─────────────────────────
 
-local ORDER = { "day", "sunset", "night", "" }
+local ORDER = { "day", "evening", "sunset", "night", "" }
 local chosen = "" -- a preset picked by hand. "" lets every area use its own light
 local tier = 1 -- how often this land has come back: 1 its own light, 2 golden evening, 3 night
 local LATER = { "", "evening", "night" }
@@ -294,7 +294,7 @@ local goal = "" -- the light we are heading for, in words
 local from: any, to: any, began = nil, nil, 0
 local seen: any = nil -- the light on the screen
 
--- "day", "sunset" or "night" everywhere on this screen, or "" for each area's own light. Setting the attribute Light on
+-- "day", "evening", "sunset" or "night" everywhere on this screen, or "" for each area's own light. Setting the attribute Light on
 -- Workspace does the same for everybody. In Studio the L key walks through them.
 function World.light(preset: string)
 	chosen = if preset ~= "" and Light.presets[preset] then preset else ""
@@ -502,7 +502,7 @@ local function handLight()
 	if RunService:IsStudio() then
 		UserInputService.InputBegan:Connect(function(input, busy)
 			if not busy and input.KeyCode == Enum.KeyCode.L then
-				World.light(ORDER[(table.find(ORDER, chosen) or 4) % 4 + 1])
+				World.light(ORDER[(table.find(ORDER, chosen) or #ORDER) % #ORDER + 1])
 			end
 		end)
 	end

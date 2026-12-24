@@ -7,6 +7,7 @@ export type Plot = {
 	x0: number, x1: number, z0: number, z1: number, -- the edge, from the middle of the area, in steps of 4
 	at: (number, number) -> (number, string, string), -- height, what lies on top, what a steep side shows
 	water: number?, -- how high still water stands
+	steep: number?, -- how much two places 8 studs apart may differ before the ground is bare rock. 5.6 without it
 }
 
 local STEP = 4 -- studs, the size Roblox stores terrain in
@@ -59,9 +60,9 @@ function Land.disc(x: number, z: number, cx: number, cz: number, r: number): num
 	return math.sqrt((x - cx) ^ 2 + (z - cz) ^ 2) - r
 end
 
--- true where the land is too steep for grass: heights 8 studs apart, west and east, north and south
-function Land.bare(west: number, east: number, north: number, south: number): boolean
-	return max(abs(east - west), abs(south - north)) > 5.6
+-- true where the land is too steep for grass or snow: heights 8 studs apart, west and east, north and south
+function Land.bare(plot: Plot, west: number, east: number, north: number, south: number): boolean
+	return max(abs(east - west), abs(south - north)) > (plot.steep or 5.6)
 end
 
 -- ───────────── on the server ─────────────
@@ -100,7 +101,7 @@ function Land.write(terrain: any, plot: Plot, ox: number, oz: number, rest: () -
 			for ix = 1, nx do
 				bare[ix] = {}
 				for iz = 1, nz do
-					bare[ix][iz] = Land.bare(high[ix - 1][iz], high[ix + 1][iz], high[ix][iz - 1], high[ix][iz + 1])
+					bare[ix][iz] = Land.bare(plot, high[ix - 1][iz], high[ix + 1][iz], high[ix][iz - 1], high[ix][iz + 1])
 				end
 			end
 			local y0 = (floor(low / STEP) - 3) * STEP

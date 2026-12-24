@@ -18,7 +18,7 @@ local REACH: { [string]: number } = { leaf = 190, bend = 80, cloth = 190, flag =
 local FAR = 460
 local WEAK: { [string]: number } = { leaf = 0, bend = 0, cloth = 70, flag = 70, sway = 70, press = 40, kite = 460, tether = 460, blink = 2000 } -- on weak phones
 
--- called with "plank", "bell", "wings", "door" or "flutter", a place and a pitch
+-- called with "plank", "wings", "door", "flutter" or "dolour" (the great bell, once a peal), a place and a pitch
 Motion.sound = nil :: ((string, Vector3, number) -> ())?
 
 local sin, cos, rad, max, min = math.sin, math.cos, math.rad, math.max, math.min
@@ -273,7 +273,7 @@ function Motion.answer(m: Mover, now: number, dt: number, me: Vector3, speed: nu
 		local round = math.floor(now / m.period + m.phase / TURN)
 		if round ~= m.since then
 			if m.since > -1000 then
-				call("bell", m.cf.Position, 1)
+				call("dolour", m.cf.Position, 1)
 			end
 			m.since = round
 		end

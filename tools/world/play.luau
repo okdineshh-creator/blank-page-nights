@@ -60,7 +60,8 @@ local Motion, Folk = sim:need("ReplicatedStorage/Shared/Looks/Areas/Motion"), si
 local function life(id)
 	local near, all = Motion.count()
 	print(`{id}: {near} of {all} things move, {Folk.count()} people about`)
-	assert(near > 20 and Folk.count() > 3, id .. " stands still")
+	-- a slow test machine counts as a weak phone, which shows every third person
+	assert(near > 20 and Folk.count() >= 3, id .. " stands still")
 end
 life("chimewick")
 
@@ -76,10 +77,19 @@ assert(tally("chimewick", 100) == 0, "the last wave left parts unpainted")
 World.colour("chimewick", 0)
 assert(tally("chimewick", 0) == 0, "a rebirth should blank the page")
 -- every other finished area: walk in, paint it, look for mistakes
+local function stand(x, z)
+	local root = player.Character.HumanoidRootPart
+	root.CFrame = roblox.CFrame.new(x, 4, z)
+	root.Position = root.CFrame.Position -- Lune does not work this out by itself
+	local eye = place:GetService("Workspace").CurrentCamera
+	if eye then
+		eye.CFrame = roblox.CFrame.new(x, 12, z + 26)
+	end
+end
 local Content = client("State") and require("./load")("src/shared/Content")
 for _, area in Content.areas do
 	if area.id ~= "chimewick" and model:FindFirstChild(area.id) and model[area.id]:FindFirstChild("Main") then
-		player.Character.HumanoidRootPart.CFrame = roblox.CFrame.new(area.origin.x, 4, area.origin.z + 70)
+		stand(area.origin.x, area.origin.z + 70)
 		sim:run(1)
 		World.colour(area.id, 100, Vector3.new(area.origin.x, 0, area.origin.z - 60))
 		sim:run(8)
@@ -88,7 +98,7 @@ for _, area in Content.areas do
 		World.colour(area.id, 0)
 	end
 end
-player.Character.HumanoidRootPart.CFrame = roblox.CFrame.new(0, 4, 70)
+stand(0, 70)
 sim:run(1)
 
 -- the seals: cracked, broken, mended
