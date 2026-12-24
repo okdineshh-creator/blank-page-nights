@@ -1,0 +1,290 @@
+--!strict
+-- Shows what Kit.Draw asks for with real parts. Everything is kept and used again, so once the pools are
+-- full a frame creates nothing. begin(), draw, finish(): whatever was not asked for this time disappears.
+local Workspace = game:GetService("Workspace")
+
+local ANG = CFrame.Angles
+local LIE = ANG(0, 0, math.pi / 2) -- cylinder parts lie along x, ours stand
+local STAND = ANG(math.pi / 2, 0, 0) -- handle adornments run along z and cones point to -z, ours stand
+local AWAY = CFrame.new(0, 2500, 0)
+
+local MATERIAL: { [string]: Enum.Material } = {
+	smooth = Enum.Material.SmoothPlastic, neon = Enum.Material.Neon, metal = Enum.Material.Metal, foil = Enum.Material.Foil,
+	cloth = Enum.Material.Fabric, wood = Enum.Material.Wood, stone = Enum.Material.Slate, sand = Enum.Material.Sand, ice = Enum.Material.Ice,
+	glass = Enum.Material.SmoothPlastic, -- the Glass material hides see-through things behind it, and ours has glowing ink inside
+	field = Enum.Material.ForceField,
+}
+
+type Item = { part: BasePart, size: Vector3, color: Color3, clear: number }
+type Pool = { kind: string, mat: string, list: { Item }, used: number, shown: number }
+type Flat = { thing: any, on: boolean }
+type Lamp = { light: PointLight, spot: Attachment, on: boolean }
+
+local Canvas = {}
+Canvas.__index = Canvas
+Canvas.Lie = LIE
+Canvas.Away = AWAY
+
+export type Canvas = typeof(setmetatable(
+	{} :: {
+		folder: Instance,
+		base: BasePart, -- the middle of the stage; every place is measured from it
+		origin: Vector3,
+		low: boolean,
+		pools: { [string]: Pool },
+		cones: { Flat },
+		cone_: number,
+		rings: { Flat },
+		ring_: number,
+		lamps: { Lamp },
+		lamp_: number,
+		parts: { BasePart },
+		frames: { CFrame },
+		n: number,
+	},
+	Canvas
+))
+
+-- one part of a given shape. ball = any oval, cyl stands upright once turned by Canvas.Lie
+function Canvas.part(kind: string, mat: string): BasePart
+	local part: BasePart
+	if kind == "wedge" then
+		part = Instance.new("WedgePart")
+	elseif kind == "corner" then
+		part = Instance.new("CornerWedgePart")
+	else
+		local p = Instance.new("Part")
+		if kind == "cyl" then
+			p.Shape = Enum.PartType.Cylinder
+		elseif kind == "ball" or kind == "cone" then
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = p
+		end
+		part = p
+	end
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CastShadow = false
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Material = MATERIAL[mat] or Enum.Material.SmoothPlastic
+	return part
+end
+function Canvas.material(mat: string): Enum.Material
+	return MATERIAL[mat] or Enum.Material.SmoothPlastic
+end
+
+function Canvas.new(folder: Instance, origin: Vector3, low: boolean): Canvas
+	local base = Canvas.part("box", "smooth")
+	base.Name = "Middle"
+	base.Size = Vector3.new(1, 1, 1)
+	base.Transparency = 1
+	base.CFrame = CFrame.new(origin)
+	base.Parent = folder
+	local self = setmetatable({
+		folder = folder, base = base, origin = origin, low = low, pools = {}, cones = {}, cone_ = 0, rings = {}, ring_ = 0,
+		lamps = {}, lamp_ = 0, parts = {}, frames = {}, n = 0,
+	}, Canvas) :: any
+	return self
+end
+
+function Canvas.begin(self: Canvas)
+	for _, pool in self.pools do
+		pool.used = 0
+	end
+	self.cone_, self.ring_, self.lamp_, self.n = 0, 0, 0, 0
+end
+
+-- move any part of ours together with the rest, once per frame. cf is measured from the middle of the stage
+function Canvas.move(self: Canvas, part: BasePart, cf: CFrame)
+	local n = self.n + 1
+	self.n = n
+	self.parts[n] = part
+	self.frames[n] = cf + self.origin
+end
+local move = Canvas.move
+
+function Canvas.finish(self: Canvas)
+	for _, pool in self.pools do
+		for i = pool.used + 1, pool.shown do
+			move(self, pool.list[i].part, AWAY)
+		end
+		pool.shown = pool.used
+	end
+	for list, used in { [self.cones] = self.cone_, [self.rings] = self.ring_ } do
+		for i = used + 1, #list do
+			local flat = list[i]
+			if not flat.on then
+				break
+			end
+			flat.on = false
+			flat.thing.Visible = false
+		end
+	end
+	for i = self.lamp_ + 1, #self.lamps do
+		local lamp = self.lamps[i]
+		if lamp.on then
+			lamp.on = false
+			lamp.light.Enabled = false
+		end
+	end
+	for i = #self.parts, self.n + 1, -1 do
+		self.parts[i] = nil
+		self.frames[i] = nil
+	end
+	if self.n > 0 then
+		Workspace:BulkMoveTo(self.parts, self.frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+local function put(self: Canvas, kind: string, mat: string, cf: CFrame, size: Vector3, color: Color3, alpha: number)
+	local key = kind .. mat
+	local pool = self.pools[key]
+	if not pool then
+		pool = { kind = kind, mat = mat, list = {}, used = 0, shown = 0 }
+		self.pools[key] = pool
+	end
+	local n = pool.used + 1
+	pool.used = n
+	local item = pool.list[n]
+	if not item then
+		local part = Canvas.part(kind, mat)
+		part.Size = size
+		part.Color = color
+		part.Parent = self.folder
+		item = { part = part, size = size, color = color, clear = 0 }
+		pool.list[n] = item
+	end
+	if item.size ~= size then
+		item.size = size
+		item.part.Size = size
+	end
+	if item.color ~= color then
+		item.color = color
+		item.part.Color = color
+	end
+	local clear = math.floor((1 - alpha) * 40 + 0.5) / 40
+	if item.clear ~= clear then
+		item.clear = clear
+		item.part.Transparency = clear
+	end
+	move(self, item.part, cf)
+end
+
+-- ───────────────────────── what Kit.Draw calls ─────────────────────────
+function Canvas.shape(self: Canvas, kind: string, cf: CFrame, size: Vector3, color: Color3, alpha: number, mat: string)
+	put(self, kind, mat, cf, size, color, alpha)
+end
+
+function Canvas.post(self: Canvas, cf: CFrame, width: number, height: number, color: Color3, alpha: number, mat: string)
+	put(self, "cyl", mat, cf * LIE, Vector3.new(height, width, width), color, alpha)
+end
+
+local function flat(self: Canvas, list: { Flat }, n: number, class: string): any
+	local item = list[n]
+	if not item then
+		local thing = (Instance.new :: any)(class)
+		thing.Adornee = self.base
+		thing.AlwaysOnTop = false
+		thing.AdornCullingMode = Enum.AdornCullingMode.Never -- the part it hangs on is often behind the camera
+		thing.ZIndex = 0
+		thing.Parent = self.base
+		item = { thing = thing, on = true }
+		list[n] = item
+	end
+	if not item.on then
+		item.on = true
+		item.thing.Visible = true
+	end
+	return item.thing
+end
+
+function Canvas.cone(self: Canvas, cf: CFrame, radius: number, height: number, color: Color3, alpha: number)
+	self.cone_ += 1
+	local thing = flat(self, self.cones, self.cone_, "ConeHandleAdornment")
+	thing.CFrame = cf * STAND
+	thing.Radius = radius
+	thing.Height = height
+	thing.Color3 = color
+	thing.Transparency = 1 - alpha
+end
+
+function Canvas.ring(self: Canvas, cf: CFrame, radius: number, inner: number, color: Color3, alpha: number, arc: number)
+	self.ring_ += 1
+	local thing = flat(self, self.rings, self.ring_, "CylinderHandleAdornment")
+	thing.CFrame = cf * STAND
+	thing.Radius = radius
+	thing.InnerRadius = radius * inner
+	thing.Height = 0.06
+	thing.Angle = arc
+	thing.Color3 = color
+	thing.Transparency = 1 - alpha
+end
+
+function Canvas.light(self: Canvas, at: Vector3, color: Color3, range: number, power: number)
+	local n = self.lamp_ + 1
+	if n > 8 then
+		return
+	end
+	self.lamp_ = n
+	local lamp = self.lamps[n]
+	if not lamp then
+		local spot = Instance.new("Attachment")
+		spot.Parent = self.base
+		local light = Instance.new("PointLight")
+		light.Shadows = false
+		light.Parent = spot
+		lamp = { light = light, spot = spot, on = true }
+		self.lamps[n] = lamp
+	end
+	if not lamp.on then
+		lamp.on = true
+		lamp.light.Enabled = true
+	end
+	lamp.spot.Position = at
+	lamp.light.Color = color
+	lamp.light.Range = math.min(range, 60)
+	lamp.light.Brightness = power
+end
+
+-- ───────────────────────── a magnifying glass ─────────────────────────
+-- Passes everything on, k times larger around one point. For models shown bigger than life with their own aura.
+local Zoom = {}
+Zoom.__index = Zoom
+export type Zoom = typeof(setmetatable({} :: { to: any, at: Vector3, k: number, low: boolean }, Zoom))
+
+function Canvas.zoom(to: any): Zoom
+	return setmetatable({ to = to, at = Vector3.zero, k = 1, low = to.low == true }, Zoom)
+end
+function Zoom.grow(self: Zoom, cf: CFrame): CFrame
+	return cf + (cf.Position - self.at) * (self.k - 1)
+end
+function Zoom.shape(self: Zoom, kind: string, cf: CFrame, size: Vector3, color: Color3, alpha: number, mat: string)
+	self.to:shape(kind, self:grow(cf), size * self.k, color, alpha, mat)
+end
+function Zoom.post(self: Zoom, cf: CFrame, width: number, height: number, color: Color3, alpha: number, mat: string)
+	self.to:post(self:grow(cf), width * self.k, height * self.k, color, alpha, mat)
+end
+function Zoom.cone(self: Zoom, cf: CFrame, radius: number, height: number, color: Color3, alpha: number)
+	self.to:cone(self:grow(cf), radius * self.k, height * self.k, color, alpha)
+end
+function Zoom.ring(self: Zoom, cf: CFrame, radius: number, inner: number, color: Color3, alpha: number, arc: number)
+	self.to:ring(self:grow(cf), radius * self.k, inner, color, alpha, arc)
+end
+function Zoom.light(self: Zoom, at: Vector3, color: Color3, range: number, power: number)
+	self.to:light(at + (at - self.at) * (self.k - 1), color, range * self.k, power)
+end
+
+-- parts on show right now, for tests
+function Canvas.count(self: Canvas): number
+	local n = self.cone_ + self.ring_
+	for _, pool in self.pools do
+		n += pool.used
+	end
+	return n
+end
+
+return Canvas

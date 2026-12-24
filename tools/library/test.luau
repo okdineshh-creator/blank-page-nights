@@ -1,0 +1,342 @@
+--!nocheck
+-- Runs the summon show in the built game on the test machine, with a pretend phone.
+--   tools/library/test.sh            every check, side by side
+--   tools/library/test.sh skip       one of them
+-- Checks: the show runs from the first tap to the card, Skip works everywhere, everything is put back afterwards,
+-- a broken module never keeps the screen, and no frame asks for something Roblox does not have.
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local Harness = require("../../tests/harness")
+local Sim = require("../lune/sim")
+local Enum, Color3, Vector3, Vector2 = roblox.Enum, roblox.Color3, roblox.Vector3, roblox.Vector2
+
+local only = process.args[1]
+local bad, good = 0, 0
+local function check(what, ok, more)
+	if ok then
+		good += 1
+	else
+		bad += 1
+		print("  FAIL " .. what .. (if more then " (" .. tostring(more) .. ")" else ""))
+	end
+end
+
+-- parts of Roblox the test machine does not have
+roblox.implementMethod("Lighting", "GetSunDirection", function(self)
+	local hour = (self.ClockTime - 6) / 12 * math.pi
+	local lat = math.rad(self.GeographicLatitude)
+	return Vector3.new(math.cos(hour), math.sin(hour) * math.cos(lat), math.sin(hour) * math.sin(lat)).Unit
+end)
+
+local LIGHT = { "Ambient", "OutdoorAmbient", "Brightness", "ColorShift_Top", "ColorShift_Bottom", "ClockTime", "GeographicLatitude", "FogStart", "FogEnd", "FogColor", "ExposureCompensation" }
+
+-- the whole game: a server that has just started and one phone
+local function phone(options)
+	options = options or {}
+	local sim = Harness.server({ quiet = true, strict = false, flags = { touch = true }, viewport = options.viewport })
+	local game = sim.game
+	local folder = game:GetService("ReplicatedStorage"):FindFirstChild(sim:need("ReplicatedStorage/Shared/Net").Folder)
+	local remotes = {}
+	for _, thing in folder:GetChildren() do
+		remotes[thing.Name] = thing
+	end
+	local lighting = game:GetService("Lighting")
+	local guiService = game:GetService("GuiService")
+	guiService.TouchControlsEnabled = true
+	guiService.ReducedMotionEnabled = false
+	guiService.TopbarInset = roblox.Rect.new(170, 0, sim.viewport.X, 58)
+	local pads = game:GetService("UserInputService")
+	pads.TouchEnabled, pads.MouseEnabled, pads.KeyboardEnabled, pads.GamepadEnabled = true, false, false, false
+	sim.keep2 = { folder, remotes, lighting, guiService, pads }
+	-- the test machine does not work out sizes: a screen fills the phone, everything on it gets a plain size
+	sim.env.Instance = { new = function(class, parent)
+		local i = roblox.Instance.new(class)
+		if i:IsA("GuiBase2d") then
+			i.AbsolutePosition, i.AbsoluteSize = Vector2.new(0, 0), if i:IsA("LayerCollector") then sim.viewport else Vector2.new(100, 100)
+		end
+		if parent then
+			i.Parent = parent
+		end
+		return i
+	end }
+	local me = sim:join("Tester", 101)
+	lighting.Brightness, lighting.ClockTime, lighting.FogEnd = 2.5, 21, 900
+	lighting.Ambient = Color3.fromRGB(40, 50, 60)
+	local bloom = roblox.Instance.new("BloomEffect")
+	bloom.Name = "WorldBloom"
+	bloom.Parent = lighting
+	local air = roblox.Instance.new("Atmosphere")
+	air.Density = 0.4
+	air.Parent = lighting
+	local p = { sim = sim, me = me, remotes = remotes, lighting = lighting, bloom = bloom, air = air }
+	p.get = Harness.client(sim, me)
+	p.Library = sim:need("StarterPlayer/StarterPlayerScripts/Client/Library")
+	p.Actions = p.get("Actions")
+	local People = sim:need("ServerScriptService/Server/Systems/People")
+	-- a result straight from the wire
+	function p.reveal(result)
+		Sim.signalOf(remotes.Reveal, "OnClientEvent"):Fire(Sim.copy(result))
+	end
+	-- changes the save on the server
+	function p.save(changes)
+		local person = People.get(me)
+		for name, value in changes do
+			person.profile[name] = value
+		end
+		People.changed(person)
+		sim:run(0.4)
+	end
+	p.profile = function()
+		return People.get(me).profile
+	end
+	function p.look()
+		local list = {}
+		for _, name in LIGHT do
+			list[name] = tostring(lighting[name])
+		end
+		list.bloom, list.air, list.effects = bloom.Enabled, air.Density, #lighting:GetChildren()
+		list.camera, list.fov = sim.camera.CameraType.Name, sim.camera.FieldOfView
+		list.touch = guiService.TouchControlsEnabled
+		list.keys = sim.actions.LibraryKeys == nil and sim.actions.LibraryStill == nil
+		list.step = sim.renderSteps.LibraryShow == nil
+		list.set = game:GetService("Workspace"):FindFirstChild("EndlessLibrary") == nil
+		list.gui = me.PlayerGui:FindFirstChild("LibraryShow") == nil or me.PlayerGui.LibraryShow.Enabled == false
+		return list
+	end
+	function p.same(what, before)
+		local now = p.look()
+		for name, value in before do
+			check(`{what}: {name} is put back`, now[name] == value, `{value} became {now[name]}`)
+		end
+	end
+	-- words on the screen now
+	function p.words()
+		local list = {}
+		for _, thing in me.PlayerGui.LibraryShow:GetChildren() do
+			if thing:IsA("TextLabel") and thing.Visible and thing.TextTransparency < 0.5 then
+				list[thing.Text] = true
+			end
+		end
+		return list
+	end
+	function p.tap()
+		for _, thing in me.PlayerGui.LibraryShow:GetChildren() do
+			if thing.Name == "Tap" then
+				Sim.signalOf(thing, "InputBegan"):Fire({ UserInputType = Enum.UserInputType.Touch })
+			end
+		end
+	end
+	function p.press(name)
+		local thing = me.PlayerGui.LibraryShow:FindFirstChild(name)
+		if thing and thing.Visible then
+			Sim.signalOf(thing, "Activated"):Fire()
+			return true
+		end
+		return false
+	end
+	return p
+end
+
+local BEAST = { source = "vessel", aspect = "bright", before = 4, pity = 10, items = { { kind = "beast", id = "puddle", isNew = true, star = 0 } } }
+local ALLY = { source = "vessel", aspect = "burning", before = 7, pity = 6, items = { { kind = "ally", id = "ringer", isNew = false, star = 2 } } }
+
+local function errors(p, expected)
+	local list = {}
+	for _, text in p.sim.errors do
+		if not (expected and string.find(text, expected, 1, true)) then
+			table.insert(list, text)
+		end
+	end
+	-- a part of the game that another thread is still building must not hide a mistake of the show
+	local mine, other = {}, {}
+	for _, text in list do
+		table.insert(if string.find(text, "Client.Library", 1, true) then mine else other, text)
+	end
+	check("no errors", #mine == 0, mine[1])
+	if other[1] then
+		print("  not from the show: " .. string.sub(other[1], 1, 220))
+	end
+end
+
+local function run(name, fn)
+	if only and only ~= name then
+		return
+	end
+	local from = os.clock()
+	fn()
+	print(string.format("%s, %.1f s", name, os.clock() - from))
+end
+
+-- waits until a word is on the screen, tapping if asked. Returns the seconds it took
+local function wait(p, word, tapping, most)
+	local time = 0
+	while time < (most or 40) do
+		if tapping then
+			p.tap()
+		end
+		p.sim:run(0.2)
+		time += 0.2
+		if p.words()[word] then
+			return time
+		end
+	end
+	return math.huge
+end
+
+run("whole", function()
+	-- exactly what a new player goes through: a book, a wild beast, the first vessel, another one
+	local p = phone()
+	p.sim:run(2)
+	local before = p.look()
+	check("not busy before", not p.Library.busy())
+	p.Actions.chooseElement("fire")
+	p.sim:run(0.4)
+	check("busy with the first book", p.Library.busy())
+	local time = wait(p, "Continue")
+	print(string.format("  first book: %.1f s", time))
+	check("first book has a card", p.words()["Matchbook"] or p.words()["Hearthbook"])
+	p.press("close")
+	p.sim:run(1)
+	check("free after the book", not p.Library.busy())
+	p.same("after the first book", before)
+
+	local area = p.sim:need("ReplicatedStorage/Shared/Content").openAreas[1].id
+	p.save({ torn = 65, wild = { puddle = 1 }, areas = { [area] = { open = true, colour = 40, captain = 1, depth = 1, bookPity = 0 } } })
+	p.Actions.openVessel()
+	p.sim:run(0.4)
+	check("busy with the first vessel", p.Library.busy())
+	time = wait(p, "Continue", true)
+	print(string.format("  first vessel, tapping: %.1f s", time))
+	check("the first vessel holds a beast", p.words()["Puddle"])
+	check("counter says so", p.words()["A beast answered"])
+	check("another one can be filled", p.press("again"))
+	time = wait(p, "Continue")
+	print(string.format("  second vessel, by itself: %.1f s", time))
+	check("the second one is short", time < 11)
+	check("counter goes on", p.words()["Sure beast in"] or p.words()["A beast answered"])
+	check("pages were paid", p.profile().torn == 25, p.profile().torn)
+	p.press("again")
+	time = wait(p, "Continue")
+	check("no more pages, so only Continue", not p.words()["Fill another"])
+	p.press("close")
+	p.sim:run(1)
+	check("free at the end", not p.Library.busy())
+	p.same("after three vessels", before)
+	errors(p)
+end)
+
+run("alone", function()
+	-- nobody touches the phone: the show carries on and closes by itself
+	local p = phone()
+	p.sim:run(2)
+	p.save({ vessels = 1 })
+	p.reveal(BEAST)
+	local time = wait(p, "Continue", false, 60)
+	print(string.format("  nobody taps: %.1f s to the card", time))
+	check("reaches the card without a tap", time < 45, time)
+	p.sim:run(26)
+	check("closes by itself", not p.Library.busy())
+	errors(p)
+end)
+
+run("skip", function()
+	local p = phone()
+	p.sim:run(3)
+	local before = p.look()
+	local Show = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Show")
+	local live
+	local real = Show.new
+	Show.new = function(...)
+		live = real(...)
+		return live
+	end
+	for _, phase in { "enter", "fill", "hush", "split", "pull", "land", "crack", "climb" } do
+		p.reveal(ALLY)
+		live = nil
+		for _ = 1, 400 do
+			p.sim:run(0.05)
+			if live and live.phase == phase and live.t > 0.1 then
+				break
+			end
+		end
+		check("reached " .. phase, live and live.phase == phase)
+		check("Skip in " .. phase, p.press("skip"))
+		check("card after Skip in " .. phase, wait(p, "Continue", false, 4) < 4 and p.words()["Ringer"])
+		p.press("close")
+		p.sim:run(0.8)
+		check("free after Skip in " .. phase, not p.Library.busy())
+	end
+	Show.new = real
+	p.same("after skipping", before)
+	errors(p)
+end)
+
+run("early", function()
+	-- a result before the set is built and before the save has arrived
+	local p = phone()
+	p.reveal({ source = "starter", items = { { kind = "book", id = "matchbook", isNew = true } } })
+	local time = wait(p, "Continue")
+	print(string.format("  a book right after joining: %.1f s", time))
+	check("book on the card", p.words()["Matchbook"])
+	p.press("close")
+	p.sim:run(1)
+	check("free again", not p.Library.busy())
+	errors(p)
+end)
+
+run("ten", function()
+	local p = phone()
+	p.sim:run(3)
+	local items = {}
+	for i, id in { "matchbook", "looseLeaf", "mudbound", "matchbook", "bellHymnal", "raindropReader", "windbound", "matchbook", "rootbound", "tideAtlas" } do
+		items[i] = { kind = "book", id = id, isNew = i % 3 == 0, feed = if i % 3 == 0 then nil else 2 }
+	end
+	p.reveal({ source = "altar", items = items })
+	local time = wait(p, "Tide Atlas")
+	print(string.format("  ten books: %.1f s to the best one", time))
+	check("best book first", time < 20)
+	wait(p, "Continue", false, 5)
+	p.press("close")
+	p.sim:run(1.5)
+	p.press("close")
+	p.sim:run(1)
+	check("free again", not p.Library.busy())
+	errors(p)
+end)
+
+run("broken", function()
+	local p = phone()
+	p.sim:run(3)
+	local before = p.look()
+	local Show = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Show")
+	local real = Show.draw
+	p.reveal(BEAST)
+	p.sim:run(2)
+	Show.draw = function()
+		error("made to fail")
+	end
+	p.sim:run(0.5)
+	check("the screen is given back", not p.Library.busy())
+	p.same("after a failure", before)
+	Show.draw = real
+	p.reveal(ALLY)
+	p.sim:run(1)
+	p.press("skip")
+	check("the next show still works", wait(p, "Ringer", false, 5) < 5)
+	p.Library.stop()
+	p.sim:run(0.2)
+	p.same("after stop", before)
+	-- an unknown winner still gets a card
+	p.reveal({ source = "vessel", items = { { kind = "beast", id = "nobodyKnowsMe" } } })
+	p.sim:run(1)
+	p.press("skip")
+	check("unknown winner", wait(p, "nobodyKnowsMe", false, 5) < 5)
+	wait(p, "Continue", false, 5)
+	p.press("close")
+	p.sim:run(1)
+	check("free again", not p.Library.busy())
+	errors(p, "made to fail")
+end)
+
+print(if bad == 0 then `library: all {good} checks passed` else `library: {bad} of {good + bad} checks failed`)
+process.exit(if bad == 0 then 0 else 1)

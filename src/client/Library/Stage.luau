@@ -1,0 +1,553 @@
+--!strict
+-- The stage in the game: builds the library far above the world, moves it as the show asks (it is the show's "Hand"),
+-- and takes over camera and light while it plays. close() puts everything back exactly as it was.
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local Kit = require(ReplicatedStorage.Shared.Kit)
+local Theme = require(ReplicatedStorage.Shared.Theme)
+local Canvas = require(script.Parent.Canvas)
+local Set = require(script.Parent.Set)
+local Show = require(script.Parent.Show)
+local Wins = require(script.Parent.Wins)
+
+type Sheet = Kit.Sheet
+type Canvas = Canvas.Canvas
+type Rigid = { root: BasePart, coats: { [string]: { BasePart } }, plain: { [string]: Color3 }, mats: { [BasePart]: Enum.Material }, paint: string, themes: { [string]: Set.Paint }, away: boolean }
+type Limb = { part: BasePart, bone: number, offset: CFrame, shape: any, color: Color3, blank: Color3, seen: boolean }
+type Body = { sheet: Sheet, limbs: { Limb }, model: Model, line: Highlight?, away: boolean }
+
+-- Tuning for the real engine in one place. Change these after the first look in Studio, not the show.
+local TUNE = { sun = 1.15, ambient = 1, bloom = 0.7, bloomSize = 26, bloomFrom = 1.35, lamps = 1.1 }
+
+local ORIGIN = Vector3.new(0, 3000, 0)
+local HIDE = Canvas.Away
+local LIE = Canvas.Lie
+local LIGHTS = { "Ambient", "OutdoorAmbient", "Brightness", "ColorShift_Top", "ColorShift_Bottom", "ClockTime", "GeographicLatitude", "FogStart", "FogEnd", "FogColor", "ExposureCompensation", "EnvironmentDiffuseScale", "EnvironmentSpecularScale" }
+
+local Stage = {}
+Stage.__index = Stage
+
+export type Stage = typeof(setmetatable(
+	{} :: {
+		low: boolean,
+		detail: number,
+		folder: Folder,
+		canvas: Canvas,
+		draw: Kit.Draw,
+		zoom: Canvas.Zoom, -- the winner and its aura may be shown larger than life
+		near: Kit.Draw, -- draws through the zoom
+		ready: boolean,
+		building: boolean,
+		broken: string?, -- why the set could not be built
+		open: boolean,
+		budget: number, -- seconds of building per frame
+		rings: { Rigid },
+		pieces: { [string]: Rigid },
+		bottle: Body?,
+		actor: Body?,
+		pose: any,
+		power: number,
+		colour: number,
+		root: CFrame?,
+		kind: string,
+		walls: { BasePart },
+		undo: { () -> () },
+		grade: ColorCorrectionEffect?,
+		glow: BloomEffect?,
+		shaking: number,
+		shake: boolean, -- the player's setting
+		calm: boolean,
+		flash: { color: Color3, alpha: number, at: number }?,
+		onCue: ((kind: string, a: any, b: any) -> ())?, -- sounds and screen effects
+	},
+	Stage
+))
+
+function Stage.new(low: boolean, detail: number): Stage
+	local folder = Instance.new("Folder")
+	folder.Name = "EndlessLibrary"
+	local canvas = Canvas.new(folder, ORIGIN, low)
+	local zoom = Canvas.zoom(canvas)
+	return setmetatable({
+		low = low, detail = detail, folder = folder, canvas = canvas, draw = Kit.Draw.new(canvas :: any), zoom = zoom, near = Kit.Draw.new(zoom :: any), ready = false, building = false, broken = nil, open = false, budget = 0.002,
+		rings = {}, pieces = {}, bottle = nil, actor = nil, pose = nil, power = 0, colour = 0, root = nil, kind = "ally", walls = {}, undo = {},
+		grade = nil, glow = nil, shaking = 0, shake = true, calm = false, flash = nil, onCue = nil,
+	}, Stage) :: any
+end
+
+-- ───────────────────────── building ─────────────────────────
+local mark = 0
+local function breathe(self: Stage)
+	if os.clock() - mark > self.budget then
+		task.wait()
+		mark = os.clock()
+	end
+end
+
+local function places(sheet: Sheet): { CFrame }
+	local world: { CFrame } = {}
+	for i, rest in sheet.rest do
+		world[i] = if sheet.parent[i] == 0 then rest else world[sheet.parent[i]] * rest
+	end
+	return world
+end
+
+local function dress(part: BasePart, shape: any, color: Color3)
+	part.Size = if shape.kind == "cyl" then Vector3.new(shape.size.Y, shape.size.X, shape.size.Z) else shape.size
+	part.Color = color
+	part.Transparency = 1 - shape.a
+end
+
+-- a piece that moves as one: every part is welded to a single anchored block
+local function rigid(self: Stage, name: string, sheet: Sheet, themes: { [string]: Set.Paint }?, shadow: boolean): Rigid
+	local model = Instance.new("Model")
+	model.Name = name
+	local root = Canvas.part("box", "smooth")
+	root.Name = "Root"
+	root.Size = Vector3.new(1, 1, 1)
+	root.Transparency = 1
+	root.CFrame = HIDE + ORIGIN
+	root.Parent = model
+	local piece: Rigid = { root = root, coats = {}, plain = {}, mats = {}, paint = "", themes = themes or {}, away = true }
+	local world = places(sheet)
+	for _, s in sheet.shapes do
+		if s.d <= self.detail then
+			local color = sheet.colors[s.color] or Color3.fromHex(s.color)
+			local part = Canvas.part(s.kind, s.mat)
+			dress(part, s, color)
+			part.CastShadow = shadow and s.shadow and s.mat ~= "neon"
+			local offset = world[s.bone] * s.offset
+			if s.kind == "cyl" then
+				offset *= LIE
+			end
+			part.CFrame = root.CFrame * offset
+			part.Massless = true
+			local weld = Instance.new("Weld")
+			weld.Part0, weld.Part1, weld.C0 = root, part, offset
+			weld.Parent = part
+			part.Parent = model
+			part.Anchored = false
+			if themes then
+				local coat = piece.coats[s.color]
+				if not coat then
+					coat = {}
+					piece.coats[s.color] = coat
+					piece.plain[s.color] = color
+				end
+				table.insert(coat, part)
+				piece.mats[part] = part.Material
+			end
+			breathe(self)
+		end
+	end
+	model.Parent = self.folder
+	return piece
+end
+
+local function paint(piece: Rigid, name: string?)
+	local theme = piece.themes[name or ""]
+	if piece.paint == name or (not theme and piece.paint == "") then
+		return
+	end
+	piece.paint = if theme then name :: string else ""
+	for color, parts in piece.coats do
+		local coat = theme and theme[color]
+		local c = if coat then coat.color else piece.plain[color]
+		for _, part in parts do
+			part.Color = c
+			part.Material = if coat and coat.neon then Enum.Material.Neon else piece.mats[part]
+		end
+	end
+end
+
+local function put(piece: Rigid, cf: CFrame?)
+	if cf then
+		piece.away = false
+		piece.root.CFrame = cf + ORIGIN
+	elseif not piece.away then
+		piece.away = true
+		piece.root.CFrame = HIDE + ORIGIN
+	end
+end
+
+-- something with bones: the vessel, and whoever climbs out
+local function body(self: Stage, name: string, sheet: Sheet, detail: number, scale: number): Body
+	local model = Instance.new("Model")
+	model.Name = name
+	local limbs: { Limb } = {}
+	for _, s in sheet.shapes do
+		if s.d <= detail then
+			local color = sheet.colors[s.color] or Color3.fromHex(s.color)
+			local part = Canvas.part(s.kind, s.mat)
+			dress(part, s, color)
+			if s.kind == "cone" then
+				part.Size = Vector3.new(s.size.X * 1.7, s.size.Y * 1.15, s.size.Z * 1.7)
+			end
+			if scale ~= 1 then
+				part.Size *= scale
+			end
+			part.CastShadow = s.shadow and s.mat ~= "neon"
+			part.CFrame = HIDE + ORIGIN
+			part.Parent = model
+			local offset = if s.kind == "cyl" then s.offset * LIE elseif s.kind == "cone" then s.offset * CFrame.new(0, s.size.Y * 0.4, 0) else s.offset
+			if scale ~= 1 then
+				offset += offset.Position * (scale - 1)
+			end
+			local blank = sheet.blank[s.color] or Kit.Sheet.drain(color)
+			table.insert(limbs, { part = part, bone = s.bone, offset = offset, shape = s, color = color, blank = if s.mat == "neon" then color else blank, seen = true })
+			breathe(self)
+		end
+	end
+	local line: Highlight? = nil
+	if not self.low then
+		local h = Instance.new("Highlight")
+		h.FillTransparency = 1
+		h.OutlineColor = Theme.Color.ink
+		h.OutlineTransparency = 0.1
+		h.DepthMode = Enum.HighlightDepthMode.Occluded
+		h.Adornee = model
+		h.Parent = model
+		line = h
+	end
+	model.Parent = self.folder
+	return { sheet = sheet, limbs = limbs, model = model, line = line, away = true }
+end
+
+local function build(self: Stage)
+	mark = os.clock()
+	local count = if self.low then Show.RingsLow else Show.Rings
+	for i = 1, count do
+		local far = math.abs(i - (count + 1) / 2) > (if self.low then 1 else 2)
+		self.rings[i] = rigid(self, "Shelves" .. i, Set.ring(i, far), Set.Paints, false)
+	end
+	self.pieces.desk = rigid(self, "Desk", Set.desk(), nil, true)
+	self.pieces.book = rigid(self, "Book", Set.book(false), nil, true)
+	self.pieces.altar = rigid(self, "Altar", Set.book(true), Set.BookPaints, true)
+	self.pieces.bright = rigid(self, "Bright", Set.bright(), nil, false)
+	self.pieces.burning = rigid(self, "Burning", Set.burning(), nil, false)
+	self.pieces.tearup = rigid(self, "TearUp", Set.tear(true), nil, false)
+	self.pieces.teardown = rigid(self, "TearDown", Set.tear(false), nil, false)
+	self.bottle = body(self, "Vessel", Set.vessel(), self.detail, 1)
+	-- a plain box around it all, so sky and weather outside never show through a gap
+	local high = count * Set.Tall / 2 + 14
+	for i = 0, 3 do
+		local wall = Canvas.part("box", "neon")
+		wall.Size = Vector3.new(190, high * 2, 2)
+		wall.CFrame = CFrame.new(ORIGIN) * CFrame.Angles(0, i * math.pi / 2, 0) * CFrame.new(0, 0, -95)
+		wall.Parent = self.folder
+		table.insert(self.walls, wall)
+	end
+	for _, side in { -1, 1 } do
+		local cap = Canvas.part("box", "neon")
+		cap.Size = Vector3.new(192, 2, 192)
+		cap.CFrame = CFrame.new(ORIGIN + Vector3.new(0, side * high, 0))
+		cap.Parent = self.folder
+		table.insert(self.walls, cap)
+	end
+end
+
+-- Builds the whole set, a little every frame. Safe to call again; the second call waits for the first.
+function Stage.prepare(self: Stage)
+	if not self.building then
+		self.building = true
+		local ok, why = pcall(build, self)
+		if ok then
+			self.ready = true
+		else
+			self.broken = tostring(why)
+		end
+	end
+	while not self.ready do
+		if self.broken then
+			error("the set could not be built: " .. self.broken)
+		end
+		task.wait()
+	end
+end
+
+-- the winner's model, still without colour
+function Stage.cast(self: Stage, win: Wins.Win)
+	if self.actor then
+		self.actor.model:Destroy()
+		self.actor = nil
+	end
+	local sheet = Wins.sheet(win)
+	local keep = self.budget
+	self.budget = 0.006
+	self.actor = body(self, "Winner", sheet, if self.low then 2 else 3, win.scale)
+	self.zoom.k = win.scale
+	self.budget = keep
+	self.pose = Kit.Pose.new(sheet)
+	self.pose:play("idle", { fade = 0 })
+	self.kind, self.power, self.colour, self.root = win.kind, 0, 0, nil
+end
+
+-- ───────────────────────── what the show calls ─────────────────────────
+function Stage.ring(self: Stage, i: number, cf: CFrame, coat: string)
+	local ring = self.rings[i]
+	put(ring, cf)
+	paint(ring, coat)
+end
+
+function Stage.piece(self: Stage, name: string, cf: CFrame?, coat: string?)
+	local piece = self.pieces[name]
+	put(piece, cf)
+	if cf then
+		paint(piece, coat)
+	end
+end
+
+local function clear(self: Stage, b: Body)
+	if not b.away then
+		b.away = true
+		for _, limb in b.limbs do
+			self.canvas:move(limb.part, HIDE)
+		end
+	end
+end
+
+function Stage.vessel(self: Stage, root: CFrame?, bones: { [string]: CFrame })
+	local bottle = self.bottle :: Body
+	if not root then
+		clear(self, bottle)
+		return
+	end
+	bottle.away = false
+	local sheet = bottle.sheet
+	local world: { CFrame } = {}
+	for i, rest in sheet.rest do
+		local own = bones[sheet.names[i]]
+		local from = if sheet.parent[i] == 0 then root else world[sheet.parent[i]]
+		world[i] = if own then from * rest * own else from * rest
+	end
+	for _, limb in bottle.limbs do
+		self.canvas:move(limb.part, world[limb.bone] * limb.offset)
+	end
+end
+
+function Stage.creature(self: Stage, root: CFrame?, colour: number, power: number)
+	self.root, self.power = root, power
+	local actor = self.actor
+	if not actor then
+		return
+	end
+	if colour ~= self.colour then
+		self.colour = colour
+		for _, limb in actor.limbs do
+			if limb.blank ~= limb.color then
+				limb.part.Color = limb.blank:Lerp(limb.color, colour)
+			end
+		end
+	end
+end
+
+function Stage.cue(self: Stage, kind: string, a: any, b: any)
+	if kind == "clip" then
+		local clip, from = Wins.clip(self.kind, a)
+		if a == "climb" then
+			self.pose:play("idle", { fade = 0 })
+			self.pose:play(clip, { fade = 0 })
+		else
+			self.pose:play("idle", { fade = 0.12 })
+			if not self.pose:play(clip, { fade = 0.12, from = from }) then
+				self.pose:play("happy", { fade = 0.12 })
+			end
+		end
+	elseif kind == "shake" then
+		self.shaking = math.max(self.shaking, a)
+	elseif kind == "flash" then
+		self.flash = { color = a, alpha = b, at = os.clock() }
+	end
+	if self.onCue then
+		self.onCue(kind, a, b)
+	end
+end
+
+-- ───────────────────────── light ─────────────────────────
+-- turns the sun until it shines over the camera's left shoulder, whatever the place's own settings are
+local function aimSun()
+	local want = Vector3.new(-30, 64, -52).Unit
+	local best, clock, lat = -2, 14, 0
+	for _, c in { 12.6, 13.2, 13.8, 10.2, 10.8, 11.4 } do
+		for l = -70, 70, 10 do
+			Lighting.ClockTime = c
+			Lighting.GeographicLatitude = l
+			local dot = Lighting:GetSunDirection():Dot(want)
+			if dot > best then
+				best, clock, lat = dot, c, l
+			end
+		end
+	end
+	Lighting.ClockTime = clock
+	Lighting.GeographicLatitude = lat
+end
+
+local function takeLight(self: Stage)
+	local saved: { [string]: any } = {}
+	for _, name in LIGHTS do
+		saved[name] = (Lighting :: any)[name]
+	end
+	table.insert(self.undo, function()
+		for name, value in saved do
+			(Lighting :: any)[name] = value
+		end
+	end)
+	local camera = Workspace.CurrentCamera
+	for _, place in { Lighting :: Instance, camera :: Instance } do
+		for _, thing in place:GetChildren() do
+			if thing:IsA("PostEffect") and thing.Enabled then
+				thing.Enabled = false
+				table.insert(self.undo, function()
+					thing.Enabled = true
+				end)
+			elseif thing:IsA("Atmosphere") then
+				local density, haze, glare = thing.Density, thing.Haze, thing.Glare
+				thing.Density, thing.Haze, thing.Glare = 0, 0, 0
+				table.insert(self.undo, function()
+					thing.Density, thing.Haze, thing.Glare = density, haze, glare
+				end)
+			end
+		end
+	end
+	Lighting.FogStart, Lighting.FogEnd = 100000, 100000
+	Lighting.ExposureCompensation = 0
+	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0, 0.25
+	Lighting.ColorShift_Bottom = Color3.new()
+	aimSun()
+	local grade = Instance.new("ColorCorrectionEffect")
+	grade.Name = "LibraryGrade"
+	grade.Parent = Lighting
+	local glow = Instance.new("BloomEffect")
+	glow.Name = "LibraryGlow"
+	glow.Size = TUNE.bloomSize
+	glow.Threshold = TUNE.bloomFrom
+	glow.Parent = Lighting
+	self.grade, self.glow = grade, glow
+	table.insert(self.undo, function()
+		grade:Destroy()
+		glow:Destroy()
+		self.grade, self.glow = nil, nil
+	end)
+end
+
+local function light(self: Stage, mood: Show.Mood)
+	Lighting.Ambient = mood.ambient
+	Lighting.OutdoorAmbient = mood.ambient
+	Lighting.Brightness = mood.sunPower * TUNE.sun
+	Lighting.ColorShift_Top = Color3.new():Lerp(mood.sun, 0.3)
+	local grade, glow = self.grade, self.glow
+	if grade then
+		grade.Contrast = mood.contrast
+		grade.Saturation = mood.saturation
+		grade.TintColor = mood.tint
+	end
+	if glow then
+		glow.Intensity = mood.bloom * TUNE.bloom
+	end
+	for _, wall in self.walls do
+		wall.Color = mood.back
+	end
+end
+
+-- ───────────────────────── camera ─────────────────────────
+local function takeCamera(self: Stage)
+	local camera = Workspace.CurrentCamera :: Camera
+	local kind, view, cf = camera.CameraType, camera.FieldOfView, camera.CFrame
+	table.insert(self.undo, function()
+		local now = Workspace.CurrentCamera :: Camera
+		now.CameraType = if kind == Enum.CameraType.Scriptable then Enum.CameraType.Custom else kind
+		now.FieldOfView = view
+		now.CFrame = cf
+	end)
+end
+
+local function aim(self: Stage, shot: Show.Shot, dt: number)
+	local camera = Workspace.CurrentCamera :: Camera
+	camera.CameraType = Enum.CameraType.Scriptable
+	local cf = CFrame.lookAt(shot.pos + ORIGIN, shot.look + ORIGIN) * CFrame.Angles(0, 0, math.rad(shot.roll))
+	self.shaking *= math.exp(-dt * 7)
+	if self.shake and not self.calm and self.shaking > 0.004 then
+		local t, s = os.clock() * 23, self.shaking * self.shaking * 0.06 + self.shaking * 0.012
+		cf *= CFrame.Angles(math.noise(t, 1.5) * s, math.noise(t, 7.5) * s, math.noise(t, 13.5) * s * 1.6)
+	end
+	camera.CFrame = cf
+	camera.Focus = CFrame.new(shot.look + ORIGIN)
+	camera.FieldOfView = math.clamp(shot.fov, 20, 110)
+	self.draw.eye = cf - ORIGIN
+end
+
+-- ───────────────────────── playing ─────────────────────────
+function Stage.begin(self: Stage)
+	if self.open then
+		return
+	end
+	self.open = true
+	self.undo = {}
+	self.folder.Parent = Workspace
+	takeCamera(self)
+	takeLight(self)
+end
+
+-- one frame: the show has already moved on by dt
+function Stage.frame(self: Stage, show: Show.Show, dt: number)
+	local canvas = self.canvas
+	canvas:begin()
+	show:draw(self.draw)
+	local actor, pose = self.actor, self.pose
+	if actor then
+		pose:update(self.root or CFrame.new(), dt)
+		if self.root then
+			actor.away = false
+			local full = self.colour >= 0.5
+			local zoom = self.zoom
+			zoom.at, zoom.low = self.root.Position, canvas.low
+			self.near.low, self.near.eye = canvas.low, self.draw.eye
+			for _, limb in actor.limbs do
+				local seen = pose:sees(limb.shape, full)
+				if seen then
+					local bone = pose.world[limb.bone]
+					canvas:move(limb.part, (if zoom.k ~= 1 then zoom:grow(bone) else bone) * limb.offset)
+				elseif limb.seen then
+					canvas:move(limb.part, HIDE)
+				end
+				limb.seen = seen
+			end
+			if self.power > 0.05 then
+				local root = self.root
+				local around = pose:context(CFrame.new(root.X, root.Y, root.Z), self.power, canvas.low)
+				for _, aura in actor.sheet.auras do
+					aura(self.near, pose.clock, around)
+				end
+			end
+		else
+			clear(self, actor)
+		end
+	end
+	canvas:finish()
+	light(self, show.mood)
+	aim(self, show.shot, dt)
+end
+
+-- Everything back as it was. Never fails half way: each step runs on its own.
+function Stage.close(self: Stage)
+	if not self.open then
+		return
+	end
+	self.open = false
+	for i = #self.undo, 1, -1 do
+		local ok, why = pcall(self.undo[i])
+		if not ok then
+			warn("Library: could not restore something: " .. tostring(why))
+		end
+	end
+	self.undo = {}
+	self.folder.Parent = nil
+	if self.actor then
+		self.actor.model:Destroy()
+		self.actor = nil
+	end
+	self.root, self.shaking, self.flash = nil, 0, nil
+end
+
+return Stage
