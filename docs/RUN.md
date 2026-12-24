@@ -1,0 +1,72 @@
+# The run: how the core loop works now
+
+*Owner: core. 24 Dec, 19:10 UTC. Follows the owner's message of 18:53 UTC and wins over older pages. Everything named here is being built right now under exactly these names.*
+
+## Words
+| Word | Meaning |
+|---|---|
+| **Level** | A place to fight: 1, 2, 3 ... without end. Levels 1 to 6 are the six areas, 7 to 12 the same areas again but stronger (tier 2), and so on. `view.level` is now **the highest level you may enter** |
+| **Power** | The one big number. Its trained part `profile.might` starts at 100 and grows with every fight and with training. Books, beasts, rebirths and your multipliers multiply it |
+| **Run** | From entering a level until you go home or fall |
+
+There is **no XP and no character level** any more. Until the screens are changed, `view.xp / view.xpNeed` is filled with "power / power the next level asks for", so the old bar shows something true.
+
+## A run
+1. You arrive in front of a **wall**. One or two spells break it, then the enemies come.
+2. Grimoire and beast **fight by themselves**. Any button you press goes first, and for a moment after it that side leaves the fight to you. Two switches turn it off: settings `bookAuto` and `beastAuto` (`"on"`, `"off"`).
+3. Won: power, ink, loot on the ground. A new wall stands, and a clock runs for **25 seconds**.
+   - Break the wall: next wave.
+   - Go home: the run ends, the bag is safe.
+   - Do nothing: the same enemies come back when the clock ends. Farm as long as you like.
+4. After every second wave a boss. After the captain the wall leads into **the next level, in the same run, with the same bag**.
+5. **Fall: the run is over. The bag is lost, and so are the place in the level and the run bonus.** Power, beasts, books, ink and opened levels stay. Three seconds later you stand in the lobby.
+6. **Run bonus:** every new wave in a run adds 4% power gain, ink and loot luck, up to 100%. It is gone when the run ends. That is the reason to push on instead of going home after every wave.
+
+## Levels and rebirth
+- Beating the captain of level n opens level n + 1, but never more than 6 for each rebirth: 6, then 12, then 18.
+- Rebirth is ready as soon as level 6 (12, 18 ...) is open. It sets `might` back to 100 and nothing else. Ink, books, beasts, allies, loot and levels stay.
+- `Levels.get(n)` in `Rules/Levels.luau` gives `{ n, area, tier, place, base }`; `Levels.top(profile)` the highest open one; `Levels.name(n)` "Kiln Deep II".
+
+## Events on the phone (RunView)
+| Event | Fields |
+|---|---|
+| `enter` | `level, area, tier, x, z, radius, hp, max` |
+| `gate` | A wall stands: `id, x, z, level, index, count, kind ("wave" "mid" "captain" "wild"), boss, beast, recommended, back` (server time at which the last enemies return, nil at the first wall of a run), `bonus, next` (true: it leads to the next level), `shut` (the text why there is no way on, for example "Rebirth to open Level 7") |
+| `barrier` | as before: `id, hp, max, crack`, also for these walls |
+| `round` | as before, plus `level, again` (true: they came back by the clock) |
+| `clear` | `kind, index, level, ink, power` (gained), `colour, bonus, x, z` |
+| `over` | The run has ended: `how ("home" "fell"), level, index, power, ink, seconds, things = { { id, n } }` (kept or lost). `Runs.onOver` may return that list |
+
+`Run.phase` is `"hub" "gate" "fight" "down"`. `Run.gate` holds the last `gate` event while the wall stands, else nil. `Run.level, Run.index, Run.count, Run.bonus` are always there in a run.
+
+**Actions:** `enterLevel(n)`, `breakWall()` (the book turns to the wall and casts), `leave()` (go home), `skill(slot)` (buy or raise).
+
+**Skills** (`Rules/Skills.luau`): `view.skills[slot]` is the rank of `basic`, `skill1`, `skill2`, `burst`. `basic` and `burst` start at 1, the two skills at 0 and are bought in the lobby. `Skills.price(profile, slot)`, `Skills.gain(slot, rank)`. No highest rank.
+
+## For threads that add their own part
+Put your files in these places and nobody has to edit the other's. The core looks for them by name and works without them.
+
+| What | File | How it is used |
+|---|---|---|
+| Rules, on server and phone | `src/shared/Rules/<Name>.luau` | `Name.fresh() -> { [key] = value }`: your parts of the save, added to `Blank.new`. `Name.repair(profile)`: puts them right after loading; old saves get the fresh ones first. The phone sees them as `view[key]` |
+| Boosts | the same module: `Name.boost(profile, b)` | Runs after clan and allies. Add to `b.damage, b.ink, b.gain` (power from fights and training)`, b.health, b.speed, b.luck, b.torn, b.ultimate`; add to `b.basic, b.skill1, b.skill2, b.burst, b.special, b.beastUltimate` (0.1 = that spell hits 10% harder); multiply `b.might` for lasting power multipliers (`b.might *= 3`), `b.life`, `b.timesInk`, `b.timesGain` |
+| Beast strength | `Loot.beastShare(id, owned) -> number` | Used by `Power` instead of the rarity table when it exists |
+| Messages from the phone | `src/shared/Requests/<Name>.luau` returns `{ Sell = { args = { "id", "int:1:9999" }, rate = 4, burst = 8 } }` | Same words as in `Net.luau`. On the phone: `Actions.ask("Sell", id, n)` |
+| Server | `src/server/Systems/<Name>.luau` with `Name.start()` | Started after all core systems |
+| Phone | `src/client/Controllers/<Name>.luau` with `Name.start()` | Started after the core controllers |
+
+Names the core looks for: rules `Loot`, `Forge`, `Yard`; server `Loot`, `Forge`, `Yard`; phone `Drops`, `Yard`. Tell core if you need another one.
+
+Server calls (`script.Parent.<X>`), all to be registered in your `start()`:
+- `Runs.onKill(fn(person, foe, run))` for every enemy. `foe = { kind ("knight" "boss" "beast"), content, role, boss, captain, x, z, last }`, `run = { level, tier, area, index, kind, recommended, bonus, auto }`.
+- `Runs.onStep(fn(person, run, now, x, z))` ten times a second or more, for picking things up.
+- `Runs.onWin(fn(person, area, info, won))`, `Runs.onOver(fn(person, how, run))` with `how` = `"home"` or `"fell"`. Bank or empty the bag here. Walking on into the next level calls neither.
+- `Runs.bag = { count = fn(person) -> number, full = fn(person) -> boolean }`: set it, the core shows what is at risk and auto-farm goes home when it is full.
+- `Runs.say(person, "drop", { ... })` puts your own event into the fight's list, in order with the hits. On the phone: `RunView.on("drop", fn)`.
+- `Runs.inLobby(person)` true while no run is on.
+- `People.onJoin(fn(person))` after a save has loaded, `View.extra(fn(person, out))` to add worked-out fields to the view.
+- `Pay.ink(profile, n)` gives ink, `Pay.spend(person, n) -> boolean` takes it or refuses, `Pay.train(person, waves) -> number` gives the power that so many won waves in the best open level would give. Then `People.changed(person)`.
+- `Economy.waveInk(profile)` = ink of one plain wave in the best open level, for prices. `Economy.pace` = plain waves a player wins per second while fighting, so training can be set to a share of it. Training stays clearly below fighting; offline pay is 25%.
+- `Link.on(name, fn(player, ...))` and `People.get(player)` as before.
+
+No hard wall: `might` has no upper end, book levels have none, levels have none. Every wave gives a fixed share of its own recommended power, so staying in one place gets slower and slower but never stops.

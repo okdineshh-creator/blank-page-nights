@@ -67,7 +67,41 @@ Every move needs three beats: gather (30 to 50% of the time), strike (fast, `e =
 ## Drawing (`d`) for auras and effects
 Nothing is created or cleaned up: each frame, say what should be visible at time `t`.
 `d:ball(at, size, colour, alpha, mat)` `d:box(...)` `d:post(at, width, height, ...)` `d:cone(at, radius, height, colour, alpha)` `d:ring(at, radius, width, colour, alpha, arc)` `d:disc(at, radius, colour, alpha, arc)` `d:light(at, colour, range, power)` `d:beam(a, b, width, colour, alpha)` `d:path(points, w0, w1, colour, a0, a1)` `d:zap(a, b, width, colour, alpha, seed)` `d:wall(at, radius, height, colour, alpha, arc)` `d:sparks(at, t, { n, color, speed, ... })` `d:motes(...)` `d:glyph(at, radius, colour, alpha, t, open, sides)`.
-`at` is a Vector3 or CFrame, colours are Color3, alpha 1 is solid, default material is glowing neon. Rings lie flat and their arc is centred on the front. `Kit.Ease` has `at`, `outQuad`, `back`, `bump`, `pop`, `rand`. Stay under 120 pieces on screen at once for a spell, 350 for an ultimate.
+`at` is a Vector3 or CFrame, colours are Color3, alpha 1 is solid, default material is glowing neon. Rings lie flat and their arc is centred on the front. `Kit.Ease` has `at`, `outQuad`, `back`, `bump`, `pop`, `rand`. `d:sheet(at, width, height, { bottom, ..., top }, alpha)` a flat painted sheet whose front has a gradient. Stay under 120 pieces on screen at once for a spell, 350 for an ultimate.
+
+## Ultimates grow with rarity
+The rarer the beast, the longer, bigger and more layered its ultimate. `Kit/Depth` holds the numbers, the server times the damage with them, the kit does the rest from the rarity in `Content.beast`. Never write your own timing.
+
+| Rarity | First blow | Player is back | Camera | Own world | Blows | Ground stays marked |
+|---|---|---|---|---|---|---|
+| Common | 0.8 s | 1.5 s | stays with the player | no | 1 | 2.5 s, 10 studs |
+| Uncommon | 0.9 s | 1.7 s | stays with the player | no | 1 | 3 s, 12 studs |
+| Rare | 2.2 s | 3.4 s | yes | yes | 1 | 5 s, 16 studs |
+| Epic | 2.5 s | 3.9 s | yes | yes | 2 | 6 s, burns, 18 studs |
+| Legendary | 2.8 s | 4.5 s | yes | yes | 3 | 8 s, burns, 20 studs |
+| Mythic | 3.0 s | 5.0 s | yes | yes | 3 | 10 s, burns, 22 studs |
+
+Your effect has a clock of its own: `hit` is the moment of the first blow on it, `length` its end. Pick what suits the drawing (a deep one: `hit = 2`, `length = 3.2`), the kit stretches the part before the blow to fit the table.
+
+**Shallow (common, uncommon): quick, small, readable.** Crouch, one move, one burst. `scene = { beast = fn }` and no `camera`. The kit adds a half-second flash from the book.
+```lua
+Hound["emberHound.ultimate"] = { hit = 0.65, length = 1.35, draw = leap,
+	cues = { { 0, "sound", "fire.cast" }, { "hit", "sound", "fire.burst" }, { "hit", "shake", 0.35 }, { "hit", "tint", 0.3, "FF9A3D" } },
+	scene = { beast = function(t, c) return cframe, 1.6 end } }
+```
+**Deep (rare and up): a scene in layers.** Telegraph (cracks, shadow, light under the ground), main strike, ring of force, late blast, and what stays on the ground.
+```lua
+Beast["x.ultimate"] = { hit = 2, length = 3.2, draw = fn, cues = { ... },
+	scene = { beast = fn, camera = function(t, c) return eye, look, fieldOfView, roll end,
+		dim = function(t) return 0.3 end, tint = function(t) return Color3, 0.4 end,
+		realm = { sky = { "FFE9A8", "FF9470", "34246B" }, floor = { "1F4E96", "2F6BB8" }, rim = "F2FCFF", things = function(d, t, c) end } } }
+```
+- **`realm`, the beast's own world.** Painted paper rolls down around the fight, ink runs over the floor, and at the end the real place is painted back. Every deep ultimate has one, no two look alike, and the beast lives in it: a sea, a forge, a storm. `sky` from the horizon up, `floor` ground colour then brush strokes, `rim` the edge of the ink. `things` draws what stands on the horizon: three to eight big shapes (a sun, towers, clouds) that move. `Kit.Realm.round`, `cloud` and `edge(c.realm, angle, up, inside)` put them on the sky; let them rise with `c.realm.sky` (0 to 1). Only the caster sees it, so `draw` must still make sense in the real place (`if not c.realm then`).
+- **Aftermath.** Without a word from you the kit draws a mark for the element: scorched and burning ground, puddles, frost, a crater, ash. For your own: `after = function(d, t, c, depth) end`, `t` in seconds after the first blow, for `depth.after` seconds. Build with `Kit.After.stain`, `cracks`, `flames`, `smoke`, `floor(c)`, `fade(t, depth.after)`, or call `Kit.After.draw(d, t, c, depth)` and add to it.
+- **Later blows.** The kit draws a ring for the second and a gathering late blast for the third at the times in `Depth`. Set `blows = { 0, 0.5, 1.2 }` only if your `draw` or `after` draws them all itself.
+- **Cues** `{ when, kind, value, colour }`. When: seconds on your clock, `"hit"`, `"each"` or `"last"`. Kinds: `sound`, `shake` 0 to 1, `split` (colour fringes), `flash`, `burst`, `vignette` 0 to 1 with a colour, `tint` 0 to 1 with a colour, `haze` 0 to 1 (hot air). Shallow ones use a faint tint and a small shake. Keep vignette, haze and split for the deep ones.
+- **Silhouette first.** One moment where the whole beast stands dark or bright against its own sky, then the strike. The camera never sits behind the book or the player when the blow lands.
+- **See it:** `tools/ingame.sh stage puddle.ultimate 0.3 0.9 1.5 2.2 2.6` gives stills in `out/ingame.jpg` (seconds after the tap), `tools/ingame.sh stage puddle.ultimate film` a film in `out/ingame.mp4`. `Fx/Beasts/puddle.luau` is the sample for a deep one.
 
 ## See it without Studio
 ```
