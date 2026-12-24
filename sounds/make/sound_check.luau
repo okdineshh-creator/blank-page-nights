@@ -28,5 +28,14 @@ for _, one in want do
 		end
 	end
 end
+for name, s in found do -- files from the first set, if they are there
+	local others = true
+	for _, one in want do
+		others = others and string.gsub(one[1], "%W", "") ~= name
+	end
+	if others then
+		table.insert(line, name .. "=" .. tostring(string.match(s.SoundId, "%d+")))
+	end
+end
 print(good .. " of " .. #want .. " ready. Copy the next line and send it to Claude:")
 print(table.concat(line, " "))

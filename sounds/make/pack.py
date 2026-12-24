@@ -1,6 +1,6 @@
 """Writes src/shared/Content/Sounds.luau: every sound, and where it is in the uploaded files.
 uploaded.json holds the timings of the files that are already online. They must never change, so those files are not
-packed again. Sounds that are not in there go into one new file.   render.py first, then pack.py <project folder>"""
+packed again. Sounds that are not in there go into a new file.   render.py first, then pack.py <project folder>"""
 import glob
 import json
 import os
@@ -22,10 +22,11 @@ HEAD = 1.0  # the file starts with one clean tock at 0.5 s: the Studio check use
 
 DONE = json.load(open("uploaded.json"))
 NEW = "bpn-effects-4"
+SERIOUS = "bpn-effects-5"  # the voices that were made a second time, see grim.py
 
 
-def pack(names):
-    """All takes of these sounds behind each other in the new file, and where each one is."""
+def pack(names, file):
+    """All takes of these sounds behind each other in a new file, and where each one is."""
     parts = [np.zeros(count(0.5)), fit(level(bar(np.random.default_rng(1), 1318.5, 0.3, 0.3, 0.6), -16), HEAD - 0.5)]
     at = HEAD
     cuts = {}
@@ -42,8 +43,8 @@ def pack(names):
             parts += [x, np.zeros(count(GAP))]
             cuts[name].append((round(at, 3), round(at + len(x) / SR + 0.02, 3)))
             at += (len(x) + count(GAP)) / SR
-    assert at < LONGEST, f"{NEW} has {at:.0f} s: Roblox takes 7 minutes at most"
-    print(f"{NEW}: {at:.0f} s, {save(np.concatenate(parts), NEW):.1f} MB, {len(cuts)} sounds")
+    assert at < LONGEST, f"{file} has {at:.0f} s: Roblox takes 7 minutes at most"
+    print(f"{file}: {at:.0f} s, {save(np.concatenate(parts), file):.1f} MB, {len(cuts)} sounds")
     return cuts
 
 
@@ -77,14 +78,30 @@ def key(name):
 
 
 def main(project):
-    cuts, home = {}, {}
+    cuts, home, sounds = {}, {}, dict(render.names())
+
+    def put(file, some):
+        for name, where in some.items():
+            if name in cuts:  # made a second time: the first one stays as its stand-in
+                old = f"old.{name}"
+                cuts[old], home[old] = cuts[name], home[name]
+                sounds[old] = sounds[name]
+                sounds[name] = sounds[name] | {"play": sounds[name]["play"] | {"spare": old}}
+            cuts[name], home[name] = where, file
+
     for file, some in DONE["effects"].items():
-        cuts |= some
-        home |= {name: file for name in some}
-    new = [name for name in render.names() if name not in cuts]
-    if new:
-        cuts |= pack(new)
-        home |= {name: NEW for name in new}
+        put(file, some)
+    if SERIOUS not in DONE["effects"]:
+        from grim import AGAIN
+
+        new = [name for name in render.names() if name not in cuts and name not in AGAIN]
+        if new:
+            put(NEW, pack(new, NEW))
+        put(SERIOUS, pack(AGAIN, SERIOUS))
+    else:
+        new = [name for name in render.names() if name not in cuts]
+        if new:
+            put("bpn-effects-6", pack(new, "bpn-effects-6"))
     tracks, places = DONE["music"], DONE["places"]
     for name, t in (json.load(open("music67.json")) if os.path.exists("music67.json") else {}).items():
         old = tracks[name]
@@ -92,7 +109,7 @@ def main(project):
             tracks[name] = t | {"spare": {"file": old["file"], "layers": old["layers"]}}
     files = sorted(set(home.values())) + ["bpn-places"] + sorted({f["file"] for t in tracks.values() for f in (t, t.get("spare", t))})
     rows = []
-    for name, e in render.names().items():
+    for name, e in sounds.items():
         list_ = ", ".join(f"{{ {a:g}, {b:g} }}" for a, b in cuts[name])
         extra = "".join(f", {k} = {lua(v)}" for k, v in e["play"].items())
         rows.append(f"\t\t{key(name)} = {{ file = \"{home[name]}\", cuts = {{ {list_} }}{extra} }},")

@@ -231,7 +231,7 @@ def _(r, i):
     return room(mix(s, (rising(r, stop, 55, 440, 0.8), 0.6), (roar(r, s, curve([(0, 150), (stop, 420), (s, 420)], s), 1.6, a), 1), (shine * a**2, 0.1), (choir(r, 3.0, ["D3", "A3", "E4"], "ua", 2.6, 1.1), 0.5), (deep(r, s, a), 1.6)), 1.8, 0.28, 0.5, 0.016, 8)
 
 
-@sound("adramelech.flare", 3.2, -9.5, 1, most=1, weight=9)
+@sound("adramelech.flare", 3.2, -11, 1, most=1, weight=9)
 def _(r, i):
     s = 3.2
     a = curve([(0, 0), (0.04, 1), (1.2, 0.75), (s, 0, 1)], s)
@@ -251,7 +251,7 @@ def hoot(r, sec, freq, size=2.1):
     """An owl as tall as a tower: a hollow note with hardly any overtones."""
     f = curve([(0, freq * 0.86), (0.07, freq), (sec * 0.7, freq * 0.985), (sec, freq * 0.88)], sec) * (1 + 0.006 * np.sin(TAU * 6 * clock(sec)))
     a = curve([(0, 0), (0.09, 1), (sec * 0.65, 0.85), (sec, 0, 1)], sec)
-    return (sine(f) + 0.28 * sine(2 * f) + 0.1 * sine(3 * f) + 0.5 * band(white(r, sec), f * 1.5, 5) + 0.35 * throat(r, f, sec, "u", size, 0.1, 0.2, 0.004)) * a
+    return (sine(f) + 0.45 * sine(2 * f) + 0.3 * sine(3 * f) + 0.16 * sine(5 * f) + 0.5 * band(white(r, sec), f * 2.5, 4) + 0.35 * throat(r, f, sec, "u", size, 0.1, 0.2, 0.004)) * a
 
 
 @sound("lilith.cry", 2.0, -17, 2, most=1, weight=3)
@@ -301,7 +301,7 @@ def _(r, i):
     s = 2.8
     draw_in = band(white(r, 0.9), curve([(0, 3200), (0.9, 260)], 0.9, log=True), 1.2) * curve([(0, 0), (0.82, 1, 1.6), (0.9, 0)], 0.9)
     f = curve([(0, 73.4), (s, 69.3)], s)
-    hum = sum(sine(f * k, start=0.1 * k) / k for k in (1, 1.5, 2, 2.38)) * curve([(0, 0), (0.9, 0), (1.3, 1), (2.0, 0.8), (s, 0)], s)
+    hum = sum(sine(f * k, start=0.1 * k) / k**0.8 for k in (1, 1.5, 2, 2.38, 4, 4.76, 7.14)) * curve([(0, 0), (0.9, 0), (1.3, 1), (2.0, 0.8), (s, 0)], s)
     return room(mix(s, (draw_in, 1.1), (boom(r, 1.8, 120, 29, 0.34, 4, 1300), 1.2, 0.88), (hum, 0.35), (choir(r, 1.8, ["B2", "D3", "F3"], "uu", 0.4, 1.4), 0.6, 0.95), (hoot(r, 0.8, 139), 0.25, 1.5)), 2.8, 0.38, 0.25, 0.024, 13)
 
 
@@ -732,7 +732,7 @@ def _(r, i):
 def _(r, i):
     """A hoof under a lot of iron."""
     s = 0.6
-    return room(mix(s, (thump(0.36, 150 - 8 * i, 42, 0.03, 0.08, 3.6), 1.1), (stone(r, 0.4, 1.5), 0.7), (clank(r, 520 + 40 * i, 0.2, 0.05, 0.8), 0.18, 0.02), (gravel(r, 0.4, 40, 0.06, 0.2), 0.3, 0.04)), 0.6, 0.18, 0.4)
+    return room(mix(s, (thump(0.36, 150 - 8 * i, 42, 0.03, 0.08, 3.6), 1.1), (stone(r, 0.4, 1.5), 1.1), (clank(r, 520 + 40 * i, 0.2, 0.05, 0.8), 0.35, 0.02), (slap(r, 0.06, 1500, 0.006), 0.7), (gravel(r, 0.4, 40, 0.06, 0.2), 0.5, 0.04)), 0.6, 0.18, 0.45)
 
 
 # ═════════════ The bond between you and your devil ═════════════
@@ -764,7 +764,7 @@ def _(r, i):
     return room(mix(s, *plates, *blows, (boom(r, 1.3, 160, 36, 0.2, 4.4, 3400), 1.1, 1.2), (clank(r, 147, 1.1, 0.7, 1), 0.7, 1.2), (choir(r, 1.2, ["D3", "A3", "D4"], "aa", 0.05, 1.2), 0.6, 1.2)), 1.8, 0.29, 0.5, 0.016, 8)
 
 
-@sound("bond.full", 5.0, -10, 1, most=1, weight=10)
+@sound("bond.full", 5.0, -11.5, 1, most=1, weight=10)
 def _(r, i):
     """You and the devil become one: a long breath in, silence, then everything."""
     s, hit = 5.0, 1.75

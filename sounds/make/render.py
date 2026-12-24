@@ -21,8 +21,14 @@ def names():
     import tide  # noqa: F401
     import ice  # noqa: F401
     import devils  # noqa: F401
+    import grim  # noqa: F401
+    import noble  # noqa: F401
+    import monsters  # noqa: F401
 
     return effects.LIST
+
+
+HITS = {"tollwing.knell": 1.2, "cairnhorn.quake": 1.0, "shardtail.prism": 1.3, "drownlight.flood": 1.4, "hollowstag.winter": 1.5, "gatewarden.gate": 1.6, "duskwyrm.dusk": 1.8, "gatewarden.fist": 0.3}
 
 
 def one(job):
@@ -33,7 +39,8 @@ def one(job):
     if not np.all(np.isfinite(x)) or np.max(np.abs(x)) < 1e-6:
         return name, i, None
     if e["loud"] >= -12.5 and e["sec"] > 1.5:  # big sounds hit first and then get out of the way
-        x = x * dsp.curve([(0, 1), (0.2, 0.95), (0.8, 0.5, 1), (e["sec"], 0.12)], e["sec"])
+        hit = HITS.get(name, 0)
+        x = x * dsp.curve([(0, 1), (hit + 0.2, 0.95), (hit + 0.8, 0.5, 1), (e["sec"], 0.12)], e["sec"])
     x = dsp.level(dsp.carry(x), e["loud"])
     if not e["play"].get("long"):  # those have to fit their own beginning
         x = dsp.edges(x, 0.0006, min(0.03, e["sec"] * 0.12))
