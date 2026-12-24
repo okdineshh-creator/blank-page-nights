@@ -233,24 +233,30 @@ Puddle["puddle.wild3"] = {
 }
 
 -- ───── The Whole Sea ─────
--- 0.00 a flood runs out from the caster and covers the whole fight. Seen from above: something enormous slides through it
--- 0.62 she breaks the surface right beside the camera, as big as a ship, harbor lights on, water pouring off her
--- 1.30 seen from under her: she hangs over the enemies for a breath, then the sky is only whale
--- 2.00 she lands on them. Two breaking waves roll out, rain falls, a small rainbow stands in it and her tail waves goodbye
+-- 0.00 water runs out from the caster and painted paper rolls down around the fight: an evening sea, the sun as big as a
+--      hill right behind the enemies. Something enormous slides under the surface
+-- 0.62 she breaks through it beside the camera, as big as a ship, harbor lights on, water pouring off her
+-- 1.34 seen from the waterline: she hangs in front of the sun for a breath, then the sky is only whale
+-- 2.00 she lands on them. A wave rolls out over everything, the sea comes down again as rain, a rainbow stands in it
+--      and her tail waves goodbye. Puddles stay behind on the real ground
+local Realm = Kit.Realm
 local BIG = 7 -- how many times her normal size
 local WIDE = 46 -- how far the sea reaches
 local OUT = 0.62 -- she breaks the surface
-local UNDER = 1.3 -- the camera goes under her
+local UNDER = 1.34 -- the camera goes under her
+local SEA = 0.24 -- the painted water lies this high
 local RAINBOW = { "FF5A4C", "FF9D3C", "FFE04A", "5CD66B", "3FA8FF", "9A6BFF" }
+local NIGHTBLUE = Color3.fromHex("0A2050")
+local SUN, GLOW, GOLD, CREAM, ROSE, PLUM = Color3.fromHex("FFF0B8"), Color3.fromHex("FFC46B"), Color3.fromHex("FFD98A"), Color3.fromHex("FFEBCB"), Color3.fromHex("FF9E9A"), Color3.fromHex("6B3F8C")
 
 local function mapTime(t: number): number -- slow at the top of the leap, fast on the way down
 	local x = Ease.at(t, OUT - 0.04, 2)
 	local k = 2 * x - 1
 	return 0.5 + 0.5 * math.sign(k) * math.abs(k) ^ (if k < 0 then 1.5 else 1.75)
 end
--- middle of her body, on the target's frame: she leaps from right to left
+-- middle of her body, on the target's frame: up on the right, across the sun behind the enemies, and down toward the caster
 local function path(u: number): Vector3
-	local a, b, c2 = Vector3.new(38, -24, 8), Vector3.new(24, 84, 2), Vector3.new(0, 5, 0)
+	local a, b, c2 = Vector3.new(36, -24, 6), Vector3.new(-24, 62, -56), Vector3.new(0, 5, 0)
 	return a * (1 - u) ^ 2 + b * (2 * u * (1 - u)) + c2 * u ^ 2
 end
 local function body(t: number, c: any): CFrame
@@ -262,39 +268,80 @@ local function body(t: number, c: any): CFrame
 	end
 	-- she sinks, nose first, until only the tail is left. It waves
 	local x = Ease.at(t, 2, 3.2)
-	local p = path(1) + Vector3.new(-10 * x, -30 * Ease.smooth(Ease.at(x, 0.1, 1)) + 2 * Ease.bump(Ease.at(x, 0, 0.25)), 0)
+	local p = path(1) + Vector3.new(2 * x, -30 * Ease.smooth(Ease.at(x, 0.1, 1)) + 2 * Ease.bump(Ease.at(x, 0, 0.25)), 5 * x)
 	local tip = -50 + 22 * Ease.at(x, 0, 0.2) - 40 * Ease.at(x, 0.2, 0.7)
-	return f * CFrame.new(p) * CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(math.rad(tip), 0, math.rad(12) * math.sin(t * 9) * Ease.at(x, 0.4, 0.6))
-end
-local function level(t: number): number -- how high the sea stands over the floor
-	return 1.7 * Ease.outQuad(Ease.at(t, 0.05, 0.6)) * (1 - Ease.smooth(Ease.at(t, 2.35, 3.15)))
+	return f * CFrame.new(p) * CFrame.Angles(0, math.rad(-157), 0) * CFrame.Angles(math.rad(tip), 0, math.rad(12) * math.sin(t * 9) * Ease.at(x, 0.4, 0.6))
 end
 -- the shape under the water: from the caster, below the enemies, round to the place she comes up
 local function deep(x: number, far: number): Vector3
-	local a, b, c2, d2 = Vector3.new(-4, 0, far), Vector3.new(-26, 0, -4), Vector3.new(14, 0, -40), Vector3.new(38, 0, 6)
+	local a, b, c2, d2 = Vector3.new(-4, 0, far), Vector3.new(-26, 0, -4), Vector3.new(14, 0, -40), Vector3.new(36, 0, 6)
 	local y = 1 - x
 	return a * y ^ 3 + b * (3 * x * y ^ 2) + c2 * (3 * x ^ 2 * y) + d2 * x ^ 3
 end
 
--- The surface: dark water, light patches that never sit still, foam lines and glints of sun
-local function surface(d: D, mid: Vector3, y: number, wide: number, t: number, alpha: number)
-	local top = CFrame.new(mid.X, mid.Y + y, mid.Z)
-	d:post(top * CFrame.new(0, -0.6, 0), wide * 2, 1, DEEP, 0.96 * alpha, "smooth")
-	d:post(top * CFrame.new(0, -0.05, 0), wide * 1.99, 0.24, MAIN, 0.62 * alpha, "smooth")
-	for i = 1, if d.low then 5 else 12 do
-		local s = i * 3.17
-		local a, r = i * 2.399, wide * 0.9 * math.sqrt((i - 0.5) / 12)
-		local spot = top * CFrame.new(math.cos(a) * r + 1.6 * math.sin(t * 1.7 + s), 0.1 + i * 0.002, math.sin(a) * r + 1.6 * math.cos(t * 1.4 + s))
-		local w = wide * (0.1 + 0.07 * Ease.rand(s)) * (0.85 + 0.15 * math.sin(t * 5 + s))
-		d:ring(spot * CFrame.Angles(0, s + t * 0.8, 0), w, 0.3 + 0.2 * Ease.rand(s + 1), if i % 3 == 0 then FOAM else LIGHT, 0.6 * alpha, 70 + 60 * Ease.rand(s + 2))
+-- what the others see, who stay in the real place: a flood over the fight
+local function flood(d: D, mid: Vector3, wide: number, t: number, alpha: number)
+	local top = CFrame.new(mid + UP * SEA)
+	d:post(top * CFrame.new(0, -0.08, 0), wide * 2, 0.16, MAIN, 0.7 * alpha, "smooth")
+	d:ring(top, wide, 1.6, FOAM, 0.9 * alpha)
+	for i = 1, if d.low then 2 else 5 do
+		local k = (t * 0.5 + i / 5) % 1
+		d:ring(top * CFrame.new(0, 0.03, 0), wide * k, 0.4, LIGHT, 0.6 * (1 - k) * alpha)
 	end
-	if not d.low then
-		for i = 1, 18 do
-			local s = i * 5.71
-			local blink = math.max(0, math.sin(t * 6 + s * 2)) ^ 3
-			local a, r = i * 2.1 + 0.7, wide * 0.9 * math.sqrt(Ease.rand(s))
-			d:ball(top * CFrame.new(math.cos(a) * r, 0.16, math.sin(a) * r), Vector3.new(1.7, 0.08, 0.34) * (0.5 + 0.8 * blink), FOAM, blink * alpha)
-		end
+end
+
+-- a folded paper boat, side on
+local function boat(d: D, cf: CFrame, w: number, color: Color3)
+	d:box(cf * CFrame.new(0, w * 0.16, 0), Vector3.new(w * 0.62, w * 0.2, 0.3), color, 1)
+	for side = -1, 1, 2 do
+		d:box(cf * CFrame.new(side * w * 0.36, w * 0.21, 0) * CFrame.Angles(0, 0, math.rad(side * 34)), Vector3.new(w * 0.36, w * 0.17, 0.3), color, 1)
+	end
+	d:box(cf * CFrame.new(0, w * 0.34, 0.14) * CFrame.Angles(0, 0, math.rad(45)), Vector3.new(w * 0.34, w * 0.34, 0.2), color:Lerp(ROSE, 0.35), 1)
+end
+
+-- the painted horizon: sun, its road of light on the water, clouds, boats, a harbor light
+local function evening(d: D, t: number, c: any)
+	local place = c.realm
+	local open = Ease.at(place.sky, 0.55, 1)
+	if open <= 0 then
+		return
+	end
+	local at: CFrame = place.at
+	local rise = Ease.outCubic(open)
+	for i, ring in { { 56, SUN, 1, 0 }, { 68, GLOW, 0.3, 0 }, { 80, GLOW, 0.16, 0 } } do
+		Realm.round(d, place, 0, -30 + 55 * rise, ring[1] :: number * (1 + 0.012 * math.sin(t * 4 + i)), ring[2] :: Color3, ring[3] :: number * open, ring[4] :: number)
+	end
+	for i = 1, if d.low then 5 else 11 do -- the road of light
+		local far = place.radius - 9 - i * 4.8
+		local w = (31 - i * 2.1) * (0.72 + 0.28 * math.sin(t * 6 + i * 2.1)) * rise
+		d:box(at * CFrame.new(1.6 * math.sin(t * 3 + i * 1.7), 0.21 + 0.003 * i, -far), Vector3.new(w, 0.04, 1.5), if i % 3 == 0 then SUN else GOLD, 0.9)
+	end
+	local drift = t * 1.2
+	Realm.cloud(d, place, -34 + drift, 30 + 12 * (1 - rise), 26, CREAM, open)
+	Realm.cloud(d, place, 38 + drift, 39 + 12 * (1 - rise), 31, ROSE, open)
+	if d.low then
+		return
+	end
+	Realm.cloud(d, place, -14 + drift * 0.7, 50 + 12 * (1 - rise), 19, ROSE, open)
+	Realm.cloud(d, place, -78 + drift, 22, 30, ROSE, open)
+	Realm.cloud(d, place, 84 + drift, 26, 26, CREAM, open)
+	Realm.cloud(d, place, 150 + drift, 30, 30, ROSE, open)
+	Realm.cloud(d, place, -135 + drift, 34, 30, CREAM, open)
+	for i, spot in { { -27, 9 }, { 24, 7 }, { 33, 5 }, { -62, 11 }, { 68, 9 } } do
+		boat(d, Realm.edge(place, spot[1] + t * 0.8, -0.3 + 0.3 * math.sin(t * 4 + i * 2), 5) * CFrame.Angles(0, 0, math.rad(4) * math.sin(t * 3.4 + i)), spot[2] * rise, CREAM)
+	end
+	-- the harbor light stands left of the sun and turns
+	local tower = Realm.edge(place, -46, 0, 3.4)
+	d:box(tower * CFrame.new(0, 9 * rise, 0), Vector3.new(4.4, 18 * rise, 0.4), PLUM, 1)
+	d:box(tower * CFrame.new(0, 9.4 * rise, 0.24), Vector3.new(4.4, 3, 0.4), CREAM, open)
+	d:box(tower * CFrame.new(0, 19.4 * rise, 0), Vector3.new(3.2, 3, 0.4), SUN, open)
+	d:box(tower * CFrame.new(0, 21.6 * rise, 0) * CFrame.Angles(0, 0, math.rad(45)), Vector3.new(2.8, 2.8, 0.3), PLUM, open)
+	-- glints that never sit still
+	for i = 1, 16 do
+		local s = i * 5.71
+		local blink = math.max(0, math.sin(t * 6 + s * 2)) ^ 3
+		local a, r = i * 2.1 + 0.7, place.radius * 0.88 * math.sqrt(Ease.rand(s))
+		d:ball(at * CFrame.new(math.cos(a) * r, 0.24, math.sin(a) * r), Vector3.new(2.4, 0.06, 0.36) * (0.5 + 0.8 * blink), if i % 2 == 0 then GOLD else FOAM, blink * open)
 	end
 end
 
@@ -302,74 +349,66 @@ local function wholeSea(d: D, t: number, c: any)
 	local f = field(c)
 	local mid = f.Position
 	local far = (c.to - c.root.Position).Magnitude
-	local sea = level(t)
-	local floor = CFrame.new(mid + UP * (sea + 0.12))
-	local drain = 1 - Ease.smooth(Ease.at(t, 2.45, 3.15))
+	local floor = CFrame.new(mid + UP * SEA)
 	-- the flood starts at the caster and swallows the field
 	local run = Ease.outQuad(Ease.at(t, 0, 0.58))
-	local from = (f * CFrame.new(0, 0, far * (1 - run))).Position
-	local wide = 3 + (WIDE - 3) * run
-	surface(d, from, sea, wide, t, drain)
-	if t < 0.75 then
-		Water.swell(d, CFrame.new(from) * f.Rotation, wide, 4.6 * Ease.bump(0.15 + 0.85 * Ease.at(t, 0, 0.72)), t, 1 - Ease.at(t, 0.55, 0.75), 360)
-	else
-		d:ring(CFrame.new(mid + UP * (sea + 0.05)), wide, 1.6, FOAM, 0.9 * drain)
+	if not c.realm then
+		local drain = 1 - Ease.smooth(Ease.at(t, 2.45, 3.15))
+		flood(d, (f * CFrame.new(0, 0, far * (1 - run))).Position, 3 + (WIDE - 3) * run, t, drain)
 	end
 	-- something enormous under them, with two lights on its back
 	local glide = Ease.at(t, 0.1, OUT + 0.02)
 	if glide > 0 and glide < 1 then
 		local at, ahead = deep(glide, far), deep(math.min(1, glide + 0.03), far)
 		local turn = CFrame.lookAt(at, if glide < 0.97 then ahead else at + Vector3.new(1, 0, 0.4))
-		local cf = f * turn * CFrame.new(0, sea + 0.2, 0)
-		local dark = Color3.fromHex("052049")
+		local cf = f * turn * CFrame.new(0, SEA + 0.06, 0)
 		local a = 0.8 * Ease.at(glide, 0, 0.16) * (1 - Ease.at(glide, 0.9, 1))
-		d:ball(cf, Vector3.new(13, 0.12, 27), dark, a, "smooth")
+		d:ball(cf, Vector3.new(13, 0.1, 27), NIGHTBLUE, a, "smooth")
 		local sway = math.sin(t * 22) * 0.3
-		d:ball(cf * CFrame.new(0, 0, 15) * CFrame.Angles(0, sway, 0) * CFrame.new(0, 0, 4), Vector3.new(5, 0.12, 13), dark, a, "smooth")
+		d:ball(cf * CFrame.new(0, 0, 15) * CFrame.Angles(0, sway, 0) * CFrame.new(0, 0, 4), Vector3.new(5, 0.1, 13), NIGHTBLUE, a, "smooth")
 		for side = -1, 1, 2 do
-			d:ball(cf * CFrame.new(side * 8, 0, -2) * CFrame.Angles(0, side * (0.9 + sway * 0.5), 0), Vector3.new(4, 0.12, 10), dark, a, "smooth")
-			d:ball(cf * CFrame.new(0, 0, 15) * CFrame.Angles(0, sway, 0) * CFrame.new(side * 3.4, 0, 11) * CFrame.Angles(0, side * -1, 0), Vector3.new(3.4, 0.12, 8), dark, a, "smooth")
+			d:ball(cf * CFrame.new(side * 8, 0, -2) * CFrame.Angles(0, side * (0.9 + sway * 0.5), 0), Vector3.new(4, 0.1, 10), NIGHTBLUE, a, "smooth")
+			d:ball(cf * CFrame.new(0, 0, 15) * CFrame.Angles(0, sway, 0) * CFrame.new(side * 3.4, 0, 11) * CFrame.Angles(0, side * -1, 0), Vector3.new(3.4, 0.1, 8), NIGHTBLUE, a, "smooth")
 			d:ball(cf * CFrame.new(side * 1.6, 0.1, 3), 1.5, Color3.fromHex("FFE58A"), a)
 			d:beam((cf * CFrame.new(side * 6, 0.1, -9)).Position, (cf * CFrame.new(side * 15, 0.1, 13)).Position, 0.3, FOAM, 0.55 * a) -- the wake
 		end
 	end
 	-- she breaks the surface
 	local up = t - OUT
-	local rise = (f * CFrame.new(38 - 2, sea, 8)).Position
+	local rise = (f * CFrame.new(34, SEA, 6)).Position
 	if up > -0.12 and up < 1.1 then
-		local b = Ease.bump(Ease.at(up, -0.12, 0.34))
-		d:ball(rise, Vector3.new(30 * b, 15 * b, 27 * b), MAIN, 0.9, "smooth")
-		d:ball(rise + UP * 0.8, Vector3.new(22 * b, 17 * b, 20 * b), LIGHT, 0.75, "smooth")
-		Water.splash(d, rise, up * 0.82, 9.5, c.seed)
+		local b = Ease.bump(Ease.at(up, -0.12, 0.3))
+		d:ball(rise, Vector3.new(30 * b, 13 * b, 27 * b), MAIN, 0.9, "smooth")
+		Water.crown(d, CFrame.new(rise), Ease.at(up, -0.04, 0.8), 23, 25, c.seed, 19)
 		for ring = 0, 1 do
 			local k = Ease.at(up, ring * 0.1, 0.65 + ring * 0.1)
 			if k > 0 and k < 1 then
-				d:ring(CFrame.new(rise + UP * 0.2), 10 + 26 * Ease.outQuad(k), 2.4 * (1 - k), FOAM, 1 - k)
+				d:ring(CFrame.new(rise + UP * 0.1), 10 + 26 * Ease.outQuad(k), 2.4 * (1 - k), FOAM, 1 - k)
 			end
 		end
-		d:sparks(rise, up, { n = 60, seed = c.seed, color = LIGHT, color2 = FOAM, speed = 56, spread = 0.34, gravity = 46, size = 1.3, long = 2.3, life = 1.2, mat = "smooth" })
+		d:sparks(rise, up, { n = 44, seed = c.seed, color = LIGHT, color2 = GOLD, speed = 56, spread = 0.34, gravity = 46, size = 1.3, long = 2.3, life = 1.2, mat = "smooth" })
 	end
 	-- water pours off her while she is in the air
 	if t > OUT + 0.08 and t < 2 then
 		local cf = body(t, c)
-		for i = 1, if d.low then 10 else 34 do
+		for i = 1, if d.low then 9 else 26 do
 			local s = i * 5.3
 			local k = (t * 1.7 + Ease.rand(s)) % 1
 			local spot = (cf * CFrame.new((Ease.rand(s + 1) - 0.5) * 15, -3 - 3 * Ease.rand(s + 3), (Ease.rand(s + 2) - 0.3) * 30)).Position
-			local y = math.max(sea, spot.Y - 34 * k * k)
-			d:ball(Vector3.new(spot.X, y, spot.Z), Vector3.new(0.7, 2.6 + 3.4 * k, 0.7) * (1.25 - k * 0.6), if i % 3 == 0 then FOAM elseif i % 3 == 1 then LIGHT else MAIN, 0.9 * (1 - k ^ 3), "smooth")
-			if y <= sea + 0.1 and not d.low then
-				d:ring(CFrame.new(spot.X, mid.Y + sea + 0.2, spot.Z), 1.2 + 2 * k, 0.2, FOAM, 0.8 * (1 - k))
+			local y = math.max(mid.Y + SEA, spot.Y - 34 * k * k)
+			d:ball(Vector3.new(spot.X, y, spot.Z), Vector3.new(0.7, 2.6 + 3.4 * k, 0.7) * (1.25 - k * 0.6), if i % 4 == 0 then GOLD elseif i % 2 == 0 then FOAM else LIGHT, 0.9 * (1 - k ^ 3), "smooth")
+			if y <= mid.Y + SEA + 0.1 and not d.low then
+				d:ring(CFrame.new(spot.X, mid.Y + SEA + 0.06, spot.Z), 1.2 + 2 * k, 0.2, FOAM, 0.8 * (1 - k))
 			end
 		end
 		-- her shadow over the enemies
 		local s = Ease.at(t, 1.0, 1.95)
-		d:ball(CFrame.new(mid + UP * (sea + 0.24)) * f.Rotation, Vector3.new(14 + 22 * s, 0.12, 10 + 10 * s), Color3.fromHex("052049"), 0.75 * s, "smooth")
+		d:ball(CFrame.new(mid + UP * (SEA + 0.08)) * f.Rotation, Vector3.new(14 + 22 * s, 0.1, 10 + 10 * s), NIGHTBLUE, 0.7 * s, "smooth")
 		-- the air she pushes down presses rings into the water
 		for i = 0, 2 do
 			local k = Ease.at(t, 1.62 + i * 0.09, 1.9 + i * 0.05)
 			if k > 0 and k < 1 then
-				d:ring(CFrame.new(mid + UP * (sea + 0.3)), 6 + 24 * k, 0.7, FOAM, 1 - k)
+				d:ring(CFrame.new(mid + UP * (SEA + 0.16)), 6 + 24 * k, 0.7, FOAM, 1 - k)
 			end
 		end
 	end
@@ -378,44 +417,32 @@ local function wholeSea(d: D, t: number, c: any)
 	if h >= 0 then
 		local clear = 1 - Ease.at(h, 0.75, 1.1)
 		-- and the sun makes a rainbow in it
-		local bow = Ease.smooth(Ease.at(h, 0.36, 0.72)) * clear
+		local bow = Ease.smooth(Ease.at(h, 0.3, 0.6)) * clear
 		if bow > 0 and not d.low then
 			local cf = f * CFrame.new(-4, -6, -26) * CFrame.Angles(math.rad(90), 0, 0)
 			for i, hue in RAINBOW do
-				d:ring(cf, 40 - i * 1.7, 1.7, Color3.fromHex(hue), 0.62 * bow, 180 * Ease.outCubic(Ease.at(h, 0.36, 0.8)))
+				d:ring(cf, 40 - i * 1.7, 1.7, Color3.fromHex(hue), 0.7 * bow, 180 * Ease.outCubic(Ease.at(h, 0.3, 0.7)))
 			end
 		end
-		Water.splash(d, mid + UP * sea, h * 0.72, 13, c.seed)
-		-- two waves roll out over everything
-		for ring = 0, 1 do
-			local k = Ease.at(h, 0.02 + ring * 0.16, 0.92 + ring * 0.14)
-			if k > 0 and k < 1 then
-				Water.swell(d, floor, 6 + (WIDE - 8 - ring * 10) * Ease.outQuad(k), (12.5 - ring * 5) * Ease.bump(0.16 + 0.84 * k ^ 0.7) * (1 - 0.45 * k), t, 1 - Ease.at(k, 0.78, 1), 360)
-			end
+		-- two crowns, a wide low one and a high one inside it
+		Water.crown(d, floor, Ease.at(h, 0, 0.72), 34, 21, c.seed + 3, 21)
+		Water.crown(d, floor, Ease.at(h, 0.04, 0.9), 17, 44, c.seed + 8, 11)
+		-- the wave that rolls out over everything
+		local k = Ease.at(h, 0.06, 0.95)
+		if k > 0 and k < 1 then
+			Water.swell(d, floor, 9 + (WIDE - 11) * Ease.outQuad(k), 11 * Ease.bump(0.16 + 0.84 * k ^ 0.7) * (1 - 0.45 * k), t, 1 - Ease.at(k, 0.78, 1), 360, 2.2 - 0.9 * k)
 		end
-		-- columns thrown straight up, each with a head of foam
-		for i = 1, if d.low then 5 else 13 do
-			local a = i / 13 * 2 * math.pi
-			local s = Ease.rand(i * 3.7)
-			local rise2 = Ease.at(h, s * 0.08, 0.62 + s * 0.2)
-			local tall = (24 + 22 * s) * Ease.bump(rise2)
-			local r = 8 + 6 * s + 9 * Ease.outQuad(rise2)
-			local p = floor * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -r) * CFrame.Angles(math.rad(-9 - 12 * rise2), 0, 0)
-			local w = 5.2 * (1 - 0.6 * rise2)
-			d:ball(p * CFrame.new(0, tall * 0.4, 0), Vector3.new(w, tall, w), if i % 3 == 0 then MAIN else LIGHT, 0.92 * (1 - rise2 ^ 4), "smooth")
-			d:ball(p * CFrame.new(0, tall * 0.84, 0), w * 0.9, FOAM, 1 - rise2 ^ 4, "smooth")
-			d:ball(p * CFrame.new(w * 0.4, tall * 0.7, w * 0.3), w * 0.55, FOAM, 1 - rise2 ^ 4, "smooth")
-		end
-		d:ball(mid + UP * 5, 12 + 44 * Ease.outQuad(Ease.at(h, 0, 0.14)), FOAM, 0.95 * (1 - Ease.at(h, 0.03, 0.18)))
-		d:sparks(mid + UP * 3, h, { n = 54, seed = c.seed + 9, color = LIGHT, color2 = FOAM, speed = 62, spread = 0.6, gravity = 50, size = 1.4, long = 2.4, life = 1.15, mat = "smooth" })
+		local hit = Ease.outQuad(Ease.at(h, 0, 0.26))
+		d:ring(floor * CFrame.new(0, 0.4, 0), 8 + 38 * hit, 0.4 + 9 * (1 - hit), FOAM, 1 - hit ^ 3)
+		d:sparks(mid + UP * 3, h, { n = 40, seed = c.seed + 9, color = LIGHT, color2 = GOLD, speed = 62, spread = 0.6, gravity = 50, size = 1.4, long = 2.4, life = 1.15, mat = "smooth" })
 		-- the sea comes down again as rain
-		for i = 1, if d.low then 18 else 60 do
+		for i = 1, if d.low then 14 else 44 do
 			local s = i * 2.17
 			local start = 0.22 + 0.6 * Ease.rand(s)
-			local k = (h - start) / 0.5
-			if k > 0 and k < 1 then
+			local fall = (h - start) / 0.5
+			if fall > 0 and fall < 1 then
 				local a, r = Ease.rand(s + 1) * 2 * math.pi, 40 * math.sqrt(Ease.rand(s + 2))
-				d:ball(mid + Vector3.new(math.cos(a) * r, 34 * (1 - k * k), math.sin(a) * r), Vector3.new(0.26, 2.3, 0.26), if i % 2 == 0 then LIGHT else FOAM, 0.9)
+				d:ball(mid + Vector3.new(math.cos(a) * r, 34 * (1 - fall * fall), math.sin(a) * r), Vector3.new(0.26, 2.3, 0.26), if i % 3 == 0 then GOLD elseif i % 3 == 1 then LIGHT else FOAM, 0.9)
 			end
 		end
 		-- the one who called her stands dry inside a bubble while it all rolls past
@@ -423,8 +450,34 @@ local function wholeSea(d: D, t: number, c: any)
 		if dry > 0 then
 			Water.bubble(d, c.root.Position + UP * 3, 10 * dry)
 		end
-		Water.fizz(d, mid, h, { n = 12, radius = 26, height = 15, size = 1.8, life = 1.2, seed = c.seed })
+		Water.fizz(d, mid, h, { n = 10, radius = 26, height = 15, size = 1.8, life = 1.2, seed = c.seed })
 		d:light(mid + UP * 10, LIGHT, 60, 3.4 * (1 - Ease.at(h, 0, 0.5)))
+	end
+end
+
+-- what she leaves on the real ground: puddles that still hold a bit of the evening, and a small rainbow over them
+local function puddles(d: D, t: number, c: any, depth: any)
+	Kit.After.draw(d, t, c, depth)
+	local a = Kit.After.fade(t, depth.after)
+	local bow = Ease.smooth(Ease.at(t, 1.1, 1.8)) * a
+	if bow > 0.02 and not d.low then
+		local cf = field(c) * CFrame.new(0, -1, 0) * CFrame.Angles(math.rad(90), 0, 0)
+		for i, hue in RAINBOW do
+			d:ring(cf, 10.5 - i * 0.5, 0.5, Color3.fromHex(hue), 0.55 * bow, 180 * Ease.outCubic(Ease.at(t, 1.1, 1.9)))
+		end
+	end
+	-- fish that did not notice the sea is gone
+	for i = 1, if d.low then 1 else 3 do
+		local x = (t * 0.55 + i * 0.37) % 1
+		local s = c.seed + i * 5 + math.floor(t * 0.55 + i * 0.37)
+		local ang, r = Ease.rand(s) * 6.28, 9 * Ease.rand(s + 1)
+		local dir = CFrame.Angles(0, ang * 3, 0)
+		if x < 0.5 and t > 0.8 then
+			local k = x / 0.5
+			local cf = field(c) * CFrame.new(math.cos(ang) * r, 0.2 + 4 * Ease.bump(k), math.sin(ang) * r) * dir * CFrame.new(0, 0, 2 - 4 * k) * CFrame.Angles(math.rad(50 - 100 * k), 0, 0)
+			d:ball(cf, Vector3.new(0.5, 0.8, 1.7), if i == 2 then GOLD else ROSE, a, "smooth")
+			d:box(cf * CFrame.new(0, 0, 1) * CFrame.Angles(0, 0.5 * math.sin(t * 30), 0) * CFrame.new(0, 0, 0.2) * CFrame.Angles(math.rad(45), 0, 0), Vector3.new(0.12, 0.6, 0.6), if i == 2 then GOLD else ROSE, a, "smooth")
+		end
 	end
 end
 
@@ -432,11 +485,19 @@ Puddle["puddle.ultimate"] = {
 	length = 3.2,
 	hit = 2,
 	draw = wholeSea,
+	after = puddles,
 	cues = {
 		{ 0, "sound", "puddle.sea" }, { OUT, "sound", "water.slam" }, { OUT, "shake", 0.6 }, { 1.05, "sound", "puddle.song" },
-		{ "hit", "sound", "puddle.land" }, { "hit", "shake", 1 }, { "hit", "split", 1 }, { "hit", "flash", "FFFFFF" }, { "hit", "burst" },
+		{ "hit", "sound", "puddle.land" }, { "hit", "shake", 1 }, { "hit", "split", 1 }, { "hit", "flash", "FFFFFF" }, { "hit", "burst" }, { "hit", "vignette", 0.5, "0B4A9E" },
+		{ 2.3, "sound", "water.wave" },
 	},
 	scene = {
+		realm = {
+			sky = { "FFE9A8", "FFC46B", "FF9470", "E0608C", "8A4A9E", "4A2F86", "34246B" },
+			floor = { "1F4E96", "2F6BB8", "6A5AB4", "FFB98A" },
+			rim = "F2FCFF",
+			things = evening,
+		},
 		beast = function(t: number, c: any): (CFrame?, number)
 			if t < OUT - 0.04 then
 				return nil, BIG
@@ -448,21 +509,21 @@ Puddle["puddle.ultimate"] = {
 			local f = field(c)
 			local far = (c.to - c.root.Position).Magnitude
 			local her = body(math.clamp(t, OUT, 2), c).Position
-			if t < OUT then -- high above the flood
+			if t < OUT then -- behind the caster: the evening comes down behind the enemies, the shadow runs out under everybody
 				local x = Ease.outQuad(t / OUT)
-				local eye = f * Vector3.new(10 - 8 * x, 42 + 6 * x, far * 0.5 - 6 * x)
-				local look = f * Vector3.new(4 * x, 0, far * 0.3 * (1 - x) - 5 * x)
-				return eye, look, 66, -10 + 16 * x
+				local eye = f * Vector3.new(-9 + 4 * x, 19 - 5 * x, far + 17 - 3 * x)
+				local look = f * Vector3.new(2 + 6 * x, 7 + 3 * x, -12)
+				return eye, look, 72 - 4 * x, -9 + 13 * x
 			elseif t < UNDER then -- at the waterline, she comes up right in front
 				local x = Ease.at(t, OUT, UNDER)
-				local eye = f * Vector3.new(9 - 3 * x, 4.6 - 1.2 * x, 27 + 2 * x)
-				local look = (f * Vector3.new(37, 7, 7)):Lerp(her, 0.12 + 0.8 * Ease.smooth(Ease.at(x, 0.05, 0.6)))
-				return eye, look, 70 + 8 * Ease.bump(Ease.at(x, 0, 0.35)), 8 - 12 * x
-			elseif t < 2 then -- from the ground, under her
+				local eye = f * Vector3.new(11 + 2 * x, 3.4 - 1 * x, 25 + 3 * x)
+				local look = (f * Vector3.new(33, 8, 4)):Lerp(her, 0.12 + 0.74 * Ease.smooth(Ease.at(x, 0.05, 0.6)))
+				return eye, look, 74 - 8 * Ease.smooth(x), 9 - 13 * x
+			elseif t < 2 then -- low on the water behind the caster: she hangs in front of the sun and comes down
 				local x = Ease.at(t, UNDER, 2)
-				local eye = f * Vector3.new(-12 + 2 * x, 3.2, 19 - 1.5 * x)
-				local look = (f * Vector3.new(0, 5, -4)):Lerp(her, 0.64)
-				return eye, look, 60 + 10 * Ease.inCubic(x), -7 + 10 * x
+				local eye = f * Vector3.new(9 - 2 * x, 2, far + 13 - 2 * x)
+				local look = (f * Vector3.new(-3, 9, -30)):Lerp(her, 0.34)
+				return eye, look, 58 + 10 * Ease.inCubic(x), 5 - 7 * x
 			end
 			-- wide, from behind the caster, on the way back to the player's own view
 			local x = Ease.at(t, 2, 3.2)
@@ -471,13 +532,10 @@ Puddle["puddle.ultimate"] = {
 			return eye, look, 80 - 10 * Ease.outQuad(Ease.at(x, 0, 0.5)), 4 * (1 - Ease.at(x, 0, 0.3))
 		end,
 		dim = function(t: number): number
-			if t < UNDER then
-				return 0.34 * Ease.at(t, 0, 0.4)
-			end
-			return if t < 2 then 0.34 + 0.4 * Ease.at(t, 1.5, 1.98) else 0.2 * (1 - Ease.at(t, 2, 2.3))
+			return 0.3 * Ease.at(t, 1.5, 1.98) * (1 - Ease.at(t, 2, 2.2))
 		end,
-		tint = function(t: number): (Color3, number) -- the world under water
-			return Color3.fromHex("8AD4FF"), 0.45 * Ease.at(t, 0.1, 0.5) * (1 - Ease.at(t, 1.98, 2.2))
+		tint = function(t: number): (Color3, number) -- evening light on everybody
+			return Color3.fromHex("FFC9A0"), 0.4 * Ease.at(t, 0.1, 0.5) * (1 - Ease.at(t, 2.5, 3))
 		end,
 	},
 }
