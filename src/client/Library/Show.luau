@@ -21,6 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Kit = require(Shared.Kit)
 local Theme = require(Shared.Theme)
+local Arrive = require(script.Parent.Arrive)
 local Set = require(script.Parent.Set)
 
 local Ease = Kit.Ease
@@ -1583,6 +1584,14 @@ function Show.draw(self: Show, d: Draw)
 			d:sparks(CF(0, foot(self) + self.win.tall * 0.5, 0), s - rise, { n = 20 + self.win.order * 9, seed = 21, color = color, color2 = WHITE, speed = 20 + self.win.order * 3, gravity = 9, drag = 1.6, size = 0.42, long = 3, life = 0.9 })
 			local x = at(s, rise, rise + 0.45)
 			d:ring(CF(0, Set.BookTop + 0.3, 0), 3 + 18 * Ease.outCubic(x), 1.4 * (1 - x) + 0.05, color:Lerp(WHITE, 0.3), 1 - x)
+		end
+		-- its own magic, for as long as it stands there
+		if s > rise and phase ~= "list" then
+			local tone = self.win.tone
+			Arrive.draw(self.win.element, d, {
+				s = s - rise, clock = clock, y = Set.BookTop + 0.1, r = wide, top = foot(self) - Set.BookTop + self.win.tall,
+				main = tone.main, light = tone.light, deep = tone.deep, glow = tone.glow, calm = self.calm,
+			})
 		end
 		-- a slow rain of lights for the rare ones
 		if s > rise and self.win.order >= 4 then

@@ -59,6 +59,7 @@ function Recorder:ring(cf, radius, inner, color, alpha, arc)
 end
 function Recorder:light(at, color, range, power)
 	if #self.lamps < 8 then
+		power = Canvas.soften(color, power)
 		local lamp = { k = "light", p = { round(at.X), round(at.Y), round(at.Z) }, c = hex(color), r = math.min(range, 60), power = power }
 		table.insert(self.lamps, lamp)
 		table.insert(self.list, lamp)

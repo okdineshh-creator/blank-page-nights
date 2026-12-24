@@ -7,6 +7,6 @@ OUT=$(mktemp -d); bad=0
 NAMES=("$@"); [ ${#NAMES[@]} = 0 ] && NAMES=(whole alone skip early ten broken speed scene samples samples2)
 for n in "${NAMES[@]}"; do tools/bin/lune run tools/library/test "$n" >"$OUT/$n" 2>&1 & done
 for n in "${NAMES[@]}"; do wait -n || bad=1; done
-for n in "${NAMES[@]}"; do grep -v "^  OK  \|^  LOOK\|^\[Blank" "$OUT/$n" | cut -c1-700; done
+for n in "${NAMES[@]}"; do grep -v "^  OK  \|^  LOOK\|^\[Blank\|^\[Endless Library\] Only" "$OUT/$n" | cut -c1-700; done
 rm -rf "$OUT"
 exit $bad

@@ -270,6 +270,12 @@ function Canvas.level(power: number): number
 	return math.min(LAMP, MOST / math.max(power, 0.001))
 end
 
+-- pale light fills all three colours at once and burns paper out much sooner than candle light
+function Canvas.soften(color: Color3, power: number): number
+	local pale = 0.3 * color.R + 0.6 * color.G + 0.1 * color.B
+	return power * math.min(1, (0.79 / math.max(pale, 0.01)) ^ 3)
+end
+
 function Canvas.light(self: Canvas, at: Vector3, color: Color3, range: number, power: number)
 	local n = self.lamp_ + 1
 	if n > 8 then
@@ -293,8 +299,8 @@ function Canvas.light(self: Canvas, at: Vector3, color: Color3, range: number, p
 	lamp.spot.Position = at
 	lamp.light.Color = color
 	lamp.light.Range = math.min(range, 60)
-	lamp.power = power
-	self.power += power
+	lamp.power = Canvas.soften(color, power)
+	self.power += lamp.power
 end
 
 -- ───────────────────────── a magnifying glass ─────────────────────────
