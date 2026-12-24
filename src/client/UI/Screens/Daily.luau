@@ -36,7 +36,7 @@ local SHAPE = { -- how high the stars of each week stand, -1 to 1
 local CALM = 60 -- seconds after a fall in which nothing opens by itself
 
 local Daily = {}
-local seen = -1 -- the day it last opened by itself
+local seen = "" -- the day and the night it last opened by itself
 local open = false -- survives a new screen size
 
 local function now(): number
@@ -508,7 +508,8 @@ function Daily.build(clean: any, api: any): ScreenGui
 	local quiet, free, beat = 0, 0, 0
 	local function look()
 		local view = State and State.view
-		local on = view ~= nil and view.daily ~= nil and town() and Rules.open(view)
+		-- not while the first lesson still shows the way, see Controllers/Guide
+		local on = view ~= nil and view.daily ~= nil and town() and Rules.open(view) and view.settings.tutorial ~= "new"
 		stamp.button.Visible = on
 		if not on then
 			free = 0
@@ -525,8 +526,9 @@ function Daily.build(clean: any, api: any): ScreenGui
 		-- it opens by itself once a day, when nothing else has been going on for a moment
 		local calm = gui.Enabled and not view.offline and not Link.showing() and os.clock() > quiet
 		free = if calm then free + 0.5 else 0
-		if ready and seen ~= today and free >= 2.5 then
-			seen = today
+		local this = `{today} {view.daily.n}`
+		if ready and seen ~= this and free >= 2.5 then
+			seen = this
 			show(api)
 		end
 	end

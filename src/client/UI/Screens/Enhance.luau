@@ -146,7 +146,7 @@ function Enhance.build(spread: any, clean: any, api: any)
 			local own = view.beasts[mine.id]
 			first = draw(left, spread, inner, api, mine, head, function(panel)
 				local stone = if roomy then 62 else 42
-				Piece.rank(panel, if Loot.isDevil(mine.id) then "devil" else own.rank, stone, at(1, -stone * 0.62, 0, stone * 0.62), { ZIndex = 4 })
+				Piece.rank(panel, Piece.seal(mine.id, own), stone, at(1, -stone * 0.62, 0, stone * 0.62), { ZIndex = 4 })
 				Page.stars(panel, own.star, Config.Beast.maxStar, at(0, if roomy then 14 else 9, 0, if roomy then 22 else 15), if roomy then 22 else 15)
 			end)
 		else

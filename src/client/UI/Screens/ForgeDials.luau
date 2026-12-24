@@ -14,6 +14,8 @@ local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
 local Piece = require(Parts.Piece)
+local Plate = require(Parts.Plate)
+local Secret = require(Parts.Secret)
 
 local C = Theme.Color
 local at, px = Fit.at, Fit.px
@@ -33,6 +35,7 @@ export type Now = {
 	beast: string?, units: number, -- who comes most likely, and how likely
 	factor: number, pairs: number, -- how many neighbours have the same magic, and what that makes
 	rite: Rite?, -- only while a Devil Emblem lies in a bowl
+	locked: boolean?, -- no devil can come out of these emblems
 }
 -- what the rite of a devil asks for, what of it is there, and the chance of one forge when it is all there, in percent
 export type Rite = { emblems: number, of: number, luck: number, lucky: boolean, ink: boolean, chance: number }
@@ -138,7 +141,7 @@ local BEND = 26 -- the ladder leans around the forge: how far its ends come in
 
 -- one line for every rank, the best on top. The likelier a rank the larger it stands there, so luck visibly climbs up
 local function ranks(holder: Frame, s: number, high: number): Show
-	type Row = { id: string, box: Frame, grow: UIScale, words: TextLabel, light: Frame, before: number? }
+	type Row = { id: string, box: Frame, grow: UIScale, words: TextLabel, light: Frame, lock: Frame?, before: number? }
 	local rows: { Row } = {}
 	local order = { "devil" }
 	for i = #Content.ranks, 1, -1 do
@@ -151,10 +154,16 @@ local function ranks(holder: Frame, s: number, high: number): Show
 		local light = Make.glow(box, at(0, 170, 0, 52), at(0, 34, 0.5, 0), rank.color, 0.45, { Visible = false, ZIndex = 0, Name = "Light" })
 		Piece.rank(box, id, if devil then 25 else 20, at(0, 12, 0.5, 0), { ZIndex = 3 })
 		local words = Page.loud(box, "number", 18, "", C.parchment, { Size = at(1, -26, 1, 0), Position = at(0, if devil then 29 else 26, 0, 0), ZIndex = 4, Name = `Chance{id}` })
+		local lock: Frame? = nil
 		if devil then
 			Page.loud(box, "title", 20, "Devil", rank.light, { Size = at(1, -72, 1, 0), Position = at(0, 72, 0, 0), ZIndex = 3 })
+			lock = Make.box(box, UDim2.fromScale(1, 1), nil, { ZIndex = 4, Name = "Lock", Visible = false })
+			Plate.gem(lock :: Frame, at(0, 22, 1, -1), 17, C.ink)
+			local sign = Icon.draw(lock :: Frame, "lock", 11, C.goldPale, C.ink)
+			sign.AnchorPoint, sign.Position = MIDDLE, at(0, 22, 1, -1)
+			Page.loud(lock :: Frame, "label", 14.5, `From level {Secret.from}`, C.goldPale, { Size = at(1, 0, 0, 15), Position = at(0, 34, 1, -1) })
 		end
-		table.insert(rows, { id = id, box = box, grow = Make.new("UIScale", box, { Name = "Pop" }), words = words, light = light })
+		table.insert(rows, { id = id, box = box, grow = Make.new("UIScale", box, { Name = "Pop" }), words = words, light = light, lock = lock })
 	end
 	return function(now, loud)
 		local top, sum = 1, 0
@@ -162,10 +171,11 @@ local function ranks(holder: Frame, s: number, high: number): Show
 			top = math.max(top, now.ranks[rank.id] or 0)
 		end
 		local sizes = {}
+		local below = if now.locked then 0.78 else 0 -- room for the line under the devil
 		for i, row in rows do
 			local units = now.ranks[row.id] or 0
 			sizes[i] = if row.id == "devil" then 1 elseif units > 0 then 0.84 + 0.72 * (units / top) ^ 0.6 else 0.8
-			sum += sizes[i]
+			sum += sizes[i] + (if row.lock then below else 0)
 		end
 		local fit = math.min(1.3 * s, high / (STEP * sum))
 		local y = (high - STEP * sum * fit) / 2
@@ -177,7 +187,7 @@ local function ranks(holder: Frame, s: number, high: number): Show
 			Motion.over(row.grow, seconds, { Scale = sizes[i] * fit }, Enum.EasingStyle.Back, nil, if loud then (#rows - i) * 0.018 else 0)
 			Motion.over(row.box, seconds, { Position = at(0, BEND * s * t * t, 0, y + tall / 2) }, QUINT, nil, if loud then (#rows - i) * 0.018 else 0)
 			Motion.roll(row.words, units, percent, 0.4)
-			row.words.TextTransparency = if units > 0 then 0 else 0.55
+			row.words.TextTransparency = if units > 0 or row.lock then 0 else 0.55
 			row.light.Visible = units == top
 			local was = row.before or units
 			if loud and units ~= was then
@@ -188,6 +198,10 @@ local function ranks(holder: Frame, s: number, high: number): Show
 			end
 			row.before = units
 			y += tall
+			if row.lock then
+				row.lock.Visible = now.locked == true
+				y += STEP * below * fit
+			end
 		end
 	end
 end

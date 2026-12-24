@@ -10,6 +10,7 @@ local Bond = require(Rules:WaitForChild("Bond"))
 local Loot = require(Rules:WaitForChild("Loot"))
 local Power = require(Rules:WaitForChild("Power"))
 local Rule = require(Rules:WaitForChild("Forge"))
+local Tiers = require(Rules:WaitForChild("Tiers"))
 local Yard = require(Rules:WaitForChild("Yard"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
@@ -29,23 +30,20 @@ local Piece = require(Parts.Piece)
 local Plate = require(Parts.Plate)
 local Secret = require(Parts.Secret)
 local Show = require(Parts.Show)
+local Tier = require(Parts.Tier)
 local Spell = require(Parts.Spell)
 local Words = require(Parts.Words)
 
 local C = Theme.Color
 local at = Fit.at
 local MIDDLE, CENTER, RIGHT = Vector2.new(0.5, 0.5), Enum.TextXAlignment.Center, Enum.TextXAlignment.Right
+local LEAF = 12 -- beasts on one leaf
 local MOST = Config.Beast.maxStar
 
 local Beasts = {}
 
 local function met(view: any, id: string): boolean
 	return view.seen[id] == true or (view.wild[id] or 0) > 0 or view.beasts[id] ~= nil
-end
-
--- the stone it wears: its rank, or the eye of the devil
-local function seal(id: string, own: any): string
-	return if Loot.isDevil(id) then "devil" else own.rank
 end
 
 -- the colours of its magic. The devil has its own
@@ -127,7 +125,7 @@ local function enhance(page: Frame, roomy: boolean, size: UDim2, spot: UDim2, id
 	local after = table.clone(own)
 	after.star += 1
 	local more = Loot.beastShare(id, after) - Loot.beastShare(id, own)
-	Buy.button(page, "Enhance", size, spot, Content.rank[own.rank].color:Lerp(C.ink, 0.12), { ok = cost ~= nil, why = "Not enough loot", loot = cost or needs, there = there }, function()
+	Buy.button(page, "Enhance", size, spot, Content.rank[Loot.rankOf(id, own)].color:Lerp(C.ink, 0.12), { ok = cost ~= nil, why = "Not enough loot", loot = cost or needs, there = there }, function()
 		Link.call(Link.Actions, "ask", "Enhance", id)
 	end, { text = text, sound = "forge.star", more = `+{part(more)}` }).Name = "Enhance"
 end
@@ -144,7 +142,7 @@ local function secret(page: Frame, spread: any, api: any): Frame
 	local share, odds = Words.devil((Link.State.view.devil or 0) > 0)
 	local big = rowH * 0.62
 	Make.text(plate, "number", big, share, Secret.magic.light, { Size = at(0.42, 0, 1, 0), TextXAlignment = CENTER, Name = "Share" })
-	Make.text(plate, "label", if roomy then 26 else 18, `{odds}\nin every forge`, C.parchment, { Size = at(0.56, 0, 1, 0), Position = UDim2.fromScale(0.44, 0) })
+	Make.text(plate, "label", if roomy then 26 else 18, `{odds}\nfrom level {Secret.from} on`, C.parchment, { Size = at(0.56, 0, 1, 0), Position = UDim2.fromScale(0.44, 0) })
 	Button.gold(page, "Forge beasts", at(0, w, 0, buttonH), at(0, pad, 0, h + pad - buttonH), function()
 		api.open("forge")
 	end, { text = if roomy then 30 else 22, icon = "forge" })
@@ -157,7 +155,7 @@ local function one(page: Frame, spread: any, clean: any, api: any, id: string): 
 	if Secret.is(view, id) then
 		return secret(page, spread, api)
 	end
-	local beast, own, known = Content.beast[id], view.beasts[id], met(view, id)
+	local beast, own, known, tier = Content.beast[id], view.beasts[id], met(view, id), Tier.of(id)
 	local magic = magicOf(id)
 	local pad, roomy = Page.pad, spread.roomy
 	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
@@ -165,7 +163,7 @@ local function one(page: Frame, spread: any, clean: any, api: any, id: string): 
 	local gap, bondH = if roomy then 14 else 7, if own then (if roomy then 74 else 48) else 0
 	local tall = h - buttonH - rowH - bondH - trainH - (if own then 4 else 2) * gap
 
-	local panel = Page.picture(page, roomy, w, tall, magic, if known then beast.name else "Not met yet", if known then beast.title else "The forge can bring it to life")
+	local panel = Page.picture(page, roomy, w, tall, magic, if known then beast.name else "Not met yet", if known then beast.title elseif tier then "It may follow you after a boss" else "The forge can bring it to life")
 	local sign = Icon.draw(panel, Icon.ofElement(beast.element), tall * 0.86, magic.deep:Lerp(magic.main, 0.55), magic.deep, magic.deep:Lerp(magic.main, 0.28))
 	sign.AnchorPoint, sign.Position = MIDDLE, UDim2.fromScale(0.44, 0.42)
 	local model = Make.box(panel, at(0, tall * 1.02, 0.94, 0), UDim2.fromScale(0.46, 0.47), { AnchorPoint = MIDDLE, Name = "Model" })
@@ -175,23 +173,30 @@ local function one(page: Frame, spread: any, clean: any, api: any, id: string): 
 	if own then
 		-- its rank in the corner, with what it adds below
 		local stone = if roomy then 66 else 44
-		local mark = Piece.rank(panel, seal(id, own), stone, at(1, -stone * 0.62, 0, stone * 0.62), { ZIndex = 4 })
+		local mark = Piece.rank(panel, Piece.seal(id, own), stone, at(1, -stone * 0.62, 0, stone * 0.62), { ZIndex = 4 })
 		Motion.pop(mark, 1.25)
 		-- what it is, and how well it was forged
 		local devil, left = Loot.isDevil(id), stone * 1.24
-		if devil then
-			Page.chip(panel, "Devil", Content.devil.color, at(1, -left - text * 1.7, 0, stone * 0.62), text, text * 2.6, { ZIndex = 4 })
-			left += text * 3.8
+		local kind, color = if tier then tier.name elseif devil then "Devil" else nil, if tier then tier.color else Content.devil.color
+		if kind then
+			local wide = text * (0.5 * #kind + 0.1)
+			Page.chip(panel, kind, color, at(1, -left - wide / 2 - text * 0.4, 0, stone * 0.62), text, wide, { ZIndex = 4, Name = "Kind" })
+			left += wide + text * 1.2
 		end
-		if (own.factor or 1) > 1.004 and (roomy or not devil) then
+		if (own.factor or 1) > 1.004 and (roomy or not kind) then
 			Page.chip(panel, `Forge x{string.format("%.2f", own.factor)}`, C.gold, at(1, -left - text * 2.9, 0, stone * 0.62), text, text * 5, { ZIndex = 4, Name = "Forged" })
 			left += text * 6.2
 		end
 		-- the level of its emblems makes it stronger, and only emblems from there enhance it
-		if (own.level or 1) > 1 and (roomy or not devil) then
+		if (own.level or 1) > 1 and (roomy or not kind) then
 			Page.chip(panel, `Level {own.level}`, C.goldPale, at(1, -left - text * 2.2, 0, stone * 0.62), text, text * 3.6, { ZIndex = 4, Name = "Level" })
 		end
 		Page.worth(panel, roomy, 0, 0, `+{part(Loot.beastShare(id, own))}`, "power", true, stone * 1.18)
+	elseif tier then
+		-- which kind it is. How likely it is stands below
+		local stone = if roomy then 66 else 44
+		Piece.rank(panel, tier.id, stone, at(1, -stone * 0.62, 0, stone * 0.62), { ZIndex = 4 })
+		Page.loud(panel, "label", text, tier.name, tier.light, { Size = at(0, 130, 0, text), Position = at(1, -138, 0, stone * 1.18), TextXAlignment = RIGHT, ZIndex = 4 })
 	else
 		-- the ranks it can be born with
 		local stone = if roomy then 40 else 27
@@ -218,12 +223,18 @@ local function one(page: Frame, spread: any, clean: any, api: any, id: string): 
 		Spell.cell(page, roomy, "special", beast.special, magic, pad, y, half, rowH)
 		Spell.cell(page, roomy, "ultimate", beast.ultimate, magic, pad + half + 8, y, half, rowH)
 	else
-		Make.text(page, "body", if roomy then 23 else 17, "Better loot and more luck bring better beasts.", C.textOnPage, { Size = at(0, w, 0, rowH), Position = at(0, pad, 0, y), TextWrapped = true })
+		Make.text(page, "body", if roomy then 23 else 17, if tier then `Boss {Tiers.chance("mid")}%, last boss {Tiers.chance("captain")}%. {if Tier.met(Link.State.view) then "Luck changes nothing here." else "Your first last boss always brings a beast."}` else "Better loot and more luck bring better beasts.", C.textOnPage, { Size = at(0, w, 0, rowH), Position = at(0, pad, 0, y), TextWrapped = true })
 	end
 
 	local bottom = h + pad - buttonH
 	local words = if roomy then 30 else 22
-	if not own then
+	if not own and tier then
+		Button.ink(page, "Details", at(0, half, 0, buttonH), at(0, pad, 0, bottom), function()
+			api.open("chances", "boss")
+		end, { text = words * 0.85, icon = "info" }).Name = "Details"
+		Button.gold(page, "Fight", at(0, half, 0, buttonH), at(0, pad + half + 8, 0, bottom), api.fight, { text = words, icon = "burst" })
+		return panel
+	elseif not own then
 		Button.gold(page, "Forge beasts", at(0, w, 0, buttonH), at(0, pad, 0, bottom), function()
 			api.open("forge")
 		end, { text = words, icon = "forge" })
@@ -258,7 +269,7 @@ local function sorted(view: any): { any }
 	local place: { [string]: number } = {}
 	for i, beast in list do
 		local own = view.beasts[beast.id]
-		local order = if not own then 0 elseif Loot.isDevil(beast.id) then 9 else Content.rank[own.rank].order
+		local order = if own then Loot.grade(beast.id, own).order else 0
 		place[beast.id] = order * 1000 + (if own then own.star * 100 else 0) - i
 	end
 	table.sort(list, function(a: any, b: any)
@@ -305,7 +316,9 @@ function Beasts.build(spread: any, clean: any, api: any, detail: any?)
 			card.on(id == chosen)
 		end
 	end
-	local function all()
+	local leaf = 0 -- the leaf that is open, 0 = not chosen yet
+	local all: () -> ()
+	all = function()
 		grid:clean()
 		table.clear(cards)
 		local view = State.view
@@ -315,18 +328,37 @@ function Beasts.build(spread: any, clean: any, api: any, detail: any?)
 			count += 1
 		end
 		local size = if roomy then 21 else 17
-		Page.label(page, `Your beasts, {count} of {#list}`, pad + 1, top - 2, w, { TextSize = Fit.px(size) })
-		local gridY = top + size + (if roomy then 8 else 3)
+		-- more than one page can hold are on leaves, and the first one to open has the beast you look at
+		local leaves = math.ceil(#list / LEAF)
+		if leaf == 0 then
+			leaf = 1
+			for i, beast in list do
+				if beast.id == chosen then
+					leaf = math.ceil(i / LEAF)
+				end
+			end
+		end
+		leaf = math.clamp(leaf, 1, leaves)
+		local high = if leaves > 1 then 40 else size
+		Page.label(page, `Your beasts, {count} of {#list}`, pad + 1, top - 2, w, { TextSize = Fit.px(size), Size = at(0, w * 0.6, 0, high) })
+		if leaves > 1 then
+			Page.turner(page, `{leaf}/{leaves}`, pad + w * 0.56, top - 2, w * 0.44, high, spread.color, leaf > 1, leaf < leaves, function(way)
+				leaf += way
+				all()
+			end)
+		end
+		local gridY = top + high + (if roomy then 8 else 3)
 		local gap = if roomy then 10 else 7
 		local across = if #list > 9 then 4 else 3
-		local rows = math.ceil(#list / across)
+		local rows = if leaves > 1 then LEAF // across else math.ceil(#list / across)
 		local cw, ch = (w - gap * (across - 1)) / across, (h + pad - gridY - gap * (rows - 1)) / rows
-		for i, beast in list do
+		for n = (leaf - 1) * LEAF + 1, math.min(leaf * LEAF, #list) do
+			local beast, i = list[n], n - (leaf - 1) * LEAF
 			local own, dark = view.beasts[beast.id], Secret.is(view, beast.id)
 			local card = Card.new(page, grid, {
 				secret = dark, kind = "Beasts", id = beast.id, x = pad + (i - 1) % across * (cw + gap), y = gridY + (i - 1) // across * (ch + gap), w = cw, h = ch,
 				magic = magicOf(beast.id), name = if dark then "Devil" else beast.name, met = met(view, beast.id), veil = own == nil and not dark,
-				rank = if own then seal(beast.id, own) else nil, star = if own then own.star else nil, level = if own then own.level else nil, wait = 0.06 + 0.04 * i, still = true,
+				rank = if own then Piece.seal(beast.id, own) else nil, star = if own then own.star else nil, level = if own then own.level else nil, wait = 0.06 + 0.04 * i, still = true,
 			}, function()
 				if chosen ~= beast.id then
 					chosen = beast.id

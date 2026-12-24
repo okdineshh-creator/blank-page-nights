@@ -1,10 +1,11 @@
 --!strict
--- "You got stronger." A star with a ribbon for every new level, a whole blank page for a rebirth,
--- and the name of the chapter around the giant book when a rebirth opens one.
+-- "You got stronger." A star with a ribbon for every new level, and the words over the scene of a rebirth: blank pages close
+-- around the player in the world, and every fifth time a giant book opens at a new chapter (Controllers/Reborn).
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
+local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Rules = Shared:WaitForChild("Rules")
 local Bond = require(Rules:WaitForChild("Bond"))
 local Chapters = require(Rules:WaitForChild("Chapters"))
@@ -12,7 +13,6 @@ local Levels = require(Rules:WaitForChild("Levels"))
 local Parts = script.Parent.Parent.Parts
 local Burst = require(Parts.Burst)
 local Button = require(Parts.Button)
-local Chapter = require(Parts.Chapter)
 local Fit = require(Parts.Fit)
 local Icon = require(Parts.Icon)
 local Keys = require(Parts.Keys)
@@ -21,12 +21,15 @@ local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
 local Plate = require(Parts.Plate)
+local Tier = require(Parts.Tier)
+local Toast = require(script.Parent.Toast)
 
 local C = Theme.Color
 local at, px = Fit.at, Fit.px
 local MIDDLE = Vector2.new(0.5, 0.5)
 local CENTER = UDim2.fromScale(0.5, 0.5)
 local MID = Enum.TextXAlignment.Center
+local ARRIVES, STAYS = 1.6, 2.8 -- seconds from the fall of a boss until a beast stands there, and until it is in the grimoire
 
 local Moment = {}
 
@@ -66,120 +69,103 @@ local function ribbon(parent: Instance, position: UDim2, w: number, h: number, e
 	return blade
 end
 
--- ───────────── rebirth: the page goes white and is written anew ─────────────
-local function reborn(view: any)
+-- ───────────── a rebirth ─────────────
+local SCENE = Chapters.reborn
+
+type Words = { gui: ScreenGui, open: boolean, close: () -> () }
+local function overWorld(api: any): Words
 	local gui = Fit.layer("Reborn", Theme.Layer.reveal, true)
-	local halves = {}
-	for i = 0, 1 do
-		local half = Make.box(gui, UDim2.new(0.5, 1, 1, 0), UDim2.fromScale(i * 0.5, 0), { BackgroundColor3 = C.pageWhite, Active = true, Name = "Half" .. i })
-		half.Position = UDim2.fromScale(i * 1.5 - 0.5, 0)
-		Motion.over(half, 0.28, { Position = UDim2.fromScale(i * 0.5, 0) }, Enum.EasingStyle.Quint)
-		halves[i + 1] = half
-	end
-	Link.sound("ui.reborn")
-	local closed = false
-	local box = Make.box(gui, UDim2.fromScale(1, 1), nil, { ZIndex = 5, Name = "Page", Visible = false })
-	local function close()
-		if closed then
-			return
-		end
-		closed = true
-		box:Destroy()
-		for i, half in halves do
-			Motion.over(half, 0.5, { Position = UDim2.fromScale(if i == 1 then -0.6 else 1.1, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-		end
-		task.delay(0.55, gui.Destroy, gui)
-	end
-	task.delay(0.55, function()
-		if closed then
-			return
-		end
-		box.Visible = true
-		local rays = Plate.rays(box, UDim2.fromScale(1.5, 1.5), UDim2.fromScale(-0.25, -0.38), C.gold, 0.3, 9)
-		if rays then
-			Motion.sway(rays, 6, { Rotation = 14 })
-		end
-		local clan = Content.clan[view.clan]
-		local color = if clan then clan.cloak else C.gold
-		local big = star(box, UDim2.fromScale(0.5, 0.3), 128, C.gold, tostring(view.rebirths))
-		Motion.pop(big, 0.1, "reveal")
-		Burst.sparks(box, UDim2.fromScale(0.5, 0.3), color, { count = 26, reach = 260, size = 18, seconds = 1.1 })
-		Burst.ring(box, UDim2.fromScale(0.5, 0.3), C.gold, 100, 620, 0.9)
-		local title = Make.text(box, "title", 74, "Reborn", C.ink, { Size = at(1, 0, 0, 74), Position = UDim2.fromScale(0.5, 0.53), AnchorPoint = MIDDLE, TextXAlignment = MID })
-		Motion.pop(title, 2.2, "big")
-		ribbon(box, at(0.5, 0, 0.655, 0), 260, 40, C.gold, view.rank, 25, C.goldPale, "crown")
-		-- what this rebirth brings
-		local perk: any = nil
-		for i, p in Config.Rebirth.perks :: any do
-			perk = if (p.at or i) == view.rebirths then p else perk
-		end
-		local words = if perk then `{perk.name}: {perk.text}` else `Damage and ink x{1 + view.rebirths * Config.Rebirth.damagePer}`
-		Make.text(box, "body", 23, words, C.textOnPage, { Size = at(1, 0, 0, 26), Position = UDim2.fromScale(0.5, 0.755), AnchorPoint = MIDDLE, TextXAlignment = MID })
-		local go = Button.gold(box, "Begin again", at(0, 190, 0, 50), at(0.5, -95, 0.87, -25), close, { text = 23 })
-		Keys.walk(gui)
-		Motion.pop(go, 0.4)
-	end)
-	task.delay(8, close)
+	api.cover("reborn", true)
+	local words: Words
+	words = {
+		gui = gui, open = true,
+		close = function()
+			if not words.open then
+				return
+			end
+			words.open = false
+			api.cover("reborn", false)
+			for _, item in gui:GetChildren() do
+				if item:IsA("GuiObject") then
+					Motion.over(Make.new("UIScale", item), 0.2, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+				end
+			end
+			task.delay(0.25, gui.Destroy, gui)
+		end,
+	}
+	return words
 end
 
--- ───────────── a rebirth that opens a Lost Chapter ─────────────
--- A giant book opens in the world in front of the player, so the middle of the screen stays free
-local BOOK = 3.4 -- seconds the giant book takes
-local function opened(api: any, view: any)
-	local chapter = Chapters.get(Chapters.count(view))
-	local look = Chapter.look(chapter.id)
-	local magic = look.magic
-	local gui = Fit.layer("Reborn", Theme.Layer.reveal, true)
-	local flash = Make.box(gui, UDim2.fromScale(1, 1), nil, { BackgroundColor3 = C.pageWhite, Name = "Flash" })
-	Motion.over(flash, 0.7, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
-	Link.sound("ui.reborn")
-	api.cover("reborn", true)
-	local closed = false
-	local function close()
-		if closed then
-			return
-		end
-		closed = true
-		api.cover("reborn", false)
-		for _, item in gui:GetChildren() do
-			if item:IsA("GuiObject") then
-				Motion.over(Make.new("UIScale", item), 0.2, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
-			end
-		end
-		task.delay(0.25, gui.Destroy, gui)
-	end
-	-- above the book: that you are reborn, and which chapter this is
-	ribbon(gui, UDim2.fromScale(0.5, 0.075), 330, 38, C.gold, `Rebirth {view.rebirths}, {view.rank}`, 22, C.goldPale, "rebirth")
-	local name = Make.text(gui, "title", 66, chapter.name, C.white, { Size = at(1, 0, 0, 66), Position = UDim2.fromScale(0.5, 0.19), AnchorPoint = MIDDLE, TextXAlignment = MID, Name = "Chapter" })
-	Make.outline(name, C.ink, 3)
-	Motion.pop(name, 1.9, "big")
-	-- below it, once the book has closed: what the chapter does, how much it gives, and on you go
-	task.delay(BOOK, function()
-		if closed then
-			return
-		end
-		local w = math.min(560, Fit.w - 40)
-		local plate = Plate.panel(gui, at(0, w, 0, 96), UDim2.fromScale(0.5, 0.66), magic.deep:Lerp(C.ink, 0.3), 3)
-		plate.AnchorPoint, plate.Name = MIDDLE, "Gift"
-		plate.ClipsDescendants = true
-		Plate.rays(plate, UDim2.fromScale(2, 6), UDim2.fromScale(-0.86, -2.5), magic.main, 0.3, 9)
-		Plate.gem(plate, at(0, 52, 0.5, 0), 74, C.ink)
-		Plate.gem(plate, at(0, 52, 0.5, 0), 64, magic.main, { ZIndex = 2 })
-		local sign = Icon.draw(plate, look.icon, 38, C.white, magic.main, magic.light)
-		sign.AnchorPoint, sign.Position, sign.ZIndex = MIDDLE, at(0, 52, 0.5, 0), 3
-		Motion.beat(sign, 1.4)
-		local times = Make.text(plate, "number", 38, `All power x{chapter.times}`, C.goldPale, { Size = at(1, -110, 0, 40), Position = at(0, 104, 0, 12), ZIndex = 3 })
-		Make.outline(times, C.ink, 2.4)
-		local text = Make.text(plate, "label", 22, chapter.text, C.white, { Size = at(1, -110, 0, 26), Position = at(0, 104, 0, 54), ZIndex = 3 })
-		Make.outline(text, C.ink, 1.6)
-		Motion.pop(plate, 0.6, "big")
-		Burst.sparks(gui, UDim2.fromScale(0.5, 0.66), magic.main, { count = 26, reach = 280, size = 16, seconds = 0.9 })
-		Link.sound("ui.perfect")
-		local go = Button.gold(gui, "Begin again", at(0, 200, 0, 52), at(0.5, -100, 0.87, -26), close, { text = 24 })
-		Keys.walk(gui)
-		Motion.pop(go, 0.4)
+-- the old power runs out with the ink, and starts again from almost nothing. Whoever owns Keep Your Power sees it stay
+local function runOut(gui: ScreenGui, from: number, to: number): Frame
+	local box = Make.box(gui, at(0, 300, 0, 60), UDim2.fromScale(0.5, 0.8), { AnchorPoint = MIDDLE, Name = "Power" })
+	local sign = Icon.draw(box, "power", 32, C.goldPale, C.ink)
+	sign.AnchorPoint, sign.Position = Vector2.new(1, 0.5), at(0.5, -56, 0.5, 0)
+	local label = Make.text(box, "number", 52, Fmt.number(from), C.goldPale, { Size = at(0, 220, 1, 0), Position = at(0.5, -44, 0, 0) })
+	Make.outline(label, C.ink, 3)
+	local low, high = math.log(math.max(1, to)), math.log(math.max(1, from))
+	local late = if to < from then C.danger else C.gold
+	Motion.each(box, function(_, t)
+		local x = math.clamp((t - 0.3) / (SCENE.burst - 0.5), 0, 1)
+		label.Text = Fmt.number(math.floor(math.exp(high + (low - high) * x * x) + 0.5))
+		label.TextColor3 = C.goldPale:Lerp(late, math.min(1, x * 3) * (1 - x * 0.4))
 	end)
-	task.delay(BOOK + 8, close)
+	return box
+end
+
+-- on the left, beside the player: who you are now, what it gives, and how far the next chapter is
+local function gains(gui: ScreenGui, view: any, chapter: any): Frame
+	local shade = Make.box(gui, UDim2.fromScale(0.6, 1), nil, { BackgroundColor3 = C.ink, BackgroundTransparency = 1, Name = "Shade" })
+	Make.fade(shade, 0, { 0, 0.9, 0.5, 0.7, 1, 0 })
+	Motion.over(shade, 0.4, { BackgroundTransparency = 0 })
+	local k = math.min(1, Fit.h / 460) -- smaller on a phone, so that everything stays between the two bands
+	local list = Make.box(gui, at(0, 460, 0, 330 * k), at(0.075, 0, 0.5, 0), { AnchorPoint = Vector2.new(0, 0.5), Name = "Gains" })
+	local function line(y: number, wait: number, kind: string, size: number, text: string, color: Color3)
+		size *= k
+		local label = Make.text(list, kind, size, text, color, { Size = at(1, 0, 0, size + 4), Position = at(0, 0, 0, y * k) })
+		Make.outline(label, C.ink, math.max(1.6, size * 0.05))
+		Motion.arrive(label, wait)
+	end
+	local perk: any = nil
+	for i, p in Config.Rebirth.perks :: any do
+		perk = if (p.at or i) == view.rebirths then p else perk
+	end
+	local coming = Chapters.next(view)
+	local head, big, small = "Reborn", `Damage and ink x{1 + view.rebirths * Config.Rebirth.damagePer}`, if perk then perk.text else `{coming.name} at rebirth {coming.at}`
+	if chapter then
+		head, big, small = chapter.name, `All power x{chapter.times}`, chapter.text
+	end
+	local size = if #head > 8 then 88 else 118
+	line(92 - size, 0, "title", size, head, C.white)
+	line(98, 0.35, "number", 30, `Rebirth {view.rebirths}, {view.rank}`, C.gold)
+	Motion.arrive(Plate.rule(list, at(0, 2, 0, 142 * k), 300 * k, C.gold), 0.5)
+	line(152, 0.7, "number", 44, big, C.goldPale)
+	line(204, 0.9, "label", 25, small, C.white)
+	task.delay(0.7, Link.sound, "ui.perfect")
+	return list
+end
+
+local function reborn(api: any, view: any, old: any)
+	local words, began = overWorld(api), os.clock()
+	local function till(seconds: number): boolean -- whoever skips the scene does not wait for the words
+		while os.clock() - began < seconds and (os.clock() - began < 0.6 or Toast.filming()) do
+			task.wait()
+		end
+		return words.open
+	end
+	local chapter = if Chapters.step(view.rebirths) == Chapters.every then Chapters.get(Chapters.count(view)) else nil
+	local power = runOut(words.gui, old.power or view.power, view.power)
+	till(SCENE.burst)
+	power:Destroy()
+	if till(if chapter then SCENE.write - 0.3 else 0) then
+		local list = gains(words.gui, view, chapter)
+		if till(Chapters.scene(view.rebirths)) then
+			local go = Button.gold(list, "Begin again", at(0, 210, 0, 54), at(0, 0, 0.78, 0), words.close, { text = 24 })
+			Keys.walk(words.gui)
+			Motion.pop(go, 0.4)
+		end
+	end
+	task.delay(7, words.close)
 end
 
 -- ───────────── a new level ─────────────
@@ -191,6 +177,7 @@ function Moment.build(clean: any, api: any): ScreenGui
 	end
 	local shown: Frame? = nil
 	local fell = -10 -- when a captain fell. Its name stands in the middle for a moment
+	local busy = 0 -- until when a new level waits, because a beast comes first
 
 	local function leave(box: Frame)
 		if shown == box then
@@ -209,14 +196,14 @@ function Moment.build(clean: any, api: any): ScreenGui
 		end)
 	end
 	-- a star with a number or a sign, and two ribbons beside it. Flat, so it fits under the strip after a wave
-	local function announce(name: string, magic: any, number: string, icon: string?, head: string, line: string, sound: string)
+	local function announce(name: string, magic: any, number: string, icon: string?, head: string, line: string, sound: string, stay: number?): Frame
 		if shown then
 			shown:Destroy()
 		end
 		local box = Make.box(gui, at(0, 300, 0, 92), UDim2.fromScale(Fit.pick(0.4, 0.5, 0.5), Fit.pick(0.57, 0.42, 0.42)), { AnchorPoint = MIDDLE, Name = name })
 		shown = box
-		ribbon(box, at(0, 176, 0.5, -19), 210, 36, C.gold, head, 24, C.white)
-		ribbon(box, at(0, 186, 0.5, 18), 230, 34, magic.main, line, 21, magic.light)
+		ribbon(box, at(0, 176, 0.5, -19), 210, 36, C.gold, head, math.min(24, 430 / #head), C.white)
+		ribbon(box, at(0, 186, 0.5, 18), 230, 34, magic.main, line, math.min(21, 480 / #line), magic.light)
 		local badge = star(box, at(0, 46, 0.5, 0), 92, magic.main, number)
 		badge.ZIndex = 4
 		if icon then
@@ -227,9 +214,22 @@ function Moment.build(clean: any, api: any): ScreenGui
 		Burst.sparks(box, at(0, 46, 0.5, 0), magic.main, { count = 18, reach = 120, size = 13, seconds = 0.6, z = 0 })
 		Burst.ring(box, at(0, 46, 0.5, 0), magic.main, 70, 230, 0.5)
 		Link.sound(sound)
-		task.delay(2, function()
+		task.delay(stay or 2, function()
 			if box.Parent then
 				leave(box)
+			end
+		end)
+		return badge
+	end
+	-- a beast follows you home. Controllers/Follow brings it out of the ground, this says who it is
+	local function follows(e: any)
+		local tier = Content.tier[e.tier]
+		busy = os.clock() + ARRIVES + STAYS + 0.4
+		task.delay(ARRIVES, function()
+			if gui.Parent and gui.Enabled then
+				local line = if e.isNew then `{tier.name}, it follows you` elseif e.full then `Every star full, Ultra Luck +{Content.grind.Beast.barExtra}%` else `{tier.name}, now stronger`
+				local badge = announce("Follow", { main = tier.color, light = tier.light }, "", nil, Content.beast[e.id].name, line, "ui.good", STAYS)
+				Tier.stone(Make.box(badge, at(0, 46, 0, 46), CENTER, { AnchorPoint = MIDDLE, ZIndex = 3, Name = "Tier" }), e.tier, 46)
 			end
 		end)
 	end
@@ -250,19 +250,16 @@ function Moment.build(clean: any, api: any): ScreenGui
 		clean:add(Run.on("captain", function()
 			fell = os.clock()
 		end))
+		clean:add(Run.on("follow", follows))
 	end
 	clean:add(State.on("beasts", closer))
 	clean:add(State.on("*", function(view: any, old: any)
 		if old.rebirths ~= nil and view.rebirths > old.rebirths then
-			if Chapters.count(view) > Chapters.count({ rebirths = old.rebirths }) then
-				opened(api, view)
-			else
-				reborn(view)
-			end
+			task.spawn(reborn, api, view, old)
 		elseif old.level ~= nil and view.level > old.level and gui.Enabled then
 			task.delay(0.1, function()
-				-- first the name of the captain, then the star
-				task.wait(math.max(0, fell + 1.9 - os.clock()))
+				-- first the name of the captain, then a beast if one comes, then the star
+				task.wait(math.max(0, fell + 1.9 - os.clock(), busy - os.clock()))
 				if gui.Parent and gui.Enabled then
 					levelUp(view)
 				end

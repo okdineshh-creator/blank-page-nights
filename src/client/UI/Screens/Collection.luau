@@ -20,6 +20,7 @@ local Page = require(Parts.Page)
 local Piece = require(Parts.Piece)
 local Secret = require(Parts.Secret)
 local Show = require(Parts.Show)
+local Tier = require(Parts.Tier)
 
 local C = Theme.Color
 local at = Fit.at
@@ -61,8 +62,9 @@ end
 local mine: { [string]: boolean } = {}
 for _, beast in Content.beasts :: { any } do
 	mine[beast.id] = true
-	local rank = if Loot.isDevil(beast.id) then "devil" elseif beast.rank and Content.rank[beast.rank] then beast.rank else nil
-	table.insert(KINDS[2].list, { id = beast.id, name = beast.name, line = beast.about, where = "The forge can bring it to life", magic = Content.element[beast.element], rarity = beast.rarity, rank = rank })
+	local tier = Tier.of(beast.id)
+	local rank = if tier then tier.id elseif Loot.isDevil(beast.id) then "devil" elseif beast.rank and Content.rank[beast.rank] then beast.rank else nil
+	table.insert(KINDS[2].list, { id = beast.id, name = beast.name, line = beast.about, where = if tier then "Follows you home after a boss" else "The forge can bring it to life", magic = Content.element[beast.element], rarity = beast.rarity, rank = rank })
 end
 for _, knight in inOrder(Content.knight) do
 	local area = Content.area[knight.area]

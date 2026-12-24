@@ -7,6 +7,7 @@ local Theme = require(Shared:WaitForChild("Theme"))
 local Odds = require(Shared:WaitForChild("Rules"):WaitForChild("Odds"))
 local Loot = require(Shared:WaitForChild("Rules"):WaitForChild("Loot"))
 local Mix = require(Shared:WaitForChild("Rules"):WaitForChild("Mix"))
+local Tiers = require(Shared:WaitForChild("Rules"):WaitForChild("Tiers"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
@@ -19,6 +20,7 @@ local Page = require(Parts.Page)
 local Plate = require(Parts.Plate)
 local Posts = require(Parts.Posts)
 local Secret = require(Parts.Secret)
+local Tier = require(Parts.Tier)
 local Anvil = require(script.Parent.Forge)
 
 local C = Theme.Color
@@ -65,9 +67,13 @@ end
 
 -- the beasts for the emblems and the ink that are in the forge right now
 local function forge(view: any): List
-	local mix, charm = Anvil.now()
+	local mix, charm, level = Anvil.now()
+	local open = Secret.open(view, mix, level)
 	local rows: { Row } = {}
-	for _, entry in Mix.odds(view, mix, charm) do
+	if not open then
+		table.insert(rows, { name = "Unknown devil", word = `From level {Secret.from}`, color = Content.devil.color, order = Content.devil.order, share = 0 })
+	end
+	for _, entry in Mix.odds(view, mix, charm, nil, nil, level) do
 		local rank = if entry.devil then Content.devil else Content.rank[entry.rank]
 		table.insert(rows, { name = if Secret.is(view, entry.id) then "Unknown devil" else Content.beast[entry.id].name, word = if entry.devil then rank.name else `Rank {rank.name}`, color = rank.color, order = rank.order, share = entry.units / Odds.Total })
 	end
@@ -79,7 +85,7 @@ local function forge(view: any): List
 	if charm then
 		table.insert(with, if charm == "ultra" then "Ultra Luck" else "Lucky Ink")
 	end
-	if (view.devil or 0) > 0 then
+	if open and (view.devil or 0) > 0 then
 		table.insert(with, "Devil Ink")
 	end
 	return { title = "Every beast", line = `{table.concat(with, ", ")}, luck {math.floor(Mix.strength(view.luck or 1, mix, charm) * 100 + 0.5)}%`, rows = rows }
@@ -98,7 +104,19 @@ local function station(view: any, id: string?): List
 	return { title = Posts.name(post), line = `One emblem of level {level} every minute`, rows = rows }
 end
 
-local LISTS: { [string]: (any, string?) -> List } = { altar = altar, library = vessel, forge = forge, station = station }
+-- the beasts that can follow you when the boss of a wave falls
+local function boss(view: any): List
+	local rows: { Row } = {}
+	for _, one in Tiers.shares() do
+		local tier = Content.tier[one.tier]
+		table.insert(rows, { name = Content.beast[one.id].name, word = tier.name, color = tier.color, order = tier.order, share = one.units / Tiers.Total })
+	end
+	local line = `Boss {Tiers.chance("mid")}%, last boss {Tiers.chance("captain")}%`
+	return { title = "Who follows you", line = if Tier.met(view) then line else `{line}, your first last boss 100%`, rows = rows }
+end
+
+local LISTS: { [string]: (any, string?) -> List } = { altar = altar, library = vessel, forge = forge, station = station, boss = boss }
+local BACK = { boss = "beasts" } -- the page a list belongs to, when it has another name
 
 -- written out in full, small numbers with more digits. The second answer is true when it had to be rounded
 local function percent(share: number): (string, boolean)
@@ -169,7 +187,8 @@ function Chances.build(spread: any, clean: any, api: any, detail: any?)
 			local color = row.color
 			Plate.gem(page, at(0, pad + 7, 0, y + tall / 2), size * 0.76, C.ink)
 			Plate.gem(page, at(0, pad + 7, 0, y + tall / 2), size * 0.54, color, { ZIndex = 2 })
-			Make.text(page, "label", size, row.name, C.textOnPage, { Size = at(0, w * 0.5, 0, tall), Position = at(0, pad + 21, 0, y), TextTruncate = Enum.TextTruncate.AtEnd })
+			local name = math.min(size, (w * 0.5 - 27) / (#row.name * 0.3)) -- a long name gets smaller letters
+			Make.text(page, "label", name, row.name, C.textOnPage, { Size = at(0, w * 0.5 - 21, 0, tall), Position = at(0, pad + 21, 0, y) })
 			Make.text(page, "label", size * 0.88, row.word, Page.quiet, { Size = at(0, w * 0.24, 0, tall), Position = at(0, pad + w * 0.5, 0, y) })
 			Make.text(page, "number", size, text, C.textOnPage, { Size = at(0, w * 0.3, 0, tall), Position = at(0, pad + w * 0.7, 0, y), TextXAlignment = RIGHT })
 			Make.box(page, at(0, w, 0, 1), at(0, pad, 0, y + tall), { BackgroundColor3 = C.goldDeep, BackgroundTransparency = 0.75 })
@@ -184,7 +203,7 @@ function Chances.build(spread: any, clean: any, api: any, detail: any?)
 			if which then
 				api.open("train", which)
 			else
-				api.open(from)
+				api.open(BACK[from] or from)
 			end
 		end, { text = if roomy then 28 else 21, icon = "left" })
 		if leaves > 1 then

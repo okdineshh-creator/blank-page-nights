@@ -12,6 +12,7 @@ local Make = require(script.Parent.Make)
 local Motion = require(script.Parent.Motion)
 local Page = require(script.Parent.Page)
 local Plate = require(script.Parent.Plate)
+local Tier = require(script.Parent.Tier)
 
 local C = Theme.Color
 local at = Fit.at
@@ -54,13 +55,22 @@ function Piece.level(level: number?): string
 	return if level and level > 1 then `Lv {level}` else ""
 end
 
--- the letter of a rank on a stone in its colour, an eye for "devil". position = its middle, size = from tip to tip
+-- the stone a beast wears: its tier, the eye of a devil, or its rank
+function Piece.seal(id: string, own: any): string
+	return Loot.grade(id, own).id
+end
+
+-- the letter of a rank on a stone in its colour, an eye for "devil", small stones for a tier. position = its middle, size =
+-- from tip to tip
 function Piece.rank(parent: Instance, id: string, size: number, position: UDim2, props: { [string]: any }?): Frame
 	local all: { [string]: any } = { AnchorPoint = MIDDLE, Name = "Rank" }
 	for name, value in props or {} do
 		all[name] = value
 	end
 	local box, middle = Make.box(parent, at(0, size, 0, size), position, all), UDim2.fromScale(0.5, 0.5)
+	if Tier.stone(box, id, size) then
+		return box
+	end
 	Plate.gem(box, middle, size, C.ink)
 	if id == "devil" then
 		Plate.gem(box, middle, size * 0.92, Content.devil.light)

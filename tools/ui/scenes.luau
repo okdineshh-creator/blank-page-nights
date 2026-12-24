@@ -182,6 +182,13 @@ Scenes.bond = during(1.1, function(stage)
 	stage.State.set({ beast = "drownlight", beasts = { drownlight = { star = 1, rank = "C" } } })
 	stage.State.set({ beasts = { drownlight = { star = 2, rank = "C" } } })
 end)
+-- a beast follows you home, for the first time and once more
+for name, e in { follows = { id = "archdrake", tier = "legendary", isNew = true, star = 0 }, followsAgain = { id = "ashimp", tier = "common", isNew = false, star = 2 } } do
+	Scenes[name] = during(1.1, function(stage)
+		stage.Run.fire("follow", e)
+		stage.run(1.7)
+	end)
+end
 Scenes.reborn = during(1.6, function(stage)
 	stage.State.set({ rebirths = 3 })
 end)
@@ -608,6 +615,13 @@ Scenes.vesselFull = page("library", "late")
 Scenes.beasts = page("beasts", "mid")
 Scenes.beastsNew = page("beasts", "early")
 Scenes.beastsOther = page("beasts", "mid", nil, "cairnhorn")
+-- the beasts that follow you after a boss, once they are open in Content/Tiers
+local function followed(stage)
+	stage.State.set({ beasts = { emberhound = { rank = "F", star = 1, level = 1 }, cairnhorn = { rank = "D", star = 2, level = 1 }, cinderhound = { rank = "F", star = 1, level = 1 }, archdrake = { rank = "S", star = 0, level = 2 } }, beast = "archdrake" })
+end
+Scenes.beastsTier = page("beasts", "mid", followed, "archdrake")
+Scenes.beastsTierNew = page("beasts", "mid", followed, "veilstalker")
+Scenes.chancesBoss = page("chances", "mid", nil, "boss")
 Scenes.beastsLate = page("beasts", "late")
 Scenes.beastsDevil = page("beasts", "mid", nil, "overlord")
 Scenes.allies = page("allies", "mid")
@@ -663,6 +677,8 @@ end
 Scenes.shop = shop()
 Scenes.shopDevil = shop(nil, "devilInk")
 Scenes.shopLucky = shop(nil, "luckyInk")
+Scenes.shopUltra = shop(nil, "ultraLuck")
+Scenes.shopUltra5 = shop(nil, "ultraLuck5")
 Scenes.shopOwned = shop({ owned = { doubleInk = true, vip = true } }, "everything")
 Scenes.shopBoost = shop({ owned = { vip = true }, timers = { power = 1512 } }, "power30")
 Scenes.shopLevels = shop(nil, "catchUp")
@@ -736,6 +752,52 @@ local function hill(camera, name)
 end
 Scenes.hillRow = hill({ { 99, 22, 82 }, { 128, 11, 86 } }, "row")
 Scenes.hillSide = hill({ { 104, 17, 74 }, { 126, 12, 100 } }, "side")
+
+-- the signs of the town from where a new player arrives, and from the middle to both sides
+local PLACES = {
+	{ "forge", 58, 5, 110 }, { "sell", 26, 5, 42 }, { "enhance", 36, 5, 56 }, { "power", 38, 5, 72 }, { "library", 65, 5, 39 }, { "train", 79, 8, 111 },
+	{ "bag", 45, 4, 115 }, { "altar", -60, 5, 74 }, { "skills", -55, 5, 100 }, { "rebirth", -41, 5, 126 }, { "boards", -66, 5, 44 },
+}
+local function lobby(camera, name)
+	return { play = function(stage)
+		local Fit, Make, Places = stage.need("UI/Parts/Fit"), stage.need("UI/Parts/Make"), stage.need("UI/Screens/Places")
+		local V3, UDim2 = stage.roblox.Vector3, stage.roblox.UDim2
+		stage.State.play("early")
+		stage.UI.start()
+		stage.run(1.2) -- until the buttons have come in
+		local gui = Fit.layer("Signs", 1, true)
+		local cam = stage.roblox.CFrame.lookAt(V3.new(table.unpack(camera[1])), V3.new(table.unpack(camera[2])))
+		local zoom = stage.size.h / 2 / math.tan(math.rad(35))
+		-- nothing measures the buttons here, so their places are worked out by hand
+		for _, button in Places.keep do
+			local size = stage.roblox.Vector2.new(button.Size.X.Offset, button.Size.Y.Offset)
+			local inRow = button.Name:sub(1, 4) ~= "Town"
+			button.AbsoluteSize = size
+			local corner = if inRow then stage.roblox.Vector2.new(-size.X, 0) else stage.roblox.Vector2.new(button.Position.X.Offset, button.Position.Y.Offset) - size * button.AnchorPoint
+			button.AbsolutePosition = stage.roblox.Vector2.new(stage.size.w, 0) + corner
+		end
+		local signs, look = {}, {}
+		for _, one in PLACES do
+			local p = cam:PointToObjectSpace(V3.new(one[2], one[3] + 16, one[4]))
+			if p.Z < 0 then
+				local sign = { x = stage.size.w / 2 + p.X / -p.Z * zoom, y = stage.size.h / 2 - p.Y / -p.Z * zoom, far = p.Magnitude, word = Places.signs[one[1]].word }
+				table.insert(signs, sign)
+				look[sign] = Places.signs[one[1]]
+			end
+		end
+		for sign, room in Places.arrange(signs, stage.roblox.Vector2.zero) do
+			if room ~= "none" then
+				local box = Make.box(gui, Fit.at(0, 230, 0, 124), UDim2.fromOffset(sign.x, sign.y), { AnchorPoint = stage.roblox.Vector2.new(0.5, 0.5), ZIndex = 300 - math.floor(sign.far) })
+				Make.new("UIScale", box, { Scale = Places.size(sign.far) })
+				Places.town(box, sign.word, look[sign].icon, look[sign].color, room == "icon")
+			end
+		end
+		return { settle = 0.6, world = { element = "sound", colour = 0.8, backdrop = `out/world/lobby-{name}.jpg` } }
+	end }
+end
+Scenes.townArrive = lobby({ { 0, 13, 90 }, { 0, 7, 50 } }, "arrive")
+Scenes.townMarket = lobby({ { 4, 13, 88 }, { 46, 8, 60 } }, "market")
+Scenes.townWest = lobby({ { 4, 13, 66 }, { -50, 8, 84 } }, "west")
 
 Scenes.tags = { play = function(stage)
 	local out = Scenes.town.play(stage)

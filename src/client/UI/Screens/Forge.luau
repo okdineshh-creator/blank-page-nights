@@ -20,6 +20,7 @@ local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Piece = require(Parts.Piece)
+local Secret = require(Parts.Secret)
 local Dials = require(script.Parent.ForgeDials)
 local First = require(script.Parent.ForgeFirst)
 local Flasks = require(script.Parent.ForgeFlasks)
@@ -57,14 +58,14 @@ local novice = false -- and it was the very first one. Afterwards the way leads 
 -- the first beast is certain, so there are no inks and no list of chances yet
 local QUIET = { refresh = function() end, slide = function() end, shut = function() end }
 
--- what lies in the bowls, and the ink, for the long list of chances
-function Forge.now(): ({ [number]: string }, string?)
-	return mix, charm
+-- what lies in the bowls, the ink, and the level that is open, for the long list of chances
+function Forge.now(): ({ [number]: string }, string?, number)
+	return mix, charm, level or 1
 end
 
 -- everything the numbers say, from the rules
 local function numbers(view: any, lying: { [number]: string }): Dials.Now
-	local odds = Mix.odds(view, lying, charm)
+	local odds = Mix.odds(view, lying, charm, nil, nil, level)
 	local ranks = {}
 	for _, row in Mix.byRank(odds) do
 		ranks[if row.devil then "devil" else row.rank] = row.units
@@ -78,12 +79,12 @@ local function numbers(view: any, lying: { [number]: string }): Dials.Now
 	local own = view.luck or 1
 	local luck = Mix.strength(own, lying, charm)
 	-- where Roblox does not allow chances that Robux make better, a Devil Emblem is only a trophy
-	local rule, devils = Grind.Beast.rite, Mix.devils(lying)
-	local rite = if devils > 0 and view.paidLuck == true
+	local rule, devils, open = Grind.Beast.rite, Mix.devils(lying), Secret.open(view, lying, level or 1)
+	local rite = if devils > 0 and open and view.paidLuck == true
 		then { emblems = devils, of = Grind.Forge.sockets, luck = rule.luck, lucky = luck >= rule.luck, ink = (view.devil or 0) > 0, chance = rule.chance }
 		else nil
 	return {
-		own = own, emblems = Mix.quality(lying), ink = Mix.strength(1, FULL, charm) / Mix.strength(1, FULL), luck = luck, rite = rite,
+		own = own, emblems = Mix.quality(lying), ink = Mix.strength(1, FULL, charm) / Mix.strength(1, FULL), luck = luck, rite = rite, locked = not open,
 		ranks = ranks, lean = Mix.lean(lying), toward = toward, share = share,
 		beast = if next(lying) then first.id else nil, units = first.units, factor = Mix.factor(lying), pairs = pairs,
 	}
@@ -184,7 +185,7 @@ local function build(api: any, forge: any): Over
 			forge:heat(math.min(1, 0.06 + 0.03 * n + 0.17 * math.log(1 + now.luck, 2) + (if n == bowls then 0.15 else 0)))
 		end
 		took()
-		flasks:refresh(State.view, charm)
+		flasks:refresh(State.view, charm, not Secret.open(State.view, lying, level :: number))
 		light()
 	end
 	local function noFinger()

@@ -16,6 +16,7 @@ local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
 local Plate = require(Parts.Plate)
+local Secret = require(Parts.Secret)
 
 local C = Theme.Color
 local at = Fit.at
@@ -39,7 +40,7 @@ local function held(view: any, id: string): number
 	return Rule.charms(view, id, view.paidLuck == true)
 end
 
-type Flask = { box: TextButton, ring: UIStroke, glow: Frame, liquid: UIGradient, count: TextLabel, stone: Frame }
+type Flask = { box: TextButton, ring: UIStroke, glow: Frame, liquid: UIGradient, count: TextLabel, stone: Frame, lock: Frame }
 
 -- a round flask with a cork. Its ink stands as high as level says
 local function flask(layer: Instance, ink: Ink, size: number, place: UDim2, fn: () -> ()): Flask
@@ -72,7 +73,11 @@ local function flask(layer: Instance, ink: Ink, size: number, place: UDim2, fn: 
 	Plate.gem(stone, CENTRE, seal * 1.24, C.ink)
 	Plate.gem(stone, CENTRE, seal * 1.04, C.gold, { Name = "Gold" })
 	local count = Make.text(stone, "number", seal * 0.72, "", C.ink, { TextXAlignment = CENTER, ZIndex = 2 })
-	return { box = b, ring = ring, glow = glow, liquid = liquid, count = count, stone = stone }
+	local lock = Make.box(body, UDim2.fromScale(1, 1), nil, { ZIndex = 4, Name = "Lock", Visible = false })
+	Plate.gem(lock, UDim2.fromScale(0.5, 0.52), size * 0.78, C.ink)
+	local sign = Icon.draw(lock, "lock", size * 0.36, C.goldPale, C.ink)
+	sign.AnchorPoint, sign.Position = MIDDLE, UDim2.fromScale(0.5, 0.52)
+	return { box = b, ring = ring, glow = glow, liquid = liquid, count = count, stone = stone, lock = lock }
 end
 
 -- choose(charm or nil) pours one in or takes it back. mould = where the ink goes, in pixels of the screen
@@ -83,6 +88,7 @@ function Flasks.new(layer: ScreenGui, place: Place, api: any, mould: Vector2, ch
 	local all: { [string]: Flask } = {}
 	local card: Frame? = nil
 	local poured: string? = nil
+	local asleep = false -- the emblems are from a level without devils, so Devil Ink does nothing and is not used up
 
 	local function shut()
 		if card then
@@ -132,7 +138,9 @@ function Flasks.new(layer: ScreenGui, place: Place, api: any, mould: Vector2, ch
 		local view = Link.State.view
 		if not ink.charm then
 			local n = held(view, ink.id)
-			if n > 0 then
+			if asleep then
+				api.toast(`Devils start at level {Secret.from}.{if n > 0 then " This ink stays full" else ""}`, "plain")
+			elseif n > 0 then
 				api.toast(`Devil Ink works for {n} more {if n == 1 then "forge" else "forges"}`, "plain")
 			else
 				api.open("shop", ink.item)
@@ -156,14 +164,15 @@ function Flasks.new(layer: ScreenGui, place: Place, api: any, mould: Vector2, ch
 		end)
 	end
 
-	function self:refresh(view: any, charm: string?)
-		poured = charm
+	function self:refresh(view: any, charm: string?, locked: boolean?)
+		poured, asleep = charm, locked == true
 		for _, ink in INKS do
 			local one = all[ink.id]
 			local n = held(view, ink.id)
 			local sold = view.sale ~= nil and view.sale[ink.item] ~= nil
 			one.box.Visible = ink.charm ~= nil or n > 0 or sold
-			local on = if ink.charm then charm == ink.charm else n > 0
+			local on = if ink.charm then charm == ink.charm else n > 0 and not asleep
+			one.lock.Visible = ink.charm == nil and asleep
 			one.glow.Visible = on
 			one.ring.Color, one.ring.Thickness = if on then C.goldPale else C.goldDeep, math.max(1, (if on then 3 else 1.6) * Fit.unit)
 			one.stone.Visible, one.count.Text = n > 0, if n > 99 then "99" else tostring(n)

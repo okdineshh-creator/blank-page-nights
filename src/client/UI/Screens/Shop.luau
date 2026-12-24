@@ -4,6 +4,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
+local Levels = require(Shared:WaitForChild("Rules"):WaitForChild("Levels"))
 local Power = require(Shared:WaitForChild("Rules"):WaitForChild("Power"))
 local Rules = require(Shared:WaitForChild("Rules"):WaitForChild("Shop"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
@@ -19,6 +20,7 @@ local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
 local Plate = require(Parts.Plate)
 local Price = require(Parts.Price)
+local Secret = require(Parts.Secret)
 local Timers = require(Parts.Timers)
 local Words = require(Parts.Words)
 
@@ -80,7 +82,9 @@ local function facts(view: any, item: any): { { icon: string, word: string } }
 	if item.id == "devilInk" then
 		local ink = Content.grind.Beast.devilInk
 		table.insert(out, { icon = "devil", word = `Devil {(Words.devil(false))} to {(Words.devil(true))}` })
-		table.insert(out, { icon = "forge", word = `{ink.forges} forges` })
+		table.insert(out, { icon = "forge", word = `{ink.forges} forges, from level {Secret.from} on` })
+	elseif item.group == "luck" and Levels.top(view) < Secret.from then
+		table.insert(out, { icon = "devil", word = `Devils start at level {Secret.from}` })
 	elseif item.group == "luck" then
 		local share, odds = Words.devil((view.devil or 0) > 0)
 		table.insert(out, { icon = "devil", word = `A devil stays at {share}, {odds}` })
@@ -98,9 +102,19 @@ local function one(page: Frame, spread: any, clean: any, item: any)
 	local icon, magic = look(item)
 	local buttonH, factsH = if roomy then 66 else 48, if roomy then 34 else 24
 	local gapTop, gapEnd, letters = if roomy then 18 else 9, if roomy then 22 else 9, if roomy then 23 else 17
-	-- a long text takes room from the picture
-	local lines = math.ceil(#item.detail * letters * 0.46 / w) + 1
-	local tall = math.floor(math.clamp(h - buttonH - factsH - gapTop - gapEnd - lines * letters * 1.21, h * 0.27, h * (if roomy then 0.47 else 0.43)))
+	-- a long text gets smaller letters, and then the place of the short facts below it
+	local function need(): number
+		return (math.ceil(#item.detail * letters * 0.455 / w) + 0.5) * letters * 1.21
+	end
+	local short, least = facts(view, item), if roomy then 19 else 14.5
+	local room, flat = h - buttonH - gapTop - gapEnd, h * 0.27
+	while letters > least and need() > room - factsH - flat do
+		letters -= 0.5
+	end
+	if need() > room - factsH - flat and not item.gives then
+		short, factsH = {}, 0
+	end
+	local tall = math.floor(math.clamp(room - factsH - need(), flat, h * (if roomy then 0.47 else 0.43)))
 	local panel = Page.picture(page, roomy, w, tall, magic, item.name, item.line)
 	-- the sign sits in a cut stone that turns to the light
 	local gem = tall * 0.78
@@ -122,7 +136,7 @@ local function one(page: Frame, spread: any, clean: any, item: any)
 	local small = if roomy then 21 else 16
 	local row = Make.box(page, at(0, w, 0, factsH), at(0, pad, 0, y + textH), { Name = "Facts" })
 	Make.list(row, true, 5)
-	for i, fact in facts(view, item) do
+	for i, fact in short do
 		if i > 1 then
 			Make.box(row, at(0, 7, 0, 1))
 		end

@@ -178,6 +178,7 @@ local function town(gui: Instance, clean: any, api: any): (boolean) -> ()
 		end)
 		stamp.button.Name, stamp.button.Visible = "Town" .. one.word, false
 		stamps[i] = { stamp = stamp, mark = markOn(stamp.button), rest = stamp.button.Position }
+		table.insert(Places.keep, stamp.button)
 	end
 	local hub, shown, away = false, false, false
 	local sway: Tween? = nil
@@ -282,6 +283,7 @@ local function corner(gui: Instance, clean: any, api: any): (boolean) -> ()
 	end)
 	Keys.sign(book.button, "book", 21, at(0, 5, 0, 9), { AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 9 })
 	local mark = markOn(book.button)
+	table.insert(Places.keep, book.button)
 	Link.spots.book, Link.spots.auto, Link.spots.leave = book.button, auto.button, leave.button
 
 	local on: boolean? = nil
@@ -334,6 +336,7 @@ end
 
 function Hud.build(clean: any, api: any): ScreenGui
 	local gui = clean:add(Fit.layer("Hud", Theme.Layer.hud))
+	table.clear(Places.keep)
 	local own, buttons, todo = purse(gui, clean), corner(gui, clean, api), town(gui, clean, api)
 	boosts(gui, clean)
 	local Run = Link.Run

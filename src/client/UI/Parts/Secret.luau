@@ -1,9 +1,11 @@
 --!strict
 -- Devils are a secret. Until one is yours no screen shows its name, its body or its grimoire, only this shape in the dark
--- and the word "Devil". Its exact chance is never hidden: Words.devil.
+-- and the word "Devil". Its exact chance is never hidden: Words.devil. In the first level it is 0, whatever anybody pays.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
-local Loot = require(Shared:WaitForChild("Rules"):WaitForChild("Loot"))
+local Rules = Shared:WaitForChild("Rules")
+local Loot = require(Rules:WaitForChild("Loot"))
+local Mix = require(Rules:WaitForChild("Mix"))
 local Icon = require(script.Parent.Icon)
 local Make = require(script.Parent.Make)
 local Motion = require(script.Parent.Motion)
@@ -22,6 +24,12 @@ function Secret.is(view: any, id: string): boolean
 	end
 	return Loot.isDevil(id) and view.beasts[id] == nil
 end
+
+-- the first level whose emblems can bring one
+Secret.from = Content.grind.Beast.devilFrom
+
+-- whether these emblems can bring one at all. level = the one that is open on the forge, for empty bowls
+Secret.open = Mix.devilOpen
 
 -- the shape in the dark, breathing slowly. size in units, position = its middle
 function Secret.draw(parent: Instance, size: number, position: UDim2): Frame
