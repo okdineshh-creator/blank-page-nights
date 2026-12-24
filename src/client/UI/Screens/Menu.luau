@@ -88,11 +88,20 @@ function Menu.open(api: any, name: string, more: any?)
 	if not page or Link.showing() then
 		return
 	end
+	local shop = Ready.shop(Link.State and Link.State.view)
+	if name == "shop" and not shop then
+		api.toast("Nothing is for sale yet", "plain")
+		return
+	end
 	detail = more
 	local before = current
 	current = name
 	if not spread then
-		spread = Spread.open(TABS, page.tab, function(tab)
+		local tabs = table.clone(TABS)
+		if not shop then
+			table.remove(tabs, 5) -- the shop
+		end
+		spread = Spread.open(tabs, page.tab, function(tab)
 			Menu.open(api, (FIRST :: any)[tab])
 		end, Menu.close)
 		Menu.changed:fire(true)

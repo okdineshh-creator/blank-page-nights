@@ -4,7 +4,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Rules = Shared:WaitForChild("Rules")
 local Content = require(Shared:WaitForChild("Content"))
 local Config = require(Shared:WaitForChild("Config"))
-local Boosts, Economy, Goals, Power = require(Rules.Boosts), require(Rules.Economy), require(Rules.Goals), require(Rules.Power)
+local Boosts, Economy, Goals, Power, Shop = require(Rules.Boosts), require(Rules.Economy), require(Rules.Goals), require(Rules.Power), require(Rules.Shop)
 
 local State = { view = nil, boards = { power = {}, ink = {}, waves = {} } }
 local listeners, waiting = {}, {}
@@ -33,6 +33,10 @@ local function finish(p)
 	p.xpNeed, p.rank = Economy.xpNeed(p.level, p.rebirths), Economy.rank(p.rebirths)
 	p.bookPrice, p.rollPrice, p.canRebirth = Economy.bookPrice(p.bookLevel), Economy.rollPrice(p), Economy.canRebirth(p)
 	p.goal, p.boosts = Goals.next(p), b
+	p.sale = {}
+	for _, item in Content.shop do
+		p.sale[item.id] = if Shop.useful(p, item) then true else nil
+	end
 	return p
 end
 
@@ -78,6 +82,7 @@ local function blank()
 		version = 1, clan = "", clanSwaps = 0, level = 1, xp = 0, ink = 0, inkEver = 0, torn = 0, rebirths = 0, bookLevel = 1, bookFeed = 0,
 		books = {}, book = "", beasts = {}, beast = "", allies = {}, squad = {}, wild = {}, vessels = 0, beastPity = 0, bookPity = {},
 		areas = {}, area = "", waves = 0, powerBest = 0, seen = {}, codes = {}, settings = {}, farm = { ink = 0, xp = 0, at = 0 }, stats = {}, firstJoin = 0, lastSeen = 0,
+		owned = {}, timers = {}, receipts = {}, bought = {}, friends = 0,
 	}
 end
 State.players = {

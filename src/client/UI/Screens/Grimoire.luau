@@ -19,7 +19,7 @@ local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
 local Plate = require(Parts.Plate)
 local Show = require(Parts.Show)
-local Words = require(Parts.Words)
+local Spell = require(Parts.Spell)
 
 local C = Theme.Color
 local at = Fit.at
@@ -65,23 +65,13 @@ local function cover(page: Frame, spread: any, clean: any, book: any)
 	local rowH = if roomy then 104 else 66
 	local tall = h - buttonH - rowH - (if roomy then 14 else 6)
 
-	local panel = Plate.panel(page, at(0, w, 0, tall), at(0, pad, 0, pad), magic.deep)
-	panel.ClipsDescendants = true
-	Plate.rays(panel, UDim2.fromScale(1.4, 1.6), UDim2.fromScale(-0.2, -0.42), magic.main, 0.36, 7)
+	local panel = Page.picture(page, roomy, w, tall, magic, book.name, if mine then book.about else source(book))
 	local sign = Icon.draw(panel, Icon.ofElement(book.element), tall * 0.8, magic.deep:Lerp(magic.main, 0.6), magic.deep, magic.deep:Lerp(magic.main, 0.3))
 	sign.AnchorPoint, sign.Position = MIDDLE, UDim2.fromScale(0.5, 0.38)
 	local model = Make.box(panel, at(0, tall * 1.06, 1, 0), at(0.5, 0, 0.44, 0), { AnchorPoint = MIDDLE, Name = "Model" })
 	clean:add(Show.model(model, "Grimoires", book.id, UDim2.fromScale(1, 1), UDim2.new(), { tier = if mine then Show.tier(view.bookLevel) else 0, dark = not mine, fade = 0.12 }))
 	Motion.sway(model, 1.7, { Position = at(0.5, 0, 0.44, -5) })
-	local shade = Make.box(panel, UDim2.fromScale(1, 0.5), UDim2.fromScale(0, 0.5), { BackgroundColor3 = C.ink, ZIndex = 2 })
-	Make.fade(shade, 90, { 0, 0, 1, 0.8 })
-	local letters = if roomy then 54 else 35
-	Page.loud(panel, "title", letters, book.name, C.white, { Size = at(1, -20, 0, letters), Position = at(0, 11, 1, -letters - (if roomy then 31 else 23)), ZIndex = 3 })
-	Page.loud(panel, "label", if roomy then 21 else 16, if mine then book.about else source(book), C.goldPale, { Size = at(1, -20, 0, 24), Position = at(0, 12, 1, if roomy then -33 else -26), ZIndex = 3 })
-	local rarity = (Theme.Rarity :: any)[book.rarity]
-	local size = if roomy then 21 else 16
-	local wide = #rarity.name * size * 0.42 + size * 0.7
-	Page.chip(panel, rarity.name, rarity.color, at(1, -wide / 2 - size, 0, size * 1.1), size, wide, { ZIndex = 3 })
+	Page.rarity(panel, book.rarity, roomy)
 
 	-- the level belongs to you, not to one book: it stays when you change books
 	local y = pad + tall + (if roomy then 14 else 7)
@@ -128,21 +118,11 @@ local SLOTS = { "basic", "skill1", "skill2", "burst" }
 local function spells(page: Frame, roomy: boolean, x: number, y: number, w: number, h: number, book: any)
 	local magic = Content.element[book.element]
 	local set: any = Content.spellsOf(book.id)
-	local level = Link.State.view.level
 	local gap = if roomy then 10 else 6
 	local cw, ch = (w - gap) / 2, (h - gap) / 2
 	for i, slot in SLOTS do
-		local attack = set[slot]
-		local open = level >= ((Config.Skill :: any)[slot] or 1)
-		local cell = Make.box(page, at(0, cw, 0, ch), at(0, x + (i - 1) % 2 * (cw + gap), 0, y + (i - 1) // 2 * (ch + gap)), { Name = slot })
-		local well = Make.box(cell, at(0, ch, 0, ch), nil, { BackgroundColor3 = C.ink })
-		Make.round(well)
-		Make.stroke(well, if slot == "burst" then C.gold else magic.main, if roomy then 2.4 else 1.8)
-		local sign = Icon.draw(well, if open then Icon.ofAttack(attack) else "lock", ch * 0.62, if open then magic.light else C.textQuiet, C.ink, C.white)
-		sign.AnchorPoint, sign.Position = MIDDLE, UDim2.fromScale(0.5, 0.5)
-		local size = if roomy then 23 else 17
-		Make.text(cell, "number", size, attack.name, C.textOnPage, { Size = at(1, -ch - 6, 0, size), Position = at(0, ch + 6, 0.5, -size), TextTruncate = Enum.TextTruncate.AtEnd })
-		Make.text(cell, "label", size * 0.82, if open then Words.shape(attack) else `Opens at level {(Config.Skill :: any)[slot]}`, C.goldDeep, { Size = at(1, -ch - 6, 0, size), Position = at(0, ch + 6, 0.5, 1), TextTruncate = Enum.TextTruncate.AtEnd })
+		local opens = (Config.Skill :: any)[slot] or 1
+		Spell.cell(page, roomy, set[slot], magic, x + (i - 1) % 2 * (cw + gap), y + (i - 1) // 2 * (ch + gap), cw, ch, slot == "burst", if Link.State.view.level < opens then opens else nil)
 	end
 end
 
@@ -204,10 +184,7 @@ function Grimoire.build(spread: any, clean: any, api: any, detail: any?)
 			end
 		end)
 		cards[book.id] = card
-		if State.view.book == book.id then
-			local mark = Plate.gem(card.box, at(1, -2, 0, 2), if roomy then 18 else 14, C.gold, { ZIndex = 6, Name = "InUse" })
-			Make.stroke(mark, C.ink, 1.6)
-		end
+		card.use(State.view.book == book.id)
 	end
 	draw(false)
 
@@ -216,12 +193,8 @@ function Grimoire.build(spread: any, clean: any, api: any, detail: any?)
 		if view.book ~= using then
 			using = view.book
 			for id, card in cards do
-				local mark = card.box:FindFirstChild("InUse")
-				if mark then
-					mark:Destroy()
-				end
+				card.use(id == using)
 				if id == using then
-					Make.stroke(Plate.gem(card.box, at(1, -2, 0, 2), if roomy then 18 else 14, C.gold, { ZIndex = 6, Name = "InUse" }), C.ink, 1.6)
 					card.beat()
 				end
 			end

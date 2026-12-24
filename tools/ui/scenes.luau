@@ -190,43 +190,17 @@ Scenes.altarEarly = page("altar", "early")
 Scenes.vessel = page("library", "mid")
 Scenes.vesselEarly = page("library", "early")
 Scenes.vesselFull = page("library", "late")
--- the shop with a made-up list and made-up prices
-local function shop(patch, detail, empty)
-	return { play = function(stage)
-		local n = 0
-		local function item(kind, id, icon, name, line, text, more)
-			n += 1
-			local it = { id = id, kind = kind, name = name, line = line, detail = text, icon = icon, group = if kind == "pass" then "pass" else "boost", order = n, productId = 1000 + n, price = 0 }
-			for k, v in more or {} do
-				it[k] = v
-			end
-			return it
-		end
-		stage.shared("Content").shop = if empty then {} else {
-			item("pass", "doubleInk", "ink", "Double ink", "Twice the ink, always", "Every wave, boss and chest pays twice the ink. It also doubles the ink you earn while you are away."),
-			item("pass", "doubleXp", "xp", "Double XP", "Level up twice as fast", "Every enemy gives twice the XP. It also counts while you are away."),
-			item("pass", "allySlot", "allies", "Extra ally slot", "One more knight beside you", "Your squad holds one more knight, on top of the slot a rebirth gives you."),
-			item("pass", "secondBeast", "beast", "Second beast", "Two beasts from the start", "Two beasts fight beside you now, without waiting for the fifth rebirth. The second one hits half as hard."),
-			item("pass", "vip", "crown", "VIP", "A golden aura and title", "A golden aura, a golden name above your head and the title Patron on every board."),
-			item("product", "power15", "power", "Double power", "Hit twice as hard", "Your spells and your beast do twice the damage for 15 minutes. Buying it again adds more time.", { seconds = 900 }),
-			item("product", "level5", "up", "Five levels", "Jump ahead", "You gain five levels at once, with all the power they bring.", { levels = 5 }),
-			item("product", "level20", "up", "Twenty levels", "A giant leap", "You gain twenty levels at once, with all the power they bring.", { levels = 20 }),
-			item("product", "catchUp", "map", "Catch up", "Straight to your best area", "Lifts your level to what your best area asks for."),
-			item("product", "server", "gift", "Ink for everyone", "The whole server earns double", "Everyone in this server earns twice the ink for 30 minutes. They all see who gave it.", { seconds = 1800, group = "server" }),
-		}
-		stage.State.play("mid")
-		stage.State.set(patch or { owned = {}, timers = {}, sale = {} })
-		stage.UI.start()
-		stage.run(0.3)
-		stage.UI.open("shop", detail)
-		stage.run(1)
-		return { settle = 0.7, world = { element = "sound", colour = 0.8 } }
-	end }
+-- the shop. patch = what the player owns and which clocks run
+local function shop(patch, detail)
+	return page("shop", "mid", function(stage)
+		stage.State.set(patch or {})
+		stage.run(0.6)
+	end, detail)
 end
 Scenes.shop = shop()
-Scenes.shopOwned = shop({ owned = { doubleInk = true, vip = true }, timers = {}, sale = {} }, "doubleInk")
-Scenes.shopBoost = shop({ owned = { vip = true }, timers = { power15 = 512 }, sale = {} }, "power15")
-Scenes.shopEmpty = shop(nil, nil, true)
+Scenes.shopOwned = shop({ owned = { doubleInk = true, vip = true } }, "everything")
+Scenes.shopBoost = shop({ owned = { vip = true }, timers = { power = 1512 } }, "power30")
+Scenes.shopLevels = shop(nil, "catchUp")
 
 -- the walk-up signs side by side, messages and cutscene bands
 Scenes.signs = { play = function(stage)

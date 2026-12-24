@@ -2,6 +2,7 @@
 -- What the player can do right now, for the gold marks on buttons and tabs. One place, so every screen agrees.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Boosts = require(Shared:WaitForChild("Rules"):WaitForChild("Boosts"))
 
 local Ready = {}
 
@@ -27,9 +28,14 @@ function Ready.of(view: any): { [string]: boolean }
 	for _, id in view.squad do
 		slots += if id ~= "" then 1 else 0
 	end
-	ready.allies = slots < math.min(allies, Config.Ally.slots)
+	ready.allies = slots < math.min(allies, Boosts.allySlots(view))
 	ready.beasts = next(view.beasts) ~= nil and view.beast == ""
 	return ready
+end
+
+-- true when something is for sale to this player, or already bought
+function Ready.shop(view: any): boolean
+	return view ~= nil and (next(view.sale or {}) ~= nil or next(view.owned or {}) ~= nil)
 end
 
 -- true once the auto switch has been earned

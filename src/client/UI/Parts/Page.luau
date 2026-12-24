@@ -28,6 +28,29 @@ function Page.loud(parent: Instance, kind: string, size: number, text: string, c
 	return label
 end
 
+-- the big picture at the top of a left page: the colours of a magic, a name and one line under it.
+-- Models put on it stay behind the words
+function Page.picture(parent: Instance, roomy: boolean, w: number, h: number, magic: any, title: string, line: string): Frame
+	local panel = Plate.panel(parent, at(0, w, 0, h), at(0, Page.pad, 0, Page.pad), magic.deep)
+	panel.Name = "Picture"
+	panel.ClipsDescendants = true
+	Plate.rays(panel, UDim2.fromScale(1.4, 1.6), UDim2.fromScale(-0.2, -0.42), magic.main, 0.36, 7)
+	local shade = Make.box(panel, UDim2.fromScale(1, 0.5), UDim2.fromScale(0, 0.5), { BackgroundColor3 = C.ink, ZIndex = 2 })
+	Make.fade(shade, 90, { 0, 0, 1, 0.8 })
+	local letters = math.min(if roomy then 54 else 35, (w - 24) / math.max(1, #title) / 0.43)
+	Page.loud(panel, "title", letters, title, C.white, { Size = at(1, -20, 0, letters), Position = at(0, 11, 1, -letters - (if roomy then 31 else 23)), ZIndex = 3, Name = "Title" })
+	Page.loud(panel, "label", if roomy then 21 else 16, line, C.goldPale, { Size = at(1, -20, 0, 24), Position = at(0, 12, 1, if roomy then -33 else -26), ZIndex = 3, Name = "Line" })
+	return panel
+end
+
+-- how rare something is, always as a word too, in the top right corner of a picture
+function Page.rarity(panel: Instance, id: string, roomy: boolean)
+	local rarity = (Theme.Rarity :: any)[id]
+	local size = if roomy then 21 else 16
+	local wide = #rarity.name * size * 0.42 + size * 0.7
+	Page.chip(panel, rarity.name, rarity.color, at(1, -wide / 2 - size, 0, size * 1.1), size, wide, { ZIndex = 3 })
+end
+
 -- a word on a small ink blade, for Hard, Rare, Yours. position = its middle
 function Page.chip(parent: Instance, word: string, color: Color3, position: UDim2, size: number, width: number?, props: Props?): (Frame, TextLabel)
 	local blade = Plate.blade(parent, width or (#word * size * 0.42 + size * 0.7), size * 1.36, position, color, props)

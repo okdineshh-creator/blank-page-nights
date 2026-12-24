@@ -23,11 +23,12 @@ export type Options = {
 	name: string?, -- left out on very small cards
 	rarity: string?,
 	met: boolean, -- false = a dark shape on old paper
+	veil: boolean?, -- met, but not yours yet
 	star: number?, mostStars: number?,
 	tier: number?, wait: number?,
 	still: boolean?, -- stands still: for pages with many cards
 }
-export type Card = { box: TextButton, on: (boolean) -> (), beat: () -> () }
+export type Card = { box: TextButton, on: (boolean) -> (), use: (boolean) -> (), beat: () -> () }
 
 function Card.new(parent: Instance, clean: any, o: Options, fn: (() -> ())?): Card
 	local b = Button.bare(parent, at(0, o.w, 0, o.h), at(0, o.x, 0, o.y), fn or function() end, nil, "ui.tap")
@@ -57,6 +58,9 @@ function Card.new(parent: Instance, clean: any, o: Options, fn: (() -> ())?): Ca
 			Size = at(1, -8, 0, words + 3), Position = at(0, 4, 1, -words - 6), TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3,
 		})
 	end
+	if met and o.veil then
+		Make.box(panel, UDim2.fromScale(1, 1), nil, { BackgroundColor3 = C.ink, BackgroundTransparency = 0.45, ZIndex = 2, Name = "Veil" })
+	end
 	if o.rarity and met then
 		local gem = Plate.gem(panel, at(0, 11, 0, 11), 11, (Theme.Rarity :: any)[o.rarity].color, { ZIndex = 4, Name = "Rarity" })
 		Make.stroke(gem, C.ink, 1.6)
@@ -64,12 +68,25 @@ function Card.new(parent: Instance, clean: any, o: Options, fn: (() -> ())?): Ca
 	if o.star and o.star > 0 then
 		Page.stars(panel, o.star, o.mostStars or o.star, at(0, 5, 0, if o.rarity then 25 else 10), 8)
 	end
+	local mark: Frame? = nil
 	return {
 		box = b,
 		on = function(chosen: boolean)
 			edge.Color = if chosen then C.gold else C.ink
 			edge.Thickness = math.max(1, (if chosen then 3.4 else 2) * Fit.unit)
 			b.ZIndex = if chosen then 3 else 1
+		end,
+		-- the gold stone on the one you use
+		use = function(yes: boolean)
+			if mark then
+				mark:Destroy()
+				mark = nil
+			end
+			if yes then
+				local new = Plate.gem(b, at(1, -2, 0, 2), math.clamp(o.w * 0.22, 13, 19), C.gold, { ZIndex = 6, Name = "InUse" })
+				Make.stroke(new, C.ink, 1.6)
+				mark = new
+			end
 		end,
 		beat = function()
 			Motion.beat(b, 1.1)
