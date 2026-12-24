@@ -26,10 +26,10 @@ export type Shape = {
 	mover: number, -- which moving group it belongs to, 0 = none
 }
 export type Light = { at: Vector3, color: Color3, range: number, power: number, lamp: boolean, fine: boolean, far: boolean, thing: number, mover: number }
-export type Spark = { cf: CFrame, size: Vector3, rate: number, thing: number }
-export type Sign = { cf: CFrame, w: number, h: number, text: string, color: Color3, font: string, thing: number }
+export type Spark = { cf: CFrame, size: Vector3, rate: number, thing: number, smoke: boolean }
+export type Sign = { cf: CFrame, w: number, h: number, text: string, color: Color3, font: string, thing: number, mover: number }
 export type Mark = { name: string, cf: CFrame, size: Vector3 }
-export type Mover = { kind: string, name: string?, cf: CFrame, amount: number, period: number, phase: number, extra: number }
+export type Mover = { kind: string, name: string?, cf: CFrame, amount: number, period: number, phase: number, extra: number, path: { Vector3 }? }
 export type Thing = { at: Vector3, hub: boolean, last: boolean, first: boolean }
 
 local Kit = {}
@@ -141,10 +141,18 @@ function Kit.far(self: Kit, fn: () -> ())
 	self.isFar = keep
 end
 
--- A group that moves on every phone, around the current place. kind:
---   swing  rocks like a bell (amount degrees)      spin  turns (period seconds a turn)
---   bob    floats up and down (amount studs)       drift rides a circle (amount = radius, extra = height wobble)
---   sway   leans like a hanging lantern            fly   circles and flaps (extra = 1 left wing, 2 right wing)
+-- A group that moves on every phone, around the current place. kind (src/shared/Looks/Areas/Motion.luau does the moving):
+--   swing  rocks like a bell (amount degrees)      spin   turns (period seconds a turn)
+--   toll   a great bell that rings, then rests (period seconds between peals, extra = seconds for one swing)
+--   bob    floats up and down (amount studs)       drift  rides a circle (amount = radius, extra = height wobble)
+--   sway   a hanging lantern or sign, swings harder when somebody runs past (amount degrees)
+--   leaf   a tree crown that leans with the wind   bend   grass: wind, and it leans away from the player
+--   cloth  strip number amount of a hanging banner, extra high      flag  the same, flying toward +x, extra long
+--   travel crosses the whole sky (amount = how far, period = how long)
+--   page   turns over like a page around z (amount degrees)         door  opens when somebody is within extra studs
+--   press  a plank 20 wide that sinks by amount underfoot, extra = half its depth, period = the pitch of its note
+--   hop    jumps amount high when somebody runs within extra studs
+--   fly    circles and flaps (extra = 1 left wing, 2 right wing)
 --   flee   sits until a player comes near, then flies three rounds (amount = how high, period = how long, extra as fly)
 function Kit.moving(self: Kit, kind: string, amount: number, period: number, fn: () -> (), extra: number?, phase: number?)
 	local keep = self.mover
@@ -152,6 +160,24 @@ function Kit.moving(self: Kit, kind: string, amount: number, period: number, fn:
 	self.mover = #self.movers
 	fn()
 	self.mover = keep
+end
+
+-- a number from 0 to 1 that depends on the place, so neighbours never move as one
+function Kit.tempo(self: Kit): number
+	local p = self.cf.Position
+	return (p.X * 0.137 + p.Y * 0.051 + p.Z * 0.211) % 1
+end
+
+-- a boat, duck or cart that goes round a closed path of corners { x, y, z }, front first. speed in studs a second,
+-- rock = how much it bobs
+function Kit.path(self: Kit, points: { { number } }, speed: number, fn: () -> (), rock: number?, phase: number?)
+	local path: { Vector3 } = {}
+	for i, p in points do
+		path[i] = self.cf * Vector3.new(p[1], p[2], p[3])
+	end
+	local i = #self.movers + 1
+	self:moving("path", speed, 2.6, fn, rock or 0, phase or self:tempo())
+	self.movers[i].path = path
 end
 
 -- a group the game looks up by name, such as the barrier's cracks or a gate's lock
@@ -277,7 +303,11 @@ end
 -- ───────────── lights, signs, marks ─────────────
 -- glowing motes that rise inside a box, for ruins and magic places. rate = how many a second
 function Kit.motes(self: Kit, sx: number, sy: number, sz: number, x: number, y: number, z: number, rate: number)
-	table.insert(self.sparks, { cf = self.cf * CFrame.new(x, y, z), size = Vector3.new(sx, sy, sz), rate = rate, thing = self.thing })
+	table.insert(self.sparks, { cf = self.cf * CFrame.new(x, y, z), size = Vector3.new(sx, sy, sz), rate = rate, thing = self.thing, smoke = false })
+end
+-- smoke from a chimney. size = how wide a puff gets
+function Kit.smoke(self: Kit, x: number, y: number, z: number, size: number)
+	table.insert(self.sparks, { cf = self.cf * CFrame.new(x, y, z), size = Vector3.new(size, 1, size), rate = 1, thing = self.thing, smoke = true })
 end
 
 function Kit.light(self: Kit, x: number, y: number, z: number, color: string, range: number, power: number)
@@ -289,7 +319,7 @@ end
 function Kit.sign(self: Kit, w: number, h: number, x: number, y: number, z: number, text: string, color: string, font: string?, r: { number }?)
 	local c = self.colors[color]
 	assert(c, `unknown colour "{color}"`)
-	table.insert(self.signs, { cf = self.cf * CFrame.new(x, y, z) * turn(r), w = w, h = h, text = text, color = c.color, font = font or "title", thing = self.thing })
+	table.insert(self.signs, { cf = self.cf * CFrame.new(x, y, z) * turn(r), w = w, h = h, text = text, color = c.color, font = font or "title", thing = self.thing, mover = self.mover })
 end
 -- a named place other code can find: "altar", "gate_paperwood". Faces -z
 function Kit.mark(self: Kit, name: string, x: number, y: number, z: number, size: { number }?, ry: number?)

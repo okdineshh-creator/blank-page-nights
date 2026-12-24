@@ -1,19 +1,25 @@
 --!nocheck
 -- Writes a picture scene of one area for tools/world/shoot.js, and counts its parts.
 --   lune run tools/world/look chimewick out/world/chimewick.json [percent of colour, 100] [barrier: 0 whole, 1-3 cracked, 4 gone] [day sunset night]
+--       [which second, 20] [length of a film in seconds, 0] [pictures a second, 12] [camera]
+-- A film follows somebody who runs along preview.walk of the look file, or stays at the named camera. tools/world/film.js
+-- turns it into a clip.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
 local roblox = require("@lune/roblox")
 local load = require("./load")
-local Color3, CFrame = roblox.Color3, roblox.CFrame
+local Color3, CFrame, Vector3 = roblox.Color3, roblox.CFrame, roblox.Vector3
 
 local id, out, percent = process.args[1], process.args[2], tonumber(process.args[3] or "100")
 local crack = tonumber(process.args[4] or "0")
-local light = process.args[5]
+local light = if process.args[5] ~= "" then process.args[5] else nil
+local start, length, rate = tonumber(process.args[6] or "20"), tonumber(process.args[7] or "0"), tonumber(process.args[8] or "12")
 local Kit = load("src/world/Kit")
 local Plan = load("src/world/Plan")
 local Paint = load("src/shared/Looks/Areas/Paint")
+local Motion = load("src/shared/Looks/Areas/Motion")
+local Folk = load("src/shared/Looks/Areas/Folk")
 local look = load("src/shared/Looks/Areas/" .. id)
 
 local w = Kit.new(look.seed or 7)
@@ -35,16 +41,76 @@ local function painted(thing, slot, color)
 	return if slot == "pane" and lit then Paint.LIT else color
 end
 
--- birds and other fliers are drawn somewhere on their round, everything else at rest
-local function posed(s)
-	local m = w.movers[s.mover]
-	if not m or m.kind ~= "fly" then
-		return s.cf
+-- ───────────── everything that moves, at one moment ─────────────
+local movers, home = {}, {}
+for i, m in w.movers do
+	if m.kind ~= "named" then
+		movers[i] = Motion.new(m.kind, m.cf, m.amount, m.period, m.phase, m.extra, m.path)
 	end
-	local t = m.phase * math.pi * 2
-	local side = if m.extra == 1 then -1 elseif m.extra == 2 then 1 else 0
-	local to = m.cf * CFrame.Angles(0, -t, 0) * CFrame.new(m.amount, math.sin(t * 3) * 3, 0) * CFrame.Angles(0, 0, side * math.rad(24))
-	return to * m.cf:ToObjectSpace(s.cf)
+end
+local folk = {}
+for i, spec in look.people or {} do
+	if percent >= (spec.from or 0) then
+		table.insert(folk, Folk.make(spec, Vector3.zero, i))
+	end
+end
+local FAR_OFF = Vector3.new(0, 4000, 0)
+local runner = nil -- the one a film follows
+if length > 0 then
+	runner = Folk.make({ at = { 0, 0 }, coat = "2B2433", trim = "F4C45C", hat = "hood", hatColor = "CB3B4C" }, Vector3.zero, 3)
+	table.insert(folk, runner)
+end
+
+-- where the runner is after so many seconds, and which way they go
+local walk = look.preview.walk or { { 0, 70 }, { 0, 20 } }
+local function runs(seconds)
+	local left = seconds * 20
+	for i = 1, #walk - 1 do
+		local a, b = Vector3.new(walk[i][1], 0, walk[i][2]), Vector3.new(walk[i + 1][1], 0, walk[i + 1][2])
+		local way = b - a
+		if left <= way.Magnitude then
+			return a + way.Unit * left, way.Unit, 20
+		end
+		left -= way.Magnitude
+	end
+	local n = #walk
+	local last = Vector3.new(walk[n][1], 0, walk[n][2])
+	return last, (last - Vector3.new(walk[n - 1][1], 0, walk[n - 1][2])).Unit, 0
+end
+
+-- moves the world on by dt
+local function live(now, dt, me, speed)
+	for _, m in movers do
+		Motion.answer(m, now, dt, me + Vector3.new(0, 3, 0), speed)
+	end
+	for _, p in folk do
+		if p ~= runner then
+			Folk.think(p, now, dt, me, speed)
+		end
+	end
+	if runner then
+		local at, way, fast = runs(now - start)
+		runner.walked += (at - runner.at).Magnitude
+		runner.at, runner.yaw, runner.going = at, math.atan2(-way.X, -way.Z), fast / 20
+	end
+end
+
+local function round4(cf)
+	local row = {}
+	for _, n in { cf:GetComponents() } do
+		table.insert(row, math.round(n * 10000) / 10000)
+	end
+	return row
+end
+local function placeOf(s, now, me)
+	local m = movers[s.mover]
+	return if m then Motion.pose(m, now, me) * m.cf:ToObjectSpace(s.cf) else s.cf
+end
+
+-- people have been about for a while before the first picture
+local me, speed = FAR_OFF, 0
+for i = math.max(0, math.floor(start * 15) - 600), math.floor(start * 15) do
+	live(i / 15, 1 / 15, FAR_OFF, 0)
 end
 
 -- the barrier's parts come and go
@@ -64,11 +130,12 @@ for _, s in w.shapes do
 	local done = at[s.thing] <= percent
 	local mat = if s.slot == "pane" and lit and done then "neon" elseif s.mat == "neon" and not done and s.slot ~= "keep" then "smooth" else s.mat
 	local row = { KIND[s.kind], mat, s.a, hex(painted(s.thing, s.slot, s.color)), if s.shade then 1 else 0, r3(s.size.X), r3(s.size.Y), r3(s.size.Z) }
-	for _, n in { posed(s):GetComponents() } do
-		table.insert(row, math.round(n * 10000) / 10000)
-	end
+	table.move(round4(placeOf(s, start, me)), 1, 12, 9, row)
 	if not hidden(s.mover) then
 		table.insert(shapes, row)
+		if movers[s.mover] then
+			home[#shapes] = s
+		end
 	end
 	count.far += if s.far then 1 else 0
 	count.all += 1
@@ -79,10 +146,55 @@ for _, s in w.shapes do
 	count.ovals += if s.kind == "ball" and not (s.size.X == s.size.Y and s.size.Y == s.size.Z) then 1 else 0
 	most[s.thing] = (most[s.thing] or 0) + 1
 end
+local still = #shapes
+for _, p in folk do
+	local pose = Folk.pose(p, start)
+	for _, bit in p.bits do
+		local row = { KIND[bit.kind], "smooth", 1, hex(bit.color), 1, r3(bit.size.X), r3(bit.size.Y), r3(bit.size.Z) }
+		table.move(round4(pose[bit.limb] * bit.cf), 1, 12, 9, row)
+		table.insert(shapes, row)
+	end
+end
+
+-- the pictures of a film: only what moved, as shape number and new place
+local frames = {}
+local fixed = nil
+for _, c in look.preview.cams do
+	fixed = if c.name == process.args[9] then c else fixed
+end
+local function eyes(now)
+	local at, way = runs(math.max(0, now - start - 0.12))
+	return { at.X - way.X * 24, 10.5, at.Z - way.Z * 24 }, { at.X + way.X * 14, 7, at.Z + way.Z * 14 }
+end
+for f = 1, math.floor(length * rate) do
+	local now = start + f / rate
+	local fast
+	me, _, fast = runs(now - start)
+	live(now, 1 / rate, me, fast)
+	local moved = {}
+	for i, s in home do
+		local row = round4(placeOf(s, now, me))
+		table.insert(row, 1, i - 1)
+		table.insert(moved, row)
+	end
+	local i = still
+	for _, p in folk do
+		local pose = Folk.pose(p, now)
+		for _, bit in p.bits do
+			local row = round4(pose[bit.limb] * bit.cf)
+			table.insert(row, 1, i)
+			table.insert(moved, row)
+			i += 1
+		end
+	end
+	local from, to = eyes(now)
+	table.insert(frames, { moved = moved, cam = fixed or { p = from, l = to, f = 70, focus = { me.X, 0, me.Z - 20 } } })
+end
+
 local lights = {}
 for _, l in w.lights do
 	if at[l.thing] <= percent then
-		table.insert(lights, { p = { r3(l.at.X), r3(l.at.Y), r3(l.at.Z) }, c = hex(l.color), r = l.range, power = l.power })
+		table.insert(lights, { p = { r3(l.at.X), r3(l.at.Y), r3(l.at.Z) }, c = hex(l.color), r = l.range * 0.8, power = l.power * 0.33 })
 	end
 end
 local signs = {}
@@ -116,5 +228,5 @@ local cams = {}
 for _, c in look.preview.cams do
 	table.insert(cams, c)
 end
-fs.writeFile(out, serde.encode("json", { name = id .. (if percent < 100 then "-" .. percent else "") .. (if light then "-" .. light else ""), size = look.preview.size or { 1280, 720 }, env = env, shapes = shapes, lights = lights, signs = signs, cams = cams }))
-print(`{id}: {count.all} parts ({count.all - count.fine} on weak phones, {count.far} skyline), {count.ovals} ovals, {count.clear} see-through, {count.neon} glowing, {count.moving} moving, {#w.lights} lights, {#w.signs} signs, {#w.things} objects, {#w.movers} movers`)
+fs.writeFile(out, serde.encode("json", { name = id .. (if percent < 100 then "-" .. percent else "") .. (if light then "-" .. light else ""), size = look.preview.size or { 1280, 720 }, env = env, shapes = shapes, lights = lights, signs = signs, cams = cams, frames = frames, rate = rate }))
+print(`{id}: {count.all} parts ({count.all - count.fine} on weak phones, {count.far} skyline), {count.ovals} ovals, {count.clear} see-through, {count.neon} glowing, {count.moving} moving, {#w.lights} lights, {#w.signs} signs, {#w.things} objects, {#w.movers} movers, {#folk} people`)

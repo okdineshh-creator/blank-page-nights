@@ -20,7 +20,13 @@ local PAPER: { [string]: { Color3 } } = {
 local LINES = { trim = true, wood = true, water = true }
 
 Paint.INK = INK
-Paint.LIT = Color3.fromHex("FFD98A") -- windows after sunset
+Paint.LIT = Color3.fromHex("A98248") -- windows after sunset
+
+-- On screen neon is about half again as bright as its colour and glows into what is next to it (measured in Studio), so
+-- everything that shines is painted darker than it should look
+function Paint.glow(color: Color3): Color3
+	return Color3.new(color.R * 0.66, color.G * 0.66, color.B * 0.66)
+end
 
 function Paint.isLine(slot: string): boolean
 	return LINES[slot] == true

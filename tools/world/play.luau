@@ -33,10 +33,10 @@ local function tally(id, percent)
 		local at = if group:IsA("Model") then group:GetAttribute("At") else nil
 		if at and at > 0 then
 			for _, part in group:GetChildren() do
-				local slot, hex = string.match(part.Name, "^(%w+) (%x+)")
+				local slot, hex, mat = string.match(part.Name, "^(%w+) (%x+) ?(%w*)")
 				if hex and part:IsA("BasePart") then
 					local whole = roblox.Color3.fromHex(hex)
-					local want = if at <= percent then whole else Paint.blank(slot, whole)
+					local want = if at > percent then Paint.blank(slot, whole) elseif mat == "neon" then Paint.glow(whole) else whole
 					local c = part.Color
 					if slot == "pane" and at <= percent and part.Material == roblox.Enum.Material.Neon then
 						want = Paint.LIT
@@ -54,6 +54,15 @@ local function tally(id, percent)
 	return wrong
 end
 
+-- the life of a place: things in the wind, people, and how both change on a weak phone
+local Motion, Folk = sim:need("ReplicatedStorage/Shared/Looks/Areas/Motion"), sim:need("ReplicatedStorage/Shared/Looks/Areas/Folk")
+local function life(id)
+	local near, all = Motion.count()
+	print(`{id}: {near} of {all} things move, {Folk.count()} people about`)
+	assert(near > 20 and Folk.count() > 3, id .. " stands still")
+end
+life("chimewick")
+
 tally("chimewick", 0)
 local before = os.clock()
 World.colour("chimewick", 50, Vector3.new(0, 0, -60))
@@ -65,6 +74,22 @@ sim:run(8)
 assert(tally("chimewick", 100) == 0, "the last wave left parts unpainted")
 World.colour("chimewick", 0)
 assert(tally("chimewick", 0) == 0, "a rebirth should blank the page")
+-- every other finished area: walk in, paint it, look for mistakes
+local Content = client("State") and require("./load")("src/shared/Content")
+for _, area in Content.areas do
+	if area.id ~= "chimewick" and model:FindFirstChild(area.id) and model[area.id]:FindFirstChild("Main") then
+		player.Character.HumanoidRootPart.CFrame = roblox.CFrame.new(area.origin.x, 4, area.origin.z + 70)
+		sim:run(1)
+		World.colour(area.id, 100, Vector3.new(area.origin.x, 0, area.origin.z - 60))
+		sim:run(8)
+		assert(tally(area.id, 100) == 0, area.id .. " left parts unpainted")
+		life(area.id)
+		World.colour(area.id, 0)
+	end
+end
+player.Character.HumanoidRootPart.CFrame = roblox.CFrame.new(0, 4, 70)
+sim:run(1)
+
 -- the presets
 local light = place:GetService("Lighting")
 local function lit()

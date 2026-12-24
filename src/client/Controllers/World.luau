@@ -1,7 +1,7 @@
 --!strict
 -- The world as this player sees it. Pages stay blank until waves are cleared, then colour runs out from where the last
--- enemy fell. Also the barrier, the light of each area, falling scraps, the skyline, and everything that swings or floats.
--- Nothing here is sent to anybody. How the parts are named: src/world/init.luau.
+-- enemy fell. Also the barrier, the light of each area and the skyline. What moves is in Looks/Areas: Motion (scenery),
+-- Folk (people) and Air (scraps and motes). Nothing here is sent to anybody. How the parts are named: src/world/init.luau.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,16 +12,17 @@ local Content = require(Shared.Content)
 local Ease = require(Shared.Kit.Ease)
 local Areas = Shared.Looks.Areas
 local Air = require(Areas.Air)
+local Folk = require(Areas.Folk)
 local Light = require(Areas.Light)
+local Motion = require(Areas.Motion)
 local Paint = require(Areas.Paint)
 local Run = require(script.Parent.RunView)
+local Sound = require(script.Parent.Sound)
 local State = require(script.Parent.State)
 
 local WAVE = 95 -- studs a second the colour travels
 local SOAK = 0.5 -- seconds one object takes to fill with colour
-local SEE = 420 -- studs, things further away do not move
 local FADE = 3 -- seconds from one light to the next
-local SHY = 20 -- studs, closer than this and a paper crane takes off
 local HUB = Content.openAreas[1].id
 
 local World = {}
@@ -33,6 +34,13 @@ local shown: { [string]: number } = {} -- how much of each area is painted, 0 to
 local weak = false -- drop small decoration, lamps and most of what drifts
 local dark = false -- after sunset, when windows and lamps are lit
 local nightly: { [Instance]: string } = {} -- windows, lamps and motes, and the area they are in
+
+-- the look file of an area: its light and what drifts in its air
+local PLAIN = { light = { base = "day" } }
+local function planOf(id: string): any
+	local file = Areas:FindFirstChild(id)
+	return if file then require(file) :: any else PLAIN
+end
 
 local function save(id: string): any
 	local view = State.view
@@ -54,7 +62,7 @@ local function lookOf(name: string): Look?
 		end
 		local color = Color3.fromHex(hex :: string)
 		look = {
-			color = color, blank = Paint.blank(slot :: string, color), neon = mat == "neon" and slot ~= "keep",
+			color = if mat == "neon" then Paint.glow(color) else color, blank = Paint.blank(slot :: string, color), neon = mat == "neon" and slot ~= "keep",
 			flat = slot == "ground" or slot == "path" or slot == "water", pane = slot == "pane",
 		}
 		looks[name] = look
@@ -147,9 +155,18 @@ function World.colour(id: string, percent: number, from: Vector3?)
 	if percent <= before or not from or id ~= here then
 		if percent ~= before then
 			repaint(id)
+			if id == here then
+				Folk.show(percent)
+			end
 		end
 		return
 	end
+	-- people come home behind the colour
+	task.delay(2.5, function()
+		if id == here then
+			Folk.show(shown[id])
+		end
+	end)
 	local now = os.clock()
 	for _, root in rootsOf(id) do
 		for _, group in root:GetDescendants() do
@@ -323,9 +340,21 @@ local function setDark(on: boolean)
 	end
 end
 
+-- the summon show has its own set, light and camera while it runs
+local library: any = nil
+local function inShow(): boolean
+	library = library or require(script.Parent.Parent.Library)
+	return library.busy()
+end
+
+-- Puts the light of this place back, after a show or a cutscene changed it.
+function World.refresh()
+	goal = ""
+end
+
 -- The square is always whole. Past its barrier the light follows the colour of the page.
 local function shine(at: Vector3, now: number)
-	local look = require((Areas :: any)[here]) :: any
+	local look = planOf(here)
 	local square = here == HUB and at.Z > Content.area[HUB].barrier.z
 	local percent = if square then 100 else math.round(shown[here] or 0)
 	local name = `{here} {square} {percent} {chosen}`
@@ -344,97 +373,6 @@ local function shine(at: Vector3, now: number)
 		if x >= 1 then
 			from = nil
 		end
-	end
-end
-
--- ───────────────────────── things that move ─────────────────────────
-
-type Mover = {
-	cf: CFrame, kind: string, amount: number, period: number, phase: number, extra: number, parts: { [BasePart]: CFrame },
-	since: number, -- when a shy one took off
-}
-local movers: { [Instance]: Mover } = {}
-
-local function addMoving(d: BasePart)
-	local model = d.Parent
-	local kind = model and model:GetAttribute("Kind")
-	local pivot = model and model:GetAttribute("Pivot")
-	if not model or not kind or not pivot then
-		return
-	end
-	local m = movers[model]
-	if not m then
-		local function n(name: string): number
-			return (model:GetAttribute(name) :: any) or 0
-		end
-		m = {
-			cf = pivot :: CFrame, kind = kind :: string, amount = n("Amount"), period = math.max(0.1, n("Period")),
-			phase = n("Phase") * math.pi * 2, extra = n("Extra"), parts = {}, since = -1000,
-		}
-		movers[model] = m
-	end
-	m.parts[d] = m.cf:ToObjectSpace(d.CFrame)
-end
-
-local function dropMoving(d: Instance)
-	local model = d.Parent
-	local m = model and movers[model]
-	if m then
-		m.parts[d :: BasePart] = nil
-		if next(m.parts) == nil then
-			movers[model :: Instance] = nil
-		end
-	end
-end
-
-local function poseOf(m: Mover, now: number): CFrame
-	local t = now / m.period * math.pi * 2 + m.phase
-	local a = m.amount
-	if m.kind == "spin" then
-		return m.cf * CFrame.Angles(0, t, 0)
-	elseif m.kind == "swing" then
-		return m.cf * CFrame.Angles(0, 0, math.rad(a) * math.sin(t))
-	elseif m.kind == "sway" then
-		return m.cf * CFrame.Angles(math.rad(a) * math.sin(t), 0, math.rad(a * 0.7) * math.sin(t * 0.73))
-	elseif m.kind == "bob" then
-		return m.cf + Vector3.new(0, a * math.sin(t), 0)
-	elseif m.kind == "drift" then
-		return m.cf + Vector3.new(math.cos(t) * a, math.sin(t * 2) * m.extra, math.sin(t) * a * 0.5)
-	end
-	-- fly and flee beat their wings. extra 1 and 2 are the left and right wing
-	local side = if m.extra == 1 then -1 elseif m.extra == 2 then 1 else 0
-	if m.kind == "flee" then
-		-- three rounds in the air, then back to where it sat
-		local x = math.clamp((now - m.since) / m.period, 0, 1)
-		local up = math.sin(math.pi * x)
-		local flap = if x > 0 and x < 1 then math.rad(30 * math.sin(now * 14)) else 0
-		return m.cf * CFrame.new(0, a * up, 0) * CFrame.Angles(0, -math.pi * 6 * Ease.smooth(x), 0) * CFrame.new(a * 0.7 * up, 0, 0) * CFrame.Angles(0, 0, side * flap)
-	end
-	return m.cf * CFrame.Angles(0, -t, 0) * CFrame.new(a, math.sin(t * 3) * 3, 0) * CFrame.Angles(0, 0, side * math.rad(8 + 34 * math.sin(now * 5 + m.phase)))
-end
-
-local moveParts: { BasePart }, moveTo: { CFrame } = {}, {}
-local function moveAll(now: number, eye: Vector3, me: Vector3)
-	table.clear(moveParts)
-	table.clear(moveTo)
-	local reach = if weak then 140 else SEE
-	for model, m in movers do
-		if m.kind == "flee" and now - m.since > m.period + 0.2 then
-			if now - m.since < m.period + 3 or (m.cf.Position - me).Magnitude > SHY then
-				continue -- it sits still
-			end
-			m.since = now
-		end
-		if model.Parent and (m.cf.Position - eye).Magnitude < (if model.Parent.Parent == home or model:FindFirstAncestor("World") then reach else 2000) then
-			local cf = poseOf(m, now)
-			for d, rel in m.parts do
-				table.insert(moveParts, d)
-				table.insert(moveTo, cf * rel)
-			end
-		end
-	end
-	if #moveParts > 0 then
-		Workspace:BulkMoveTo(moveParts, moveTo, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end
 
@@ -483,11 +421,18 @@ local function skyline(id: string)
 	end
 end
 
+-- the air and the people of this area
+local function settle()
+	local plan, area = planOf(here), Content.area[here]
+	Air.set(plan.life, weak)
+	Folk.set(plan, Vector3.new(area.origin.x, 0, area.origin.z), shown[here] or 0, weak)
+end
+
 local function goTo(id: string)
 	here = id
 	skyline(id)
 	repaint(id)
-	Air.set((require((Areas :: any)[id]) :: any).life, weak)
+	settle()
 	setWall(id)
 end
 
@@ -498,13 +443,13 @@ local function watch(root: Instance, id: (Instance) -> string)
 		end
 		dress(d, id(d))
 		if d:IsA("BasePart") then
-			addMoving(d)
+			Motion.add(d)
 		end
 	end
 	root.DescendantAdded:Connect(add)
 	root.DescendantRemoving:Connect(function(d)
 		nightly[d] = nil
-		dropMoving(d)
+		Motion.drop(d)
 	end)
 	for _, d in root:GetDescendants() do
 		add(d)
@@ -537,7 +482,7 @@ local function setWeak(on: boolean)
 			end
 		end
 	end
-	Air.set((require((Areas :: any)[here]) :: any).life, weak)
+	settle()
 	goal = ""
 end
 
@@ -554,7 +499,9 @@ local function step(now: number)
 	if area.id ~= here and home:FindFirstChild(area.id) then
 		goTo(area.id)
 	end
-	shine(at, now)
+	if not inShow() then
+		shine(at, now)
+	end
 	soak(now)
 	fall(now)
 end
@@ -589,6 +536,10 @@ function World.start()
 	goTo(HUB)
 	gates()
 	handLight()
+	Motion.sound = function(name: string, at: Vector3, pitch: number)
+		Sound.play("world." .. name, { at = at, pitch = pitch })
+	end
+	Folk.sound = Motion.sound
 
 	State.ready(function()
 		local function read()
@@ -609,6 +560,7 @@ function World.start()
 		if Run.area and e.colour then
 			World.colour(Run.area, e.colour, Vector3.new(e.x, 0, e.z))
 		end
+		Folk.cheer(place(), 5)
 	end)
 	Run.on("barrier", function(e)
 		local id = Run.area
@@ -618,23 +570,33 @@ function World.start()
 		cracks[id] = e.crack
 		if e.hp <= 0 then
 			breakWall(id)
+			Folk.cheer(place(), 5)
 		else
 			setWall(id)
 		end
 	end)
 
 	local tick, frames, slow, since = 0, 0, 0, os.clock()
+	local last = place()
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
 		step(now)
 		-- moving scenery needs no more than 30 pictures a second
 		tick += dt
-		if tick >= (if weak then 1 / 15 else 1 / 30) then
-			tick = 0
-			local eye = Workspace.CurrentCamera.CFrame.Position
-			moveAll(now, eye, place())
-			Air.step(now, eye)
+		if tick >= (if weak then 1 / 20 else 1 / 30) then
+			local eye, me = Workspace.CurrentCamera.CFrame.Position, place()
+			local run = (me - last) * Vector3.new(1, 0, 1) / tick
+			local speed = if run.Magnitude < 90 then run.Magnitude else 0 -- a jump to another area is not running
+			Motion.step(now, tick, eye, me, speed, weak)
+			Folk.step(now, tick, eye, me, speed)
+			if not inShow() then
+				if speed > 9 and not weak then
+					Air.kick(me - Vector3.new(0, 2.7, 0), run.Unit * -1, now)
+				end
+				Air.step(now, eye)
+			end
 			flicker(now)
+			tick, last = 0, me
 		end
 		frames += 1
 		if now - since > 5 then

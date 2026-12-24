@@ -42,20 +42,28 @@ end
 
 local function fanTree(w: W, h: number, a: string)
 	w:post(h * 0.06, h * 0.52, 0, 0, 0, "bark")
-	w:put(0, h * 0.5, 0, 0, function()
-		fan(w, h * 0.46, 7, 210, a, SOFT[a])
-	end)
-	w:put(0, h * 0.42, h * 0.03, 62, function()
-		fan(w, h * 0.34, 5, 170, SOFT[a], a)
+	w:put(0, h * 0.46, 0, 0, function()
+		w:moving("leaf", 3.2, 3.4, function()
+			w:put(0, h * 0.04, 0, 0, function()
+				fan(w, h * 0.46, 7, 210, a, SOFT[a])
+			end)
+			w:put(0, -h * 0.04, h * 0.03, 62, function()
+				fan(w, h * 0.34, 5, 170, SOFT[a], a)
+			end)
+		end, 0, w:tempo())
 	end)
 end
 
 -- folded cones, one on top of the other
 local function coneTree(w: W, h: number, a: string)
 	w:post(h * 0.07, h * 0.24, 0, 0, 0, "bark")
-	w:spire(h * 0.52, h * 0.44, h * 0.52, 0, h * 0.2, 0, a)
-	w:put(0, h * 0.46, 0, 45, function()
-		w:spire(h * 0.4, h * 0.54, h * 0.4, 0, 0, 0, SOFT[a])
+	w:put(0, h * 0.2, 0, 0, function()
+		w:moving("leaf", 2.4, 4, function()
+			w:spire(h * 0.52, h * 0.44, h * 0.52, 0, 0, 0, a)
+			w:put(0, h * 0.26, 0, 45, function()
+				w:spire(h * 0.4, h * 0.54, h * 0.4, 0, 0, 0, SOFT[a])
+			end)
+		end, 0, w:tempo())
 	end)
 end
 
@@ -63,7 +71,12 @@ end
 local function boxTree(w: W, h: number, a: string)
 	w:post(h * 0.05, h * 0.5, 0, 0, 0, "bark")
 	for i, s in { 0.36, 0.28, 0.19 } do
-		w:box(h * s, h * s, h * s, 0, h * (0.28 + i * 0.2), 0, if i == 2 then SOFT[a] else a, { r = { 45, i * 30, 35 } })
+		-- every box rocks on the one below
+		w:put(0, h * 0.4, 0, 0, function()
+			w:moving("leaf", 1.6 * i, 3, function()
+				w:box(h * s, h * s, h * s, 0, h * (i * 0.2 - 0.12), 0, if i == 2 then SOFT[a] else a, { r = { 45, i * 30, 35 } })
+			end, 0, w:tempo())
+		end)
 	end
 end
 
@@ -173,9 +186,13 @@ local function house(w: W, sx: number, h: number, sz: number)
 	end
 	-- the door and its cloth
 	w:on(3.4, 5, 0.4, -sx * 0.22, 1, -sz / 2, "timber")
-	for i = -1, 1 do
-		w:box(1, 2.2, 0.2, -sx * 0.22 + i * 1.05, 4.9, -sz / 2 - 0.3, if i == 0 then "cream" else "clothRed", { shade = false })
-	end
+	w:put(-sx * 0.22, 6, -sz / 2 - 0.3, 0, function()
+		w:moving("cloth", 1, 2, function()
+			for i = -1, 1 do
+				w:box(1, 2.2, 0.2, i * 1.05, -1.1, 0, if i == 0 then "cream" else "clothRed", { shade = false })
+			end
+		end, 1, w:tempo())
+	end)
 	Props.window(w, sx * 0.22, 1 + (if tall then h * 0.26 else h * 0.5), -sz / 2, 1.5, math.min(3.4, h * 0.3), 2)
 	if tall then
 		Props.window(w, 0, 1 + h * 0.76, -sz / 2, 1.7, h * 0.22, 3)
@@ -281,10 +298,15 @@ local function stream(w: W)
 		w:object(side * 104, 0, -121, 0, function()
 			Props.bridge(w, 16, 9, 2.2, "stepB", "clothRed", true)
 		end)
-		w:object(side * 70, -0.1, -118, side * 80, function()
-			w:moving("bob", 0.2, 3, function()
-				Props.boat(w, 1.8, "cream")
-			end)
+		-- paper boats that go with the stream, a lantern in each
+		w:object(0, 0, 0, 0, function()
+			local line = {}
+			for i = 0, 5 do
+				line[i + 1] = { side * (20 + i * 26), 0, -117 - (i % 2) * 4 }
+			end
+			Stage.flow(w, line, 4, 3, function(i)
+				Props.boat(w, 1.7, if i == 2 then "rose" else "cream")
+			end, 0.14)
 		end)
 	end
 end
@@ -342,9 +364,11 @@ local function gate(w: W)
 		pagoda(w, 9.4, 4, 7)
 		for _, a in { -1, 1 } do
 			w:put(0, 0, 0, if a < 0 then 0 else 180, function()
-				w:box(4, 13, 0.3, 0, 20, -5.4, if side < 0 then "clothRed" else "clothTeal")
-				w:box(2, 2, 0.4, 0, 21, -5.6, "gold", { r = { 0, 0, 45 } })
-				w:box(4.6, 0.6, 0.7, 0, 26.6, -5.4, "gold")
+				w:put(0, 26.5, -5.4, 0, function()
+					Props.banner(w, 4, 11, if side < 0 then "clothRed" else "clothTeal", "gold", function()
+						w:box(2, 2, 0.4, 0, 0, -0.1, "gold", { r = { 0, 0, 45 } })
+					end)
+				end)
 			end)
 		end
 		w:light(0, 8, 8, "lamp", 30, 1)
@@ -377,9 +401,63 @@ local function gate(w: W)
 	end)
 end
 
+-- ───────────── things that move and answer ─────────────
+-- a folded frog that jumps when somebody runs by
+local function frog(w: W, x: number, z: number, s: number, a: string)
+	w:object(x, 0, z, w:rand(360), function()
+		w:moving("hop", 3.4 * s, 1.2, function()
+			w:wedge(1.9 * s, 0.9 * s, 1.9 * s, 0, 0.55 * s, -0.4 * s, a)
+			w:wedge(1.9 * s, 0.9 * s, 1 * s, 0, 0.55 * s, 1 * s, a, { r = { 0, 180, 0 }, tint = -0.06 })
+			for side = -1, 1, 2 do
+				w:box(0.5 * s, 0.24 * s, 1.5 * s, side * 1.1 * s, 0.14 * s, 0.6 * s, a, { r = { 0, side * 24, 0 }, tint = -0.08 })
+				w:box(0.36 * s, 0.36 * s, 0.36 * s, side * 0.45 * s, 0.95 * s, -0.5 * s, "ink")
+			end
+		end, 12, 0)
+	end)
+end
+
+local function play(w: W)
+	-- pinwheels where the wind comes through
+	for i, p in { { 25, -14 }, { -25, -18 }, { 60, -34 }, { -60, -30 }, { 61, -96 }, { -59, -100 }, { 24, -112 }, { -22, -114 }, { 59, -156 }, { -59, -178 }, { 104, -114 }, { -104, -114 } } do
+		w:object(p[1], 0, p[2], Kit.facing(p[1], p[2], 0, -60 - (if i > 8 then 115 else 0)), function()
+			Props.pinwheel(w, 5 + i % 3 * 1.6, 5 + i % 2 * 1.6, BRIGHT[i % 3 + 1], if i % 2 == 0 then "cream" else SOFT[BRIGHT[i % 3 + 1]])
+		end)
+	end
+	for i, f in { { 27, -20 }, { -57, -20 }, { 56, -58 }, { -56, -70 }, { 23, -119 }, { -24, -108 }, { 54, -132 }, { 62, -188 }, { -62, -196 } } do
+		frog(w, f[1], f[2], 0.9 + i % 3 * 0.2, SOFT[BRIGHT[i % 3 + 1]])
+	end
+	-- long streamers over the houses
+	for i, p in { { -34, -6, 24 }, { 36, -8, 28 }, { 82, -120, 30 }, { -82, -120, 26 }, { 58, -180, 30 }, { -58, -206, 28 } } do
+		w:object(p[1], 0, p[2], 0, function()
+			Props.pennant(w, p[3], 14, ({ "clothRed", "clothTeal", "clothGold" })[i % 3 + 1], "cream")
+		end)
+	end
+	w:alwaysColour(function()
+		for i, p in { { -22, 88 }, { 22, 88 }, { -31, 52 }, { 31, 46 } } do
+			w:object(p[1], 0, p[2], Kit.facing(p[1], p[2], 0, 66), function()
+				Props.pinwheel(w, 6.5, 6.4, BRIGHT[i % 3 + 1], "cream")
+			end)
+		end
+		for i, p in { { -30, 28, 22 }, { 31, 27, 22 } } do
+			w:object(p[1], 0, p[2], 0, function()
+				Props.pennant(w, p[3], 12, if i == 1 then "clothRed" else "clothTeal", "cream")
+			end)
+		end
+		frog(w, 14, 78, 1.1, "mint")
+		frog(w, -12, 34, 0.9, "honey")
+		w:object(-27, 0, 63, Kit.facing(-27, 63, 0, 66), function()
+			Props.stall(w, "clothRed", "cream", { "amber", "red", "teal" })
+		end)
+		w:object(28, 0, 66, Kit.facing(28, 66, 0, 66), function()
+			Props.bench(w)
+		end)
+	end)
+end
+
 return function(w: W)
 	colours(w)
 	ground(w)
+	play(w)
 	town(w)
 	forest(w)
 	stream(w)
@@ -396,15 +474,6 @@ return function(w: W)
 		shyCrane(w, -20, 0.3, 40, 1, "cream", "rose")
 		shyCrane(w, 24, 0.3, 50, 0.9, "amber", "honey")
 	end)
-	for _, f in { { -26, 78, "clothTeal", "roofRed" }, { -32, 70, "clothGold", "roofTeal" } } do
-		w:alwaysColour(function()
-			w:object(f[1] :: number, 0, f[2] :: number, Kit.facing(f[1] :: number, f[2] :: number, 0, 60), function()
-				w:moving("bob", 0.35, 1.5, function()
-					Props.folk(w, f[3] :: string, f[4] :: string, 1)
-				end)
-			end)
-		end)
-	end
 	Stage.sky(w, { base = "sheetEdge" })
 	Stage.birds(w, "cream")
 	Stage.marks(w)

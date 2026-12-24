@@ -7,6 +7,14 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
+// Roblox lamps shine at full strength out to about 70% of their range and only then fall to nothing. The strength is
+// matched to a picture of the game in Studio.
+const LAMP = 2.5;
+THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replace(
+  /float getDistanceAttenuation\([^)]*\) \{[\s\S]*?\n\}/,
+  "float getDistanceAttenuation( const in float lightDistance, const in float cutoffDistance, const in float decayExponent ) {\n\treturn clamp( cutoffDistance * cutoffDistance / max( lightDistance * lightDistance, 0.01 ) - 1.0, 0.0, 1.0 );\n}",
+);
+
 const canvas = document.createElement("canvas");
 document.body.appendChild(canvas);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true });
@@ -183,7 +191,7 @@ window.shoot = (cam, q) => {
   const near = (data.lights || []).map((l) => { v.set(l.p[0], l.p[1], l.p[2]).sub(camera.position); const dist = v.length(); const front = v.dot(dir) > -l.r ? 1 : 6; return [dist * front / (l.r * 0.5 + 10), l]; }).sort((a, b) => a[0] - b[0]);
   lamps.children.forEach((p, i) => {
     const l = near[i] && near[i][1];
-    if (l) { p.color.set(l.c); p.intensity = l.power * 30; p.distance = l.r * 1.35; p.position.set(...l.p); } else p.intensity = 0;
+    if (l) { p.color.set(l.c); p.intensity = l.power * LAMP; p.distance = l.r; p.position.set(...l.p); } else p.intensity = 0;
   });
   composer.render();
   return canvas.toDataURL("image/jpeg", q || 0.9);

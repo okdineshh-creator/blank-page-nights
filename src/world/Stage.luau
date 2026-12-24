@@ -31,18 +31,26 @@ function Stage.marks(w: W, square: boolean?)
 end
 
 -- ───────────── ground ─────────────
--- the fight ground and the arrival yard, in tiles so colour can spread over them. each(x, z, i) may add to a tile
-function Stage.ground(w: W, color: string, edge: string, each: ((number) -> ())?)
+-- The fight ground and the arrival yard, in tiles so colour can spread over them. each(i) may add to a tile. float = how far
+-- a tile rises and falls, for water
+function Stage.ground(w: W, color: string, edge: string, each: ((number) -> ())?, float: number?)
 	local i = 0
 	for iz = -2, 4 do
 		for ix = -3, 3 do
 			if iz >= 0 or math.abs(ix) <= 1 then
 				i += 1
 				local here = i
-				w:object(ix * 54, 0, -iz * 54 - 12, 0, function()
-					w:box(54, 2, 54, 0, -1.3, 0, color, { tint = ((ix + iz) % 2) * 0.05 - 0.02, shade = false })
+				local function tile()
+					w:box(54, 2, 54, 0, -1.3 - (float or 0), 0, color, { tint = ((ix + iz) % 2) * 0.05 - 0.02, shade = false })
 					if each then
 						each(here)
+					end
+				end
+				w:object(ix * 54, 0, -iz * 54 - 12, 0, function()
+					if float then
+						w:moving("bob", float, 6, tile, 0, (ix + iz) * 0.9)
+					else
+						tile()
 					end
 				end)
 			end
@@ -217,9 +225,9 @@ function Stage.sky(w: W, o: Sky)
 		end)
 		for i, c in o.clouds or CLOUDS do
 			w:object(c[1], c[2], c[3], Kit.facing(c[1], c[3], 0, 0) + 180, function()
-				w:moving("drift", 7, 40 + i * 7, function()
+				w:moving("travel", 1900, 210 + i * 24, function()
 					Props.cloud(w, c[4], if i % 2 == 0 then "cloudFar" else "cloudNear", "cloudEdge", 260)
-				end, 2)
+				end, 0, 0.5)
 			end)
 		end
 		-- the Sleeping Giant, asleep on the horizon, breathing
@@ -235,13 +243,83 @@ function Stage.sky(w: W, o: Sky)
 	end)
 end
 
--- paper birds that fly over the area
+-- Paper birds over the area: small ones that circle, and flocks that pass in a row
 function Stage.birds(w: W, color: string, list: { { number } }?)
 	for _, b in list or { { -30, 62, -40, 60, 24, 2.2 }, { 60, 74, -110, 74, 30, 2.4 }, { -90, 58, -150, 50, 21, 2 }, { 20, 52, 74, 46, 19, 1.8 } } do
 		w:object(b[1], b[2], b[3], 0, function()
 			w:colourFirst()
 			Props.bird(w, b[6], b[4], b[5], color)
 		end)
+	end
+	for _, f in { { 0, 84, -30, 150, 46, 0 }, { 10, 100, -120, 190, 60, 0.45 } } do
+		for i = 0, 5 do
+			w:object(f[1], f[2] + math.abs(i - 2.5) * 1.5, f[3], 0, function()
+				w:colourFirst()
+				Props.bird(w, 1.7, f[4] + math.abs(i - 2.5) * 5, f[5], color, f[6] + i * 0.012)
+			end)
+		end
+	end
+end
+
+-- ───────────── places for houses and trees ─────────────
+-- They leave the circles, the roads and the camera free. draw(h) builds one thing, h studs tall, whose front faces -z
+local HOUSES = {
+	{ -48, -3, 11, 0, -60 }, { 50, -3, 15, 0, -60 }, { -72, 4, 15, -115, -60 }, { 74, 4, 11, 115, -60 },
+	{ 94, -132, 16, 115, -60 }, { 122, -136, 11, 115, -60 }, { 150, -124, 14, 115, -60 },
+	{ -92, -132, 11, -115, -60 }, { -120, -137, 16, -115, -60 }, { -150, -124, 11, -115, -60 },
+	{ -68, -188, 15, 0, -175 }, { 70, -166, 11, 0, -175 }, { 66, -198, 16, 0, -175 },
+}
+local TREES = {
+	{ -30, 3, 20 }, { 31, 4, 23 }, { 104, 5, 26 }, { 132, 0, 19 }, { 162, -8, 30 }, { 176, -48, 24 }, { 178, -92, 31 }, { -104, 6, 21 }, { -134, 2, 28 }, { -160, -6, 21 },
+	{ -178, -66, 29 }, { -176, -104, 22 }, { 60, -8, 17 }, { -60, -12, 16 }, { -172, -150, 27 }, { -148, -172, 32 }, { -112, -166, 24 }, { -128, -204, 30 },
+	{ -92, -214, 25 }, { -164, -218, 33 }, { 112, -168, 25 }, { 146, -186, 32 }, { 100, -206, 28 }, { 134, -224, 26 }, { 168, -214, 31 }, { 60, -226, 19 }, { -58, -228, 21 },
+}
+local GIANTS = { { -214, -34, 62 }, { -226, -128, 80 }, { -206, -216, 58 }, { 214, -14, 74 }, { 224, -88, 60 }, { 214, -200, 78 }, { 128, -276, 64 }, { -132, -280, 66 }, { 208, -280, 72 }, { -210, -280, 84 } }
+local YARD = { { -56, 30, 24 }, { -62, 56, 32 }, { -56, 84, 26 }, { 58, 32, 27 }, { 64, 62, 34 }, { 55, 88, 25 }, { 34, 112, 30 }, { -34, 113, 30 }, { 0, 118, 36 }, { -76, 96, 44 }, { 78, 104, 46 }, { -84, 40, 50 }, { 86, 34, 52 } }
+
+function Stage.houses(w: W, draw: (number, number) -> ())
+	for i, h in HOUSES do
+		w:object(h[1], 0, h[2], Kit.facing(h[1], h[2], h[4], h[5]), function()
+			draw(h[3], i)
+		end)
+	end
+end
+function Stage.trees(w: W, draw: (number, number) -> ())
+	for i, t in TREES do
+		w:object(t[1] + w:rand(-3, 3), 0, t[2] + w:rand(-3, 3), w:rand(360), function()
+			draw(t[3], i)
+		end)
+	end
+end
+-- the biggest things, just outside the page
+function Stage.giants(w: W, draw: (number, number) -> ())
+	for i, t in GIANTS do
+		w:object(t[1], 0, t[2], Kit.facing(t[1], t[2], 0, -80) + w:rand(-18, 18), function()
+			draw(t[3], i)
+		end)
+	end
+end
+-- around the arrival yard, always in colour
+function Stage.yard(w: W, draw: (number, number) -> ())
+	w:alwaysColour(function()
+		for i, t in YARD do
+			w:object(t[1], 0, t[2], Kit.facing(t[1], t[2], 0, 62) + w:rand(-14, 14), function()
+				draw(t[3], i)
+			end)
+		end
+	end)
+end
+
+-- things that drift along an open line, such as a river. They go back under the ground, out of sight
+function Stage.flow(w: W, line: { { number } }, speed: number, n: number, fn: (number) -> (), rock: number?)
+	local round = table.clone(line)
+	for i = #line, 1, -1 do
+		table.insert(round, { line[i][1], (line[i][2] :: number) - 7, line[i][3] })
+	end
+	for i = 1, n do
+		w:path(round, speed, function()
+			fn(i)
+		end, rock or 0, i / n)
 	end
 end
 

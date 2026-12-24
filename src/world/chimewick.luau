@@ -262,6 +262,16 @@ local function altar(w: W)
 					w:box(4.2, 0.1, 0.55, side * 3, 1.05, z, "glowSound", { r = { 0, 0, side * 14 } })
 				end
 			end
+			for i = 0, 2 do
+				w:put(0, 0.75 + i * 0.03, 0, 0, function()
+					w:put(0, 0, 0, 0, function()
+						w:moving("page", 152, 6, function()
+							w:box(5.7, 0.08, 7.5, 2.95, 0.42, 0, "pages")
+							w:box(3.8, 0.1, 0.5, 3, 0.45, -1.4 + i, "text")
+						end, 0, i / 3)
+					end, 0, 14)
+				end)
+			end
 			w:light(0, 4, 0, "glowSound", 32, 1.7)
 			w:motes(12, 14, 12, 0, 7, 0, 5)
 		end, 22)
@@ -336,12 +346,14 @@ local function library(w: W)
 			w:motes(16, 18, 10, 0, 12, -6, 4)
 			w:light(0, 3, -6, "libraryFire", 24, 1.4)
 			for side = -1, 1, 2 do
-				w:put(side * 5.4, 0, 0, side * -66, function()
-					w:on(5, 17, 0.7, -side * 2.5, 0, 0, "roofBlue")
-					for _, y in { 1, 9 } do
-						w:on(3.9, 7, 0.9, -side * 2.5, y, 0, "gold")
-						w:on(3.2, 6.3, 1, -side * 2.5, y + 0.35, 0, "roofBlue", { tint = 0.12 })
-					end
+				w:put(side * 5.4, 0, 0, side * -34, function()
+					w:moving("door", side * -58, 1, function()
+						w:on(5, 17, 0.7, -side * 2.5, 0, 0, "roofBlue")
+						for _, y in { 1, 9 } do
+							w:on(3.9, 7, 0.9, -side * 2.5, y, 0, "gold")
+							w:on(3.2, 6.3, 1, -side * 2.5, y + 0.35, 0, "roofBlue", { tint = 0.12 })
+						end
+					end, 30, 0)
 				end)
 			end
 			-- the eye of the library
@@ -386,12 +398,12 @@ local function rebirthBell(w: W)
 				w:ring(20, 10.8, 0.6, 3.8, -1.9, "gold")
 			end, 90)
 			w:put(0, 10.6, 0, 0, function()
-				w:moving("swing", 7, 4.6, function()
+				w:moving("toll", 11, 27, function()
 					w:post(1.2, 2.4, 0, -2.6, 0, "iron")
 					w:put(0, -2.4, 0, 0, function()
 						Props.bell(w, 12.5)
 					end)
-				end)
+				end, 3.2, 0.3)
 			end)
 			w:light(0, -4, -5, "glowPink", 30, 1.2)
 			-- two paper wings, one for each life
@@ -481,6 +493,77 @@ local function plaza(w: W)
 	end
 end
 
+-- a bridge that plays a scale when somebody runs over it
+local NOTES = { 1, 9 / 8, 5 / 4, 4 / 3, 3 / 2, 5 / 3, 15 / 8, 2 }
+local function chimeBridge(w: W)
+	w:put(0, 0, 30.4, 0, function()
+		for i, note in NOTES do
+			local z = 6.2 - (i - 1) * 1.77
+			w:put(0, 1.5 * (1 - (z / 7) ^ 2) + 0.16, z, 0, function()
+				w:moving("press", 0.24, note, function()
+					w:box(18.6 - i * 0.5, 0.36, 1.5, 0, 0, 0, if i % 2 == 0 then "pathGold" else "pathCream", { r = { math.deg(math.atan(3 * z / 49)), 0, 0 }, shade = false })
+				end, 0.9, 0)
+			end)
+		end
+	end)
+end
+
+local SIGNS = { "Bread", "Books", "Bells", "Tea", "Ink", "Maps", "Quills" }
+
+-- market stalls, benches, flags and washing. The people themselves are in Looks/Areas/chimewick.luau
+local function busy(w: W)
+	chimeBridge(w)
+	for i, s in { { -25, 19, "roofRed", "wallCream" }, { 24, 20, "roofTeal", "wallCream" }, { 17, 124, "roofOchre", "wallCream" } } do
+		facing(w, s[1] :: number, s[2] :: number, function()
+			Props.stall(w, s[3] :: string, s[4] :: string, if i == 2 then { "roofRed", "roofBlue", "roofPlum" } else { "tileC", "leafGold", "tileA" })
+		end)
+	end
+	w:object(-24.8, 0, 54, Kit.facing(-24.8, 54, -20, 58.5), function()
+		Props.easel(w)
+	end)
+	for _, b in { { -17, 45.5 }, { -34, 118 }, { 36, 22 } } do
+		facing(w, b[1], b[2], function()
+			Props.bench(w)
+		end)
+	end
+	-- flags around the canal, and ropes of flags to the gate towers
+	for i, turn in { 25, -25, 72, -70, 115, -107, 160, 180 } do
+		local a = math.rad(turn)
+		w:object(HX + math.sin(a) * 45.9, 0, HZ - math.cos(a) * 45.9, 0, function()
+			w:post(1.4, 0.8, 0, 0, 0, "stone")
+			Props.pennant(w, 17, 8, COVERS[i % #COVERS + 1], "wallCream")
+		end)
+	end
+	for side = -1, 1, 2 do
+		w:object(0, 0, 0, 0, function()
+			Props.flags(w, side * 19.4, 15.5, 28.4, side * 31, 28, 19, 2, 7, COVERS)
+		end)
+	end
+	for _, l in { { -43, 3, -64, 8 }, { -92, 100, -80, 118 }, { 92, 100, 80, 118 } } do
+		w:object(0, 0, 0, 0, function()
+			Props.laundry(w, l[1], 12.6, l[2], l[3], 12.6, l[4], 6, { "wallCream", "wallRose", "featherB", "pathGold" })
+		end)
+	end
+	-- windmills behind the gate houses, and paper balloons over the town
+	for _, m in { { -99, -3, 50, "tileA" }, { 101, -2, 45, "roofBlue" } } do
+		facing(w, m[1] :: number, m[2] :: number, function()
+			Props.mill(w, m[3] :: number, "wallCream", m[4] :: string, "featherA")
+		end)
+	end
+	for i, b in { { 118, 66, 24, "roofRed" }, { 84, 88, 15, "roofTeal" } } do
+		w:object(0, b[2] :: number, 30, 0, function()
+			local lap = {}
+			for k = 1, 20 do
+				local t = k * math.pi / 10 * (if i == 1 then 1 else -1)
+				lap[k] = { math.sin(t) * (b[1] :: number), 4 * math.sin(k * 1.9), math.cos(t) * (b[1] :: number) * 0.8 }
+			end
+			w:path(lap, 7, function()
+				Props.balloon(w, b[3] :: number, b[4] :: string, "wallCream")
+			end, 0.5, if i == 1 then 0.42 else 0.6)
+		end)
+	end
+end
+
 local function hub(w: W)
 	plaza(w)
 	for _, g in GATES do
@@ -490,16 +573,33 @@ local function hub(w: W)
 	library(w)
 	rebirthBell(w)
 	boards(w)
-	-- paper boats going round the canal
+	-- boats and ducks going round the canal
 	w:put(HX, -0.8, HZ, 0, function()
+		local function lap(r: number): { { number } }
+			local list = {}
+			for i = 1, 24 do
+				local t = i * math.pi / 12
+				list[i] = { math.sin(t) * r, 0, math.cos(t) * r }
+			end
+			return list
+		end
 		for i = 1, 5 do
-			w:moving("spin", 1, 120, function()
-				w:put(0, 0, 0, i * 72, function()
-					w:put(0, 0, -39.4, 90, function()
-						Props.boat(w, 1.6, if i % 2 == 0 then "wallRose" else "wallCream")
-					end)
-				end)
-			end, 0, 0)
+			w:path(lap(40.6), 4.2, function()
+				Props.boat(w, 1.6, if i % 2 == 0 then "wallRose" else "wallCream")
+			end, 0.16, i / 5)
+		end
+		for i = 0, 3 do
+			w:path(lap(37), 2.6, function()
+				Props.duck(w, if i == 0 then 1.5 else 0.8, if i == 0 then "featherA" else "pathGold")
+			end, 0.1, 0.62 - i * 0.013 - (if i > 0 then 0.006 else 0))
+		end
+		-- light running on the water
+		for i = 0, 1 do
+			w:moving("spin", 1, 74 + i * 22, function()
+				w:around(9, 36.4 + i * 5.4, function(k)
+					w:box(3.4 - k % 3 * 0.8, 0.1, 0.34, 0, 0.56, k % 2 * 1.4, "waterLight", { shade = false })
+				end, i * 20, i * 20 + 360)
+			end)
 		end
 	end)
 	for _, t in { { -76, 25, 17 }, { 82, 27, 18 }, { -84, 106, 15 }, { 80, 112, 15 }, { -36, 134, 16 }, { 9, 140, 14 }, { -13, 140, 15 } } do
@@ -516,14 +616,7 @@ local function hub(w: W)
 			end)
 		end, 26, 334)
 	end)
-	-- townsfolk
-	for i, f in { { -26, 27, "roofTeal", "leafRed" }, { -21, 25, "roofRed", "roofOchre" }, { 28, 26, "roofBlue", "wallCream" }, { -60, 82, "roofOchre", "roofPlum" }, { 60, 88, "roofPlum", "roofTeal" }, { 63, 84, "roofRed", "roofBlue" }, { 6, 118, "roofTeal", "roofOchre" } } do
-		facing(w, f[1] :: number, f[2] :: number, function()
-			w:moving("bob", 0.35, 1.3 + i * 0.13, function()
-				Props.folk(w, f[3] :: string, f[4] :: string, w:rand(0.85, 1.15))
-			end)
-		end)
-	end
+	busy(w)
 end
 
 -- ───────────── houses ─────────────
@@ -543,9 +636,14 @@ local function town(w: W)
 			end)
 		end
 		-- around the square
-		for _, h in { { -100, 44, 18 }, { -104, 63, 13 }, { -103, 84, 20 }, { -96, 106, 14 }, { -78, 128, 19 }, { -56, 143, 14 }, { -33, 151, 18 }, { 101, 44, 14 }, { 106, 64, 20 }, { 103, 86, 13 }, { 96, 108, 19 }, { 78, 129, 14 }, { 56, 143, 20 }, { 33, 152, 15 } } do
+		for i, h in { { -100, 44, 18 }, { -104, 63, 13 }, { -103, 84, 20 }, { -96, 106, 14 }, { -78, 128, 19 }, { -56, 143, 14 }, { -33, 151, 18 }, { 101, 44, 14 }, { 106, 64, 20 }, { 103, 86, 13 }, { 96, 108, 19 }, { 78, 129, 14 }, { 56, 143, 20 }, { 33, 152, 15 } } do
 			facing(w, h[1], h[2], function()
 				house(w, w:rand(10, 13), h[3], 10, false)
+				if i % 2 == 0 then
+					w:put(-3.6, 7.4, -6, 0, function()
+						Props.shopSign(w, COVERS[i % #COVERS + 1], SIGNS[i // 2 % #SIGNS + 1])
+					end)
+				end
 			end)
 		end
 	end)
@@ -611,14 +709,14 @@ local function greatBell(w: W)
 			w:put(0, 6, 0, 90, function()
 				Props.bookRoof(w, 28, 24, 86, 0, "roofRed", "wallCream", 4)
 			end)
-			w:moving("swing", 4, 6.5, function()
+			w:moving("toll", 8, 38, function()
 				w:post(6, 10, 0, -14, 0, "iron")
 				w:put(0, -10, 0, 0, function()
 					Props.bell(w, 47)
 					w:cyl(39.4, 1.9, 0, -27, 0, "goldDeep")
 					w:cyl(44.4, 1.6, 0, -36.9, 0, "goldDeep")
 				end)
-			end)
+			end, 5.2, 0)
 			w:light(0, -46, -16, "glowSound", 60, 1.6)
 		end)
 	end)
@@ -649,10 +747,12 @@ local function canals(w: W)
 			w:put(side * 14, 0, -0.8, side * 6, function()
 				Props.bridge(w, 14, 9, 1.6, "streetLight", "stone", true)
 			end)
-			w:put(side * -34, 0, 6, side * 6 + 90, function()
-				w:moving("bob", 0.25, 3.2, function()
-					Props.boat(w, 1.7, "wallCream")
-				end)
+			w:put(0, 0, 0, side * 6, function()
+				for i = 0, 1 do
+					w:path({ { side * -42, 0, 1.8 }, { side * 90, 0, 1.8 }, { side * 92, 0, -2.4 }, { side * -42, 0, -2.4 } }, 4, function()
+						Props.boat(w, 1.4, if i == 0 then "wallCream" else "wallRose")
+					end, 0.14, i / 2)
+				end
 			end)
 		end)
 	end
@@ -687,18 +787,19 @@ local function gatehouse(w: W)
 					w:put(0, 0, 0, face * 180, function()
 						Props.window(w, 0, 30.4, -5, 3.4, 5, 1)
 						-- a long banner with a gold bell on it
-						w:put(0, 10, -5.6, 0, function()
-							w:on(5, 15, 0.4, 0, 0, 0, if side < 0 then "ribbon" else "roofBlue")
-							w:on(5.6, 0.7, 0.8, 0, 14.6, 0, "gold")
-							w:wedge(0.4, 2.5, 2.5, 0, 0, -1.25, if side < 0 then "ribbon" else "roofBlue", { r = { 180, 90, 0 } })
-							w:cyl(2.6, 0.5, 0, 9.6, -0.1, "gold", { r = { 90, 0, 0 } })
-							w:box(3.6, 0.8, 0.5, 0, 7.9, -0.1, "gold")
-							w:cyl(1, 0.5, 0, 7, -0.1, "gold", { r = { 90, 0, 0 } })
+						w:put(0, 25, -5.8, 0, function()
+							Props.banner(w, 5, 14, if side < 0 then "ribbon" else "roofBlue", "gold", function()
+								w:cyl(2.6, 0.5, 0, 0, -0.1, "gold", { r = { 90, 0, 0 } })
+								w:box(3.4, 0.7, 0.5, 0, -1.4, -0.1, "gold")
+							end)
 						end)
 					end)
 				end
 				w:on(13, 1.4, 13, 0, 36, 0, "gold")
 				Props.bookRoof(w, 12, 12, 11, 37.4, if side < 0 then "roofRed" else "roofBlue", "wallCream")
+				w:put(0, 49.6, 0, 0, function()
+					Props.pennant(w, 11, 11, if side < 0 then "roofRed" else "roofBlue", "gold")
+				end)
 				w:put(side * -1, 35, 8, 0, function()
 					w:moving("sway", 5, 3.8, function()
 						Props.lantern(w, 3.4, "lamp", 34)
@@ -814,7 +915,9 @@ local function coverWall(w: W)
 				w:cyl(27, 1.2, 0, 74, -0.7, "coverDark", { r = { 90, 0, 0 }, shade = false })
 				-- a blank page and a pen
 				w:box(12, 16, 1.4, -1, 74, -0.9, "pages", { r = { 0, 0, 6 }, shade = false })
-				w:box(1.6, 17, 1.6, 6, 75, -1.2, "gold", { r = { 0, 0, -28 }, shade = false })
+				w:moving("drift", 2.2, 2.4, function()
+					w:box(1.6, 17, 1.6, 6, 75, -1.6, "gold", { r = { 0, 0, -28 }, shade = false })
+				end, 1.6)
 			end, 7)
 		end)
 	end)
@@ -823,7 +926,7 @@ end
 return function(w: W)
 	colours(w)
 	w:palette({
-		goldPale = "FFE3A0 light", libraryDark = "6A4838 wall", libraryGlow = "A6D0FF light neon", libraryFire = "FF8A3C light neon", plank = "B98A5E path",
+		goldPale = "FFE3A0 light", libraryDark = "6A4838 wall", libraryGlow = "A6D0FF light neon", libraryFire = "FF8A3C light neon", waterLight = "BFE6FF light",
 		pathGold = "F2C25C path", pathBlue = "6F9CE4 path", pathRose = "F2A3AC path", pathCream = "FAEFD2 path", pathTeal = "66BFB0 path",
 		gateBlack = "4A3A3E roof", gateSea = "2A6F94 roof", gateSky = "6C96E0 roof", gateIce = "A6D4F0 roof", gateMoss = "7D9A4A roof",
 		gatePaper = "FF6B5E light neon", gateGlass = "FF8A2E light neon", gateWater = "39B6FF light neon", gateStorm = "B08BFF light neon", gateFrost = "BFF4FF light neon", gateEarth = "B8E05A light neon",

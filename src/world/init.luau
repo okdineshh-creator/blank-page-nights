@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Areas = Shared.Looks.Areas
 local Air = require(Areas.Air)
 local Content = require(Shared.Content)
+local Paint = require(Areas.Paint)
 local Theme = require(Shared.Theme)
 local Kit = require(script.Kit)
 local Plan = require(script.Plan)
@@ -30,6 +31,7 @@ local PROMPT: { [string]: { string } } = {
 local MATERIAL: { [string]: Enum.Material } = {
 	smooth = Enum.Material.SmoothPlastic, neon = Enum.Material.Neon, metal = Enum.Material.Metal, ice = Enum.Material.Ice,
 }
+local POWER = 0.33 -- a Roblox lamp is at full strength for most of its range, so more than this burns out pale walls
 local UPRIGHT = CFrame.Angles(0, 0, math.rad(90))
 local BARRIER = { Piece = true, Seal = true, Glow = true, Crack1 = true, Crack2 = true, Crack3 = true }
 
@@ -53,7 +55,7 @@ local function draw(parent: Instance, s: Kit.Shape, move: CFrame)
 	local round = s.kind == "cyl"
 	local name = `{s.slot} {s.color:ToHex()}` .. (if s.mat == "smooth" then "" else " " .. s.mat)
 	local p = part(parent, name, if round then Vector3.new(s.size.Y, s.size.X, s.size.Z) else s.size, move * (if round then s.cf * UPRIGHT else s.cf))
-	p.Color, p.Material, p.Transparency, p.CastShadow = s.color, MATERIAL[s.mat] or Enum.Material.SmoothPlastic, 1 - s.a, s.shade
+	p.Color, p.Material, p.Transparency, p.CastShadow = if s.mat == "neon" then Paint.glow(s.color) else s.color, MATERIAL[s.mat] or Enum.Material.SmoothPlastic, 1 - s.a, s.shade
 	if s.solid then
 		p.CanCollide, p.CanQuery = true, true
 	end
@@ -158,6 +160,17 @@ function Build.area(id: string): (Model, Model)
 				for name, value in { Pivot = move * m.cf, Kind = m.kind, Amount = m.amount, Period = m.period, Phase = m.phase, Extra = m.extra } :: { [string]: any } do
 					g:SetAttribute(name, value)
 				end
+				if m.path then
+					local corners = {}
+					for i, p in m.path do
+						local at = move * p
+						corners[i] = string.format("%.2f %.2f %.2f", at.X, at.Y, at.Z)
+					end
+					g:SetAttribute("Path", table.concat(corners, " "))
+				end
+				if far then
+					g:SetAttribute("Sky", true)
+				end
 			end
 			if fine then
 				g:SetAttribute("Fine", true)
@@ -174,16 +187,20 @@ function Build.area(id: string): (Model, Model)
 		local p = hidden(group(l.thing, l.mover, l.fine, l.far), "lamp", Vector3.new(0.2, 0.2, 0.2), move * CFrame.new(l.at))
 		local lamp = Instance.new("PointLight")
 		lamp.Name = if l.lamp then "Lamp" else "Glow" -- lamps are lit after sunset
-		lamp.Color, lamp.Range, lamp.Brightness, lamp.Shadows = l.color, math.min(60, l.range), l.power, false
+		lamp.Color, lamp.Range, lamp.Brightness, lamp.Shadows = l.color, math.min(60, l.range * 0.8), l.power * POWER, false
 		lamp.Parent = p
 	end
 	for _, m in w.sparks do
+		if m.smoke then
+			Air.smoke(hidden(group(m.thing, 0, false, false), "smoke", Vector3.new(1, 0.2, 1), move * m.cf), m.size.X)
+			continue
+		end
 		local kind = table.clone(look.life.motes)
 		kind.rate = m.rate
 		Air.emitter(hidden(group(m.thing, 0, false, false), "motes", m.size, move * m.cf), "motes", kind, false)
 	end
 	for _, s in w.signs do
-		sign(group(s.thing, 0, false, false), s, move)
+		sign(group(s.thing, s.mover, false, false), s, move)
 	end
 	for _, m in w.marks do
 		if m.name == "floor" or m.name == "edge" then

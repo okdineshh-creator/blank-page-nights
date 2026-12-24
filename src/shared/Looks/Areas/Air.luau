@@ -47,6 +47,21 @@ function Air.emitter(parent: Part, name: string, kind: any, weak: boolean)
 	e.Parent = parent
 end
 
+-- soft puffs from a chimney
+function Air.smoke(parent: Part, size: number)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "smoke"
+	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	e.Rate, e.Lifetime, e.Speed = 1.1, NumberRange.new(4, 6), NumberRange.new(2.4, 3.2)
+	e.SpreadAngle, e.Acceleration = Vector2.new(7, 7), Vector3.new(0.9, 0.1, 0.2)
+	e.Rotation, e.RotSpeed = NumberRange.new(0, 360), NumberRange.new(-16, 16)
+	e.Color = ColorSequence.new(Color3.fromHex("FFFDF6"), Color3.fromHex("DAD6EA"))
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.4), NumberSequenceKeypoint.new(1, size * 1.5) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.45), NumberSequenceKeypoint.new(1, 1) })
+	e.LightEmission, e.LightInfluence = 0, 1
+	e.Parent = parent
+end
+
 function Air.set(new: any, weak: boolean)
 	clear()
 	plan = new
@@ -84,17 +99,58 @@ end
 
 local parts: { BasePart }, places: { CFrame } = {}, {}
 
+-- ───────────── bits of page that fly up behind a running player ─────────────
+local HIDE = CFrame.new(0, -400, 0)
+type Kick = { part: Part, born: number, from: Vector3, push: Vector3 }
+local kicks: { Kick } = {}
+local lastKick, nextKick = 0, 1
+
+function Air.kick(at: Vector3, away: Vector3, now: number)
+	if not box or now - lastKick < 0.13 then
+		return
+	end
+	lastKick = now
+	if #kicks < 12 then
+		local p = Instance.new("Part")
+		p.Name = "Kick"
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+		p.Material, p.Size = Enum.Material.SmoothPlastic, Vector3.new(0.42, 0.04, 0.55)
+		p.Parent = Workspace.CurrentCamera
+		table.insert(kicks, { part = p, born = -9, from = at, push = away })
+	end
+	local k = kicks[nextKick % #kicks + 1]
+	nextKick += 1
+	local colors = plan.scraps and plan.scraps.colors or { "FFF3D6" }
+	k.part.Color = Color3.fromHex(colors[math.random(#colors)])
+	k.born, k.from = now, at + Vector3.new(math.random() - 0.5, 0.2, math.random() - 0.5)
+	k.push = away * (1.5 + math.random() * 2) + Vector3.new(math.random() * 4 - 2, 5 + math.random() * 4, math.random() * 4 - 2)
+end
+
+local function fly(now: number)
+	for i, k in kicks do
+		local x = now - k.born
+		if x < 2 then
+			-- up at once, then rocking down like a sheet of paper
+			local up = k.push.Y * x * math.exp(-x * 1.6)
+			local at = k.from + Vector3.new(k.push.X, 0, k.push.Z) * (1 - math.exp(-x * 1.4)) + Vector3.new(0.5 * math.sin(x * 6 + i), up, 0)
+			table.insert(parts, k.part)
+			table.insert(places, CFrame.new(at) * CFrame.Angles(0.9 * math.sin(x * 6 + i), i + x * 2, 0.8 * math.cos(x * 5)))
+		elseif x < 3 then
+			table.insert(parts, k.part)
+			table.insert(places, HIDE)
+		end
+	end
+end
+
 -- Keeps everything in a box around the eye.
 function Air.step(now: number, eye: Vector3)
 	if box then
 		box.CFrame = CFrame.new(eye)
 	end
-	if #scraps == 0 then
-		return
-	end
 	table.clear(parts)
 	table.clear(places)
-	local kind = plan.scraps
+	fly(now)
+	local kind = plan and plan.scraps
 	for i, s in scraps do
 		local x = s.at.X + math.sin(now * 0.7 + i) * kind.drift + now * kind.wind
 		local y = s.at.Y - now * kind.fall * s.speed
@@ -104,7 +160,9 @@ function Air.step(now: number, eye: Vector3)
 		table.insert(parts, s.part)
 		table.insert(places, CFrame.new(at) * CFrame.Angles(s.spin.X * now, s.spin.Y * now, s.spin.Z * now))
 	end
-	Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
+	if #parts > 0 then
+		Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
+	end
 end
 
 return Air

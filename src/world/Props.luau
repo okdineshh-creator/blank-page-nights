@@ -8,7 +8,7 @@ local P = {}
 
 P.palette = {
 	-- paper, stone, wood and metal
-	pages = "FFF3D6 wall", timber = "6E4A34 wood", ink = "2B2433 trim", gold = "F2BE4E trim metal", goldDeep = "B57E2A trim",
+	plank = "B98A5E wood", pages = "FFF3D6 wall", timber = "6E4A34 wood", ink = "2B2433 trim", gold = "F2BE4E trim metal", goldDeep = "B57E2A trim",
 	stone = "DCCBAA rock", stoneDark = "AFA095 rock", iron = "4A4552 trim", moss = "8FAE5A leaf",
 	-- light. A pane is glass by day and lit after sunset
 	glow = "9CCBE4 pane", lamp = "FFC861 light neon", pane = "7FB2D2 pane", white = "FFFFFF light neon",
@@ -123,11 +123,12 @@ function P.house(w: W, o: House)
 	if o.chimney then
 		w:on(2, 5, 2, ux * 0.27, top + rise * 0.3, uz * 0.2, "stoneDark")
 		w:on(2.6, 0.7, 2.6, ux * 0.27, top + rise * 0.3 + 5, uz * 0.2, "timber")
+		w:smoke(ux * 0.27, top + rise * 0.3 + 6, uz * 0.2, 2.6)
 	end
 	if o.bell then
 		w:put(0, top + rise - 0.4, -uz / 2 - 0.9, 0, function()
 			w:fine(function()
-				w:moving("swing", 9, 3.2, function()
+				w:moving("swing", 16, 2.6, function()
 					P.bell(w, 2.3, true)
 				end)
 			end)
@@ -207,7 +208,7 @@ function P.lamp(w: W, h: number?, bright: number?)
 	w:post(0.42, tall, 0, 1.3, 0, "timber")
 	w:bar(0, tall + 1.2, 0, 0, tall + 1.7, -2.3, 0.3, "timber")
 	w:put(0, tall + 1.6, -2.2, 0, function()
-		w:moving("sway", 5, 3.4, function()
+		w:moving("sway", 8, 2.9, function()
 			P.lantern(w, 1.9, "lamp", bright or 24)
 		end)
 	end)
@@ -222,7 +223,9 @@ end
 function P.lanternRope(w: W, ax: number, ay: number, az: number, bx: number, by: number, bz: number, sag: number, n: number, colors: { string })
 	w:rope(ax, ay, az, bx, by, bz, sag, 0.16, "ink", n + 1, function(x, y, z, i)
 		w:put(x, y, z, 0, function()
-			P.lantern(w, 1.35, colors[(i - 1) % #colors + 1])
+			w:moving("sway", 7, 2.7, function()
+				P.lantern(w, 1.35, colors[(i - 1) % #colors + 1])
+			end, 0, i * 0.17)
 		end)
 	end)
 end
@@ -231,7 +234,11 @@ end
 function P.flags(w: W, ax: number, ay: number, az: number, bx: number, by: number, bz: number, sag: number, n: number, colors: { string })
 	local turn = deg(atan2(bx - ax, bz - az)) + 90
 	w:rope(ax, ay, az, bx, by, bz, sag, 0.12, "ink", n + 1, function(x, y, z, i)
-		w:box(1.1, 1.5, 0.1, x, y - 0.8, z, colors[(i - 1) % #colors + 1], { r = { 0, turn, 0 }, shade = false })
+		w:put(x, y, z, turn, function()
+			w:moving("sway", 20, 1.7, function()
+				w:box(1.3, 1.7, 0.1, 0, -0.9, 0, colors[(i - 1) % #colors + 1], { shade = false })
+			end, 0, i * 0.13)
+		end)
 	end)
 end
 
@@ -324,27 +331,197 @@ function P.barrier(w: W, columns: number, rows: number, light: string, piece: (n
 	end
 end
 
--- a small townsperson: a coat, a round face, a hat
-function P.folk(w: W, coat: string, hat: string, s: number)
-	w:post(2 * s, 1.5 * s, 0, 0, 0, coat)
-	w:post(1.6 * s, 1.1 * s, 0, 1.5 * s, 0, coat)
-	w:ball(2 * s, 2 * s, 2 * s, 0, 3.4 * s, 0, "skin")
-	w:post(2.5 * s, 0.3 * s, 0, 4 * s, 0, hat)
-	w:post(1.5 * s, 1.1 * s, 0, 4.2 * s, 0, hat)
-	for side = -1, 1, 2 do
-		w:box(0.24 * s, 0.5 * s, 0.2 * s, side * 0.4 * s, 3.4 * s, -0.95 * s, "ink")
+-- ───────────── cloth in the wind ─────────────
+-- a hanging banner around the current place, its top at 0. It is cut in strips so it can wave. sign draws on the middle
+function P.banner(w: W, wide: number, high: number, cloth: string, trim: string, sign: (() -> ())?)
+	local n = math.clamp(math.round(high / 3), 3, 5)
+	local h = high / n
+	w:box(wide + 0.8, 0.6, 0.7, 0, 0.1, 0, trim)
+	for i = 1, n do
+		w:moving("cloth", i, 2.4, function()
+			w:box(wide, h + 0.12, 0.24, 0, -(i - 0.5) * h, 0, cloth)
+			w:fine(function()
+				for side = -1, 1, 2 do
+					w:box(0.35, h + 0.12, 0.3, side * (wide / 2 - 0.4), -(i - 0.5) * h, 0, trim)
+				end
+			end)
+			if i == 2 and sign then
+				w:put(0, -1.5 * h, 0, 0, sign)
+			elseif i == n then
+				for side = -1, 1, 2 do
+					w:wedge(0.24, wide / 2, h * 0.7, side * wide / 4, -high - h * 0.35 - wide / 4, 0, cloth, { r = { 90, 0, side * -90 } })
+				end
+			end
+		end, h, w:tempo())
 	end
+end
+
+-- a flag on a pole that stands on the current place
+function P.pennant(w: W, high: number, long: number, cloth: string, trim: string)
+	w:post(math.max(0.3, high * 0.03), high, 0, 0, 0, "timber")
+	w:ball(high * 0.07, high * 0.07, high * 0.07, 0, high, 0, "gold")
+	w:put(0, high * 0.86, 0, 0, function()
+		local piece = long / 3
+		for i = 1, 3 do
+			w:moving("flag", i, 1.9, function()
+				w:box(piece + 0.1, long * (0.46 - i * 0.1), 0.14, (i - 0.5) * piece, 0, 0, if i == 2 then trim else cloth, { shade = false })
+			end, piece, w:tempo())
+		end
+	end)
+end
+
+-- washing on a line between two points
+function P.laundry(w: W, ax: number, ay: number, az: number, bx: number, by: number, bz: number, n: number, colors: { string })
+	local turn = deg(atan2(bx - ax, bz - az)) + 90
+	w:rope(ax, ay, az, bx, by, bz, 1.2, 0.1, "ink", n + 1, function(x, y, z, i)
+		w:put(x, y, z, turn, function()
+			w:moving("cloth", 1, 1.9, function()
+				w:box(1.7 + (i % 3) * 0.4, 2.2 + (i % 2) * 0.8, 0.12, 0, -1.1 - (i % 2) * 0.4, 0, colors[(i - 1) % #colors + 1], { shade = false })
+			end, 3, i * 0.21)
+		end)
+	end)
+end
+
+-- a sign over a door that swings on its bracket
+function P.shopSign(w: W, board: string, words: string)
+	w:box(0.3, 0.3, 3, 0, 0, -1.3, "ink")
+	w:put(0, -0.2, -1.7, 90, function()
+		w:moving("sway", 9, 2.2, function()
+			w:box(3.4, 1.7, 0.3, 0, -1.1, 0, "timber")
+			w:box(3, 1.3, 0.4, 0, -1.1, 0, board)
+			for face = 0, 1 do
+				w:put(0, 0, 0, face * 180, function()
+					w:sign(2.8, 1.1, 0, -1.1, -0.24, words, "goldPale", "title")
+				end)
+			end
+		end, 0, w:tempo())
+	end)
+end
+
+-- ───────────── busy places ─────────────
+-- a windmill whose sails turn
+function P.mill(w: W, h: number, wall: string, roof: string, cloth: string)
+	w:post(h * 0.42, 1.4, 0, 0, 0, "stoneDark")
+	for i = 0, 3 do
+		w:post(h * (0.36 - i * 0.045), h * 0.2, 0, 1 + i * h * 0.2, 0, wall, { tint = -0.05 + i * 0.03 })
+	end
+	w:post(h * 0.29, h * 0.03, 0, h * 0.8 + 1, 0, "timber")
+	w:spire(h * 0.27, h * 0.24, h * 0.27, 0, h * 0.82 + 1, 0, roof)
+	w:on(h * 0.09, h * 0.14, 0.5, 0, 1, -h * 0.18, "timber")
+	P.window(w, 0, h * 0.46, -h * 0.155, h * 0.08, h * 0.09)
+	w:bar(0, h * 0.8, 0, 0, h * 0.8, -h * 0.24, h * 0.04, "timber", nil, true)
+	w:put(0, h * 0.8, -h * 0.25, 0, function()
+		w:moving("spin", 1, 9, function()
+			w:put(0, 0, 0, 0, function()
+				w:cyl(h * 0.07, h * 0.03, 0, 0, 0, "gold", { r = { 90, 0, 0 } })
+				for i = 0, 3 do
+					w:put(0, 0, 0, 0, function()
+						w:box(h * 0.022, h * 0.48, h * 0.02, 0, h * 0.24, 0, "timber")
+						w:box(h * 0.11, h * 0.36, 0.2, h * 0.06, h * 0.28, 0, cloth)
+						w:box(h * 0.11, h * 0.02, 0.3, h * 0.06, h * 0.28, 0, "timber")
+					end, 0, i * 90)
+				end
+			end, -90)
+		end, 0, w:tempo())
+	end, 90)
+end
+
+-- a market stall with a striped roof that flaps
+function P.stall(w: W, a: string, b: string, goods: { string })
+	w:on(7.4, 2.8, 2.6, 0, 0, 0, "plank")
+	w:on(7.9, 0.35, 3.1, 0, 2.8, 0, "timber")
+	for side = -1, 1, 2 do
+		w:post(0.4, 7.4, side * 3.6, 0, 1.4, "timber")
+		w:post(0.4, 6.4, side * 3.6, 0, -1.6, "timber")
+	end
+	for i = 0, 4 do
+		w:box(1.66, 0.22, 4.6, (i - 2) * 1.62, 7.1, -0.2, if i % 2 == 0 then a else b, { r = { 17, 0, 0 } })
+		w:put((i - 2) * 1.62, 6.45, -2.4, 0, function()
+			w:moving("cloth", 1, 1.6, function()
+				w:box(1.6, 1.1, 0.14, 0, -0.5, 0, if i % 2 == 0 then a else b, { shade = false })
+			end, 1, i * 0.12)
+		end)
+	end
+	w:fine(function()
+		for i = 1, 7 do
+			local d = 0.7 + (i % 3) * 0.16
+			w:ball(d, d, d, -3.2 + (i - 1) * 1.05, 3.4, -0.4 + (i % 2) * 0.8, goods[i % #goods + 1])
+		end
+	end)
+end
+
+function P.bench(w: W)
+	w:on(5, 0.4, 1.5, 0, 1.3, 0, "plank")
+	w:box(5, 1.3, 0.3, 0, 2.6, 0.8, "plank", { r = { -10, 0, 0 } })
+	for side = -1, 1, 2 do
+		w:on(0.5, 1.4, 1.6, side * 2, 0, 0.1, "iron")
+	end
+end
+
+-- an easel with a half finished picture
+function P.easel(w: W)
+	for side = -1, 1, 2 do
+		w:bar(side * 1.3, 0, -0.2, side * 0.3, 5.6, 0.5, 0.22, "timber")
+	end
+	w:bar(0, 0, 2, 0, 5.4, 0.6, 0.22, "timber")
+	w:box(3.6, 2.8, 0.24, 0, 3.6, 0, "pages", { r = { -8, 0, 0 } })
+	w:box(3.4, 1, 0.3, 0, 2.95, 0, "leafRed", { r = { -8, 0, 0 } })
+	w:box(1.7, 1.5, 0.3, -0.82, 4.15, -0.08, "roofBlue", { r = { -8, 0, 0 } })
+	w:box(1.2, 0.9, 0.34, -0.7, 3.5, 0, "tileA", { r = { -8, 0, 0 } })
+end
+
+-- a paper pinwheel on a stick
+function P.pinwheel(w: W, high: number, d: number, a: string, b: string)
+	w:post(d * 0.07, high, 0, 0, 0, "timber")
+	w:put(0, high, -d * 0.08, 0, function()
+		w:moving("spin", 1, 2.2, function()
+			w:put(0, 0, 0, 0, function()
+				for i = 0, 3 do
+					w:put(0, 0, 0, 0, function()
+						w:wedge(d * 0.04, d * 0.46, d * 0.46, d * 0.23, d * 0.23, 0, if i % 2 == 0 then a else b, { r = { 0, 90, 0 }, shade = false })
+					end, 0, i * 90)
+				end
+				w:cyl(d * 0.14, d * 0.1, 0, 0, 0, "gold", { r = { 90, 0, 0 } })
+			end, -90)
+		end, 0, w:tempo())
+	end, 90)
+end
+
+-- a folded paper duck
+function P.duck(w: W, s: number, color: string)
+	w:box(1.3 * s, 0.9 * s, 1.9 * s, 0, 0.35 * s, 0, color)
+	w:wedge(1.3 * s, 0.7 * s, 0.8 * s, 0, 0.45 * s, 1.2 * s, color, { r = { 0, 180, 0 } })
+	w:box(0.5 * s, 1.1 * s, 0.5 * s, 0, 1.2 * s, -0.7 * s, color)
+	w:box(0.8 * s, 0.7 * s, 0.9 * s, 0, 1.8 * s, -0.9 * s, color, { tint = 0.06 })
+	w:box(0.5 * s, 0.24 * s, 0.6 * s, 0, 1.65 * s, -1.6 * s, "gold")
+end
+
+-- a paper balloon with a basket, drifting over the roofs
+function P.balloon(w: W, d: number, a: string, b: string)
+	w:ball(d, d, d, 0, d * 1.3, 0, a)
+	for i = 0, 2 do
+		w:cyl(d * 1.01, d * 0.07, 0, d * (1.12 + i * 0.18), 0, if i == 1 then "gold" else b, { tint = -0.02 })
+	end
+	w:cyl(d * 0.44, d * 0.2, 0, d * 0.82, 0, b)
+	for i = 0, 3 do
+		local t = i * math.pi / 2 + 0.78
+		w:bar(cos(t) * d * 0.16, d * 0.24, sin(t) * d * 0.16, cos(t) * d * 0.21, d * 0.76, sin(t) * d * 0.21, 0.2, "ink")
+	end
+	w:on(d * 0.3, d * 0.2, d * 0.3, 0, d * 0.06, 0, "plank")
+	w:on(d * 0.34, d * 0.04, d * 0.34, 0, d * 0.24, 0, "timber")
 end
 
 -- ───────────── ground life ─────────────
 -- blades of grass that all lean with the wind, with a flower now and then
 function P.tuft(w: W, s: number, flower: string?)
-	for i = 1, 3 do
-		w:box(0.34 * s, w:rand(1.5, 2.6) * s, 0.14 * s, (i - 2) * 0.42 * s, 0.9 * s, w:rand(-0.3, 0.3) * s, if i == 2 then "grassTip" else "grass", { r = { w:rand(-8, 8), w:rand(360), 16 + i * 5 }, shade = false })
-	end
-	if flower then
-		w:ball(0.7 * s, 0.7 * s, 0.7 * s, 0.7 * s, 2 * s, 0, flower, { shade = false })
-	end
+	w:moving("bend", 9, 2.1, function()
+		for i = 1, 3 do
+			w:box(0.34 * s, w:rand(1.5, 2.6) * s, 0.14 * s, (i - 2) * 0.42 * s, 0.9 * s, w:rand(-0.3, 0.3) * s, if i == 2 then "grassTip" else "grass", { r = { w:rand(-8, 8), w:rand(360), 16 + i * 5 }, shade = false })
+		end
+		if flower then
+			w:ball(0.7 * s, 0.7 * s, 0.7 * s, 0.7 * s, 2 * s, 0, flower, { shade = false })
+		end
+	end, 0, w:tempo())
 end
 
 -- a cliff of broken columns with grass on every ledge, standing on y. The tall side is at the back, +z
@@ -374,8 +551,8 @@ function P.ruin(w: W, s: number, rock: string)
 end
 
 -- a folded paper bird that circles the current place. amount = how wide, period = seconds a round
-function P.bird(w: W, s: number, wide: number, period: number, color: string)
-	local phase = w:rand()
+function P.bird(w: W, s: number, wide: number, period: number, color: string, start: number?)
+	local phase = start or w:rand()
 	w:moving("fly", wide, period, function()
 		w:box(0.7 * s, 0.6 * s, 2.6 * s, 0, 0, 0, color, { shade = false })
 		w:box(0.4 * s, 0.4 * s, 1.5 * s, 0, 0.5 * s, 1.8 * s, color, { r = { -24, 0, 0 }, shade = false })
@@ -394,12 +571,20 @@ function P.oldTree(w: W, h: number, leaf: string, leaf2: string)
 	for i = 1, 5 do
 		local a = i * 72 * math.pi / 180
 		w:bar(0, h * 0.1, 0, cos(a) * h * 0.17, -0.5, sin(a) * h * 0.17, h * 0.06, "bark", nil, true)
-		w:bar(0, h * 0.4, 0, cos(a + 0.5) * h * 0.22, h * 0.62, sin(a + 0.5) * h * 0.22, h * 0.045, "bark", nil, true)
-		local d = h * w:rand(0.3, 0.38)
-		w:ball(d, d, d, cos(a + 0.5) * h * 0.27, h * w:rand(0.62, 0.72), sin(a + 0.5) * h * 0.27, if i % 2 == 0 then leaf else leaf2)
+		local d, up = h * w:rand(0.3, 0.38), h * w:rand(0.62, 0.72)
+		w:put(0, h * 0.4, 0, 0, function()
+			w:moving("leaf", 2.6, 4.4, function()
+				w:bar(0, 0, 0, cos(a + 0.5) * h * 0.22, h * 0.22, sin(a + 0.5) * h * 0.22, h * 0.045, "bark", nil, true)
+				w:ball(d, d, d, cos(a + 0.5) * h * 0.27, up - h * 0.4, sin(a + 0.5) * h * 0.27, if i % 2 == 0 then leaf else leaf2)
+			end, 0, i * 0.17)
+		end)
 	end
-	w:ball(h * 0.46, h * 0.46, h * 0.46, 0, h * 0.84, 0, leaf)
-	w:ball(h * 0.26, h * 0.26, h * 0.26, h * 0.16, h * 1, h * 0.05, leaf2)
+	w:put(0, h * 0.5, 0, 0, function()
+		w:moving("leaf", 2.2, 5, function()
+			w:ball(h * 0.46, h * 0.46, h * 0.46, 0, h * 0.34, 0, leaf)
+			w:ball(h * 0.26, h * 0.26, h * 0.26, h * 0.16, h * 0.5, h * 0.05, leaf2)
+		end, 0, 0.5)
+	end)
 end
 
 -- paper hills and mountains along x, standing on y. Fronts face +z
@@ -427,12 +612,17 @@ end
 function P.tree(w: W, h: number, leaf: string, leaf2: string, r: number?)
 	local round = r or h * 0.36
 	w:bar(0, 0, 0, h * 0.05, h * 0.5, 0, h * 0.075, "bark", nil, true)
-	w:bar(h * 0.05, h * 0.42, 0, -h * 0.12, h * 0.68, h * 0.05, h * 0.05, "bark", nil, true)
-	w:ball(round * 1.5, round * 1.5, round * 1.5, h * 0.06, h * 0.78, 0, leaf)
-	w:ball(round * 1.15, round * 1.15, round * 1.15, -h * 0.2, h * 0.66, h * 0.08, leaf2)
-	w:ball(round * 1.05, round * 1.05, round * 1.05, h * 0.27, h * 0.62, -h * 0.05, leaf2)
-	w:fine(function()
-		w:ball(round * 0.8, round * 0.8, round * 0.8, h * 0.02, h * 0.62, -h * 0.2, leaf)
+	-- the crown leans with the wind
+	w:put(h * 0.05, h * 0.44, 0, 0, function()
+		w:moving("leaf", 4, 3.6, function()
+			w:bar(0, 0, 0, -h * 0.17, h * 0.24, h * 0.05, h * 0.05, "bark", nil, true)
+			w:ball(round * 1.5, round * 1.5, round * 1.5, h * 0.01, h * 0.34, 0, leaf)
+			w:ball(round * 1.15, round * 1.15, round * 1.15, -h * 0.25, h * 0.22, h * 0.08, leaf2)
+			w:ball(round * 1.05, round * 1.05, round * 1.05, h * 0.22, h * 0.18, -h * 0.05, leaf2)
+			w:fine(function()
+				w:ball(round * 0.8, round * 0.8, round * 0.8, -h * 0.03, h * 0.18, -h * 0.2, leaf)
+			end)
+		end, 0, w:tempo())
 	end)
 end
 
