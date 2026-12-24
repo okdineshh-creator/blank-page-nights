@@ -34,7 +34,7 @@ local function palette(w: W)
 		w:palette({ ["court" .. i] = m[1] .. " light neon", ["court" .. i .. "Pale"] = m[2] .. " light neon", ["cloth" .. i] = m[1] .. " cloth fabric" })
 	end
 	w:palette({
-		stepWall = "4E4C52 wall slate", stepWallB = "5E5B60 wall slate", stepFloor = "77736C path slate", stepFloorB = "86817A path limestone", stepTrim = "A39C8E trim limestone",
+		stepWall = "4E4C52 wall darkblocks", stepWallB = "5E5B60 wall darkblocks", stepFloor = "77736C path slate", stepFloorB = "86817A path limestone", stepTrim = "A39C8E trim limestone",
 		padIron = "56687E trim metal", padSilver = "B9C2D4 trim metal", padRuby = "8E1C30 trim metal", padGold = "D6A23A light metal", padGoldPale = "FFE3A0 light neon", carpet = "8E1E2C cloth fabric",
 	})
 end

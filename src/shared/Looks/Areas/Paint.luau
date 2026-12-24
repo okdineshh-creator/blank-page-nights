@@ -70,6 +70,27 @@ function Paint.of(slot: string, color: Color3, mat: string?, done: boolean): Col
 	return Color3.new(math.min(1, color.R * k), math.min(1, color.G * k), math.min(1, color.B * k))
 end
 
+-- The same for creatures, knights, books and robes, in the words of the kit: their films were made without that loss.
+-- No colour gets brighter than its strongest channel can carry, so none changes its hue
+local STRENGTH = 1 -- 1 gives everything back, 0 leaves models as dark as their material makes them
+local LEFT: { [string]: number } = { slate = 0.6, fabric = 0.165, granite = 0.195, lava = 0.09, rust = 0.25, foil = 1 } -- measured. The walls are told a little more than that
+local WORDS: { [string]: string } = { stone = "slate", cloth = "fabric", weave = "fabric", hide = "leather", steel = "metal", bark = "wood" }
+local GIVE: { [string]: number } = {}
+for name, share in SHARE do
+	GIVE[name] = (LEFT[name] or share) ^ (-0.5 * STRENGTH)
+end
+for word, name in WORDS do
+	GIVE[word] = GIVE[name]
+end
+
+function Paint.body(color: Color3, mat: string): Color3
+	if mat == "neon" then
+		return Paint.glow(color)
+	end
+	local k = math.min(GIVE[mat] or 1, 1 / math.max(color.R, color.G, color.B, 0.01))
+	return Color3.new(color.R * k, color.G * k, color.B * k)
+end
+
 -- The big blocks of the walls: Roblox's own brick pictures, drawn larger. Their numbers are in its documentation
 -- (create.roblox.com/docs/parts/materials). tools/world/bake.luau puts the two variants into the place file
 Paint.BLOCKS = {

@@ -93,8 +93,9 @@ function Stone.rubble(w: W, r: number, n: number, size: number, color: string?)
 	end)
 end
 
--- worn flagstones, wide x deep around the current place. gone = 0 none missing to 1 all missing
-function Stone.paving(w: W, wide: number, deep: number, size: number, gone: number)
+-- worn flagstones, wide x deep around the current place. gone = 0 none missing to 1 all missing. No stone has its middle in
+-- the circle free = { x, z, radius }, where an emblem lies
+function Stone.paving(w: W, wide: number, deep: number, size: number, gone: number, free: { number }?)
 	local z = -deep / 2
 	while z < deep / 2 - size * 0.4 do
 		local sz = size * w:rand(0.75, 1.25)
@@ -102,7 +103,12 @@ function Stone.paving(w: W, wide: number, deep: number, size: number, gone: numb
 		while x < wide / 2 - size * 0.4 do
 			local sx = size * w:rand(0.8, 1.7)
 			if w:rand() > gone then
-				w:box(sx - 0.35, 1, sz - 0.35, x + sx / 2, -0.44 + w:rand(-0.05, 0.05), z + sz / 2, if w:rand() < 0.5 then "paving" else "pavingB", { r = { w:rand(-0.8, 0.8), w:rand(-2, 2), w:rand(-0.8, 0.8) }, shade = false })
+				local at = Vector3.new(x + sx / 2, -0.44 + w:rand(-0.05, 0.05), z + sz / 2)
+				local color = if w:rand() < 0.5 then "paving" else "pavingB"
+				local lean = { w:rand(-0.8, 0.8), w:rand(-2, 2), w:rand(-0.8, 0.8) }
+				if not free or (at.X - free[1]) ^ 2 + (at.Z - free[2]) ^ 2 > free[3] ^ 2 then
+					w:box(sx - 0.35, 1, sz - 0.35, at.X, at.Y, at.Z, color, { r = lean, shade = false })
+				end
 			end
 			x += sx
 		end
