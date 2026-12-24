@@ -1,7 +1,7 @@
 --!strict
 -- What appears when you walk up to something: its name, what happens, and the key (or a tap on phones).
 -- Draws every ProximityPrompt whose Style is Custom. The attribute Go says what it opens: a page of the book,
--- or "area:<id>" for a gate.
+-- "area:<id>" for a gate, or "station:<spot>" for a station of Power Level Grinding.
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -18,6 +18,7 @@ local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Plate = require(Parts.Plate)
+local Posts = require(Parts.Posts)
 
 local C = Theme.Color
 local at, px = Fit.at, Fit.px
@@ -30,8 +31,31 @@ local Prompts = {}
 
 export type Look = { box: Frame, fill: (share: number) -> () }
 
+-- a station: how much faster power grows there, and what a press does
+local function station(spot: string, name: string): (string, string, Color3, string?)
+	local view = Link.State and Link.State.view
+	local row = if view then Posts.at(view, spot) else nil
+	if not view or not row then
+		return name, "", C.goldPale, nil
+	end
+	local title = `{Posts.times(row)} power`
+	local word, color = Posts.state(view, row)
+	if Posts.using(view, row) then
+		return title, "Stop here", C.goldPale, "train"
+	elseif row.open then
+		return title, "Start grinding", C.goldPale, "train"
+	elseif Posts.sells(view, row) then
+		return title, `{word}, yours forever`, color, "crown"
+	end
+	return title, word, color, "lock"
+end
+
 -- the name, the second line and its colour. A gate says how strong you should be
 local function wordsOf(go: string, name: string, action: string): (string, string, Color3, string?)
+	local spot = string.match(go, "^station:(.+)$")
+	if spot then
+		return station(spot, name)
+	end
 	local area = Content.area[string.match(go, "^area:(.+)$") or ""]
 	if not area then
 		return name, action, C.goldPale, nil

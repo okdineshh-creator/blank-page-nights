@@ -22,6 +22,7 @@ local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
 local Plate = require(Parts.Plate)
+local Price = require(Parts.Price)
 
 local C, E = Theme.Color, Content.element
 local at = Fit.at
@@ -56,6 +57,35 @@ local function stone(panel: Frame, size: number, count: number)
 	Motion.pop(box, 0.8)
 end
 
+-- the pass that keeps the power through every rebirth, for the players who can buy it
+local function keeper(view: any): any?
+	for _, item in Content.shop :: { any } do
+		if item.id == "keepPower" and view.sale and view.sale.keepPower and not (view.owned and view.owned.keepPower) then
+			return item
+		end
+	end
+	return nil
+end
+
+-- the power is what starts over. Beside it the way to keep it: one tap shows exactly what that is
+local function startsOver(page: Frame, y: number, w: number, h: number, size: number, words: string, item: any, api: any)
+	local pad = Page.pad
+	Page.sign(page, "power", h * 0.62, C.danger, at(0, pad + h * 0.12, 0, y + h * 0.19))
+	Make.text(page, "label", size * 0.92, "Power starts over", Page.quiet, { Size = at(0, w, 0, size), Position = at(0, pad + h, 0, y + h / 2 - size - 1) })
+	Make.text(page, "number", size, words, C.textOnPage, { Size = at(0, w, 0, size), Position = at(0, pad + h, 0, y + h / 2 + 1) })
+	local wide = w * 0.44
+	local b = Button.color(page, "Keep it", at(0, wide, 0, h), at(0, pad + w - wide, 0, y), E.glass.main, function()
+		api.open("shop", item.id)
+	end, { text = size * 1.12, sound = "ui.page" })
+	b.Name = "Keep"
+	local label = b:FindFirstChild("Words", true) :: TextLabel
+	Price.of(item, function(robux)
+		if label.Parent then
+			label.Text = `Keep it  {Price.word(robux)}`
+		end
+	end)
+end
+
 type Grow = { icon: string, word: string, from: string, to: string, color: Color3 }
 -- one number that grows: what it is now and what it will be
 local function grow(page: Frame, x: number, y: number, w: number, h: number, big: number, one: Grow)
@@ -81,7 +111,10 @@ local function left(page: Frame, spread: any, api: any)
 	local ready, goal = view.canRebirth, view.rebirthAt
 	local buttonH, cellH, lineH = if roomy then 72 else 50, if roomy then 84 else 50, if roomy then 34 else 20
 	local gap = if roomy then 16 else 8
-	local tall = h - buttonH - cellH - 3 * lineH - 3 * gap
+	local offer = keeper(view)
+	local kept = view.owned ~= nil and view.owned.keepPower == true
+	local offerH, count = if offer then (if roomy then 62 else 42) else 0, if offer or kept then 2 else 3
+	local tall = h - buttonH - cellH - offerH - count * lineH - 3 * gap
 
 	local panel = Page.picture(page, roomy, w, tall, E.storm, "Rebirth", if ready then "You are ready" else `Opens at level {goal}`)
 	stone(panel, math.min(tall * 0.9, w * 0.42), view.rebirths)
@@ -107,10 +140,16 @@ local function left(page: Frame, spread: any, api: any)
 	local again = Config.Power.base * (if Boosts.perk(view, "headStart") then Config.Rebirth.headStart else 1)
 	local luck = Content.grind.Luck.rebirth
 	local size, names = if roomy then 24 else 17, if roomy then 118 else 78
-	for i, line in {
-		{ "Starts over", `Power, {Fmt.number(view.power)} to {Fmt.number(again)}`, C.danger }, { "Stays yours", "Everything else", C.easy },
-		{ "Comes with it", if luck == 1 then "1 Ultra Luck" else `{luck} Ultra Lucks`, C.gold },
-	} :: { { any } } do
+	local lines: { { any } } = {
+		{ "Stays yours", if kept then "Everything, your power too" else "Everything else", C.easy }, { "Comes with it", if luck == 1 then "1 Ultra Luck" else `{luck} Ultra Lucks`, C.gold },
+	}
+	if offer then
+		startsOver(page, y - gap / 2, w, offerH, size, `{Fmt.number(view.power)} to {Fmt.number(again)}`, offer, api)
+		y += offerH
+	elseif not kept then
+		table.insert(lines, 1, { "Starts over", `Power, {Fmt.number(view.power)} to {Fmt.number(again)}`, C.danger })
+	end
+	for i, line in lines do
 		local lineY = y + (i - 1) * lineH
 		Plate.gem(page, at(0, pad + size * 0.35, 0, lineY + lineH / 2), size * 0.6, C.ink)
 		Plate.gem(page, at(0, pad + size * 0.35, 0, lineY + lineH / 2), size * 0.42, line[3], { ZIndex = 2 })
@@ -329,7 +368,7 @@ function Rebirth.build(spread: any, clean: any, api: any)
 	end
 	draw()
 	clean:add(State.on("*", function(_, old)
-		if old.level ~= nil or old.rebirths ~= nil or old.rank ~= nil or old.canRebirth ~= nil then
+		if old.level ~= nil or old.rebirths ~= nil or old.rank ~= nil or old.canRebirth ~= nil or old.owned ~= nil or old.sale ~= nil then
 			draw()
 		end
 	end))

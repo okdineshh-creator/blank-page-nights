@@ -1,6 +1,7 @@
 --!strict
--- The training yard. Left page: your beast and its target, what it earns a minute, counted live, and how well it is
--- trained. Right page: all targets. Without a beast the grimoire trains alone. Numbers come from Rules/Yard.
+-- Power Level Grinding. Right page: the stations of one level, four free ones, three for a little Robux and the golden one,
+-- each with its number as large as it gets. Left page: the chosen one, what it earns and finds, and one button.
+-- Numbers come from Rules/Yard, the words on the signs from Parts/Posts.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
@@ -18,180 +19,207 @@ local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
 local Plate = require(Parts.Plate)
+local Posts = require(Parts.Posts)
+local Price = require(Parts.Price)
 local Show = require(Parts.Show)
+local Places = require(script.Parent.Places)
 
 local C = Theme.Color
 local at = Fit.at
-local MIDDLE = Vector2.new(0.5, 0.5)
-local RIGHT = Enum.TextXAlignment.Right
+local MIDDLE, CENTER, RIGHT = Vector2.new(0.5, 0.5), Enum.TextXAlignment.Center, Enum.TextXAlignment.Right
+local BEAT = 1.1 -- seconds between two hits in the picture
 
 local Train = {}
 
--- each target in the colours of a magic
-local MAGIC = { post = "fire", bell = "sound", flock = "paper", golem = "earth", stars = "storm", giant = "frost", quill = "ink" }
-local function magicOf(id: string): any
-	return Content.element[(MAGIC :: any)[id] or "ink"]
-end
-
--- what you looked at last stays until you leave the game
-local target: string?, beast: string? = nil, nil
-
-local function owned(view: any): { string }
-	local list = {}
-	for _, one in Content.beasts do
-		if view.beasts[one.id] then
-			table.insert(list, one.id)
+-- the stations side by side: one group for every level, and one for the rebirths at the end
+type Group = { word: string, rows: { Posts.Row } }
+local function groups(view: any): { Group }
+	local list: { Group } = {}
+	local of: { [string]: Group } = {}
+	for _, row in Posts.all(view) do
+		local word = if row.kind == "rebirth" then "Rebirths" else `Level {row.level}`
+		if not of[word] then
+			of[word] = { word = word, rows = {} }
+			table.insert(list, of[word])
 		end
+		table.insert(of[word].rows, row)
 	end
 	return list
 end
 
--- a minute at a target. 0 while the rules cannot tell yet
-local function rate(view: any, id: string, who: string): number
-	local ok, n = pcall(Yard.rate, view, id, who)
-	return if ok and type(n) == "number" then n else 0
+-- ───────────── left page: the chosen station ─────────────
+-- whoever fights for you there runs against the number again and again
+local function scene(panel: Frame, inner: any, view: any, row: Posts.Row, tall: number)
+	local magic, size, now = Posts.look(row).magic, tall * 0.9, Posts.using(view, row)
+	local words = Posts.times(row)
+	local big = math.min(tall * 0.5, tall * 2.1 / #words)
+	local number = Page.loud(panel, "number", big, words, if now then C.goldPale else C.white, { Size = at(0.62, 0, 0, tall * 0.5), Position = UDim2.fromScale(0.68, 0.38), AnchorPoint = MIDDLE, TextXAlignment = CENTER, ZIndex = 3, Name = "Times" })
+	Motion.pop(number, 1.2)
+	local fighter = Make.box(panel, at(0, size, 0, size), UDim2.fromScale(0.24, 0.42), { AnchorPoint = MIDDLE, Name = "Fighter", ZIndex = 2 })
+	local beast = Content.beast[view.beast]
+	inner:add(Show.model(fighter, if beast then "Beasts" else "Grimoires", if beast then view.beast else view.book, UDim2.fromScale(1, 1), UDim2.new(), {}))
+	if not now or not Motion.idle() then
+		return
+	end
+	local waited = 0
+	Motion.each(fighter, function(dt)
+		waited += dt
+		if waited > BEAT then
+			waited = 0
+			Motion.to(fighter, "quick", { Position = UDim2.fromScale(0.4, 0.4) })
+			task.delay(0.13, function()
+				if fighter.Parent then
+					Burst.sparks(panel, UDim2.fromScale(0.6, 0.4), magic.light, { count = 8, reach = size * 0.55, size = 8, z = 4 })
+					Motion.beat(number, 1.14)
+					Motion.to(fighter, "normal", { Position = UDim2.fromScale(0.24, 0.42) })
+				end
+			end)
+		end
+	end)
 end
 
-local function left(page: Frame, spread: any, inner: any, api: any, change: () -> ())
+-- Three numbers below the picture: the power of a minute, of an hour (or since you began, that one runs), and the rank of
+-- the emblem that turns up every minute. A tap on the last one shows every exact chance
+local function earns(page: Frame, view: any, api: any, row: Posts.Row, y: number, w: number, h: number, roomy: boolean)
+	local here, now = Posts.using(view, row), view.training
+	local magic, gap = Posts.look(row).magic, if roomy then 10 else 5
+	local rate = if here then now.rate or 0 else Yard.rate(view, row.id, "")
+	local big, small = if roomy then 38 else 25, if roomy then 20 else 15
+	local each = (w - 2 * gap) / 3
+	local likely: Posts.Find
+	for _, one in Posts.finds(view, row) do
+		likely = if not likely or one.units > likely.units then one else likely
+	end
+	local rank = Content.rank[likely.rank]
+	local function cell(i: number, word: string, text: string, color: Color3, fill: Color3, parent: Instance): TextLabel
+		local box = Plate.panel(parent, if i == 3 then UDim2.fromScale(1, 1) else at(0, each, 0, h), if i == 3 then UDim2.new() else at(0, Page.pad + (i - 1) * (each + gap), 0, y), fill, 1.6)
+		box.Name = word
+		Page.loud(box, "label", math.min(small, each / #word / 0.44), word, C.parchment, { Size = at(1, 0, 0, small + 1), Position = at(0, 7, 0.5, -small - (if roomy then 9 else 6)) })
+		local letters = math.min(big, each / #text / 0.5)
+		return Page.loud(box, "number", letters, text, color, { Size = at(1, 0, 0, big), Position = at(0, 7, 0.5, -5) })
+	end
+	cell(1, "Every minute", "+" .. Fmt.number(rate), C.goldPale, magic.deep, page)
+	local sum = if here then now.earned or 0 else rate * 60
+	local running = cell(2, if here then "So far" else "Every hour", "+" .. Fmt.number(sum), C.white, C.ink, page)
+	if here then
+		Motion.each(running, function(_, t)
+			running.Text = "+" .. Fmt.number(sum + t * rate / 60)
+		end)
+	end
+	local b = Button.bare(page, at(0, each, 0, h), at(0, Page.pad + 2 * (each + gap), 0, y), function()
+		api.open("chances", "station:" .. row.id)
+	end, nil, "ui.page")
+	b.Name = "Details"
+	local found = if here and now.found then now.found.n else 0
+	cell(3, if found > 0 then "Emblems found" else "Finds mostly", if found > 0 then tostring(found) else `Rank {rank.name}`, if found > 0 then C.white else rank.color, C.ink, b)
+	local info = Icon.draw(b, "info", if roomy then 22 else 15, C.goldPale, C.ink)
+	info.AnchorPoint, info.Position, info.ZIndex = Vector2.new(1, 0), at(1, -6, 0, 6), 5
+end
+
+-- a ring around the target asks for a strike in time. This says how much that brings, and glows with it
+local function warmth(panel: Frame, view: any, row: Posts.Row, roomy: boolean)
+	local heat, size = if Posts.using(view, row) then view.training.heat or 0 else 0, if roomy then 20 else 15
+	local words = if heat > 0 then string.format("In time: x%.2f", Yard.warm(heat)) else `Strike in time: x{Yard.heat.most}`
+	local wide = #words * size * 0.42 + size * 0.7
+	Page.chip(panel, words, if heat > 0 then C.gold:Lerp(C.danger, heat / Yard.heat.steps * 0.6) else C.goldPale, at(1, -wide / 2 - size, 0, size * 1.1), size, wide, { ZIndex = 4 })
+end
+
+-- how well the beast at your side is trained by now
+local function trained(page: Frame, view: any, row: Posts.Row, y: number, w: number, roomy: boolean)
+	local pad, small = Page.pad, if roomy then 21 else 16
+	local beast, own = Content.beast[view.beast], view.beasts[view.beast]
+	if not beast or not own then
+		Make.text(page, "label", small, "A beast at your side doubles it", Page.quiet, { Size = at(0, w, 0, small + 2), Position = at(0, pad, 0, y) })
+		return
+	end
+	local level, have, need = Yard.beastLevel(own)
+	Make.text(page, "label", small, `{beast.name}, trained to {level}`, C.textOnPage, { Size = at(0, w * 0.8, 0, small + 2), Position = at(0, pad, 0, y), TextTruncate = Enum.TextTruncate.AtEnd })
+	Make.text(page, "number", small, string.format("x%.2f", Yard.beastTimes(own)), Page.quiet, { Size = at(0, w * 0.2, 0, small + 2), Position = at(0, pad + w * 0.8, 0, y), TextXAlignment = RIGHT })
+	Bar.new(page, w, if roomy then 17 else 12, at(0, pad, 0, y + small + (if roomy then 9 else 4)), { color = Posts.look(row).magic.main, border = 1.8 }):set(have / need, true)
+end
+
+local function left(page: Frame, spread: any, inner: any, api: any, row: Posts.Row)
 	local view = Link.State.view
 	local pad, roomy = Page.pad, spread.roomy
 	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
-	local id, who = target :: string, beast :: string
-	local spot, magic = Yard.get(id) :: Yard.Target, magicOf(id)
-	local now = view.training
-	local here = now ~= nil and now.target == id and (now.beast or "") == who
-	local open, lock = Yard.isOpen(view, id)
-
-	local buttonH, gap = if roomy then 66 else 48, if roomy then 12 else 6
-	local infoH, levelH = if roomy then 74 else 46, if roomy then 54 else 34
-	local tall = h - buttonH - infoH - levelH - 3 * gap
-	local mine = if who ~= "" then Content.beast[who] else nil
-	local panel = Page.picture(page, roomy, w, tall, magic, spot.name, if open then spot.line else `Opens at {string.lower(string.sub(lock, 1, 1))}{string.sub(lock, 2)}`)
-
-	-- the target on the right, whoever attacks it on the left
-	local size = tall * 0.86
-	local sign = Icon.draw(panel, spot.icon, size * 0.8, magic.deep:Lerp(magic.main, 0.62), magic.deep, magic.light)
-	sign.AnchorPoint, sign.Position = MIDDLE, UDim2.fromScale(0.76, 0.42)
-	local box = Make.box(panel, at(0, size * 1.05, 0, size), UDim2.fromScale(0.76, 0.44), { AnchorPoint = MIDDLE, Name = "Target" })
-	inner:add(Show.model(box, "Targets", id, UDim2.fromScale(1, 1), UDim2.new(), { dark = not open, wait = 0.05 }))
-	local fighter = Make.box(panel, at(0, size * 1.05, 0, size), UDim2.fromScale(0.34, 0.42), { AnchorPoint = MIDDLE, Name = "Fighter", ZIndex = 2 })
-	inner:add(Show.model(fighter, if mine then "Beasts" else "Grimoires", if mine then who else view.book, UDim2.fromScale(1, 1), UDim2.new(), {}))
-	if here and Motion.idle() then
-		-- it jumps at the target again and again
-		local waited = 0
-		Motion.each(fighter, function(dt)
-			waited += dt
-			if waited > spot.beat then
-				waited = 0
-				Motion.to(fighter, "quick", { Position = UDim2.fromScale(0.52, 0.4) })
-				task.delay(0.13, function()
-					if fighter.Parent then
-						Burst.sparks(panel, UDim2.fromScale(0.72, 0.42), magic.light, { count = 7, reach = size * 0.5, size = 8, z = 3 })
-						Motion.pop(sign, 1.12)
-						Motion.shake(box, 5, 0.2)
-						Motion.to(fighter, "normal", { Position = UDim2.fromScale(0.34, 0.42) })
-					end
-				end)
-			end
-		end)
-	end
-	-- another beast
-	local all = owned(view)
-	if #all > 1 then
-		local place = table.find(all, who) or 1
-		for i, side in { "left", "right" } do
-			local wide = if roomy then 46 else 40
-			local b = Button.bare(panel, at(0, wide, 0, wide), at(if i == 1 then 0.1 else 0.55, -wide / 2, if roomy then 0.42 else 0.36, -wide / 2), function()
-				beast = all[(place - 1 + (if i == 1 then -1 else 1)) % #all + 1]
-				change()
-			end, nil, "ui.page")
-			b.Name, b.ZIndex = side, 5
-			Plate.gem(b, UDim2.fromScale(0.5, 0.5), wide * 0.86, C.ink, { BackgroundTransparency = 0.25 })
-			local arrow = Icon.draw(b, side, wide * 0.4, C.goldPale, C.ink)
-			arrow.AnchorPoint, arrow.Position, arrow.ZIndex = MIDDLE, UDim2.fromScale(0.5, 0.5), 3
-		end
-	end
-
-	-- what it earns, and what it has earned since it went there
+	local look = Posts.look(row)
+	local buttonH, gap = if roomy then 70 else 50, if roomy then 12 else 6
+	local infoH, trainH = if roomy then 84 else 54, if roomy then 54 else 34
+	local tall = h - buttonH - infoH - trainH - 3 * gap
+	local place = if row.kind == "rebirth" then `Rebirth {row.rebirth}` else `Level {row.level}`
+	local panel = Page.picture(page, roomy, w, tall, look.magic, Posts.name(row), if row.price then `{place}, yours forever` else place)
+	scene(panel, inner, view, row, tall)
+	warmth(panel, view, row, roomy)
 	local y = pad + tall + gap
-	local big, small = if roomy then 40 else 26, if roomy then 21 else 16
-	local perMinute = if here then now.rate or rate(view, id, who) else rate(view, id, who)
-	for i, one in {
-		{ word = "Power a minute", n = perMinute, live = false },
-		{ word = if here then "Earned so far" else "In one hour", n = if here then now.earned or 0 else perMinute * 60, live = here },
-	} do
-		local half = (w - gap) / 2
-		local cell = Plate.panel(page, at(0, half, 0, infoH), at(0, pad + (i - 1) * (half + gap), 0, y), if i == 1 then magic.deep else C.ink, 1.6)
-		cell.Name = one.word
-		Page.loud(cell, "label", small, one.word, C.parchment, { Size = at(1, 0, 0, small + 1), Position = at(0, 9, 0.5, -small - (if roomy then 8 else 5)) })
-		local number = Page.loud(cell, "number", big, "+" .. Fmt.number(one.n), if i == 1 then C.goldPale else C.white, { Size = at(1, 0, 0, big), Position = at(0, 9, 0.5, -(if roomy then 5 else 4)) })
-		if one.live then
-			Motion.each(number, function(_, t)
-				number.Text = "+" .. Fmt.number(one.n + t * perMinute / 60)
-			end)
-		end
-	end
-
-	-- how well this beast is trained
+	earns(page, view, api, row, y, w, infoH, roomy)
 	y += infoH + gap
-	if mine then
-		local level, have, need = Yard.beastLevel(view.beasts[who])
-		-- from the second rebirth on, more of your beasts come along
-		local team = #Yard.team(view, who)
-		Make.text(page, "label", small, `{mine.name}, trained to {level}` .. (if team > 1 then `, {team} train` else ""), C.textOnPage, { Size = at(0, w * 0.8, 0, small + 2), Position = at(0, pad, 0, y), TextTruncate = Enum.TextTruncate.AtEnd })
-		Make.text(page, "number", small, string.format("x%.2f", Yard.beastTimes(view.beasts[who])), Page.quiet, { Size = at(0, w * 0.2, 0, small + 2), Position = at(0, pad + w * 0.8, 0, y), TextXAlignment = RIGHT })
-		local rail = Bar.new(page, w, if roomy then 17 else 12, at(0, pad, 0, y + small + (if roomy then 9 else 4)), { color = magic.main, border = 1.8 })
-		rail:set(have / need, true)
-	else
-		Make.text(page, "label", small, "Your grimoire trains alone for half the power. A beast doubles it.", Page.quiet, { Size = at(0, w, 0, levelH), Position = at(0, pad, 0, y), TextWrapped = true })
-	end
+	trained(page, view, row, y, w, roomy)
 
-	-- the button
-	local place, spotAt, text = at(0, w, 0, buttonH), at(0, pad, 0, h + pad - buttonH), if roomy then 30 else 22
-	if not open then
-		Button.enable(Button.ink(page, lock, place, spotAt, function() end, { text = text, icon = "lock" }), false)
-	elseif here then
-		Button.color(page, "Stop training", place, spotAt, C.danger, function()
+	local size, spot, text = at(0, w, 0, buttonH), at(0, pad, 0, h + pad - buttonH), if roomy then 32 else 24
+	local word = Posts.state(view, row)
+	if Posts.using(view, row) then
+		Button.color(page, "Stop", size, spot, C.danger, function()
 			Link.call(Link.Actions, "ask", "Train", "", "")
 		end, { text = text })
-	else
-		Button.gold(page, if now then "Move here" else "Train here", place, spotAt, function()
+	elseif row.open then
+		-- far away from the stations a second button leads to them
+		local half = if Places.grinding() then w else (w - gap) / 2
+		Button.gold(page, "Grind", at(0, half, 0, buttonH), spot, function()
 			Link.sound("ui.perfect")
-			Link.call(Link.Actions, "ask", "Train", id, who)
+			Link.call(Link.Actions, "ask", "Train", row.id, "")
 		end, { text = text, icon = "train" })
+		if half < w then
+			Button.color(page, "Go there", at(0, half, 0, buttonH), spot + at(0, half + gap, 0, 0), spread.color, function()
+				api.visit("grind")
+			end, { text = text })
+		end
+	elseif Posts.sells(view, row) then
+		local b = Button.gold(page, "Buy", size, spot, function()
+			Link.call(Link.Actions, "ask", "BuyStation", row.id)
+		end, { text = text })
+		local words = b:FindFirstChild("Words", true) :: TextLabel
+		Price.of(Content.shopItem[row.item :: string], function(robux)
+			words.Text = `Buy for {Price.word(robux)}`
+		end)
+	else
+		Button.enable(Button.ink(page, word, size, spot, function() end, { text = text, icon = "lock" }), false)
 	end
 end
 
--- one target of the list
-local function cell(page: Frame, view: any, one: Yard.Target, x: number, y: number, w: number, h: number, roomy: boolean, wait: number, fn: () -> ())
-	local open, lock = Yard.isOpen(view, one.id)
-	local magic = magicOf(one.id)
+-- ───────────── right page: one level ─────────────
+local function cell(page: Frame, view: any, row: Posts.Row, x: number, y: number, w: number, h: number, on: boolean, wait: number, fn: () -> ())
+	local look, now = Posts.look(row), Posts.using(view, row)
+	local bright = row.open or Posts.sells(view, row)
 	local b = Button.bare(page, at(0, w, 0, h), at(0, x, 0, y), fn)
-	b.Name = one.name
-	local deep = if open then magic.deep else C.night
-	local panel = Plate.panel(b, UDim2.fromScale(1, 1), UDim2.new(), deep, 2)
+	b.Name = row.id
+	local panel = Plate.panel(b, UDim2.fromScale(1, 1), UDim2.new(), if bright then look.magic.deep else C.night, 2)
 	panel.ClipsDescendants = true
-	local narrow = roomy and w < 215 -- a tablet
-	local stone = math.min(h * 0.72, if narrow then 54 elseif roomy then 74 else 34)
-	local mid = at(0, stone * 0.66 + (if narrow then 5 elseif roomy then 10 else 3), 0.5, 0)
-	Plate.rays(panel, at(0, w * 2, 0, w * 2), mid - at(0, w, 0, w), magic.main, if open then 0.32 else 0.08, 8)
+	local turning = Plate.rays(panel, at(0, w * 3, 0, w * 3), at(0.5, -w * 1.5, 0.42, -w * 1.5), look.magic.main, if bright then 0.4 else 0.1, 8)
+	if now or row.kind == "premium" then
+		Motion.turn(turning, 40)
+	end
 	local edge = panel:FindFirstChildOfClass("UIStroke") :: UIStroke
-	if one.id == target then
-		edge.Color, edge.Thickness = C.gold, math.max(2, 3.4 * Fit.unit)
+	if on then
+		edge.Color, edge.Thickness = C.gold, math.max(2, 3.6 * Fit.unit)
 		b.ZIndex = 3
 	end
-	local sign = Page.sign(panel, if open then one.icon else "lock", stone * 0.82, if open then magic.main else C.ink:Lerp(C.goldDeep, 0.4), mid)
-	sign.AnchorPoint, sign.ZIndex = MIDDLE, 2
-	local training = view.training ~= nil and view.training.target == one.id
-	if training and Motion.idle() then
-		Motion.sway(sign, 0.45, { Rotation = 9 })
+	local words = Posts.times(row)
+	local big = math.min(h * 0.44, w * 0.42, w / #words / 0.52)
+	local number = Page.loud(panel, "number", big, words, if now then C.gold elseif bright then C.white else C.oldPage, { Size = at(1, 0, 0, big), Position = at(0, 0, 0.42, -big / 2), TextXAlignment = CENTER, ZIndex = 3 })
+	if now and Motion.idle() then
+		Motion.sway(number, 0.5, { TextSize = Fit.px(big * 1.12) })
 	end
-	local big, small = if roomy then 29 else 19, if roomy then 21 else 16
-	local textX = stone * 1.32 + (if narrow then 11 elseif roomy then 20 else 7)
-	local room = w - textX - 4
-	Page.loud(panel, "title", math.min(big, room / #one.name / 0.42), one.name, if open then C.white else C.parchment, { Size = at(0, room, 0, big), Position = at(0, textX, 0.5, -big), ZIndex = 3 })
-	Page.loud(panel, "label", small, if training then "Training now" elseif open then string.format("x%.3g power", one.gain) else lock, if training then C.goldPale else C.parchment, { Size = at(0, room, 0, small + 1), Position = at(0, textX, 0.5, 2), ZIndex = 3 })
-	Motion.arrive(b, wait)
+	local word, tone = Posts.state(view, row)
+	local small = math.clamp(h * 0.17, 15, 24)
+	if now then
+		word = "Yours now"
+	elseif word == "" then
+		word, tone = "Free", C.goldPale
+	end
+	Page.loud(panel, "label", math.min(small, w / #word / 0.43), word, tone, { Size = at(1, 0, 0, small), Position = at(0, 0, 1, -small - h * 0.09), TextXAlignment = CENTER, ZIndex = 3 })
+	if wait > 0 then
+		Motion.arrive(b, wait)
+	end
 end
 
 function Train.build(spread: any, clean: any, api: any, detail: any?)
@@ -199,22 +227,22 @@ function Train.build(spread: any, clean: any, api: any, detail: any?)
 	if not State or not State.view then
 		return
 	end
-	local start = State.view
-	if type(detail) == "string" and Yard.get(detail) then
-		target = detail
-	elseif start.training then
-		target = start.training.target
-	elseif not target or not Yard.isOpen(start, target) then
-		target = Yard.best(start)
-	end
-	if start.training then
-		beast = start.training.beast or ""
-	elseif not beast or beast == "" or not start.beasts[beast] then
-		beast = if start.beasts[start.beast] then start.beast else owned(start)[1] or ""
-	end
 	local pad, roomy = Page.pad, spread.roomy
 	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
 	local top = Page.tabs(spread.right, Page.teamTabs, "train", w, spread.color, api.open)
+
+	-- the one that was asked for, the one in use, or the best one you can use
+	local list = groups(State.view)
+	local open, chosen = 1, list[1].rows[1]
+	local wanted = if type(detail) == "string" then detail elseif State.view.training then State.view.training.target else nil
+	for i, group in list do
+		for _, row in group.rows do
+			if row.id == wanted or (wanted == nil and row.open and row.times >= chosen.times) then
+				open, chosen = i, row
+			end
+		end
+	end
+
 	local one, two = Clean.new(), Clean.new()
 	clean:add(function()
 		one:clean()
@@ -225,30 +253,38 @@ function Train.build(spread: any, clean: any, api: any, detail: any?)
 		one:clean()
 		two:clean()
 		local view = State.view
-		left(one:add(Make.box(spread.left, UDim2.fromScale(1, 1), nil, { Name = "Now" })), spread, one, api, draw)
-		local page = two:add(Make.box(spread.right, UDim2.fromScale(1, 1), nil, { Name = "Targets" }))
+		list = groups(view)
+		chosen = Posts.get(view, chosen.id) or chosen
+		left(one:add(Make.box(spread.left, UDim2.fromScale(1, 1), nil, { Name = "Now" })), spread, one, api, chosen)
+		local page = two:add(Make.box(spread.right, UDim2.fromScale(1, 1), nil, { Name = "Stations" }))
+		local group = list[open]
+		local size = if roomy then 58 else 42
+		Page.turner(page, group.word, pad, top, w, size, spread.color, list[open - 1] ~= nil, list[open + 1] ~= nil, function(way)
+			open += way
+			chosen = list[open].rows[1]
+			first = true
+			draw()
+		end)
 		local gap = if roomy then 9 else 6
-		local cw, ch = (w - gap) / 2, (h + pad - top - 3 * gap) / 4
-		for i, spot in Yard.targets do
-			cell(page, view, spot, pad + (i - 1) % 2 * (cw + gap), top + (i - 1) // 2 * (ch + gap), cw, ch, roomy, if first then 0.03 * i else 0, function()
-				if target ~= spot.id then
-					target = spot.id
+		local from = top + size + gap
+		local across = if #group.rows > 4 then 4 else 2
+		local rows = math.ceil(#group.rows / across)
+		local cw, ch = (w - gap * (across - 1)) / across, (h + pad - from - gap * (rows - 1)) / rows
+		for i, row in group.rows do
+			cell(page, view, row, pad + (i - 1) % across * (cw + gap), from + (i - 1) // across * (ch + gap), cw, ch, row.id == chosen.id, if first then 0.03 * i else 0, function()
+				if chosen.id ~= row.id then
+					chosen = row
 					draw()
 				end
 			end)
 		end
-		-- the last place says why friends help
-		local size = if roomy then 22 else 16
-		local x, y = pad + cw + gap, top + 3 * (ch + gap)
-		local mark = Page.sign(page, "allies", size * 1.7, spread.color, at(0, x + (if roomy then 14 else 6), 0, y + ch / 2 - size * 0.85))
-		mark.Name = "Together"
-		Make.text(page, "label", size, `+{Fmt.percent(Yard.friend)} for every\nplayer in the yard`, Page.quiet, { Size = at(0, cw - size * 2.9, 0, ch), Position = at(0, x + size * 2.7, 0, y), TextWrapped = true })
 		first = false
 	end
 	draw()
-	clean:add(State.on("*", function(_, old)
-		if old.training ~= nil or old.beasts ~= nil or old.level ~= nil or old.rebirths ~= nil or (old.training == nil and State.view.training ~= start.training) then
-			start = State.view
+	local before = State.view.training
+	clean:add(State.on("*", function(view, old)
+		if old.training ~= nil or view.training ~= before or old.beasts ~= nil or old.beast ~= nil or old.level ~= nil or old.rebirths ~= nil or old.yard ~= nil or old.sale ~= nil then
+			before = view.training
 			draw()
 		end
 	end))

@@ -1,6 +1,6 @@
 --!strict
--- The chest. Left page: everything you brought home. Right page: the piece you tapped and what it sells for,
--- a rank that sells itself, and the button for the whole chest.
+-- The chest. Left page: what you brought home, one level after the other, because emblems only work with others from their
+-- own level. Right page: the piece you tapped and what it sells for, a rank that sells itself, and the button for all of it.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
@@ -30,11 +30,12 @@ local SURE = 3 -- seconds the second tap may take
 
 local Sell = {}
 
--- the chest without what the big button leaves alone
-local function plain(view: any): { [string]: number }
+-- the chest without what the big button leaves alone. level = only from there
+local function plain(view: any, level: number?): { [string]: number }
 	local out: { [string]: number } = {}
-	for id, n in view.loot do
-		if not Content.lootItem[id].trophy then
+	for id in if level then Loot.only(view.loot, level) else view.loot do
+		local n = Forge.spare(view, id)
+		if n > 0 and not Content.lootItem[id].trophy then
 			out[id] = n
 		end
 	end
@@ -52,20 +53,32 @@ local function empty(page: Frame, w: number, h: number, roomy: boolean, api: any
 	end, { text = if roomy then 30 else 24, sound = "ui.slash" })
 end
 
--- all cards. Returns what marks one of them, and the cards
-local function chest(page: Frame, spread: any, view: any, onTap: (string) -> ()): { [string]: Piece.Card }
+-- all cards of one level. Returns what marks one of them, and the cards
+local function chest(page: Frame, spread: any, view: any, level: number, turn: (number) -> (), onTap: (string) -> ()): { [string]: Piece.Card }
 	local pad, roomy = Page.pad, spread.roomy
 	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
-	local head = if roomy then 58 else 36
+	local levels = Loot.levels(view.loot)
+	local head = if roomy then 58 elseif #levels > 1 then 47 else 36
 	local x = math.max(pad, if spread.clear > 0 then spread.clear + 8 else 0)
 	local size = if roomy then 44 else 29
 	local narrow = w + pad - x < 170 -- a small phone
-	Page.title(page, if narrow then "Chest" else "Your chest", x, pad - 3, size, w)
-	Make.text(page, "number", if roomy then 25 else 18, Fmt.number(Loot.count(view.loot)) .. (if narrow then "" else " pieces"), Page.quiet, { Size = at(0, w, 0, size), Position = at(0, pad, 0, pad - 3), TextXAlignment = RIGHT })
+	if #levels > 1 then
+		local here = table.find(levels, level) or 1
+		local from, high = if roomy then pad + w - 270 else x, if roomy then 48 else 40
+		if roomy then
+			Page.title(page, "Your chest", x, pad - 3, size, w)
+		end
+		Page.turner(page, if narrow then tostring(level) else `Level {level}`, from, pad - 4, pad + w - from, high, spread.color, here > 1, here < #levels, function(way)
+			turn(levels[here + way])
+		end)
+	else
+		Page.title(page, if narrow then "Chest" else "Your chest", x, pad - 3, size, w)
+		Make.text(page, "number", if roomy then 25 else 18, Fmt.number(Loot.count(view.loot)) .. (if narrow then "" else " pieces"), Page.quiet, { Size = at(0, w, 0, size), Position = at(0, pad, 0, pad - 3), TextXAlignment = RIGHT })
+	end
 	local gap = if roomy then 10 else 6
 	local cw, ch = (w - gap * (COLUMNS - 1)) / COLUMNS, (h - head - gap * (ROWS - 1)) / ROWS
 	local cards: { [string]: Piece.Card } = {}
-	local heaps = Piece.heaps(view.loot)
+	local heaps = Piece.heaps(Loot.only(view.loot, level))
 	for i = 1, COLUMNS * ROWS do
 		local cx, cy = pad + (i - 1) % COLUMNS * (cw + gap), pad + head + (i - 1) // COLUMNS * (ch + gap)
 		local heap = heaps[i]
@@ -84,7 +97,7 @@ local function chest(page: Frame, spread: any, view: any, onTap: (string) -> ())
 end
 
 -- the piece you tapped
-local function detail(page: Frame, spread: any, view: any, id: string, top: number, free: number)
+local function detail(page: Frame, spread: any, view: any, api: any, id: string, top: number, free: number)
 	local pad, roomy = Page.pad, spread.roomy
 	local w = spread.w - 2 * pad
 	local item, n = Content.lootItem[id], view.loot[id] or 0
@@ -97,7 +110,8 @@ local function detail(page: Frame, spread: any, view: any, id: string, top: numb
 	local big, small = if roomy then 40 else 26, if roomy then 23 else 17
 	Make.text(page, "title", big, item.name, C.textOnPage, { Size = at(0, room, 0, big), Position = at(0, x, 0, top - 2) })
 	Make.text(page, "label", small, item.line, Page.quiet, { Size = at(0, room, 0, small + 2), Position = at(0, x, 0, top + big + 2), TextTruncate = Enum.TextTruncate.AtEnd })
-	Make.text(page, "label", small, if item.trophy then "Trophy, for grimoires" else `Rank {rank.name}, you have {Fmt.number(n)}`, C.textOnPage, { Size = at(0, room, 0, small + 2), Position = at(0, x, 0, top + big + small + 7) })
+	local rare = if item.devil then "Rank SS, for the forge" elseif item.trophy then "Trophy, for grimoires" else nil
+	Make.text(page, "label", small, rare or `Rank {rank.name}, you have {Fmt.number(n)}`, C.textOnPage, { Size = at(0, room, 0, small + 2), Position = at(0, x, 0, top + big + small + 7) })
 	local row = Make.box(page, at(0, room, 0, big), at(0, x, 0, top + high - big * 0.86), { Name = "Price" })
 	Make.list(row, true, 6)
 	Page.sign(row, "ink", big * 0.72, Content.element.ink.main)
@@ -108,6 +122,14 @@ local function detail(page: Frame, spread: any, view: any, id: string, top: numb
 	local y, buttonH = top + high + (if roomy then 14 else 8), if roomy then 58 else 42
 	local half = (w - 8) / 2
 	local text = if roomy then 26 else 20
+	local spare = Forge.spare(view, id)
+	if spare == 0 then
+		-- the emblems for the very first beast are not for sale
+		Button.gold(page, "Forge your first beast", at(0, w, 0, buttonH), at(0, pad, 0, y), function()
+			api.open("forge")
+		end, { text = text, icon = "forge" })
+		return
+	end
 	local function sell(many: number)
 		Link.call(Link.Actions, "ask", "SellLoot", id, many)
 		Link.sound("ui.pay")
@@ -115,10 +137,9 @@ local function detail(page: Frame, spread: any, view: any, id: string, top: numb
 	Button.color(page, "Sell 1", at(0, half, 0, buttonH), at(0, pad, 0, y), C.ink:Lerp(Content.element.ink.main, 0.45), function()
 		sell(1)
 	end, { text = text })
-	Button.color(page, `Sell {Fmt.number(n)}`, at(0, half, 0, buttonH), at(0, pad + half + 8, 0, y), Content.element.ink.main, function()
-		sell(Link.State.view.loot[id] or 0)
+	Button.color(page, `Sell {Fmt.number(spare)}`, at(0, half, 0, buttonH), at(0, pad + half + 8, 0, y), Content.element.ink.main, function()
+		sell(Forge.spare(Link.State.view, id))
 	end, { text = text })
-	return y + buttonH
 end
 
 -- the rank that sells itself when a bag comes home
@@ -153,37 +174,57 @@ local function auto(page: Frame, spread: any, view: any, y: number, high: number
 	end
 end
 
--- everything at once. It asks a second time, on the button itself
-local function all(page: Frame, spread: any, view: any)
-	local pad, roomy = Page.pad, spread.roomy
-	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
-	local high = if roomy then 72 else 50
-	local rest = plain(view)
-	local n = Loot.count(rest)
+-- a button that sells many at once. It asks a second time, on the button itself
+local function clear(parent: Frame, size: UDim2, spot: UDim2, words: string, line: string, text: number, paint: Color3?, list: { [string]: number }, icon: string?, fn: () -> ())
 	local armed = 0
 	local first: TextLabel
 	local b: TextButton
-	b = Button.gold(page, "", at(0, w, 0, high), at(0, pad, 0, h + pad - high), function()
+	local function tap()
 		if os.clock() - armed > SURE then
 			armed = os.clock()
-			first.Text = "Tap again to sell all"
+			first.Text = "Tap again to sell"
 			Motion.beat(b, 1.04)
 			task.delay(SURE, function()
 				if first.Parent and os.clock() - armed >= SURE then
-					first.Text = "Sell everything"
+					first.Text = words
 				end
 			end)
 			return
 		end
 		armed = 0
-		Link.call(Link.Actions, "ask", "SellAll")
+		fn()
 		Link.sound("ui.pay")
 		Burst.sparks(b, UDim2.fromScale(0.5, 0.5), C.goldPale, { count = 20, reach = 170, size = 13 })
-	end)
-	first = Button.lines(b, "Sell everything", `{Fmt.number(Forge.worth(view, rest))} ink, trophies stay`, if roomy then 30 else 21, { icon = "sell" })
-	if n == 0 then
+	end
+	b = if paint then Button.color(parent, "", size, spot, paint, tap) else Button.gold(parent, "", size, spot, tap)
+	first = Button.lines(b, words, line, text, { icon = icon })
+	if next(list) == nil then
 		Button.enable(b, false)
 	end
+end
+
+-- the whole chest, and beside it only the level that lies open when there are several
+local function all(page: Frame, spread: any, view: any, level: number)
+	local pad, roomy = Page.pad, spread.roomy
+	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
+	local high = if roomy then 72 else 50
+	local y = h + pad - high
+	local rest = plain(view)
+	local function everything()
+		Link.call(Link.Actions, "ask", "SellAll")
+	end
+	if #Loot.levels(view.loot) < 2 then
+		clear(page, at(0, w, 0, high), at(0, pad, 0, y), "Sell everything", `{Fmt.number(Forge.worth(view, rest))} ink, trophies stay`, if roomy then 30 else 21, nil, rest, "sell", everything)
+		return
+	end
+	local half, text = (w - 8) / 2, if roomy then 27 else 19
+	local here = plain(view, level)
+	clear(page, at(0, half, 0, high), at(0, pad, 0, y), `Sell level {level}`, `{Fmt.number(Forge.worth(view, here))} ink`, text, Content.element.ink.main, here, nil, function()
+		for id in here do
+			Link.call(Link.Actions, "ask", "SellLoot", id, Forge.spare(Link.State.view, id))
+		end
+	end)
+	clear(page, at(0, half, 0, high), at(0, pad + half + 8, 0, y), "Sell everything", `{Fmt.number(Forge.worth(view, rest))} ink`, text, nil, rest, nil, everything)
 end
 
 function Sell.build(spread: any, clean: any, api: any, wanted: any?)
@@ -199,19 +240,28 @@ function Sell.build(spread: any, clean: any, api: any, wanted: any?)
 	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
 	local top = Page.tabs(spread.right, Page.lootTabs, "loot", w, spread.color, api.open)
 	local chosen: string? = if type(wanted) == "string" then wanted else nil
+	local level = 0 -- the one that lies open, the newest to begin with
 
-	local function draw()
+	local draw: () -> ()
+	draw = function()
 		inner:clean()
 		local view = State.view
 		local left = inner:add(Make.box(spread.left, UDim2.fromScale(1, 1), nil, { Name = "Chest" }))
 		local right = inner:add(Make.box(spread.right, UDim2.fromScale(1, 1), nil, { Name = "Sell" }))
-		local heaps = Piece.heaps(view.loot or {})
-		if #heaps == 0 then
+		if next(view.loot or {}) == nil then
 			empty(left, w, h, spread.roomy, api)
 			auto(right, spread, view, top + 8, if spread.roomy then 74 else 54)
 			return
 		end
-		if not chosen or not view.loot[chosen] then
+		local levels = Loot.levels(view.loot)
+		local item = Content.lootItem[chosen or ""]
+		if item and not item.devil and view.loot[chosen] then
+			level = item.level
+		elseif not table.find(levels, level) then
+			level = levels[#levels] or 1
+		end
+		if not item or not view.loot[chosen] then
+			local heaps = Piece.heaps(Loot.only(view.loot, level))
 			chosen = heaps[#heaps].id -- the one you have least use for
 		end
 		local autoH = if spread.roomy then 74 else 50
@@ -229,12 +279,15 @@ function Sell.build(spread: any, clean: any, api: any, wanted: any?)
 			local new = Make.box(right, UDim2.fromScale(1, 1), nil, { Name = "Piece" })
 			side = new
 			local y = top + (if spread.roomy then 8 else 2)
-			detail(new, spread, view, id, y, autoY - 16 - y)
+			detail(new, spread, view, api, id, y, autoY - 16 - y)
 		end
-		cards = chest(left, spread, view, choose)
+		cards = chest(left, spread, view, level, function(to)
+			chosen, level = nil, to
+			draw()
+		end, choose)
 		choose(chosen :: string)
 		auto(right, spread, view, autoY, autoH)
-		all(right, spread, view)
+		all(right, spread, view, level)
 	end
 	draw()
 	clean:add(State.on("*", function(_, old)
