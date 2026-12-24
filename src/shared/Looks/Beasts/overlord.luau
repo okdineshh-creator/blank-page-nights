@@ -221,7 +221,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── animation ─────
 	local ARM, ARMB, HAND = { 8, 0, 16 }, { 22, 0, -6 }, { 8, 0, 0 }
 	-- beside the player the wings stay half closed, so they do not cover the enemies; every attack throws them open
-	local REST, BACK = 0.42, 19
+	local REST, BACK = 0.22, 30
 	-- arms hang away from the body, one knee a little up; wings as wide as `open`
 	local function stand(keys: { [string]: any }, open: number?): { [string]: any }
 		for _, side in { -1, 1 } do

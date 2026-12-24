@@ -39,33 +39,37 @@ local function pulse(d: D, at: CFrame, x: number, r0: number, r1: number, width:
 	d:emit("roll", at * CFrame.new(0, 0.6, 0), Vector3.new(r * 1.3, 0.2, r * 1.3), math.max(1, r1 / 9), 0.7 * a)
 end
 
--- one point of the crown: black iron with a burning edge, and a crack in it that still glows. up: how far it is out of the
--- ground, 0 to 1. lean > 0 outward along dir. hot: 0 dark, 1 white
-local CRACK = { { 0.03, 0.12, 0.034 }, { 0.15, -0.02, 0.03 }, { 0.24, 0.06, 0.026 }, { 0.37, -0.02, 0.02 }, { 0.5, 0.03, 0.014 }, { 0.62, 0, 0.007 } }
+-- one point of the crown: a horn of broken black rock that burns in its seams. up: how far it is out of the ground, 0 to 1.
+-- lean > 0 outward along dir. hot: 0 dark, 1 white
 local function thorn(d: D, c: any, at: Vector3, dir: Vector3, up: number, width: number, height: number, lean: number, hot: number, alpha: number, still: boolean?)
 	if up <= 0.02 or alpha <= 0.02 then
 		return
 	end
+	local n = if d.low then 4 else 6
 	local h = height * up
-	local cf = Draw.along(at, (UP + dir * lean).Unit)
-	local eye = S.eye(d, c)
-	local to = flat(eye.Position - at, Vector3.zAxis)
-	local side = Vector3.new(-to.Z, 0, to.X)
-	local rim = HELL.vein[2]:Lerp(HELL.vein[3], 0.35 + 0.65 * hot)
-	d:cone(cf - to * width * 0.12, width * 0.535, h * 1.02, rim, alpha)
-	d:cone(cf, width * 0.5, h, SOOT, alpha)
-	-- two smaller points lean on it
-	d:cone(Draw.along(at + side * width * 0.36, (UP + dir * lean + side * 0.16).Unit), width * 0.27, h * 0.56, IRON, alpha)
-	d:cone(Draw.along(at - side * width * 0.4, (UP + dir * lean - side * 0.2).Unit), width * 0.24, h * 0.42, INK:Lerp(IRON, 0.5), alpha)
-	local function p(y: number, x: number): Vector3
-		return (cf * CFrame.new(0, h * y, 0)).Position + to * width * (0.49 * (1 - y) + 0.03) + side * x * width * (1 - y)
-	end
-	for i = 1, #CRACK - 1 do
-		if not (d.low and i > 2) then
-			local a, b = CRACK[i], CRACK[i + 1]
-			local x = i / (#CRACK - 1)
-			d:beam(p(a[1], a[2]), p(b[1], b[2]), width * a[3] * (0.8 + 0.6 * hot), HELL.vein[3]:Lerp(HELL.vein[2], math.clamp(x * 1.2 - 0.6 * hot, 0, 1)), alpha)
+	local side = UP:Cross(dir)
+	side = if side.Magnitude < 0.1 then Vector3.xAxis else side.Unit
+	local p = at - UP * h * 0.05
+	for i = 1, n do
+		local x = (i - 1) / (n - 1)
+		local long = h * (0.262 - 0.038 * i) * (6 / n)
+		local w = width * (0.98 - 0.82 * x ^ 0.9)
+		-- it leans out at its foot and curls in at the tip
+		local to = (UP + dir * (lean + 0.2 - 0.85 * x * x) + side * 0.09 * math.sin(i * 2.3 + at.X)).Unit
+		local cf = Draw.along(p, to) * CFrame.Angles(0, i * 0.42 + at.Z, 0)
+		local tone = if i % 2 == 0 then IRON else SOOT
+		d:box(cf * CFrame.new(0, long * 0.5, 0), Vector3.new(w, long * 0.98, w * 0.88), tone, alpha, "slate")
+		if i < n then
+			-- the seam: light looks out between two pieces, a thin line and no more
+			local above = width * (0.98 - 0.82 * (i / (n - 1)) ^ 0.9)
+			d:box(cf * CFrame.new(0, long, 0) * CFrame.Angles(0, 0.36, 0), Vector3.new(above * 0.97, h * 0.024, above * 0.86), HELL.vein[2]:Lerp(HELL.vein[3], math.clamp(hot * 1.25 - 0.4 * x, 0, 1)), alpha)
 		end
+		if i == 1 and not d.low then
+			-- splinters round the foot
+			d:box(cf * CFrame.new(w * 0.46, long * 0.42, w * 0.14) * CFrame.Angles(0.1, 0.5, -0.24), Vector3.new(w * 0.42, long * 1.1, w * 0.42), IRON, alpha, "slate")
+			d:box(cf * CFrame.new(-w * 0.44, long * 0.3, -w * 0.2) * CFrame.Angles(-0.16, 0.9, 0.3), Vector3.new(w * 0.36, long * 0.9, w * 0.4), SOOT, alpha, "slate")
+		end
+		p += to * long
 	end
 	if not d.low and not still then
 		d:ball(at + UP * 0.1, Vector3.new(width * 1.24, 0.3, width * 1.24), HELL.vein[2]:Lerp(HELL.vein[3], hot), 0.8 * alpha)
@@ -77,22 +81,27 @@ local function shard(d: D, cf: CFrame, size: number, hot: number, alpha: number)
 	if alpha <= 0.02 then
 		return
 	end
-	local up = cf.UpVector
-	local base = (cf * CFrame.new(0, size * 2, 0)).Position
-	local to = (d.eye.Position - base).Unit
-	local rim = HELL.vein[2]:Lerp(HELL.vein[3], 0.3 + 0.7 * hot)
-	d:cone(Draw.along(base - to * size * 0.12, -up), size * 0.47, size * 2.04, rim, alpha)
-	d:cone(Draw.along(base, -up), size * 0.43, size * 1.96, SOOT, alpha)
-	-- where it broke off, three splinters still glow
-	for i = 0, 2 do
-		local turn = i * 2.1 + 0.4
-		local out = cf:VectorToWorldSpace(Vector3.new(math.cos(turn), 0, math.sin(turn)))
-		d:cone(Draw.along(base + out * size * 0.2, (up + out * 0.35).Unit), size * 0.22, size * (0.5 + 0.2 * i), if i == 1 then rim else IRON, alpha)
+	local glow = HELL.vein[2]:Lerp(HELL.vein[3], 0.3 + 0.7 * hot)
+	local y = 0
+	for i = 1, 4 do
+		local long, w = size * (0.34 + 0.09 * i), size * (0.06 + 0.2 * i)
+		local own = cf * CFrame.new(0, y + long * 0.5, 0) * CFrame.Angles(0.05 * math.sin(i * 2), i * 0.6, 0.06 * math.cos(i * 3))
+		d:box(own, Vector3.new(w, long, w * 0.9), if i % 2 == 0 then IRON else SOOT, alpha, "slate")
+		y += long
+		d:box(cf * CFrame.new(0, y, 0) * CFrame.Angles(0, i * 0.6 + 0.3, 0), Vector3.new(w * 0.84, size * 0.05, w * 0.8), glow, alpha)
 	end
-	if not d.low then
-		d:ring(cf * CFrame.new(0, size * 1.5, 0), size * 0.36, size * 0.05, rim, alpha)
-		d:ring(cf * CFrame.new(0, size * 1.25, 0), size * 0.3, size * 0.035, rim, alpha)
+end
+
+-- the burning trail of a claw: part of a circle in front of cf that thins out behind the hand. angle: how long it is
+local TRAIL = { 0, 0.5, 1, 0.9 }
+local function streak(d: D, cf: CFrame, radius: number, angle: number, width: number, alpha: number)
+	local function p(x: number): Vector3
+		local a = math.rad(angle * (x - 0.5))
+		return (cf * CFrame.new(-math.sin(a) * radius, 0, -math.cos(a) * radius)).Position
 	end
+	local a, m1, m2, b = p(0), p(0.36), p(0.68), p(1)
+	d:lick(b, m2 * 1.0, m1, a, width * 0.2, width * 2.4, HELL.body, TRAIL, 0.8 * alpha, "soft")
+	d:lick(b, m2, m1, a, width * 0.06, width * 0.8, HELL.heart, TRAIL, alpha, "soft")
 end
 
 -- a stream of hellfire from a to b. on: 0 to 1
@@ -145,7 +154,7 @@ local MARK = {
 	{ -0.52, -0.2, -0.12, -0.16, -0.94, 0.16 }, { 0.56, -0.1, 0.12, 0.16, -0.94, 0.16 },
 }
 local PEN: { number } = { 1, 1, 0.9, 0.1 }
-local GHOST, BRAND = { hex("FFC27A"), hex("FF7A34"), hex("E8321C") }, { hex("C01C16"), hex("8E1220"), hex("4A0A18") }
+local GHOST, BRAND = { hex("FFA65C"), hex("E4561E"), hex("8E1A14") }, { hex("A01A14"), hex("6A0F1A"), hex("2E0812") }
 -- write = how much of it is written, 0 to 1
 local function mark(d: D, cf: CFrame, size: number, write: number, alpha: number)
 	if alpha < 0.02 or write <= 0 then
@@ -162,12 +171,13 @@ local function mark(d: D, cf: CFrame, size: number, write: number, alpha: number
 			local p1, p2 = a:Lerp(tip, 0.33) + bow * x, a:Lerp(tip, 0.7) + bow * x
 			local A, B, C, D2 = cf:PointToWorldSpace(a), cf:PointToWorldSpace(p1), cf:PointToWorldSpace(p2), cf:PointToWorldSpace(tip)
 			local w = m[6] * size
-			if not d.low then
-				d:lick(A, B, C, D2, w * 3.4, w * 1.1, BRAND, PEN, 0.8 * alpha, "soft")
+			d:lick(A, B, C, D2, w * 2.8, w * 1.1, BRAND, PEN, 0.55 * alpha, "soft")
+			d:lick(A, B, C, D2, w * 0.9, w * 0.3, GHOST, PEN, 0.6 * alpha, "soft")
+			if i % 3 == 0 and not d.low then
+				d:emit("embers", CFrame.new(B:Lerp(C, 0.5)), size * 0.7, 0.8, 1.6 * alpha)
 			end
-			d:lick(A, B, C, D2, w * 0.9, w * 0.05, GHOST, PEN, alpha, "hard")
 			if x < 1 then
-				d:ball(D2, size * 0.13, WHITE, alpha) -- the point that writes
+				d:ball(D2, size * 0.09, WHITE, alpha) -- the point that writes
 			end
 		end
 	end
@@ -302,14 +312,14 @@ Overlord["overlord.basic"] = {
 		if swing > 0 and swing < 1 then
 			for i = 0, 2 do
 				local arc = cf * CFrame.new(0.6, 6.2 - i * 1.1, -1) * CFrame.Angles(0, math.rad(Ease.lerp(-80, 56, Ease.outCubic(swing))), math.rad(26))
-				S.blade(d, arc, 8.4 + i * 0.6, 40 + 100 * Ease.bump(swing), 1.3, if i == 1 then HOT else GLOW, 1 - swing ^ 3, BLOOD, 2)
+				streak(d, arc, 8.4 + i * 0.6, 50 + 90 * Ease.bump(swing), if i == 1 then 1.5 else 1, 1 - swing ^ 3)
 			end
 		end
 		if h >= 0 then
 			gashes(d, c, at, h, 8, 0.72)
-			S.split(d, c, 0.4 * (1 - Ease.at(h, 0, 0.16)), 0.7 * (1 - Ease.at(h, 0, 0.16)), function(off, color, alpha)
-				S.star(d, c, at + off, 6.4 * Ease.outQuint(Ease.at(h, 0, 0.1)), color, alpha, 0.2, 6, 0.06)
-			end)
+			if h < 0.1 then
+				d:emit("burst", at, 1.4, 1.1, 1, HELL.heart)
+			end
 			Blaze.blast(d, at, h, 9, HELL)
 			S.scraps(d, at, h, { n = 11, seed = 3 + (c.seed or 0), speed = 22, up = 8, size = 1, life = 0.85, color = SOOT, color2 = EMBER, fall = 9 })
 			d:sparks(at, h, { n = 16, seed = c.seed, color = HOT, color2 = EMBER, up = cf.LookVector - cf.RightVector * 0.8 + UP * 0.5, speed = 38, spread = 0.26, gravity = 34, size = 0.34, long = 4, life = 0.6 })
@@ -556,13 +566,14 @@ local function crown(d: D, t: number, c: any)
 	local up = Ease.outQuint(Ease.at(h, 0, 0.13))
 	local shut = Ease.inCubic(Ease.at(t, two - 0.13, two))
 	local gone = Ease.at(z, 0.2, 0.55)
+	-- we look in between two of its points
+	local look = S.eye(d, c).Position - at
+	local first = math.atan2(look.Z, look.X) + math.pi / 6
 	for i = 1, 6 do
-		local a = i / 6 * 2 * math.pi + 0.3
+		local a = i / 6 * 2 * math.pi + first
 		local out = Vector3.new(math.cos(a), 0, math.sin(a))
 		thorn(d, c, at + out * r * (0.72 - 0.1 * shut), out, up * (1 - gone), r * 0.36, r * (1.15 + 0.25 * (i % 2)), 0.4 - 0.95 * shut, math.max(0.8 * (1 - Ease.at(h, 0, 0.4)), shut), 1 - gone * gone)
 	end
-	-- the band that holds them
-	d:wall(CFrame.new(at + UP * r * 0.09 * up), r * (0.74 - 0.1 * shut), r * 0.2 * up * (1 - gone), GOLD, 1 - gone, nil, r * 0.05, "steel")
 	if h < 0.6 then
 		pulse(d, CFrame.new(at + UP * 0.18), Ease.at(h, 0, 0.36), r * 0.4, r * 1.4, 2.4, 1)
 		d:sparks(at + UP, h, { n = 22, seed = 2, color = HOT, color2 = EMBER, speed = 30, spread = 0.5, gravity = 40, size = 0.34, long = 4, life = 0.6 })
@@ -572,9 +583,9 @@ local function crown(d: D, t: number, c: any)
 	if z >= 0 then
 		Blaze.column(d, at, t, Ease.at(z, 0, 0.9), r * 0.36, r * 3, 3, true, HELL)
 		Blaze.blast(d, at + UP * r * 0.3, z, r * 1.6, HELL)
-		S.split(d, c, 0.5 * (1 - Ease.at(z, 0, 0.18)), 0.6 * (1 - Ease.at(z, 0, 0.18)), function(off, color, alpha)
-			S.star(d, c, at + UP * r * 0.7 + off, r * 0.85 * Ease.outQuint(Ease.at(z, 0, 0.12)), color, alpha, 0.3, 9, 0.05)
-		end)
+		if z < 0.12 then
+			d:emit("burst", at + UP * r * 0.6, r * 0.3, r * 0.16, 1, HELL.heart)
+		end
 		pulse(d, CFrame.new(at + UP * 0.2), Ease.at(z, 0, 0.42), r * 0.3, r * 1.8, 3, 1)
 		S.scraps(d, at + UP * 2, z, { n = 14, seed = 9, speed = 28, up = 15, size = 1.3, life = 1.1, color = SOOT, color2 = EMBER, fall = 9 })
 		-- the mark stays over the place for a moment
@@ -814,8 +825,9 @@ end
 local BOOKS = { { 104, 16, 46, -6 }, { 256, 16, 48, 7 }, { 84, 15, 38, 8 }, { 277, 15, 40, -6 }, { 152, 15, 15, 9 }, { 207, 15, 17, -8 }, { 62, 15, 52, -5 }, { 299, 16, 50, 5 }, { 40, 17, 42, 5 }, { 0, 15, 34, -7 }, { -38, 17, 46, 4 } }
 -- from the edge of the hole to its middle: how wide, its colour, and its colour when the horns are white
 local HOLE = {
-	{ 1.0, hex("2A0C0C"), hex("3A100E") }, { 0.96, hex("A02612"), hex("D8481C") }, { 0.88, hex("5E1410"), hex("8E2214") },
-	{ 0.7, hex("7E1E12"), hex("B83618") }, { 0.5, hex("A02E16"), hex("D8521F") }, { 0.3, hex("C24A1E"), hex("F07A30") },
+	{ 1.0, hex("240A0B"), hex("300E0D") }, { 0.965, hex("9A2A14"), hex("C8481E") }, { 0.945, hex("86230F"), hex("AE3A18") }, { 0.9, hex("701C10"), hex("942E16") },
+	{ 0.84, hex("661810"), hex("862814") }, { 0.76, hex("6C1B10"), hex("8E2C15") }, { 0.66, hex("7A2112"), hex("A03618") }, { 0.55, hex("8A2914"), hex("B5441C") },
+	{ 0.44, hex("9A3317"), hex("CA5622") }, { 0.33, hex("AC401A"), hex("DC6C2B") }, { 0.21, hex("BC4E1F"), hex("EA8638") },
 }
 local function world(d: D, t: number, c: any)
 	local place = c.realm
@@ -845,7 +857,7 @@ local function world(d: D, t: number, c: any)
 		end
 		for k, one in HOLE do
 			local r = size * (one[1] :: number) * (1 + 0.012 * math.sin(t * (5 + k) + k * 2))
-			d:post(plane * CFrame.new(size * 0.02 * math.sin(k * 2.4), -size * 0.05 * (k - 1), -0.35 * k) * stand, r * 2, 0.2, (one[2] :: Color3):Lerp(one[3] :: Color3, heat), 1, "neon")
+			d:post(plane * CFrame.new(size * 0.02 * math.sin(k * 2.4), -size * 0.026 * (k - 1), -0.2 * k) * stand, r * 2, 0.2, (one[2] :: Color3):Lerp(one[3] :: Color3, heat), 1, "neon")
 		end
 		-- the edge of the page curls and burns
 		local n = if d.low then 6 else 13
@@ -855,6 +867,11 @@ local function world(d: D, t: number, c: any)
 			local dir = Vector3.new(math.cos(a), math.sin(a), 0)
 			local foot = plane * CFrame.new(dir * size * 0.95 + Vector3.new(0, 0, -3))
 			Blaze.tongue(d, foot.Position, plane:VectorToWorldSpace(dir + Vector3.new(0, 0.55, 0)), size * (0.4 + 0.4 * Ease.rand(i * 1.9)) * (0.8 + 0.4 * heat), own % 1, t, i, HELL, i % 3 ~= 0)
+			if i % 2 == 1 then
+				-- fire crawls round the rim, so that it never shows a clean line
+				local at = plane * CFrame.new(Vector3.new(math.cos(i / n * 2 * math.pi), math.sin(i / n * 2 * math.pi), 0) * size * 0.95 + Vector3.new(0, 0, -3.4))
+				d:emit("blaze", at, Vector3.new(size * 0.4, size * 0.3, 1), size / 7, 1.1 * open, HELL.body)
+			end
 		end
 	end
 	-- smoke climbs along the whole horizon
@@ -975,7 +992,7 @@ Overlord["overlord.ultimate"] = {
 			local flick = 0.86 + 0.14 * math.sin(t * 31)
 			local eye = S.eye(d, c).Position
 			local spot = mid + UP * (15 + 5 * x)
-			mark(d, CFrame.lookAt(spot, Vector3.new(eye.X, spot.Y, eye.Z)), 5 + 1.2 * x, Ease.at(x, 0, 0.16), (1 - x) ^ 0.7 * flick)
+			mark(d, CFrame.lookAt(spot, Vector3.new(eye.X, spot.Y, eye.Z)), 3.8 + 1.0 * x, Ease.at(x, 0, 0.16), 0.85 * (1 - x) ^ 0.7 * flick)
 			d:emit("embers", CFrame.new(spot), Vector3.new(14, 16, 14), 1.4, 2 * (1 - x))
 		end
 	end,
@@ -1038,7 +1055,7 @@ Overlord["overlord.wild2"] = {
 		end
 		if swing < 1 then
 			for i = 0, 2 do
-				S.blade(d, root * CFrame.new(0, 5 - i * 1.2, 0) * CFrame.Angles(0, math.rad(Ease.lerp(-angle / 2, angle / 2, swing)), 0.2), range * 0.66 + i, 70, 2.2, HOT, 1 - swing ^ 3, BLOOD, 2)
+				streak(d, root * CFrame.new(0, 5 - i * 1.2, 0) * CFrame.Angles(0, math.rad(Ease.lerp(-angle / 2, angle / 2, swing)), 0.2), range * 0.66 + i, 76, 2.4, 1 - swing ^ 3)
 			end
 		end
 		S.scraps(d, root.Position + c.root.LookVector * range * 0.5 + UP * 2, h, { n = 14, seed = 7, speed = 26, up = 9, size = 1.2, life = 0.95, color = SOOT, color2 = EMBER, fall = 7 })
