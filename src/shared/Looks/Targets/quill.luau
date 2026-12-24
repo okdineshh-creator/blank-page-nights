@@ -15,7 +15,7 @@ return function(s: Kit.Builder)
 	s:cyl("Root", 4.4, 0.1, { 0.4, 0.2, -0.2 }, "inkTop", { mat = "metal", d = 2 })
 	for i = 1, 8 do
 		local a = i / 8 * 2 * math.pi + 0.2
-		s:cone("Root", 0.55 + (i % 3) * 0.16, 1.5 + (i % 4) * 0.5, { math.sin(a) * 2.5, 0, math.cos(a) * 2 }, "stone", { rot = { math.cos(a) * 34, 0, math.sin(a) * -34 }, d = if i % 2 == 0 then 1 else 2 })
+		s:cone("Root", 0.55 + (i % 3) * 0.16, 1.5 + (i % 4) * 0.5, { math.sin(a) * 2.5, 0, math.cos(a) * 2 }, "stone", { mat = "stone", rot = { math.cos(a) * 34, 0, math.sin(a) * -34 }, d = if i % 2 == 0 then 1 else 2 })
 	end
 	s:bone("Pen", "Root", { 0, 0.2, 0 }, { 9, 0, -11 })
 	-- the nib

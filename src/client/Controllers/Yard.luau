@@ -101,7 +101,8 @@ local function standOf(spot: Spot, i: number, team: number): CFrame
 	return CFrame.lookAt(at, Vector3.new(spot.hit.X, at.Y, spot.hit.Z))
 end
 
-local function actorOf(t: Trainer, id: string, i: number, team: number): Actor
+-- star = the stage of the bond between player and beast
+local function actorOf(t: Trainer, id: string, star: number, i: number, team: number): Actor
 	local home = standOf(t.spot, i, team)
 	local from = Pose.where(t.player)
 	local near = from ~= nil and ((from :: Vector3) - home.Position).Magnitude < 130
@@ -109,7 +110,7 @@ local function actorOf(t: Trainer, id: string, i: number, team: number): Actor
 	local detail = if t.mine then 2 else 1
 	local beast = Content.beast[id]
 	if beast then
-		local rig = Rigs.spawn("Beasts", id, { at = at, detail = detail, colour = 1, scale = sizeOf(id, team) })
+		local rig = Rigs.spawn("Beasts", id, { at = at, tier = star, detail = detail, colour = 1, scale = sizeOf(id, team) })
 		if not near then
 			rig:play("appear")
 		end
@@ -303,9 +304,10 @@ local function make(player: Player, key: string): Trainer?
 	if ids[1] == "" then
 		ids = { player:GetAttribute("Book") :: any }
 	end
-	for i, id in ids do
-		if Content.beast[id] or Content.book[id] then
-			table.insert(t.team, actorOf(t, id, i, #ids))
+	for i, word in ids do
+		local id, star = string.match(word, "^(%w+):?(%d*)$")
+		if id and (Content.beast[id] or Content.book[id]) then
+			table.insert(t.team, actorOf(t, id, tonumber(star) or 0, i, #ids))
 		end
 	end
 	aside(t, true)

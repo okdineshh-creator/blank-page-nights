@@ -11,8 +11,8 @@ return function(s: Kit.Builder)
 	s:palette({
 		stone = "4E5266", stoneTop = "6E748C", stoneDeep = "333648", brass = "B98A3C", brassTop = "E6BE6C", brassDeep = "7C5A26", night = "232A4A", star = "FFF3C4", cold = "9CC4FF",
 	})
-	s:cyl("Root", 5, 0.6, { 0, 0.3, 0 }, "stoneDeep")
-	s:cyl("Root", 4.2, 0.5, { 0, 0.85, 0 }, "stone")
+	s:cyl("Root", 5, 0.6, { 0, 0.3, 0 }, "stoneDeep", { mat = "stone" })
+	s:cyl("Root", 4.2, 0.5, { 0, 0.85, 0 }, "stone", { mat = "stone" })
 	s:cyl("Root", 3.7, 0.12, { 0, 1.15, 0 }, "night", { d = 2 })
 	for i = 1, 8 do
 		local a = i / 8 * 2 * math.pi

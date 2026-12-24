@@ -15,8 +15,8 @@ Chapters.list = {
 	{ id = "notes", at = 10, name = "Margin Notes", text = "After each boss, pick one of three", big = true, times = 5, sealed = false },
 	{ id = "colossus", at = 15, name = "Colossus", text = "Fill the gauge, your beast grows giant", big = true, times = 8, sealed = false },
 	{ id = "red", at = 20, name = "Red Ink", text = "Curse your run for richer rewards", big = true, times = 13, sealed = false },
-	{ id = "slow", at = 25, name = "Open Page", text = "Lay a page, time slows on it", big = true, times = 21, sealed = true },
-	{ id = "pen", at = 30, name = "The Pen", text = "Nobody has held it yet", big = true, times = 34, sealed = true },
+	{ id = "slow", at = 25, name = "Open Page", text = "A giant book slows them, then snaps shut", big = true, times = 21, sealed = false },
+	{ id = "pen", at = 30, name = "The Pen", text = "Draw on the ground, a giant pen writes it", big = true, times = 34, sealed = false },
 } :: { Chapter }
 
 local byId: { [string]: Chapter } = {}
@@ -130,12 +130,168 @@ end
 -- ───────────── Colossus ─────────────
 
 Chapters.colossus = {
-	full = 40, -- damage that fills the gauge
+	full = 24, -- damage that fills the gauge, about two waves
 	time = 12, -- seconds the beast stays a giant
 	grow = 0.9, -- seconds until it is one
 	gap = 1.4, share = 2.6, radius = 18, after = 0.5, -- its blows, and how long a foot takes to come down
 	size = 3.4, -- how much bigger
 }
+
+-- ───────────── Open Page ─────────────
+-- A giant book falls open under the enemies. Time runs slow on it, then it snaps shut over them.
+
+Chapters.page = {
+	wait = 20, -- seconds from one to the next
+	open = 0.6, lie = 5.5, shut = 0.4, -- seconds it takes to fall open, to lie there, and to close
+	slow = 0.12, boss = 0.4, -- how fast everything on it still is, and how fast a boss is
+	radius = 19, share = 9, -- of the blow when it closes
+}
+
+-- ───────────── The Pen ─────────────
+-- The player draws a line on the ground and a giant pen writes along it. A closed line is a seal: it breaks everything inside.
+
+Chapters.pen = {
+	wait = 15,
+	long = 80, -- studs of line there is ink for
+	drop = 0.55, speed = 85, -- seconds until the pen is down, and studs it writes in a second
+	every = 8, radius = 6, share = 1.8, -- a blow for every so many studs
+	near = 10, widest = 24, -- both ends this close together close the line. The biggest seal
+	seal = 9, after = 0.35, -- the blow of a seal, so many seconds after the last stroke
+	own = 7, -- with a grimoire that casts by itself the pen writes alone after this many seconds
+}
+
+export type Spot = { number } -- x, z in studs from the middle of the arena
+export type Script = { blows: { { at: number, x: number, z: number } }, seal: { at: number, x: number, z: number, radius: number }?, ends: number }
+
+local CORNERS = 14 -- a line travels as text of at most 60 letters, four for each corner
+local DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
+local HALF = 648
+
+local function gapOf(a: Spot, b: Spot): number
+	return math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2)
+end
+
+-- The same line with evenly spaced corners, cut off where the ink runs out.
+function Chapters.even(line: { Spot }): { Spot }
+	local length = 0
+	for i = 2, #line do
+		length += gapOf(line[i - 1], line[i])
+	end
+	length = math.min(length, Chapters.pen.long)
+	if length < 1 then
+		return {}
+	end
+	local count = math.clamp(math.ceil(length / 4), 2, CORNERS)
+	local out, step = { line[1] }, length / (count - 1)
+	local i, from, left = 2, line[1], step
+	while #out < count and line[i] do
+		local gap = gapOf(from, line[i])
+		if gap >= left - 1e-6 then
+			local k = if gap > 0 then math.min(1, left / gap) else 1
+			from = { from[1] + (line[i][1] - from[1]) * k, from[2] + (line[i][2] - from[2]) * k }
+			table.insert(out, from)
+			left = step
+			if k >= 1 then
+				i += 1
+			end
+		else
+			left -= gap
+			from = line[i]
+			i += 1
+		end
+	end
+	return out
+end
+
+local function letters(value: number): string
+	local n = math.clamp(math.floor(value * 2 + 0.5) + HALF, 0, 1295)
+	return string.sub(DIGITS, n // 36 + 1, n // 36 + 1) .. string.sub(DIGITS, n % 36 + 1, n % 36 + 1)
+end
+
+-- A line as text and back. Anything else than such a text gives nil.
+function Chapters.pack(line: { Spot }): string
+	local out = {}
+	for i = 1, math.min(#line, CORNERS) do
+		out[i] = letters(line[i][1]) .. letters(line[i][2])
+	end
+	return table.concat(out)
+end
+
+function Chapters.unpack(text: string): { Spot }?
+	if #text < 8 or #text > CORNERS * 4 or #text % 4 ~= 0 or string.find(text, "[^0-9a-z]") then
+		return nil
+	end
+	local line = {}
+	for i = 1, #text, 4 do
+		local x, z = tonumber(string.sub(text, i, i + 1), 36) :: number, tonumber(string.sub(text, i + 2, i + 3), 36) :: number
+		table.insert(line, { (x - HALF) / 2, (z - HALF) / 2 })
+	end
+	return line
+end
+
+-- What a line does, in seconds from the moment it was asked for. Server and phone both read it from here.
+function Chapters.script(line: { Spot }): Script
+	local P = Chapters.pen
+	local blows, way, nextAt = {}, 0, 0
+	local midX, midZ = 0, 0
+	for i, spot in line do
+		if i > 1 then
+			local gap = gapOf(line[i - 1], spot)
+			while nextAt <= way + gap do
+				local k = if gap > 0 then (nextAt - way) / gap else 0
+				table.insert(blows, { at = P.drop + nextAt / P.speed, x = line[i - 1][1] + (spot[1] - line[i - 1][1]) * k, z = line[i - 1][2] + (spot[2] - line[i - 1][2]) * k })
+				nextAt += P.every
+			end
+			way += gap
+		end
+		midX, midZ = midX + spot[1] / #line, midZ + spot[2] / #line
+	end
+	local done = P.drop + way / P.speed
+	local seal = nil
+	if #line >= 5 and gapOf(line[1], line[#line]) <= P.near and way > P.near * 2 then
+		local radius = 0
+		for _, spot in line do
+			radius += gapOf(spot, { midX, midZ }) / #line
+		end
+		seal = { at = done + P.after, x = midX, z = midZ, radius = math.min(P.widest, radius) }
+	end
+	return { blows = blows, seal = seal, ends = done }
+end
+
+-- The line the pen draws by itself: around the enemies if they stand together, else from one to the next.
+-- x, z = where the player stands. foes = { x, z, how wide it is }
+function Chapters.scribble(x: number, z: number, foes: { Spot }): { Spot }
+	local midX, midZ, wide, thick = 0, 0, 0, 0
+	for _, foe in foes do
+		midX, midZ = midX + foe[1] / #foes, midZ + foe[2] / #foes
+		thick = math.max(thick, foe[3] or 0)
+	end
+	for _, foe in foes do
+		wide = math.max(wide, gapOf(foe, { midX, midZ }))
+	end
+	local line: { Spot } = {}
+	if wide <= 10 then
+		local radius, start = math.clamp(math.max(wide + 2.5, thick + 3), 7, 12.5), math.atan2(z - midZ, x - midX)
+		for i = 0, CORNERS - 1 do
+			local a = start + i / (CORNERS - 1) * 2 * math.pi
+			line[i + 1] = { midX + math.cos(a) * radius, midZ + math.sin(a) * radius }
+		end
+		return line
+	end
+	local left, at = table.clone(foes), { x, z }
+	while #left > 0 do
+		local best, nearest = 1, math.huge
+		for i, foe in left do
+			local gap = gapOf(foe, at)
+			if gap < nearest then
+				best, nearest = i, gap
+			end
+		end
+		at = table.remove(left, best) :: Spot
+		table.insert(line, at)
+	end
+	return Chapters.even(line)
+end
 
 -- ───────────── Red Ink ─────────────
 

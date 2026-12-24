@@ -63,6 +63,15 @@ end
 
 -- ───────────── pay ─────────────
 
+-- What every player sees: the place, the target, and each beast with the stage of its bond.
+local function wear(t: Trainer)
+	local beasts, team = (t.person.profile :: any).beasts, {}
+	for i, id in t.team do
+		team[i] = `{id}:{if beasts[id] then beasts[id].star else 0}`
+	end
+	t.person.player:SetAttribute("Train", `{t.place}|{t.target.id}|{table.concat(team, ",")}`)
+end
+
 local function learned(t: Trainer)
 	local beasts = (t.person.profile :: any).beasts
 	for _, id in t.team do
@@ -71,6 +80,7 @@ local function learned(t: Trainer)
 		end
 	end
 	t.points = 0
+	wear(t)
 end
 
 local function pay(t: Trainer, seconds: number)
@@ -96,7 +106,7 @@ end
 -- ───────────── start and stop ─────────────
 
 local function show(t: Trainer)
-	t.person.player:SetAttribute("Train", `{t.place}|{t.target.id}|{table.concat(t.team, ",")}`)
+	wear(t)
 	View.push(t.person)
 end
 

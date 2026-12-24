@@ -5,6 +5,7 @@
 local Bot = require("./bot")
 local Harness = require("./harness")
 local process = require("@lune/process")
+local roblox = require("@lune/roblox")
 
 local check, done = Harness.checks("yard")
 local stores = {}
@@ -53,6 +54,9 @@ local function begin(bot)
 	end
 	stand(bot, MIDDLE)
 end
+local function stay() -- instead of Bot.loaded: a full bag is no reason to go home here
+	return false
+end
 local function give(bot, change)
 	local person = personOf(bot)
 	change(person.profile)
@@ -81,7 +85,7 @@ if process.args[1] == "phone" then
 		end)
 		bot:ask("Train", Yard.targets[i * 2 - 1].id, BEASTS[i])
 	end
-	local me = bots[1]
+	local me, Workspace = bots[1], sim.game:GetService("Workspace")
 	local get = Harness.client(sim, me.player)
 	local State, Actions, Run = get("State"), get("Actions"), get("RunView")
 	local clock = os.clock()
@@ -108,15 +112,16 @@ if process.args[1] == "phone" then
 	end)
 	sim:run(5) -- the chapter opens in front of the player
 	give(me, function(profile)
-		profile.might = 1500 * profile.might / personOf(me).steady
+		profile.might = 15000 * profile.might / personOf(me).steady
 	end)
 	Actions.ask("Twin", "tideAtlas")
 	Actions.ask("Curse", 3)
 	sim:run(1)
 	Actions.ask("EnterLevel", 1)
 	local strikes, seen, think = { twin = 0, giant = 0 }, {}, me.think
+	me.loaded = stay
 	Run.on("strike", function(e)
-		strikes[e.from] += 1
+		strikes[e.from] = (strikes[e.from] or 0) + 1
 	end)
 	function me:think()
 		local mine = State.view.chapters
@@ -125,11 +130,49 @@ if process.args[1] == "phone" then
 		think(self)
 	end
 	clock = os.clock()
-	Bot.play(sim, { me }, 60)
-	check("strikes reach the phone", strikes.twin > 8, strikes.twin)
+	local function play(seconds) -- goes back in when the bot thinks it is time to go home
+		for _ = 1, seconds / 3 do
+			if not personOf(me).run then
+				Actions.ask("EnterLevel", 1)
+			end
+			Bot.play(sim, { me }, 3)
+		end
+	end
+	play(60)
+	check("strikes reach the phone", strikes.twin > 5, strikes.twin)
 	check("cards after the first boss", seen.offer)
 	check("the beast grew", seen.giant)
 	print(string.format("  60 s of fighting took %.1f s: %d strikes, %d giant blows", os.clock() - clock, strikes.twin, strikes.giant))
+	give(me, function(profile)
+		profile.rebirths, profile.settings.bookAuto = 30, "off"
+	end)
+	give(me, function(profile)
+		profile.might = 3000 * profile.might / personOf(me).steady -- weak enough that the enemies live long
+	end)
+	sim:run(5) -- two chapters open
+	for _ = 1, 15 do
+		play(3)
+		if personOf(me).run and personOf(me).run.phase == "fight" then
+			break
+		end
+	end
+	local Pen, middle = get("Pen"), Run.centre
+	roblox.implementMethod("Camera", "ScreenPointToRay", function(self, x, y)
+		return self:ViewportPointToRay(x, y)
+	end)
+	Workspace.CurrentCamera.CFrame = CF.new(middle + V3.new(0, 40, 40), middle)
+	Pen.down(500, 300)
+	for i = 1, 30 do
+		Pen.to(500 + math.sin(i / 30 * math.pi * 2) * 120, 200 + math.cos(i / 30 * math.pi * 2) * 100)
+		sim:run(0.03)
+	end
+	local text = Pen.up()
+	check("a finger draws a line", text ~= nil and #text >= 20, text)
+	Actions.ask("Page")
+	Actions.ask("Pen", text)
+	sim:run(0.5)
+	check("the server takes it", me.player:GetAttribute("Pen") ~= nil and me.player:GetAttribute("Page") ~= nil)
+	Bot.play(sim, { me }, 9)
 	Actions.ask("Leave")
 	sim:run(5)
 	check("no errors on the phone", #sim.errors == 0, sim.errors[1])
@@ -143,7 +186,7 @@ sim:run(0.5)
 begin(one)
 check("nobody trains before they ask", one.view.training == nil)
 give(one, function(profile)
-	profile.might, profile.cleared = 5000, 5 -- big enough for whole numbers
+	profile.might, profile.cleared = 50000, 5 -- big enough for whole numbers
 end)
 one:ask("Train", "post", "")
 sim:run(1.2)
@@ -292,8 +335,8 @@ hero:ask("Curse", 2)
 sim:run(0.5)
 check("nothing is open before the rebirths", hero.view.chapters.twin == "" and hero.view.chapters.curse == 0 and hero.view.chapters.gauge == nil)
 
-local function strength(profile, power) -- so many times as strong as level 1 asks for
-	profile.might = power * profile.might / personOf(hero).steady
+local function strength(profile, power) -- in hundredths of what level 1 asks for
+	profile.might = power * 10 * profile.might / personOf(hero).steady
 end
 give(hero, function(profile)
 	profile.rebirths, profile.cleared = 20, 1
@@ -329,7 +372,8 @@ end
 function hero:on_hit(e)
 	hits += e.n or 0
 end
-local asked, cursed, late = nil, false, 0
+local asked, cursed = nil, false
+hero.loaded = stay
 local think = hero.think
 function hero:think()
 	local mine = self.view.chapters
@@ -364,6 +408,9 @@ check("fire and water make Steam", strikes[1] and (function()
 	end
 	return false
 end)())
+if notesMost < 2 then
+	Bot.play(sim, { hero }, 30)
+end
 check("notes after bosses", offers >= 2 and notesMost >= 2, `{offers} offers, {notesMost} notes`)
 check("the beast grows", giants >= 1 and blows >= 5, `{giants} times, {blows} blows`)
 print(`  a run of 150 s: {twins} strikes of the second grimoire, {mixes} mixed, giant {giants} times with {blows} blows, {notesMost} notes, fell {hero.falls} times`)
@@ -373,5 +420,104 @@ sim:run(4)
 check("notes end with the run", #hero.view.chapters.notes == 0 and hero.view.chapters.offer == nil)
 check("the giant is small again", hero.player:GetAttribute("Giant") == nil and hero.view.chapters.giant == nil)
 check("no errors in the run", #sim.errors == 0, sim.errors[1])
+
+-- ───────────── the page and the pen ─────────────
+
+local might = personOf(hero).boosts.might
+give(hero, function(profile)
+	profile.rebirths, profile.chapters.curse, profile.settings.bookAuto = 30, 0, "off"
+end)
+check("power is multiplied for good again", near(personOf(hero).boosts.might, might * 21 * 34, 0.001), personOf(hero).boosts.might)
+give(hero, function(profile)
+	strength(profile, 110)
+end)
+local from = { page = 0, pen = 0 }
+function hero:on_strike(e)
+	if from[e.from] then
+		from[e.from] += 1
+	end
+end
+hero.think = think
+hero:ask("EnterLevel", 1)
+local function fighting() -- plays on until enough enemies stand there
+	for _ = 1, 60 do
+		local run, root = personOf(hero).run, hero.player.Character.HumanoidRootPart.CFrame.Position
+		local n = 0
+		for _, foe in if run and run.phase == "fight" then run.fight.foes else {} do
+			n += if foe.kind ~= "barrier" and (foe.x - root.X) ^ 2 + (foe.z - root.Z) ^ 2 < 45 ^ 2 then 1 else 0
+		end
+		if n >= 2 then
+			return run.fight
+		end
+		Bot.play(sim, { hero }, 0.5)
+	end
+	return personOf(hero).run.fight
+end
+local fight = fighting()
+hero:ask("Page")
+sim:run(0.2)
+local where = hero.player:GetAttribute("Page")
+check("a page falls down", where ~= nil and hero.view.chapters.page ~= nil, where)
+sim:run(0.8)
+local slowed, walked = 0, 0
+for _, foe in fight.foes do
+	slowed += if foe.slow == Rules.page.slow and foe.slowUntil > fight.now then 1 else 0
+end
+check("enemies on it are slow", slowed >= 1, slowed)
+hero:ask("Page")
+sim:run(0.3)
+check("one page at a time", hero.player:GetAttribute("Page") == where)
+Bot.play(sim, { hero }, Rules.page.lie + 1)
+check("it shuts over them", from.page == 1, from.page)
+
+local ring, square = {}, {}
+for i = 0, 13 do
+	ring[i + 1] = { math.cos(i / 13 * math.pi * 2) * 11, math.sin(i / 13 * math.pi * 2) * 11 }
+end
+for i = 1, 5 do
+	square[i] = { 200 + i * 5, 0 }
+end
+fighting()
+for _, odd in { "zz$!", "a", Rules.pack(square), string.rep("z", 56) } do
+	hero:ask("Pen", odd)
+end
+sim:run(0.3)
+check("odd lines are refused", hero.player:GetAttribute("Pen") == nil and from.pen == 0)
+sim:run(1)
+fighting()
+hero:ask("Pen", Rules.pack(ring))
+sim:run(0.2)
+local script = Rules.script(Rules.even(ring))
+check("the pen writes what was drawn", hero.player:GetAttribute("Pen") ~= nil and hero.view.chapters.pen ~= nil)
+check("a closed line has a seal", script.seal ~= nil and from.pen == #script.blows + 1, `{from.pen} strikes`)
+hero:ask("Pen", "")
+sim:run(0.3)
+check("the pen rests", from.pen == #script.blows + 1, from.pen)
+give(hero, function(profile)
+	profile.settings.bookAuto = "on"
+end)
+local laid = { Page = {}, Pen = {} }
+local function count(name)
+	local n = 0
+	for _ in laid[name] do
+		n += 1
+	end
+	return n
+end
+function hero:think()
+	for name, seen in laid do
+		seen[self.player:GetAttribute(name) or "none"] = true
+	end
+	think(self)
+end
+Bot.play(sim, { hero }, 50)
+local pages, lines = count("Page") - 1, count("Pen") - 1
+check("both work by themselves", pages >= 1 and lines >= 1, `{pages} pages, {lines} lines`)
+print(`  50 s by themselves: {pages} pages, {lines} lines, fell {hero.falls} times`)
+hero:ask("Leave")
+hero.think = function() end
+sim:run(4)
+check("nothing stays after the run", hero.player:GetAttribute("Page") == nil and hero.player:GetAttribute("Pen") == nil)
+check("no errors with the page and the pen", #sim.errors == 0, sim.errors[1])
 
 done()

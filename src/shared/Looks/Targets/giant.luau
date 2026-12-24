@@ -11,34 +11,34 @@ return function(s: Kit.Builder)
 	})
 	-- the foot lies across, heel left, toes right
 	s:bone("Foot", "Root", { -1.6, 0, 0 })
-	s:soft("Foot", { 8.6, 0.8, 4.4 }, { 1.7, 0.42, 0 }, "leather", 0.35)
-	s:ball("Foot", { 4.6, 3.6, 4.5 }, { -0.7, 1.9, 0 }, "steelDeep") -- heel
+	s:soft("Foot", { 8.6, 0.8, 4.4 }, { 1.7, 0.42, 0 }, "leather", 0.35, { mat = "cloth" })
+	s:ball("Foot", { 4.6, 3.6, 4.5 }, { -0.7, 1.9, 0 }, "steelDeep", { mat = "metal" }) -- heel
 	-- four plates over the instep, each a little lower
 	for i, plate in { { 0.7, 2.75, 3.5, 4.35, 20 }, { 2.05, 2.15, 3.1, 4.3, 27 }, { 3.35, 1.65, 2.7, 4.15, 31 }, { 4.6, 1.2, 2.2, 3.85, 34 } } do
-		s:ball("Foot", { 2.7, plate[3], plate[4] }, { plate[1], plate[2] - 0.35, 0 }, if i % 2 == 0 then "steel" else "steelTop", { rot = { 0, 0, -plate[5] } })
+		s:ball("Foot", { 2.7, plate[3], plate[4] }, { plate[1], plate[2] - 0.35, 0 }, if i % 2 == 0 then "steel" else "steelTop", { mat = "metal", rot = { 0, 0, -plate[5] } })
 		s:ball("Foot", { 0.7, plate[3] * 0.98, plate[4] * 1.03 }, { plate[1] + 0.95, plate[2] - 0.72, 0 }, "gold", { rot = { 0, 0, -plate[5] }, mat = "metal", d = 2 })
 	end
-	s:ball("Foot", { 2.5, 1.7, 3.3 }, { 5.35, 0.85, 0 }, "steelTop") -- toe cap
+	s:ball("Foot", { 2.5, 1.7, 3.3 }, { 5.35, 0.85, 0 }, "steelTop", { mat = "metal" }) -- toe cap
 	s:cone("Foot", 0.6, 1.9, { 6, 0.95, 0 }, "gold", { rot = { 0, 0, -78 }, mat = "metal" })
 	for i = -1, 1 do
 		s:ball("Foot", { 0.42, 0.42, 0.42 }, { 4.85, 1.75, i * 0.95 }, "goldTop", { mat = "metal", d = 3 })
 	end
 	-- ankle in chain mail, then the leg goes up until it is lost in the mist
-	s:cyl("Foot", 4, 1.4, { -0.8, 3.5, 0 }, "mail")
+	s:cyl("Foot", 4, 1.4, { -0.8, 3.5, 0 }, "mail", { mat = "metal" })
 	s:cyl("Foot", 4.3, 0.36, { -0.8, 4.2, 0 }, "gold", { mat = "metal" })
-	s:stack("Foot", { { 4.5, 1.1 }, { 4.7, 1.3 }, { 5, 1.5 }, { 5.2, 1.6 }, { 5, 1.7 }, { 4.7, 1.6 } }, { -0.8, 4.3, 0 }, "steel")
-	s:soft("Foot", { 1.5, 7.4, 1.2 }, { -0.8, 8.4, -2.35 }, "steelTop", 0.4)
+	s:stack("Foot", { { 4.5, 1.1 }, { 4.7, 1.3 }, { 5, 1.5 }, { 5.2, 1.6 }, { 5, 1.7 }, { 4.7, 1.6 } }, { -0.8, 4.3, 0 }, "steel", { mat = "metal" })
+	s:soft("Foot", { 1.5, 7.4, 1.2 }, { -0.8, 8.4, -2.35 }, "steelTop", 0.4, { mat = "metal" })
 	s:box("Foot", { 0.42, 6.4, 0.3 }, { -0.8, 8.4, -3 }, "gold", { mat = "metal", d = 2 })
 	for i, y in { 5.8, 8.6, 11.4 } do
-		s:cyl("Foot", 5.36, 0.42, { -0.8, y, 0 }, "leather", { d = if i == 2 then 1 else 2 })
+		s:cyl("Foot", 5.36, 0.42, { -0.8, y, 0 }, "leather", { mat = "cloth", d = if i == 2 then 1 else 2 })
 		s:box("Foot", { 0.9, 0.8, 0.3 }, { 1.0, y, -2.35 }, "goldTop", { mat = "metal", rot = { 0, -40, 0 }, d = 2 })
 	end
 	-- a torn war skirt hangs down from far above
 	for i = 1, 5 do
 		local x = -4.1 + i * 1.12
 		local strip = s:chain("Cloth" .. i, "Foot", 2, { x, 13.2, -2.5 + math.abs(i - 3) * 0.45 }, { 0, -1.6, 0 })
-		s:box(strip[1], { 1.02, 1.8, 0.16 }, { 0, -0.8, 0 }, if i % 2 == 0 then "clothDeep" else "cloth", { d = if i % 2 == 0 then 2 else 1 })
-		s:box(strip[2], { 0.8, 1.5 + (i % 3) * 0.5, 0.14 }, { 0, -0.7, 0 }, if i % 2 == 0 then "clothDeep" else "cloth", { d = if i % 2 == 0 then 2 else 1 })
+		s:box(strip[1], { 1.02, 1.8, 0.16 }, { 0, -0.8, 0 }, if i % 2 == 0 then "clothDeep" else "cloth", { mat = "cloth", d = if i % 2 == 0 then 2 else 1 })
+		s:box(strip[2], { 0.8, 1.5 + (i % 3) * 0.5, 0.14 }, { 0, -0.7, 0 }, if i % 2 == 0 then "clothDeep" else "cloth", { mat = "cloth", d = if i % 2 == 0 then 2 else 1 })
 		s:sway(strip, { stiff = 50, damp = 6, lift = 40, wind = 6 })
 	end
 	s:socket("Hand", "Foot", { 1.6, 5, -2.4 })

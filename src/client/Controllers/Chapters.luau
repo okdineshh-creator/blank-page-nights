@@ -1,6 +1,7 @@
 --!strict
 -- The Lost Chapters on a phone: a second grimoire at every player's side and its spells, beasts that grow into giants,
--- red ink around the feet, and the moment a chapter opens. The server decides all of it, this file only shows it.
+-- red ink around the feet, giant books that shut over the enemies, lines that a pen writes, and the moment a chapter
+-- opens. The server decides all of it, this file only shows it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -12,8 +13,10 @@ local Try = require(Shared.Util.Try)
 local Types = require(Shared.Types)
 local Casting = require(script.Parent.Casting)
 local Painter = require(script.Parent.Painter)
+local Pen = require(script.Parent.Pen)
 local Pose: any = require(script.Parent.Pose)
 local Run: any = require(script.Parent.RunView)
+local Screen = require(script.Parent.Screen)
 local State = require(script.Parent.State)
 
 type Twin = { id: string, rig: any, at: CFrame, castAt: number }
@@ -31,6 +34,7 @@ local me = Players.LocalPlayer
 local twins: { [Player]: Twin } = {}
 local giants: { [Player]: Giant } = {}
 local curses: { [Player]: number } = {}
+local seen: { [Player]: { [string]: any } } = {} -- the last page and the last line of everybody
 local Rigs: any, Fx: any, Sound: any = nil, nil, nil
 local ink: any, brush: any = nil, nil -- the layer red ink is drawn on
 local blows = 0
@@ -175,6 +179,94 @@ local function giantEnds(player: Player)
 	show("chapter.shrink", player, Pose.color(player, "beast"))
 end
 
+-- ───────────── Open Page and The Pen ─────────────
+
+-- An effect on the ground that the server began at a moment of its own.
+local function begin(player: Player, id: string, from: number, at: Vector3, hit: number, more: { [string]: any })
+	local late, stand = Workspace:GetServerTimeNow() - from, floorOf(player)
+	if not Fx or not rootOf(player) or late > hit then
+		return
+	end
+	local way = Vector3.new(at.X - stand.X, 0, at.Z - stand.Z)
+	local frame = CFrame.lookAt(stand, stand + (if way.Magnitude > 1 then way else Vector3.new(0, 0, -1)))
+	local c: any = {
+		attack = { id = id }, color = Pose.color(player, "book"), root = frame, from = frame, to = at, hit = hit - late, hits = {}, seed = player.UserId % 97,
+		power = 1, mine = player == me, low = Painter.low, calm = Screen.calm(), skip = late,
+	}
+	for key, value in more do
+		c[key] = value
+	end
+	Fx.play(id, c)
+end
+
+local NUMBER = "(%-?[%d%.]+)"
+local function numbers(...: string?): (number?, number?, number?)
+	local a, b, c = ...
+	return tonumber(a), tonumber(b), tonumber(c)
+end
+
+-- Time crawls on my page: whoever stands there moves like the pictures of a flip book.
+local slowed: { x: number, z: number, from: number, til: number }? = nil
+local FLIP = 0.22 -- seconds one picture stands still
+
+local function crawl()
+	local spot, now = slowed, Workspace:GetServerTimeNow()
+	if not spot or now < spot.from then
+		return
+	end
+	for _, foe in if now < spot.til then Run.enemies else {} do
+		if foe.rig and foe.rig.freeze and (foe.pos.X - spot.x) ^ 2 + (foe.pos.Z - spot.z) ^ 2 < Rules.page.radius ^ 2 then
+			foe.rig:freeze(FLIP * 0.8)
+		end
+	end
+	if now >= spot.til then
+		slowed = nil
+	end
+end
+
+local function page(player: Player, word: string)
+	local from, x, z = numbers(string.match(word, `^{NUMBER}|{NUMBER}|{NUMBER}$`))
+	if from and x and z then
+		local P = Rules.page
+		begin(player, "chapter.page", from, Vector3.new(x, floorOf(player).Y, z), P.open + P.lie + P.shut, {})
+		if player == me then
+			slowed = { x = x, z = z, from = from + P.open, til = from + P.open + P.lie }
+		end
+	end
+end
+
+local function line(player: Player, word: string)
+	local from, x, z = numbers(string.match(word, `^{NUMBER}|{NUMBER}|{NUMBER}|`))
+	local spots = Rules.unpack(string.match(word, "%w+$") or "")
+	if from and x and z and spots then
+		local middle, points = Vector3.new(x, floorOf(player).Y, z), {}
+		for i, spot in spots do
+			points[i] = middle + Vector3.new(spot[1], 0, spot[2])
+		end
+		local plan = Rules.script(spots)
+		begin(player, "chapter.pen", from, points[1], if plan.seal then plan.seal.at else plan.ends, { points = points, script = plan, middle = middle })
+	end
+end
+
+-- Both come as a word on the player.
+local SIGNS: { [string]: (Player, string) -> () } = { Page = page, Pen = line }
+local function read(player: Player)
+	local old = seen[player]
+	if not old then
+		old = {}
+		seen[player] = old
+	end
+	for name, fn in SIGNS do
+		local word = player:GetAttribute(name)
+		if word ~= old[name] then
+			old[name] = word
+			if type(word) == "string" then
+				fn(player, word)
+			end
+		end
+	end
+end
+
 -- ───────────── who wears what ─────────────
 
 local function dress(player: Player, near: boolean)
@@ -207,13 +299,17 @@ end
 local function look(eye: Vector3)
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player)
-		dress(player, root ~= nil and (player == me or (root.CFrame.Position - eye).Magnitude < FAR))
+		local near = root ~= nil and (player == me or (root.CFrame.Position - eye).Magnitude < FAR)
+		dress(player, near)
+		if near then
+			read(player)
+		end
 	end
 end
 
 local function forget(player: Player)
 	dress(player, false)
-	twins[player], giants[player], curses[player], Pose.times[player] = nil, nil, nil, nil
+	twins[player], giants[player], curses[player], seen[player], Pose.times[player] = nil, nil, nil, nil, nil
 end
 
 -- One drop of red ink circles the feet for every step of the curse.
@@ -237,14 +333,19 @@ local function drip(now: number)
 	ink.layer:close()
 end
 
-local wait = 0
+local wait, flip = 0, 0
 local function step(dt: number, eye: CFrame)
 	local now = os.clock()
-	wait -= dt
+	wait, flip = wait - dt, flip - dt
 	if wait <= 0 then
 		wait = 0.3
 		look(eye.Position)
 	end
+	if flip <= 0 then
+		flip = FLIP
+		crawl()
+	end
+	read(me)
 	for player, twin in twins do
 		carry(player, twin, now, dt)
 	end
@@ -288,6 +389,7 @@ function Chapters.start()
 	State.on("chapters", onChapters)
 	Players.PlayerRemoving:Connect(forget)
 	Painter.each(0, step)
+	Pen.start()
 end
 
 return Chapters

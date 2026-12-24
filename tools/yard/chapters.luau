@@ -1,7 +1,7 @@
 --!nocheck
 -- Shows what the Lost Chapters look like: the real client controllers on the test machine.
 --   lune run tools/yard/chapters out/c.json mix 1.3 1.5 1.8        both books strike together (hits at 1.45)
---   ... twin | giant | curse | open                                the other moments. All start at second 1
+--   ... twin | giant | curse | open | page | pen | cut             the other moments. All start at second 1. pen = a seal, cut = a line
 --   ... mix film 3 matchbook tideAtlas puddle                      a film, and which books and beast
 -- then   node tools/view/shoot.js out/c.json out/c.jpg              or   tools/view/film.sh out/c.json out/c.mp4
 local fs = require("@lune/fs")
@@ -78,6 +78,7 @@ for i, p in { { -5, -22 }, { 3, -25 }, { 9, -19 }, { -1, -31 } } do
 	Rigs.spawn("Knights", if i % 2 == 0 then "bottler" else "stoker", { at = CFrame.lookAt(Vector3.new(p[1], 0, p[2]), Vector3.zero), detail = 2, colour = 1 })
 end
 
+local Rules = sim:need("ReplicatedStorage/Shared/Rules/Chapters")
 local function clock()
 	return sim.game:GetService("Workspace"):GetServerTimeNow()
 end
@@ -97,8 +98,19 @@ local START = {
 	open = function()
 		State.take({ rebirths = 5 })
 	end,
+	page = function()
+		me:SetAttribute("Page", string.format("%.3f|%.1f|%.1f", clock(), 2, -24))
+	end,
+	pen = function()
+		local line = Rules.scribble(0, 0, { { -5, -22, 2 }, { 3, -25, 2 }, { 9, -19, 2 }, { -1, -31, 2 } })
+		me:SetAttribute("Pen", string.format("%.3f|%.1f|%.1f|%s", clock(), 0, 0, Rules.pack(line)))
+	end,
+	cut = function()
+		local line = Rules.even({ { -22, -10 }, { -5, -20 }, { 4, -26 }, { 10, -18 }, { 24, -32 } })
+		me:SetAttribute("Pen", string.format("%.3f|%.1f|%.1f|%s", clock(), 0, 0, Rules.pack(line)))
+	end,
 }
-local WIDE = { open = true, giant = true }
+local WIDE = { open = true, giant = true, page = true, pen = true, cut = true }
 local cam = if WIDE[moment] then Shots.look({ 6, 13, 30 }, { 2, 7, -8 }, 62) else Shots.look({ 4, 11, 20 }, { 0, 3, -12 }, 60)
 
 local now, begun, struck = 0, false, false

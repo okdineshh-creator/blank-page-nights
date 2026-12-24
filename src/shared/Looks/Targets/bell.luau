@@ -12,33 +12,33 @@ return function(s: Kit.Builder)
 	})
 	-- feet and frame
 	s:mirror(function(side)
-		s:soft("Root", { 2, 1.1, 3.6 }, { side * 3.5, 0.55, 0 }, "stone", 0.3)
-		s:box("Root", { 1.7, 0.2, 3.2 }, { side * 3.5, 1.15, 0 }, "stoneTop", { d = 2 })
+		s:soft("Root", { 2, 1.1, 3.6 }, { side * 3.5, 0.55, 0 }, "stone", 0.3, { mat = "stone" })
+		s:box("Root", { 1.7, 0.2, 3.2 }, { side * 3.5, 1.15, 0 }, "stoneTop", { mat = "stone", d = 2 })
 		for _, z in { -1, 1 } do
-			s:tube("Root", { { side * 3.7, 0.9, z * 1.25 }, { side * 3.05, 9.6, z * 0.35 } }, 0.8, 0.66, "timber")
-			s:cyl("Root", 1.02, 0.4, { side * 3.6, 2.2, z * 1.1 }, "iron", { rot = { z * 6, 0, side * 4 }, d = 2 })
-			s:cyl("Root", 0.98, 0.4, { side * 3.2, 7.6, z * 0.52 }, "iron", { rot = { z * 6, 0, side * 4 }, d = 2 })
+			s:tube("Root", { { side * 3.7, 0.9, z * 1.25 }, { side * 3.05, 9.6, z * 0.35 } }, 0.8, 0.66, "timber", { mat = "wood" })
+			s:cyl("Root", 1.02, 0.4, { side * 3.6, 2.2, z * 1.1 }, "iron", { mat = "metal", rot = { z * 6, 0, side * 4 }, d = 2 })
+			s:cyl("Root", 0.98, 0.4, { side * 3.2, 7.6, z * 0.52 }, "iron", { mat = "metal", rot = { z * 6, 0, side * 4 }, d = 2 })
 		end
-		s:box("Root", { 0.42, 0.5, 2.1 }, { side * 3.42, 4.6, 0 }, "timberTop", { d = 2 })
-		s:tube("Root", { { side * 3.15, 7.2, 0 }, { side * 1.7, 9.4, 0 } }, 0.46, 0.4, "timberTop")
-		s:soft("Root", { 0.9, 1.3, 1.6 }, { side * 4.35, 9.95, 0 }, "iron", 0.25)
+		s:box("Root", { 0.42, 0.5, 2.1 }, { side * 3.42, 4.6, 0 }, "timberTop", { mat = "wood", d = 2 })
+		s:tube("Root", { { side * 3.15, 7.2, 0 }, { side * 1.7, 9.4, 0 } }, 0.46, 0.4, "timberTop", { mat = "wood" })
+		s:soft("Root", { 0.9, 1.3, 1.6 }, { side * 4.35, 9.95, 0 }, "iron", 0.25, { mat = "metal" })
 	end)
-	s:soft("Root", { 8.2, 1.05, 1.15 }, { 0, 9.95, 0 }, "timber", 0.2)
-	s:box("Root", { 7.6, 0.16, 0.9 }, { 0, 10.52, 0 }, "timberTop", { d = 3 })
+	s:soft("Root", { 8.2, 1.05, 1.15 }, { 0, 9.95, 0 }, "timber", 0.2, { mat = "wood" })
+	s:box("Root", { 7.6, 0.16, 0.9 }, { 0, 10.52, 0 }, "timberTop", { mat = "wood", d = 3 })
 	for i = -1, 1 do
-		s:box("Root", { 0.34, 1.2, 1.3 }, { i * 2.1, 9.95, 0 }, "ironTop", { d = 2 })
+		s:box("Root", { 0.34, 1.2, 1.3 }, { i * 2.1, 9.95, 0 }, "ironTop", { mat = "metal", d = 2 })
 	end
 	-- a small steep roof, so it reads as a tower from afar
 	s:mirror(function(side)
-		s:box("Root", { 9.4, 0.34, 2.7 }, { 0, 11.55, side * 0.98 }, "slate", { rot = { side * 48, 0, 0 } })
-		s:box("Root", { 9.5, 0.2, 0.5 }, { 0, 10.72, side * 1.9 }, "slateTop", { rot = { side * 48, 0, 0 }, d = 2 })
+		s:box("Root", { 9.4, 0.34, 2.7 }, { 0, 11.55, side * 0.98 }, "slate", { mat = "stone", rot = { side * 48, 0, 0 } })
+		s:box("Root", { 9.5, 0.2, 0.5 }, { 0, 10.72, side * 1.9 }, "slateTop", { mat = "stone", rot = { side * 48, 0, 0 }, d = 2 })
 	end)
 	s:cyl("Root", 0.42, 9.8, { 0, 12.48, 0 }, "gold", { rot = { 0, 0, 90 }, mat = "metal", d = 2 })
 	s:cone("Root", 0.32, 1.7, { 0, 12.4, 0 }, "gold", { mat = "metal" })
 
 	-- the bell itself hangs on one bone and swings around its own crown
 	s:bone("Bell", "Root", { 0, 9.4, 0 })
-	s:cyl("Bell", 0.7, 0.9, { 0, -0.35, 0 }, "iron")
+	s:cyl("Bell", 0.7, 0.9, { 0, -0.35, 0 }, "iron", { mat = "metal" })
 	s:stack("Bell", {
 		{ 5.3, 0.34 }, { 4.85, 0.42 }, { 4.35, 0.55 }, { 3.95, 0.7 }, { 3.65, 0.8 }, { 3.35, 0.7 }, { 2.85, 0.45 }, { 2.05, 0.32 }, { 1.1, 0.3 },
 	}, { 0, -5.35, 0 }, "bronze", { mat = "metal" })
@@ -51,8 +51,8 @@ return function(s: Kit.Builder)
 		s:box("Bell", { 0.42, 0.5, 0.12 }, { math.sin(a) * 1.94, -3.0, math.cos(a) * 1.94 }, "rune", { mat = "neon", rot = { 0, math.deg(a), if i % 2 == 0 then 45 else 0 }, d = if i % 5 == 0 then 1 else 2 })
 	end
 	s:bone("Clapper", "Bell", { 0, -2.2, 0 })
-	s:cyl("Clapper", 0.24, 3.3, { 0, -1.65, 0 }, "iron", { d = 2 })
-	s:ball("Clapper", { 0.95, 1.05, 0.95 }, { 0, -3.4, 0 }, "ironTop")
+	s:cyl("Clapper", 0.24, 3.3, { 0, -1.65, 0 }, "iron", { mat = "metal", d = 2 })
+	s:ball("Clapper", { 0.95, 1.05, 0.95 }, { 0, -3.4, 0 }, "ironTop", { mat = "metal" })
 	s:socket("Hand", "Bell", { 0, -3.2, -2 })
 
 	-- ───── animation ─────
