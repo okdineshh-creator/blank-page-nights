@@ -1,6 +1,6 @@
 --!nocheck
 -- The pace of loot and the forge, worked out instead of played: when a player gets the first beast, the first S, a free
--- Ultra Luck and the devil beast. Chances and prices are the game's own (see looter.luau). Only two things are guessed:
+-- Ultra Luck and the first SS. Chances and prices are the game's own (see looter.luau). Only two things are guessed:
 -- how fast a player climbs (climb) and how long the walk to the next fight takes.
 -- Usage: tools/bin/lune run tests/grind [hours] [players]
 local Harness = require("./harness")
@@ -34,7 +34,7 @@ local function random(seed)
 end
 
 local when = {} -- what -> { hours, one for each player that got it }
-local sum = { pieces = 0, forges = 0, ultras = 0, trips = 0, away = 0, luck = 0, chance = 0 }
+local sum = { pieces = 0, forges = 0, ultras = 0, trips = 0, away = 0 }
 local made, ups = {}, {}
 
 for player = 1, PLAYERS do
@@ -74,8 +74,6 @@ for player = 1, PLAYERS do
 	sum.pieces += looter.pieces
 	sum.forges += p.forges
 	sum.ultras += looter.ultras + p.rebirths
-	sum.luck += looter.devils.luck
-	sum.chance += looter.devils.chance
 	for name, n in looter.made do
 		made[name] = (made[name] or 0) + n
 	end
@@ -96,12 +94,12 @@ for _, what in ORDER do
 			what, #list / PLAYERS * 100, list[math.ceil(#list / 2)], list[1], list[#list]))
 	end
 end
-print(string.format("  each: %d pieces an hour, %.1f beasts an hour, home every %.1f minutes, %.1f free Ultra Lucks, %.1f devil beasts from them and %.1f by chance",
-	sum.pieces / PLAYERS / HOURS, sum.forges / PLAYERS / HOURS, sum.away / sum.trips / 60, sum.ultras / PLAYERS, sum.luck / PLAYERS, sum.chance / PLAYERS))
+print(string.format("  each: %d pieces an hour, %.1f beasts an hour, home every %.1f minutes, %.1f free Ultra Lucks",
+	sum.pieces / PLAYERS / HOURS, sum.forges / PLAYERS / HOURS, sum.away / sum.trips / 60, sum.ultras / PLAYERS))
 local words = {}
 for _, what in ORDER do
 	if made[what] then
-		table.insert(words, string.format("%s %.1f%%", what, made[what] / sum.forges * 100))
+		table.insert(words, string.format("%s %.3g%%", what, made[what] / sum.forges * 100))
 	end
 end
 print("  forged: " .. table.concat(words, "  "))
@@ -125,8 +123,8 @@ if HOURS >= 30 then
 	need(half.beast < 0.1, "the first beast within 6 minutes")
 	need(half.A > 0.5 and half.A < 3, "the first A within half an hour to 3 hours")
 	need(half.S > 1 and half.S < 5, "the first S within 1 to 5 hours")
-	need(half.devil > 6 and half.devil < 22, "the devil beast within 6 to 22 hours")
-	need(#when.devil == PLAYERS or HOURS < 45, "after 45 hours everybody has the devil beast")
+	need(half.SS > 1.5 and half.SS < 12, "the first SS within 1.5 to 12 hours")
+	need((made.devil or 0) / sum.forges < 0.001, "a devil stays rarer than 1 in 1,000")
 	print(if bad == 0 then "grind: the pace fits" else `grind: {bad} numbers are off`)
 	process.exit(if bad == 0 then 0 else 1)
 end

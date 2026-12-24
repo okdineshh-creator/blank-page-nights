@@ -102,6 +102,9 @@ for i, list in if devils.open then { devils.list, animals } else { animals, devi
 		beast.special.clip = beast.special.clip or "special"
 		beast.ultimate.clip = beast.ultimate.clip or "ultimate"
 		note(beast.basic)
+		for _, attack in beast.chain or {} do -- a devil goes through a list of its own instead of the basic one
+			note(attack)
+		end
 		note(beast.special)
 		note(beast.ultimate)
 		if beast.wild then

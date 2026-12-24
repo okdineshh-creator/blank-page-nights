@@ -4,8 +4,17 @@
 -- the shop hides it where the law forbids it, its text must give the exact numbers, and the forge shows all chances first.
 -- Never sell ink, torn pages or loot.
 -- price = what we set in Creator Hub. The screens show the price Roblox reports and use this one until it has answered.
+local Chance = require(script.Parent.Parent.Util.Chance)
 local Types = require(script.Parent.Parent.Types)
+local Grind = require(script.Parent.Grind)
 local Ids = require(script.Parent.ShopIds)
+
+-- The chances in these texts come from Content/Grind, so a changed number never leaves a wrong promise behind.
+local B = Grind.Beast
+local ULTRA = `SS has {B.ultra.ss}% to {B.ultra.ssMost}%, higher the more luck you have, and the rest is S.`
+local SAME = `It does not change the chance of a devil, that stays {Chance(B.devilChance / 100)}.`
+local before, after, forges = B.devilChance / 100, B.devilChance / 100 * B.devilInk.times, B.devilInk.forges
+local ANY = math.floor((1 - (1 - after) ^ forges) * 1000 + 0.5) / 10 -- percent, for all the forges of one Devil Ink together
 
 local list: { any } = {
 	-- kept forever
@@ -23,8 +32,8 @@ local list: { any } = {
 	},
 	{
 		id = "secondBeast", kind = "pass", group = "forever", price = 399, icon = "beast",
-		name = "Second Devil", line = "Two devils fight beside you",
-		detail = "The best of your other devils joins in at half strength. You still win your devils yourself. Everybody gets this at rebirth 5, the pass gives it now.",
+		name = "Second Beast", line = "Two beasts fight beside you",
+		detail = "The best of your other beasts joins in at half strength. You still win your beasts yourself. Everybody gets this at rebirth 5, the pass gives it now.",
 	},
 	{
 		id = "extraAlly", kind = "pass", group = "forever", price = 199, icon = "allies",
@@ -54,13 +63,13 @@ local list: { any } = {
 	{
 		id = "doubleLoot", kind = "pass", group = "forever", price = 349, icon = "bag",
 		name = "Double Loot", line = "Twice the loot, forever",
-		detail = "Every enemy leaves twice as many pieces of loot. How good each piece is stays the same, and so do the chances of every devil at the forge.",
+		detail = "Every enemy leaves twice as many pieces of loot. How good each piece is stays the same, and so do the chances of every beast at the forge.",
 		random = true,
 	},
 	{
 		id = "everything", kind = "pass", group = "forever", price = 799, icon = "gift",
 		name = "Hero Pack", line = "Five passes in one",
-		detail = "Double Ink, Double Growth, Second Devil, Extra Ally and VIP. The bags and the loot passes are not part of it.",
+		detail = "Double Ink, Double Growth, Second Beast, Extra Ally and VIP. The bags and the loot passes are not part of it.",
 		gives = { "doubleInk", "doubleXp", "secondBeast", "extraAlly", "vip" }, random = true,
 	},
 	-- right away
@@ -94,19 +103,24 @@ local list: { any } = {
 		detail = "Lifts your power to what your best open level asks for. Good right after a rebirth.",
 	},
 	{
+		id = "devilInk", kind = "product", group = "luck", price = 100, icon = "devil", random = true,
+		name = "Devil Ink", line = `{B.devilInk.times} times the chance of a devil, for {forges} forges`,
+		detail = `Your chance of a devil is {Chance(before)}. With Devil Ink it is {Chance(after)}, on each of your next {forges} forges. All {forges} together bring one in about {ANY}% of cases, so most people get none. Nothing promises a devil. The forge shows the exact chance all the time.`,
+	},
+	{
 		id = "luckyInk", kind = "product", group = "luck", price = 99, icon = "luck", random = true,
 		name = "10 Lucky Ink", line = "Twice the luck for 10 forges",
-		detail = "One Lucky Ink doubles your luck for one devil. The forge shows the exact chance of every devil, with and without it, before you use it. You also win Lucky Ink from wild beasts.",
+		detail = `One Lucky Ink doubles your luck for one forge. {SAME} The forge shows every exact chance, with and without it, before you use it. You also win Lucky Ink from wild beasts.`,
 	},
 	{
 		id = "ultraLuck", kind = "product", group = "luck", price = 149, icon = "luck", random = true,
-		name = "Ultra Luck", line = "One devil of rank S or SS, for sure",
-		detail = "Your next devil is rank S or SS for sure. 5% to 10% is the chance of a great devil, who brings a grimoire, and 20% to 32% of another SS: the more luck you have, the higher. The rest is S. The forge shows your exact chances first. If 14 Ultra Lucks bring no great devil, the 15th does. You also earn Ultra Luck by forging.",
+		name = "Ultra Luck", line = "One beast of rank S or SS, for sure",
+		detail = `Your next beast is rank S or SS for sure. {ULTRA} {SAME} The forge shows your exact chances before you use it. You also earn Ultra Luck by forging.`,
 	},
 	{
 		id = "ultraLuck5", kind = "product", group = "luck", price = 599, icon = "luck", random = true,
-		name = "5 Ultra Luck", line = "Five devils of rank S or SS, for sure",
-		detail = "Five times Ultra Luck. Each one gives a devil of rank S or SS for sure, 5% to 10% of them a great devil with a grimoire. The forge shows your exact chances first. If 14 Ultra Lucks bring no great devil, the 15th does.",
+		name = "5 Ultra Luck", line = "Five beasts of rank S or SS, for sure",
+		detail = `Five times Ultra Luck. Each one gives a beast of rank S or SS for sure. {ULTRA} {SAME} The forge shows your exact chances before you use them.`,
 	},
 	{
 		id = "party", kind = "product", group = "server", price = 129, icon = "allies",

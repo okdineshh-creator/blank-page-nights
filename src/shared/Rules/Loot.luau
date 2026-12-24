@@ -1,15 +1,12 @@
 --!strict
 -- Loot rules: what enemies drop, how much the bag holds, what lasting levels add, and the loot part of a save.
 -- Pure sums that the server and the screens share. Selling, luck and forging are in Rules/Forge.
-local Config = require(script.Parent.Parent.Config)
 local Content = script.Parent.Parent.Content
 local Grind = require(Content.Grind)
 local Items = require(Content.Loot)
 local Ranks = require(Content.Ranks)
 local Recipes = require(Content.Recipes)
-
-local bond = script.Parent:FindFirstChild("Bond")
-local Bond = if bond then (require :: any)(bond) else nil
+local Bond = require(script.Parent.Bond)
 
 export type List = { [string]: number } -- loot id -> how many
 type Foe = { kind: string, content: string, role: string, boss: boolean, captain: boolean } -- what a fallen enemy was, see Runs.Fallen
@@ -47,7 +44,6 @@ function Loot.fresh(): { [string]: any }
 		lucky = 0, ultra = 0, -- Lucky Ink and Ultra Luck won by playing
 		used = {}, -- how many bought ones are spent; how many were bought is in profile.bought
 		ultraBar = 0, -- 0 to 100
-		ultraDry = 0, -- Ultra Lucks since the last great devil
 		ultraFrom = 0, -- rebirths that have brought theirs
 	}
 end
@@ -74,26 +70,30 @@ for _, rank in Ranks.list do
 		usual[id] = if plain or not usual[id] then rank.id else usual[id]
 	end
 end
-for id in Grind.Beast.great do
+for id in Grind.Beast.devils do
 	usual[id] = Grind.Beast.devil.rank
 end
 
 function Loot.repair(profile: any)
 	profile.bag, profile.loot = clean(profile.bag, item), clean(profile.loot, item)
 	profile.ups = clean(profile.ups, recipe)
-	for _, key in { "kills", "forges", "lucky", "ultra", "ultraDry", "ultraFrom" } do
+	for _, key in { "kills", "forges", "lucky", "ultra", "ultraFrom" } do
 		profile[key] = whole(profile[key], 1e12)
 	end
 	local bar = profile.ultraBar
 	profile.ultraBar = if type(bar) == "number" and bar == bar then math.clamp(bar, 0, 100) else 0
 	profile.used = clean(profile.used, Grind.Bought)
+	profile.devil = nil -- Devil Ink is only ever bought, see Rules/Forge
 	if not Ranks.byId[profile.autoSell] then
 		profile.autoSell = "off"
 	end
+	local best = 1 + Grind.Forge.sockets * Grind.Forge.link + Grind.Forge.work
 	for id, owned in profile.beasts do
 		if not Ranks.byId[owned.rank] then
 			owned.rank = usual[id] or "F"
 		end
+		local factor = owned.factor
+		owned.factor = if type(factor) == "number" and factor == factor then math.clamp(factor, 1, best) else nil
 	end
 end
 
@@ -247,16 +247,17 @@ end
 
 -- ───────────────────────── beasts ─────────────────────────
 
--- One of the great devils, who bring their own grimoire.
+-- Devils stand above SS and bring their own grimoire.
 function Loot.isDevil(id: string): boolean
-	return Grind.Beast.great[id] ~= nil
+	return Grind.Beast.devils[id] == true
 end
 
--- The share of your power a devil adds: its rank, times how far your bond has grown. The star is the stage of the bond.
+-- The share of your power a beast adds: its rank, times how well it was forged, times how far your bond has grown. The
+-- star is the stage of the bond.
 function Loot.beastShare(id: string, owned: any): number
 	local power = Grind.Beast.power
 	local share = if Loot.isDevil(id) then power.devil else power[owned.rank or usual[id] or "F"]
-	return share * (if Bond then Bond.strength(owned.star or 0) else 1 + Config.Power.beastStar * (owned.star or 0))
+	return share * (owned.factor or 1) * Bond.strength(owned.star or 0)
 end
 
 -- ───────────────────────── drops ─────────────────────────

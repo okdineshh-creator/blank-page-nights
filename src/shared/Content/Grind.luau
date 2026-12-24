@@ -34,48 +34,51 @@ Grind.Bag = { base = 40, step = 5, bigBag = 50, giantBag = 150 }
 
 -- ───────────────────────── beasts ─────────────────────────
 Grind.Beast = {
-	pieces = 20, -- loot for one beast
+	pieces = 20, -- loot for one beast, the same amount in each of its five emblems
 	firstPieces = 10, -- and for a player's very first one, so it comes within the first few minutes
-	-- better loot counts as more luck
-	quality = { F = 1, E = 1.25, D = 1.55, C = 1.9, B = 2.4, A = 3, S = 3.8, SS = 5 } :: { [string]: number },
+	-- luck of an emblem by its rank, for all five sockets together: five scraps make 100%, five gems 1,350%
+	quality = { F = 1, E = 1.45, D = 2.1, C = 3, B = 4.4, A = 6.4, S = 9.3, SS = 13.5 } :: { [string]: number },
 	-- chance of each rank with luck 1, in percent. weight x luck ^ pull, then all together are 100% again
 	odds = {
-		{ rank = "F", chance = 30, pull = 0 },
-		{ rank = "E", chance = 30, pull = 0 },
-		{ rank = "D", chance = 22, pull = 0.3 },
-		{ rank = "C", chance = 12, pull = 0.6 },
-		{ rank = "B", chance = 4.5, pull = 1 },
-		{ rank = "A", chance = 1.3, pull = 1.15 },
-		{ rank = "S", chance = 0.17, pull = 1.3 },
-		{ rank = "SS", chance = 0.02, pull = 1.4 },
-		{ rank = "devil", chance = 0.01, pull = 1.4 },
+		{ rank = "F", chance = 38, pull = -1 },
+		{ rank = "E", chance = 31, pull = -0.5 },
+		{ rank = "D", chance = 19, pull = 0 },
+		{ rank = "C", chance = 8.6, pull = 0.5 },
+		{ rank = "B", chance = 2.8, pull = 1 },
+		{ rank = "A", chance = 0.55, pull = 1.5 },
+		{ rank = "S", chance = 0.046, pull = 2 },
+		{ rank = "SS", chance = 0.004, pull = 2.3 },
 	},
-	-- which beasts can be born with a rank, and how the chance is shared. Once Content/Devils is open, Content/Born fills it
-	born = {
-		F = { emberhound = 1 },
-		E = { emberhound = 2, amberhorn = 1, smokestack = 1, puddle = 1 },
-		D = { amberhorn = 1, smokestack = 1, puddle = 1 },
-		C = { amberhorn = 1, smokestack = 1, puddle = 1 },
-		B = { candlehorn = 1, porthole = 1, ribbonray = 1, droptooth = 1 },
-		A = { candlehorn = 1, porthole = 1, ribbonray = 1, droptooth = 1 },
-		S = { stormtrunk = 1, stillwing = 1 },
-		SS = { stormtrunk = 1, stillwing = 1 },
-		devil = { overlord = 1 },
-	} :: { [string]: { [string]: number } },
-	great = Born.great, -- great devil -> the grimoire it brings
-	devil = { beast = "overlord", rank = "SS", book = "cinderbound" }, -- the great devil that samples show, and the rank they all have
-	-- Ultra Luck: always S or SS. The chance of a great devil starts at 5% and grows toward 10% with luck
-	ultra = { devil = 5, devilMost = 10, ss = 20, ssMost = 32, pull = 0.5 },
-	ultraSure = 15, -- a great devil comes with this many Ultra Lucks at the latest
+	-- Devils stand above SS. Their chance in percent, 1 in 10,000, is the same for everybody on every forge. Nothing that is
+	-- earned or given away moves it: no emblem, no luck, no charm, no clan, no rebirth, no counter. And nothing ever promises one.
+	devilChance = 0.01,
+	-- Only Devil Ink does, and that is only sold for Robux: so many times the chance, for so many forges.
+	devilInk = { times = 10, forges = 10 },
+	born = {} :: { [string]: { [string]: number } }, -- rank -> who comes with it, and how they share its chance. Filled below
+	devils = {} :: { [string]: boolean }, -- everyone who counts as a devil. Filled below
+	books = Born.books, -- devil -> the grimoire it brings
+	devil = { beast = "overlord", rank = "SS", book = "cinderbound" }, -- the devil that samples show, and the loot they all ask for
+	-- Ultra Luck: always S or SS. The share of SS grows with luck
+	ultra = { ss = 25, ssMost = 42, pull = 0.5 },
 	lucky = 2, -- Lucky Ink multiplies luck by this, for one forge
 	-- points a forge adds to the Ultra Luck bar. A full bar (100) is one free Ultra Luck
 	bar = { F = 0.5, E = 0.7, D = 0.9, C = 1.2, B = 1.5, A = 1.8, S = 2.1, SS = 2.5 } :: { [string]: number },
 	barWild = 4, -- and beating a wild beast adds this
 	barExtra = 1, -- so does a beast you already have with every star
-	-- share of your power a beast adds
-	power = { F = 0.25, E = 0.3, D = 0.36, C = 0.43, B = 0.52, A = 0.63, S = 0.8, SS = 1, devil = 1.35 } :: { [string]: number },
+	-- share of your power a beast adds. Nobody messes with a devil: fresh from the forge it wins fights that would ask for years of training
+	power = { F = 0.25, E = 0.3, D = 0.36, C = 0.43, B = 0.52, A = 0.63, S = 0.8, SS = 1, devil = 25 } :: { [string]: number },
 	starPieces = 12, -- a star for a beast costs this many pieces of its rank, times the star it reaches
 	most = 10, -- forges at once
+}
+
+-- ───────────────────────── the five emblems ─────────────────────────
+Grind.Forge = {
+	sockets = 5, -- emblems for one beast, in a ring. A trophy is an emblem alone
+	lean = 4, -- with all five of one element, beasts of that element come this many times as often on top, within their rank
+	trophy = 2, -- a trophy calls so many times as loud
+	link = 0.05, -- two neighbours of one element make the beast this much stronger. Five links at most
+	work = 0.25, -- and working the forge by hand up to this much
+	wait = 300, -- seconds the server waits for that
 }
 
 -- ───────────────────────── luck ─────────────────────────
@@ -91,12 +94,23 @@ Grind.Luck = {
 Grind.Levels = { each = 5, first = 6, more = 2, growth = 1.07 }
 
 -- What one item from the Robux shop holds
-Grind.Bought = { luckyInk = 10, ultraLuck = 1, ultraLuck5 = 5 } :: { [string]: number }
+Grind.Bought = {
+	luckyInk = { charm = "lucky", n = 10 },
+	ultraLuck = { charm = "ultra", n = 1 },
+	ultraLuck5 = { charm = "ultra", n = 5 },
+	devilInk = { charm = "devil", n = Grind.Beast.devilInk.forges },
+} :: { [string]: { charm: string, n: number } }
 
+-- Everybody the forge knows, with their ranks. Until Content/Devils is open, the first animals stand in.
 local file = script.Parent:FindFirstChild("Devils")
-local devils = if file then (require :: any)(file) else nil
-if devils and devils.open then
-	Grind.Beast.born = Born.from(devils.list)
+local new = if file then (require :: any)(file) else nil
+local all = if new and new.open then new.list else {
+	{ id = "emberhound", rank = "F" }, { id = "smokestack", rank = "E" }, { id = "puddle", rank = "D" },
+	{ id = "amberhorn", rank = "C" }, { id = "candlehorn", rank = "B" }, { id = "overlord", rank = Born.DEVIL },
+}
+Grind.Beast.born = Born.from(all)
+for _, one in all do
+	Grind.Beast.devils[one.id] = if one.rank == Born.DEVIL then true else nil
 end
 
 return Grind

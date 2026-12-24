@@ -23,4 +23,5 @@ return {
 	luckyInk = 0,
 	ultraLuck = 0,
 	ultraLuck5 = 0,
+	devilInk = 0,
 } :: { [string]: number }

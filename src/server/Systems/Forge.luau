@@ -1,11 +1,13 @@
 --!strict
--- The forge on the server: devils by chance (the code calls them beasts), grimoires and power-ups for sure, stars for beasts, and the luck that
--- players earn. The chances come from Rules/Forge, the same list the player has just seen.
+-- The forge on the server: beasts by chance from five emblems, grimoires and power-ups for sure, stars for beasts, and
+-- the luck that players earn. The chances come from Rules/Mix, the same list the player has just seen. The beast is
+-- decided when the emblems go in; working the forge by hand comes after that and only makes it stronger.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Content = require(Shared.Content)
 local Grind = require(Shared.Content.Grind)
 local LootRules = require(Shared.Rules.Loot)
+local Mix = require(Shared.Rules.Mix)
 local Rules = require(Shared.Rules.Forge)
 local Flags = require(script.Parent.Flags)
 local Link = require(script.Parent.Link)
@@ -18,14 +20,12 @@ local View = require(script.Parent.View)
 
 type Person = People.Person
 type Item = { [string]: any }
+type Work = { id: number, till: number, factor: number, beasts: { string } }
 
 local Forge = {}
 local FULL = 100 -- the Ultra Luck bar
-
--- How many Ultra Lucks from now a great devil comes for sure, 1 = with the next one.
-local function sureIn(profile: any): number
-	return Grind.Beast.ultraSure - profile.ultraDry
-end
+local works: { [Person]: Work } = setmetatable({}, { __mode = "k" }) :: any -- the forge that still waits for the player's hands
+local last = 0
 
 -- Points for the Ultra Luck bar. A full bar is one Ultra Luck to keep.
 local function fill(person: Person, points: number)
@@ -42,8 +42,9 @@ local function order(rank: string): number
 	return Content.rank[rank].order
 end
 
--- Gives a beast. One you already have rises to the better rank, or gets a star, or fills the Ultra Luck bar.
-local function giveBeast(person: Person, got: Rules.Outcome): Item
+-- Gives a beast. One you already have rises to the better rank, or gets a star, or fills the Ultra Luck bar, and it
+-- keeps the better forge factor.
+local function giveBeast(person: Person, got: Mix.Outcome, factor: number): Item
 	local profile = person.profile :: any
 	local item: Item = { kind = "beast", id = got.id, rank = got.rank, devil = got.devil, isNew = false, star = 0 }
 	local own = profile.beasts[got.id]
@@ -66,7 +67,8 @@ local function giveBeast(person: Person, got: Rules.Outcome): Item
 		item.ultra = Grind.Beast.barExtra
 		fill(person, Grind.Beast.barExtra)
 	end
-	item.star, item.aspect = own.star, own.aspect
+	own.factor = math.max(own.factor or 1, factor)
+	item.star, item.aspect, item.factor = own.star, own.aspect, own.factor
 	return item
 end
 
@@ -94,7 +96,7 @@ local function news(person: Person, items: { Item })
 				Link.send(other.player, "Run", { { name = "forged", fields = { by = person.player.DisplayName, id = best.id, rank = best.rank, devil = best.devil } } })
 			end
 			if best.devil then
-				Link.toast(other.player, `{person.player.DisplayName} forged a great devil: {name}!`, "good")
+				Link.toast(other.player, `{person.player.DisplayName} forged a devil: {name}!`, "good")
 			elseif order(best.rank) >= order("S") then
 				Link.toast(other.player, `{person.player.DisplayName} forged {name}, rank {best.rank}!`, "good")
 			end
@@ -102,45 +104,87 @@ local function news(person: Person, items: { Item })
 	end
 end
 
-local function beasts(person: Person, recipe: any, cost: LootRules.List, times: number, charm: string?, paid: boolean)
+local function beasts(person: Person, mix: Mix.Mix, times: number, charm: string?, paid: boolean)
 	local profile = person.profile :: any
 	local first = profile.forges == 0
 	if charm and not Rules.spend(profile, charm, times, paid) then
 		return
 	end
-	take(profile, cost)
-	local before = sureIn(profile)
-	local luck = Rules.luck(profile, person.boosts)
-	local items: { Item } = {}
-	for _ = 1, times do
-		local got = Rules.pick(Rules.odds(profile, recipe.id, charm, luck), Pay.rng())
+	local loot = {}
+	for i, id in mix do -- in the order of the sockets
+		loot[i] = { id = id, n = Mix.pieces(profile, id) * times }
+	end
+	for _, row in loot do
+		LootRules.add(profile.loot, row.id, -row.n)
+	end
+	local luck, factor = Rules.luck(profile, person.boosts), Mix.factor(mix)
+	local items: { Item }, ids: { string } = {}, {}
+	for n = 1, times do
+		local ink = Rules.spend(profile, "devil", 1, paid) -- Devil Ink from the shop, while there is some
+		local got = Mix.pick(Mix.odds(profile, mix, charm, luck, ink), Pay.rng())
 		profile.forges += 1
-		if got.devil then
-			profile.ultraDry = 0
-		elseif charm == "ultra" then
-			profile.ultraDry += 1
-		end
-		table.insert(items, giveBeast(person, got))
+		ids[n] = got.id
+		table.insert(items, giveBeast(person, got, factor))
 		if got.book then
 			table.insert(items, Pay.book(person.profile, got.book))
 		end
-		fill(person, Grind.Beast.bar[recipe.rank])
+		for _, id in mix do
+			fill(person, Grind.Beast.bar[Content.lootItem[id].rank] / Grind.Forge.sockets)
+		end
 	end
+	last += 1
+	works[person] = { id = last, till = os.clock() + Grind.Forge.wait, factor = factor, beasts = ids }
 	Link.send(person.player, "Reveal", {
 		source = "forge", luck = charm or "none", sure = if charm == "ultra" then "S" elseif first then "D" else nil,
-		loot = LootRules.rows(cost), items = items, aspect = items[1].aspect, first = if first then true else nil,
-		before = if charm == "ultra" then before else nil, pity = if charm == "ultra" then sureIn(profile) else nil,
-		again = if Rules.can(profile, recipe.id, times, charm, paid) then { recipe = recipe.id, count = times, charm = charm } else nil,
+		loot = loot, lean = Mix.toward(mix), factor = factor, work = { id = last, most = Grind.Forge.work },
+		items = items, aspect = items[1].aspect, first = if first then true else nil,
+		again = if Mix.can(profile, mix, times, charm, paid) then { recipe = mix, count = times, charm = charm } else nil,
 	})
 	news(person, items)
 end
 
--- times: only beasts can be forged several at once. word: "none", "lucky" or "ultra"
-local function make(person: Person, id: string, times: number, word: string?)
+-- How well the player worked the forge by hand, 0 to 100. It counts once, for everything that came out of that forge.
+local function work(person: Person, id: number, points: number)
+	local done = works[person]
+	if not done or done.id ~= id or os.clock() > done.till then
+		return
+	end
+	works[person] = nil
+	for _, beast in done.beasts do
+		local own = (person.profile :: any).beasts[beast]
+		if own then
+			own.factor = math.max(own.factor or 1, done.factor + Mix.worked(points))
+		end
+	end
+	People.changed(person)
+	Profiles.soon(person.player)
+end
+
+-- Books, power-ups and charms: always the same thing for the same price.
+local function craft(person: Person, recipe: any)
 	local profile = person.profile :: any
-	local recipe = Content.recipe[id]
+	local cost = Rules.cost(profile, recipe.id) :: LootRules.List
+	profile.ink -= Rules.ink(profile, recipe.id)
+	take(profile, cost)
+	if recipe.book then
+		local item = Pay.book(person.profile, recipe.book)
+		Link.send(person.player, "Reveal", { source = "forge", loot = LootRules.rows(cost), items = { item } })
+		return
+	end
+	profile.ups[recipe.id] = LootRules.level(profile, recipe.id) + 1
+	if recipe.charm then
+		profile[recipe.charm] += 1
+	end
+end
+
+-- what: a recipe, or the five emblems for a beast. times: only beasts can be forged several at once.
+-- word: "none", "lucky" or "ultra"
+local function make(person: Person, what: any, times: number, word: string?)
+	local profile = person.profile :: any
+	local recipe: any = if type(what) == "string" then Content.recipe[what] else nil
+	local mix: Mix.Mix? = if type(what) == "table" then what elseif recipe and recipe.kind == "beast" then Mix.same(recipe.rank) else nil
 	local charm = if word == "none" then nil else word
-	if not recipe or (charm and charm ~= "lucky" and charm ~= "ultra") then
+	if not (recipe or mix) or (charm and charm ~= "lucky" and charm ~= "ultra") then
 		return
 	elseif not Flags.on("forge") then
 		Link.toast(person.player, "The forge is cold right now", "bad")
@@ -150,27 +194,23 @@ local function make(person: Person, id: string, times: number, word: string?)
 		return
 	end
 	local paid = Shop.random(person.player)
-	times = if recipe.kind == "beast" then math.max(1, math.min(times, Rules.most(profile, id, charm, paid))) else 1
-	local ok, why = Rules.can(profile, id, times, charm, paid)
-	local cost = if ok then Rules.cost(profile, id, times) else nil
-	if not cost then
+	local ok, why
+	if not mix then
+		ok, why = Rules.can(profile, what, 1, charm, paid)
+	elseif not Mix.full(mix) then
+		return -- no screen of ours sends that
+	else
+		times = math.max(1, math.min(times, Mix.most(profile, mix, charm, paid)))
+		ok, why = Mix.can(profile, mix, times, charm, paid)
+	end
+	if not ok then
 		Link.toast(person.player, why or "Not yet", "bad")
 		return
 	end
-	if recipe.kind == "beast" then
-		beasts(person, recipe, cost, times, charm, paid)
+	if mix then
+		beasts(person, mix, times, charm, paid)
 	else
-		profile.ink -= Rules.ink(profile, id)
-		take(profile, cost)
-		if recipe.book then
-			local item = Pay.book(person.profile, recipe.book)
-			Link.send(person.player, "Reveal", { source = "forge", loot = LootRules.rows(cost), items = { item } })
-		else
-			profile.ups[id] = LootRules.level(profile, id) + 1
-			if recipe.charm then
-				profile[recipe.charm] += 1
-			end
-		end
+		craft(person, recipe)
 	end
 	People.changed(person)
 	Profiles.soon(person.player)
@@ -215,6 +255,7 @@ function Forge.start()
 		end)
 	end
 	on("Forge", make)
+	on("ForgeWork", work)
 	on("Enhance", enhance)
 	People.onJoin(reborn)
 	People.onChange(reborn)
@@ -232,7 +273,9 @@ function Forge.start()
 		out.luck = Rules.luck(profile, person.boosts)
 		out.luckFrom = Rules.luckFrom(profile, person.boosts)
 		out.paidLuck = paid
-		out.lucky, out.ultra = Rules.charms(profile, "lucky", paid), Rules.charms(profile, "ultra", paid)
+		for _, charm in { "lucky", "ultra", "devil" } do
+			out[charm] = Rules.charms(profile, charm, paid)
+		end
 	end)
 end
 
