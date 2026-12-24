@@ -91,7 +91,7 @@ return function(s: Kit.Builder)
 			local at = p(x, y, z)
 			local function slit(k: number, h: number, lift: number, color: string, tilt: number, seen: string?, o: any?)
 				local rot = { 0, -43 * side, tilt * side }
-				local extra = o or {}
+				local extra: { [string]: any } = o or {}
 				s:ball(face, { w * k, h, 0.12 }, { at[1] + side * 0.67 * lift, at[2], at[3] - 0.71 * lift }, color, { rot = rot, face = seen, shadow = false, mat = extra.mat, d = extra.d, line = false })
 			end
 			slit(1.36, w * 0.66, 0, "lacquer", 20, nil, { d = 2 })
@@ -182,7 +182,7 @@ return function(s: Kit.Builder)
 		s:clip(name, Legs.plant(s, arms, def, feet))
 	end
 	-- the two halves of the face and the two covers of the book open together: { time, degrees }
-	local function split(keys: { [string]: any }, face: { { any } }, book: { { any } }): { [string]: any }
+	local function split(keys: { [string]: any }, face: { { [any]: any } }, book: { { [any]: any } }): { [string]: any }
 		for _, half in { { "FaceL", -1 }, { "FaceR", 1 } } do
 			local out = {}
 			for k, key in face do

@@ -145,7 +145,7 @@ return function(s: Kit.Builder)
 		s:clip(name, Legs.plant(s, legs, def, feet))
 	end
 	-- the same keys for every row of fur, a moment later toward the tail
-	local function fur(keys: { [string]: any }, list: { { any } }, late: number?): { [string]: any }
+	local function fur(keys: { [string]: any }, list: { { [any]: any } }, late: number?): { [string]: any }
 		for i, name in ROWS do
 			local out = {}
 			for k, key in list do
