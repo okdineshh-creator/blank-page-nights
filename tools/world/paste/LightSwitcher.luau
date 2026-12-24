@@ -1,11 +1,11 @@
 --!nocheck
--- LightSwitcher: day, sunset and night for any Roblox place. It is one file and needs nothing else.
+-- LightSwitcher: evening, day, sunset and night for any Roblox place. It is one file and needs nothing else.
 --   While editing: paste all of it into Studio's Command Bar and press Enter. The place takes the light named in START.
---   While playing: put it in a LocalScript in StarterPlayer > StarterPlayerScripts. Then press L, use the three buttons
---   (Studio only), or set an attribute called Light on Workspace to "day", "sunset" or "night".
+--   While playing: put it in a LocalScript in StarterPlayer > StarterPlayerScripts. Then press L, use the four buttons
+--   (Studio only), or set an attribute called Light on Workspace to "evening", "day", "sunset" or "night".
 -- Blank Page Nights has this built in already, so do not add it there. All numbers are starting points: change them here,
 -- look, and keep what works. (Made by tools/world/paste.luau from src/shared/Looks/Areas/Light.luau.)
-local START = "day"
+local START = "evening"
 local FADE = 3 -- seconds from one light to the next
 
 local PRESETS = {
@@ -30,7 +30,7 @@ local function ready(raw)
 	return out
 end
 
--- between two lights. Time only runs forward
+-- Between two lights. Out of the night time runs forward, into the next day
 local function mix(a, b, x)
 	if typeof(a) == "Color3" then
 		return a:Lerp(b, x)
@@ -43,7 +43,7 @@ local function mix(a, b, x)
 	for k, v in a do
 		out[k] = mix(v, b[k], x)
 	end
-	if a.clock and b.clock < a.clock then
+	if a.night and b.clock < a.clock then
 		out.clock = a.clock + (b.clock + 24 - a.clock) * x
 	end
 	return out
@@ -103,7 +103,7 @@ if not RunService:IsRunning() then
 	return
 end
 
-local ORDER = { "day", "sunset", "night" }
+local ORDER = { "evening", "day", "sunset", "night" }
 local now, seen, from, to, began = START, PRESETS[START], nil, nil, 0
 show(seen)
 

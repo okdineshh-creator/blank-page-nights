@@ -44,6 +44,8 @@ One place was not touched, because the spring rises there. The last Ink Knights 
 | The small bell | Rung for those who are born again. They leave their strength in the well of light and climb higher the next time. |
 | The Endless Library | It has no last shelf. People have looked. |
 | The two hooded giants | The first two captains, in stone, on both sides of the great seal. |
+| Sell, Enhance and Skills | Three stalls on the square, each with its own keeper. Loot is sold at the first, a beast is made stronger at the second, and what is learned at the third stays through every rebirth. |
+| The gold lines | Two lines of light in the road that leads from the square to the grounds called Power Level Grinding. |
 
 ### Chimewick, land of sound
 | Thing | What it is |
@@ -59,6 +61,9 @@ One place was not touched, because the spring rises there. The last Ink Knights 
 | The nailed book | Every beast that ever lived is written in it. Something inside still knocks. |
 | The three stone owls | They guard the book. Two stand at the gate, one fell in the war, and its eye still turns. |
 | The quills | Thrown like spears by the book itself, before the last nail went in. |
+| The First Fold | A great paper crane. A child folded it before the war, and it lifts its wings for a guest. |
+| The loose pages | The beasts on them got out. The pages still search for them. |
+| The caged books | The keepers could not save every book. They locked up the ones that bite. |
 | Grandmother Crease | She folded the first tree of the forest, and most of what came after. |
 
 ### Kiln Deep, land of glass
@@ -69,6 +74,8 @@ One place was not touched, because the spring rises there. The last Ink Knights 
 | The two fire drakes | They drink from the mountain and pour it out at the gate. |
 | The hammer | The lava drives it. It has not stopped for four hundred years. |
 | The blades of glass | Glass that splashed out of the ground and froze. When the sun goes through, it draws on the stone. |
+| The Last Breath | A glass master blew it and fell. The fire inside is still breathing. |
+| The Split Anvil | One blow. The sword was lost, and the cut in the anvil has never cooled. |
 | Old Kilnjaw | He lit the Emberheart. He never cooled down. |
 
 ### Saltstair Harbor, land of water
@@ -89,6 +96,8 @@ One place was not touched, because the spring rises there. The last Ink Knights 
 | The Stormanchor | The chain that keeps what is left of the fortress from drifting away. |
 | The lightning masts | They catch the storm, so that it does not catch you. |
 | The war kites | Their riders are gone. The kites did not notice. |
+| The Glass Bolt | The last lightning of the war. It struck the rock and turned to glass with the light still inside. |
+| The Fallen Tower | A tower of the fortress that came down roof first. Somebody's lamp still burns in it. |
 | The Kite Duke | He cut every string but his own. |
 
 ### Mirrorwinter, land of frost
@@ -97,6 +106,8 @@ One place was not touched, because the spring rises there. The last Ink Knights 
 | The Still Army | It was charging. It is still charging. Their eyes follow you. |
 | The Held Wave | The sea sent against the mountain, ships and all, stopped above the last ring. |
 | The two stags | They stand at the gate, and once more in the ice beneath it. |
+| The Captain | He gave the order to charge. His eyes follow whoever walks by. |
+| The Volley | Nine hundred arrows, stopped in the air. They are still on their way. |
 | The mirror under the ice | It shows the gate as it was before the war. Do not look for yourself in it. |
 | Lady Frostpane | She closed the hand. She has not dared to open it. |
 

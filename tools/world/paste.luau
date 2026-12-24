@@ -13,13 +13,29 @@ local block = string.gsub(string.sub(source, first, last - 1), "%s+$", "")
 local file = fs.readFile("tools/world/paste/LightSwitcher.luau")
 local at, stop = string.find(file, "\t--PRESETS--", 1, true)
 fs.writeFile(out .. "/LightSwitcher.luau", string.sub(file, 1, at - 1) .. block .. string.sub(file, stop + 1))
-for _, name in { "AmbientAir", "TerrainColours" } do
-	fs.copy(`tools/world/paste/{name}.luau`, `{out}/{name}.luau`, true)
+fs.copy("tools/world/paste/AmbientAir.luau", out .. "/AmbientAir.luau", true)
+
+-- the colours of the ground, place by place
+local PLACES = { "chimewick", "paperwood", "kilnDeep", "saltstair", "kiteReach", "mirrorwinter" }
+local ground = {}
+for _, id in PLACES do
+	local land = load("src/shared/Looks/Areas/" .. id).land
+	local list = {}
+	for _, half in { land.home or {}, land.page } do
+		for name, colour in half do
+			table.insert(list, `{name} = "{string.sub(colour, 1, 6)}"`)
+		end
+	end
+	table.sort(list)
+	table.insert(ground, `\t{id} = \{ water = {if land.water then `"{land.water}"` else "nil"}, {table.concat(list, ", ")} \},`)
 end
+local terrain = fs.readFile("tools/world/paste/TerrainColours.luau")
+local open, close = string.find(terrain, "\t--COLOURS--", 1, true)
+fs.writeFile(out .. "/TerrainColours.luau", string.sub(terrain, 1, open - 1) .. table.concat(ground, "\n") .. string.sub(terrain, close + 1))
 
 -- the tables
 local presets = load("src/shared/Looks/Areas/Light").presets
-local ORDER = { "day", "sunset", "night" }
+local ORDER = { "evening", "day", "sunset", "night" }
 local function rgb(h)
 	return `{tonumber(string.sub(h, 1, 2), 16)}, {tonumber(string.sub(h, 3, 4), 16)}, {tonumber(string.sub(h, 5, 6), 16)}`
 end
@@ -42,7 +58,7 @@ local TABLES = {
 }
 local lines = {}
 for _, t in TABLES do
-	table.insert(lines, `\n**{t[1]}**\n\n| Property | Day | Sunset | Night |\n|---|---|---|---|`)
+	table.insert(lines, `\n**{t[1]}**\n\n| Property | Evening | Day | Sunset | Night |\n|---|---|---|---|---|`)
 	for _, row in t[2] do
 		local cells = {}
 		for _, name in ORDER do

@@ -5,9 +5,9 @@
 --   Give any PointLight the tag "Lantern" and it flickers softly.
 -- Everything stays near the camera and is only drawn for this player, so a full server costs no more than one player.
 -- Blank Page Nights has this built in already, so do not add it there.
-local SCRAPS = { count = 18, colors = { "FFF6E2", "F6E6C8", "FFE08A" }, size = Vector3.new(0.5, 0.04, 0.36), fall = 1.4, drift = 2.5, wind = 1.6 }
-local SEEDS = { rate = 6, colors = { "FFFFFF", "FFF3C8" }, size = 0.16, rise = 0.05, wind = 0.9, glow = 0.2 }
-local MOTES = { rate = 3, colors = { "FFE9A0", "FFC861" }, size = 0.22, rise = 0.25, wind = 0.2, glow = 0.9 }
+local SCRAPS = { count = 12, colors = { "D9CDB2", "B9AB8E", "C9B88F" }, size = Vector3.new(0.5, 0.04, 0.36), fall = 1.4, drift = 2.5, wind = 1.6 }
+local SEEDS = { rate = 6, colors = { "E9E4D4", "C9BFA0" }, size = 0.13, rise = 0.05, wind = 0.9, glow = 0.2 }
+local MOTES = { rate = 3, colors = { "FFD27A", "FF9C40" }, size = 0.2, rise = 0.25, wind = 0.2, glow = 0.9 }
 local BOX = Vector3.new(80, 40, 80) -- studs around the camera
 local LIFE = 8 -- seconds a seed or mote lives, about
 local MOST, FEW = 60, 14 -- seeds, or motes, alive at once: normal, and on slow devices

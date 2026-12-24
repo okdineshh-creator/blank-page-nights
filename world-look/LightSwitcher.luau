@@ -1,62 +1,62 @@
 --!nocheck
--- LightSwitcher: day, sunset and night for any Roblox place. It is one file and needs nothing else.
+-- LightSwitcher: evening, day, sunset and night for any Roblox place. It is one file and needs nothing else.
 --   While editing: paste all of it into Studio's Command Bar and press Enter. The place takes the light named in START.
---   While playing: put it in a LocalScript in StarterPlayer > StarterPlayerScripts. Then press L, use the three buttons
---   (Studio only), or set an attribute called Light on Workspace to "day", "sunset" or "night".
+--   While playing: put it in a LocalScript in StarterPlayer > StarterPlayerScripts. Then press L, use the four buttons
+--   (Studio only), or set an attribute called Light on Workspace to "evening", "day", "sunset" or "night".
 -- Blank Page Nights has this built in already, so do not add it there. All numbers are starting points: change them here,
 -- look, and keep what works. (Made by tools/world/paste.luau from src/shared/Looks/Areas/Light.luau.)
-local START = "day"
+local START = "evening"
 local FADE = 3 -- seconds from one light to the next
 
 local PRESETS = {
 	day = {
 		clock = 15.5, latitude = 44, from = { -0.74, 0.58, 0.36 }, night = false, dark = false,
-		brightness = 2.6, exposure = 0, shadow = 0.12, diffuse = 0.45, specular = 0.35,
-		ambient = "3E4056", outdoor = "5C6484", top = "3A2812", bottom = "101428",
-		air = { density = 0.33, offset = 0.12, haze = 1.5, glare = 0.25, color = "C4CEDA", decay = "8C9AB4" },
-		tone = { brightness = 0, contrast = 0.12, saturation = 0.02, tint = "FFF8EC" },
-		bloom = { intensity = 0.3, size = 24, threshold = 1.8 },
-		rays = { intensity = 0.09, spread = 0.75 },
+		brightness = 4.6, exposure = -0.5, shadow = 0.15, diffuse = 0.35, specular = 0.4,
+		ambient = "46486A", outdoor = "6A76A4", top = "FFDCA8", bottom = "000000",
+		air = { density = 0.26, offset = 0.2, haze = 2.15, glare = 0.3, color = "FFE4D8", decay = "B8A8A0" },
+		tone = { brightness = 0, contrast = 0.08, saturation = 0.06, tint = "FFFCF4" },
+		bloom = { intensity = 0.2, size = 24, threshold = 1.6 },
+		rays = { intensity = 0.06, spread = 0.75 },
 		blur = { far = 0.08, near = 0, focus = 60, radius = 340 },
-		clouds = { cover = 0.62, density = 0.5, color = "F4EEE6" },
+		clouds = { cover = 0.55, density = 0.45, color = "FFF4E8" },
 		sky = { stars = 0, sun = 13, moon = 9 },
 	},
-	-- the low golden sun of the lobby: long shadows over the square
+	-- the low golden sun of the lobby: long shadows over the square, a violet horizon
 	evening = {
 		clock = 15.7, latitude = 52, from = { -0.72, 0.5, 0.48 }, night = false, dark = true,
-		brightness = 2.7, exposure = 0, shadow = 0.12, diffuse = 0.5, specular = 0.4,
-		ambient = "474660", outdoor = "686C92", top = "5A3A14", bottom = "14162C",
-		air = { density = 0.33, offset = 0.1, haze = 2.1, glare = 0.4, color = "E8C3A0", decay = "B08A80" },
-		tone = { brightness = 0, contrast = 0.11, saturation = 0.04, tint = "FFF6E8" },
-		bloom = { intensity = 0.34, size = 24, threshold = 1.7 },
-		rays = { intensity = 0.14, spread = 0.9 },
+		brightness = 4.2, exposure = -0.5, shadow = 0.15, diffuse = 0.25, specular = 0.4,
+		ambient = "3A3856", outdoor = "565E8C", top = "FFBE74", bottom = "000000",
+		air = { density = 0.26, offset = 0.25, haze = 2.25, glare = 0.6, color = "FFB4AC", decay = "B88878" },
+		tone = { brightness = 0, contrast = 0.08, saturation = 0.06, tint = "FFF9F0" },
+		bloom = { intensity = 0.22, size = 24, threshold = 1.4 },
+		rays = { intensity = 0.1, spread = 0.9 },
 		blur = { far = 0.08, near = 0, focus = 60, radius = 340 },
-		clouds = { cover = 0.6, density = 0.5, color = "FFE2C0" },
+		clouds = { cover = 0.55, density = 0.45, color = "FFDCC4" },
 		sky = { stars = 0, sun = 17, moon = 9 },
 	},
 	-- the last light over the war fields. The shade stays bright enough to see enemies and warning marks on a phone
 	sunset = {
 		clock = 14.4, latitude = 51, from = { -0.52, 0.72, 0.46 }, night = false, dark = true,
-		brightness = 2.3, exposure = 0, shadow = 0.15, diffuse = 0.55, specular = 0.45,
-		ambient = "5A4C6E", outdoor = "7A7496", top = "64380F", bottom = "241838",
-		air = { density = 0.36, offset = 0.06, haze = 2.6, glare = 0.3, color = "D9A38C", decay = "70527C" },
-		tone = { brightness = 0, contrast = 0.12, saturation = 0.04, tint = "FFF0E2" },
-		bloom = { intensity = 0.4, size = 24, threshold = 1.6 },
-		rays = { intensity = 0.12, spread = 0.9 },
+		brightness = 3.8, exposure = -0.5, shadow = 0.15, diffuse = 0.3, specular = 0.4,
+		ambient = "4A3E5E", outdoor = "6C6094", top = "FFAA60", bottom = "000000",
+		air = { density = 0.3, offset = 0.25, haze = 2.4, glare = 0.6, color = "F4A0A0", decay = "A87070" },
+		tone = { brightness = 0, contrast = 0.08, saturation = 0.06, tint = "FFF6EE" },
+		bloom = { intensity = 0.26, size = 24, threshold = 1.4 },
+		rays = { intensity = 0.1, spread = 0.9 },
 		blur = { far = 0.1, near = 0, focus = 60, radius = 320 },
-		clouds = { cover = 0.62, density = 0.55, color = "F0B896" },
+		clouds = { cover = 0.6, density = 0.5, color = "FFC4AC" },
 		sky = { stars = 0, sun = 18, moon = 9 },
 	},
 	night = {
 		clock = 26.4, latitude = 32, from = { -0.5, 0.68, 0.53 }, night = true, dark = true,
-		brightness = 1.7, exposure = 0, shadow = 0.25, diffuse = 0.5, specular = 0.5,
-		ambient = "3E4268", outdoor = "5C6698", top = "1A2648", bottom = "14162E",
-		air = { density = 0.36, offset = 0.12, haze = 2, glare = 0, color = "7686C0", decay = "343C74" },
-		tone = { brightness = 0, contrast = 0.1, saturation = 0.04, tint = "EEF2FF" },
-		bloom = { intensity = 0.42, size = 24, threshold = 1.6 },
+		brightness = 10, exposure = -0.5, shadow = 0.25, diffuse = 0.5, specular = 0.5,
+		ambient = "465084", outdoor = "7084C8", top = "B8CCFF", bottom = "000000",
+		air = { density = 0.3, offset = 0.12, haze = 2.3, glare = 0.2, color = "FFFFFF", decay = "FFFFFF" },
+		tone = { brightness = 0.02, contrast = 0.08, saturation = 0.04, tint = "EEF2FF" },
+		bloom = { intensity = 0.3, size = 24, threshold = 1.4 },
 		rays = { intensity = 0, spread = 0.5 },
 		blur = { far = 0.1, near = 0, focus = 60, radius = 300 },
-		clouds = { cover = 0.5, density = 0.35, color = "7F8CC4" },
+		clouds = { cover = 0.5, density = 0.35, color = "A8B4E0" },
 		sky = { stars = 5000, sun = 13, moon = 15 },
 	},
 }
@@ -79,7 +79,7 @@ local function ready(raw)
 	return out
 end
 
--- between two lights. Time only runs forward
+-- Between two lights. Out of the night time runs forward, into the next day
 local function mix(a, b, x)
 	if typeof(a) == "Color3" then
 		return a:Lerp(b, x)
@@ -92,7 +92,7 @@ local function mix(a, b, x)
 	for k, v in a do
 		out[k] = mix(v, b[k], x)
 	end
-	if a.clock and b.clock < a.clock then
+	if a.night and b.clock < a.clock then
 		out.clock = a.clock + (b.clock + 24 - a.clock) * x
 	end
 	return out
@@ -152,7 +152,7 @@ if not RunService:IsRunning() then
 	return
 end
 
-local ORDER = { "day", "sunset", "night" }
+local ORDER = { "evening", "day", "sunset", "night" }
 local now, seen, from, to, began = START, PRESETS[START], nil, nil, 0
 show(seen)
 
