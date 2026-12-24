@@ -1,107 +1,132 @@
 --!strict
--- Bottler: a nervous brewer who fell into the wrong bottle and stayed. The cork is a hat now.
+-- Bottler: a brewer whose own body broke long ago; now he lives above a great flask of molten glass in an iron cage. The cork is his hat.
 -- Habit: shakes a bottle, holds it to one ear, regrets it.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Moves = require(script.Parent.Parts.moves)
+local Human = require(script.Parent.Parts.human)
 
-local GLASS, BREW, HOT = Color3.fromHex("FFE0F0"), Color3.fromHex("FF5FA8"), Color3.fromHex("FFB347")
+local GLASS, BREW, HOT = Color3.fromHex("E8B9A0"), Color3.fromHex("9A2C34"), Color3.fromHex("FFB347")
 
 return function(s: Kit.Builder)
 	s:palette({
-		skin = "EFC09A", glass = "FFD3EA", brew = "E23F8E", brewDeep = "8A1D6B", straw = "D9A85A", strawDeep = "9A6A34", glove = "5B2A78",
-		coal = "2B2434", cork = "C08A56", cream = "FFE6C2", glow = "FFB347", eye = "7A3FA0", cheek = "EE7F8E",
+		skin = "CDAE98", shade = "7E6058", glass = "C98F86", brew = "7A1C34", brewDeep = "451024", plum = "33222F", plumDeep = "1F151E", iron = "3E4147", ironDeep = "25272C",
+		brass = "96703E", cork = "7A5638", corkDeep = "513726", linen = "9C8E7C", hair = "2A2028", hot = "E2501C", glow = "FFB347", eye = "B58AD0", ink = "17131C",
 	})
-	s.info.height = 5.6
+	s.info.height = 5.9
 
-	s:bone("Hips", "Root", { 0, 1.2, 0 })
+	s:bone("Hips", "Root", { 0, 2.1, 0 })
 	s:bone("Chest", "Hips", { 0, 0.5, 0 })
 
-	-- the bottle: straw basket below, brew inside, glass around it
-	s:ball("Chest", { 2.34, 2.2, 2.2 }, { 0, 0.44, 0 }, "glass", { mat = "glass", a = 0.42 })
-	s:ball("Chest", { 2.14, 1.62, 2.0 }, { 0, 0.26, 0 }, "brew")
-	s:cyl("Chest", 1.96, 0.1, { 0, 0.8, 0 }, "glow", { mat = "neon", d = 2 })
-	s:ball("Chest", { 0.3, 0.3, 0.3 }, { -0.5, 1.0, -0.5 }, "glass", { d = 2 })
-	s:ball("Chest", { 0.2, 0.2, 0.2 }, { 0.42, 1.06, -0.62 }, "glass", { d = 3 })
-	for i = 0, 3 do
-		s:cyl("Hips", 1.42 + math.sin((i + 0.6) / 4.4 * math.pi) * 0.86, 0.24, { 0, -0.14 + i * 0.24, 0 }, if i % 2 == 0 then "straw" else "strawDeep", { d = if i % 2 == 0 then 1 else 2 })
+	-- the flask: thick glass, dark brew, light rising through it, held by an iron cage
+	s:ball("Chest", { 1.66, 1.66, 1.56 }, { 0, 0.26, 0 }, "glass", { mat = "glass", a = 0.4 })
+	s:ball("Chest", { 1.5, 1.24, 1.4 }, { 0, 0.14, 0 }, "brew")
+	s:ball("Chest", { 1.2, 0.8, 1.44 }, { 0, 0.06, 0 }, "hot", { mat = "neon" })
+	s:cyl("Chest", 1.3, 0.05, { 0, 0.56, 0 }, "glow", { mat = "neon", d = 2 })
+	for i, p in { { -0.3, 0.34, 0.2 }, { 0.26, 0.42, 0.15 }, { 0.06, 0.24, 0.12 } } do
+		s:ball("Chest", { p[3], p[3], p[3] }, { p[1], p[2], -0.68 }, "glow", { mat = "neon", d = 1 + i })
 	end
-	s:mirror(function(side)
-		s:curve("Chest", { { side * 1.02, 0.1, 0, 0.17 }, { side * 1.34, 0.8, 0, 0.17 }, { side * 0.72, 1.4, 0, 0.17 } }, 4, "straw", { d = 2 })
-	end)
-	-- a label with a warning nobody read
-	s:box("Chest", { 1.1, 0.74, 0.08 }, { 0, 0.42, -1.12 }, "cream", { rot = { 2, 0, -5 } })
-	s:box("Chest", { 0.8, 0.1, 0.1 }, { 0, 0.42, -1.14 }, "brewDeep", { rot = { 2, 0, 40 }, d = 2, shadow = false })
-	s:box("Chest", { 0.8, 0.1, 0.1 }, { 0, 0.42, -1.14 }, "brewDeep", { rot = { 2, 0, -50 }, d = 2, shadow = false })
-	-- neck and lip of the bottle
-	s:bone("Neck", "Chest", { 0, 1.5, 0 })
-	s:cyl("Neck", 1.16, 0.42, { 0, -0.04, 0 }, "glass", { mat = "glass", a = 0.6 })
-	s:cyl("Neck", 1.34, 0.18, { 0, 0.16, 0 }, "glass", { mat = "glass" })
-	s:cyl("Neck", 1.26, 0.2, { 0, -0.22, 0 }, "straw", { d = 2 })
-	s:bone("Head", "Neck", { 0, 0.16, 0 })
+	for i = 0, 6 do
+		local a = math.rad(i * 51.4 + 25.7)
+		local x, z = math.sin(a), -math.cos(a)
+		s:curve("Chest", { { x * 0.34, 1.04, z * 0.34, 0.1 }, { x * 0.84, 0.5, z * 0.8, 0.11 }, { x * 0.82, -0.02, z * 0.78, 0.11 }, { x * 0.34, -0.52, z * 0.32, 0.12 } }, 4, "iron", { mat = "metal", d = if i % 2 == 0 then 1 else 2 })
+	end
+	s:cyl("Chest", 1.76, 0.12, { 0, 0.24, 0 }, "ironDeep", { mat = "metal" })
+	s:cyl("Hips", 0.94, 0.4, { 0, 0.02, 0 }, "ironDeep", { mat = "metal" })
+	s:cone("Hips", 0.5, 0.5, { 0, -0.1, 0 }, "iron", { mat = "metal", rot = { 180, 0, 0 } })
 
-	-- singed hair, one brass lens, and the cork
-	s:ball("Head", { 1.56, 1.46, 1.44 }, { 0, 0.7, 0 }, "skin")
-	s:ball("Head", { 1.62, 1.1, 1.3 }, { 0, 0.94, 0.2 }, "coal")
+	-- a long coat thrown open round the flask
 	s:mirror(function(side)
-		s:ball("Head", { 0.26, 0.38, 0.3 }, { side * 0.78, 0.66, 0.02 }, "skin")
-		s:cone("Head", 0.32, 0.95, { side * 0.56, 0.86, 0.22 }, "coal", { rot = { 16, 0, side * -78 } })
-		s:cone("Head", 0.3, 0.85, { side * 0.5, 0.5, 0.36 }, "coal", { rot = { 24, 0, side * -106 }, d = 2 })
-		s:ball("Head", { 0.07, 0.07, 0.07 }, { side * 1.48, 1.08, 0.5 }, "glow", { mat = "neon", d = 3, shadow = false })
-		s:ball("Head", { 0.27, 0.13, 0.08 }, { side * 0.5, 0.4, -0.6 }, "cheek", { rot = { 0, side * -26, 0 }, d = 3, shadow = false, on = "full" })
+		s:tri("Chest", { side * 0.3, 1.22, 0.1 }, { side * 0.98, 0.98, -0.1 }, { side * 0.82, 0.1, -0.66 }, 0.1, "plum")
+		s:tri("Chest", { side * 0.98, 1.0, -0.12 }, { side * 0.9, 0.98, 0.5 }, { side * 1.02, -0.5, 0.1 }, 0.1, "plumDeep")
+		s:tri("Chest", { side * 0.9, 0.98, 0.46 }, { side * 0.04, 1.16, 0.66 }, { side * 0.5, -0.5, 0.86 }, 0.1, "plum", { d = 2 })
+		s:tri("Hips", { side * 0.94, 0.5, -0.36 }, { side * 0.98, 0.5, 0.3 }, { side * 1.02, -1.5, -0.1 }, 0.09, "plum")
+		s:tri("Hips", { side * 0.94, 0.5, 0.26 }, { side * 0.3, 0.5, 0.8 }, { side * 0.86, -1.7, 0.7 }, 0.09, "plumDeep")
+		-- a collar of four points behind the jaw
+		s:tri("Chest", { side * 0.3, 1.2, -0.44 }, { side * 0.62, 1.2, 0.02 }, { side * 0.8, 1.98, -0.16 }, 0.08, "brewDeep")
+		s:tri("Chest", { side * 0.58, 1.2, 0.02 }, { side * 0.06, 1.2, 0.5 }, { side * 0.44, 2.14, 0.5 }, 0.08, "plum")
 	end)
-	s:bone("Cork", "Head", { 0, 1.36, 0.04 }, { -4, 0, -8 })
-	s:cyl("Cork", 1.0, 0.8, { 0, 0.26, 0 }, "cork")
-	s:cyl("Cork", 1.36, 0.42, { 0, 0.72, 0 }, "cork")
-	s:ball("Cork", { 1.36, 0.34, 1.36 }, { 0, 0.92, 0 }, "cork", { d = 2 })
-	for i = 0, 1 do
-		s:curve("Cork", { { -0.72, 0.5, 0, 0.07 }, { 0, 1.18, 0, 0.07 }, { 0.72, 0.5, 0, 0.07 } }, 4, "straw", { mat = "metal", d = 2 + i })
+	s:tri("Hips", { -0.36, 0.5, 0.82 }, { 0.36, 0.5, 0.82 }, { 0, -1.86, 0.92 }, 0.09, "plum", { d = 2 })
+
+	-- iron neck of the flask
+	s:bone("Neck", "Chest", { 0, 1.2, 0 })
+	s:cyl("Neck", 0.7, 0.34, { 0, -0.08, 0 }, "glass", { mat = "glass", a = 0.7 })
+	s:cyl("Neck", 0.86, 0.12, { 0, 0.08, 0 }, "brass", { mat = "metal" })
+	s:cyl("Neck", 0.84, 0.1, { 0, -0.22, 0 }, "iron", { mat = "metal", d = 2 })
+	s:bone("Head", "Neck", { 0, 0.24, -0.02 })
+	s:cyl("Head", 0.34, 0.5, { 0, -0.08, 0.04 }, "shade")
+
+	-- singed hair blown back, a brass ring round one eye, and the cork
+	Human.head(s, 0.94, { skin = "skin", shade = "shade", eye = "eye", brow = "hair", jaw = 0.8, tilt = -3, open = 1.36, on = "full" })
+	s:ball("Head", { 0.82, 0.66, 0.84 }, { 0, 0.7, 0.1 }, "hair")
+	s:mirror(function(side)
+		s:cone("Head", 0.2, 0.9, { side * 0.3, 0.76, 0.1 }, "hair", { rot = { 66, side * -34, 0 } })
+		s:cone("Head", 0.18, 0.8, { side * 0.34, 0.5, 0.16 }, "hair", { rot = { 92, side * -30, 0 } })
+		s:cone("Head", 0.15, 0.62, { side * 0.16, 0.3, 0.3 }, "hair", { rot = { 116, side * -12, 0 }, d = 2 })
+		s:tri("Head", { side * 0.16, 0.98, -0.32 }, { side * 0.4, 0.88, -0.18 }, { side * 0.43, 0.5, -0.25 }, 0.05, "hair", { line = false })
+		s:ball("Head", { 0.06, 0.06, 0.06 }, { side * 0.76, 1.1, 0.78 }, "glow", { mat = "neon", d = 3, shadow = false })
+	end)
+	s:cyl("Head", 0.36, 0.05, { 0.17, 0.48, -0.395 }, "brass", { mat = "metal", rot = { 90, -16, 0 }, on = "full" })
+	s:tube("Head", { { 0.3, 0.44, -0.4 }, { 0.44, 0.1, -0.24 } }, 0.03, 0.03, "brass", { mat = "metal", d = 3, shadow = false, on = "full" })
+	s:mask("Head", { 0.8, 0.94, 0.5 }, { 0, 0.46, -0.24 }, { glow = "glow", drop = 0 })
+	s:bone("Cork", "Head", { 0, 0.94, 0.06 }, { -4, 0, -9 })
+	s:cyl("Cork", 0.66, 0.62, { 0, 0.22, 0 }, "corkDeep")
+	s:cyl("Cork", 0.94, 0.3, { 0, 0.6, 0 }, "cork")
+	s:cyl("Cork", 0.8, 0.1, { 0, 0.78, 0 }, "cork", { d = 2 })
+	s:cyl("Cork", 0.98, 0.07, { 0, 0.5, 0 }, "iron", { mat = "metal", d = 2 })
+	for i = 0, 3 do
+		local a = math.rad(i * 90 + 45)
+		s:tube("Cork", { { math.sin(a) * 0.36, 0.0, math.cos(a) * 0.36 }, { math.sin(a) * 0.5, 0.52, math.cos(a) * 0.5 }, { 0, 0.88, 0 } }, 0.05, 0.05, "iron", { mat = "metal", d = if i % 2 == 0 then 1 else 2 })
 	end
-	s:cyl("Head", 0.66, 0.12, { 0.34, 0.74, -0.72 }, "straw", { mat = "metal", rot = { 90, -16, 0 }, on = "full" })
-	s:eyes("Head", { 0.33, 0.74, -0.76 }, { 0.32, 0.4 }, "eye", { brow = "coal", tilt = -14, turn = 14, on = "full" })
-	s:mask("Head", { 1.44, 1.22, 0.7 }, { 0, 0.62, -0.44 }, { glow = "glow", drop = -0.04 })
-	s:ball("Head", { 0.2, 0.3, 0.3 }, { 0, 0.54, -0.76 }, "skin", { d = 2, on = "full" })
-	s:box("Head", { 0.62, 0.2, 0.08 }, { 0, 0.28, -0.68 }, "cream", { face = "open|blink|angry", d = 2, shadow = false, on = "full" })
-	s:box("Head", { 0.62, 0.05, 0.1 }, { 0, 0.28, -0.69 }, "coal", { face = "open|blink|angry", d = 3, shadow = false, on = "full" })
-	s:ball("Head", { 0.42, 0.42, 0.1 }, { 0, 0.24, -0.67 }, "coal", { face = "hurt", d = 2, shadow = false, on = "full" })
-	s:ball("Head", { 0.6, 0.34, 0.1 }, { 0, 0.26, -0.67 }, "coal", { face = "happy", d = 2, shadow = false, on = "full" })
 
 	s:mirror(function(side, L)
-		-- thin arms through the straw, long rubber gloves
-		s:bone("Arm" .. L, "Chest", { side * 1.02, 0.86, -0.1 }, { 10, 0, side * 22 })
-		s:ball("Arm" .. L, { 0.5, 0.5, 0.5 }, { 0, 0, 0 }, "cream")
-		s:tube("Arm" .. L, { { 0, 0, 0 }, { side * 0.04, -0.66, 0 } }, 0.32, 0.3, "cream")
-		s:bone("Fore" .. L, "Arm" .. L, { side * 0.04, -0.66, 0 }, { if side > 0 then 96 else 62, 0, side * -8 })
-		s:cone("Fore" .. L, 0.42, 0.8, { 0, -0.2, 0 }, "glove", { rot = { 180, 0, 0 } })
-		s:cyl("Fore" .. L, 0.4, 0.6, { 0, -0.46, 0 }, "glove")
+		-- thin sleeves with wide cuffs, black gloves with long fingers
+		s:bone("Arm" .. L, "Chest", { side * 0.92, 0.9, -0.04 }, { 10, 0, side * 18 })
+		s:ball("Arm" .. L, { 0.44, 0.44, 0.46 }, { 0, 0, 0 }, "plum")
+		s:tri("Arm" .. L, { side * -0.12, 0.16, -0.24 }, { side * -0.12, 0.16, 0.24 }, { side * 0.52, 0.34, 0 }, 0.09, "iron", { mat = "metal" })
+		s:tube("Arm" .. L, { { 0, 0, 0 }, { side * 0.04, -0.8, 0 } }, 0.32, 0.26, "plum")
+		s:bone("Fore" .. L, "Arm" .. L, { side * 0.04, -0.8, 0 }, { if side > 0 then 96 else 62, 0, side * -8 })
+		s:tube("Fore" .. L, { { 0, 0, 0 }, { 0, -0.6, 0 } }, 0.26, 0.24, "plumDeep")
+		s:cone("Fore" .. L, 0.32, 0.6, { 0, -0.58, 0 }, "brewDeep")
+		s:cyl("Fore" .. L, 0.64, 0.06, { 0, -0.58, 0 }, "brass", { mat = "metal", d = 2 })
 		s:bone("Hand" .. L, "Fore" .. L, { 0, -0.86, 0 })
-		s:ball("Hand" .. L, { 0.48, 0.5, 0.48 }, { 0, 0, 0 }, "glove")
-		s:ball("Hand" .. L, { 0.17, 0.34, 0.17 }, { side * -0.22, 0.02, -0.12 }, "glove", { rot = { 20, 0, side * 30 }, d = 2 })
-		-- legs like two stirring rods, curled shoes
-		s:bone("Leg" .. L, "Hips", { side * 0.42, -0.12, 0 })
-		s:tube("Leg" .. L, { { 0, 0.1, 0 }, { side * 0.03, -0.72, 0 } }, 0.36, 0.32, "coal")
-		s:bone("Foot" .. L, "Leg" .. L, { side * 0.03, -0.84, 0 })
-		s:ball("Foot" .. L, { 0.5, 0.46, 0.56 }, { 0, 0.02, 0 }, "brewDeep")
-		s:curve("Foot" .. L, { { 0, -0.06, 0, 0.42 }, { 0, -0.08, -0.5, 0.36 }, { 0, 0.02, -0.78, 0.22 }, { 0, 0.22, -0.8, 0.14 } }, 3, "brewDeep")
-		s:box("Foot" .. L, { 0.42, 0.1, 0.76 }, { 0, -0.24, -0.1 }, "coal", { d = 2 })
+		s:tube("Hand" .. L, { { 0, 0.3, 0 }, { 0, 0, 0 } }, 0.2, 0.24, "ink")
+		s:ball("Hand" .. L, { 0.28, 0.34, 0.26 }, { 0, 0, 0 }, "ink")
+		s:ball("Hand" .. L, { 0.1, 0.28, 0.1 }, { side * -0.14, -0.02, -0.1 }, "ink", { rot = { 20, 0, side * 30 }, d = 2 })
+		-- long thin legs in pointed boots
+		s:bone("Leg" .. L, "Hips", { side * 0.3, -0.1, 0 })
+		s:tube("Leg" .. L, { { 0, 0.1, 0 }, { 0, -0.9, -0.03 } }, 0.36, 0.28, "ink")
+		s:tube("Leg" .. L, { { 0, -0.8, -0.03 }, { 0, -1.64, 0.02 } }, 0.32, 0.24, "plumDeep")
+		s:cyl("Leg" .. L, 0.4, 0.1, { 0, -0.8, -0.03 }, "brass", { mat = "metal", d = 2 })
+		s:bone("Foot" .. L, "Leg" .. L, { 0, -1.74, 0 })
+		s:ball("Foot" .. L, { 0.28, 0.34, 0.38 }, { 0, -0.02, 0 }, "plumDeep")
+		s:cone("Foot" .. L, 0.15, 0.76, { 0, -0.12, -0.08 }, "plumDeep", { rot = { -84, 0, 0 } })
+		s:box("Foot" .. L, { 0.2, 0.16, 0.16 }, { 0, -0.18, 0.14 }, "ink", { d = 2 })
 	end)
 
 	-- a belt of small mistakes
-	for i, x in { -0.72, 0.62, 0.98 } do
-		s:cyl("Hips", 0.32, 0.4, { x, 0.72, -0.96 + math.abs(x) * 0.34 }, if i == 2 then "glow" else "glove", { mat = "glass", d = if i == 1 then 2 else 3 })
-		s:cyl("Hips", 0.16, 0.3, { x, 1.0, -0.96 + math.abs(x) * 0.34 }, "cork", { d = 3 })
+	s:box("Hips", { 1.5, 0.12, 0.1 }, { 0, 0.42, -0.72 }, "plumDeep", { rot = { 0, 0, 7 }, d = 2 })
+	for i, x in { -0.62, 0.42, 0.7 } do
+		s:cyl("Hips", 0.2, 0.34, { x, 0.22 + x * 0.1, -0.8 + math.abs(x) * 0.1 }, if i == 2 then "glow" else "brew", { mat = if i == 2 then "neon" else "glass", d = if i == 1 then 2 else 3 })
+		s:cyl("Hips", 0.11, 0.18, { x, 0.44 + x * 0.1, -0.8 + math.abs(x) * 0.1 }, "cork", { d = 3 })
 	end
 	-- the hot one
 	s:bone("Bottle", "HandR", { 0, -0.1, -0.12 }, { -70.9, -172.7, 143.1 })
-	s:ball("Bottle", { 0.92, 0.92, 0.92 }, { 0, 0.56, 0 }, "glass", { mat = "glass", a = 0.5 })
-	s:ball("Bottle", { 0.72, 0.62, 0.72 }, { 0, 0.48, 0 }, "glow", { mat = "neon" })
-	s:cyl("Bottle", 0.3, 0.5, { 0, 1.16, 0 }, "glass", { mat = "glass" })
-	s:cyl("Bottle", 0.34, 0.24, { 0, 1.46, 0 }, "cork", { d = 2 })
+	s:ball("Bottle", { 0.78, 0.78, 0.78 }, { 0, 0.5, 0 }, "glass", { mat = "glass", a = 0.5 })
+	s:ball("Bottle", { 0.6, 0.5, 0.6 }, { 0, 0.44, 0 }, "hot", { mat = "neon" })
+	s:cyl("Bottle", 0.24, 0.5, { 0, 1.02, 0 }, "glass", { mat = "glass" })
+	s:cyl("Bottle", 0.32, 0.08, { 0, 0.86, 0 }, "iron", { mat = "metal" })
+	s:cyl("Bottle", 0.26, 0.2, { 0, 1.3, 0 }, "corkDeep", { d = 2 })
+	for i = 0, 2 do
+		local a = math.rad(i * 120)
+		s:tube("Bottle", { { math.sin(a) * 0.13, 0.86, math.cos(a) * 0.13 }, { math.sin(a) * 0.4, 0.5, math.cos(a) * 0.4 }, { 0, 0.1, 0 } }, 0.05, 0.05, "iron", { mat = "metal", d = 2 })
+	end
 
-	s:trail("Bottle", { 0, 0.2, 0 }, { 0, 1.2, 0 }, "glow")
+	s:trail("Bottle", { 0, 0.2, 0 }, { 0, 1.2, 0 }, "FFB347")
 	s:socket("Hand", "Bottle", { 0, 0.6, 0 })
-	s:socket("Mouth", "Head", { 0, 0.26, -0.8 })
-	s:socket("Top", "Head", { 0, 2.5, 0 })
+	s:socket("Mouth", "Head", { 0, 0.2, -0.56 })
+	s:socket("Top", "Head", { 0, 1.9, 0 })
 
+	-- ───── clips ─────
 	local ear = { ArmR = { 112, 0, 24 }, ForeR = { -14, 0, 22 }, Bottle = { -57.9, 60.6, -93.1 } }
 	local far = { ArmR = { 70, 0, 30 }, ForeR = { -80, 0, 0 }, Bottle = { -13.7, 0.8, -6.3 }, ArmL = { 60, 0, -70 }, ForeL = { 40, 0, 0 } }
 	-- a shake is the forearm jumping back and forth
@@ -143,7 +168,7 @@ return function(s: Kit.Builder)
 	local wind = { Hips = { 14, -50, 0, 0, -0.1, 0.4 }, Chest = { 20, -26, 0 }, Head = { 0, 66, 0 }, ArmR = { 176, 0, 20 }, ForeR = { -40, 0, 0 }, Bottle = { -2.1, 4.5, -131.1 }, ArmL = { 100, 0, -20 }, ForeL = { -30, 0, 0 }, LegL = { 86, 0, 0 }, LegR = { -8, 0, 8 } }
 	local throw = { Hips = { -16, 34, 0, 0, -0.16, -0.7 }, Chest = { -26, 24, 0 }, Head = { 24, -40, 0 }, ArmR = { 110, 0, 0 }, ForeR = { -84, 0, 0 }, Bottle = { -29.7, 18.1, -62.1 }, ArmL = { -40, 0, -40 }, LegL = { 40, 0, 0 }, LegR = { -40, 0, 8 }, FootR = { 30, 0, 0 } }
 	local gone = { -29.7, 18.1, -62.1, 0, 0, -60 }
-	local hide = { Hips = { -8, 0, 0, 0, -0.62, 0.3 }, Chest = { -16, 0, 0 }, Head = { -24, 0, 0, 0, -0.5 }, Cork = { 0, 0, 0, 0, -0.2 }, ArmR = { 164, 0, 40 }, ForeR = { -50, 0, -70 }, ArmL = { 164, 0, -40 }, ForeL = { -16, 0, 70 }, LegL = { 60, 0, -24 }, LegR = { 60, 0, 24 }, FootL = { -50, 0, 0 }, FootR = { -50, 0, 0 }, Bottle = gone }
+	local hide = { Hips = { -8, 0, 0, 0, -0.84, 0.3 }, Chest = { -16, 0, 0 }, Head = { -24, 0, 0, 0, -0.5 }, Cork = { 0, 0, 0, 0, -0.2 }, ArmR = { 164, 0, 40 }, ForeR = { -50, 0, -70 }, ArmL = { 164, 0, -40 }, ForeL = { -16, 0, 70 }, LegL = { 60, 0, -24 }, LegR = { 60, 0, 24 }, FootL = { -50, 0, 0 }, FootR = { -50, 0, 0 }, Bottle = gone }
 	s:clip("attack", {
 		length = 2.4, hit = 1.1,
 		keys = clip({ { 0, {} }, { 0.1, ear, "out" } }, shake(0.15, 6, 0.05), {
@@ -161,7 +186,7 @@ return function(s: Kit.Builder)
 		cues = { { 0.15, "tick" }, { 0.25, "tick" }, { 0.35, "tick" }, { 0.83, "throw" }, { 1.36, "tap" }, { 1.96, "tap" } },
 	})
 	Moves.hits(s, {
-		low = 0.35, fall = "back",
+		low = 1.25, fall = "back",
 		hurt = { Cork = { { 0, 0, 0, 0 }, { 0.1, 10, 0, 0, y = 0.9, e = "out" }, { 0.26, 0, 0, 0, e = "in" } } },
 		launch = { Cork = { { 0, 0, 0, 0 }, { 0.3, 30, 200, 0, y = 1.4, e = "out" }, { 0.7, 0, 360, 0, e = "in" }, { 0.71, 0, 0, 0, e = "hold" } } },
 		-- tips over like a bottle and rolls

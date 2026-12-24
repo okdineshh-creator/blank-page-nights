@@ -1,173 +1,194 @@
 --!strict
--- Edgewise: a duelist cut out of paper. Held together by brass pins, dressed in folded tabs, and two-faced:
--- the front smiles in teal, the back grins in red. Seen from the side he is only a line.
+-- Edgewise: a duelist cut out of one sheet of black and red paper with gold on every edge, and two-faced:
+-- the front smiles coldly, the back is a snarling mask. Seen from the side he is only a line.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Moves = require(script.Parent.Parent.Knights.Parts.moves)
+local Human = require(script.Parent.Parent.Knights.Parts.human)
 
 local Ease = Kit.Ease
-local PAPER, RED, TEAL = Color3.fromHex("FFF6E2"), Color3.fromHex("D0313E"), Color3.fromHex("2E9A94")
+local PAPER, RED, TEAL = Color3.fromHex("E6D6B0"), Color3.fromHex("A8323E"), Color3.fromHex("3F848C")
 
 return function(s: Kit.Builder)
 	s:palette({
-		skin = "F8DEC0", paper = "FFF6E2", red = "D0313E", redDeep = "8E1F36", teal = "2E9A94", tealDeep = "15545C",
-		gold = "E2B04A", ink = "2B2140", hair = "7A2A30", glow = "FFE2A6", eye = "1F7F86", cheek = "EE8E7A",
+		skin = "D8C2A4", shade = "7D6450", fold = "B79C7E", parch = "C2B088", red = "7C2230", redDeep = "4A131C", mask = "8E2A36", teal = "2A4C55", tealDeep = "152A30",
+		gold = "A8803F", steel = "9AA2B2", ink = "17131C", hair = "2B1D26", glow = "FFDC98", eye = "D9A441",
 	})
 	s.info.height, s.info.radius = 11, 2.4
 
-	-- a brass pin through a joint
-	local function pin(bone: string, at: { number }, width: number)
-		s:cyl(bone, width, 0.42, at, "gold", { mat = "metal", rot = { 90, 0, 0 }, d = 2 })
-	end
 	-- one sheet with a different colour on each side
 	local function sheet(bone: string, a: { number }, b: { number }, c: { number }, front: string, back: string, opts: any?)
 		s:tri(bone, { a[1], a[2], -0.06 }, { b[1], b[2], -0.06 }, { c[1], c[2], -0.06 }, 0.1, front, opts)
 		s:tri(bone, { a[1], a[2], 0.06 }, { b[1], b[2], 0.06 }, { c[1], c[2], 0.06 }, 0.1, back, { d = 2 })
 	end
+	-- gold leaf along a cut
+	local function edge(bone: string, a: { number }, b: { number }, wide: number, detail: number?)
+		s:tube(bone, { { a[1], a[2], 0 }, { b[1], b[2], 0 } }, wide, wide * 0.6, "gold", { mat = "metal", d = detail or 1 })
+	end
 
 	s:bone("Hips", "Root", { 0, 4.8, 0 })
 	s:bone("Chest", "Hips", { 0, 0.4, 0 })
 	s:bone("Neck", "Chest", { 0, 2.95, 0 })
-	s:bone("Head", "Neck", { 0, 0.25, 0 })
+	s:bone("Head", "Neck", { 0, 0.3, 0 })
 
-	-- coat: wide shoulders, a waist like a needle, a skirt that flares again
-	sheet("Chest", { -1.5, 2.95 }, { 1.5, 2.95 }, { 0, -0.75 }, "teal", "red")
-	sheet("Hips", { 0, 1.35 }, { -1.35, -1.0 }, { 1.35, -1.0 }, "tealDeep", "redDeep")
-	s:tri("Chest", { -0.72, 2.96, -0.13 }, { 0.72, 2.96, -0.13 }, { 0, 0.7, -0.13 }, 0.06, "paper")
+	-- coat: shoulders like blades, a waist like a needle, a skirt that flares again
+	sheet("Chest", { -1.42, 2.9 }, { 1.42, 2.9 }, { 0, -0.7 }, "teal", "red")
+	sheet("Hips", { 0, 1.3 }, { -1.1, -0.9 }, { 1.1, -0.9 }, "tealDeep", "redDeep")
+	s:tri("Chest", { -0.42, 2.94, -0.13 }, { 0.42, 2.94, -0.13 }, { 0, 0.5, -0.13 }, 0.06, "parch")
 	s:mirror(function(side)
-		s:tri("Chest", { side * 1.5, 2.96, -0.16 }, { side * 0.5, 2.96, -0.16 }, { side * 0.12, 0.75, -0.16 }, 0.06, "tealDeep", { d = 2 })
-		s:tri("Chest", { side * 1.36, 2.6, 0.13 }, { side * 0.2, 2.8, 0.13 }, { side * 0.12, 0.9, 0.13 }, 0.06, "redDeep", { d = 2 })
-		-- the white tabs that hold paper clothes on a paper doll
-		s:box("Chest", { 0.52, 0.5, 0.07 }, { side * 0.95, 3.1, -0.05 }, "paper", { rot = { -34, 0, side * 5 }, d = 2 })
-		s:box("Hips", { 0.34, 0.46, 0.07 }, { side * 0.76, 0.45, -0.1 }, "paper", { rot = { 0, side * 34, side * -28 }, d = 2 })
+		s:tri("Chest", { side * 1.36, 2.92, -0.17 }, { side * 0.36, 2.94, -0.17 }, { side * 0.06, 0.3, -0.17 }, 0.06, "tealDeep")
+		edge("Chest", { side * 0.38, 2.94 }, { side * 0.05, 0.2 }, 0.32)
+		s:tri("Chest", { side * 1.3, 2.7, 0.13 }, { side * 0.16, 2.8, 0.13 }, { side * 0.1, 0.8, 0.13 }, 0.06, "redDeep", { d = 2 })
+		-- collar in two points that frame the jaw
+		sheet("Neck", { side * 0.18, -0.1 }, { side * 1.12, 1.2 }, { side * 0.9, -0.16 }, "tealDeep", "redDeep")
+		edge("Neck", { side * 0.2, -0.06 }, { side * 1.12, 1.2 }, 0.13)
+		-- the hem is cut like the teeth of a saw
+		for i, p in { { 0.0, 0.56, -1.7 }, { 0.5, 1.1, -2.0 } } do
+			sheet("Hips", { side * p[1], -0.88 }, { side * p[2], -0.88 }, { side * (p[2] - 0.02), p[3] }, if i == 1 then "teal" else "tealDeep", if i == 1 then "red" else "redDeep")
+		end
 		-- cut-out diamonds let the light through
-		s:box("Hips", { 0.3, 0.3, 0.28 }, { side * 0.55, -0.42, 0 }, "glow", { mat = "neon", rot = { 0, 0, 45 }, d = 2, shadow = false })
+		s:box("Chest", { 0.16, 0.16, 0.36 }, { side * 0.74, 2.0, 0 }, "glow", { mat = "neon", rot = { 0, 0, 45 }, d = 2, shadow = false })
 	end)
 	for i = 1, 3 do
-		s:cyl("Chest", 0.2, 0.3, { 0, 2.0 - i * 0.62, -0.1 }, "gold", { mat = "metal", rot = { 90, 0, 0 }, d = if i == 1 then 2 else 3 })
+		s:cyl("Chest", 0.15, 0.3, { 0, 2.1 - i * 0.52, -0.1 }, "gold", { mat = "metal", rot = { 90, 0, 0 }, d = if i == 1 then 2 else 3 })
 	end
-	s:box("Hips", { 1.02, 0.32, 0.34 }, { 0, 0.55, 0 }, "gold", { mat = "metal" })
-	s:box("Hips", { 0.46, 0.5, 0.4 }, { 0, 0.55, 0 }, "ink", { rot = { 0, 0, 45 }, d = 2 })
-	-- cravat: three folds of paper
-	s:tri("Neck", { -0.5, 0.05, -0.2 }, { 0.5, 0.05, -0.2 }, { 0.08, -0.95, -0.24 }, 0.08, "paper")
-	s:tri("Neck", { -0.34, 0.0, -0.28 }, { 0.38, -0.05, -0.28 }, { -0.12, -0.6, -0.32 }, 0.07, "glow", { d = 2 })
-	s:box("Neck", { 0.52, 0.7, 0.16 }, { 0, 0.05, 0 }, "skin")
-	-- collar standing up behind the jaw
-	s:mirror(function(side)
-		sheet("Neck", { side * 0.2, -0.1 }, { side * 1.15, 0.95 }, { side * 1.0, -0.1 }, "teal", "red")
-	end)
+	s:box("Hips", { 0.84, 0.24, 0.32 }, { 0, 0.55, 0 }, "ink")
+	s:box("Hips", { 0.36, 0.36, 0.4 }, { 0, 0.55, 0 }, "gold", { mat = "metal", rot = { 0, 0, 45 } })
+	-- cravat: two folds with a wax seal
+	s:tri("Neck", { -0.36, 0.05, -0.2 }, { 0.36, 0.05, -0.2 }, { 0.06, -0.9, -0.24 }, 0.08, "parch")
+	s:cyl("Neck", 0.24, 0.1, { 0.02, -0.14, -0.28 }, "mask", { rot = { 90, 0, 0 }, d = 2 })
+	s:box("Neck", { 0.42, 0.7, 0.16 }, { 0, 0.1, 0 }, "fold")
 
 	-- coat tails, two long blades of paper that lag behind
 	s:mirror(function(side, L)
 		local tails = s:chain("Tail" .. L, "Hips", 3, { side * 0.72, -0.8, 0.14 }, { side * 0.12, -1.15, 0 }, { 0, 0, side * 7 })
-		s:box(tails[1], { 1.2, 1.6, 0.1 }, { side * 0.1, -0.42, -0.06 }, "teal", { rot = { 0, 0, side * 6 } })
-		s:box(tails[1], { 1.2, 1.6, 0.1 }, { side * 0.1, -0.42, 0.06 }, "red", { rot = { 0, 0, side * 6 }, d = 2 })
-		sheet(tails[2], { side * -0.45, 0 }, { side * 0.65, 0 }, { side * 0.55, -1.2 }, "teal", "red")
-		sheet(tails[3], { side * -0.2, 0.5 }, { side * 0.46, 0.0 }, { side * 0.3, -1.3 }, "tealDeep", "redDeep")
+		sheet(tails[1], { side * -0.5, 0.3 }, { side * 0.5, 0.1 }, { side * 0.62, -1.2 }, "teal", "red")
+		sheet(tails[1], { side * -0.5, 0.3 }, { side * 0.62, -1.2 }, { side * -0.42, -1.2 }, "teal", "red")
+		sheet(tails[2], { side * -0.54, 0 }, { side * 0.52, 0 }, { side * 0.6, -1.5 }, "teal", "red")
+		sheet(tails[3], { side * -0.3, 0.5 }, { side * 0.46, 0.0 }, { side * 0.42, -1.5 }, "tealDeep", "redDeep")
+		s:box(tails[2], { 0.18, 0.18, 0.26 }, { side * 0.16, -0.36, 0 }, "glow", { mat = "neon", rot = { 0, 0, 45 }, d = 2, shadow = false })
+		edge(tails[1], { side * 0.5, 0.1 }, { side * 0.62, -1.2 }, 0.12, 2)
+		edge(tails[2], { side * 0.5, 0 }, { side * 0.6, -1.5 }, 0.12, 2)
 		s:sway(tails, { stiff = 60, damp = 5, lift = 60, wind = 5 })
 	end)
 
 	s:mirror(function(side, L)
-		-- leaf shaped shoulders over a brass pin
+		-- three leaves of gold paper over the shoulder, each sharper than the last
 		s:bone("Arm" .. L, "Chest", { side * 1.42, 2.62, 0 }, { 0, 0, side * 14 })
 		local arm = "Arm" .. L
-		s:tri(arm, { side * -0.5, 0.35, -0.14 }, { side * 0.95, 0.72, -0.14 }, { side * 0.2, -0.75, -0.14 }, 0.1, "gold", { mat = "metal" })
-		s:tri(arm, { side * -0.4, 0.3, 0.14 }, { side * 0.85, 0.62, 0.14 }, { side * 0.2, -0.7, 0.14 }, 0.1, "redDeep", { d = 2 })
-		s:box(arm, { 0.6, 1.9, 0.1 }, { side * 0.06, -0.92, -0.04 }, "teal")
-		s:box(arm, { 0.6, 1.9, 0.1 }, { side * 0.06, -0.92, 0.05 }, "red", { d = 2 })
-		pin(arm, { side * 0.06, 0.02, 0 }, 0.34)
+		sheet(arm, { side * -0.46, 0.3 }, { side * 1.4, 0.92 }, { side * 0.3, -0.36 }, "tealDeep", "redDeep")
+		s:tri(arm, { side * -0.3, 0.02, -0.15 }, { side * 1.14, 0.3, -0.15 }, { side * 0.3, -0.66, -0.15 }, 0.08, "teal")
+		s:tri(arm, { side * -0.1, -0.26, -0.2 }, { side * 0.86, -0.24, -0.2 }, { side * 0.24, -0.96, -0.2 }, 0.08, "tealDeep", { d = 2 })
+		edge(arm, { side * -0.46, 0.32 }, { side * 1.42, 0.94 }, 0.16)
+		edge(arm, { side * 1.36, 0.88 }, { side * 0.3, -0.38 }, 0.12, 2)
+		s:box(arm, { 0.42, 1.8, 0.12 }, { side * 0.06, -0.98, -0.04 }, "teal")
+		s:box(arm, { 0.42, 1.8, 0.1 }, { side * 0.06, -0.98, 0.06 }, "red", { d = 2 })
 		s:bone("Fore" .. L, arm, { side * 0.06, -1.86, 0 }, { 34, 0, side * -8 })
 		local fore = "Fore" .. L
-		s:box(fore, { 0.46, 1.5, 0.14 }, { 0, -0.72, 0 }, "paper")
-		s:tri(fore, { side * -0.62, -0.7, 0 }, { side * 0.62, -0.7, 0 }, { 0, -1.75, 0 }, 0.18, "gold", { mat = "metal" })
-		pin(fore, { 0, 0, 0 }, 0.36)
+		s:cyl(fore, 0.32, 0.36, { 0, 0, 0 }, "gold", { mat = "metal", rot = { 90, 0, 0 }, d = 2 })
+		s:box(fore, { 0.36, 1.5, 0.16 }, { 0, -0.76, 0 }, "ink")
+		-- a gauntlet folded out of gold card
+		s:tri(fore, { side * -0.5, -0.5, 0 }, { side * 0.5, -0.5, 0 }, { 0, -1.72, 0 }, 0.24, "tealDeep")
+		s:tri(fore, { side * 0.1, -0.56, 0 }, { side * 0.5, -0.5, 0 }, { side * 0.86, -0.02, 0 }, 0.16, "gold", { mat = "metal" })
 		s:bone("Hand" .. L, fore, { 0, -1.72, 0 })
-		s:ball("Hand" .. L, { 0.62, 0.66, 0.3 }, { 0, 0, 0 }, "ink")
-		s:ball("Hand" .. L, { 0.24, 0.52, 0.24 }, { side * -0.26, -0.06, -0.06 }, "ink", { rot = { 0, 0, side * 24 }, d = 2 })
+		s:ball("Hand" .. L, { 0.44, 0.52, 0.28 }, { 0, 0, 0 }, "ink")
+		s:ball("Hand" .. L, { 0.18, 0.42, 0.2 }, { side * -0.2, -0.06, -0.06 }, "ink", { rot = { 0, 0, side * 24 }, d = 2 })
 
-		-- legs like a jointed puppet, boots drawn from the side
+		-- long legs, boots with a turned cuff and a heel
 		s:bone("Leg" .. L, "Hips", { side * 0.46, -0.35, 0 }, { 0, 0, side * 3 })
-		s:box("Leg" .. L, { 0.7, 2.15, 0.16 }, { 0, -1.0, 0 }, "ink")
-		pin("Leg" .. L, { 0, 0, 0 }, 0.36)
+		s:tri("Leg" .. L, { side * -0.34, 0.1, 0 }, { side * 0.4, 0.1, 0 }, { side * 0.04, -2.6, 0 }, 0.2, "ink")
+		s:box("Leg" .. L, { 0.34, 1.6, 0.16 }, { 0, -1.3, 0 }, "ink")
 		s:bone("Shin" .. L, "Leg" .. L, { 0, -2.05, 0 }, { 0, 0, side * -3 })
-		s:tri("Shin" .. L, { side * -0.62, 0.42, 0 }, { side * 0.62, 0.42, 0 }, { side * -0.02, -2.0, 0 }, 0.22, "tealDeep")
-		s:box("Shin" .. L, { 1.3, 0.24, 0.28 }, { 0, 0.38, 0 }, "gold", { mat = "metal", rot = { 0, 0, side * 6 }, d = 2 })
-		pin("Shin" .. L, { 0, 0, 0 }, 0.34)
+		s:tri("Shin" .. L, { side * -0.42, 0.36, 0 }, { side * 0.5, 0.5, 0 }, { 0, -2.05, 0 }, 0.24, "tealDeep")
+		s:box("Shin" .. L, { 0.24, 1.7, 0.2 }, { 0, -1.1, 0 }, "tealDeep")
+		s:tri("Shin" .. L, { side * -0.5, 0.34, 0 }, { side * 0.6, 0.52, 0 }, { side * 0.06, -0.26, 0 }, 0.3, "red")
+		edge("Shin" .. L, { side * -0.5, 0.36 }, { side * 0.62, 0.54 }, 0.13)
 		s:bone("Foot" .. L, "Shin" .. L, { 0, -1.95, 0 })
-		s:tri("Foot" .. L, { side * -0.36, 0.4, 0 }, { side * -0.36, -0.42, 0 }, { side * 1.35, -0.42, 0 }, 0.24, "ink")
-		s:box("Foot" .. L, { 0.7, 0.5, 0.2 }, { 0, 0.12, 0 }, "tealDeep", { d = 2 })
+		s:tri("Foot" .. L, { side * -0.24, 0.36, 0 }, { side * -0.3, -0.42, 0 }, { side * 1.3, -0.42, 0 }, 0.28, "ink")
+		s:box("Foot" .. L, { 0.36, 0.56, 0.24 }, { side * -0.06, 0.06, 0 }, "ink")
+		s:tri("Foot" .. L, { side * -0.2, 0.2, 0 }, { side * -0.2, -0.02, 0 }, { side * -0.86, 0.2, 0 }, 0.12, "gold", { mat = "metal", d = 2 })
 	end)
 
 	-- half a cape on one shoulder, cut into a lattice
 	local cape = s:chain("Cape", "Chest", 4, { -1.5, 2.8, 0.24 }, { -0.12, -1.18, 0 }, { -8, 0, -12 })
 	for i, name in cape do
-		local w = 0.85 + i * 0.12
-		for edge = -1, 1, 2 do
-			s:box(name, { 0.18, 1.24, 0.08 }, { edge * w * 0.72, -0.58, 0 }, "gold", { rot = { 0, 0, edge * 4 } })
-			s:box(name, { 0.15, 1.6, 0.07 }, { 0, -0.6, 0 }, if edge > 0 then "teal" else "red", { rot = { 0, 0, edge * (42 + i * 2) }, d = 2 })
+		local w = 0.74 + i * 0.12
+		for side = -1, 1, 2 do
+			s:box(name, { 0.1, 1.24, 0.07 }, { side * w * 0.72, -0.58, 0 }, "gold", { mat = "metal", rot = { 0, 0, side * 4 } })
+			s:box(name, { 0.17, 1.54, 0.06 }, { 0, -0.6, 0 }, if side > 0 then "red" else "redDeep", { rot = { 0, 0, side * (40 + i * 2) }, d = if i % 2 == 0 then 2 else 1 })
 		end
 		if i == 4 then
-			s:tri(name, { -w * 0.8, -1.1, 0 }, { w * 0.8, -1.1, 0 }, { 0, -2.0, 0 }, 0.08, "gold")
+			s:tri(name, { -w * 0.8, -1.1, 0 }, { w * 0.8, -1.1, 0 }, { -0.1, -2.3, 0 }, 0.07, "redDeep")
+			s:box(name, { 0.18, 0.18, 0.12 }, { -0.06, -1.44, 0 }, "glow", { mat = "neon", rot = { 0, 0, 45 }, d = 2, shadow = false })
 		end
 	end
 	s:sway(cape, { stiff = 48, damp = 5, lift = 70, wind = 7 })
 
-	-- the front face: a charming one
-	s:cyl("Head", 2.02, 0.16, { 0, 0.92, -0.05 }, "skin", { rot = { 90, 0, 0 } })
-	s:tri("Head", { -0.72, 0.36, -0.05 }, { 0.72, 0.36, -0.05 }, { 0, -0.42, -0.05 }, 0.16, "skin")
-	s:eyes("Head", { 0.42, 0.98, -0.18 }, { 0.36, 0.52 }, "eye", { brow = "hair", tilt = 8, turn = 0, on = "full" })
-	s:mask("Head", { 1.9, 1.9, 0.24 }, { 0, 0.86, -0.1 }, { glow = "glow", drop = 0.02 })
+	-- the front face: planes of folded paper, a crease mended with gold leaf, a cold smile
+	s:cyl("Head", 1.36, 0.16, { 0, 0.84, -0.03 }, "skin", { rot = { 90, 0, 0 } })
+	s:tri("Head", { -0.64, 0.7, -0.05 }, { 0.64, 0.7, -0.05 }, { 0, -0.3, -0.05 }, 0.18, "skin")
 	s:mirror(function(side)
-		s:ball("Head", { 0.36, 0.17, 0.06 }, { side * 0.68, 0.62, -0.16 }, "cheek", { d = 3, shadow = false, on = "full" })
-		-- moustache and hair, all of it cut with small scissors
-		s:cone("Head", 0.09, 0.8, { side * 0.04, 0.46, -0.18 }, "hair", { rot = { 0, 0, side * -70 }, d = 2, on = "full" })
-		s:tri("Head", { side * 0.7, 1.7, -0.12 }, { side * 1.2, 1.3, -0.12 }, { side * 0.86, 0.1, -0.12 }, 0.14, "hair")
+		s:tri("Head", { side * 0.66, 0.86, -0.1 }, { side * 0.34, 0.5, -0.12 }, { side * 0.06, -0.24, -0.1 }, 0.1, if side > 0 then "fold" else "skin", { line = false })
 	end)
-	s:cone("Head", 0.14, 0.56, { 0, 0.0, -0.17 }, "hair", { rot = { 180, 0, 0 }, d = 2 })
-	s:tri("Head", { -0.7, 1.78, -0.16 }, { 0.5, 1.8, -0.16 }, { -0.62, 1.16, -0.2 }, 0.08, "hair")
-	s:tri("Head", { 0.1, 1.8, -0.16 }, { 0.9, 1.7, -0.16 }, { 0.62, 1.24, -0.2 }, 0.08, "hair", { d = 2 })
-	s:box("Head", { 0.42, 0.08, 0.06 }, { 0.04, 0.28, -0.16 }, "redDeep", { rot = { 0, 0, 8 }, face = "open|blink|hurt", d = 2, shadow = false, on = "full" })
-	s:tri("Head", { -0.36, 0.36, -0.17 }, { 0.36, 0.36, -0.17 }, { 0.04, 0.02, -0.17 }, 0.06, "redDeep", { face = "angry|happy", d = 2, shadow = false, on = "full" })
+	-- the nose is one fold, lit on one side
+	s:tri("Head", { -0.03, 0.74, -0.15 }, { 0.03, 0.74, -0.15 }, { -0.13, 0.36, -0.3 }, 0.05, "skin", { line = false, on = "full" })
+	s:tri("Head", { 0.03, 0.74, -0.15 }, { 0.13, 0.34, -0.16 }, { -0.1, 0.36, -0.28 }, 0.05, "shade", { line = false, on = "full" })
+	Human.eyes(s, "Head", { 0.3, 0.72, -0.16 }, { 0.36, 0.17 }, { skin = "skin", shade = "shade", eye = "eye", brow = "hair", tilt = 13, on = "full" })
+	s:tri("Head", { -0.18, 0.17, -0.19 }, { 0.28, 0.25, -0.19 }, { 0.03, 0.1, -0.19 }, 0.05, "ink", { face = "open|blink|hurt", d = 2, shadow = false, on = "full" })
+	s:tri("Head", { -0.22, 0.2, -0.2 }, { 0.26, 0.24, -0.2 }, { 0.04, 0.02, -0.19 }, 0.05, "ink", { face = "angry|happy", d = 2, shadow = false, on = "full" })
+	s:tube("Head", { { 0.44, 1.3, -0.16 }, { 0.3, 0.96, -0.2 }, { 0.4, 0.5, -0.17 }, { 0.2, 0.0, -0.17 } }, 0.05, 0.035, "gold", { mat = "metal", shadow = false, on = "full" })
+	s:tube("Head", { { 0.36, 0.62, -0.17 }, { 0.58, 0.4, -0.15 } }, 0.04, 0.03, "gold", { mat = "metal", d = 2, shadow = false, on = "full" })
+	s:mask("Head", { 1.3, 1.5, 0.24 }, { 0, 0.6, -0.1 }, { glow = "glow", drop = 0.02 })
+	-- hair in long cut strands, one over the eye
+	s:tri("Head", { -0.42, 1.44, -0.14 }, { -0.76, 1.1, -0.12 }, { -0.84, -0.36, -0.1 }, 0.14, "hair")
+	s:tri("Head", { 0.42, 1.44, -0.14 }, { 0.74, 1.1, -0.12 }, { 0.74, -0.06, -0.1 }, 0.14, "hair")
+	s:tri("Head", { -0.5, 1.44, -0.18 }, { -0.08, 1.46, -0.18 }, { -0.46, 0.62, -0.26 }, 0.06, "hair")
+	s:tri("Head", { 0.06, 1.46, -0.18 }, { 0.56, 1.42, -0.18 }, { 0.6, 0.96, -0.24 }, 0.06, "hair", { d = 2 })
 
-	-- the back face: not charming at all
-	s:cyl("Head", 2.0, 0.12, { 0, 0.92, 0.1 }, "redDeep", { rot = { 90, 0, 0 } })
-	s:tri("Head", { -0.7, 0.36, 0.1 }, { 0.7, 0.36, 0.1 }, { 0, -0.4, 0.1 }, 0.12, "redDeep", { d = 2 })
+	-- the back face: a red mask with slits for eyes and far too many teeth
+	s:cyl("Head", 1.4, 0.12, { 0, 0.84, 0.1 }, "mask", { rot = { 90, 0, 0 } })
+	s:tri("Head", { -0.66, 0.7, 0.1 }, { 0.66, 0.7, 0.1 }, { 0, -0.34, 0.1 }, 0.14, "mask", { d = 2 })
 	s:mirror(function(side)
-		s:tri("Head", { side * 0.14, 0.96, 0.2 }, { side * 0.72, 1.36, 0.2 }, { side * 0.66, 0.98, 0.2 }, 0.08, "glow", { mat = "neon", shadow = false })
+		s:tri("Head", { side * 0.08, 0.72, 0.2 }, { side * 0.56, 1.06, 0.2 }, { side * 0.5, 0.78, 0.2 }, 0.08, "glow", { mat = "neon", shadow = false })
+		s:tri("Head", { side * 0.04, 0.86, 0.2 }, { side * 0.66, 1.3, 0.2 }, { side * 0.6, 1.06, 0.2 }, 0.1, "redDeep")
+		s:tri("Head", { side * 0.1, 0.5, 0.2 }, { side * 0.62, 0.68, 0.2 }, { side * 0.16, 0.3, 0.2 }, 0.08, "redDeep", { d = 2 })
 	end)
-	for i = -2, 2 do
-		s:cone("Head", 0.15, 0.42 - math.abs(i) * 0.08, { i * 0.27, 0.56 + math.abs(i) * 0.08, 0.17 }, "paper", { rot = { 180, 0, 0 }, d = 2, shadow = false })
+	for i = -3, 3 do
+		s:cone("Head", 0.075, 0.3 - math.abs(i) * 0.04, { i * 0.14, 0.32 + math.abs(i) * 0.05, 0.19 }, "parch", { rot = { 180, 0, 0 }, d = if i % 2 == 0 then 2 else 3, shadow = false })
 	end
 
 	-- hat: one side pinned up, the other pulled down over the eye
-	s:bone("Hat", "Head", { 0, 1.62, 0 }, { 0, 0, -7 })
-	s:tri("Hat", { -2.25, 0.62, 0 }, { 0.3, -0.22, 0 }, { 0.2, 0.42, 0 }, 0.3, "teal")
-	s:tri("Hat", { 1.95, -0.2, 0 }, { -0.5, -0.1, 0 }, { -0.3, 0.42, 0 }, 0.3, "teal")
-	s:tri("Hat", { -0.95, 0.2, 0 }, { 0.86, 0.2, 0 }, { -0.68, 1.35, 0 }, 0.26, "tealDeep")
-	s:tri("Hat", { 0.86, 0.2, 0 }, { -0.68, 1.35, 0 }, { 0.72, 1.12, 0 }, 0.26, "tealDeep")
-	s:box("Hat", { 1.74, 0.27, 0.34 }, { -0.02, 0.36, 0 }, "gold", { mat = "metal" })
-	pin("Hat", { -0.6, 0.42, 0 }, 0.44)
-	local feather = s:chain("Feather", "Hat", 4, { -0.62, 0.5, 0.2 }, { 0, 0.78, 0 }, { 0, 0, 62 })
+	s:bone("Hat", "Head", { 0, 1.3, 0 }, { 0, 0, -7 })
+	s:tri("Hat", { -2.0, 0.7, 0 }, { 0.3, -0.12, 0 }, { 0.2, 0.32, 0 }, 0.34, "tealDeep")
+	s:tri("Hat", { 1.76, -0.26, 0 }, { -0.5, -0.04, 0 }, { -0.3, 0.34, 0 }, 0.34, "tealDeep")
+	s:tri("Hat", { -0.76, 0.18, 0 }, { 0.7, 0.18, 0 }, { -0.56, 1.1, 0 }, 0.28, "teal")
+	s:tri("Hat", { 0.7, 0.18, 0 }, { -0.56, 1.1, 0 }, { 0.5, 0.94, 0 }, 0.28, "teal")
+	s:box("Hat", { 1.44, 0.2, 0.36 }, { -0.02, 0.3, 0 }, "red")
+	s:tube("Hat", { { -2.0, 0.7, 0 }, { 0.3, -0.12, 0 }, { 1.76, -0.26, 0 } }, 0.1, 0.1, "gold", { mat = "metal" })
+	s:box("Hat", { 0.34, 0.34, 0.46 }, { -0.56, 0.36, 0 }, "gold", { mat = "metal", rot = { 0, 0, 45 }, d = 2 })
+	local feather = s:chain("Feather", "Hat", 4, { -0.62, 0.44, 0.2 }, { 0, 0.78, 0 }, { 0, 0, 62 })
 	for i, name in feather do
-		local w = ({ 0.42, 0.6, 0.5, 0.36 })[i]
-		s:tri(name, { 0, -0.12, 0 }, { -w, 0.55, 0 }, { 0, 0.95, 0 }, 0.12, "red")
-		s:tri(name, { 0, -0.12, 0 }, { w * 0.7, 0.7, 0 }, { 0, 0.95, 0 }, 0.12, "paper", { d = 2 })
+		local w = ({ 0.3, 0.44, 0.38, 0.26 })[i]
+		s:tri(name, { 0, -0.12, 0 }, { -w, 0.55, 0 }, { 0, 1.05, 0 }, 0.1, "red")
+		s:tri(name, { 0, -0.12, 0 }, { w * 0.7, 0.7, 0 }, { 0, 1.05, 0 }, 0.1, "redDeep", { d = 2 })
 	end
 	s:sway(feather, { stiff = 60, damp = 5, lift = 50, wind = 8, hang = 14 })
 
-	-- a letter opener as long as he is tall, sealed with red wax
+	-- a letter opener as long as he is tall, with a wax seal for a guard
 	s:bone("Blade", "HandR", { 0, -0.1, -0.1 }, { 3, -15, -157.3 })
-	s:tri("Blade", { -0.24, 0.7, 0 }, { 0.24, 0.7, 0 }, { 0.04, 6.3, 0 }, 0.12, "paper", { mat = "metal" })
-	s:tri("Blade", { 0.06, 0.8, 0 }, { 0.25, 0.8, 0 }, { 0.05, 6.2, 0 }, 0.17, "glow", { mat = "neon", shadow = false })
-	s:cyl("Blade", 1.0, 0.24, { 0, 0.52, 0 }, "gold", { mat = "metal" })
-	s:cyl("Blade", 0.62, 0.32, { 0, 0.54, 0 }, "teal", { d = 2 })
-	s:cyl("Blade", 0.24, 1.1, { 0, -0.1, 0 }, "ink")
-	s:ball("Blade", { 0.42, 0.42, 0.42 }, { 0, -0.75, 0 }, "gold", { mat = "metal", d = 2 })
+	s:tri("Blade", { -0.2, 0.7, 0 }, { 0.2, 0.7, 0 }, { 0.04, 6.4, 0 }, 0.12, "steel", { mat = "metal" })
+	s:tri("Blade", { 0.08, 0.9, 0 }, { 0.21, 0.9, 0 }, { 0.05, 6.3, 0 }, 0.16, "glow", { mat = "neon", shadow = false })
+	s:tri("Blade", { -0.72, 0.86, 0 }, { 0.72, 0.86, 0 }, { 0, 0.34, 0 }, 0.18, "gold", { mat = "metal" })
+	s:cyl("Blade", 0.44, 0.3, { 0, 0.62, 0 }, "mask", { rot = { 90, 0, 0 } })
+	s:cyl("Blade", 0.18, 1.0, { 0, -0.1, 0 }, "ink")
+	s:box("Blade", { 0.26, 0.26, 0.2 }, { 0, -0.7, 0 }, "gold", { mat = "metal", rot = { 0, 0, 45 }, d = 2 })
 
-	s:trail("Blade", { 0, 1.2, 0 }, { 0, 6.3, 0 }, "FFFFFF")
+	s:trail("Blade", { 0, 1.2, 0 }, { 0, 6.3, 0 }, "FFDC98")
 	s:socket("Hand", "Blade", { 0, 6.1, 0 })
-	s:socket("Mouth", "Head", { 0, 0.3, -0.4 })
-	s:socket("Top", "Head", { 0, 3.2, 0 })
-	-- ───── poses. He fences side-on, so nearly all of it happens in the plane of the paper ─────
+	s:socket("Mouth", "Head", { 0, 0.2, -0.4 })
+	s:socket("Top", "Head", { 0, 2.8, 0 })
+
+	-- ───── clips ─────
+	-- he fences side-on, so nearly all of it happens in the plane of the paper
 	local REST = {}
 	local COCK = {
 		Hips = { 0, 80, 0, 0, -0.7, 1.7 }, Chest = { 0, 0, 14 }, Head = { 0, -70, -10 }, ArmR = { 0, 0, 30 }, ForeR = { -34, 0, 118 }, Blade = { 7.7, -9.9, -104.2 },

@@ -1,114 +1,155 @@
 --!strict
--- Furnace Guard: a big, sleepy stove-keeper with a furnace for a belly. The moustache curls when it gets hot.
+-- Furnace Guard: a giant with a furnace where his heart should be. Chimneys grow from his shoulders, the door in his chest stays shut, mostly.
 -- Habit: dozes off standing, the door rattles, he pats it until it is quiet.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Moves = require(script.Parent.Parts.moves)
+local Human = require(script.Parent.Parts.human)
 
-local SMOKE, HOT, LIGHT = Color3.fromHex("6A6078"), Color3.fromHex("FF7A1A"), Color3.fromHex("FFD27A")
+local SMOKE, HOT, LIGHT = Color3.fromHex("4E4650"), Color3.fromHex("F0641E"), Color3.fromHex("FFC46A")
 
 return function(s: Kit.Builder)
 	s:palette({
-		skin = "E9AE86", iron = "4B445E", ironDeep = "2B2536", brick = "B0503E", mitt = "E2437F", cream = "FFE6C2", brass = "DBA445", ash = "CFC8D6",
-		glow = "FF9A3C", hot = "FF5A2A", eye = "8A4A2A", cheek = "EE7A66",
+		skin = "B07A62", shade = "6A4438", iron = "43464D", ironDeep = "282A30", ironEdge = "6C717B", leather = "3A2622", wine = "6E1E28", wineDeep = "42131B", brass = "8F6638", ash = "A09A94",
+		glow = "FF9A3C", hot = "E2501C", eye = "FFB35A", ink = "17131C",
 	})
-	s.info.height, s.info.radius = 7, 2
+	s.info.height, s.info.radius = 7.4, 2
 
-	s:bone("Hips", "Root", { 0, 1.7, 0 })
+	s:bone("Hips", "Root", { 0, 2.4, 0 })
 	s:bone("Chest", "Hips", { 0, 0.4, 0 })
 
-	-- a pot-bellied stove
-	s:ball("Chest", { 3.5, 3.3, 3.0 }, { 0, 1.0, 0 }, "iron", { mat = "metal" })
-	s:cyl("Chest", 2.9, 0.34, { 0, -0.42, 0 }, "brass", { mat = "metal" })
-	s:cyl("Chest", 2.5, 0.4, { 0, 2.42, 0 }, "brass", { mat = "metal" })
-	s:cyl("Hips", 2.3, 0.5, { 0, -0.06, 0 }, "ironDeep", { mat = "metal" })
-	for i = -1, 1 do
-		s:box("Chest", { 0.12, 2.2, 0.2 }, { i * 0.8, 1.0, 1.46 - math.abs(i) * 0.16 }, "ironDeep", { rot = { 0, i * 30, 0 }, d = 2 })
+	-- the furnace: a barrel of iron plates with the fire showing in the seams
+	s:ball("Chest", { 3.2, 3.1, 2.8 }, { 0, 1.0, 0 }, "hot", { mat = "neon" })
+	s:cyl("Chest", 2.6, 0.3, { 0, -0.4, 0 }, "ironDeep", { mat = "metal" })
+	for i = 1, 9 do
+		-- staves run round the barrel, open only where the door is
+		local a = math.rad(i * 36)
+		local x, z = math.sin(a), -math.cos(a)
+		s:ball("Chest", { 1.02, 2.76, 0.8 }, { x * 1.26, 0.86, z * 1.08 }, if i % 2 == 0 then "iron" else "ironDeep", { mat = "metal", rot = { 0, -i * 36, 0 } })
 	end
-	-- the fire inside, and the arched door in front of it
-	s:cyl("Chest", 2.1, 0.5, { 0, 0.95, -1.36 }, "ironDeep", { rot = { 90, 0, 0 } })
-	s:cyl("Chest", 1.8, 0.56, { 0, 0.95, -1.38 }, "hot", { mat = "neon", rot = { 90, 0, 0 } })
-	s:cyl("Chest", 1.0, 0.62, { 0, 0.8, -1.38 }, "glow", { mat = "neon", rot = { 90, 0, 0 }, d = 2, shadow = false })
-	s:bone("Door", "Chest", { -1.06, 0.95, -1.7 })
-	s:cyl("Door", 2.24, 0.2, { 1.06, 0, 0 }, "iron", { mat = "metal", rot = { 90, 0, 0 } })
-	s:cyl("Door", 1.9, 0.26, { 1.06, 0, 0 }, "ironDeep", { mat = "metal", rot = { 90, 0, 0 }, d = 2 })
-	for i = -1, 1 do
-		s:box("Door", { 0.2, 0.95 - math.abs(i) * 0.24, 0.3 }, { 1.06 + i * 0.44, 0.1, 0 }, "glow", { mat = "neon", d = if i == 0 then 1 else 2, shadow = false })
+	s:cyl("Chest", 3.1, 0.24, { 0, 1.76, 0.04 }, "ironEdge", { mat = "metal", d = 2 })
+	s:cyl("Chest", 3.0, 0.24, { 0, 0.18, 0.04 }, "ironEdge", { mat = "metal", d = 2 })
+	s:cone("Chest", 1.84, 1.24, { 0, 1.82, 0 }, "ironDeep", { mat = "metal" })
+	s:cyl("Chest", 1.5, 0.34, { 0, 2.44, -0.04 }, "wine")
+	-- skirts of plate, red cloth under them
+	s:ball("Hips", { 2.0, 1.0, 1.7 }, { 0, -0.06, 0 }, "leather")
+	for i, a in { 32, -32, 88, -88, 144, -144 } do
+		local r = math.rad(a)
+		local x, z = math.sin(r), -math.cos(r)
+		s:tri("Hips", { x * 1.1 - z * 0.62, 0.24, z * 1.0 + x * 0.62 }, { x * 1.1 + z * 0.62, 0.24, z * 1.0 - x * 0.62 }, { x * 1.56, -0.9, z * 1.44 }, 0.14, if i < 3 then "ironDeep" else "iron", { mat = "metal", d = if i > 4 then 2 else 1 })
 	end
-	s:cyl("Door", 0.3, 0.6, { 1.86, 0, -0.24 }, "brass", { mat = "metal", rot = { 90, 0, 0 } })
-	s:ball("Door", { 0.42, 0.42, 0.42 }, { 1.86, 0, -0.56 }, "brass", { mat = "metal" })
-	s:cyl("Door", 0.3, 0.5, { 0, 0.5, 0 }, "brass", { mat = "metal", d = 2 })
-	s:cyl("Door", 0.3, 0.5, { 0, -0.5, 0 }, "brass", { mat = "metal", d = 2 })
+	s:tri("Hips", { -0.42, 0.1, -1.1 }, { 0.42, 0.1, -1.1 }, { 0, -1.7, -1.16 }, 0.1, "wine")
+	s:tri("Hips", { -0.5, 0.1, 1.02 }, { 0.5, 0.1, 1.02 }, { 0, -1.8, 1.1 }, 0.1, "wineDeep", { d = 2 })
 
-	-- two crooked chimneys on the shoulders
+	-- the fire inside, and the arched door in front of it
+	s:cyl("Chest", 2.3, 0.4, { 0, 0.95, -1.36 }, "ironDeep", { mat = "metal", rot = { 90, 0, 0 } })
+	s:cyl("Chest", 1.86, 0.46, { 0, 0.95, -1.38 }, "hot", { mat = "neon", rot = { 90, 0, 0 } })
+	s:cyl("Chest", 1.0, 0.52, { 0, 0.8, -1.38 }, "glow", { mat = "neon", rot = { 90, 0, 0 }, d = 2, shadow = false })
+	for i = 0, 7 do
+		local a = math.rad(i * 45 + 22.5)
+		s:ball("Chest", { 0.18, 0.18, 0.14 }, { math.cos(a) * 1.08, 0.95 + math.sin(a) * 1.08, -1.58 }, "brass", { mat = "metal", d = if i % 2 == 0 then 2 else 3 })
+	end
+	s:bone("Door", "Chest", { -1.06, 0.95, -1.7 })
+	s:cyl("Door", 2.14, 0.18, { 1.06, 0, 0 }, "iron", { mat = "metal", rot = { 90, 0, 0 } })
+	s:cyl("Door", 1.76, 0.24, { 1.06, 0, 0 }, "ironDeep", { mat = "metal", rot = { 90, 0, 0 }, d = 2 })
+	-- slits in the door like a closed eye
+	for i = -2, 2 do
+		s:box("Door", { 0.13, 0.92 - math.abs(i) * 0.24, 0.3 }, { 1.06 + i * 0.3, 0.06, 0 }, "glow", { mat = "neon", rot = { 0, 0, i * -7 }, d = if i % 2 == 0 then 1 else 2, shadow = false })
+	end
+	s:box("Door", { 2.0, 0.16, 0.32 }, { 1.06, 0.72, 0 }, "ironEdge", { mat = "metal" })
+	s:box("Door", { 2.0, 0.16, 0.32 }, { 1.06, -0.72, 0 }, "ironEdge", { mat = "metal" })
+	s:box("Door", { 0.24, 0.8, 0.3 }, { 1.92, 0, -0.14 }, "brass", { mat = "metal" })
+	s:cone("Door", 0.14, 0.5, { 1.92, 0.4, -0.16 }, "brass", { mat = "metal", d = 2 })
+	s:cyl("Door", 0.3, 0.5, { 0, 0.6, 0 }, "ironEdge", { mat = "metal", d = 2 })
+	s:cyl("Door", 0.3, 0.5, { 0, -0.6, 0 }, "ironEdge", { mat = "metal", d = 2 })
+
+	-- two crooked chimneys on the shoulders, crowned with spikes
 	s:mirror(function(side, L)
 		s:bone("Stack" .. L, "Chest", { side * 1.16, 2.1, 0.42 }, { 10, 0, side * -20 })
-		s:cyl("Stack" .. L, 0.92, 1.5, { 0, 0.5, 0 }, "brick")
-		s:cyl("Stack" .. L, 1.12, 0.26, { 0, 1.22, 0 }, "ironDeep", { mat = "metal" })
-		s:cyl("Stack" .. L, 0.76, 0.3, { 0, 1.24, 0 }, "hot", { mat = "neon", d = 2, shadow = false })
-		s:cyl("Stack" .. L, 0.98, 0.1, { 0, 0.5, 0 }, "cream", { d = 3 })
+		s:cone("Stack" .. L, 0.7, 2.0, { 0, -0.7, 0 }, "iron", { mat = "metal" })
+		s:cyl("Stack" .. L, 0.74, 1.6, { 0, 0.44, 0 }, "ironDeep", { mat = "metal" })
+		s:cyl("Stack" .. L, 0.94, 0.16, { 0, 1.2, 0 }, "ironEdge", { mat = "metal" })
+		s:cyl("Stack" .. L, 0.66, 0.22, { 0, 1.24, 0 }, "hot", { mat = "neon", d = 2, shadow = false })
+		s:cyl("Stack" .. L, 0.84, 0.12, { 0, 0.42, 0 }, "ironEdge", { mat = "metal", d = 2 })
+		for i = 0, 4 do
+			local a = math.rad(i * 72)
+			s:cone("Stack" .. L, 0.12, 0.86, { math.cos(a) * 0.4, 1.2, math.sin(a) * 0.4 }, "ironEdge", { mat = "metal", rot = { math.sin(a) * 14, 0, math.cos(a) * -14 }, d = if i % 2 == 0 then 1 else 2 })
+		end
 	end)
 	s:sway({ "StackL", "StackR" }, { stiff = 130, damp = 7, lift = 8, wind = 1 })
 
-	-- head: a kettle for a helmet, a moustache that has seen many winters
-	s:bone("Head", "Chest", { 0, 2.55, -0.2 })
-	s:cyl("Head", 1.24, 0.5, { 0, 0, 0 }, "mitt")
-	s:ball("Head", { 1.8, 1.66, 1.64 }, { 0, 0.72, 0 }, "skin")
-	s:bone("Kettle", "Head", { 0, 1.1, 0.06 }, { -5, 0, 0 })
-	s:ball("Kettle", { 2.0, 1.4, 1.86 }, { 0, 0.14, 0.02 }, "brass", { mat = "metal" })
-	s:cyl("Kettle", 1.98, 0.24, { 0, 0, 0 }, "ironDeep", { mat = "metal" })
-	s:ball("Kettle", { 0.4, 0.4, 0.4 }, { 0, 1.0, 0 }, "ironDeep", { mat = "metal" })
-	s:curve("Kettle", { { 0.7, 0.2, 0, 0.46 }, { 1.3, 0.44, 0, 0.34 }, { 1.6, 0.94, 0, 0.26 } }, 4, "brass", { mat = "metal" })
-	s:curve("Kettle", { { -0.7, 0.5, 0, 0.17 }, { -1.26, 0.66, 0, 0.17 }, { -1.2, 0.0, 0, 0.17 }, { -0.8, -0.06, 0, 0.17 } }, 4, "ironDeep", { mat = "metal", d = 2 })
+	-- head: heavy lids, a beard in three braids, an iron hat with a brim and one smoking pipe
+	s:bone("Head", "Chest", { 0, 2.6, -0.3 })
+	s:cyl("Head", 0.6, 0.6, { 0, -0.1, 0.06 }, "shade")
+	Human.head(s, 1.16, { skin = "skin", shade = "shade", eye = "eye", brow = "ash", jaw = 1.22, tilt = 3, open = 0.82, on = "full", ears = false })
+	for i, x in { -0.26, 0, 0.26 } do
+		local long = if i == 2 then 1.3 else 0.96
+		s:tube("Head", { { x, 0.16, -0.42 + math.abs(x) * 0.3 }, { x * 1.2, -0.3, -0.56 + math.abs(x) * 0.3 }, { x * 1.1, 0.1 - long, -0.5 + math.abs(x) * 0.3 } }, 0.26, 0.14, "ash", { d = if i == 2 then 1 else 2 })
+		s:cyl("Head", 0.2, 0.1, { x * 1.14, 0.22 - long, -0.52 + math.abs(x) * 0.3 }, "ironEdge", { mat = "metal", d = 2 })
+	end
 	s:mirror(function(side)
-		s:ball("Head", { 0.34, 0.5, 0.38 }, { side * 0.88, 0.6, 0.06 }, "skin", { d = 2 })
-		s:curve("Head", { { side * 0.06, 0.4, -0.86, 0.38 }, { side * 0.5, 0.32, -0.84, 0.4 }, { side * 0.98, 0.44, -0.6, 0.28 }, { side * 1.18, 0.86, -0.56, 0.17 } }, 5, "ash", { on = "full" })
-		s:ball("Head", { 0.34, 0.18, 0.1 }, { side * 0.6, 0.62, -0.68 }, "cheek", { rot = { 0, side * -30, 0 }, d = 3, shadow = false, on = "full" })
+		s:tube("Head", { { side * 0.03, 0.38, -0.58 }, { side * 0.32, 0.28, -0.56 }, { side * 0.6, 0.02, -0.5 } }, 0.17, 0.08, "ash", { on = "full" })
+		s:tube("Head", { { side * 0.52, 0.66, -0.1 }, { side * 0.48, 0.24, -0.18 }, { side * 0.26, 0.06, -0.4 } }, 0.2, 0.22, "ash", { d = 2 })
 	end)
-	s:ball("Head", { 0.46, 0.4, 0.4 }, { 0, 0.62, -0.88 }, "cheek", { on = "full", d = 2 })
-	s:eyes("Head", { 0.38, 0.86, -0.76 }, { 0.34, 0.34 }, "eye", { brow = "ash", tilt = -10, turn = 16, on = "full" })
-	s:mask("Head", { 1.68, 1.4, 0.76 }, { 0, 0.66, -0.5 }, { glow = "glow", drop = -0.04 })
-	s:ball("Head", { 0.36, 0.3, 0.12 }, { 0, 0.14, -0.78 }, "ironDeep", { face = "hurt|happy|angry", d = 2, shadow = false, on = "full" })
+	s:ball("Head", { 0.96, 0.9, 0.7 }, { 0, 0.5, 0.24 }, "ash", { d = 2 })
+	s:mask("Head", { 1.0, 1.16, 0.6 }, { 0, 0.56, -0.3 }, { glow = "glow", drop = 0 })
+	s:bone("Kettle", "Head", { 0, 0.96, 0.06 }, { -4, 0, 0 })
+	s:ball("Kettle", { 1.3, 0.9, 1.36 }, { 0, 0.04, 0 }, "iron", { mat = "metal" })
+	s:cyl("Kettle", 1.92, 0.08, { 0, -0.04, 0 }, "ironDeep", { mat = "metal" })
+	s:cyl("Kettle", 1.38, 0.2, { 0, 0.04, 0 }, "ironEdge", { mat = "metal", d = 2 })
+	s:cone("Kettle", 0.15, 0.66, { 0, 0.42, 0 }, "ironEdge", { mat = "metal" })
+	s:curve("Kettle", { { 0.5, 0.2, 0.1, 0.3 }, { 0.96, 0.4, 0.14, 0.26 }, { 1.3, 1.0, 0.1, 0.22 } }, 4, "iron", { mat = "metal" })
+	s:cyl("Kettle", 0.32, 0.1, { 1.31, 1.02, 0.1 }, "brass", { mat = "metal", rot = { 0, 0, -28 }, d = 2 })
 
 	s:mirror(function(side, L)
-		s:bone("Arm" .. L, "Chest", { side * 1.74, 1.86, -0.1 }, { 8, 0, side * 18 })
-		s:ball("Arm" .. L, { 1.2, 1.16, 1.2 }, { 0, 0, 0 }, "ironDeep", { mat = "metal" })
-		s:cyl("Arm" .. L, 0.78, 1.0, { side * 0.06, -0.66, 0 }, "cream")
-		s:cyl("Arm" .. L, 0.84, 0.2, { side * 0.06, -0.6, 0 }, "brick", { d = 2 })
-		s:bone("Fore" .. L, "Arm" .. L, { side * 0.06, -1.14, 0 }, { 48, 0, side * -20 })
-		-- quilted oven mitts
-		s:cone("Fore" .. L, 0.78, 1.5, { 0, -0.8, 0 }, "mitt")
-		s:cyl("Fore" .. L, 1.5, 0.16, { 0, -0.2, 0 }, "cream", { d = 2 })
-		s:cyl("Fore" .. L, 1.06, 0.7, { 0, -0.52, 0 }, "mitt")
+		s:bone("Arm" .. L, "Chest", { side * 1.74, 1.86, -0.1 }, { 8, 0, side * 16 })
+		local arm = "Arm" .. L
+		s:ball(arm, { 1.16, 1.04, 1.24 }, { 0, 0, 0 }, "ironDeep", { mat = "metal" })
+		s:tri(arm, { side * -0.3, 0.5, -0.56 }, { side * -0.3, 0.5, 0.56 }, { side * 0.96, 0.34, 0 }, 0.16, "ironEdge", { mat = "metal" })
+		s:tri(arm, { side * 0.06, 0.12, -0.64 }, { side * 0.06, 0.12, 0.64 }, { side * 1.0, -0.3, 0 }, 0.14, "iron", { mat = "metal" })
+		s:tube(arm, { { side * 0.02, 0, 0 }, { side * 0.06, -1.14, 0 } }, 0.76, 0.66, "leather")
+		s:bone("Fore" .. L, arm, { side * 0.06, -1.14, 0 }, { 48, 0, side * -20 })
+		-- gauntlets that have been in the fire: heat shows between the plates
+		s:cone("Fore" .. L, 0.62, 1.7, { 0, -1.0, 0 }, "iron", { mat = "metal" })
+		s:cyl("Fore" .. L, 1.0, 0.3, { 0, -0.84, 0 }, "ironDeep", { mat = "metal" })
+		s:cyl("Fore" .. L, 0.96, 0.08, { 0, -0.62, 0 }, "hot", { mat = "neon", d = 2, shadow = false })
+		s:cyl("Fore" .. L, 0.94, 0.14, { 0, -0.5, 0 }, "ironEdge", { mat = "metal", d = 2 })
+		s:tri("Fore" .. L, { side * 0.2, -0.3, -0.36 }, { side * 0.2, -0.3, 0.36 }, { side * 0.9, 0.2, 0 }, 0.12, "iron", { mat = "metal" })
 		s:bone("Hand" .. L, "Fore" .. L, { 0, -1.18, 0 })
-		s:ball("Hand" .. L, { 1.14, 1.24, 0.94 }, { 0, 0, 0 }, "mitt")
-		s:ball("Hand" .. L, { 0.44, 0.8, 0.46 }, { side * -0.56, 0.12, -0.1 }, "mitt", { rot = { 10, 0, side * 34 } })
-		-- lion feet, as every good stove has
-		s:bone("Leg" .. L, "Hips", { side * 0.82, -0.2, 0 })
-		s:cyl("Leg" .. L, 1.0, 0.9, { 0, -0.36, 0 }, "brick")
-		s:cyl("Leg" .. L, 1.06, 0.1, { 0, -0.36, 0 }, "cream", { d = 3 })
-		s:bone("Foot" .. L, "Leg" .. L, { 0, -1.08, 0 })
-		s:ball("Foot" .. L, { 1.2, 0.86, 1.3 }, { 0, 0.02, -0.1 }, "brass", { mat = "metal" })
+		s:ball("Hand" .. L, { 0.84, 0.9, 0.76 }, { 0, 0, 0 }, "ironDeep", { mat = "metal" })
+		s:ball("Hand" .. L, { 0.32, 0.6, 0.34 }, { side * -0.4, 0.06, -0.12 }, "ironDeep", { mat = "metal", rot = { 10, 0, side * 34 } })
+		s:box("Hand" .. L, { 0.7, 0.14, 0.2 }, { 0, -0.2, -0.34 }, "ironEdge", { mat = "metal", d = 2 })
+		-- legs like pillars on iron claws
+		s:bone("Leg" .. L, "Hips", { side * 0.76, -0.2, 0 })
+		s:tube("Leg" .. L, { { 0, 0.1, 0 }, { 0, -1.5, 0 } }, 1.0, 0.8, "leather")
+		s:tri("Leg" .. L, { -0.44, -0.5, -0.48 }, { 0.44, -0.5, -0.48 }, { 0, -1.6, -0.44 }, 0.16, "iron", { mat = "metal" })
+		s:cyl("Leg" .. L, 1.0, 0.18, { 0, -1.36, 0 }, "ironEdge", { mat = "metal", d = 2 })
+		s:bone("Foot" .. L, "Leg" .. L, { 0, -1.78, 0 })
+		s:ball("Foot" .. L, { 1.0, 0.86, 1.1 }, { 0, 0.04, 0 }, "ironDeep", { mat = "metal" })
 		for toe = -1, 1 do
-			s:ball("Foot" .. L, { 0.44, 0.46, 0.6 }, { toe * 0.36, -0.18, -0.66 + math.abs(toe) * 0.08 }, "brass", { mat = "metal", d = 2 })
+			s:cone("Foot" .. L, 0.24, 1.0, { toe * 0.32, -0.12, -0.24 }, "iron", { mat = "metal", rot = { -102, toe * -16, 0 }, d = if toe == 0 then 1 else 2 })
 		end
 	end)
 
-	-- a poker as long as a door is high
+	-- a fire iron as long as a door is high, hooked and white hot
 	s:bone("Poker", "HandR", { 0, -0.1, -0.3 }, { 5.1, -106.6, 46.4 })
-	s:cyl("Poker", 0.26, 5.0, { 0, 0.6, 0 }, "ironDeep", { mat = "metal" })
-	s:cyl("Poker", 0.4, 0.9, { 0, -1.6, 0 }, "brick", { d = 2 })
-	s:ball("Poker", { 0.5, 0.5, 0.5 }, { 0, -2.1, 0 }, "brass", { mat = "metal", d = 2 })
-	s:curve("Poker", { { 0, 2.6, 0, 0.3 }, { 0, 3.3, 0, 0.3 }, { 0.4, 3.62, 0, 0.26 }, { 0.8, 3.2, 0, 0.18 } }, 4, "hot", { mat = "neon" })
-	s:cone("Poker", 0.17, 0.8, { 0, 3.3, 0 }, "glow", { mat = "neon", d = 2 })
+	s:cyl("Poker", 0.24, 5.0, { 0, 0.6, 0 }, "ironDeep", { mat = "metal" })
+	s:cyl("Poker", 0.34, 1.0, { 0, 0, 0 }, "wineDeep", { d = 2 })
+	s:cone("Poker", 0.24, 0.7, { 0, -1.8, 0 }, "ironEdge", { mat = "metal", rot = { 180, 0, 0 } })
+	s:cyl("Poker", 0.42, 0.26, { 0, 2.5, 0 }, "brass", { mat = "metal", d = 2 })
+	s:tri("Poker", { 0.1, 2.5, 0 }, { 0.1, 3.5, 0 }, { 1.24, 2.2, 0 }, 0.18, "iron", { mat = "metal" })
+	s:tri("Poker", { 0.5, 2.96, 0 }, { 0.5, 3.18, 0 }, { 1.3, 2.12, 0 }, 0.22, "hot", { mat = "neon", d = 2 })
+	s:cone("Poker", 0.24, 1.3, { 0, 2.9, 0 }, "iron", { mat = "metal" })
+	s:cone("Poker", 0.14, 0.9, { 0, 3.36, 0 }, "glow", { mat = "neon" })
 
-	s:trail("Poker", { 0, 1.8, 0 }, { 0, 3.9, 0 }, "glow")
+	s:trail("Poker", { 0, 1.8, 0 }, { 0, 4.1, 0 }, "FF9A3C")
 	s:socket("Hand", "Chest", { 0, 0.95, -2.0 })
-	s:socket("Mouth", "Head", { 0, 0.2, -0.9 })
-	s:socket("Top", "Head", { 0, 2.6, 0 })
+	s:socket("Mouth", "Head", { 0, 0.24, -0.66 })
+	s:socket("Top", "Head", { 0, 2.1, 0 })
 	s:socket("StackL", "StackL", { 0, 1.5, 0 })
 	s:socket("StackR", "StackR", { 0, 1.5, 0 })
-	s:socket("Spout", "Kettle", { 1.66, 1.1, 0 })
+	s:socket("Spout", "Kettle", { 1.34, 1.2, 0.1 })
 
+	-- ───── clips ─────
 	-- the door rattles: small quick swings around one angle
 	local function rattle(from: number, times: number, size: number): { any }
 		local keys = {}
@@ -183,7 +224,7 @@ return function(s: Kit.Builder)
 		cues = { { 0.26, "clank" }, { 0.54, "clank" }, { 0.84, "clank" }, { 1.02, "clank" }, { 1.2, "crash" }, { 2.06, "clang" } },
 	})
 	Moves.hits(s, {
-		low = 0.8, heavy = true, fall = "back",
+		low = 1.5, heavy = true, fall = "back",
 		hurt = { Door = { { 0, 0, 0, 0 }, { 0.08, 0, 50, 0, e = "out" }, { 0.24, 0, -2, 0, e = "in" }, { 0.36, 0, 0, 0 } }, Kettle = { { 0, 0, 0, 0 }, { 0.1, 10, 0, 0, y = 0.35, e = "out" }, { 0.26, 0, 0, 0, e = "in" } } },
 		launch = { Door = { { 0, 0, 0, 0 }, { 0.16, 0, 110, 0, e = "out" }, { 0.55, 0, 140, 0 }, { 0.62, 0, 90, 0 }, { 0.84, 0, 0, 0, e = "in" } }, Kettle = { { 0, 0, 0, 0 }, { 0.3, 0, 0, 0, y = 0.9, e = "out" }, { 0.6, 0, 0, 0, e = "in" } } },
 		-- sits down, the door falls open, the fire is out

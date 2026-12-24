@@ -1,138 +1,179 @@
 --!strict
--- Grandmother Crease: a tiny, sweet old lady on top of a coat that is folded like a paper lantern, eight pleats tall.
+-- Grandmother Crease: the oldest lady of Paperwood, on top of a robe folded like a letter, eight pleats tall, written on from hem to throat.
 -- She can fold it flat or let it shoot up to the treetops. A paper crane lives on her shoulder.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Moves = require(script.Parent.Parent.Knights.Parts.moves)
+local Human = require(script.Parent.Parent.Knights.Parts.human)
 
-local PAPER, RED, TEAL, GOLD = Color3.fromHex("FFF6E2"), Color3.fromHex("D0313E"), Color3.fromHex("2E9A94"), Color3.fromHex("E2B04A")
+local PAPER, RED, TEAL, GOLD = Color3.fromHex("D8C7A0"), Color3.fromHex("9A2C3A"), Color3.fromHex("4E8088"), Color3.fromHex("C08A40")
 local PLEATS, SEGMENTS = 8, 5
+-- how wide every pleat is: a broad hem, a narrow waist, shoulders again
+local RIM = { 3.7, 3.25, 2.85, 2.45, 2.1, 1.85, 1.75, 1.9 }
 
 return function(s: Kit.Builder)
 	s:palette({
-		skin = "F3C9A6", paper = "FFF6E2", paperDeep = "D8C6A0", red = "D0313E", redDeep = "8E1F36", teal = "2E9A94", tealDeep = "15545C",
-		gold = "E2B04A", ink = "2B2140", glow = "FFE2A6", eye = "3C6E6A", cheek = "EE8E7A",
+		skin = "CDB49C", shade = "7C6256", hair = "BDB6AE", hairDeep = "8A8482", parch = "B9A984", parchDeep = "857656", wine = "5E1A26", wineDeep = "340F18",
+		night = "21424B", nightDeep = "112329", gold = "9C7A3C", ink = "17131C", glow = "FFDC98", eye = "7FB4AC", red = "A8323E",
 	})
 	s.info.height, s.info.radius = 15, 3.4
 
 	s:bone("Hips", "Root", { 0, 1.0, 0 })
-	-- small slippers that only show when she walks
+	-- pointed shoes that only show when she walks
 	s:mirror(function(side, L)
 		s:bone("Foot" .. L, "Hips", { side * 0.8, -0.7, -0.5 })
-		s:ball("Foot" .. L, { 0.95, 0.6, 1.5 }, { 0, 0, -0.2 }, "tealDeep")
-		s:ball("Foot" .. L, { 0.36, 0.36, 0.36 }, { 0, 0.22, -0.8 }, "gold", { d = 2 })
+		s:ball("Foot" .. L, { 0.84, 0.56, 1.3 }, { 0, 0, -0.1 }, "nightDeep")
+		s:cone("Foot" .. L, 0.26, 0.9, { 0, -0.04, -0.6 }, "nightDeep", { rot = { -74, 0, 0 } })
 	end)
 
-	-- the coat: every pleat is its own bone, so it can stretch, bend and fold
+	-- the robe: every pleat is its own bone, so it can stretch, bend and fold. A long letter runs down the front
 	local parent = "Hips"
-	local bands = { { "red", "redDeep" }, { "red", "redDeep" }, { "teal", "tealDeep" }, { "red", "redDeep" }, { "red", "redDeep" }, { "teal", "tealDeep" }, { "red", "redDeep" }, { "red", "redDeep" } }
 	for i = 1, PLEATS do
-		local name = "Pleat" .. i
+		local name, r = "Pleat" .. i, RIM[i]
 		s:bone(name, parent, { 0, if i == 1 then 0.1 else 1.15, 0 })
-		local r = 3.25 - i * 0.2
-		local tall = if i >= 7 then 1.5 else 2.3
-		s:cone(name, r, tall, { 0, 0, 0 }, bands[i][1])
-		s:cone(name, r, if i == 1 then 1.3 else 2.1, { 0, 0, 0 }, bands[i][2], { rot = { 180, 0, 0 } })
-		s:cyl(name, r * 2 + 0.1, 0.13, { 0, 0, 0 }, "gold", { mat = "metal", d = if i % 2 == 1 then 1 else 2 })
+		local dark = i % 3 == 0
+		s:cone(name, r, if i >= 7 then 1.6 else 2.3, { 0, 0, 0 }, if dark then "night" else "wine")
+		s:cone(name, r, if i == 1 then 1.3 else 2.1, { 0, 0, 0 }, if dark then "nightDeep" else "wineDeep", { rot = { 180, 0, 0 } })
+		s:cyl(name, r * 2 + 0.08, 0.09, { 0, 0, 0 }, "gold", { mat = "metal", d = if i % 2 == 1 then 1 else 2 })
+		-- two leaves of the letter: one on the upper fold, one on the lower
+		for k = -1, 1, 2 do
+			local rise, back = 0.58, 0.26 * r
+			local tilt = math.deg(math.atan2(back, rise)) * k
+			local long = math.sqrt(rise * rise + back * back)
+			local wide = 0.5 + r * 0.26
+			local at = CFrame.new(0, k * rise / 2, -r + back / 2) * CFrame.Angles(math.rad(tilt), 0, 0)
+			local face = at * CFrame.new(0, 0, -0.07)
+			s:box(name, { wide, long, 0.1 }, { face.X, face.Y, face.Z }, if k > 0 then "parch" else "parchDeep", { rot = { tilt, 0, 0 } })
+			for line = 0, 1 do
+				local ink = at * CFrame.new(0.05 * (i % 3 - 1), (line - 0.5) * long * 0.44, -0.13)
+				s:box(name, { wide * (0.72 - 0.16 * ((i + line) % 3)), 0.07, 0.05 }, { ink.X, ink.Y, ink.Z }, "ink", { rot = { tilt, 0, 0 }, d = if line == 0 then 2 else 3, shadow = false })
+			end
+		end
+		-- gold weights hold the big folds down
+		if i == 2 or i == 4 then
+			for n = 1, 7 do
+				local a = n / 8 * 2 * math.pi
+				s:cone(name, 0.13, 0.5, { -math.sin(a) * r * 0.99, 0, -math.cos(a) * r * 0.99 }, "gold", { mat = "metal", rot = { 180, 0, 0 }, d = 2 })
+			end
+		end
 		parent = name
 	end
-	-- cut-paper flowers on the front of the coat
-	for i, p in { { 2, -1.1, 0.42 }, { 4, 0.9, 0.42 }, { 5, -0.7, 0.4 }, { 7, 0.5, 0.4 } } do
-		local r = 3.25 - p[1] * 0.2
-		local at = CFrame.Angles(0, -p[2] * 0.4, 0) * CFrame.new(0, p[3], -r * 0.86)
-		s:cyl("Pleat" .. p[1], 0.72, 0.12, { at.X, at.Y, at.Z }, "paper", { rot = { 34, math.deg(-p[2] * 0.4), 0 }, d = 2 })
-		s:cyl("Pleat" .. p[1], 0.3, 0.2, { at.X, at.Y, at.Z }, "glow", { mat = "neon", rot = { 34, math.deg(-p[2] * 0.4), 0 }, d = if i % 2 == 0 then 3 else 2, shadow = false })
-	end
 
-	-- shoulders and shawl
+	-- shoulders under a mantle cut into long points
 	s:bone("Chest", parent, { 0, 1.1, 0 })
-	s:ball("Chest", { 3.0, 1.9, 2.4 }, { 0, 0.1, 0 }, "red")
-	s:cone("Chest", 2.05, 1.9, { 0, -0.05, 0 }, "teal")
-	s:cyl("Chest", 4.16, 0.14, { 0, -0.05, 0 }, "gold", { mat = "metal", d = 2 })
-	for i = 1, 9 do
-		local a = (i / 9 + 0.055) * 2 * math.pi
-		s:cone("Chest", 0.42, 0.75, { math.sin(a) * 1.82, -0.08, math.cos(a) * 1.82 }, "paper", { rot = { 180, 0, 0 }, d = if i % 2 == 0 then 2 else 3 })
-	end
-	s:ball("Chest", { 0.66, 0.66, 0.4 }, { 0, 0.62, -1.18 }, "gold", { mat = "metal" })
-	s:ball("Chest", { 0.42, 0.42, 0.4 }, { 0, 0.62, -1.28 }, "glow", { mat = "neon", d = 2, shadow = false })
-
-	-- the head: far too big, far too kind
-	s:bone("Head", "Chest", { 0, 1.15, -0.1 })
-	s:cyl("Head", 1.0, 0.7, { 0, 0, 0 }, "paper")
-	s:ball("Head", { 2.6, 2.4, 2.4 }, { 0, 1.15, 0 }, "skin")
-	s:ball("Head", { 2.8, 2.1, 2.3 }, { 0, 1.6, 0.36 }, "paper")
-	s:mirror(function(side)
-		s:ball("Head", { 1.5, 1.0, 0.9 }, { side * 0.62, 2.12, -0.62 }, "paper", { rot = { -20, side * 18, side * -30 } })
-		s:ball("Head", { 0.8, 0.9, 0.8 }, { side * 1.3, 0.86, 0.2 }, "paper")
-		s:ball("Head", { 0.42, 0.42, 0.42 }, { side * 1.42, 0.3, 0.1 }, "gold", { mat = "metal", d = 2 })
-		-- round spectacles that flash when she means it
-		s:cyl("Head", 1.08, 0.1, { side * 0.56, 1.2, -1.14 }, "gold", { mat = "metal", rot = { 90, side * -10, 0 } })
-		s:cyl("Head", 0.92, 0.14, { side * 0.56, 1.2, -1.15 }, "paper", { rot = { 90, side * -10, 0 }, d = 2 })
-		s:cyl("Head", 0.94, 0.3, { side * 0.56, 1.2, -1.15 }, "glow", { mat = "neon", rot = { 90, side * -10, 0 }, face = "angry", shadow = false, on = "full" })
-		s:ball("Head", { 0.52, 0.3, 0.14 }, { side * 0.88, 0.62, -0.98 }, "cheek", { rot = { 0, side * -34, 0 }, d = 2, shadow = false, on = "full" })
-	end)
-	s:box("Head", { 0.3, 0.08, 0.1 }, { 0, 1.24, -1.24 }, "gold", { mat = "metal", d = 2 })
-	s:ball("Head", { 0.4, 0.34, 0.36 }, { 0, 0.86, -1.22 }, "cheek", { d = 2, on = "full" })
-	s:eyes("Head", { 0.56, 1.2, -1.24 }, { 0.42, 0.54 }, "eye", { white = "paper", tilt = -4, turn = 8, brow = "paperDeep", on = "full" })
-	s:mask("Head", { 2.44, 2.1, 1.1 }, { 0, 1.0, -0.74 }, { glow = "glow", drop = 0.04 })
-	s:curve("Head", { { -0.36, 0.5, -1.12, 0.08 }, { 0, 0.36, -1.18, 0.1 }, { 0.36, 0.5, -1.12, 0.08 } }, 3, "redDeep", { face = "open|blink", d = 2, shadow = false, on = "full" })
-	s:ball("Head", { 0.86, 0.46, 0.16 }, { 0, 0.42, -1.1 }, "redDeep", { face = "angry|happy", d = 2, shadow = false, on = "full" })
-	s:box("Head", { 0.6, 0.14, 0.1 }, { 0, 0.54, -1.18 }, "paper", { face = "angry|happy", d = 2, shadow = false, on = "full" })
-	s:ball("Head", { 0.42, 0.42, 0.16 }, { 0, 0.4, -1.1 }, "redDeep", { face = "hurt", d = 2, shadow = false, on = "full" })
-	-- bun with two folding fans in it
-	s:bone("Bun", "Head", { 0, 2.55, 0.3 })
-	s:ball("Bun", { 1.7, 1.3, 1.6 }, { 0, 0.42, 0 }, "paper")
-	s:cyl("Bun", 1.3, 0.2, { 0, 0, 0 }, "red")
-	s:mirror(function(side, L)
-		s:bone("Fan" .. L, "Bun", { side * 0.56, 0.5, 0 }, { 0, 0, side * -52 })
-		for i = -2, 2 do
-			local turn = math.rad(i * 17)
-			s:box("Fan" .. L, { 0.36, 1.5, 0.07 }, { math.sin(turn) * 0.8, math.cos(turn) * 0.8, i % 2 * 0.06 }, if i % 2 == 0 then "red" else "gold", { rot = { 0, 0, -i * 17 }, d = if i % 2 == 0 then 1 else 2 })
+	s:ball("Chest", { 2.5, 2.0, 1.9 }, { 0, 0.1, 0 }, "wineDeep")
+	s:cone("Chest", 1.66, 1.9, { 0, 0.0, 0 }, "nightDeep")
+	for i = 1, 10 do
+		local a = (i - 0.5) / 10 * 2 * math.pi
+		local function on(turn: number, r: number, y: number): { number }
+			return { math.sin(a + turn) * r, y, -math.cos(a + turn) * r }
 		end
-		s:ball("Fan" .. L, { 0.3, 0.3, 0.3 }, { 0, 0.06, 0 }, "tealDeep", { d = 2 })
+		s:tri("Chest", on(-0.36, 1.24, 0.74), on(0.36, 1.24, 0.74), on(0, 2.5, -0.96), 0.1, if i % 2 == 0 then "night" else "wine")
+		if i % 2 == 1 then
+			s:cone("Chest", 0.1, 0.5, on(0, 2.44, -0.86), "gold", { mat = "metal", rot = { 180, 0, 0 }, d = 2 })
+		end
+	end
+	s:box("Chest", { 0.62, 0.62, 0.2 }, { 0, 0.5, -1.36 }, "gold", { mat = "metal", rot = { 20, 0, 45 } })
+	s:box("Chest", { 0.32, 0.32, 0.26 }, { 0, 0.5, -1.4 }, "glow", { mat = "neon", rot = { 20, 0, 45 }, d = 2, shadow = false })
+	-- a stiff collar in four blades
+	s:mirror(function(side)
+		s:tri("Chest", { side * 0.16, 1.0, -0.6 }, { side * 0.7, 1.0, -0.2 }, { side * 0.92, 2.0, -0.3 }, 0.08, "parch")
+		s:tri("Chest", { side * 0.66, 1.0, -0.16 }, { side * 0.5, 1.0, 0.56 }, { side * 1.1, 2.3, 0.36 }, 0.08, "parchDeep")
+	end)
+
+	-- the head: narrow, deeply lined, white hair wound into a tower
+	s:bone("Head", "Chest", { 0, 1.42, -0.12 })
+	s:cyl("Head", 0.62, 1.1, { 0, -0.12, 0.08 }, "shade")
+	Human.head(s, 1.94, { skin = "skin", shade = "shade", eye = "eye", brow = "hair", jaw = 0.8, tilt = 9, open = 0.86, on = "full" })
+	s:ball("Head", { 1.72, 1.5, 1.7 }, { 0, 1.42, 0.34 }, "hair")
+	s:mirror(function(side)
+		-- hair drawn back hard from the forehead, one strand along the cheek
+		s:ball("Head", { 0.98, 0.7, 1.7 }, { side * 0.36, 1.74, -0.06 }, "hair", { rot = { -16, side * 10, side * -20 } })
+		s:ball("Head", { 0.5, 0.9, 1.5 }, { side * 0.68, 1.24, 0.1 }, "hairDeep", { rot = { -20, side * 6, 0 }, d = 2 })
+		s:tri("Head", { side * 0.66, 1.3, -0.52 }, { side * 0.8, 1.2, -0.2 }, { side * 0.74, 0.0, -0.44 }, 0.07, "hair")
+		-- the lines of a long life
+		s:tube("Head", { { side * 0.22, 0.7, -0.87 }, { side * 0.36, 0.5, -0.8 }, { side * 0.34, 0.32, -0.74 } }, 0.035, 0.03, "shade", { d = 2, shadow = false, line = false, on = "full" })
+		s:tube("Head", { { side * 0.5, 0.86, -0.78 }, { side * 0.62, 0.66, -0.62 } }, 0.035, 0.03, "shade", { d = 3, shadow = false, line = false, on = "full" })
+		-- her eyes light up when she means it
+		s:ball("Head", { 0.46, 0.24, 0.1 }, { side * 0.35, 0.98, -0.94 }, "glow", { mat = "neon", rot = { 0, side * -18, side * 9 }, face = "angry", shadow = false, on = "full" })
+		s:cone("Head", 0.08, 0.5, { side * 0.8, 0.72, 0.06 }, "gold", { mat = "metal", rot = { 180, 0, 0 }, d = 2 })
+	end)
+	s:mask("Head", { 1.66, 1.95, 1.04 }, { 0, 0.95, -0.5 }, { glow = "glow", drop = 0 })
+	-- the tower of hair, held by a gold band and pins, with two great folding fans like horns
+	s:bone("Bun", "Head", { 0, 1.98, 0.4 })
+	s:ball("Bun", { 1.4, 0.9, 1.4 }, { 0, 0.2, 0 }, "hair")
+	s:ball("Bun", { 1.12, 0.8, 1.12 }, { 0, 0.7, 0.04 }, "hairDeep")
+	s:ball("Bun", { 0.8, 0.9, 0.8 }, { 0, 1.2, 0.08 }, "hair")
+	s:cyl("Bun", 1.2, 0.14, { 0, 0.46, 0.02 }, "gold", { mat = "metal" })
+	for i, p in { { 40, 0.7 }, { -40, 0.7 }, { 0, 1.0 } } do
+		s:cone("Bun", 0.05, 1.9, { math.sin(math.rad(p[1])) * -0.6, p[2] - 0.5, 0.3 }, "gold", { mat = "metal", rot = { 0, 0, -p[1] }, d = 2 + i % 2 })
+	end
+	s:mirror(function(side, L)
+		s:bone("Fan" .. L, "Bun", { side * 0.5, 0.5, 0 }, { 0, 0, side * -52 })
+		for i = -3, 3 do
+			local a, b = math.rad(i * 13 - 6.4), math.rad(i * 13 + 6.4)
+			local long = 2.2 + side * i * 0.14
+			local z = i % 2 * 0.07
+			s:tri("Fan" .. L, { 0, 0, z }, { math.sin(a) * long, math.cos(a) * long, z }, { math.sin(b) * long, math.cos(b) * long, z }, 0.05, if i % 2 == 0 then "wine" else "parchDeep", { d = if i % 2 == 0 then 1 else 2 })
+			s:cone("Fan" .. L, 0.07, 0.42, { math.sin(math.rad(i * 13)) * long * 0.97, math.cos(math.rad(i * 13)) * long * 0.97, 0 }, "gold", { mat = "metal", rot = { 0, 0, -i * 13 }, d = if i % 2 == 0 then 1 else 2 })
+		end
+		s:ball("Fan" .. L, { 0.34, 0.34, 0.34 }, { 0, 0.06, 0 }, "gold", { mat = "metal" })
 	end)
 	s:sway({ "Bun" }, { stiff = 90, damp = 6, lift = 14, wind = 1 })
 
-	-- sleeves, folded the same way as the coat
+	-- sleeves, folded the same way as the robe
 	s:mirror(function(side, L)
 		local up = "Chest"
 		for i = 1, SEGMENTS do
 			local name = "Sleeve" .. L .. i
 			s:bone(name, up, if i == 1 then { side * 1.35, 0.3, 0 } else { 0, -0.86, 0 }, if i == 1 then { 6, side * 8, side * 30 } else { if side > 0 then 8 else 12, 0, side * -7 })
-			local r = 0.62 + i * 0.05
+			local r = 0.5 + i * 0.05
 			if i < SEGMENTS then
-				s:cone(name, r, 1.0, { 0, -0.36, 0 }, "red", { d = 1 })
-				s:cone(name, r, 1.0, { 0, -0.36, 0 }, "redDeep", { rot = { 180, 0, 0 } })
+				s:cone(name, r, 1.0, { 0, -0.36, 0 }, if i % 2 == 0 then "night" else "wine", { d = 1 })
+				s:cone(name, r, 1.0, { 0, -0.36, 0 }, if i % 2 == 0 then "nightDeep" else "wineDeep", { rot = { 180, 0, 0 } })
+				s:cyl(name, r * 2 + 0.05, 0.06, { 0, -0.36, 0 }, "gold", { mat = "metal", d = 2 })
 			else
-				-- a wide mouth with a small hand in it
-				s:cone(name, 1.24, 2.3, { 0, -1.5, 0 }, "teal")
-				s:cyl(name, 2.54, 0.2, { 0, -1.5, 0 }, "gold", { mat = "metal" })
-				s:cyl(name, 2.1, 0.24, { 0, -1.5, 0 }, "ink", { d = 2 })
+				-- a wide mouth, cut into points, with a thin old hand in it
+				s:cone(name, 1.04, 2.2, { 0, -1.4, 0 }, "wine")
+				s:cyl(name, 2.12, 0.12, { 0, -1.4, 0 }, "gold", { mat = "metal" })
+				s:cyl(name, 1.8, 0.16, { 0, -1.42, 0 }, "ink", { d = 2 })
+				for n = 0, 4 do
+					local a = n / 5 * 2 * math.pi
+					local function on(turn: number, wide: number, y: number): { number }
+						return { math.sin(a + turn) * wide, y, math.cos(a + turn) * wide }
+					end
+					s:tri(name, on(-0.5, 1.02, -1.4), on(0.5, 1.02, -1.4), on(0, 1.16, -1.92), 0.07, "wineDeep", { d = if n % 2 == 0 then 1 else 2 })
+				end
 			end
 			up = name
 		end
 		s:bone("Hand" .. L, up, { 0, -1.8, 0 })
-		s:ball("Hand" .. L, { 0.82, 0.86, 0.6 }, { 0, 0, 0 }, "skin")
-		s:ball("Hand" .. L, { 0.28, 0.6, 0.28 }, { side * -0.36, -0.06, -0.1 }, "skin", { rot = { 0, 0, side * 30 }, d = 2 })
+		s:ball("Hand" .. L, { 0.52, 0.66, 0.36 }, { 0, 0, 0 }, "skin")
+		for n = -1, 1 do
+			s:tube("Hand" .. L, { { n * 0.15, -0.2, 0 }, { n * 0.22, -0.6, -0.06 }, { n * 0.22, -0.92, -0.2 } }, 0.15, 0.07, "skin", { d = if n == 0 then 1 else 2 })
+		end
+		s:tube("Hand" .. L, { { side * -0.2, 0.04, -0.1 }, { side * -0.4, -0.36, -0.24 } }, 0.17, 0.08, "skin", { d = 2 })
 	end)
 
-	-- the crane on her shoulder
+	-- the crane on her shoulder, folded so sharp that it cuts
 	s:bone("Bird", "Chest", { 1.5, 0.9, -0.3 }, { 0, 24, 0 })
-	s:tri("Bird", { 0, 0.5, -0.2 }, { 0, 0, 0.5 }, { 0, -0.1, -0.4 }, 0.16, "paper")
-	s:tri("Bird", { 0, 0.1, -0.3 }, { 0, 1.0, -0.9 }, { 0, 0.3, -0.1 }, 0.1, "paper", { d = 2 })
-	s:cone("Bird", 0.08, 0.36, { 0, 0.98, -0.88 }, "gold", { rot = { -120, 0, 0 }, d = 2 })
-	s:tri("Bird", { 0, 0.05, 0.3 }, { 0, 0.8, 1.1 }, { 0, 0.3, 0.1 }, 0.08, "teal", { d = 2 })
+	s:tri("Bird", { 0, 0.62, -0.2 }, { 0, 0, 0.6 }, { 0, -0.1, -0.46 }, 0.18, "parch")
+	s:tri("Bird", { 0, 0.1, -0.36 }, { 0, 1.3, -1.0 }, { 0, 0.34, -0.1 }, 0.1, "parch")
+	s:cone("Bird", 0.08, 0.5, { 0, 1.28, -0.98 }, "gold", { mat = "metal", rot = { -120, 0, 0 } })
+	s:tri("Bird", { 0, 0.05, 0.36 }, { 0, 1.05, 1.4 }, { 0, 0.34, 0.1 }, 0.08, "red")
 	s:mirror(function(side, L)
 		s:bone("Wing" .. L, "Bird", { side * 0.06, 0.24, 0 }, { 0, 0, side * 24 })
-		s:tri("Wing" .. L, { 0, 0, -0.34 }, { 0, 0, 0.36 }, { side * 1.15, 0.2, 0.1 }, 0.06, if side > 0 then "teal" else "paper")
+		s:tri("Wing" .. L, { 0, 0, -0.4 }, { 0, 0, 0.44 }, { side * 1.5, 0.24, 0.16 }, 0.06, "parch")
+		s:tri("Wing" .. L, { side * 0.8, 0.13, -0.08 }, { side * 0.8, 0.13, 0.3 }, { side * 1.56, 0.25, 0.18 }, 0.08, "red", { d = 2 })
 	end)
 
-	s:trail("HandR", { 0, 1.2, 0 }, { 0, -0.6, 0 }, "gold")
-	s:trail("HandL", { 0, 1.2, 0 }, { 0, -0.6, 0 }, "gold")
+	s:trail("HandR", { 0, 1.2, 0 }, { 0, -0.9, 0 }, "C08A40")
+	s:trail("HandL", { 0, 1.2, 0 }, { 0, -0.9, 0 }, "C08A40")
 	s:socket("Hand", "HandR", { 0, -0.4, 0 })
 	s:socket("HandL", "HandL", { 0, -0.4, 0 })
-	s:socket("Mouth", "Head", { 0, 0.5, -1.4 })
+	s:socket("Mouth", "Head", { 0, 0.42, -1.1 })
 	s:socket("Top", "Head", { 0, 4.4, 0 })
-	-- ───── poses ─────
+
+	-- ───── clips ─────
 	-- the whole coat at once: lean forward (-) or back, bend to a side, turn, and how much every pleat opens (+) or folds (-)
 	local function coat(lean: number, side: number, turn: number, open: number): any
 		local pose: any = { Chest = { lean / 9, turn / 9, side / 9, 0, open * 0.5, 0 } }

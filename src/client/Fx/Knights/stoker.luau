@@ -4,8 +4,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ease = Kit.Ease
 
-local FIRE, LIGHT, DEEP = Color3.fromHex("FF7A1A"), Color3.fromHex("FFD27A"), Color3.fromHex("A8320A")
-local COAL, SMOKE = Color3.fromHex("2B2434"), Color3.fromHex("6A6078")
+local FIRE, LIGHT, DEEP = Color3.fromHex("E8601F"), Color3.fromHex("FFC469"), Color3.fromHex("8E2A12")
+local COAL, SMOKE = Color3.fromHex("2B2434"), Color3.fromHex("4E4650")
 local SWEEP = 0.15
 
 return {

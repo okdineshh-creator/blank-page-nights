@@ -4,8 +4,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ease = Kit.Ease
 
-local GLASS, PINK, DEEP = Color3.fromHex("FFE0F0"), Color3.fromHex("FF5FA8"), Color3.fromHex("8A1D6B")
-local HOT, LIGHT = Color3.fromHex("FF7A1A"), Color3.fromHex("FFD27A")
+local GLASS, PINK, DEEP = Color3.fromHex("E8B9A0"), Color3.fromHex("A03038"), Color3.fromHex("4A1618")
+local HOT, LIGHT = Color3.fromHex("E8601F"), Color3.fromHex("FFC469")
 local FLIGHT = 0.27
 
 return {

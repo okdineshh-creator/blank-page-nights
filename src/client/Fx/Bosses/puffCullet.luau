@@ -4,8 +4,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ease = Kit.Ease
 
-local PALE, GLASS, DEEP = Color3.fromHex("FFE0F0"), Color3.fromHex("FF8FC0"), Color3.fromHex("8A1D6B")
-local LIGHT, FIRE, EMBER = Color3.fromHex("FFD27A"), Color3.fromHex("FF7A1A"), Color3.fromHex("A8320A")
+local PALE, GLASS, DEEP = Color3.fromHex("E8B48E"), Color3.fromHex("9A4038"), Color3.fromHex("4A1618")
+local LIGHT, FIRE, EMBER = Color3.fromHex("FFC469"), Color3.fromHex("E8601F"), Color3.fromHex("8E2A12")
 local DRIFT = 1.15
 
 local function aim(c: any): CFrame
@@ -20,9 +20,10 @@ end
 -- a blown bubble: thin skin, a flame inside, one bright spot
 local function bubble(d: any, at: Vector3, size: number, t: number, alpha: number)
 	d:ball(CFrame.new(at) * CFrame.Angles(0, t, 0), Vector3.new(size * (1 + 0.05 * math.sin(t * 9)), size * (1 - 0.05 * math.sin(t * 9)), size), GLASS, 0.5 * alpha, "glass")
-	d:cone(CFrame.new(at - Vector3.new(0, size * 0.3, 0)), size * 0.24, size * (0.62 + 0.1 * math.sin(t * 17)), LIGHT, alpha)
-	d:cone(CFrame.new(at - Vector3.new(size * 0.12, size * 0.3, 0)), size * 0.16, size * 0.42, FIRE, alpha)
-	d:ball(at + Vector3.new(-0.22, 0.26, -0.22) * size, size * 0.18, PALE, 0.8 * alpha, "smooth")
+	d:ball(at - Vector3.new(0, size * 0.12, 0), size * 0.42, FIRE, alpha)
+	d:cone(CFrame.new(at - Vector3.new(0, size * 0.07, 0)), size * 0.195, size * (0.44 + 0.08 * math.sin(t * 17)), FIRE, alpha)
+	d:ball(at - Vector3.new(0, size * 0.17, size * 0.1), size * 0.24, LIGHT, alpha)
+	d:ball(at + Vector3.new(-0.3, 0.26, -0.24) * size, size * 0.11, PALE, 0.8 * alpha, "smooth")
 end
 
 return {

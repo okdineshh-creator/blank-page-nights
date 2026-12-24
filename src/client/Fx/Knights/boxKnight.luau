@@ -1,10 +1,11 @@
 --!strict
--- What Box Charge looks like: a parcel shoots down a strip of tape and bursts open at the end.
+-- What Box Charge looks like: an iron-bound box scrapes across the floor and bursts open at the end.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ease = Kit.Ease
 
-local CARD, PAPER, GOLD, RED = Color3.fromHex("C98F52"), Color3.fromHex("FFF1D0"), Color3.fromHex("FFD27A"), Color3.fromHex("C8324B")
+local CARD, PAPER, GOLD, RED = Color3.fromHex("7A5A40"), Color3.fromHex("E6D6B0"), Color3.fromHex("E0A04A"), Color3.fromHex("9A2C3A")
+local SCORCH, DUST = Color3.fromHex("2A1D16"), Color3.fromHex("8A7A68")
 local DASH = 0.42
 
 return {
@@ -29,12 +30,12 @@ return {
 			end
 			local fade = 1 - Ease.at(since, 0.7, 1.3)
 			if fade > 0 then
-				-- a strip of tape stays on the floor behind him
+				-- two glowing scrapes stay on the floor behind him
 				local mid = CFrame.lookAt((start + front) / 2, front + way)
 				local long = (front - start).Magnitude
-				d:box(mid, Vector3.new(a.radius * 1.1, 0.06, long), GOLD, 0.75 * fade, "smooth")
-				d:box(mid * CFrame.new(a.radius * 0.62, 0.02, 0), Vector3.new(0.3, 0.06, long), RED, fade, "smooth")
-				d:box(mid * CFrame.new(-a.radius * 0.62, 0.02, 0), Vector3.new(0.3, 0.06, long), RED, fade, "smooth")
+				d:box(mid, Vector3.new(a.radius * 1.1, 0.05, long), SCORCH, 0.7 * fade, "smooth")
+				d:box(mid * CFrame.new(a.radius * 0.62, 0.02, 0), Vector3.new(0.24, 0.07, long), GOLD, fade)
+				d:box(mid * CFrame.new(-a.radius * 0.62, 0.02, 0), Vector3.new(0.24, 0.07, long), GOLD, fade)
 			end
 			-- lines of wind over the box while it runs
 			local rush = 1 - Ease.at(since, DASH, DASH + 0.15)
@@ -55,13 +56,13 @@ return {
 				local at = CFrame.new(front) * CFrame.new(0, 0.05, 0)
 				d:ring(at, a.radius * (0.6 + 1.1 * out), 1.1 * gone, PAPER, gone)
 				d:ring(at, a.radius * (0.4 + 0.7 * out), 2.2 * gone, GOLD, 0.6 * gone)
-				d:sparks(front + Vector3.new(0, 3.4, 0), stop, { n = 22, seed = c.seed, color = PAPER, speed = 20, spread = 0.42, up = Vector3.new(0, 1, 0) + way * 0.6, gravity = 30, drag = 1.6, size = 0.62, life = 1.1, mat = "smooth" })
-				d:sparks(front + Vector3.new(0, 2.4, 0), stop, { n = 9, seed = c.seed + 5, color = CARD, color2 = RED, speed = 17, spread = 0.6, up = Vector3.new(0, 1, 0) + way, gravity = 34, drag = 1.2, size = 0.6, life = 1, mat = "smooth", kind = "box" })
+				d:sparks(front + Vector3.new(0, 3.4, 0), stop, { n = 22, seed = c.seed, color = GOLD, color2 = RED, speed = 24, spread = 0.42, up = Vector3.new(0, 1, 0) + way * 0.6, gravity = 30, drag = 1.6, size = 0.34, life = 1.1, long = 3 })
+				d:sparks(front + Vector3.new(0, 2.4, 0), stop, { n = 9, seed = c.seed + 5, color = CARD, color2 = PAPER, speed = 19, spread = 0.6, up = Vector3.new(0, 1, 0) + way, gravity = 34, drag = 1.2, size = 0.6, life = 1, mat = "smooth", kind = "box" })
 				for i = 1, if d.low then 4 else 8 do
 					local turn = i / 8 * 2 * math.pi + c.seed
 					local r = a.radius * (0.4 + 0.9 * out)
 					local w = 1.7 * gone * (0.7 + 0.5 * Ease.rand(i))
-					d:ball(at * CFrame.new(math.cos(turn) * r, 0.5 + out * 0.8, math.sin(turn) * r), w, PAPER, 0.85 * gone, "smooth")
+					d:ball(at * CFrame.new(math.cos(turn) * r, 0.5 + out * 0.8, math.sin(turn) * r), w, DUST, 0.5 * gone, "smooth")
 				end
 			end
 		end,
