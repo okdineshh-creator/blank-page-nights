@@ -7,7 +7,7 @@
 -- fill   eight taps: pages fall in, ink climbs, a candle flares, the shelves spin faster, a new camera each time
 -- hush   the stopper drops, everything holds its breath
 -- split  the library opens: a bright wing above, a burning archive below, both pull at the vessel
--- pull   one side wins. The vessel races past one gate for every step of rarity
+-- pull   one side wins. The vessel races past one gate for every step: F to SS for a forged beast, or the rarities
 -- land   it stops over an open book in that wing
 -- crack  three cracks, then it bursts
 -- climb  somebody climbs out of the page as a drawing and gets their colour back
@@ -16,12 +16,21 @@
 -- A grimoire has a shorter way: the candles light by themselves in the colour of its magic, pages melt into a pool
 -- of ink on the desk (enter, fill), and the book rises out of it, grey at first (climb, card). No vessel, no wings.
 -- Ten at once: ten shut books light up in a row, the best one comes forward, then a list of all of them.
+--
+-- A devil goes through all of it up to land, as if it were an SS. Then (Devil.luau draws it):
+-- dread  the lights go out, the shelves open their eyes, a heart beats
+-- tear   the vessel is crushed, two hands rip the air open
+-- climb  it jumps out as a black shape, the ground breaks, and the library burns in its colour
+-- gift   its grimoire comes down on chains, they snap, it opens
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Kit = require(Shared.Kit)
 local Theme = require(Shared.Theme)
 local Arrive = require(script.Parent.Arrive)
+local Bits = require(script.Parent.Bits)
+local Devil = require(script.Parent.Devil)
+local Ranks = require(script.Parent.Ranks)
 local Set = require(script.Parent.Set)
 
 local Ease = Kit.Ease
@@ -30,8 +39,14 @@ type Draw = Kit.Draw
 export type Win = {
 	kind: string, -- beast ally book
 	id: string,
-	rarity: string,
-	order: number, -- 1 common to 6 mythic
+	order: number, -- how big the show gets, 1 to 6
+	steps: { Ranks.Step }, -- the gates on its way, F to SS or common to mythic
+	step: number, -- the last gate it reaches
+	color: Color3,
+	paint: string, -- the coat of the shelves that belongs to it
+	sting: string, -- the sound of its arrival
+	letter: string?, -- its rank, if it has one
+	devil: boolean,
 	element: string,
 	isNew: boolean,
 	star: number,
@@ -57,8 +72,9 @@ export type Hand = {
 	ring: (self: any, i: number, cf: CFrame, paint: string) -> (),
 	piece: (self: any, name: string, cf: CFrame?, paint: string?) -> (), -- tearup teardown desk book altar bright burning; no cf = hidden
 	vessel: (self: any, root: CFrame?, bones: { [string]: CFrame }) -> (),
-	creature: (self: any, root: CFrame?, colour: number, power: number) -> (),
-	cue: (self: any, kind: string, a: any?, b: any?) -> (), -- sound name pitch, shake power, flash color alpha, split power, clip name
+	creature: (self: any, root: CFrame?, colour: number, power: number, shade: Color3?) -> (), -- shade = a dark shape instead of a drawing
+	gift: (self: any, root: CFrame?, colour: number, power: number) -> (), -- the grimoire that came with a devil
+	cue: (self: any, kind: string, a: any?, b: any?) -> (), -- sound name pitch, shake power, flash color alpha, split power, clip name, giftclip name
 }
 
 local Show = {}
@@ -67,8 +83,10 @@ Show.__index = Show
 local V3, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 local rad, sin, cos, pi = math.rad, math.sin, math.cos, math.pi
 local at, lerp, bump = Ease.at, Ease.lerp, Ease.bump
+local flame, tongue, chain, pageAt = Bits.flame, Bits.tongue, Bits.chain, Bits.page
 
 local LONG = { enter = 1.6, hush = 1.1, split = 2.1, lead = 0.6, gate = 0.36, land = 1.0, crack = 1.25, climb = 2.5 }
+local DEVIL: { [string]: number } = { land = 1.5, dread = 3.7, tear = 2.0, climb = 3.5, gift = 2.7 }
 local QUICK = { enter = 0.4, hush = 0.34, split = 0.8, lead = 0.28, gate = 0.2, land = 0.45, crack = 0.5, climb = 1.35 }
 -- grimoires: pace = seconds between two candles, settle = a breath before the book rises
 local BOOK = { enter = 1.5, pace = 0.17, settle = 0.5, climb = 2.3 }
@@ -76,12 +94,13 @@ local BOOKQUICK = { enter = 0.3, pace = 0.055, settle = 0.12, climb = 1.3 }
 local BOOKTEN = { enter = 0.3, pace = 0.15, settle = 0.42, climb = 1.5 }
 
 Show.Taps = 8
+Show.Stamp = 0.42 -- when the letter of its rank slams down on the card
 Show.Pages = 20
 Show.Rings = 13 -- how many rings of shelves exist, 9 on weak phones
 Show.RingsLow = 9
 
-local RARITY = Theme.Rarity :: { [string]: { name: string, color: Color3, order: number } }
-local ORDER = { "common", "uncommon", "rare", "epic", "legendary", "mythic" }
+-- how long after the one before each gate of the ranks comes, in gates. The way from A to SS is meant to feel far
+local PACE = { 0, 0.7, 0.7, 0.75, 0.95, 1.3, 1.8, 2.4 }
 local WHITE, INK = Theme.Color.white, Theme.Color.ink
 local PAGE, OLD, GOLD, PALE = Theme.Color.parchment, Theme.Color.oldPage, Theme.Color.gold, Theme.Color.goldPale
 local EMBER, FIRE, HOT = Theme.hex("FF5A1E"), Theme.hex("FF8A2B"), Theme.hex("FFC24D")
@@ -96,6 +115,9 @@ local MOODS: { [string]: Mood } = {
 	split = { ambient = Theme.hex("A48C80"), sun = Theme.hex("FFE9C4"), sunPower = 1.7, back = Theme.hex("1A0E14"), bloom = 0.75, contrast = 0.1, saturation = 0.1, tint = WHITE },
 	bright = { ambient = Theme.hex("C0B4AC"), sun = Theme.hex("FFF2D2"), sunPower = 1.55, back = Theme.hex("FFF3D6"), bloom = 0.4, contrast = 0.04, saturation = 0.1, tint = Theme.hex("FFFAF0") },
 	burning = { ambient = Theme.hex("8C5046"), sun = Theme.hex("FFAE74"), sunPower = 1.55, back = Theme.hex("2A0806"), bloom = 0.8, contrast = 0.12, saturation = 0.12, tint = Theme.hex("FFF1E8") },
+	-- a devil: every light is out, then the library burns in its colour
+	void = { ambient = Theme.hex("1B1230"), sun = Theme.hex("7A2A44"), sunPower = 0.4, back = Theme.hex("030105"), bloom = 0.9, contrast = 0.18, saturation = -0.05, tint = WHITE },
+	hell = { ambient = Theme.hex("5A2A38"), sun = Theme.hex("FF9A84"), sunPower = 1.25, back = Theme.hex("0C0206"), bloom = 0.95, contrast = 0.15, saturation = 0.14, tint = Theme.hex("FFF0EC") },
 }
 Show.Moods = MOODS
 
@@ -105,7 +127,7 @@ local DUSK: { [string]: Mood } = {
 	bright = { ambient = Theme.hex("5C4F88"), sun = Theme.hex("CDBCFF"), sunPower = 0.95, back = Theme.hex("2A1E52"), bloom = 0.75, contrast = 0.12, saturation = 0.12, tint = WHITE },
 	burning = { ambient = Theme.hex("5E3A56"), sun = Theme.hex("FFC4A8"), sunPower = 1.1, back = Theme.hex("12060E"), bloom = 0.9, contrast = 0.14, saturation = 0.1, tint = WHITE },
 }
-local AWE = { 0, 0, 0.35, 0.72, 0.9, 1 } -- how far it goes for common, uncommon, rare, epic, legendary, mythic
+local AWE = { 0, 0, 0.35, 0.72, 0.9, 1 } -- how far it goes, by the size of the find
 
 local function mixMood(a: Mood, b: Mood, x: number): Mood
 	return {
@@ -121,9 +143,16 @@ export type Show = typeof(setmetatable(
 	{} :: {
 		win: Win,
 		book: boolean, -- a grimoire: stays in the library, no vessel
-		others: { Win }?, -- everything that was won, when it was more than one
+		others: { Win }?, -- the row of ten books
+		all: { Win }?, -- everything that was won, when it was more than the winner and its gift
+		gift: Win?, -- the grimoire that a devil brings
+		front: Win, -- who is on the card
+		sure: number?, -- the step that was promised before the show
 		home: Mood, -- the library lit by the book's own magic
+		loot: { Bits.Loot }?, -- what goes into the ink instead of pages, one for every page
+		luck: string?, -- lucky, ultra
 		bright: boolean, -- which wing wins
+		fallen: boolean, -- a devil has taken the wing
 		short: boolean,
 		calm: boolean, -- flashes are off
 		low: boolean,
@@ -137,7 +166,10 @@ export type Show = typeof(setmetatable(
 		lastTap: number,
 		rings: { Ring },
 		spin: number,
-		scroll: number,
+		cover: number, -- how far the covers of the vessel are open, in degrees
+		gate: { number }, -- when each gate flies past, in seconds of the pull
+		road: { number }, -- how far the shelves have rushed after so many steps of `beat` seconds
+		beat: number,
 		mood: Mood,
 		moodFrom: Mood,
 		shotFrom: Shot?,
@@ -146,7 +178,7 @@ export type Show = typeof(setmetatable(
 		shotKey: string,
 		shot: Shot,
 		skipped: boolean,
-		cracks: number,
+		past: number, -- seconds spent on the card before this one
 		cardFrom: number, -- added to the card's own clock, so a tap can finish it at once
 		hand: Hand,
 		aspect: number, -- screen width / height
@@ -154,7 +186,65 @@ export type Show = typeof(setmetatable(
 	Show
 ))
 
-function Show.new(hand: Hand, win: Win, o: { bright: boolean, short: boolean, calm: boolean, aspect: number?, others: { Win }? }): Show
+-- Plans the pull: when each gate comes and how fast the shelves rush. Between the last gates it slows down as if
+-- it wanted to stop, and is torn on again. The rush ends exactly where it began, so the finely made shelves
+-- stand around the winner.
+local function map(self: any)
+	local len, win, gates = self.len, self.win, self.gate
+	local ranked = win.letter ~= nil or win.devil
+	local t = len.lead
+	for g = 1, win.step do
+		if g > 1 then
+			local pace = if ranked then PACE[g] else 1 + 0.35 * math.max(0, g - 3)
+			if self.sure and g < self.sure then
+				pace = 0.24 -- what was promised is smashed in one go
+			end
+			t += len.gate * pace
+		end
+		gates[g] = t
+	end
+	local last = t
+	local whole = last + len.gate * 1.1
+	local over = whole + len.land * 0.6
+	local function speed(x: number): number
+		if x >= whole then
+			return 62 * (1 - Ease.outQuad(at(x - whole, 0, len.land * 0.6)))
+		end
+		local v = 250 * Ease.inQuad(at(x, 0, len.lead)) * (1 - 0.75 * Ease.smooth(at(x, last + len.gate * 0.1, whole)))
+		for g = 5, #gates do
+			local from, to = gates[g - 1], gates[g]
+			if x > from and x < to then
+				v *= 1 - math.clamp((to - from) / len.gate - 0.9, 0, 0.8) * bump(at(x, from, to))
+			end
+		end
+		return v
+	end
+	local n = math.ceil(over * 60)
+	local road, sum = { 0 }, 0
+	for i = 1, n do
+		sum += speed((i - 0.5) / n * over) * over / n
+		road[i + 1] = sum
+	end
+	local lap = #self.rings * Set.Tall
+	local k = math.max(1, math.round(sum / lap)) * lap / sum
+	for i, d in road do
+		road[i] = d * k
+	end
+	self.road, self.beat = road, over / n
+end
+
+export type Options = {
+	bright: boolean, -- which wing wins
+	short: boolean,
+	calm: boolean,
+	aspect: number?,
+	all: { Win }?, -- everything that was won, for the list at the end
+	gift: Win?, -- the grimoire that came with a devil
+	sure: number?, -- the step that was promised, for example S
+	loot: { Bits.Loot }?, -- what goes into the ink. Nothing = torn pages
+	luck: string?, -- lucky, ultra
+}
+function Show.new(hand: Hand, win: Win, o: Options): Show
 	local rings = {}
 	local n = if hand.low then Show.RingsLow else Show.Rings
 	for i = 1, n do
@@ -165,28 +255,40 @@ function Show.new(hand: Hand, win: Win, o: { bright: boolean, short: boolean, ca
 		len.enter = QUICK.enter -- a rare find starts like any other, then takes its time
 	end
 	local book = win.kind == "book"
+	local others = if book then o.all else nil
 	if book then
-		len = table.clone(if o.others then BOOKTEN elseif o.short and win.order < 5 then BOOKQUICK else BOOK) :: { [string]: number }
+		len = table.clone(if others then BOOKTEN elseif o.short and win.order < 5 then BOOKQUICK else BOOK) :: { [string]: number }
 		len.enter = if o.short then BOOKQUICK.enter else BOOK.enter
 	else
 		len.pace, len.settle = 0.075, if o.short then 0.3 else 0.62
 		len.crack += math.max(0, win.order - 3) * (if o.short then 0.2 else 0.35)
 	end
 	len.climb += math.max(0, win.order - 3) * 0.2
+	if win.devil then
+		for name, time in DEVIL do
+			len[name] = time
+		end
+	end
 	local home = table.clone(MOODS.lit)
 	home.sun, home.ambient = home.sun:Lerp(win.tone.light, 0.45), home.ambient:Lerp(win.tone.main, 0.2)
-	return setmetatable({
-		win = win, book = book, others = o.others, home = home, bright = o.bright and not book, short = o.short, calm = o.calm, low = hand.low, len = len,
+	local self = setmetatable({
+		win = win, book = book, others = others, all = o.all, gift = if win.devil then o.gift else nil, front = win, sure = o.sure, loot = o.loot, luck = o.luck,
+		home = home, bright = o.bright and not book, fallen = false, short = o.short, calm = o.calm, low = hand.low, len = len,
 		phase = "enter", t = 0, before = -1, clock = 0, pours = {}, queued = 0, lastTap = 0,
-		rings = rings, spin = 0, scroll = 0, mood = MOODS.night, moodFrom = MOODS.night,
+		rings = rings, spin = 0, cover = 0, gate = {}, road = {}, beat = 1, mood = MOODS.night, moodFrom = MOODS.night,
 		shotFrom = nil, shotAt = 0, shotBlend = 0, shotKey = "", shot = { pos = V3(0, 20, -52), look = V3(0, 8, 0), fov = 50, roll = 0 },
-		skipped = false, cracks = 0, cardFrom = 0, hand = hand, aspect = o.aspect or 2,
+		skipped = false, past = 0, cardFrom = 0, hand = hand, aspect = o.aspect or 2,
 	}, Show) :: any
+	if not book then
+		map(self)
+	end
+	return self
 end
 
 -- ───────────────────────── small helpers ─────────────────────────
-function Show.color(self: Show, order: number?): Color3
-	return RARITY[ORDER[order or self.win.order]].color
+-- the colour of a step, or of the find itself
+function Show.color(self: Show, step: number?): Color3
+	return if step then self.win.steps[step].color else self.win.color
 end
 
 -- When a great find arrives the picture is only ink and paper for a blink, then the colour hits.
@@ -215,32 +317,41 @@ local function goTo(self: Show, phase: string)
 end
 
 local function wingName(self: Show): string
-	return if self.book then "night" elseif self.bright then "bright" else "burning"
+	return if self.book then "night" elseif self.fallen then "devil" elseif self.bright then "bright" else "burning"
 end
 -- seconds since the winner began to climb out
 local function climbed(self: Show): number
+	local more = if self.gift then self.len.gift else 0
 	if self.phase == "climb" then
 		return self.t
+	elseif self.phase == "gift" then
+		return self.len.climb + self.t
 	elseif self.phase == "card" or self.phase == "list" then
-		return self.len.climb + self.t + (if self.phase == "list" then 9 elseif self.skipped then 3 else 0)
+		return self.len.climb + more + self.past + self.t + (if self.phase == "list" then 9 elseif self.skipped then 3 else 0)
 	end
 	return 0
 end
 
 -- how much the find has lit up the wing so far, 0 to 1
 local function awe(self: Show): number
+	if self.fallen then
+		return 1
+	end
 	local rise = self.len.climb * 0.62
 	return AWE[self.win.order] * Ease.smooth(at(climbed(self), rise, rise + 0.6))
 end
 
 local function dusk(self: Show): Mood
+	if self.fallen then
+		return MOODS.hell
+	end
 	local m, c = table.clone(DUSK[wingName(self)]), self:color()
 	m.ambient, m.sun, m.back = m.ambient:Lerp(c, 0.2), m.sun:Lerp(c, 0.3), m.back:Lerp(c, 0.1)
 	return m
 end
 
 local function wingMood(self: Show): Mood
-	return if self.book then self.home else MOODS[wingName(self)]
+	return if self.book then self.home elseif self.fallen then MOODS.hell else MOODS[wingName(self)]
 end
 
 -- how full the vessel is, 0 to 1, with a small bounce after every pour
@@ -259,27 +370,25 @@ local function sinceLast(self: Show): number
 end
 
 function Show.gates(self: Show): number
-	return self.win.order
+	return self.win.step
 end
 
--- when gate g flies past, in seconds of the pull
-local function gateTime(self: Show, g: number): number
-	-- the last steps take longer, so a climb feels like a climb
-	local extra = 0
-	for k = 4, g do
-		extra += self.len.gate * 0.35 * (k - 3)
-	end
-	return self.len.lead + (g - 1) * self.len.gate + extra
-end
 local function pullLength(self: Show): number
-	return gateTime(self, self:gates()) + self.len.gate * 1.1
+	return self.gate[#self.gate] + self.len.gate * 1.1
 end
 
--- which rarity step the pull has reached and how long ago, for the words on screen
+-- how far the shelves have rushed past, in studs, t seconds after the pull began
+local function rushed(self: Show, t: number): number
+	local road = self.road
+	local x = math.clamp(t / self.beat, 0, #road - 1)
+	local i = math.floor(x)
+	return lerp(road[i + 1], road[math.min(i + 2, #road)], x - i)
+end
+
+-- which step the pull has reached and how long ago, for the words on screen
 function Show.step(self: Show): (number, number)
 	local n, since = 0, 0
-	for g = 1, self:gates() do
-		local time = gateTime(self, g)
+	for g, time in self.gate do
 		if self.t >= time then
 			n, since = g, self.t - time
 		end
@@ -289,16 +398,7 @@ end
 
 -- the vessel's glow: plain ink first, then the colour of every gate it passed
 local function glowOrder(self: Show): number
-	if self.phase ~= "pull" then
-		return if self.phase == "land" or self.phase == "crack" or self.phase == "climb" or self.phase == "card" then self:gates() else 0
-	end
-	local n = 0
-	for g = 1, self:gates() do
-		if self.t >= gateTime(self, g) then
-			n = g
-		end
-	end
-	return n
+	return if self.phase == "pull" then (self:step()) else self:gates()
 end
 
 -- ───────────────────────── the clock ─────────────────────────
@@ -335,6 +435,9 @@ function Show.skip(self: Show)
 		return
 	end
 	self.skipped = true
+	if self.win.devil then
+		self.fallen, self.bright = true, false
+	end
 	for _, ring in self.rings do
 		ring.paint = wingName(self)
 	end
@@ -342,22 +445,45 @@ function Show.skip(self: Show)
 	for i = 1, Show.Taps do
 		self.pours[i] = self.clock - 9
 	end
-	if self.phase ~= "climb" then
+	if self.phase ~= "climb" and self.phase ~= "gift" then
 		self.hand:cue("clip", "arrive", 9)
+	end
+	if self.gift then
+		self.hand:cue("giftclip", "arrive")
 	end
 	goTo(self, "card")
 	self.shotFrom = nil
 	self.moodFrom = wingMood(self)
-	self.hand:cue("sound", "library." .. self.win.rarity, 1)
+	self.hand:cue("sound", self.win.sting, 1)
 	if not self.book then
 		self.hand:cue("music", if self.bright then "libraryBright" else "libraryBurning")
 	end
 end
 
--- the list of everything won at once
+-- everything that was won at once
 function Show.list(self: Show)
+	self.past += self.t
 	goTo(self, "list")
 	self.hand:cue("sound", "library.page", 1)
+end
+
+-- What comes after this card: "gift" a devil's grimoire, "list" everything else, or nothing.
+function Show.more(self: Show): string?
+	return if self.phase ~= "card" then nil elseif self.gift and self.front ~= self.gift then "gift" elseif self.all then "list" else nil
+end
+-- turns the page. false if this was the last one
+function Show.next(self: Show): boolean
+	local more = self:more()
+	if more == "list" then
+		self:list()
+	elseif more == "gift" then
+		self.past += self.t
+		goTo(self, "card")
+		self.front, self.cardFrom = self.gift :: Win, 0
+		self.hand:cue("sound", "library.page", 1)
+		self.hand:cue("sound", (self.gift :: Win).sting, 1)
+	end
+	return more ~= nil
 end
 
 function Show.done(self: Show): boolean
@@ -460,14 +586,15 @@ function Show.update(self: Show, dt: number)
 			hand:cue("shake", 0.4)
 		end
 		for g = 1, self:gates() do
-			if passed(self, gateTime(self, g)) then
-				hand:cue("sound", "library.gate", 0.85 + g * 0.11)
-				hand:cue("shake", 0.18 + g * 0.09)
-				if g == self:gates() or not self.short then -- a quick pull passes them too fast to flash for each
-					hand:cue("flash", self:color(g), 0.12 + g * 0.05)
+			if passed(self, self.gate[g]) then
+				local size = self.win.steps[g].order
+				hand:cue("sound", "library.gate", 0.85 + g * (if #self.win.steps > 6 then 0.09 else 0.11))
+				hand:cue("shake", 0.18 + size * 0.09)
+				if g == self:gates() or not self.short and not (self.sure and g < self.sure) then -- a quick pull passes them too fast to flash for each
+					hand:cue("flash", self:color(g), 0.12 + size * 0.05)
 				end
-				if g >= 4 then
-					hand:cue("split", 0.2 + g * 0.08)
+				if size >= 4 then
+					hand:cue("split", 0.2 + size * 0.08)
 				end
 			end
 		end
@@ -480,7 +607,78 @@ function Show.update(self: Show, dt: number)
 			hand:cue("shake", 0.3)
 		end
 		if self.t >= len.land then
-			goTo(self, "crack")
+			goTo(self, if self.win.devil then "dread" else "crack")
+		end
+	elseif phase == "dread" then
+		if passed(self, 0.35) then
+			hand:cue("sound", "library.dark", 1)
+			hand:cue("duck", len.dread + Devil.Crack)
+		end
+		for k = 1, 3 do
+			if passed(self, 0.45 + k * 0.26) then
+				hand:cue("sound", "library.out", 1.1 - k * 0.13) -- the shelves go out from the ends to the middle
+				hand:cue("shake", 0.1 + k * 0.08)
+			end
+		end
+		if passed(self, Devil.Dark) then
+			self.fallen, self.bright = true, false
+		end
+		for k, time in Devil.Beats do
+			if passed(self, time) then
+				hand:cue("sound", "library.heart", 0.9 + k * 0.05)
+				hand:cue("shake", 0.22 + k * 0.1)
+			end
+		end
+		if passed(self, 2) then
+			hand:cue("sound", "library.eyes", 1)
+		end
+		if self.t >= len.dread then
+			goTo(self, "tear")
+		end
+	elseif phase == "tear" then
+		if passed(self, 0) then
+			hand:cue("sound", "library.crush", 1)
+			hand:cue("shake", 0.5)
+		end
+		if passed(self, Devil.Crack) then
+			hand:cue("sound", "library.tear", 1)
+			hand:cue("flash", self:color(), 0.45)
+			hand:cue("shake", 0.7)
+			hand:cue("split", 0.8)
+		end
+		if passed(self, Devil.Grip) then
+			hand:cue("sound", "library.grip", 1)
+			hand:cue("shake", 0.45)
+		end
+		if passed(self, Devil.Rip) then
+			hand:cue("sound", "library.rip", 1)
+			hand:cue("shake", 0.8)
+			hand:cue("split", 0.6)
+		end
+		if self.t >= len.tear then
+			goTo(self, "climb")
+		end
+	elseif phase == "gift" then
+		if passed(self, 0) then
+			hand:cue("giftclip", "climb")
+			hand:cue("sound", "library.drop", 1)
+		end
+		for k, time in Devil.Snaps do
+			if passed(self, time) then
+				hand:cue("sound", "library.chain", 0.9 + k * 0.08)
+				hand:cue("shake", 0.2 + k * 0.06)
+			end
+		end
+		if passed(self, Devil.Open) then
+			local gift = self.gift :: Win
+			hand:cue("giftclip", "arrive")
+			hand:cue("sound", "library.colour", 1)
+			hand:cue("sound", gift.sting, 1)
+			hand:cue("flash", gift.color, 0.3)
+			hand:cue("shake", 0.4)
+		end
+		if self.t >= len.gift then
+			goTo(self, "card")
 		end
 	elseif phase == "crack" then
 		for k = 1, 3 do
@@ -493,7 +691,21 @@ function Show.update(self: Show, dt: number)
 			goTo(self, "climb")
 		end
 	elseif phase == "climb" then
-		if passed(self, 0) then
+		if self.win.devil then
+			if passed(self, 0) then
+				hand:cue("clip", "climb", len.climb * 0.62)
+			end
+			if passed(self, Devil.Jump) then
+				hand:cue("sound", "library.leap", 1)
+			end
+			if passed(self, Devil.Slam) then
+				hand:cue("sound", "library.slam", 1)
+				hand:cue("shake", 1.3)
+				hand:cue("split", 1)
+				hand:cue("flash", self:color(), 0.3)
+				hand:cue("music", "libraryBurning")
+			end
+		elseif passed(self, 0) then
 			if self.book then
 				hand:cue("sound", "library.rise", if self.short then 1.3 else 1)
 				hand:cue("shake", 0.2 + self.win.order * 0.05)
@@ -512,11 +724,32 @@ function Show.update(self: Show, dt: number)
 		if passed(self, len.climb * 0.62) then
 			hand:cue("clip", "arrive", 0)
 			hand:cue("sound", "library.colour", 1)
-			hand:cue("sound", "library." .. self.win.rarity, 1)
-			hand:cue("shake", 0.2 + self.win.order * 0.06)
+			hand:cue("sound", self.win.sting, 1)
+			hand:cue("shake", if self.win.devil then 1.1 else 0.2 + self.win.order * 0.06)
+			if self.win.devil then
+				hand:cue("split", 1.2)
+			end
 		end
 		if self.t >= len.climb then
-			goTo(self, "card")
+			goTo(self, if self.gift then "gift" else "card")
+		end
+	elseif phase == "card" then
+		-- every line lands with its own small sound
+		local t, last = self.t + self.cardFrom, self.before + self.cardFrom
+		if self.cardFrom < 9 then
+			if last < 0.1 and t >= 0.1 then
+				hand:cue("sound", "library.name", 1)
+			end
+			for i = 1, #(self.front :: any).powers do
+				local time = 0.64 + i * 0.26
+				if last < time and t >= time then
+					hand:cue("sound", "library.line", 1 + i * 0.04)
+				end
+			end
+			if last < Show.Stamp and t >= Show.Stamp then
+				hand:cue("sound", if self.front.letter then "library.stamp" else "library.star", 1)
+				hand:cue("shake", if self.front.letter then 0.12 + self.front.order * 0.05 else 0)
+			end
 		end
 	end
 	self:run(dt)
@@ -528,30 +761,11 @@ function Show.tomeTime(self: Show, i: number): number
 	return 0.1 + (i - 1) / math.max(1, #all) * Show.Taps * self.len.pace
 end
 
--- how fast the shelves rush past, in studs a second, t seconds after the pull began
-local function rushAt(self: Show, t: number): number
-	local len, whole = self.len, pullLength(self)
-	if t < whole then
-		return 250 * Ease.inQuad(at(t, 0, len.lead)) * (1 - 0.75 * Ease.smooth(at(t, whole - len.gate, whole)))
-	end
-	return 62 * (1 - Ease.outQuad(at(t - whole, 0, len.land * 0.6)))
-end
--- the rush ends exactly where it began, so the finely made shelves stand around the winner
-local function rushScale(self: Show): number
-	local over = pullLength(self) + self.len.land * 0.6
-	local sum, n = 0, 240
-	for i = 1, n do
-		sum += rushAt(self, (i - 0.5) / n * over) * over / n
-	end
-	local lap = #self.rings * Set.Tall
-	return math.max(1, math.round(sum / lap)) * lap / sum
-end
-
 -- shelves, light and camera
 function Show.run(self: Show, dt: number)
 	local phase, t, len = self.phase, self.t, self.len
-	-- how fast the shelves turn (degrees a second) and rush past (studs a second)
-	local turn, rush = 3, 0
+	-- how fast the shelves turn (degrees a second) and how far they rush in this frame
+	local turn, step = 3, 0
 	if phase == "fill" then
 		turn = 4 + #self.pours * 5 + 90 * math.exp(-sinceLast(self) * 7)
 	elseif phase == "hush" then
@@ -560,22 +774,27 @@ function Show.run(self: Show, dt: number)
 		turn = 14 + 60 * (1 - at(t, 0, 0.5))
 	elseif phase == "pull" then
 		turn = 30
-		rush = rushAt(self, t) * rushScale(self)
+		step = rushed(self, t) - rushed(self, t - dt)
 	elseif phase == "land" then
 		turn = lerp(30, 3, at(t, 0, len.land))
-		rush = rushAt(self, pullLength(self) + t) * rushScale(self)
+		local whole = pullLength(self)
+		step = rushed(self, whole + t) - rushed(self, whole + t - dt)
+	elseif phase == "dread" or phase == "tear" then
+		turn = 0 -- it holds its breath
+	elseif self.fallen then
+		turn = 7
 	end
 	self.spin += turn * dt
-	if phase == "crack" and self.before <= 0 then
+	if (phase == "crack" or phase == "dread") and self.before <= 0 then
 		-- settle on whole steps
 		for _, ring in self.rings do
 			ring.y = math.round((ring.y + 9) / Set.Tall) * Set.Tall - 9
 		end
 	end
-	if rush > 0 then
+	if step > 0 then
 		local n = #self.rings
 		local whole = n * Set.Tall
-		local step = rush * dt * (if self.bright then -1 else 1)
+		step *= if self.bright then -1 else 1
 		for _, ring in self.rings do
 			ring.y += step
 			if ring.y < -whole / 2 - 9 then
@@ -598,11 +817,29 @@ function Show.run(self: Show, dt: number)
 		for _, ring in self.rings do
 			ring.paint = wingName(self)
 		end
+	elseif phase == "dread" then
+		-- the light goes out from both ends to the middle
+		for _, ring in self.rings do
+			local far = math.abs(ring.y + 9) / Set.Tall
+			if t > 0.4 + math.max(0, 5 - far) * 0.15 then
+				ring.paint = "void"
+			end
+		end
+	elseif phase == "tear" then
+		for _, ring in self.rings do
+			ring.paint = "void"
+		end
+	elseif self.win.devil and climbed(self) > 0 then
+		-- and comes back in its colour, from the middle to both ends
+		local s = climbed(self) - self.len.climb * 0.62
+		for _, ring in self.rings do
+			ring.paint = if s > 0.04 + math.abs(ring.y + 9) / Set.Tall * 0.1 then "devil" else "void"
+		end
 	elseif self.win.order >= 4 and (phase == "climb" or phase == "card" or phase == "list") then
 		-- a rare find: its colour runs along the shelves, up and down from the middle
 		local s = climbed(self) - self.len.climb * 0.62
 		for _, ring in self.rings do
-			ring.paint = wingName(self) .. (if s > 0.06 + math.abs(ring.y + 9) / Set.Tall * 0.11 then self.win.rarity else "")
+			ring.paint = wingName(self) .. (if s > 0.06 + math.abs(ring.y + 9) / Set.Tall * 0.11 then self.win.paint else "")
 		end
 	end
 
@@ -616,6 +853,19 @@ function Show.run(self: Show, dt: number)
 		to, over = MOODS.split, 0.25
 	elseif phase == "pull" then
 		to, over = wingMood(self), pullLength(self) * 0.7
+	elseif phase == "dread" then
+		to, over = MOODS.void, 1.2
+		if t > 1.3 then
+			self.moodFrom = MOODS.void
+			to = mixMood(MOODS.void, MOODS.hell, 0.35 * Devil.beat(t))
+		end
+	elseif phase == "tear" then
+		to, over = mixMood(MOODS.void, MOODS.hell, if t < Devil.Crack then 0 else 0.25 + 0.5 * math.exp(-(t - Devil.Crack) * 3)), 0
+	elseif self.win.devil and climbed(self) > 0 then
+		-- dim while it is only a shape, a flare when it lands, all of it when its colour comes
+		local s, rise = climbed(self), len.climb * 0.62
+		local flare = if s > Devil.Slam then 0.5 * math.exp(-(s - Devil.Slam) * 3) else 0
+		to, over = mixMood(MOODS.void, MOODS.hell, math.max(0.3 + flare, at(s, rise, rise + 0.15))), 0
 	elseif phase ~= "enter" then
 		to, over = wingMood(self), 0.3
 		local k = awe(self)
@@ -626,7 +876,7 @@ function Show.run(self: Show, dt: number)
 	if phase == "fill" then
 		self.mood = mixMood(self.mood, to, math.min(1, dt * 9))
 	else
-		self.mood = mixMood(self.moodFrom, to, Ease.smooth(at(t, 0, over)))
+		self.mood = if over > 0 then mixMood(self.moodFrom, to, Ease.smooth(at(t, 0, over))) else to
 	end
 	self:aim(dt)
 end
@@ -652,6 +902,33 @@ end
 -- the lowest point of the winner once it stands or floats
 local function foot(self: Show): number
 	return Set.BookTop + math.max(0, self.win.lift - self.win.tall / 2)
+end
+
+-- where a devil's grimoire hangs: beside its shoulder, on the left of the screen
+local function giftHome(self: Show): Vector3
+	local gift = self.gift :: Win
+	return V3(math.max(room(self) * 0.42 + 0.4, (self.win.wide + gift.wide) * 0.42 + 0.4), math.max(foot(self) + self.win.tall * 0.62, Set.BookTop + gift.tall * 0.5 + 0.8), -2.5)
+end
+-- and where it is right now
+local function giftNow(self: Show): CFrame
+	local clock, home = self.clock, giftHome(self)
+	local float = V3(0, sin(clock * 1.7) * 0.22, 0)
+	if self.phase == "gift" then
+		local t = self.t
+		-- it falls into its chains and swings
+		local fall = Ease.back(at(t, 0, 0.42))
+		local shake = 0
+		for _, time in Devil.Snaps do
+			if t >= time then
+				shake = math.max(shake, math.exp(-(t - time) * 9))
+			end
+		end
+		local free = at(t, Devil.Snaps[4], Devil.Open + 0.3)
+		return CF(home + V3(0, 26 * (1 - fall), 0) + float * free) * ANG(0, 0.12 * free, sin(clock * 47) * 0.12 * shake + 0.16 * sin(clock * 2.2) * (1 - free))
+	end
+	local x = if self.front == self.gift then Ease.smooth(at(self.t, 0, 0.55)) else 0
+	local front = V3(1.5, math.max(home.Y, Set.BookTop + 6), -room(self) * 0.6 - 5)
+	return CF(home:Lerp(front, x) + float) * ANG(0, 0.12 + sin(clock * 0.8) * 0.1, 0)
 end
 
 function Show.view(self: Show): (Shot, string, number)
@@ -709,9 +986,49 @@ function Show.view(self: Show): (Shot, string, number)
 		local pos, look = spots[n], looks[n]
 		return { pos = look + (pos - look) * (1 - 0.1 * math.exp(-s * 10) - 0.03 * s), look = look, fov = 48, roll = ({ [0] = 0, 4, -5, 0 })[n] }, "crack" .. n, if self.calm or n == 0 then 0.3 else 0
 	end
+	if phase == "dread" then
+		local x = Ease.smooth(at(t, 0, 1.4))
+		if t < 1.4 then
+			return { pos = V3(lerp(-5, -2.4, x), lerp(8.5, 10.5, x), lerp(-27, -20, x) * narrow), look = V3(0, lerp(9.5, 12, x), 0), fov = lerp(54, 46, x), roll = lerp(0, -3, x) }, "dread", 0.4
+		elseif t < 2.3 then
+			-- from the foot of the vessel up at the wall of eyes
+			local y = Ease.smooth(at(t, 1.4, 2.3))
+			return { pos = V3(lerp(9, 7.4, y), lerp(5.2, 4.4, y), -15 * narrow), look = V3(lerp(-6, -5, y), lerp(19, 22, y), 30), fov = 66 - 4 * Devil.beat(t), roll = lerp(5, 8, y) }, "eyes", if self.calm then 0.35 else 0
+		end
+		local y = Ease.smooth(at(t, 2.3, len.dread))
+		return { pos = V3(0, lerp(12, 12.7, y), (-17 + 3.6 * y + 1.6 * Devil.beat(t)) * narrow), look = V3(0, 12.9, 0), fov = 46, roll = lerp(-2, 2, y) }, "stare", if self.calm then 0.35 else 0
+	elseif phase == "tear" then
+		if t < Devil.Crack then
+			return { pos = V3(0, 12.7, -15 * narrow), look = V3(0, 12.9, 0), fov = 46 - 10 * Ease.inQuad(at(t, 0, Devil.Crush)), roll = 0 }, "crush", 0
+		end
+		local x = Ease.outCubic(at(t, Devil.Crack, len.tear))
+		return { pos = V3(lerp(-7, -4.5, x), lerp(6.5, 5, x), lerp(-30, -34, x) * narrow), look = V3(0, lerp(15, 16, x), 6), fov = lerp(60, 72, x), roll = lerp(-6, -3, x) }, "tear", if self.calm then 0.3 else 0
+	end
 	-- climb and card look at the creature: low and close first, then the whole body with room for the card
 	local size = room(self)
 	local top = foot(self)
+	if phase == "climb" and self.win.devil then
+		local tall, rise = self.win.tall, len.climb * 0.62
+		if t < Devil.Slam + 0.12 then
+			local x = at(t, 0, Devil.Slam)
+			return { pos = V3(lerp(-4.5, -2.6, x), lerp(5, 4, x), lerp(-34, -27, x) * narrow), look = V3(0, lerp(16, top + tall * 0.7, Ease.inQuad(x)), 4 * (1 - x)), fov = 70, roll = lerp(-3, 2, x) }, "leap", if self.calm then 0.3 else 0
+		elseif t < rise then
+			-- nose to nose with a black shape
+			local x = at(t, Devil.Slam + 0.12, rise)
+			return { pos = V3(lerp(3.4, 2.2, x), top + tall * 0.26, (-6.5 - size * lerp(0.62, 0.5, x)) * narrow), look = V3(0, top + tall * lerp(0.66, 0.74, x), 0), fov = 52, roll = lerp(7, 4, x) }, "shape", if self.calm then 0.3 else 0
+		end
+		local x = Ease.outCubic(at(t, rise, len.climb))
+		return { pos = V3(lerp(-2.2, -0.6, x), top + tall * lerp(0.1, 0.34, x), (-7 - size * lerp(0.8, 1.7, x)) * narrow), look = V3(0, top + tall * lerp(0.6, 0.56, x), 0), fov = lerp(66, 56, x), roll = lerp(-7, 0, x) }, "roar", if self.calm then 0.3 else 0
+	elseif phase == "gift" then
+		local home = giftHome(self)
+		if t < Devil.Open + 0.1 then
+			local x = Ease.smooth(at(t, 0, Devil.Open))
+			return { pos = home + V3(lerp(-5, -3, x), lerp(-3.4, -1.2, x), lerp(-15, -11.5, x) * narrow), look = home + V3(0, lerp(1.6, 0, x), 0), fov = 54, roll = lerp(-6, -2, x) }, "gift", if self.calm then 0.4 else 0.18
+		end
+		local x = Ease.outCubic(at(t, Devil.Open + 0.1, len.gift))
+		local both = (home + V3(0, top + self.win.tall * 0.5, 0)) / 2
+		return { pos = V3(both.X - 1.5, both.Y - 1, (-9 - size * lerp(1.25, 1.65, x)) * narrow), look = both, fov = 54, roll = lerp(3, 0, x) }, "both", if self.calm then 0.4 else 0.25
+	end
 	if phase == "climb" then
 		local rise = len.climb * 0.62
 		if t < rise then
@@ -723,6 +1040,16 @@ function Show.view(self: Show): (Shot, string, number)
 	end
 	if phase == "list" then
 		return { pos = V3(sin(clock * 0.4) * 0.8, 15, -34 * narrow), look = V3(0, 9, 0), fov = 52, roll = 0 }, "list", 0.5
+	end
+	if self.front == self.gift then
+		-- the grimoire comes forward, its beast waits behind it
+		local home = giftNow(self).Position
+		local wide = 5.6 * math.clamp(self.aspect / 2, 0.55, 1)
+		return { pos = home + V3(sin(clock * 0.45) * 0.4 - wide * 0.35, 0.4, -14.5 * narrow), look = home + V3(-wide, -0.2, 0), fov = 50, roll = 0 }, "book", if self.calm then 0.3 else 0.55
+	elseif self.gift then
+		-- room for two
+		local shift = math.min(size * 1.02, 15) * math.clamp(self.aspect / 2, 0.55, 1)
+		return { pos = V3(sin(clock * 0.45) * 0.5 - shift * 0.35, top + self.win.tall * 0.5, (-8 - size * 1.75) * narrow), look = V3(-shift, top + self.win.tall * 0.5, 0), fov = 52, roll = 0 }, "card", if self.skipped then 0 else 0.7
 	end
 	-- the creature stands left of the middle, the card on the right
 	local shift = math.min(size * 0.74, 6) * math.clamp(self.aspect / 2, 0.55, 1)
@@ -750,50 +1077,14 @@ function Show.aim(self: Show, _dt: number)
 end
 
 -- ───────────────────────── drawing ─────────────────────────
--- one tongue of fire: a drop with a real point
-local function drop(d: Draw, foot: Vector3, tip: Vector3, width: number, color: Color3)
-	local up = tip - foot
-	local dir = up.Unit
-	d:ball(Kit.Draw.along(foot + dir * width * 0.55, up), V3(width, width * 1.3, width), color)
-	d:cone(Kit.Draw.along(foot + dir * width * 0.72, up), width * 0.47, up.Magnitude - width * 0.72, color)
-end
-
-local function flame(d: Draw, p: Vector3, size: number, t: number, seed: number, bend: Vector3, bright: number, tone: Tone?)
-	if size <= 0.03 then
-		return
+local GATES = { "gate1", "gate2", "gate3", "gate4" } -- a layer for each gate that flies past
+-- The game keeps the parts of each layer apart (Canvas.on). What comes and goes is drawn on "loose", so that it does
+-- not push everything after it into other parts.
+local function on(d: Draw, layer: string)
+	local switch = (d.to :: any).on :: ((any, string) -> ())?
+	if switch then
+		switch(d.to, layer)
 	end
-	local f = 1 + 0.12 * sin(t * 11 + seed * 3) + 0.08 * sin(t * 17 + seed)
-	local tip = V3(sin(t * 5 + seed) * 0.18, 0, cos(t * 4 + seed * 2) * 0.18) * size + bend
-	local h = 3.7 * size * f
-	local outer, inner = if tone then tone.main else FIRE, if tone then tone.light else HOT
-	drop(d, p, p + V3(0, h, 0) + tip, 1.7 * size, outer)
-	drop(d, p + V3(0, 0.1 * size, -0.35 * size), p + V3(0, h * 0.72, -0.35 * size) + tip * 0.7, 1.1 * size, inner)
-	d:ball(p + V3(0, h * 0.2, -0.62 * size), V3(0.6 * size, h * 0.3, 0.6 * size), WHITE, 1)
-	d:ball(p + V3(0, h * 0.35, 0), 4.6 * size, inner, 0.09 * bright)
-	if not d.low then
-		d:ball(p + V3(0, h * 0.35, 0), 6.6 * size, outer, 0.05 * bright)
-	end
-end
-
--- a big tongue of fire that bends as it rises: soft lumps that shrink, then a point
-local function tongue(d: Draw, foot: Vector3, side: Vector3, h: number, w: number, q: number, color: Color3, lumps: number)
-	if h < 1 then
-		return
-	end
-	local tall = h * (1 + 0.08 * sin(q * 2.7))
-	local function spot(f: number): Vector3
-		return foot + V3(0, tall * f, 0) + side * (sin(q - f * 3.6) * w * 0.6 * f)
-	end
-	local last, top = foot, 0.62
-	for k = 1, lumps do
-		local f = top * k / lumps
-		local p = spot(f)
-		local wide = w * (1 - f * 0.72)
-		d:ball(Kit.Draw.along((last + p) / 2, p - last), V3(wide, (p - last).Magnitude * 1.5, wide), color)
-		last = p
-	end
-	local from = spot(top - 0.14)
-	d:cone(Kit.Draw.along(from, spot(1) - from), w * 0.3, (spot(1) - from).Magnitude, color)
 end
 
 local function candles(self: Show, d: Draw, desk: CFrame)
@@ -820,18 +1111,6 @@ local function candles(self: Show, d: Draw, desk: CFrame)
 	end
 end
 
-local function pageAt(d: Draw, cf: CFrame, size: number, glow: number, alpha: number, edge: Color3?)
-	d:box(cf, V3(2.3, 3.1, 0.06) * size, PAGE:Lerp(LIGHT, glow), alpha, if glow > 0.5 then "neon" else "smooth")
-	if d.low then
-		return
-	end
-	-- a torn corner and three lines of writing
-	d:box(cf * CF(1.0 * size, -1.3 * size, 0) * ANG(0, 0, 0.7), V3(0.9, 0.7, 0.05) * size, OLD, alpha, "smooth")
-	for k = 1, 3 do
-		d:box(cf * CF(-0.1 * size, (1.2 - k * 0.62) * size, 0), V3(1.6 - k * 0.16, 0.13, 0.1) * size, edge or INK, alpha * 0.8, "smooth")
-	end
-end
-
 -- where page i floats while it waits its turn
 local function orbit(self: Show, i: number): CFrame
 	local clock = self.clock
@@ -845,6 +1124,16 @@ local function orbit(self: Show, i: number): CFrame
 	return CF(sin(a) * r, y, -cos(a) * r) * ANG(0, -a + pi / 2 + (1 - x) * 6, 0) * ANG(sin(clock * 1.7 + i * 2) * 0.3, 0.5, 0.25 * sin(clock * 1.1 + i))
 end
 
+-- piece i of what goes into the ink
+local function thing(self: Show, d: Draw, i: number, cf: CFrame, size: number, glow: number)
+	local loot = self.loot
+	if loot then
+		Bits.loot(d, cf, size, loot[(i - 1) % #loot + 1], self.clock + i, glow)
+	else
+		pageAt(d, cf, size, glow, 1)
+	end
+end
+
 local function waitingPages(self: Show, d: Draw, neck: Vector3)
 	local step = Show.Pages / Show.Taps
 	for i = 1, Show.Pages do
@@ -852,7 +1141,7 @@ local function waitingPages(self: Show, d: Draw, neck: Vector3)
 		local time = self.pours[math.min(tap, Show.Taps)]
 		if not time then
 			if not (d.low and i % 2 == 0) then
-				pageAt(d, orbit(self, i), 1, 0, 1)
+				thing(self, d, i, orbit(self, i), 1, 0)
 			end
 		else
 			local first = math.floor((tap - 1) * step) + 1
@@ -862,8 +1151,8 @@ local function waitingPages(self: Show, d: Draw, neck: Vector3)
 				local a, b, c = from.Position, neck + V3(from.X * 0.25, 7.5, from.Z * 0.25), neck
 				local e = Ease.inQuad(x) * 0.6 + x * 0.4
 				local p = a:Lerp(b, e):Lerp(b:Lerp(c, e), e)
-				pageAt(d, CF(p) * (from - a) * ANG(x * 7, x * 9, x * 3), lerp(1.15, 0.42, x), x, 1)
-				d:path({ a:Lerp(p, 0.55), a:Lerp(p, 0.8), p }, 0.05, 0.7 * (1 - x * 0.4), PALE, 0, 0.55)
+				thing(self, d, i, CF(p) * (from - a) * ANG(x * 7, x * 9, x * 3), lerp(1.15, 0.42, x), x)
+				d:path({ a:Lerp(p, 0.55), a:Lerp(p, 0.8), p }, 0.05, 0.7 * (1 - x * 0.4), if self.loot then self.loot[(i - 1) % #self.loot + 1].light else PALE, 0, 0.55)
 			end
 		end
 	end
@@ -876,11 +1165,13 @@ local function ink(self: Show, d: Draw, root: CFrame, glow: number, color: Color
 	local h = math.max(0.25, level * (high - low))
 	local s = sinceLast(self)
 	local slosh = 0.16 * math.exp(-s * 3.2) * sin(s * 17)
-	local body = Theme.hex("3B2399"):Lerp(color, glow)
+	-- bought luck shines in the ink from the first drop
+	local rich = if self.luck == "ultra" then 1 elseif self.luck == "lucky" then 0.45 else 0
+	local body = Theme.hex("3B2399"):Lerp(Theme.hex("E08A12"), rich):Lerp(color, glow)
 	d:post(root * CF(0, low + h / 2, 0), Set.Ink.width, h, body, 1, "neon")
 	if glow < 0.5 then
 		local band = math.min(1.5, h * 0.4)
-		d:post(root * CF(0, low + h - band / 2, 0), Set.Ink.width + 0.03, band, INKGLOW, 1 - glow * 2, "neon")
+		d:post(root * CF(0, low + h - band / 2, 0), Set.Ink.width + 0.03, band, INKGLOW:Lerp(GOLD, rich), 1 - glow * 2, "neon")
 	end
 	local top = root * CF(0, low + h, 0) * ANG(slosh, 0, slosh * 0.7)
 	d:post(top, Set.Ink.width + 0.04, 0.2, DEEP:Lerp(PALE, 0.35):Lerp(color, glow), 1, "neon")
@@ -892,7 +1183,16 @@ local function ink(self: Show, d: Draw, root: CFrame, glow: number, color: Color
 		local a = x * 5 + i * 2.4
 		local y = low + x * h
 		local r = Set.Ink.width / 2 + 0.06
-		d:ball((root * CF(sin(a) * r, y, -cos(a) * r)).Position, 0.2 + 0.3 * bump(x), PALE:Lerp(color, glow), bump(x) * 0.95)
+		d:ball((root * CF(sin(a) * r, y, -cos(a) * r)).Position, 0.2 + 0.3 * bump(x), (if rich > 0 then LIGHT else PALE):Lerp(color, glow), bump(x) * 0.95)
+	end
+	if rich > 0 and (self.phase == "enter" or self.phase == "fill" or self.phase == "hush" or self.phase == "split") then
+		-- and it draws gold out of the air
+		d:motes(root * CF(0, -1, 0), self.clock, { n = if d.low then 8 else math.floor(12 + 24 * rich), radius = 8.5, height = 15, color = GOLD:Lerp(LIGHT, 0.35), size = 0.34, period = 2.4, spin = 0.7, alpha = 0.95 })
+		if rich == 1 then
+			d:ring(root * CF(0, 13.4, 0) * ANG(0.12, self.clock * 1.3, 0), 3.7, 0.22, GOLD:Lerp(LIGHT, 0.4), 1, 290)
+			d:ring(root * CF(0, 13.4, 0) * ANG(-0.16, -self.clock * 0.9, 0.1), 4.6, 0.12, LIGHT, 0.9, 200)
+			d:light((root * CF(0, 7, -8)).Position, GOLD, 26, 1.1)
+		end
 	end
 	-- somebody looks back
 	local tap = #self.pours
@@ -969,20 +1269,6 @@ local function shafts(d: Draw, t: number, color: Color3, alpha: number, n: numbe
 	end
 end
 
--- a chain from a to b with a little slack, drawn as links that face each other in turn
-local function chain(d: Draw, a: Vector3, b: Vector3, sag: number, color: Color3, size: number)
-	local gap = (b - a).Magnitude
-	local n = math.clamp(math.floor(gap / (size * 1.35)), 3, if d.low then 10 else 26)
-	local last = a
-	for i = 1, n do
-		local x = i / n
-		local p = a:Lerp(b, x) + V3(0, -sag * bump(x), 0)
-		local cf = Kit.Draw.along((last + p) / 2, p - last)
-		d:ring(cf * ANG(pi / 2, 0, 0) * ANG(0, 0, if i % 2 == 0 then pi / 2 else 0), size, size * 0.34, color, 1)
-		last = p
-	end
-end
-
 local function speedLines(self: Show, d: Draw, rush: number)
 	local n = if d.low then 14 else 34
 	local side = if self.bright then -1 else 1
@@ -1001,8 +1287,8 @@ local function speedLines(self: Show, d: Draw, rush: number)
 	end
 end
 
-local function gate(self: Show, d: Draw, y: number, order: number, open: number)
-	local color = self:color(order)
+local function gate(self: Show, d: Draw, y: number, step: number, open: number)
+	local color, order = self:color(step), self.win.steps[step].order
 	local cf = CF(0, y, 0) * ANG(0, self.clock * 0.7, 0)
 	local r = 15 + order * 0.6
 	d:ring(cf, r, 1.5 + order * 0.12, color, 0.95 * open)
@@ -1015,6 +1301,13 @@ local function gate(self: Show, d: Draw, y: number, order: number, open: number)
 	end
 	if order >= 4 then
 		d:glyph(cf, r - 3, color, 0.8 * open, self.clock * 2, 1, order)
+	end
+	if order >= 6 then
+		-- the last ones carry a crown of blades
+		for i = 1, if d.low then 8 else 16 do
+			local a = i / (if d.low then 8 else 16) * 2 * pi
+			d:cone(cf * ANG(0, a, 0) * CF(0, 0, -r - 1) * ANG(-pi / 2, 0, 0), 0.7, 5 + 3 * (i % 2), color:Lerp(WHITE, 0.35), open)
+		end
 	end
 end
 
@@ -1059,8 +1352,8 @@ local function clouds(self: Show, d: Draw, alpha: number)
 			tongue(d, foot + near * w * 0.6 - side * w * 0.16, side, (h + 9) * 0.6, w * 0.6, q + 0.4, mid, 2)
 			tongue(d, foot + near * w * 0.95, side, (h + 9) * 0.42, w * 0.34, q + 0.9, hot, 1)
 		end
-		for i = 1, 5 do
-			local a = i * 1.26 + 0.5
+		for i = if d.low then 3 else 1, if d.low then 4 else 5 do
+			local a = (i - 3) * 0.62 + 0.2 -- only behind the altar: in front one would hang before the camera
 			local top = V3(sin(a) * 33, 62, cos(a) * 33)
 			chain(d, top, V3(sin(a) * 24, 2 + i * 3, cos(a) * 24), -3 * sin(self.clock * 0.7 + i), Theme.hex("1A0D12"), 1.7)
 		end
@@ -1231,7 +1524,7 @@ local function tomes(self: Show, d: Draw)
 	for i, win in all do
 		local mid = i - (n + 1) / 2
 		local place = V3(-mid * 45 / n, 12.4 - mid * mid * 0.17 + sin(clock * 1.7 + i) * 0.22, -3 + math.abs(mid) * 0.3)
-		local color = RARITY[win.rarity].color
+		local color = win.color
 		local size, lit, since = 1.5, 0, -1
 		local turn = sin(clock * 0.9 + i) * 0.12 + mid * 0.05
 		if phase == "enter" then
@@ -1365,7 +1658,14 @@ function Show.draw(self: Show, d: Draw)
 		cover = lerp(96, 24, Ease.smooth(at(t, len.land * 0.3, len.land)))
 		root = CF(0, lerp(5.2, 7.6, Ease.smooth(at(t, 0, len.land))), 0)
 		glow = 0.9
-		inkColor = color
+		inkColor = self:color(self.win.step)
+	elseif phase == "dread" then
+		-- the ink turns black, and something in it wakes up
+		local beat = Devil.beat(t)
+		stopper, cover = 0, 24 + 40 * Ease.smooth(at(t, 1.6, 2)) + 9 * beat
+		root = CF(sin(clock * 71) * 0.24 * beat, 7.6 + sin(clock * 2) * 0.2, 0) * ANG(sin(clock * 57) * 0.05 * beat, 0, sin(clock * 67) * 0.06 * beat)
+		glow = 1
+		inkColor = self:color(self.win.step):Lerp(Devil.Black, Ease.smooth(at(t, 0.3, 1)))
 	elseif phase == "crack" then
 		stopper, cover = 0, 24
 		local shake = 0
@@ -1409,6 +1709,7 @@ function Show.draw(self: Show, d: Draw)
 		end
 	end
 	hand:vessel(root, bones)
+	self.cover = cover
 
 	tomes(self, d)
 	if phase == "enter" or phase == "fill" then
@@ -1506,10 +1807,11 @@ function Show.draw(self: Show, d: Draw)
 		ends(self, d, if self.bright then 1 else 0, if self.bright then 0 else 1)
 		if phase == "pull" then
 			local side = if self.bright then 1 else -1
-			for g = 1, self:gates() do
-				local s = gateTime(self, g) - t
+			for g, time in self.gate do
+				on(d, GATES[(g - 1) % #GATES + 1])
+				local s = time - t
 				if s > -0.4 and s < 1.1 then
-					gate(self, d, 10 + side * s * 120, g, at(s, 1.1, 0.7) * (1 - at(s, -0.12, -0.4)))
+					gate(self, d, 10 + side * (rushed(self, time) - rushed(self, t)) * 0.48, g, at(s, 1.1, 0.7) * (1 - at(s, -0.12, -0.4)))
 				end
 				if s <= 0 and s > -0.5 then
 					local x = -s / 0.5
@@ -1518,6 +1820,7 @@ function Show.draw(self: Show, d: Draw)
 				end
 			end
 			-- its tail
+			on(d, "main")
 			local r0 = root :: CFrame
 			for i = 1, 5 do
 				local a = i * 1.26 + clock * 3
@@ -1536,7 +1839,7 @@ function Show.draw(self: Show, d: Draw)
 	local arrived = 0
 	if phase == "land" then
 		arrived = Ease.outCubic(at(t, 0, len.land * 0.62))
-	elseif not self.book and (phase == "crack" or phase == "climb" or phase == "card") then
+	elseif not self.book and (phase == "crack" or phase == "dread" or phase == "tear" or phase == "climb" or phase == "gift" or phase == "card") then
 		arrived = 1
 	end
 	local from = (if self.bright then 120 else -120) * (1 - arrived)
@@ -1545,13 +1848,33 @@ function Show.draw(self: Show, d: Draw)
 	hand:piece("burning", if self.bright then nil else wing)
 	hand:piece("altar", if arrived > 0 then CF(0, -70 * (1 - Ease.back(arrived)) , 0) else nil, wingName(self))
 	if arrived > 0 then
-		clouds(self, d, arrived)
-		if phase ~= "land" then
-			ends(self, d, if self.bright then 1 else 0, if self.bright then 0 else 1)
+		local lit = arrived
+		if phase == "dread" then
+			lit = if self.fallen then 0 else 1 - at(t, 0.4, 1.1)
+		elseif phase == "tear" then
+			lit = 0
+		elseif self.fallen then
+			-- a moment after everything else, so that not all of it appears in the same frame
+			lit = at(climbed(self), len.climb * 0.62 + 0.08, len.climb * 0.62 + 0.58)
 		end
+		if lit > 0.02 then
+			on(d, "air")
+			clouds(self, d, lit)
+			if phase ~= "land" then
+				local far = if self.fallen then at(lit, 0.25, 1) else lit
+				ends(self, d, if self.bright then far else 0, if self.bright then 0 else far)
+			end
+			on(d, "main")
+		end
+	end
+	if self.win.devil then
+		self:devil(d, root)
 	end
 
 	-- the climb
+	if self.win.devil then
+		return
+	end
 	if phase == "climb" or phase == "card" or phase == "list" then
 		local s = climbed(self)
 		local rise = len.climb * 0.62
@@ -1566,15 +1889,19 @@ function Show.draw(self: Show, d: Draw)
 		local wide = math.clamp(self.win.wide * 1.05, 3.4, 7)
 		if self.book then
 			blot(d, 1, clock, self.win.tone.glow, 1, wide, self.win.tone.deep:Lerp(INK, 0.35))
+			on(d, "loose")
 			wake(self, d, s, color)
 		else
 			blot(d, at(s, 0.2, 0.55), clock, color, 0.25 + 0.75 * up, wide, DEEP)
+			on(d, "loose")
 			burst(self, d, s, CF(0, 7.6, 0), color)
 		end
 		if s < len.climb + 1.2 then
 			storm(self, d, at(s, 0.06, len.climb + 1.2), up)
 		end
+		on(d, "main")
 		halo(self, d, at(s, rise, rise + 0.5), color)
+		on(d, "loose")
 		if colour > 0 and colour < 1 then
 			local y = foot(self) + self.win.tall * 1.15 * colour
 			d:ring(CF(0, y, 0), wide * 0.95, 0.5, color, 1)
@@ -1586,6 +1913,7 @@ function Show.draw(self: Show, d: Draw)
 			d:ring(CF(0, Set.BookTop + 0.3, 0), 3 + 18 * Ease.outCubic(x), 1.4 * (1 - x) + 0.05, color:Lerp(WHITE, 0.3), 1 - x)
 		end
 		-- its own magic, for as long as it stands there
+		on(d, "arrive")
 		if s > rise and phase ~= "list" then
 			local tone = self.win.tone
 			Arrive.draw(self.win.element, d, {
@@ -1594,6 +1922,7 @@ function Show.draw(self: Show, d: Draw)
 			})
 		end
 		-- a slow rain of lights for the rare ones
+		on(d, "main")
 		if s > rise and self.win.order >= 4 then
 			d:motes(CF(0, Set.BookTop, 0), clock, { n = 10 + self.win.order * 5, radius = wide * 1.5, height = self.win.tall * 1.7, color = color, size = 0.24, period = 3, spin = 0.5, alpha = at(s, rise, rise + 0.8), seed = 4 })
 		end
@@ -1601,6 +1930,139 @@ function Show.draw(self: Show, d: Draw)
 		hand:creature(body, colour, colour)
 	else
 		hand:creature(nil, 0, 0)
+	end
+end
+
+-- everything that only a devil does
+function Show.devil(self: Show, d: Draw, vessel: CFrame?)
+	local hand, phase, t, len, clock, color = self.hand, self.phase, self.t, self.len, self.clock, self:color()
+	if phase == "dread" and vessel then
+		Devil.eyes(d, t, clock, color, 1)
+		Devil.stare(d, vessel, t, clock, color)
+		-- the flame painted inside the cover goes out, and comes back in its colour
+		local lid = vessel * CF(1.8, 5.4, 4.1) * ANG(0, rad(-13 - self.cover), 0)
+		local own = Devil.Black:Lerp(color, 0.25 + 0.75 * at(t, 1.6, 1.9))
+		for i, f in { { 0, 0, 5.5, 2.7 }, { -1.1, -0.8, 3.7, 1.8 }, { 1.2, -0.6, 4.1, 1.8 } } do
+			d:ball(lid * CF(0.76, f[2], f[1] - 3.9), V3(0.3, f[3], f[4]), own, at(t, 0.5, 1))
+		end
+		Devil.pulse(d, (vessel * CF(0, 5.3, 0)).Position, t, color)
+	end
+	local z = 9 + math.min(self.win.wide, 4) * 0.5
+	on(d, "loose")
+	if phase == "tear" then
+		Devil.eyes(d, 9, clock, color, 1 - at(t, 0, 0.3))
+		Devil.crush(d, V3(0, 12.9, 0), t, color)
+		if t > Devil.Crack then
+			local open = Ease.outCubic(at(t, Devil.Crack, Devil.Crack + 0.24))
+			local pull = at(t, Devil.Rip, len.tear - 0.2)
+			local strain = 0.6 * at(t, Devil.Grip, Devil.Rip)
+			local wide = 0.12 + strain + 8.2 * Ease.back(Ease.smooth(pull))
+			local edge = Devil.edge(d.low, open, wide, z, clock)
+			Devil.tear(d, edge, wide, clock, color, 0)
+			Devil.hands(d, edge, at(t, Devil.Grip - 0.1, Devil.Grip + 0.24), clock, color)
+			Devil.lurk(d, V3(0, 23, z - 0.7), Ease.back(at(t, 1.42, 1.56)), 1.5, color)
+			d:sparks(V3(0, 16, z - 1), t - Devil.Crack, { n = 40, seed = 41, color = color, color2 = self.win.tone.light, speed = 44, gravity = 10, drag = 2, size = 0.5, long = 4, life = 0.9 })
+			d:sparks(V3(0, 16, z - 1), t - Devil.Rip, { n = 24, seed = 43, color = PAGE, color2 = OLD, speed = 34, gravity = 14, drag = 1, size = 1.4, life = 1.4, kind = "box", mat = "smooth" })
+			d:light(V3(0, 14, z - 7), color, 44, 2.6 * open)
+		end
+	end
+	if phase ~= "climb" and phase ~= "gift" and phase ~= "card" and phase ~= "list" then
+		hand:creature(nil, 0, 0)
+		hand:gift(nil, 0, 0)
+		return
+	end
+
+	-- out of the hole, over the vessel's place, down on the page
+	local s, rise = climbed(self), len.climb * 0.62
+	local fly = at(s, Devil.Jump, Devil.Slam)
+	local ground = Set.BookTop + 0.02
+	local body = CF(0, ground, 0)
+	if fly < 1 then
+		body = CF(0, lerp(6, ground, fly * fly) + 7 * bump(fly) * (1 - fly * 0.4), lerp(z + self.win.wide + 3, 0, fly)) * ANG(lerp(-0.5, 0.25, fly), 0, 0)
+	elseif s < rise then
+		-- it lands low and slowly straightens
+		body *= ANG(0.16 * (1 - Ease.smooth(at(s, Devil.Slam, rise))), 0, 0)
+	end
+	local colour = Ease.smooth(at(s, rise, rise + 0.3))
+	hand:creature(if s > Devil.Jump * 0.5 then body else nil, colour, colour, Devil.Black)
+
+	-- the hole closes behind it and becomes the black sun
+	local shut = Ease.inCubic(at(s, rise - 0.22, rise + 0.05))
+	if shut < 1 then
+		local wide = (8.5 + 0.4 * sin(clock * 3)) * (1 - shut)
+		local edge = Devil.edge(d.low, 1, wide, z, clock)
+		Devil.tear(d, edge, wide, clock, color, Ease.smooth(at(s, 0.5, Devil.Slam + 0.15)))
+		if s < Devil.Slam then
+			Devil.hands(d, edge, 1 - at(s, Devil.Jump, Devil.Jump + 0.3), clock, color)
+			Devil.lurk(d, V3(0, 23, z - 0.7), 1 - at(s, 0, Devil.Jump), 1.5, color)
+		end
+		d:light(V3(0, 14, z - 5), color, 44, 2.2 * (1 - shut))
+	end
+	on(d, "ground")
+	Devil.ground(d, s - Devil.Slam, clock, color, self.calm)
+	on(d, "main")
+	local size = room(self)
+	local top = foot(self)
+	-- it is there a moment before the roar, inside the closing hole
+	Devil.sun(d, CF(0, top + self.win.tall * 0.62, 9 + size * 0.5) * ANG(pi / 2, 0, 0), size * 0.98 + 1.5, clock, at(s, rise - 0.12, rise + 0.36), color)
+	if s > rise then
+		local q = s - rise
+		if q < 1.2 then
+			-- the roar
+			on(d, "loose")
+			local mid = V3(0, top + self.win.tall * 0.6, -1)
+			for k = 0, 3 do
+				local x = at(q, k * 0.11, 0.5 + k * 0.14)
+				if x > 0 then
+					d:ring(CF(mid) * ANG(pi / 2, 0, 0), 7 + 35 * Ease.outCubic(x), 1.7 * (1 - x) + 0.05, if k % 2 == 0 then color else self.win.tone.light, 1 - x)
+				end
+			end
+			d:sparks(mid, q, { n = 70, seed = 47, color = color, color2 = self.win.tone.light, speed = 52, gravity = 8, drag = 1.6, size = 0.6, long = 5, life = 1.1 })
+		end
+		on(d, "arrive")
+		if phase ~= "list" then
+			local tone = self.win.tone
+			Arrive.draw(self.win.element, d, {
+				s = q, clock = clock, y = Set.BookTop + 0.1, r = math.clamp(self.win.wide * 1.05, 3.4, 8), top = top - Set.BookTop + self.win.tall,
+				main = tone.main, light = tone.light, deep = tone.deep, glow = tone.glow, calm = self.calm,
+			})
+		end
+		on(d, "main")
+		d:motes(CF(0, Set.BookTop, 0), clock, { n = 40, radius = size * 1.4, height = self.win.tall * 1.9, color = color, size = 0.3, period = 2.6, spin = 0.5, alpha = at(q, 0, 0.8), seed = 4 })
+		d:light(V3(-9, top + self.win.tall + 5, -13), WHITE:Lerp(color, 0.25), 34, 2.5)
+		d:light(V3(8, top + 3, -10), color, 30, 1.6)
+	else
+		-- only a rim of light while it is a shape
+		d:light(V3(0, top + self.win.tall * 0.8, 6), color, 24, 1.8)
+	end
+
+	-- its grimoire
+	local gift = self.gift
+	if gift and phase ~= "climb" and not (phase == "list") then
+		local g = if phase == "gift" then t else 9
+		local now = giftNow(self)
+		local full = Ease.smooth(at(g, Devil.Open, Devil.Open + 0.3))
+		on(d, "loose")
+		Devil.chains(d, now.Position, g, clock, gift.tall * 0.42, color)
+		on(d, "main")
+		local q = g - Devil.Open
+		if q > 0 then
+			-- its own light behind it
+			local back = now * CF(0, 0, 1.6) * ANG(pi / 2, 0, 0)
+			local r = gift.tall * 0.62 * Ease.back(at(q, 0, 0.4))
+			d:disc(back, r, gift.tone.main, 0.3)
+			d:ring(back, r, 0.26, gift.tone.light, 1)
+			d:ring(back * ANG(0, clock * 0.8, 0), r * 1.16, 0.14, gift.color, 1, 280)
+			if q < 1 then
+				local x = at(q, 0, 0.5)
+				d:ring(back, r + 12 * Ease.outCubic(x), 1.2 * (1 - x) + 0.04, gift.tone.light, 1 - x)
+				d:sparks(now, q, { n = 36, seed = 51, color = gift.tone.main, color2 = gift.tone.light, speed = 26, gravity = 8, drag = 1.8, size = 0.4, long = 3, life = 0.9 })
+			end
+			d:light(now.Position + V3(0, 1, -5), gift.tone.glow, 20, 1.2 * full)
+		end
+		hand:gift(now, full, full)
+	else
+		hand:gift(nil, 0, 0)
 	end
 end
 

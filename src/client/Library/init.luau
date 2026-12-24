@@ -15,15 +15,26 @@ local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Sounds = require(Shared.Content.Sounds)
 local Try = require(Shared.Util.Try)
 local Card = require(script.Card)
 local Overlay = require(script.Overlay)
+local Ranks = require(script.Ranks)
 local Show = require(script.Show)
 local Stage = require(script.Stage)
 local Wins = require(script.Wins)
 
--- long is only set by the samples in Studio
-export type Result = { source: string, items: { Wins.Item }, aspect: string?, before: number?, pity: number?, long: boolean? }
+export type Result = {
+	source: string, -- forge vessel altar starter captain
+	items: { Wins.Item }, -- a devil's grimoire comes right after the devil
+	aspect: string?, before: number?, pity: number?,
+	loot: { { id: string, n: number? } }?, -- what was forged, best first
+	luck: string?, -- none lucky ultra
+	sure: string?, -- the rank that was promised
+	first: boolean?, -- the first forge of this player: the long version plays
+	again: { recipe: string, count: number, charm: string? }?, -- the same forge can be paid once more
+	long: boolean?, -- only set by the samples in Studio
+}
 
 local STEP = "LibraryShow"
 local PATIENCE = 20 -- seconds the finished card waits before it closes by itself
@@ -48,6 +59,7 @@ local show: Show.Show? = nil
 local info: Card.Info? = nil
 local answer: string? = nil -- the button that was pressed: close again
 local asked = 0 -- when another vessel was asked for
+local more: { recipe: string, count: number, charm: string? }? = nil -- what "Forge another" pays for
 local veil = { alpha = 0, from = 0, to = 0, t = 0, time = 0 } -- the curtain of ink: 0 open, 1 closed
 local slow = 0 -- seconds of bad frame rate in a row
 local seen = false -- the long version has played on this visit
@@ -121,14 +133,17 @@ local function press(name: string)
 		end
 	elseif now:done() then
 		tell(part("Sound"), "play", "ui.tap")
-		if name == "close" and now.others and now.phase == "card" then
-			now:list()
+		if name == "close" and now:next() then
 			return
 		end
 		answer = name
 		if name == "again" then
 			asked = os.clock()
-			tell(part("Actions"), "openVessel")
+			if more then
+				tell(part("Actions"), "forge", more.recipe, more.count, more.charm)
+			else
+				tell(part("Actions"), "openVessel")
+			end
 		end
 	end
 end
@@ -221,9 +236,16 @@ local function leave()
 end
 
 -- ───────────────────────── every frame ─────────────────────────
+-- Sounds that nobody has made yet borrow another one, at another pitch. As soon as the real one is in the list it plays.
+local BORROW: { [string]: { any } } = {
+	["library.heart"] = { "library.land", 0.6 }, ["library.eyes"] = { "library.colour", 0.55 }, ["library.crush"] = { "library.snap", 0.7 },
+	["library.tear"] = { "library.split", 0.7 }, ["library.grip"] = { "library.tug", 0.6 }, ["library.rip"] = { "library.crack", 0.6 },
+	["library.stamp"] = { "library.gate", 1.3 }, ["library.devil"] = { "library.mythic", 0.75 },
+}
 local function cue(kind: string, a: any, b: any)
 	if kind == "sound" then
-		tell(part("Sound"), "play", a, { pitch = b })
+		local other = if (Sounds.list :: any)[a] then nil else BORROW[a]
+		tell(part("Sound"), "play", if other then other[1] else a, { pitch = (b or 1) * (if other then other[2] else 1) })
 	elseif kind == "music" then
 		tell(part("Sound"), "music", a)
 	elseif kind == "duck" then
@@ -302,51 +324,41 @@ local function curtain(to: number, time: number): boolean
 end
 
 -- ───────────────────────── one result ─────────────────────────
-local function best(wins: { Wins.Win }): number
-	local pick, score = 1, -1
-	for i, win in wins do
-		local s = win.order * 10 + (if win.isNew then 5 else 0)
-		if s > score then
-			pick, score = i, s
-		end
-	end
-	return pick
-end
-
 local function perform(result: Result, set: Stage.Stage, pen: Overlay.Overlay)
-	local wins = {}
-	for _, item in result.items do
-		table.insert(wins, Wins.read(item))
-	end
-	local win = wins[best(wins)]
+	local win, gift, all = Wins.best(result.items)
 	local own = view()
 	local vessel = result.source == "vessel"
-	-- the long version once: the very first vessel, and the very first book
+	-- the long version once: the very first vessel or forge, and the very first book
 	local long = result.long
 	if long == nil then
-		local first = if vessel then (own.vessels or 1) <= 1 else result.source == "starter"
+		local first = if vessel then (own.vessels or 1) <= 1 else result.source == "starter" or result.first == true
 		long = first and not seen
-		seen = seen or (first and vessel)
+		seen = seen or (first and result.source ~= "starter")
 	end
 	local mine = turn
 	show, answer = nil, nil -- the last winner leaves behind the curtain
-	set:cast(win)
+	set:cast(win, gift)
 	if turn ~= mine then
 		return
 	end
 	set.calm = isCalm()
 	set.shake = setting("shake") ~= "off"
-	local again = vessel and (own.torn or 0) >= Config.Vessel.pages
+	more = if result.source == "forge" and type(result.again) == "table" then result.again else nil
+	local again = more ~= nil or vessel and (own.torn or 0) >= Config.Vessel.pages
 	info = {
 		sure = if vessel and result.pity then { before = result.before or result.pity, after = result.pity } else nil,
 		again = again,
 		device = device(),
 		source = result.source,
-		all = if #wins > 1 then wins else nil,
+		all = all,
+		luck = result.luck,
 		waiting = false,
 	}
 	veil.from, veil.to, veil.t, veil.time = 1, 0, 0, OPEN
-	show = Show.new(set :: any, win, { bright = result.aspect ~= "burning", short = not long, calm = set.calm, aspect = pen.w / pen.h, others = if #wins > 1 then wins else nil })
+	show = Show.new(set :: any, win, {
+		bright = result.aspect ~= "burning", short = not long, calm = set.calm, aspect = pen.w / pen.h, all = all :: any, gift = gift,
+		sure = if result.sure and win.letter then Ranks.find(Ranks.beast, result.sure) else nil, loot = Wins.loot(result.loot), luck = result.luck,
+	})
 	local ended = 0
 	while true do
 		local dt = task.wait()

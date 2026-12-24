@@ -159,6 +159,18 @@ local function phone(options)
 end
 
 local BEAST = { source = "vessel", aspect = "bright", before = 4, pity = 10, items = { { kind = "beast", id = "puddle", isNew = true, star = 0 } } }
+-- the biggest result there is. Until the real one is drawn another beast of fire stands in for it
+local DEVIL = {
+	source = "forge", aspect = "burning", luck = "ultra", sure = "S", loot = { { id = "gem", n = 20 } },
+	items = { { kind = "beast", id = "candlehorn", rank = "SS", devil = true, isNew = true, star = 0 }, { kind = "book", id = "matchbook", isNew = true, star = 0 } },
+}
+local function forged(rank, id, more)
+	local item = { kind = "beast", id = id or "puddle", rank = rank, isNew = true, star = 0 }
+	for name, value in more or {} do
+		item[name] = value
+	end
+	return { source = "forge", aspect = "bright", luck = "none", loot = { { id = "shard", n = 20 } }, items = { item } }
+end
 local ALLY = { source = "vessel", aspect = "burning", before = 7, pity = 6, items = { { kind = "ally", id = "ringer", isNew = false, star = 2 } } }
 
 local function errors(p, expected)
@@ -260,35 +272,171 @@ run("alone", function()
 	errors(p)
 end)
 
-run("skip", function()
+-- hands over every show that starts
+local function watch(p)
+	local Show = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Show")
+	local real, box = Show.new, {}
+	Show.new = function(...)
+		box.show = real(...)
+		return box.show
+	end
+	return box
+end
+
+-- Skip in every phase, for a knight and for a devil
+local SKIP = {
+	skip = { result = ALLY, name = "Ringer", button = "Continue", phases = { "enter", "fill", "hush", "split", "pull", "land", "crack", "climb" } },
+	skip2 = { result = DEVIL, name = "Candlehorn", button = "See its grimoire", phases = { "pull", "land", "dread", "tear", "climb", "gift" } },
+}
+for name, plan in SKIP do
+run(name, function()
 	local p = phone()
 	p.sim:run(3)
 	local before = p.look()
-	local Show = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Show")
-	local live
-	local real = Show.new
-	Show.new = function(...)
-		live = real(...)
-		return live
-	end
-	for _, phase in { "enter", "fill", "hush", "split", "pull", "land", "crack", "climb" } do
-		p.reveal(ALLY)
-		live = nil
-		for _ = 1, 400 do
+	local box = watch(p)
+	for _, phase in plan.phases do
+		p.reveal(plan.result)
+		box.show = nil
+		for _ = 1, 500 do
 			p.sim:run(0.05)
-			if live and live.phase == phase and live.t > 0.1 then
+			if box.show and box.show.phase == phase and box.show.t > 0.1 then
 				break
 			end
 		end
-		check("reached " .. phase, live and live.phase == phase)
+		check("reached " .. phase, box.show and box.show.phase == phase)
 		check("Skip in " .. phase, p.press("skip"))
-		check("card after Skip in " .. phase, wait(p, "Continue", false, 4) < 4 and p.words()["Ringer"])
+		check("card after Skip in " .. phase, wait(p, plan.button, false, 4) < 4 and p.words()[plan.name])
 		p.press("close")
+		if plan.result == DEVIL then
+			check("then its grimoire, after Skip in " .. phase, wait(p, "Continue", false, 5) < 5 and p.words()["Matchbook"])
+			p.press("close")
+		end
 		p.sim:run(0.8)
 		check("free after Skip in " .. phase, not p.Library.busy())
 	end
-	Show.new = real
 	p.same("after skipping", before)
+	errors(p)
+end)
+end
+
+run("forge", function()
+	-- one beast of every rank, a promised rank, a better double, points, and the button that forges again
+	local p = phone()
+	p.sim:run(3)
+	local before = p.look()
+	local box = watch(p)
+	local asked
+	p.Actions.forge = function(...)
+		asked = { ... }
+	end
+	local function card(result, name)
+		p.reveal(result)
+		p.sim:run(0.4)
+		local time = wait(p, "Continue", true, 40)
+		check(`{name}: reaches the card`, time < 40, time)
+		return time
+	end
+	local letters = {}
+	for i, rank in { "F", "E", "D", "C", "B", "A", "S", "SS" } do
+		local result = forged(rank)
+		result.first = i == 1
+		local time = card(result, rank)
+		letters[i] = string.format("%s %.1f", rank, time)
+		check(rank .. " is on the card", p.words()["Rank " .. rank] and p.words()[rank])
+		check(rank .. " is the last step it reaches", box.show.win.step == i)
+		check(rank .. ": only the first forge is long", box.show.short == (i > 1))
+		p.press("close")
+		p.sim:run(0.8)
+	end
+	print("  seconds to each card, tapping: " .. table.concat(letters, ", "))
+
+	local sure = forged("SS")
+	sure.luck, sure.sure = "ultra", "S"
+	p.reveal(sure)
+	p.sim:run(1.6)
+	check("the promise is on the screen", p.words()["Ultra Luck"] and p.words()["S or better for sure"])
+	wait(p, "Continue", true, 40)
+	p.press("close")
+	p.sim:run(0.8)
+
+	card(forged("C", nil, { isNew = false, from = "D", star = 1 }), "a better double")
+	check("says how it got better", p.words()["Better rank: D to C"])
+	p.press("close")
+	p.sim:run(0.8)
+	local again = forged("D", nil, { isNew = false, ultra = 3 })
+	again.again = { recipe = "beast", count = 1, charm = "lucky" }
+	card(again, "a double")
+	check("says what it gave", p.words()["You have it already: +3 Ultra Luck"])
+	check("can be forged again", p.press("again"))
+	check("asks for the same forge", asked and asked[1] == "beast" and asked[2] == 1 and asked[3] == "lucky")
+	p.reveal(forged("E"))
+	check("the next one follows", wait(p, "Rank E", true, 20) < 20)
+	check("and cannot be forged again", not p.words()["Forge another"])
+	p.press("close")
+	p.sim:run(0.8)
+
+	-- a forged grimoire is certain, so it takes the way of the books
+	card({ source = "forge", loot = { { id = "gem", n = 12 }, { id = "bellTongue", n = 1 } }, items = { { kind = "book", id = "tideAtlas", isNew = true, star = 0 } } }, "a forged book")
+	check("the book is on the card", p.words()["Tide Atlas"])
+	p.press("close")
+	p.sim:run(0.8)
+	check("free at the end", not p.Library.busy())
+	p.same("after forging", before)
+	errors(p)
+end)
+
+run("devil", function()
+	local p = phone()
+	p.sim:run(3)
+	local before = p.look()
+	local box = watch(p)
+	local result = Sim.copy(DEVIL)
+	result.first = true
+	p.reveal(result)
+	local seen, order = {}, {}
+	for _ = 1, 500 do
+		p.tap()
+		p.sim:run(0.1)
+		local phase = box.show and box.show.phase
+		if phase and not seen[phase] then
+			seen[phase] = true
+			table.insert(order, phase)
+		end
+		if p.words()["A devil heard you"] then
+			seen.heard = true
+		end
+		if p.words()["Its grimoire comes with it"] then
+			seen.with = true
+		end
+		if p.words()["See its grimoire"] then
+			break
+		end
+	end
+	check("every part in order", table.concat(order, " ") == "enter fill hush split pull land dread tear climb gift card", table.concat(order, " "))
+	check("words of the devil", seen.heard and seen.with)
+	check("its card", p.words()["Candlehorn"] and p.words()["Devil"])
+	p.press("close")
+	check("then its grimoire", wait(p, "Continue", false, 5) < 5 and p.words()["Matchbook"])
+	p.press("close")
+	p.sim:run(1)
+	check("free again", not p.Library.busy())
+	p.same("after a devil", before)
+
+	-- ten at once: the devil big, its grimoire, then everything in one list
+	local ten = Sim.copy(DEVIL)
+	for i, rank in { "F", "E", "D", "C", "B", "A", "S", "SS", "C" } do
+		table.insert(ten.items, if i == 4 then 1 else #ten.items + 1, { kind = "beast", id = if i % 2 == 0 then "puddle" else "amberhorn", rank = rank, isNew = i % 2 == 0, star = 0, ultra = if i % 2 == 0 then nil else 2 })
+	end
+	p.reveal(ten)
+	check("the devil first", wait(p, "See its grimoire", true, 60) < 60 and p.words()["Candlehorn"])
+	p.press("close")
+	check("its grimoire next", wait(p, "See all 11", false, 5) < 5 and p.words()["Matchbook"])
+	p.press("close")
+	check("then all of them", wait(p, "Continue", false, 5) < 5 and p.words()["10 beasts and 1 grimoire"])
+	p.press("close")
+	p.sim:run(1)
+	check("free after ten", not p.Library.busy())
+	p.same("after ten beasts", before)
 	errors(p)
 end)
 
@@ -316,17 +464,20 @@ for half, name in { "samples", "samples2" } do
 			input:Fire({ UserInputType = Enum.UserInputType.Keyboard, KeyCode = if long then Enum.KeyCode.J else Enum.KeyCode.K }, false)
 			p.sim:run(if long then 1.2 else 0.5)
 			check("the key starts it", p.Library.busy() and last ~= nil)
-			local title, button = "ten at once", `See all {#last.items}`
-			if #last.items == 1 then
-				title, button = Wins.read(last.items[1]).name, "Continue"
+			local n = #last.items
+			local title, button = `{n} at once`, `See all {n}`
+			if n <= 2 then
+				title, button = Wins.read(last.items[1]).name, if n == 2 then "See its grimoire" else "Continue"
+			elseif last.items[1].devil then
+				button = "See its grimoire"
 			end
 			p.press("skip")
 			local time = wait(p, button, false, 12)
 			check(`{title}: reaches the card`, time < 12, time)
-			check(`{title}: the name is on it`, #last.items > 1 or p.words()[title])
-			for _ = 1, 3 do -- ten books show a list first
+			check(`{title}: the name is on it`, n > 2 or p.words()[title])
+			for _ = 1, 4 do -- a devil shows its grimoire next, and several at once end in a list
 				p.press("close")
-				p.sim:run(0.8)
+				p.sim:run(1.5)
 				if not p.Library.busy() then
 					break
 				end
@@ -374,8 +525,8 @@ run("ten", function()
 end)
 
 -- how much work the heaviest shows are for the engine: parts moved and properties changed in one frame
-run("speed", function()
-	for detail, kind in { "weak phone", "phone", "computer" } do
+for detail, kind in { "weak phone", "phone", "computer" } do
+	run("speed" .. detail, function()
 		local p = phone({ detail = detail })
 		p.sim:run(9)
 		local Stage = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Stage")
@@ -406,11 +557,13 @@ run("speed", function()
 				end
 			end
 		end
-		for _, result in { BEAST, ALLY } do
+		for _, result in { DEVIL, ALLY } do
 			p.reveal(result)
-			local name = if result == BEAST then "Puddle" else "Ringer"
-			wait(p, name, true, 60)
-			wait(p, "Continue", false, 5)
+			if result == DEVIL then
+				wait(p, "See its grimoire", true, 60)
+				p.press("close")
+			end
+			wait(p, "Continue", true, 60)
 			p.press("close")
 			p.sim:run(1.5)
 		end
@@ -423,8 +576,8 @@ run("speed", function()
 		check("light enough", mostMoved < 260 + detail * 240 and mostSets < 300 + detail * 300)
 		check("never more than three flashes in a second", #flashes > 3 and together <= 3, together)
 		errors(p)
-	end
-end)
+	end)
+end
 
 run("scene", function()
 	-- the scene of an ultimate still has the camera when a result arrives

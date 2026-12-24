@@ -3,7 +3,7 @@
 -- Every function returns a finished Kit sheet. Colours are names, so a wing can repaint a whole piece (Set.Paints).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
-local Theme = require(ReplicatedStorage.Shared.Theme)
+local Ranks = require(script.Parent.Ranks)
 
 type Builder = Kit.Builder
 type Sheet = Kit.Sheet
@@ -48,23 +48,35 @@ local function coat(color: Color3, neon: boolean?): { color: Color3, neon: boole
 end
 
 -- the same shelves once something rare has lit them up: every glow and every bit of gold takes the find's own colour
-for _, rarity in { "epic", "legendary", "mythic" } do
-	local c = (Theme.Rarity :: any)[rarity].color :: Color3
-	local white, black = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
-	for _, wing in { "night", "bright", "burning" } do
-		local paint: Paint = table.clone(Set.Paints[wing])
-		paint.lamp = coat(c:Lerp(white, 0.45), true)
-		paint.trim = coat(c:Lerp(white, 0.15))
-		paint.band = coat(c)
-		if wing == "burning" then
-			paint.back1 = coat(c:Lerp(black, 0.62), true)
-			paint.back2 = coat(c:Lerp(black, 0.3), true)
-			paint.back3 = coat(c:Lerp(white, 0.15), true)
-			paint.trim = coat(c:Lerp(black, 0.5))
+local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
+local function light(wing: string, c: Color3): Paint
+	local paint: Paint = table.clone(Set.Paints[wing])
+	paint.lamp = coat(c:Lerp(WHITE, 0.45), true)
+	paint.trim = coat(c:Lerp(WHITE, 0.15))
+	paint.band = coat(c)
+	if wing == "burning" then
+		paint.back1 = coat(c:Lerp(BLACK, 0.62), true)
+		paint.back2 = coat(c:Lerp(BLACK, 0.3), true)
+		paint.back3 = coat(c:Lerp(WHITE, 0.15), true)
+		paint.trim = coat(c:Lerp(BLACK, 0.5))
+	end
+	return paint
+end
+for _, steps in { Ranks.rarity, Ranks.beast } do
+	for _, step in steps do
+		if step.order >= 4 then
+			for _, wing in { "night", "bright", "burning" } do
+				Set.Paints[wing .. step.id] = light(wing, step.color)
+			end
 		end
-		Set.Paints[wing .. rarity] = paint
 	end
 end
+Set.Paints.devil = light("burning", Ranks.devil.color)
+-- every light is out
+Set.Paints.void = paints({
+	case = "0D0914", back1 = "050308", back2 = "050308", back3 = "060409", back4 = "040206", board = "130E1C", trim = "1A1322", lamp = "1A0F18", band = "171020",
+	b1 = "110C1B", b2 = "150C16", b3 = "0B1018", b4 = "160F12", b5 = "0C1214", b6 = "170B11", b7 = "171420",
+})
 
 local function start(id: string, paint: Paint?): Builder
 	local s = Kit.Sheet.new(id)
@@ -323,6 +335,7 @@ end
 Set.BookPaints = {
 	bright = paints({ stone = "FFF4DC", stoneDark = "F0D9A4", stoneTrim = "FFC23D", cover = "F3C766", ribbon = "FF7A8E" }),
 	burning = paints({ stone = "1D1017", stoneDark = "*7A1D08", stoneTrim = "8A3214", cover = "2A0F16", ribbon = "FF5A1E", page = "F0DDB8", pageShade = "C99A62", pageEdge = "8A3A1A" }),
+	devil = paints({ stone = "160A12", stoneDark = "*6E0716", stoneTrim = "7A1424", cover = "1A0A12", ribbon = "FF2A44", page = "D9BFA6", pageShade = "8E5A54", pageEdge = "4A1420", gold = "8A2A30", goldDeep = "4A1018", ink = "5A0A18" }),
 } :: { [string]: Paint }
 
 -- ───────────────────────── the ink vessel ─────────────────────────

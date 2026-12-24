@@ -16,6 +16,18 @@ type Canvas = Canvas.Canvas
 type Rigid = { root: BasePart, coats: { [string]: { BasePart } }, plain: { [string]: Color3 }, mats: { [BasePart]: Enum.Material }, paint: string, themes: { [string]: Set.Paint }, away: boolean }
 type Limb = { part: BasePart, bone: number, offset: CFrame, shape: any, color: Color3, blank: Color3, seen: boolean }
 type Body = { sheet: Sheet, limbs: { Limb }, model: Model, line: Highlight?, away: boolean }
+-- somebody on stage: the winner, or the grimoire that came with a devil
+type Actor = {
+	body: Body,
+	pose: any,
+	kind: string,
+	zoom: Canvas.Zoom, -- the model and its aura may be shown larger than life
+	near: Kit.Draw, -- draws through the zoom
+	root: CFrame?,
+	colour: number,
+	power: number,
+	shade: Color3?,
+}
 
 -- Tuning for the real engine in one place. Change these after the first look in Studio, not the show.
 local TUNE = { sun = 1.15, ambient = 1, bloom = 0.7, bloomSize = 26, bloomFrom = 1.35 }
@@ -35,8 +47,6 @@ export type Stage = typeof(setmetatable(
 		folder: Folder,
 		canvas: Canvas,
 		draw: Kit.Draw,
-		zoom: Canvas.Zoom, -- the winner and its aura may be shown larger than life
-		near: Kit.Draw, -- draws through the zoom
 		ready: boolean,
 		building: boolean,
 		broken: string?, -- why the set could not be built
@@ -45,12 +55,8 @@ export type Stage = typeof(setmetatable(
 		rings: { Rigid },
 		pieces: { [string]: Rigid },
 		bottle: Body?,
-		actor: Body?,
-		pose: any,
-		power: number,
-		colour: number,
-		root: CFrame?,
-		kind: string,
+		winner: Actor?,
+		extra: Actor?,
 		walls: { BasePart },
 		undo: { () -> () },
 		grade: ColorCorrectionEffect?,
@@ -69,10 +75,9 @@ function Stage.new(low: boolean, detail: number): Stage
 	local folder = Instance.new("Folder")
 	folder.Name = "EndlessLibrary"
 	local canvas = Canvas.new(folder, ORIGIN, low)
-	local zoom = Canvas.zoom(canvas)
 	return setmetatable({
-		low = low, detail = detail, folder = folder, canvas = canvas, draw = Kit.Draw.new(canvas :: any), zoom = zoom, near = Kit.Draw.new(zoom :: any), ready = false, building = false, broken = nil, open = false, budget = 0.002,
-		rings = {}, pieces = {}, bottle = nil, actor = nil, pose = nil, power = 0, colour = 0, root = nil, kind = "ally", walls = {}, undo = {},
+		low = low, detail = detail, folder = folder, canvas = canvas, draw = Kit.Draw.new(canvas :: any), ready = false, building = false, broken = nil, open = false, budget = 0.002,
+		rings = {}, pieces = {}, bottle = nil, winner = nil, extra = nil, walls = {}, undo = {},
 		grade = nil, glow = nil, shaking = 0, shake = true, calm = false, flash = nil, flashes = {}, onCue = nil,
 	}, Stage) :: any
 end
@@ -271,21 +276,29 @@ function Stage.prepare(self: Stage)
 	end
 end
 
--- the winner's model, still without colour
-function Stage.cast(self: Stage, win: Wins.Win)
-	if self.actor then
-		self.actor.model:Destroy()
-		self.actor = nil
-	end
+local function actor(self: Stage, name: string, win: Wins.Win): Actor
 	local sheet = Wins.sheet(win)
+	local zoom = Canvas.zoom(self.canvas)
+	zoom.k = win.scale
+	local pose = Kit.Pose.new(sheet)
+	pose:play("idle", { fade = 0 })
+	return { body = body(self, name, sheet, if self.low then 2 else 3, win.scale), pose = pose, kind = win.kind, zoom = zoom, near = Kit.Draw.new(zoom :: any), root = nil, colour = 0, power = 0, shade = nil }
+end
+local function dismiss(self: Stage)
+	for _, someone in { self.winner, self.extra } :: { any } do
+		someone.body.model:Destroy()
+	end
+	self.winner, self.extra = nil, nil
+end
+
+-- the models of this show, still without colour
+function Stage.cast(self: Stage, win: Wins.Win, gift: Wins.Win?)
+	dismiss(self)
 	local keep = self.budget
 	self.budget = 0.006
-	self.actor = body(self, "Winner", sheet, if self.low then 2 else 3, win.scale)
-	self.zoom.k = win.scale
+	self.winner = actor(self, "Winner", win)
+	self.extra = if gift then actor(self, "Gift", gift) else nil
 	self.budget = keep
-	self.pose = Kit.Pose.new(sheet)
-	self.pose:play("idle", { fade = 0 })
-	self.kind, self.power, self.colour, self.root = win.kind, 0, 0, nil
 end
 
 -- ───────────────────────── what the show calls ─────────────────────────
@@ -331,34 +344,49 @@ function Stage.vessel(self: Stage, root: CFrame?, bones: { [string]: CFrame })
 	end
 end
 
-function Stage.creature(self: Stage, root: CFrame?, colour: number, power: number)
-	self.root, self.power = root, power
-	local actor = self.actor
-	if not actor then
+local function act(someone: Actor?, root: CFrame?, colour: number, power: number, shade: Color3?)
+	if not someone then
 		return
 	end
-	if colour ~= self.colour then
-		self.colour = colour
-		for _, limb in actor.limbs do
-			if limb.blank ~= limb.color then
-				limb.part.Color = limb.blank:Lerp(limb.color, colour)
+	someone.root, someone.power = root, power
+	if colour ~= someone.colour or shade ~= someone.shade then
+		someone.colour, someone.shade = colour, shade
+		for _, limb in someone.body.limbs do
+			if limb.shape.mat ~= "neon" and (shade or limb.blank ~= limb.color) then
+				limb.part.Color = (shade or limb.blank):Lerp(limb.color, colour)
 			end
+		end
+	end
+end
+function Stage.creature(self: Stage, root: CFrame?, colour: number, power: number, shade: Color3?)
+	act(self.winner, root, colour, power, shade)
+end
+function Stage.gift(self: Stage, root: CFrame?, colour: number, power: number)
+	act(self.extra, root, colour, power)
+end
+
+local function perform(someone: Actor?, moment: string)
+	if not someone then
+		return
+	end
+	local clip, from = Wins.clip(someone.kind, moment)
+	local pose = someone.pose
+	if moment == "climb" then
+		pose:play("idle", { fade = 0 })
+		pose:play(clip, { fade = 0 })
+	else
+		pose:play("idle", { fade = 0.12 })
+		if not pose:play(clip, { fade = 0.12, from = from }) then
+			pose:play("happy", { fade = 0.12 })
 		end
 	end
 end
 
 function Stage.cue(self: Stage, kind: string, a: any, b: any)
 	if kind == "clip" then
-		local clip, from = Wins.clip(self.kind, a)
-		if a == "climb" then
-			self.pose:play("idle", { fade = 0 })
-			self.pose:play(clip, { fade = 0 })
-		else
-			self.pose:play("idle", { fade = 0.12 })
-			if not self.pose:play(clip, { fade = 0.12, from = from }) then
-				self.pose:play("happy", { fade = 0.12 })
-			end
-		end
+		perform(self.winner, a)
+	elseif kind == "giftclip" then
+		perform(self.extra, a)
 	elseif kind == "shake" then
 		self.shaking = math.max(self.shaking, a)
 	elseif kind == "flash" then
@@ -506,40 +534,45 @@ function Stage.begin(self: Stage)
 	takeLight(self)
 end
 
+-- puts one model where the show wants it
+local function stand(self: Stage, someone: Actor, dt: number)
+	local canvas, pose, who, root = self.canvas, someone.pose, someone.body, someone.root
+	pose:update(root or CFrame.new(), dt)
+	if not root then
+		clear(self, who)
+		return
+	end
+	who.away = false
+	local full = someone.colour >= 0.5 or someone.shade ~= nil
+	local zoom, near = someone.zoom, someone.near
+	zoom.at, zoom.low = root.Position, canvas.low
+	near.low, near.eye = canvas.low, self.draw.eye
+	for _, limb in who.limbs do
+		local seen = pose:sees(limb.shape, full)
+		if seen then
+			local bone = pose.world[limb.bone]
+			canvas:move(limb.part, (if zoom.k ~= 1 then zoom:grow(bone) else bone) * limb.offset)
+		elseif limb.seen then
+			canvas:move(limb.part, HIDE)
+		end
+		limb.seen = seen
+	end
+	if someone.power > 0.05 then
+		local around = pose:context(CFrame.new(root.X, root.Y, root.Z), someone.power, canvas.low)
+		for _, aura in who.sheet.auras do
+			aura(near, pose.clock, around)
+		end
+	end
+end
+
 -- one frame: the show has already moved on by dt
 function Stage.frame(self: Stage, show: Show.Show, dt: number)
 	local canvas = self.canvas
 	canvas:begin()
 	show:draw(self.draw)
-	local actor, pose = self.actor, self.pose
-	if actor then
-		pose:update(self.root or CFrame.new(), dt)
-		if self.root then
-			actor.away = false
-			local full = self.colour >= 0.5
-			local zoom = self.zoom
-			zoom.at, zoom.low = self.root.Position, canvas.low
-			self.near.low, self.near.eye = canvas.low, self.draw.eye
-			for _, limb in actor.limbs do
-				local seen = pose:sees(limb.shape, full)
-				if seen then
-					local bone = pose.world[limb.bone]
-					canvas:move(limb.part, (if zoom.k ~= 1 then zoom:grow(bone) else bone) * limb.offset)
-				elseif limb.seen then
-					canvas:move(limb.part, HIDE)
-				end
-				limb.seen = seen
-			end
-			if self.power > 0.05 then
-				local root = self.root
-				local around = pose:context(CFrame.new(root.X, root.Y, root.Z), self.power, canvas.low)
-				for _, aura in actor.sheet.auras do
-					aura(self.near, pose.clock, around)
-				end
-			end
-		else
-			clear(self, actor)
-		end
+	for i, someone in { self.winner, self.extra } :: { any } do
+		canvas:on(if i == 1 then "winner" else "extra")
+		stand(self, someone, dt)
 	end
 	canvas:finish()
 	light(self, show.mood, show:picture())
@@ -560,11 +593,8 @@ function Stage.close(self: Stage)
 	end
 	self.undo = {}
 	self.folder.Parent = nil
-	if self.actor then
-		self.actor.model:Destroy()
-		self.actor = nil
-	end
-	self.root, self.shaking, self.flash = nil, 0, nil
+	dismiss(self)
+	self.shaking, self.flash = 0, nil
 end
 
 return Stage

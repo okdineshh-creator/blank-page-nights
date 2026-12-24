@@ -4,12 +4,20 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Kit = require(Shared.Kit)
 local Content = require(Shared.Content)
+local Grind = require(Shared.Content.Grind)
 local Config = require(Shared.Config)
-local Theme = require(Shared.Theme)
+local Bits = require(script.Parent.Bits)
+local Ranks = require(script.Parent.Ranks)
 
 type Sheet = Kit.Sheet
 -- one entry of Reveal.items
-export type Item = { kind: string, id: string, isNew: boolean?, star: number?, feed: number?, levels: number? }
+export type Item = {
+	kind: string, id: string, isNew: boolean?, star: number?, feed: number?, levels: number?,
+	rank: string?, -- F to SS, only for forged beasts
+	devil: boolean?,
+	from: string?, -- the rank it had before this double made it better
+	ultra: number?, -- what a double gave to the Ultra Luck bar
+}
 export type Power = { label: string, text: string, big: boolean? }
 export type Win = {
 	kind: string, -- beast ally book
@@ -17,9 +25,17 @@ export type Win = {
 	name: string,
 	line: string, -- one short sentence
 	what: string, -- "Water beast"
-	rarity: string,
-	rarityName: string,
-	order: number, -- 1 common to 6 mythic
+	order: number, -- how big the show gets, 1 to 6
+	steps: { Ranks.Step }, -- the gates on its way, lowest first
+	step: number, -- the last gate it reaches
+	color: Color3,
+	paint: string, -- the coat of the shelves that belongs to it
+	sting: string, -- the sound of its arrival
+	letter: string?, -- its rank, if it has one
+	grade: string, -- the word for it on the card
+	devil: boolean,
+	from: string?,
+	ultra: number?,
 	element: string,
 	isNew: boolean,
 	star: number,
@@ -155,16 +171,19 @@ end
 
 function Wins.read(item: Item): Win
 	local win: Win = {
-		kind = item.kind, id = item.id, name = item.id, line = "", what = "", rarity = "common", rarityName = "Common", order = 1, element = "ink",
-		isNew = item.isNew ~= false, star = item.star or 0, maxStar = 0, powers = {}, feed = item.feed, levels = item.levels,
+		kind = item.kind, id = item.id, name = item.id, line = "", what = "", element = "ink",
+		order = 1, steps = Ranks.rarity, step = 1, color = Ranks.rarity[1].color, paint = "", sting = "library.common", letter = nil, grade = "", devil = item.devil == true,
+		isNew = item.isNew ~= false, star = item.star or 0, maxStar = 0, powers = {}, feed = item.feed, levels = item.levels, from = item.from, ultra = item.ultra,
 		tall = 5.5, wide = 2.5, lift = 0, scale = 1, tone = Content.element.ink,
 	}
+	local rarity = "common"
 	if item.kind == "beast" and Content.beast[item.id] then
 		local beast = Content.beast[item.id]
-		win.name, win.line, win.rarity, win.element = beast.name, beast.about, beast.rarity, beast.element
+		win.name, win.line, rarity, win.element = beast.name, beast.about, beast.rarity, beast.element
 		win.what = elementName(beast.element) .. " beast"
 		win.maxStar = Config.Beast.maxStar
-		local share = (Config.Power.beast[beast.rarity] or 0) * (1 + Config.Power.beastStar * win.star)
+		local own = if item.devil then Grind.Beast.power.devil elseif item.rank then Grind.Beast.power[item.rank] else Config.Power.beast[beast.rarity]
+		local share = (own or 0) * (1 + Config.Power.beastStar * win.star)
 		win.powers = {
 			{ label = "Attack", text = beast.basic.name },
 			{ label = "Special", text = beast.special.name },
@@ -174,7 +193,7 @@ function Wins.read(item: Item): Win
 	elseif item.kind == "ally" and Content.knight[item.id] then
 		local knight = Content.knight[item.id]
 		local area = Content.area[knight.area]
-		win.name, win.line, win.rarity = knight.name, knight.about, knight.rarity
+		win.name, win.line, rarity = knight.name, knight.about, knight.rarity
 		win.element = if area then area.element else "ink"
 		win.what = "Ally knight"
 		win.maxStar = Config.Ally.maxStar
@@ -185,7 +204,7 @@ function Wins.read(item: Item): Win
 	elseif item.kind == "book" and Content.book[item.id] then
 		local book = Content.book[item.id]
 		local spells = Content.spellsOf(item.id)
-		win.name, win.line, win.rarity, win.element = book.name, book.about, book.rarity, book.element
+		win.name, win.line, rarity, win.element = book.name, book.about, book.rarity, book.element
 		win.what = elementName(book.element) .. " grimoire"
 		win.powers = {
 			{ label = "Spells", text = `{spells.basic.name}, {spells.skill1.name}, {spells.skill2.name}` },
@@ -193,10 +212,16 @@ function Wins.read(item: Item): Win
 			{ label = "Power", text = `x{Config.Power.rarity[book.rarity] or 1}` },
 		}
 	end
-	local rarity = (Theme.Rarity :: { [string]: { name: string, color: Color3, order: number } })[win.rarity]
-	if rarity then
-		win.rarityName, win.order = rarity.name, rarity.order
+	if item.rank or item.devil then
+		win.steps, win.step = Ranks.beast, if item.devil then #Ranks.beast else Ranks.find(Ranks.beast, item.rank :: string)
+	else
+		win.step = Ranks.find(Ranks.rarity, rarity)
 	end
+	local step = if item.devil then Ranks.devil else win.steps[win.step]
+	win.order, win.color, win.grade = step.order, step.color, if item.rank and not item.devil then "Rank " .. step.name else step.name
+	win.letter = if item.rank or item.devil then step.name else nil
+	win.paint = if step.order >= 4 then step.id else ""
+	win.sting = if item.devil then "library.devil" else "library." .. Ranks.rarity[step.order].id
 	local sheet = Wins.sheet(win)
 	win.tone = Content.element[win.element] or win.tone
 	if win.kind == "book" then
@@ -205,9 +230,60 @@ function Wins.read(item: Item): Win
 		win.tall, win.wide = 2 * sheet.height * win.scale, sheet.radius * win.scale
 		win.lift = win.tall / 2 + 1.1
 	else
-		win.tall, win.wide = math.clamp(sheet.height, 2, 9), math.clamp(sheet.radius, 1.2, 6)
+		if win.devil then
+			win.scale = math.clamp(11 / math.max(1, sheet.height), 0.8, 2.2) -- it towers over everything else
+		end
+		win.tall, win.wide = math.clamp(sheet.height * win.scale, 2, 12), math.clamp(sheet.radius * win.scale, 1.2, 8)
 	end
 	return win
+end
+
+-- What the player threw in, as the twenty things that fly into the ink. nil = torn pages, as before.
+function Wins.loot(list: { { id: string, n: number? } }?): { Bits.Loot }?
+	local known = Content.lootItem
+	if not list or not list[1] then
+		return nil
+	end
+	local kinds: { { loot: Bits.Loot, n: number, used: number } } = {}
+	for _, entry in list do
+		local item = known[entry.id]
+		if item then
+			table.insert(kinds, { loot = { id = entry.id, light = item.light }, n = math.max(1, entry.n or 1), used = 0 })
+		end
+	end
+	if #kinds == 0 then
+		return nil
+	end
+	-- everything that went in shows up at least once, what there was most of shows up most
+	local out: { Bits.Loot } = {}
+	for i = 1, 20 do
+		local pick = kinds[1]
+		for _, kind in kinds do
+			if math.sqrt(kind.n) / (kind.used + 0.5) > math.sqrt(pick.n) / (pick.used + 0.5) then
+				pick = kind
+			end
+		end
+		pick.used += 1
+		out[i] = pick.loot
+	end
+	return out
+end
+
+-- Sorts out one Reveal: who gets the show, the grimoire that came with a devil, and the list for the end if there is more.
+function Wins.best(items: { Item }): (Win, Win?, { Win }?)
+	local all: { Win } = {}
+	local pick, score = 1, -1
+	for i, item in items do
+		local win = Wins.read(item)
+		all[i] = win
+		local s = (if win.devil then 1000 else 0) + win.order * 100 + win.step * 10 + (if win.isNew then 5 else 0)
+		if s > score then
+			pick, score = i, s
+		end
+	end
+	local win = all[pick]
+	local gift = if win.devil and all[pick + 1] and all[pick + 1].kind == "book" then all[pick + 1] else nil
+	return win, gift, if #all > (if gift then 2 else 1) then all else nil
 end
 
 return Wins

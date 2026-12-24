@@ -1,8 +1,8 @@
 --!nocheck
 -- Plays the real summon show without Roblox and writes what is on stage to a scene file for view.js.
 --   lune run tools/library/play -- <plan.json> <scene.json>
--- plan = { win = { kind, id, isNew, star } or items = { several of them }, source, device, bright, short, calm, low, size = {w,h}, fps, taps = seconds between taps,
---          from, to, wipe = strokes of ink at both ends, hold = seconds on the card, listAt = when the list of ten opens (film; fps must divide 60) or shots = { { at = seconds, label } } (stills) }
+-- plan = { win = { kind, id, isNew, star, rank, devil } or items = { several of them }, loot = { "gem", "horn" }, luck, sure = "S", source, device, bright, short, calm, low, size = {w,h}, fps, taps = seconds between taps,
+--          from, to, wipe = strokes of ink at both ends, hold = seconds on the last card, listAt = when the page turns: a devil's grimoire, then the list (film; fps must divide 60) or shots = { { at = seconds, label } } (stills) }
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -56,6 +56,17 @@ function Recorder:cone(cf, radius, height, color, alpha)
 end
 function Recorder:ring(cf, radius, inner, color, alpha, arc)
 	table.insert(self.list, { k = "ring", p = cfList(cf), r = round(radius), i = round(inner), c = hex(color), a = round(alpha), arc = math.floor(arc) })
+end
+function Recorder:sheet(cf, width, height, colors, alpha, from, to)
+	-- a stack of flat boxes comes close enough
+	local n = 8
+	for i = 1, n do
+		local f = from + (to - from) * (i - 0.5) / n
+		local x = f * (#colors - 1)
+		local k = math.min(math.floor(x), math.max(#colors - 2, 0))
+		local color = colors[k + 1]:Lerp(colors[k + 2] or colors[k + 1], x - k)
+		self:shape("box", cf * CFrame.new(0, height * (f - 0.5), 0), Vector3.new(width, height * (to - from) / n, 0.1), color, alpha, "neon")
+	end
 end
 function Recorder:light(at, color, range, power)
 	if #self.lamps < 8 then
@@ -138,20 +149,16 @@ local function mover(sheet, scale)
 end
 local vessel = mover(Set.vessel())
 print("vessel parts: " .. #vessel.map)
-local all = {}
-for i, item in plan.items or { plan.win } do
-	all[i] = Wins.read(item)
+local win, gift, all = Wins.best(plan.items or { plan.win })
+local function cast(who)
+	local sheet = Wins.sheet(who)
+	local m = mover(sheet, who.scale)
+	m.win, m.pose = who, Kit.Pose.new(sheet)
+	m.pose:play("idle", { fade = 0 })
+	return m
 end
-local win = all[1]
-for _, other in all do
-	if other.order * 10 + (if other.isNew then 5 else 0) > win.order * 10 + (if win.isNew then 5 else 0) then
-		win = other
-	end
-end
-local actorSheet = Wins.sheet(win)
-local actor = mover(actorSheet, win.scale)
-actor.pose = Kit.Pose.new(actorSheet)
-actor.pose:play("idle", { fade = 0 })
+local actor = cast(win)
+local extra = if gift then cast(gift) else nil
 
 local frame -- being filled
 local pieces = {}
@@ -168,14 +175,20 @@ end
 function hand:vessel(root, bones)
 	vessel.root, vessel.bones = root, bones
 end
-function hand:creature(root, colour, power)
-	actor.root, actor.colour, actor.power = root, colour, power
+function hand:creature(root, colour, power, shade)
+	actor.root, actor.colour, actor.power, actor.shade = root, colour, power, shade
 end
-local clipQueue
+function hand:gift(root, colour, power)
+	if extra then
+		extra.root, extra.colour, extra.power = root, colour, power
+	end
+end
 function hand:cue(kind, a, b)
 	table.insert(cues, { kind, a, b })
 	if kind == "clip" then
-		clipQueue = a
+		actor.clip = a
+	elseif kind == "giftclip" and extra then
+		extra.clip = a
 	elseif kind == "flash" then
 		flash = { color = a, alpha = b, at = clock }
 	end
@@ -190,10 +203,18 @@ local function hide(m)
 	end
 end
 
-local show = Show.new(hand, win, { bright = plan.bright ~= false, short = plan.short == true, calm = plan.calm == true, aspect = scene.size[1] / scene.size[2], others = if #all > 1 then all else nil })
+local loot = nil
+if plan.loot then
+	local list = {}
+	for i, id in plan.loot do
+		list[i] = { id = id, n = 1 }
+	end
+	loot = Wins.loot(list)
+end
+local show = Show.new(hand, win, { bright = plan.bright ~= false, short = plan.short == true, calm = plan.calm == true, aspect = scene.size[1] / scene.size[2], all = all, gift = gift, luck = plan.luck, sure = if plan.sure then table.find({ "F", "E", "D", "C", "B", "A", "S", "SS" }, plan.sure) else nil, loot = loot })
 local card = {
-	sure = if win.kind == "book" then nil else plan.sure or { before = 7, after = 6 }, again = win.kind ~= "book" and plan.again ~= false,
-	device = plan.device or "touch", source = plan.source or (if win.kind == "book" then "altar" else "vessel"), all = if #all > 1 then all else nil,
+	sure = if win.kind == "book" or win.letter then nil else { before = 7, after = 6 }, again = win.kind ~= "book" and plan.again ~= false,
+	device = plan.device or "touch", source = plan.source or (if win.letter then "forge" elseif win.kind == "book" then "altar" else "vessel"), all = all, luck = plan.luck,
 }
 
 -- screen text as data
@@ -232,15 +253,17 @@ local function advance()
 		nextTap = clock + (plan.taps or 0.42)
 	end
 	show:update(dt)
-	local pose = actor.pose
-	if clipQueue then
-		local clip, from = Wins.clip(win.kind, clipQueue)
-		local fade = if clipQueue == "climb" then 0 else 0.12
-		pose:play("idle", { fade = fade })
-		pose:play(clip, { fade = fade, from = from })
-		clipQueue = nil
+	for _, who in { actor, extra } do
+		local pose = who.pose
+		if who.clip then
+			local clip, from = Wins.clip(who.win.kind, who.clip)
+			local fade = if who.clip == "climb" then 0 else 0.12
+			pose:play("idle", { fade = fade })
+			pose:play(clip, { fade = fade, from = from })
+			who.clip = nil
+		end
+		pose:update(who.root or CFrame.new(), dt)
 	end
-	pose:update(actor.root or CFrame.new(), dt)
 end
 
 local function capture()
@@ -273,35 +296,34 @@ local function capture()
 	else
 		hide(vessel)
 	end
-	-- creature
-	if actor.root then
-		local pose, sheet = actor.pose, actor.sheet
-		pose:update(actor.root, 0)
+	for _, who in { actor, extra } do
+		if not who.root then
+			hide(who)
+			continue
+		end
+		local pose, sheet = who.pose, who.sheet
+		pose:update(who.root, 0)
 		local zoom = Canvas.zoom(rec)
-		zoom.at, zoom.k = actor.root.Position, win.scale
-		for n, i in actor.map do
+		zoom.at, zoom.k = who.root.Position, who.win.scale
+		for n, i in who.map do
 			local s = sheet.shapes[i]
 			cfList(zoom:grow(pose.world[s.bone] * s.offset), frame.m)
-			if not pose:sees(s, actor.colour >= 0.5) then
-				table.insert(frame.hide, actor.first + n - 1)
+			if not pose:sees(s, who.colour >= 0.5 or who.shade ~= nil) then
+				table.insert(frame.hide, who.first + n - 1)
 			end
-			if actor.colour < 1 then
+			if who.colour < 1 and s.mat ~= "neon" then
 				local full = sheet.colors[s.color] or Color3.fromHex(s.color)
-				local blank = sheet.blank[s.color] or Kit.Sheet.drain(full)
-				if s.mat ~= "neon" then
-					table.insert(frame.col, { actor.first + n - 1, hex(blank:Lerp(full, actor.colour)) })
-				end
+				local blank = who.shade or sheet.blank[s.color] or Kit.Sheet.drain(full)
+				table.insert(frame.col, { who.first + n - 1, hex(blank:Lerp(full, who.colour)) })
 			end
 		end
-		if actor.power > 0 then
-			local c = pose:context(CFrame.new(actor.root.X, actor.root.Y, actor.root.Z), actor.power, plan.low == true)
+		if who.power > 0 then
+			local c = pose:context(CFrame.new(who.root.X, who.root.Y, who.root.Z), who.power, plan.low == true)
 			local near = Kit.Draw.new(zoom)
 			for _, fn in sheet.auras do
 				fn(near, pose.clock, c)
 			end
 		end
-	else
-		hide(actor)
 	end
 	rec:finish()
 	frame.fx = rec.list
@@ -326,7 +348,11 @@ local function capture()
 	return out
 end
 
-local ORDER = { "enter", "fill", "hush", "split", "pull", "land", "crack", "climb", "card", "list" }
+local ORDER = { "enter", "fill", "hush", "split", "pull", "land", "crack", "dread", "tear", "climb", "gift", "card", "book", "list" }
+-- the phase, where the card of a devil's grimoire counts as one of its own
+local function now()
+	return if show.phase == "card" and gift and show.front == gift then "book" else show.phase
+end
 if plan.shots then
 	scene.cells = {}
 	for _, shot in plan.shots do
@@ -340,14 +366,14 @@ if plan.shots then
 					if #show.pours >= shot.at[2] and clock - show.pours[shot.at[2]] >= (shot.at[3] or 0.2) then
 						break
 					end
-				elseif show.phase == want and show.t >= shot.at[2] or table.find(ORDER, show.phase) > table.find(ORDER, want) then
+				elseif now() == want and show.t >= shot.at[2] or table.find(ORDER, now()) > table.find(ORDER, want) then
 					break
 				end
 			elseif clock >= shot.at then
 				break
 			end
-			if type(shot.at) == "table" and shot.at[1] == "list" and show.phase == "card" and show.t > 0.5 then
-				show:list()
+			if type(shot.at) == "table" and (shot.at[1] == "list" or shot.at[1] == "book") and show.phase == "card" and show.t > 0.5 then
+				show:next()
 			end
 			advance()
 		end
@@ -363,10 +389,10 @@ else
 		if ticks % every == 0 and clock >= (plan.from or 0) then
 			table.insert(scene.frames, capture())
 		end
-		if plan.listAt and show.phase == "card" and show.t > plan.listAt then
-			show:list()
-		end
-		if (show.phase == "card" and not plan.listAt or show.phase == "list") and show.t > (plan.hold or 3.5) then
+		local more = plan.listAt and show:more()
+		if more and show.t > plan.listAt then
+			show:next()
+		elseif not more and (show.phase == "card" or show.phase == "list") and show.t > (plan.hold or 3.5) then
 			if not plan.wipe or ending and clock - ending > WIPE + 0.1 then
 				break
 			end

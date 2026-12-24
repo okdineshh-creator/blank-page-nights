@@ -16,8 +16,13 @@ local MATERIAL: { [string]: Enum.Material } = {
 }
 
 type Item = { part: BasePart, size: Vector3, color: Color3, clear: number }
-type Pool = { kind: string, mat: string, list: { Item }, used: number, shown: number }
+type Pool = { list: { Item }, used: number, shown: number }
 type Flat = { thing: any, on: boolean, radius: number, more: number, arc: number, color: Color3, clear: number }
+type Flats = { class: string, list: { Flat }, used: number }
+type Paper = { part: BasePart, paint: Frame, run: UIGradient, size: Vector3, clear: number, colors: any, low: number, high: number }
+-- Pieces are handed out in the order they are drawn, and a part that changes its role needs a new size and colour.
+-- So what comes and goes is drawn on a layer of its own, and everything else keeps the parts it has.
+type Layer = { pools: { [string]: { [string]: Pool } }, cones: Flats, rings: Flats }
 type Lamp = { light: PointLight, spot: Attachment, on: boolean, power: number }
 
 -- A lamp in Roblox does not fade with distance: it is at full strength out to 70% of its range and then drops to
@@ -36,11 +41,10 @@ export type Canvas = typeof(setmetatable(
 		base: BasePart, -- the middle of the stage; every place is measured from it
 		origin: Vector3,
 		low: boolean,
-		pools: { [string]: Pool },
-		cones: { Flat },
-		cone_: number,
-		rings: { Flat },
-		ring_: number,
+		layers: { [string]: Layer },
+		layer: Layer, -- the one that is drawn on right now
+		papers: { Paper },
+		paper_: number,
 		lamps: { Lamp },
 		lamp_: number,
 		power: number, -- of all lamps asked for in this frame
@@ -92,17 +96,34 @@ function Canvas.new(folder: Instance, origin: Vector3, low: boolean): Canvas
 	base.CFrame = CFrame.new(origin)
 	base.Parent = folder
 	local self = setmetatable({
-		folder = folder, base = base, origin = origin, low = low, pools = {}, cones = {}, cone_ = 0, rings = {}, ring_ = 0,
+		folder = folder, base = base, origin = origin, low = low, layers = {}, papers = {}, paper_ = 0,
 		lamps = {}, lamp_ = 0, power = 0, parts = {}, frames = {}, n = 0, sets = 0,
 	}, Canvas) :: any
+	self:on("main")
 	return self
 end
 
-function Canvas.begin(self: Canvas)
-	for _, pool in self.pools do
-		pool.used = 0
+-- from here on, draw on this layer
+function Canvas.on(self: Canvas, name: string)
+	local layer = self.layers[name]
+	if not layer then
+		layer = { pools = {}, cones = { class = "ConeHandleAdornment", list = {}, used = 0 }, rings = { class = "CylinderHandleAdornment", list = {}, used = 0 } }
+		self.layers[name] = layer
 	end
-	self.cone_, self.ring_, self.lamp_, self.n, self.power = 0, 0, 0, 0, 0
+	self.layer = layer
+end
+
+function Canvas.begin(self: Canvas)
+	for _, layer in self.layers do
+		for _, mats in layer.pools do
+			for _, pool in mats do
+				pool.used = 0
+			end
+		end
+		layer.cones.used, layer.rings.used = 0, 0
+	end
+	self.lamp_, self.paper_, self.n, self.power = 0, 0, 0, 0
+	self:on("main")
 end
 
 -- move any part of ours together with the rest, once per frame. cf is measured from the middle of the stage
@@ -115,21 +136,28 @@ end
 local move = Canvas.move
 
 function Canvas.finish(self: Canvas)
-	for _, pool in self.pools do
-		for i = pool.used + 1, pool.shown do
-			move(self, pool.list[i].part, AWAY)
-		end
-		pool.shown = pool.used
-	end
-	for list, used in { [self.cones] = self.cone_, [self.rings] = self.ring_ } do
-		for i = used + 1, #list do
-			local flat = list[i]
-			if not flat.on then
-				break
+	for _, layer in self.layers do
+		for _, mats in layer.pools do
+			for _, pool in mats do
+				for i = pool.used + 1, pool.shown do
+					move(self, pool.list[i].part, AWAY)
+				end
+				pool.shown = pool.used
 			end
-			flat.on = false
-			flat.thing.Visible = false
 		end
+		for _, flats in { layer.cones, layer.rings } do
+			for i = flats.used + 1, #flats.list do
+				local flat = flats.list[i]
+				if not flat.on then
+					break
+				end
+				flat.on = false
+				flat.thing.Visible = false
+			end
+		end
+	end
+	for i = self.paper_ + 1, #self.papers do
+		move(self, self.papers[i].part, AWAY)
 	end
 	local level = Canvas.level(self.power)
 	for i, lamp in self.lamps do
@@ -150,11 +178,15 @@ function Canvas.finish(self: Canvas)
 end
 
 local function put(self: Canvas, kind: string, mat: string, cf: CFrame, size: Vector3, color: Color3, alpha: number)
-	local key = kind .. mat
-	local pool = self.pools[key]
+	local mats = self.layer.pools[kind]
+	if not mats then
+		mats = {}
+		self.layer.pools[kind] = mats
+	end
+	local pool = mats[mat]
 	if not pool then
-		pool = { kind = kind, mat = mat, list = {}, used = 0, shown = 0 }
-		self.pools[key] = pool
+		pool = { list = {}, used = 0, shown = 0 }
+		mats[mat] = pool
 	end
 	local n = pool.used + 1
 	pool.used = n
@@ -196,21 +228,23 @@ function Canvas.post(self: Canvas, cf: CFrame, width: number, height: number, co
 end
 
 -- a cone or a ring. Only what changed is passed on to the engine
-local function flat(self: Canvas, list: { Flat }, n: number, class: string, cf: CFrame, radius: number, color: Color3, alpha: number): Flat
-	local item = list[n]
+local function flat(self: Canvas, flats: Flats, cf: CFrame, radius: number, color: Color3, alpha: number): Flat
+	local n = flats.used + 1
+	flats.used = n
+	local item = flats.list[n]
 	if not item then
-		local thing = (Instance.new :: any)(class)
+		local thing = (Instance.new :: any)(flats.class)
 		thing.Adornee = self.base
 		thing.AlwaysOnTop = false
 		thing.AdornCullingMode = Enum.AdornCullingMode.Never -- the part it hangs on is often behind the camera
 		thing.ZIndex = 0
-		if class == "CylinderHandleAdornment" then
+		if flats == self.layer.rings then
 			thing.Height = 0.06
 		end
 		thing.Parent = self.base
 		item = { thing = thing, on = true, radius = -1, more = -1, arc = -1, color = Color3.new(), clear = -1 }
 		thing.Color3 = item.color
-		list[n] = item
+		flats.list[n] = item
 	end
 	local thing = item.thing
 	if not item.on then
@@ -240,8 +274,7 @@ local function flat(self: Canvas, list: { Flat }, n: number, class: string, cf: 
 end
 
 function Canvas.cone(self: Canvas, cf: CFrame, radius: number, height: number, color: Color3, alpha: number)
-	self.cone_ += 1
-	local item = flat(self, self.cones, self.cone_, "ConeHandleAdornment", cf, radius, color, alpha)
+	local item = flat(self, self.layer.cones, cf, radius, color, alpha)
 	if item.more ~= height then
 		self.sets += 1
 		item.more = height
@@ -250,8 +283,7 @@ function Canvas.cone(self: Canvas, cf: CFrame, radius: number, height: number, c
 end
 
 function Canvas.ring(self: Canvas, cf: CFrame, radius: number, inner: number, color: Color3, alpha: number, arc: number)
-	self.ring_ += 1
-	local item = flat(self, self.rings, self.ring_, "CylinderHandleAdornment", cf, radius, color, alpha)
+	local item = flat(self, self.layer.rings, cf, radius, color, alpha)
 	local hole = radius * inner
 	if item.more ~= hole then
 		self.sets += 1
@@ -263,6 +295,59 @@ function Canvas.ring(self: Canvas, cf: CFrame, radius: number, inner: number, co
 		item.arc = arc
 		item.thing.Angle = arc
 	end
+end
+
+-- Painted paper: its colours run from the bottom to the top and no light changes them. low, high = the part that is there
+function Canvas.sheet(self: Canvas, cf: CFrame, width: number, height: number, colors: { Color3 }, alpha: number, low: number, high: number)
+	local n = self.paper_ + 1
+	if n > 24 then
+		return
+	end
+	self.paper_ = n
+	local item = self.papers[n]
+	if not item then
+		local part = Canvas.part("box", "smooth")
+		part.Color = Color3.fromHex("E9DDC2") -- its back
+		local face = Instance.new("SurfaceGui")
+		face.Face, face.LightInfluence, face.Brightness, face.MaxDistance = Enum.NormalId.Front, 0, 1, 2000
+		face.SizingMode, face.CanvasSize = Enum.SurfaceGuiSizingMode.FixedSize, Vector2.new(64, 256)
+		face.Active, face.ResetOnSpawn = false, false
+		local paint = Instance.new("Frame")
+		paint.Size, paint.BorderSizePixel, paint.BackgroundColor3 = UDim2.fromScale(1, 1), 0, Color3.new(1, 1, 1)
+		local run = Instance.new("UIGradient")
+		run.Rotation = 90
+		run.Parent = paint
+		paint.Parent = face
+		face.Parent = part
+		part.Parent = self.folder
+		item = { part = part, paint = paint, run = run, size = Vector3.zero, clear = 0, colors = nil, low = 0, high = 1 }
+		self.papers[n] = item
+	end
+	local size = Vector3.new(width, height * (high - low), 0.1)
+	if item.size ~= size then
+		self.sets += 1
+		item.size = size
+		item.part.Size = size
+	end
+	local clear = math.floor((1 - alpha) * 24 + 0.5) / 24
+	if item.clear ~= clear then
+		self.sets += 2
+		item.clear = clear
+		item.part.Transparency, item.paint.BackgroundTransparency = clear, clear
+	end
+	if item.colors ~= colors or item.low ~= low or item.high ~= high then
+		self.sets += 1
+		item.colors, item.low, item.high = colors, low, high
+		-- Roblox wants the colours from top to bottom
+		local keys, last = {}, #colors - 1
+		for i = 0, 5 do
+			local x = (high + (low - high) * i / 5) * last
+			local k = math.min(math.floor(x), math.max(last - 1, 0))
+			keys[i + 1] = ColorSequenceKeypoint.new(i / 5, colors[k + 1]:Lerp(colors[k + 2] or colors[k + 1], x - k))
+		end
+		item.run.Color = ColorSequence.new(keys)
+	end
+	move(self, item.part, cf * CFrame.new(0, height * ((low + high) / 2 - 0.5), 0))
 end
 
 -- how much of its power each lamp really gets, when all of them together ask for this much
@@ -327,15 +412,23 @@ end
 function Zoom.ring(self: Zoom, cf: CFrame, radius: number, inner: number, color: Color3, alpha: number, arc: number)
 	self.to:ring(self:grow(cf), radius * self.k, inner, color, alpha, arc)
 end
+function Zoom.sheet(self: Zoom, cf: CFrame, width: number, height: number, colors: { Color3 }, alpha: number, low: number, high: number)
+	self.to:sheet(self:grow(cf), width * self.k, height * self.k, colors, alpha, low, high)
+end
 function Zoom.light(self: Zoom, at: Vector3, color: Color3, range: number, power: number)
 	self.to:light(at + (at - self.at) * (self.k - 1), color, range * self.k, power)
 end
 
 -- parts on show right now, for tests
 function Canvas.count(self: Canvas): number
-	local n = self.cone_ + self.ring_
-	for _, pool in self.pools do
-		n += pool.used
+	local n = self.paper_
+	for _, layer in self.layers do
+		n += layer.cones.used + layer.rings.used
+		for _, mats in layer.pools do
+			for _, pool in mats do
+				n += pool.used
+			end
+		end
 	end
 	return n
 end

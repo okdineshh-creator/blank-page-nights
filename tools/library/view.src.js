@@ -101,7 +101,8 @@ const GRADE = {
 const M = new THREE.Matrix4(), S = new THREE.Matrix4();
 const matrix = (c, o) => M.set(c[o + 3], c[o + 4], c[o + 5], c[o], c[o + 6], c[o + 7], c[o + 8], c[o + 1], c[o + 9], c[o + 10], c[o + 11], c[o + 2], 0, 0, 0, 1);
 function place(mesh, c, o, sx, sy, sz) {
-  mesh.matrix.multiplyMatrices(matrix(c, o), S.makeScale(sx, sy, sz));
+  const thin = v => Math.max(v, 0.01); // a part in Roblox is never thinner; a size of 0 would turn the whole picture black
+  mesh.matrix.multiplyMatrices(matrix(c, o), S.makeScale(thin(sx), thin(sy), thin(sz)));
   mesh.matrixAutoUpdate = false;
   mesh.matrixWorldNeedsUpdate = true;
 }
