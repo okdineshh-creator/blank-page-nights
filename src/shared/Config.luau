@@ -4,7 +4,7 @@
 
 local Config = {}
 
-Config.Version = "0.9.0"
+Config.Version = "0.10.0"
 Config.StoreName = "BlankPageNights_v1"
 Config.MaxPlayers = 20 -- also set in Studio: Game Settings > Places > Max players
 
@@ -17,7 +17,7 @@ Config.Flags = {
 	boards = true,
 	codes = true,
 	joinRuns = false, -- turn on after a test with two real players
-	autoRejoin = true, -- idle players on auto-farm move to a fresh server before Roblox's 20 minutes are over
+	autoRejoin = false, -- idle players on auto-farm would move to a fresh server before Roblox's 20 minutes are over. Off: offline pay does it
 	colourSplit = true,
 	selfTest = true, -- only ever runs in Studio
 }

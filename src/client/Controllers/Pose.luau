@@ -288,7 +288,8 @@ local function dress(b: Body, near: boolean)
 		local id = if near then word(player, if i == 1 then "Beast" else "Second") else ""
 		local bond = if i == 1 then level(player, "Bond") else 0
 		local pet = b.pets[i]
-		if (if pet then pet.id else "") ~= id or (pet and pet.bond ~= bond) then
+		-- a new stage waits while the great one of an ultimate stands in for it, or there would be two
+		if (if pet then pet.id else "") ~= id or (pet and pet.bond ~= bond and (pet.rig :: any).shown ~= false) then
 			local grown = pet ~= nil and pet.id == id and bond > pet.bond
 			if pet then
 				pet.rig:Destroy()

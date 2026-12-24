@@ -93,7 +93,7 @@ for _, item in live.Content.shop do
 end
 check("the live game hides items without a number", hidden)
 
--- idle players on auto-farm go on in a fresh server before Roblox disconnects them
+-- idle players stay where they are. With the flag autoRejoin those on auto-farm go on in a fresh server instead
 local function idle(g, seconds)
 	Sim.signalOf(g.player, "Idled"):Fire(seconds)
 	g.sim:run(1)
@@ -105,7 +105,9 @@ live.Actions.setAuto(true)
 live.sim:run(12) -- it sets out by itself
 check("the phone knows that auto-farm is on", live.sim:need("StarterPlayer/StarterPlayerScripts/Client/Controllers/RunView").auto == true)
 check("ten idle minutes are fine", idle(live, 600) == 0)
-check("an idle player on auto-farm is moved in time", idle(live, 1100) == 1)
+check("an idle player stays, the switch is off", idle(live, 1100) == 0)
+live.sim:need("ReplicatedStorage/Shared/Config").Flags.autoRejoin = true
+check("with the switch on, an idle player on auto-farm is moved in time", idle(live, 1100) == 1)
 local move = Harness.teleports[1]
 check("into the same game, with a note", move ~= nil and move.players[1] == live.player and move.data.auto == true)
 

@@ -3,6 +3,7 @@
 -- from the place file is built here, and an area without scenery gets a plain floor. Local x and z are the same in every area.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+local StarterGui = game:GetService("StarterGui")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Content = require(Shared.Content)
@@ -46,6 +47,12 @@ local function folder(parent: Instance, name: string): Instance
 end
 
 function World.start()
+	for _, service in { Workspace, StarterGui } :: { Instance } do -- what the place file shows before Play: tools/world/first.luau
+		local first = service:FindFirstChild("FirstLook")
+		if first then
+			first:Destroy()
+		end
+	end
 	local home = folder(Workspace, "World")
 	local build = ServerStorage:FindFirstChild("WorldBuild")
 	if build and build:IsA("ModuleScript") then

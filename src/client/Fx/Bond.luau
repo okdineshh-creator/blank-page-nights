@@ -6,10 +6,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 
 local Content = require(ReplicatedStorage.Shared.Content)
+local Try = require(ReplicatedStorage.Shared.Util.Try)
 local Feel = require(script.Parent.Common.Feel)
 local Pose = require(script.Parent.Parent.Controllers.Pose)
 
 local Bond = {}
+
+local PATIENCE = 9 -- seconds
 
 function Bond.play(player: Player, beast: string, stage: number)
 	local character = player.Character
@@ -27,8 +30,18 @@ function Bond.play(player: Player, beast: string, stage: number)
 	local function feet(): Vector3
 		return middle().Position - Vector3.new(0, down, 0)
 	end
-	local eye = Workspace.CurrentCamera
 	local mine = player == Players.LocalPlayer
+	if mine then -- the ultimate that ended the wave often still has the camera: its player should see this
+		local Stage: any = Try.load(script.Parent.Parent.Controllers, "Stage")
+		local till = os.clock() + PATIENCE
+		while Stage and Stage.busy() and os.clock() < till do
+			task.wait(0.1)
+		end
+		if not root.Parent then
+			return
+		end
+	end
+	local eye = Workspace.CurrentCamera
 	if not mine and (not eye or (eye.CFrame.Position - last.Position).Magnitude > 150) then
 		return
 	end

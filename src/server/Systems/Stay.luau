@@ -1,7 +1,7 @@
 --!strict
 -- Auto-farm past Roblox's limit of 20 idle minutes. The player is sent into a fresh server of the same game with a note
 -- that auto-farm was on, and the new server turns it on again. If that fails nothing is lost: Roblox disconnects them
--- as usual and offline pay takes over. The flag autoRejoin turns this off in the live game.
+-- as usual and offline pay takes over. Switched off by the flag autoRejoin (docs/DECISIONS.md).
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 local Flags = require(script.Parent.Flags)

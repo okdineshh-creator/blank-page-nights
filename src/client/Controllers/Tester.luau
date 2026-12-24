@@ -1,9 +1,11 @@
 --!strict
 -- A tab with shortcuts for trying things out in Studio: jump to a level, look at every beast and grimoire, start over.
+-- The version stands in the corner below it, so a screenshot says which file it is from.
 -- It does not exist in the live game, and neither do the things it asks the server for (Systems/Cheats).
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared.Config)
 local Content = require(Shared.Content)
 local Theme = require(Shared.Theme)
 local Actions = require(script.Parent.Actions)
@@ -137,6 +139,10 @@ function Tester.start()
 		panel.Visible = not panel.Visible
 	end)
 	tab.AnchorPoint, tab.Position, tab.Rotation = Vector2.new(0.5, 0.5), UDim2.new(0, 14, 0.5, 0), -90
+	make("TextLabel", gui, {
+		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -4), Size = UDim2.fromOffset(160, 18), BackgroundTransparency = 1, Text = `Version {Config.Version}`,
+		TextColor3 = C.textOnInk, TextStrokeColor3 = C.ink, TextStrokeTransparency = 0.3, FontFace = F.bodyBold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
+	})
 end
 
 return Tester
