@@ -1,6 +1,6 @@
 # How the pieces talk to each other
 
-Draft 1. Marked **(may change)** where it might. Everything else is safe to build on. Read `OWNERSHIP.md` first, then only the page for your job: `CORE.md`, `LOOKS.md` (creatures, books, effects), `WORLD.md`, `UI.md`.
+Read `OWNERSHIP.md` first, then only the page for your job: `RUN.md` and `CORE.md` (rules and server), `LOOKS.md` and `KIT.md` (creatures, books, effects), `WORLD.md`, `UI.md`. **`RUN.md` is newer and wins where the two differ**, above all for the fight events and for levels.
 
 ## Folders
 | Path | In Roblox | What |
@@ -115,7 +115,7 @@ A beast's ultimate entry also has a `scene`. Stage runs the shared part (bars, b
 } }
 ```
 `t` starts when the beast bursts out of the book. `hit` is when the damage lands in your time; Stage changes the speed so it matches the server. The beast plays its `ultimate` clip on the same clock.
-Whole cutscene, seconds after the tap: book 0 to 0.8, beast from 0.8, **hit at 2.8**, camera back at 4. So write yours with `hit = 2` and `length` about 3.2. The caster cannot be hurt until 4.5. A tap after 0.4 jumps to just before the hit. Auto uses the short version in waves (`cast.short`): the beast leaps out and hits at 0.35, the camera never moves. Other players see the beast full size in the world, without the camera.
+How long the whole scene is depends on the beast's rarity: the table is in `LOOKS.md`, the numbers in `Kit/Depth`. Write a deep one with `hit = 2` and `length` about 3.2 on your own clock, the kit fits it to the table. A tap after 0.4 jumps to just before the hit. Auto uses the short version in waves (`cast.short`): the beast leaps out and hits at 0.35, the camera never moves. Other players see the beast full size in the world, without the camera.
 A book's `burst` with no beast: hit at 1.15, camera back at 1.9. Same `scene`, only `camera` and `dim`.
 
 ## Controllers others may call

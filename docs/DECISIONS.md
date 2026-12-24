@@ -2,6 +2,19 @@
 
 24 Dec 2026. Four seats argued every item separately: **P** Progression, **L** Player, **B** Builder, **S** Skeptic. Full arguments are in `docs/council/`. This page is the ruling. Newest words from the owner beat anything here.
 
+## Overruled since: the owner's loop of 24 December, 18:53 UTC
+RUN.md describes it and wins over everything below. In short:
+
+| Was | Is now |
+|---|---|
+| One barrier for each area, waves loop behind it (F3, F4, F33) | A wall before every wave. 25 seconds to break it, go home, or meet the same enemies again |
+| Character levels and XP, rebirth at 50 (F14) | Levels are places. Rebirth every 6 levels, and it takes only power |
+| Losing costs nothing | Falling ends the run and loses the bag, the place in the level and the run bonus. Everything owned stays |
+| Altar rolls for books, vessels for beasts (F10, F11) | Loot is sold or forged into grimoires, beasts ranked F to SS and power-ups. The library is mainly for ally knights |
+| Skills open at levels 3 and 10 (F6) | Bought and raised with ink in the lobby, without an end |
+| Skill tree out (F29) | Still out. In its place: a new way to play every 5 rebirths, the Lost Chapters |
+| Beasts only fight (F9) | They also train in the lobby and get stronger for good |
+
 ## The plan in six lines
 1. Six areas open at launch, built in order. Two more stand sealed but visible. Anything unfinished ships switched off, never half done.
 2. Launch size: 18 knights, 12 bosses, 9 beasts, 15 grimoires.
@@ -49,7 +62,7 @@
 | F22 | Leaderboards | IN | all | Best power ever, total ink ever earned, waves cleared. A wave counts only if it is at least a quarter of your power |
 | F23 | Trading | OUT | all | Scams and copied items |
 | F24 | Duels | OUT | all | A second combat system |
-| F25 | Robux items | IN, reversed 24 December | council said OUT, the person said IN | Six passes (149 to 799) and six repeat buys (49 to 149), listed in RULES.md. Ink, torn pages, vessels, rolls and luck are never sold, so nothing random is sold. Double Ink and the Everything Pack are hidden where Roblox restricts paid random items |
+| F25 | Robux items | IN, reversed 24 December, widened 18:47 UTC | council said OUT, the owner said IN, then asked for luck as well | Passes and repeat buys, all listed in RULES.md. Lucky Ink and Ultra Luck are sold now: the owner wants luck to grow with Robux or ink, and an ultra luck that is sure to give S or SS, with 5% to 10% for a devil beast that brings a grimoire. So Roblox's rules for paid random items apply: exact chances before every forge, hidden where they are not allowed, and all of it can also be earned by playing. Ink, torn pages and loot are never sold |
 | F26 | Boss lines | IN | all | Text only, eight words at most, never stops the fight |
 | F27 | Clan war | LATER | all | Needs players first |
 | F28 | Friends bonus | IN | all | +10% ink per friend in the server, up to three |

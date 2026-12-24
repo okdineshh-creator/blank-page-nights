@@ -1,6 +1,6 @@
 # How to make a creature, a book or an effect
 
-Draft 1. Style rules are in `STYLE.md`. Finished examples to copy the quality of: `Looks/Knights/ringer`, `Looks/Beasts/puddle`, `Looks/Grimoires/tideAtlas` (being made now).
+Style rules are in `STYLE.md`. Finished examples to copy the quality of: `Looks/Beasts/puddle` with `Fx/Beasts/puddle`, `Looks/Grimoires/tideAtlas`. What the kit learned since: `KIT.md`.
 
 ## One file, one creature
 `src/shared/Looks/<Knights|Bosses|Beasts|Grimoires>/<content id>.luau`
