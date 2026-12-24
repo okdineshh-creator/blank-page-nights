@@ -189,6 +189,20 @@ local function onDie(e: any)
 	end
 end
 
+-- A beast follows you home (Controllers/Follow draws it and plays the light that breaks out of the ground): it calls once it
+-- stands there, then it flies into your book.
+local COMES = { call = 1.85, goes = 3.45, inside = 4 } -- seconds after the boss has fallen
+local GREAT = { rare = true, legendary = true }
+
+local function onFollow(e: any)
+	local at = Vector3.new(e.x, 5, e.z)
+	Sound.duck(COMES.inside)
+	later(COMES.call, e.id .. (if GREAT[e.tier] then ".roar" else ".cry"), { at = at })
+	later(COMES.goes, "ink.charge", { at = at, pitch = 1.35, volume = 0.8 })
+	later(COMES.inside, "book.close", nil)
+	later(COMES.inside, if GREAT[e.tier] then "loot.best" else "loot.fine", nil)
+end
+
 -- A wave shouts together. Bosses and wild beasts speak when the dust of their landing is still in the air.
 local function onSpawn(list: any)
 	local first = list[1]
@@ -375,6 +389,7 @@ function Heard.start(fx: any)
 	end)
 	Run.on("round", onRound)
 	Run.on("clear", onClear)
+	Run.on("follow", onFollow)
 	Run.on("down", function()
 		mood("calm")
 	end)

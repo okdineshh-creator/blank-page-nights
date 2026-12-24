@@ -32,15 +32,22 @@ function S.chest(at: Vector3): Vector3
 	return at + Vector3.new(0, 2.7, 0)
 end
 
--- hit number i, or a sensible guess when the server sent fewer
+-- Blow number i of an attack: when and where it lands. Bolts and chains have one line in c.hits for each of them. For all
+-- other shapes the game lists every enemy that is struck, so there a blow is found by its place and its time.
 function S.hit(c: Cast, i: number): Hit
-	local list = c.hits
-	local h = list and list[i]
-	if h then
-		return h
+	local list, a = c.hits, c.attack
+	local when, spot = c.hit + (i - 1) * (a.gap or 0), c.spots and c.spots[i]
+	local own = a.shape == nil or a.shape == "bolt" or a.shape == "chain"
+	if list and list[i] and (own or i == 1 and not spot) then
+		return list[i]
+	elseif not own and not spot then
+		for _, h in list or {} do
+			if math.abs(h.t - when) < 0.05 then
+				return { t = when, at = h.at, big = h.big }
+			end
+		end
 	end
-	local spot = c.spots and c.spots[i]
-	return { t = c.hit + (i - 1) * (c.attack.gap or 0), at = spot or c.to, big = false }
+	return { t = when, at = spot or c.to, big = false }
 end
 
 -- where the camera is, so flat shapes can turn to it

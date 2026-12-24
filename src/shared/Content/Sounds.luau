@@ -299,6 +299,8 @@ local effects2: Rows = {
 	["old.ladyFrostpane.end"] = { file = "bpn-effects-2", cuts = { { 282.37, 284.59 } }, most = 1, weight = 6 },
 	["blot.come"] = { file = "bpn-effects-2", cuts = { { 61.44, 61.96 }, { 62.08, 62.6 }, { 62.72, 63.24 } }, volume = 0.8, most = 4, gap = 0.099, chain = 0.5 }, -- pieces of any.bubble
 	["blot.bite"] = { file = "bpn-effects-2", cuts = { { 46.88, 47.4 }, { 47.52, 48.04 } }, pitch = 1.5, volume = 0.6, most = 2, gap = 0.099 }, -- pieces of any.bite
+	["ashimp.step"] = { file = "bpn-effects-2", cuts = { { 175.43, 175.61 }, { 175.73, 175.91 }, { 176.03, 176.21 } }, most = 3, gap = 0.07, pitch = 1.14, volume = 0.9 }, -- pieces of foe.step
+	["gloombat.step"] = { file = "bpn-effects-2", cuts = { { 175.43, 175.61 }, { 175.73, 175.91 }, { 176.03, 176.21 } }, most = 3, gap = 0.07, pitch = 1.24, volume = 0.9 }, -- pieces of foe.step
 }
 local effects3: Rows = {
 	["chest.fill"] = { file = "bpn-effects-3", cuts = { { 9.61, 11.33 } }, most = 1, weight = 3 },
@@ -381,6 +383,13 @@ local effects3: Rows = {
 	["old.emberhound.run"] = { file = "bpn-effects-3", cuts = { { 87.5, 88.18 }, { 88.3, 88.98 } }, most = 2 },
 	["old.emberhound.bark"] = { file = "bpn-effects-3", cuts = { { 90.84, 91.48 }, { 91.6, 92.24 }, { 92.36, 93 } }, most = 3, gap = 0.05, weight = 3 },
 	["old.library.chain"] = { file = "bpn-effects-3", cuts = { { 166.43, 167.2 }, { 167.32, 168.09 } }, most = 3, weight = 6 },
+	["ground.glass"] = { file = "bpn-effects-3", cuts = { { 133.56, 137.56 } }, pitch = 1.3, volume = 0.9, most = 1, long = true }, -- pieces of frost.hush
+	["ground.paper"] = { file = "bpn-effects-3", cuts = { { 124.88, 128.88 } }, pitch = 1.35, volume = 0.6, most = 1, long = true }, -- pieces of fire.crackle
+	["cinderhound.bite"] = { file = "bpn-effects-3", cuts = { { 89.1, 89.56 }, { 89.68, 90.14 }, { 90.26, 90.72 } }, most = 3, pitch = 1.26, volume = 0.9 }, -- pieces of emberhound.bite
+	["cinderhound.leap"] = { file = "bpn-effects-3", cuts = { { 93.96, 94.78 } }, most = 1, weight = 3, pitch = 1.26, volume = 0.9 }, -- pieces of emberhound.leap
+	["cinderhound.flare"] = { file = "bpn-effects-3", cuts = { { 93.12, 93.84 } }, most = 1, weight = 2, pitch = 1.26, volume = 0.9 }, -- pieces of emberhound.flare
+	["archdrake.breath"] = { file = "bpn-effects-3", cuts = { { 104.64, 105.66 } }, most = 1, weight = 4, pitch = 0.9 }, -- pieces of overlord.breath
+	["colossus.rumble"] = { file = "bpn-effects-3", cuts = { { 112.68, 114.2 } }, most = 1, weight = 5, pitch = 0.84, volume = 1.05 }, -- pieces of overlord.rumble
 }
 local effects4: Rows = {
 	["porthole.roll"] = { file = "bpn-effects-4", cuts = { { 1, 2.52 }, { 2.64, 4.16 } }, most = 1, weight = 3, spare = "any.roll" },
@@ -506,6 +515,52 @@ local effects4: Rows = {
 	["gargoyle.kid"] = { file = "bpn-effects-4", cuts = { { 380.47, 381.89 }, { 382.01, 383.43 } }, most = 1, gap = 2 },
 	["blot.chirp"] = { file = "bpn-effects-4", cuts = { { 377.39, 378.81 }, { 378.93, 380.35 } }, pitch = 1.6, volume = 1.1, most = 1, gap = 1.2 }, -- pieces of imp.kid
 	["blot.jump"] = { file = "bpn-effects-4", cuts = { { 287.73, 288.25 }, { 288.37, 288.89 }, { 289.01, 289.53 } }, pitch = 1.4, volume = 0.5, most = 2, gap = 0.099 }, -- pieces of imp.dart
+	["ground.sound"] = { file = "bpn-effects-4", cuts = { { 38.76, 42.76 } }, pitch = 0.75, volume = 1.1, most = 1, long = true }, -- pieces of seal.hum
+	["cinderhound.gallop"] = { file = "bpn-effects-4", cuts = { { 250.89, 253.01 } }, most = 1, weight = 3, pitch = 1.26, volume = 0.9 }, -- pieces of andras.gallop
+	["cinderhound.howl"] = { file = "bpn-effects-4", cuts = { { 247.85, 250.77 } }, most = 1, weight = 5, pitch = 1.26, volume = 0.9 }, -- pieces of andras.howl
+	["ashimp.cry"] = { file = "bpn-effects-4", cuts = { { 280.94, 281.91 }, { 282.03, 283 }, { 283.12, 284.09 } }, most = 2, gap = 0.2, pitch = 1.14, volume = 0.9 }, -- pieces of imp.cry
+	["ashimp.roar"] = { file = "bpn-effects-4", cuts = { { 284.21, 285.73 } }, most = 1, weight = 4, pitch = 1.14, volume = 0.9 }, -- pieces of imp.roar
+	["ashimp.growl"] = { file = "bpn-effects-4", cuts = { { 285.85, 286.67 }, { 286.79, 287.61 } }, most = 1, gap = 0.5, pitch = 1.14, volume = 0.9 }, -- pieces of imp.growl
+	["ashimp.dart"] = { file = "bpn-effects-4", cuts = { { 287.73, 288.25 }, { 288.37, 288.89 }, { 289.01, 289.53 } }, most = 4, pitch = 1.14, volume = 0.9 }, -- pieces of imp.dart
+	["ashimp.spit"] = { file = "bpn-effects-4", cuts = { { 289.65, 290.37 }, { 290.49, 291.21 } }, most = 3, weight = 2, pitch = 1.14, volume = 0.9 }, -- pieces of imp.spit
+	["ashimp.laugh"] = { file = "bpn-effects-4", cuts = { { 280.94, 281.91 }, { 282.03, 283 }, { 283.12, 284.09 } }, most = 2, gap = 0.2, pitch = 1.14, volume = 0.9 }, -- pieces of imp.cry
+	["ashimp.scratch"] = { file = "bpn-effects-4", cuts = { { 287.73, 288.25 }, { 288.37, 288.89 }, { 289.01, 289.53 } }, most = 4, pitch = 1.14, volume = 0.9 }, -- pieces of imp.dart
+	["ashimp.sneeze"] = { file = "bpn-effects-4", cuts = { { 289.65, 290.37 }, { 290.49, 291.21 } }, most = 3, weight = 2, pitch = 1.14, volume = 0.9 }, -- pieces of imp.spit
+	["ashimp.chatter"] = { file = "bpn-effects-4", cuts = { { 377.39, 378.81 }, { 378.93, 380.35 } }, most = 1, gap = 2, pitch = 1.14, volume = 0.9 }, -- pieces of imp.kid
+	["bonecrawler.cry"] = { file = "bpn-effects-4", cuts = { { 291.33, 292.75 }, { 292.87, 294.29 } }, most = 1, weight = 3, volume = 0.95 }, -- pieces of gargoyle.cry
+	["bonecrawler.roar"] = { file = "bpn-effects-4", cuts = { { 294.41, 296.83 } }, most = 1, weight = 6, volume = 0.95 }, -- pieces of gargoyle.roar
+	["bonecrawler.growl"] = { file = "bpn-effects-4", cuts = { { 296.95, 298.07 }, { 298.19, 299.31 } }, most = 1, gap = 0.6, volume = 0.95 }, -- pieces of gargoyle.growl
+	["bonecrawler.wake"] = { file = "bpn-effects-4", cuts = { { 299.43, 301.65 } }, most = 1, weight = 5, volume = 0.95 }, -- pieces of gargoyle.wake
+	["gloombat.slash"] = { file = "bpn-effects-4", cuts = { { 182.61, 183.53 }, { 183.65, 184.57 } }, most = 2, weight = 3, pitch = 1.24, volume = 0.9 }, -- pieces of lilith.claw
+	["gloombat.night"] = { file = "bpn-effects-4", cuts = { { 176.59, 179.41 } }, most = 1, weight = 6, pitch = 1.24, volume = 0.9 }, -- pieces of lilith.night
+	["gloombat.dark"] = { file = "bpn-effects-4", cuts = { { 176.59, 179.41 } }, most = 1, weight = 6, pitch = 1.24, volume = 0.9 }, -- pieces of lilith.night
+	["hellmaw.cry"] = { file = "bpn-effects-4", cuts = { { 184.69, 186.31 }, { 186.43, 188.05 } }, most = 1, weight = 3, pitch = 0.92 }, -- pieces of astaroth.cry
+	["hellmaw.roar"] = { file = "bpn-effects-4", cuts = { { 188.17, 191.19 } }, most = 1, weight = 8, pitch = 0.92 }, -- pieces of astaroth.roar
+	["hellmaw.growl"] = { file = "bpn-effects-4", cuts = { { 191.31, 192.53 }, { 192.65, 193.87 } }, most = 1, gap = 0.6, pitch = 0.92 }, -- pieces of astaroth.growl
+	["hellmaw.hiss"] = { file = "bpn-effects-4", cuts = { { 193.99, 195.21 }, { 195.33, 196.55 }, { 196.67, 197.89 } }, most = 3, pitch = 0.92 }, -- pieces of astaroth.hiss
+	["hellmaw.strike"] = { file = "bpn-effects-4", cuts = { { 198.01, 198.65 }, { 198.77, 199.41 }, { 199.53, 200.17 } }, most = 4, weight = 3, pitch = 0.92 }, -- pieces of astaroth.strike
+	["hellmaw.venom"] = { file = "bpn-effects-4", cuts = { { 200.29, 201.81 }, { 201.93, 203.45 } }, most = 2, weight = 3, pitch = 0.92 }, -- pieces of astaroth.venom
+	["hellmaw.coil"] = { file = "bpn-effects-4", cuts = { { 203.57, 205.29 }, { 205.41, 207.13 } }, most = 2, weight = 2, pitch = 0.92 }, -- pieces of astaroth.coil
+	["hellmaw.nest"] = { file = "bpn-effects-4", cuts = { { 207.25, 210.07 } }, most = 1, weight = 5, pitch = 0.92 }, -- pieces of astaroth.nest
+	["hellmaw.bite"] = { file = "bpn-effects-4", cuts = { { 198.01, 198.65 }, { 198.77, 199.41 }, { 199.53, 200.17 } }, most = 4, weight = 3, pitch = 0.92 }, -- pieces of astaroth.strike
+	["hellmaw.slither"] = { file = "bpn-effects-4", cuts = { { 203.57, 205.29 }, { 205.41, 207.13 } }, most = 2, weight = 2, pitch = 0.92 }, -- pieces of astaroth.coil
+	["veilstalker.cry"] = { file = "bpn-effects-4", cuts = { { 158.73, 160.75 }, { 160.87, 162.89 } }, most = 1, weight = 3, pitch = 0.88 }, -- pieces of lilith.cry
+	["veilstalker.roar"] = { file = "bpn-effects-4", cuts = { { 163.01, 166.03 } }, most = 1, weight = 8, pitch = 0.88 }, -- pieces of lilith.roar
+	["veilstalker.growl"] = { file = "bpn-effects-4", cuts = { { 166.15, 167.37 }, { 167.49, 168.71 } }, most = 1, gap = 0.6, pitch = 0.88 }, -- pieces of lilith.growl
+	["veilstalker.hoot"] = { file = "bpn-effects-4", cuts = { { 168.83, 170.15 }, { 170.27, 171.59 } }, most = 2, weight = 2, pitch = 0.88 }, -- pieces of lilith.hoot
+	["veilstalker.night"] = { file = "bpn-effects-4", cuts = { { 176.59, 179.41 } }, most = 1, weight = 6, pitch = 0.88 }, -- pieces of lilith.night
+	["veilstalker.claw"] = { file = "bpn-effects-4", cuts = { { 182.61, 183.53 }, { 183.65, 184.57 } }, most = 2, weight = 3, pitch = 0.88 }, -- pieces of lilith.claw
+	["archdrake.cry"] = { file = "bpn-effects-4", cuts = { { 134.81, 136.63 }, { 136.75, 138.57 } }, most = 1, weight = 4, pitch = 0.9 }, -- pieces of adramelech.cry
+	["archdrake.roar"] = { file = "bpn-effects-4", cuts = { { 138.69, 142.01 } }, most = 1, weight = 9, pitch = 0.9 }, -- pieces of adramelech.roar
+	["archdrake.growl"] = { file = "bpn-effects-4", cuts = { { 142.13, 143.35 }, { 143.47, 144.69 } }, most = 1, gap = 0.6, pitch = 0.9 }, -- pieces of adramelech.growl
+	["archdrake.flare"] = { file = "bpn-effects-4", cuts = { { 155.39, 158.61 } }, most = 1, weight = 9, pitch = 0.9 }, -- pieces of adramelech.flare
+	["archdrake.fan"] = { file = "bpn-effects-4", cuts = { { 144.81, 146.53 }, { 146.65, 148.37 } }, most = 1, weight = 4, pitch = 0.9 }, -- pieces of adramelech.fan
+	["archdrake.sun"] = { file = "bpn-effects-4", cuts = { { 152.05, 155.27 } }, most = 1, weight = 5, pitch = 0.9 }, -- pieces of adramelech.sun
+	["archdrake.sky"] = { file = "bpn-effects-4", cuts = { { 152.05, 155.27 } }, most = 1, weight = 5, pitch = 0.9 }, -- pieces of adramelech.sun
+	["colossus.cry"] = { file = "bpn-effects-4", cuts = { { 258.34, 260.26 }, { 260.38, 262.3 } }, most = 1, weight = 4, pitch = 0.84, volume = 1.05 }, -- pieces of mammon.cry
+	["colossus.roar"] = { file = "bpn-effects-4", cuts = { { 262.42, 265.44 } }, most = 1, weight = 8, pitch = 0.84, volume = 1.05 }, -- pieces of mammon.roar
+	["colossus.growl"] = { file = "bpn-effects-4", cuts = { { 265.56, 266.78 }, { 266.9, 268.12 } }, most = 1, gap = 0.6, pitch = 0.84, volume = 1.05 }, -- pieces of mammon.growl
+	["colossus.melt"] = { file = "bpn-effects-4", cuts = { { 274.66, 277.08 } }, most = 1, weight = 4, pitch = 0.84, volume = 1.05 }, -- pieces of mammon.melt
 }
 local effects5: Rows = {
 	launch = { file = "bpn-effects-5", cuts = { { 2.68, 3.4 }, { 3.52, 4.24 }, { 4.36, 5.08 } }, most = 2, weight = 2, spare = "old.launch" },
@@ -633,6 +688,11 @@ local effects5: Rows = {
 	["library.chain"] = { file = "bpn-effects-5", cuts = { { 206.13, 206.9 }, { 207.02, 207.79 } }, most = 3, weight = 6, spare = "old.library.chain" },
 	["porthole.hop"] = { file = "bpn-effects-5", cuts = { { 257.08, 257.9 }, { 258.02, 258.84 } } },
 	["porthole.squeak"] = { file = "bpn-effects-5", cuts = { { 254.26, 255.08 }, { 255.2, 256.02 }, { 256.14, 256.96 } }, most = 2 },
+	["cinderhound.cry"] = { file = "bpn-effects-5", cuts = { { 127.8, 128.92 }, { 129.04, 130.16 } }, most = 2, gap = 0.3, spare = "old.emberhound.cry", pitch = 1.26, volume = 0.9 }, -- pieces of emberhound.cry
+	["cinderhound.roar"] = { file = "bpn-effects-5", cuts = { { 130.28, 133 } }, most = 1, weight = 6, spare = "old.emberhound.roar", pitch = 1.26, volume = 0.9 }, -- pieces of emberhound.roar
+	["cinderhound.growl"] = { file = "bpn-effects-5", cuts = { { 133.12, 134.34 }, { 134.46, 135.68 } }, most = 1, gap = 0.6, spare = "old.emberhound.growl", pitch = 1.26, volume = 0.9 }, -- pieces of emberhound.growl
+	["cinderhound.bark"] = { file = "bpn-effects-5", cuts = { { 135.8, 136.62 }, { 136.74, 137.56 }, { 137.68, 138.5 } }, most = 3, gap = 0.05, weight = 3, spare = "old.emberhound.bark", pitch = 1.26, volume = 0.9 }, -- pieces of emberhound.bark
+	["cinderhound.run"] = { file = "bpn-effects-5", cuts = { { 138.62, 139.34 }, { 139.46, 140.18 } }, most = 2, spare = "old.emberhound.run", pitch = 1.26, volume = 0.9 }, -- pieces of emberhound.run
 }
 local effects6: Rows = {
 	["emberhound.chain"] = { file = "bpn-effects-6", cuts = { { 1, 1.92 }, { 2.04, 2.96 } }, most = 1 },
@@ -746,6 +806,44 @@ local effects6: Rows = {
 	["burst.devil"] = { file = "bpn-effects-6", cuts = { { 288.935, 293.755 } }, most = 1, weight = 10, spare = "any.boom.big" },
 	["reborn.scene"] = { file = "bpn-effects-6", cuts = { { 293.875, 299.095 } }, most = 2, weight = 10, tune = true, spare = "ui.reborn" },
 	["reborn.quill"] = { file = "bpn-effects-6", cuts = { { 299.215, 299.985 }, { 300.105, 300.875 } }, most = 4, gap = 0.05, weight = 6, climb = true, spare = "emblem.set" },
+	["ground.earth"] = { file = "bpn-effects-6", cuts = { { 245.465, 249.465 } }, pitch = 0.78, volume = 0.9, most = 1, weight = 3, long = true, spare = "seal.hum" }, -- pieces of forge.strain
+	["ground.ink"] = { file = "bpn-effects-6", cuts = { { 241.125, 245.125 } }, pitch = 0.72, volume = 0.7, most = 1, weight = 3, long = true, spare = "water.trickle" }, -- pieces of forge.boil
+	["cinderhound.step"] = { file = "bpn-effects-6", cuts = { { 37.077, 37.437 }, { 37.557, 37.917 }, { 38.037, 38.397 } }, most = 3, pitch = 1.26, volume = 0.9 }, -- pieces of cairnhorn.step
+	["bonecrawler.ram"] = { file = "bpn-effects-6", cuts = { { 40.357, 41.877 }, { 41.997, 43.517 } }, most = 1, weight = 6, volume = 0.95 }, -- pieces of cairnhorn.ram
+	["bonecrawler.charge"] = { file = "bpn-effects-6", cuts = { { 38.517, 40.237 } }, most = 1, weight = 4, volume = 0.95 }, -- pieces of cairnhorn.charge
+	["bonecrawler.step"] = { file = "bpn-effects-6", cuts = { { 37.077, 37.437 }, { 37.557, 37.917 }, { 38.037, 38.397 } }, most = 3, volume = 0.95 }, -- pieces of cairnhorn.step
+	["bonecrawler.bones"] = { file = "bpn-effects-6", cuts = { { 58.016, 59.236 }, { 59.356, 60.576 } }, most = 1, volume = 0.95 }, -- pieces of shardtail.skitter
+	["bonecrawler.bone"] = { file = "bpn-effects-6", cuts = { { 58.016, 59.236 }, { 59.356, 60.576 } }, most = 1, volume = 0.95 }, -- pieces of shardtail.skitter
+	["bonecrawler.ribs"] = { file = "bpn-effects-6", cuts = { { 43.637, 45.444 } }, most = 1, weight = 5, volume = 0.95 }, -- pieces of cairnhorn.stones
+	["bonecrawler.skull"] = { file = "bpn-effects-6", cuts = { { 40.357, 41.877 }, { 41.997, 43.517 } }, most = 1, weight = 6, volume = 0.95 }, -- pieces of cairnhorn.ram
+	["gloombat.cry"] = { file = "bpn-effects-6", cuts = { { 3.08, 4.2 }, { 4.32, 5.44 } }, most = 1, weight = 3, pitch = 1.24, volume = 0.9 }, -- pieces of tollwing.cry
+	["gloombat.roar"] = { file = "bpn-effects-6", cuts = { { 5.56, 8.18 } }, most = 1, weight = 7, pitch = 1.24, volume = 0.9 }, -- pieces of tollwing.roar
+	["gloombat.growl"] = { file = "bpn-effects-6", cuts = { { 8.3, 9.42 }, { 9.54, 10.66 } }, most = 1, pitch = 1.24, volume = 0.9 }, -- pieces of tollwing.growl
+	["gloombat.wings"] = { file = "bpn-effects-6", cuts = { { 11.66, 12.68 }, { 12.8, 13.82 } }, most = 1, pitch = 1.24, volume = 0.9 }, -- pieces of tollwing.wings
+	["gloombat.screech"] = { file = "bpn-effects-6", cuts = { { 19.42, 20.657 }, { 20.777, 21.925 } }, most = 1, weight = 3, pitch = 1.24, volume = 0.9 }, -- pieces of tollwing.screech
+	["gloombat.flap"] = { file = "bpn-effects-6", cuts = { { 11.66, 12.68 }, { 12.8, 13.82 } }, most = 1, pitch = 1.24, volume = 0.9 }, -- pieces of tollwing.wings
+	["gloombat.flutter"] = { file = "bpn-effects-6", cuts = { { 11.66, 12.68 }, { 12.8, 13.82 } }, most = 1, pitch = 1.24, volume = 0.9 }, -- pieces of tollwing.wings
+	["gloombat.shriek"] = { file = "bpn-effects-6", cuts = { { 19.42, 20.657 }, { 20.777, 21.925 } }, most = 1, weight = 3, pitch = 1.24, volume = 0.9 }, -- pieces of tollwing.screech
+	["hellmaw.jaws"] = { file = "bpn-effects-6", cuts = { { 86.328, 87.26 }, { 87.38, 88.313 } }, most = 1, weight = 5, pitch = 0.92 }, -- pieces of drownlight.jaws
+	["hellmaw.jaw"] = { file = "bpn-effects-6", cuts = { { 86.328, 87.26 }, { 87.38, 88.313 } }, most = 1, weight = 5, pitch = 0.92 }, -- pieces of drownlight.jaws
+	["hellmaw.swallow"] = { file = "bpn-effects-6", cuts = { { 88.433, 90.053 } }, most = 1, weight = 3, pitch = 0.92 }, -- pieces of drownlight.dive
+	["veilstalker.breath"] = { file = "bpn-effects-6", cuts = { { 107.165, 108.585 }, { 108.705, 110.125 } }, most = 1, pitch = 0.88 }, -- pieces of hollowstag.breath
+	["veilstalker.mist"] = { file = "bpn-effects-6", cuts = { { 107.165, 108.585 }, { 108.705, 110.125 } }, most = 1, pitch = 0.88 }, -- pieces of hollowstag.breath
+	["veilstalker.ghosts"] = { file = "bpn-effects-6", cuts = { { 112.391, 114.564 } }, most = 1, weight = 3, pitch = 0.88 }, -- pieces of hollowstag.ghosts
+	["veilstalker.antler"] = { file = "bpn-effects-6", cuts = { { 110.245, 111.198 }, { 111.318, 112.271 } }, most = 1, weight = 3, pitch = 0.88 }, -- pieces of hollowstag.antler
+	["veilstalker.antlers"] = { file = "bpn-effects-6", cuts = { { 110.245, 111.198 }, { 111.318, 112.271 } }, most = 1, weight = 3, pitch = 0.88 }, -- pieces of hollowstag.antler
+	["veilstalker.step"] = { file = "bpn-effects-6", cuts = { { 103.825, 104.205 }, { 104.325, 104.705 }, { 104.825, 105.205 } }, most = 3, pitch = 0.88 }, -- pieces of hollowstag.step
+	["archdrake.wings"] = { file = "bpn-effects-6", cuts = { { 163.332, 165.152 }, { 165.272, 167.092 } }, most = 1, weight = 4, pitch = 0.9 }, -- pieces of duskwyrm.wings
+	["archdrake.claw"] = { file = "bpn-effects-6", cuts = { { 169.955, 170.977 }, { 171.097, 172.13 } }, most = 1, weight = 5, pitch = 0.9 }, -- pieces of duskwyrm.claw
+	["archdrake.tail"] = { file = "bpn-effects-6", cuts = { { 172.25, 173.343 } }, most = 1, weight = 5, pitch = 0.9 }, -- pieces of duskwyrm.tail
+	["archdrake.step"] = { file = "bpn-effects-6", cuts = { { 160.812, 161.532 }, { 161.652, 162.372 }, { 162.492, 163.212 } }, most = 2, weight = 2, pitch = 0.9 }, -- pieces of duskwyrm.step
+	["colossus.step"] = { file = "bpn-effects-6", cuts = { { 130.036, 130.956 }, { 131.076, 131.996 }, { 132.116, 133.036 } }, most = 2, weight = 2, pitch = 0.84, volume = 1.05 }, -- pieces of gatewarden.step
+	["colossus.fist"] = { file = "bpn-effects-6", cuts = { { 136.636, 138.368 }, { 138.488, 140.22 } }, most = 1, weight = 7, pitch = 0.84, volume = 1.05 }, -- pieces of gatewarden.fist
+	["colossus.grind"] = { file = "bpn-effects-6", cuts = { { 133.156, 134.776 }, { 134.896, 136.516 } }, most = 1, weight = 2, pitch = 0.84, volume = 1.05 }, -- pieces of gatewarden.grind
+	["colossus.chain"] = { file = "bpn-effects-6", cuts = { { 1, 1.92 }, { 2.04, 2.96 } }, most = 1, pitch = 0.84, volume = 1.05 }, -- pieces of emberhound.chain
+	["colossus.chains"] = { file = "bpn-effects-6", cuts = { { 1, 1.92 }, { 2.04, 2.96 } }, most = 1, pitch = 0.84, volume = 1.05 }, -- pieces of emberhound.chain
+	["colossus.quake"] = { file = "bpn-effects-6", cuts = { { 45.564, 48.996 } }, most = 1, weight = 9, pitch = 0.84, volume = 1.05 }, -- pieces of cairnhorn.quake
+	["colossus.stones"] = { file = "bpn-effects-6", cuts = { { 43.637, 45.444 } }, most = 1, weight = 5, pitch = 0.84, volume = 1.05 }, -- pieces of cairnhorn.stones
 }
 
 local list: Rows = {}
@@ -783,6 +881,8 @@ return {
 		["auroraCaster.aurora"] = { 0.282, 0.317 },
 		["chainSal.drop"] = { 0.497 },
 		["chainSal.swing"] = { 0.208, 0.203, 0.198 },
+		["cinderhound.dash"] = { 0.058, 0.053, 0.063 },
+		["cinderhound.flame"] = { 0.078 },
 		["crackbell.scream"] = { 0.063 },
 		["crackbell.swing"] = { 0.208, 0.203, 0.198 },
 		["crease.crumple"] = { 0.093, 0.113 },
@@ -790,6 +890,7 @@ return {
 		["fire.roar"] = { 0.103, 0.178 },
 		["fire.sweep"] = { 0.208, 0.203, 0.198 },
 		["furnaceGuard.roar"] = { 0.103, 0.178 },
+		["gloombat.blades"] = { 0.078 },
 		["kilnjaw.river"] = { 0.098 },
 		["kilnjaw.roar"] = { 0.103, 0.178 },
 		["kiteDuke.stab"] = { 0.073, 0.073, 0.073, 0.073 },
@@ -1283,6 +1384,7 @@ return {
 		["mammon.step"] = "devil.step",
 		["beelzebub.step"] = "devil.step",
 		["lilith.step"] = "devil.step",
+		["hivecrown.step"] = "devil.step",
 		howl = "andras.howl",
 		gallop = "andras.gallop",
 		blade = "andras.blade",
@@ -1290,9 +1392,17 @@ return {
 		blades = "andras.blades",
 		swarm = "beelzebub.swarm",
 		flies = "beelzebub.swarm",
+		["hivecrown.swarm"] = "beelzebub.swarm",
 		buzz = "beelzebub.buzz",
+		["hivecrown.buzz"] = "beelzebub.buzz",
 		rot = "beelzebub.rot",
 		decay = "beelzebub.rot",
+		["hivecrown.rot"] = "beelzebub.rot",
+		["hivecrown.cry"] = "beelzebub.cry",
+		["hivecrown.roar"] = "beelzebub.roar",
+		["hivecrown.growl"] = "beelzebub.growl",
+		["hivecrown.wings"] = "beelzebub.wings",
+		["hivecrown.burst"] = "beelzebub.burst",
 		feathers = "lilith.feathers",
 		night = "lilith.night",
 		eclipse = "lilith.night",

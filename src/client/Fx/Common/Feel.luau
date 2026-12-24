@@ -395,14 +395,16 @@ function Feel.start()
 		health = e.hp
 		onMe("up")
 	end)
-	local level, rank = 0, ""
+	local level, rank, rebirths = 0, "", 0
 	State.on("*", function(view)
-		if rank ~= "" and view.rank ~= rank then
-			onMe("rankUp")
-		elseif level > 0 and view.level > level then
-			onMe("levelUp")
+		if rank ~= "" and view.rebirths == rebirths then -- a rebirth has a scene of its own, see Controllers/Reborn
+			if view.rank ~= rank then
+				onMe("rankUp")
+			elseif view.level > level then
+				onMe("levelUp")
+			end
 		end
-		level, rank = view.level, view.rank
+		level, rank, rebirths = view.level, view.rank, view.rebirths
 	end)
 	RunService.Heartbeat:Connect(follow)
 	Heard.start(Fx)

@@ -113,7 +113,7 @@ local function burst(d: Draw, t: number, c: Cast)
 	end
 	S.rush(d, c, heart, Ease.at(t, 0, 0.5), 9, 38, 26, c.color.light, 1, c.seed)
 	local plane = CFrame.new(heart) * root.Rotation * CFrame.Angles(math.rad(-90), 0, 0)
-	S.wave(d, plane, Ease.at(t, 0.03, 0.55), 3, 37, 1.2, S.white, 1)
+	S.wave(d, plane, Ease.at(t, 0.03, 0.55), 3, 37, 2, c.color.light, 1, c.color.deep)
 	S.wave(d, plane * CFrame.new(0, -0.1, 0), Ease.at(t, 0.03, 0.68), 2, 34, 7, c.color.main, 0.2)
 
 	-- the colour of the area runs out over the floor toward the player
