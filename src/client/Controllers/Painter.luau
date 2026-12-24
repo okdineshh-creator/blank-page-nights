@@ -16,11 +16,12 @@ local LIMIT = { full = 1100, low = 420 } -- most pieces on screen at once
 local LAY = CFrame.Angles(0, 0, math.rad(90)) -- Roblox cylinders lie along x
 local STAND = CFrame.Angles(math.rad(90), 0, 0) -- drawn rings and cones point along -z
 local FLAT = 0.06
+local PAPER = Color3.fromHex("E9DDC2") -- the back of a painted sheet
 
 Painter.low = false -- weak phone, or the light effects setting
 
 type Slot = {
-	key: string, thing: any, x: number, y: number, z: number, r: number, g: number, b: number, a: number, away: boolean,
+	key: string, thing: any, x: number, y: number, z: number, r: number, g: number, b: number, a: number, away: boolean, colors: any?,
 }
 type Fields = {
 	low: boolean, home: Instance?, own: boolean, lists: { [string]: { Slot } }, used: { [string]: number },
@@ -36,6 +37,11 @@ local SHINE: { [string]: number } = { metal = 0.16, foil = 0.28, glass = 0.08, i
 function Painter.material(name: string): (Enum.Material, number)
 	return MATERIAL[name] or Enum.Material.SmoothPlastic, SHINE[name] or 0
 end
+
+-- Roblox lamps shine at full strength out to about 70% of their range, so effects would burn out everything near them.
+-- All lamps of one frame together never get brighter than this.
+local LAMP, LAMPS = 0.085, 0.9
+local lit, dimmer = 0, 1
 
 local folder: Folder? = nil
 function Painter.home(): Instance
@@ -122,12 +128,40 @@ function Painter.layer(home: Instance?): Layer
 	} :: Fields, Layer)
 end
 
+-- The pile is full of other kinds: one of them makes room.
+local function giveUp(): boolean
+	for _, pile in shared do
+		local spare = table.remove(pile)
+		if spare then
+			spare.thing:Destroy()
+			made -= 1
+			return true
+		end
+	end
+	return false
+end
+
 local function make(self: Layer, key: string, kind: string, mat: string): Slot
 	local thing: any
 	if kind == "ring" or kind == "cone" then
 		thing = Instance.new(if kind == "ring" then "CylinderHandleAdornment" else "ConeHandleAdornment")
 		thing.Adornee = Workspace.Terrain
 		thing.AlwaysOnTop = false
+		thing.Parent = Painter.home()
+	elseif kind == "sheet" then
+		thing = Painter.part("box", "smooth")
+		thing.Color = PAPER -- its back
+		local face = Instance.new("SurfaceGui")
+		face.Face, face.LightInfluence, face.Brightness, face.MaxDistance = Enum.NormalId.Front, 0, 1, 2000
+		face.SizingMode, face.CanvasSize, face.ClipsDescendants = Enum.SurfaceGuiSizingMode.FixedSize, Vector2.new(64, 256), true
+		face.Active, face.ResetOnSpawn = false, false
+		local paint = Instance.new("Frame")
+		paint.Size, paint.BorderSizePixel, paint.BackgroundColor3 = UDim2.fromScale(1, 1), 0, Color3.new(1, 1, 1)
+		local run = Instance.new("UIGradient")
+		run.Rotation = 90
+		run.Parent = paint
+		paint.Parent = face
+		face.Parent = thing
 		thing.Parent = Painter.home()
 	elseif kind == "light" then
 		thing = Instance.new("Attachment")
@@ -159,7 +193,7 @@ local function take(self: Layer, kind: string, mat: string): Slot?
 			slot = spare
 		else
 			if not self.own then
-				if made >= (if Painter.low then LIMIT.low else LIMIT.full) then
+				if made >= (if Painter.low then LIMIT.low else LIMIT.full) and not giveUp() then
 					return nil
 				end
 				made += 1
@@ -370,6 +404,58 @@ function Layer.ring(self: Layer, cf: CFrame, radius: number, inner: number, colo
 	end
 end
 
+-- the colours of a sheet from `low` to `high`, as Roblox wants them: from top to bottom
+local whole: { [any]: ColorSequence } = setmetatable({}, { __mode = "k" }) :: any
+local function run(colors: { Color3 }, low: number, high: number): ColorSequence
+	local n = #colors
+	if n == 1 then
+		return ColorSequence.new(colors[1])
+	end
+	local function at(y: number): Color3
+		local x = math.clamp(y, 0, 1) * (n - 1)
+		local i = math.min(math.floor(x), n - 2)
+		return colors[i + 1]:Lerp(colors[i + 2], x - i)
+	end
+	local keys = { ColorSequenceKeypoint.new(0, at(high)) }
+	for i = n - 2, 1, -1 do
+		local y = i / (n - 1)
+		if y < high - 0.004 and y > low + 0.004 then
+			table.insert(keys, ColorSequenceKeypoint.new((high - y) / (high - low), colors[i + 1]))
+		end
+	end
+	table.insert(keys, ColorSequenceKeypoint.new(1, at(low)))
+	return ColorSequence.new(keys)
+end
+
+function Layer.sheet(self: Layer, cf: CFrame, width: number, height: number, colors: { Color3 }, alpha: number, low: number, high: number)
+	if self.own then
+		return
+	end
+	local slot = take(self, "sheet", "paper")
+	if not slot then
+		return
+	end
+	local s = self.scale
+	sized(slot, width * s, height * (high - low) * s, 0.2)
+	local a = math.floor(alpha * 24 + 0.5) / 24
+	local paint = slot.thing.SurfaceGui.Frame
+	if a ~= slot.a then
+		slot.a = a
+		slot.thing.Transparency, paint.BackgroundTransparency = 1 - a, 1 - a
+	end
+	local full = low <= 0 and high >= 1
+	if not full or slot.colors ~= colors then
+		local seq = if full then whole[colors] else run(colors, low, high)
+		if full and not seq then
+			seq = run(colors, 0, 1)
+			whole[colors] = seq
+		end
+		paint.UIGradient.Color = seq
+		slot.colors = if full then colors else nil
+	end
+	place(self, slot, cf * CFrame.new(0, height * ((low + high) / 2 - 0.5), 0))
+end
+
 function Layer.light(self: Layer, at: Vector3, color: Color3, range: number, power: number)
 	if self.own or self.low then
 		return
@@ -383,7 +469,8 @@ function Layer.light(self: Layer, at: Vector3, color: Color3, range: number, pow
 			glow.Enabled = true
 		end
 		spot.WorldPosition = if self.scale ~= 1 then self.origin + (at - self.origin) * self.scale else at
-		glow.Color, glow.Range, glow.Brightness = color, math.min(range * self.scale, 60), power
+		lit += power
+		glow.Color, glow.Range, glow.Brightness = color, math.min(range * self.scale, 60), power * LAMP * dimmer
 	end
 end
 
@@ -432,6 +519,8 @@ local function frame(dt: number)
 	if not camera then
 		return
 	end
+	dimmer = if lit * LAMP > LAMPS then LAMPS / (lit * LAMP) else 1 -- from the frame before
+	lit = 0
 	frames += 1
 	if frames % 40 == 1 and Screen and Screen.low then
 		Painter.low = (Screen :: any).low()

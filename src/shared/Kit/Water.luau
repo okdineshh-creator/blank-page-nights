@@ -121,20 +121,26 @@ function Water.swell(d: Draw, cf: CFrame, radius: number, height: number, t: num
 		return
 	end
 	local whole = arc or 360
-	local n = math.clamp(math.floor(radius * math.rad(whole) / (if d.low then 7 else 4)), 6, if d.low then 14 else 30)
+	local n = math.clamp(math.floor(radius * math.rad(whole) / (if d.low then 8 else 4.5)), 8, if d.low then 14 else 36)
 	local step = math.rad(whole) / n
 	local wide = 2 * radius * math.tan(step / 2)
+	local function crest(k: number): number -- how high it stands at this place, the same at both ends of a full circle
+		return height * (0.9 + 0.13 * math.sin(k * step * 3 + t * 5) + 0.08 * math.sin(k * step * 7 - t * 8))
+	end
 	for i = 1, n do
 		local turn = -math.rad(whole) / 2 + (i - 0.5) * step
-		local h = height * (0.86 + 0.2 * math.sin(t * 8 + i * 2.1) * math.sin(i * 1.3 + 0.4))
+		local h = crest(i)
 		local foot = cf * CFrame.Angles(0, -turn, 0) * CFrame.new(0, 0, -radius)
-		d:box(foot * CFrame.new(0, h * 0.24, h * 0.44) * CFrame.Angles(math.rad(-38), 0, 0), Vector3.new(wide * 1.12, h * 0.95, h * 0.4), DEEP, 0.95 * a, "smooth")
-		d:box(foot * CFrame.new(0, h * 0.52, h * 0.06) * CFrame.Angles(math.rad(-22), 0, 0), Vector3.new(wide * 1.08, h * 0.86, h * 0.44), MAIN, 0.95 * a, "smooth")
-		d:ball(foot * CFrame.new(0, h * 0.92, -h * 0.26) * CFrame.Angles(math.rad(-66), 0, 0), Vector3.new(wide * 1.5, h * 0.7, h * 0.3), LIGHT, 0.95 * a, "smooth")
-		local wob = Ease.rand(i * 3.3 + math.floor(t * 14)) * 0.2
-		d:ball(foot * CFrame.new(wide * (wob - 0.1), h * 1.0, -h * 0.12), Vector3.new(wide * 1.25, h * (0.24 + wob), h * 0.42), FOAM, a, "smooth")
-		if not d.low then
-			d:ball(foot * CFrame.new(wide * 0.3, h * (0.86 - wob), -h * 0.56), Vector3.new(wide * 0.7, h * (0.24 + wob), h * 0.3), FOAM, a, "smooth")
+		-- a long back, a bright face and a lip that hangs over, all in one piece around the circle
+		d:box(foot * CFrame.new(0, h * 0.22, h * 0.52) * CFrame.Angles(math.rad(-46), 0, 0), Vector3.new(wide * 1.13, h * 1.02, h * 0.34), DEEP, 0.95 * a, "smooth")
+		d:box(foot * CFrame.new(0, h * 0.5, h * 0.08) * CFrame.Angles(math.rad(-20), 0, 0), Vector3.new(wide * 1.09, h * 0.9, h * 0.4), MAIN, 0.95 * a, "smooth")
+		d:box(foot * CFrame.new(0, h * 0.93, -h * 0.2) * CFrame.Angles(math.rad(-68), 0, 0), Vector3.new(wide * 1.07, h * 0.5, h * 0.2), LIGHT, 0.95 * a, "smooth")
+		-- foam along the edge, every piece another size
+		local s = i * 3.3 + math.floor(t * 14)
+		local r1, r2 = Ease.rand(s), Ease.rand(s + 0.7)
+		d:ball(foot * CFrame.new(wide * (r1 - 0.5), h * (1.0 + 0.08 * r2), -h * (0.1 + 0.3 * r2)), Vector3.new(wide * (0.7 + 0.5 * r2), h * (0.2 + 0.14 * r1), h * (0.3 + 0.2 * r2)), FOAM, a, "smooth")
+		if not d.low and i % 2 == 0 then
+			d:ball(foot * CFrame.new(wide * (0.5 - r2), h * (0.72 + 0.5 * r1), -h * (0.55 + 0.35 * r1)), h * (0.1 + 0.12 * r2), FOAM, a, "smooth")
 		end
 	end
 end

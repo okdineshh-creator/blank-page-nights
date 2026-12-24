@@ -9,13 +9,14 @@ local Ease = require(script.Parent.Ease)
 
 export type Place = any -- Vector3 | CFrame
 
--- The six things a backend must be able to show.
+-- The seven things a backend must be able to show.
 export type Backend = {
 	shape: (self: any, kind: string, cf: CFrame, size: Vector3, color: Color3, alpha: number, mat: string) -> (), -- ball box
 	post: (self: any, cf: CFrame, width: number, height: number, color: Color3, alpha: number, mat: string) -> (), -- upright cylinder
 	cone: (self: any, cf: CFrame, radius: number, height: number, color: Color3, alpha: number) -> (), -- base at cf, point up
 	ring: (self: any, cf: CFrame, radius: number, inner: number, color: Color3, alpha: number, arc: number) -> (), -- flat, inner = share of radius
 	light: (self: any, at: Vector3, color: Color3, range: number, power: number) -> (),
+	sheet: (self: any, cf: CFrame, width: number, height: number, colors: { Color3 }, alpha: number, from: number, to: number) -> (), -- painted paper
 	low: boolean,
 }
 
@@ -87,6 +88,16 @@ end
 function Draw.light(self: Draw, at: Place, color: Color3, range: number, power: number)
 	if not self.low and power > 0.02 then
 		self.to:light(frame(at).Position, color, range, power)
+	end
+end
+
+-- A sheet of painted paper. Its colours run from the bottom (first) to the top (last) and no light changes them.
+-- The painted side is the front (-z). from, to: which part of its height is there, 0 bottom and 1 top, for paper that rolls up.
+-- Keep one table of colours and hand over the same one every frame.
+function Draw.sheet(self: Draw, at: Place, width: number, height: number, colors: { Color3 }, alpha: number?, from: number?, to: number?)
+	local a, low, high = alpha or 1, math.max(0, from or 0), math.min(1, to or 1)
+	if a > 0.01 and high - low > 0.002 and width > 0.01 then
+		self.to:sheet(frame(at), width, height, colors, math.min(a, 1), low, high)
 	end
 end
 

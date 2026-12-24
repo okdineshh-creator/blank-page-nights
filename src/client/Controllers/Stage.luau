@@ -19,7 +19,7 @@ type Line = Kit.Line
 type Show = {
 	c: any, book: any, info: any, entry: any, line: Line, t: number,
 	camera: boolean, hold: number, back: number?, -- back: seconds since the camera started to return
-	beast: any?, began: boolean, layer: Painter.Layer, d: any, cue: number,
+	beast: any?, began: boolean, away: boolean, layer: Painter.Layer, d: any, cue: number,
 }
 
 local RETURN = 0.34 -- seconds the camera needs to get back behind the player
@@ -163,9 +163,6 @@ local function form(show: Show, at: CFrame?, scale: number, clock: number)
 		c.bone = function(name: string): CFrame
 			return (rig :: any):bone(name)
 		end
-		if info.rig then
-			call(info.rig, "show", info.rig, false)
-		end
 	end
 	local body = rig :: any
 	if not show.began then
@@ -187,7 +184,7 @@ local function finish(show: Show)
 		show.beast = nil
 	end
 	local small = show.info.rig
-	if small then
+	if small and show.away then
 		call(small, "show", small, true)
 		call(small, "play", small, "appear")
 	end
@@ -242,6 +239,10 @@ local function step(dt: number)
 		end
 		local v: any = view
 		if show.info.beast and show.entry.scene.beast then
+			if v.clock and not show.away then -- the small one at the player's side is the big one now
+				show.away = true
+				call(show.info.rig, "show", show.info.rig, false)
+			end
 			form(show, if t < line.length then v.beast else nil, v.scale, v.clock or 0)
 		end
 		if show.camera then
@@ -312,7 +313,7 @@ function Stage.ultimate(c: any, info: any): boolean
 	})
 	local show: Show = {
 		c = c, book = book, info = ours, entry = entry, line = line, t = 0, camera = camera, hold = info.hold or (if beast then 4 else 1.9), back = nil,
-		beast = nil, began = false, layer = layer, d = layer:draw(), cue = 1,
+		beast = nil, began = false, away = false, layer = layer, d = layer:draw(), cue = 1,
 	}
 	Fx.play(id, c, line)
 	table.insert(shows, show)

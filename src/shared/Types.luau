@@ -37,6 +37,7 @@ export type Attack = {
 	damage: number,
 	cooldown: number,
 	warn: number?, -- seconds from start to first hit. Enemies: 0.8 or more
+	linger: { radius: number, time: number, gap: number, damage: number }?, -- ground that stays hot after the last hit and hurts whoever stands on it. Wild beasts only: a player's ultimate takes it from Kit.Depth
 	range: number?,
 	radius: number?,
 	angle: number?, -- degrees
@@ -123,6 +124,7 @@ export type Beast = {
 	special: Attack,
 	ultimate: Attack,
 	wild: { speed: number, reach: number, attacks: { Attack } }, -- how it fights you
+	fromLoop: number?, -- shows itself in the wild only from this loop on
 }
 
 export type Grimoire = {

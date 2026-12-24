@@ -3,11 +3,13 @@
 local Sheet = require(script.Sheet)
 local Draw = require(script.Draw)
 local Cutscene = require(script.Cutscene)
+local Depth = require(script.Depth)
 
 export type Builder = Sheet.Builder
 export type Sheet = Sheet.Sheet
 export type Draw = Draw.Draw
 export type Line = Cutscene.Line
+export type Depth = Depth.Depth
 
 return {
 	Ease = require(script.Ease),
@@ -21,4 +23,6 @@ return {
 	Generic = require(script.Generic),
 	Legs = require(script.Legs),
 	Cutscene = Cutscene,
+	Depth = Depth,
+	Realm = require(script.Realm),
 }
