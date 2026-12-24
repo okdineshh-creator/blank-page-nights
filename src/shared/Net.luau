@@ -21,12 +21,13 @@ Net.Requests = {
 	JoinRun = { args = { "int:1:9007199254740991" }, rate = 1, burst = 2 }, -- user id
 	EquipBook = { args = { "id" }, rate = 3, burst = 5 },
 	EquipBeast = { args = { "id" }, rate = 3, burst = 5 },
-	EquipAlly = { args = { "int:1:4", "id?" }, rate = 3, burst = 5 }, -- slot, knight id or nothing to clear
+	EquipAlly = { args = { "int:1:5", "id?" }, rate = 3, burst = 5 }, -- slot, knight id or nothing to clear
 	UpgradeBook = { args = {}, rate = 6, burst = 8 },
 	RollBook = { args = { "int:1:10" }, rate = 2, burst = 3 }, -- 1 or 10
 	OpenVessel = { args = {}, rate = 1, burst = 2 },
 	Rebirth = { args = {}, rate = 0.5, burst = 1 },
 	ClaimOffline = { args = {}, rate = 1, burst = 2 },
+	Buy = { args = { "id" }, rate = 1, burst = 2 }, -- opens Roblox's own payment window for a shop item
 	RedeemCode = { args = { "text" }, rate = 0.1, burst = 5 },
 	SetSetting = { args = { "id", "id" }, rate = 4, burst = 10 }, -- name, value as a word
 	Cheat = { args = { "id", "id?" }, rate = 5, burst = 10 }, -- Studio only
@@ -40,7 +41,8 @@ Net.Events = {
 	"Toast", -- (text, tone) small message. tone: good bad plain
 	"Boards", -- ({ power = rows, ink = rows, waves = rows }), a row is { rank, id, name, value }
 }
--- What others wear are attributes on the Player: Book, BookLevel, Beast, BeastStar, Aspect, Second, Clan, Rank, Power, Area.
+-- What others wear are attributes on the Player: Book, BookLevel, Beast, BeastStar, Aspect, Second, Clan, Rank, Power, Area, Vip.
+-- An XP Party is on while Workspace has the attribute PartyBy (a name); PartyEnds is the server time it stops.
 Net.Unreliable = {
 	"Snap", -- (buffer) enemy positions, ten times a second
 	"Seen", -- (userId, attackId, x, z, face) another player's cast, for looks only

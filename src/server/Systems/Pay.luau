@@ -93,12 +93,12 @@ function Pay.round(person: Person, area: Types.Area, info: Rounds.RoundInfo, now
 	local save = Pay.area(profile, area.id)
 	local baseXp, baseInk = Rounds.pay(area, info)
 	local ink = Pay.ink(profile, baseInk * Economy.inkMultiplier(profile, person.boosts))
-	local xp = math.floor(baseXp * (1 + person.boosts.xp) + 0.5)
+	local xp = math.floor(baseXp * Economy.xpMultiplier(person.boosts) + 0.5)
 	local levels = Economy.addXp(profile, xp)
 	local won: Won = { ink = ink, xp = xp, torn = nil, levels = levels, colour = save.colour, counted = false, first = false, book = nil }
 	if info.kind ~= "barrier" then
 		measure(person, ink, xp, now)
-		if info.recommended >= person.stats.power * Config.Pay.countShare then
+		if info.recommended >= person.steady * Config.Pay.countShare then
 			profile.waves += 1
 			won.counted = true
 		end
@@ -138,7 +138,7 @@ function Pay.console(person: Person, area: Types.Area, info: Rounds.RoundInfo, s
 	local baseXp, baseInk = Rounds.pay(area, info)
 	local part = share * Config.Fight.comfort
 	local ink = Pay.ink(person.profile, baseInk * Economy.inkMultiplier(person.profile, person.boosts) * part)
-	local xp = math.floor(baseXp * (1 + person.boosts.xp) * part + 0.5)
+	local xp = math.floor(baseXp * Economy.xpMultiplier(person.boosts) * part + 0.5)
 	return ink, xp, Economy.addXp(person.profile, xp)
 end
 

@@ -21,6 +21,7 @@ local Profiles = require(Systems.Profiles)
 local Rebirth = require(Systems.Rebirth)
 local Runs = require(Systems.Runs)
 local SelfTest = require(Systems.SelfTest)
+local Shop = require(Systems.Shop)
 local Steps = require(Systems.Steps)
 local View = require(Systems.View)
 local World = require(Systems.World)
@@ -77,6 +78,7 @@ on("ClaimOffline", function(person)
 	People.changed(person, Offline.claim(person) > 0)
 end)
 on("RedeemCode", Codes.redeem)
+on("Buy", Shop.buy)
 on("SetSetting", function(person, name, value)
 	local allowed = (Net.Settings :: any)[name]
 	if allowed and table.find(allowed, value) then
@@ -136,6 +138,7 @@ local function join(player: Player)
 	if asked[player] then
 		open(person)
 	end
+	task.spawn(Shop.join, person)
 	Friends.join(player)
 end
 
@@ -147,6 +150,7 @@ local function leave(player: Player)
 		Boards.write(person)
 	end
 	Friends.leave(player)
+	Shop.leave(player)
 	Profiles.release(player)
 	if person then
 		View.forget(person)
@@ -162,6 +166,7 @@ Profiles.start()
 World.start()
 Runs.start()
 Boards.start()
+Shop.start()
 if RunService:IsStudio() and Flags.on("selfTest") then
 	SelfTest.start()
 end

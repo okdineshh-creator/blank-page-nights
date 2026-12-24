@@ -1,6 +1,7 @@
 --!strict
 -- What everybody else can see of a player: attributes on the Player, and the numbers in Roblox's own list.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Boosts = require(Shared.Rules.Boosts)
 local Config = require(Shared.Config)
 local Economy = require(Shared.Rules.Economy)
 local People = require(script.Parent.People)
@@ -25,6 +26,7 @@ function Outfit.show(person: People.Person)
 	put(player, "Clan", p.clan)
 	put(player, "Rank", if person.topRank then Config.TopRank else Economy.rank(p.rebirths))
 	put(player, "Power", person.stats.power)
+	put(player, "Vip", Boosts.owns(p, "vip"))
 	put(player, "Area", if person.run then person.run.area.id else "")
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then

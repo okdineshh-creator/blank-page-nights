@@ -1,7 +1,7 @@
 --!strict
 -- Everything the game contains, by id. Reads its children; never edit this file to add content.
 --   Content.area.chimewick, Content.areas (in order), Content.knight, Content.boss, Content.beast,
---   Content.book, Content.spells, Content.element, Content.clan
+--   Content.book, Content.spells, Content.element, Content.clan, Content.shop (in order), Content.shopItem
 -- Looks (models and animation) live in Shared/Looks and are only loaded by clients and tools.
 
 local Types = require(script.Parent.Types)
@@ -21,6 +21,8 @@ local Content = {
 	books = {} :: { Types.Grimoire },
 	clans = {} :: { Types.Clan },
 	attack = {} :: { [string]: Types.Attack },
+	shop = require(script.Shop) :: { Types.ShopItem },
+	shopItem = {} :: { [string]: Types.ShopItem },
 }
 
 -- The fight ground is the same shape everywhere so any area can be tested before it is decorated.
@@ -91,6 +93,10 @@ for _, set in Content.spells do
 		attack.clip = attack.clip or slot
 		note(attack)
 	end
+end
+
+for _, item in Content.shop do
+	Content.shopItem[item.id] = item
 end
 
 for _, clan in Content.clan do

@@ -90,6 +90,9 @@ local function write(player: Player, entry: Entry, release: boolean): boolean
 	while entry.saving do
 		task.wait(0.1)
 	end
+	if entries[player] ~= entry then
+		return false -- let go while waiting, so this server may not touch the save any more
+	end
 	entry.saving, entry.wantAt = true, math.huge
 	local lost = false
 	local ok, err = pcall(function()
@@ -130,6 +133,20 @@ function Profiles.soon(player: Player)
 	if entry then
 		entry.wantAt = math.min(entry.wantAt, math.max(os.clock() + 3, entry.lastSave + 10))
 	end
+end
+
+-- Saves at once and says if it worked. Robux were spent, so this may not wait.
+function Profiles.now(player: Player): boolean
+	for try = 1, 3 do
+		local entry = entries[player]
+		if not entry or entry.lost then
+			return false
+		elseif write(player, entry, false) then
+			return true
+		end
+		task.wait(try * 2)
+	end
+	return false
 end
 
 -- Saves one last time and lets other servers open the save.

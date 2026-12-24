@@ -69,6 +69,10 @@ end
 function Actions.redeem(text: string)
 	ask("RedeemCode", text)
 end
+-- opens Roblox's payment window. In Studio an item without a number is simply given
+function Actions.buy(id: string)
+	ask("Buy", id)
+end
 function Actions.setting(name: string, value: string)
 	local view = State.view
 	if view then

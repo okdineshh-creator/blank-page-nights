@@ -13,6 +13,7 @@ export type Person = {
 	profile: Types.Profile,
 	boosts: Boosts.Boosts,
 	stats: Fight.Stats,
+	steady: number, -- power without a bought boost that runs out
 	friends: number,
 	joined: number, -- os.clock when they came in
 	ready: boolean, -- their screen has asked for the first view
@@ -24,11 +25,12 @@ export type Person = {
 }
 
 local People = {}
+People.party = false -- somebody's XP Party is on in this server
 local list: { [Player]: Person } = {}
 local listeners: { (Person, boolean) -> () } = {}
 
 function People.numbers(profile: Types.Profile, friends: number): (Boosts.Boosts, Fight.Stats)
-	local b = Boosts.of(profile, friends)
+	local b = Boosts.of(profile, friends, People.party)
 	local second, secondShare = Power.secondBeast(profile)
 	local book = if profile.book ~= "" then profile.book else "matchbook"
 	return b, {
@@ -41,7 +43,7 @@ end
 function People.add(player: Player, profile: Types.Profile): Person
 	local boosts, stats = People.numbers(profile, 0)
 	local person: Person = {
-		player = player, profile = profile, boosts = boosts, stats = stats, friends = 0, joined = os.clock(), ready = false,
+		player = player, profile = profile, boosts = boosts, stats = stats, steady = Power.steady(profile, boosts), friends = 0, joined = os.clock(), ready = false,
 		auto = false, offline = nil, topRank = false, run = nil, lastClear = 0,
 	}
 	list[player] = person
@@ -75,8 +77,9 @@ end
 
 function People.changed(person: Person, fill: boolean?)
 	person.boosts, person.stats = People.numbers(person.profile, person.friends)
+	person.steady = Power.steady(person.profile, person.boosts)
 	if person.profile.book ~= "" then
-		person.profile.powerBest = math.max(person.profile.powerBest, person.stats.power)
+		person.profile.powerBest = math.max(person.profile.powerBest, person.steady)
 	end
 	for _, fn in listeners do
 		fn(person, fill == true)

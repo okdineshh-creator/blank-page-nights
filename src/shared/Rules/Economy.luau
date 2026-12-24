@@ -27,7 +27,11 @@ function Economy.addXp(profile: any, amount: number): number
 end
 
 function Economy.inkMultiplier(profile: any, boosts: Boosts.Boosts): number
-	return (1 + profile.rebirths * Config.Rebirth.inkPer) * (1 + boosts.ink)
+	return (1 + profile.rebirths * Config.Rebirth.inkPer) * (1 + boosts.ink) * boosts.timesInk
+end
+
+function Economy.xpMultiplier(boosts: Boosts.Boosts): number
+	return (1 + boosts.xp) * boosts.timesXp
 end
 
 function Economy.bestArea(profile: any): any

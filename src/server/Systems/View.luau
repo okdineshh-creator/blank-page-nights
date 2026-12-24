@@ -7,6 +7,7 @@ local Economy = require(Shared.Rules.Economy)
 local Goals = require(Shared.Rules.Goals)
 local Link = require(script.Parent.Link)
 local People = require(script.Parent.People)
+local Shop = require(script.Parent.Shop)
 
 type Person = People.Person
 
@@ -65,7 +66,7 @@ function View.build(person: Person): { [string]: any }
 	out.offline = person.offline
 	out.boosts = person.boosts
 	out.friends = person.friends
-	out.sale = {}
+	out.sale = Shop.sale(person)
 	return out
 end
 

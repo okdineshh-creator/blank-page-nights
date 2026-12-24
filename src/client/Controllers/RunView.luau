@@ -222,6 +222,7 @@ local function describe(attack: Types.Attack, e: any, color: Types.Element, o: a
 	local fixed: { [string]: any } = {
 		attack = attack, color = color, root = stand(flat(e.x, e.z), e.face), to = to, hit = hit, spots = spots, hits = {},
 		seed = math.floor(e.hitAt * 1000) % 1000, power = math.clamp(attack.damage / 3, 0.2, 1), mine = o.mine, low = low(), calm = calm(),
+		arena = Run.radius,
 		socket = o.socket, bone = o.bone or o.socket,
 		target = function(): Vector3
 			local foe = if e.target then Run.enemies[e.target] else nil
@@ -275,6 +276,17 @@ local function show(attack: Types.Attack, c: any)
 	Plain.effect(attack, c)
 end
 
+-- Ultimates go to Stage first: it shows the big beast, and moves the camera when the ultimate is ours.
+local function staged(attack: Types.Attack, c: any, caster: Player, source: string): boolean
+	if not Stage or not (string.find(attack.id, "%.ultimate$") or string.find(attack.id, "%.burst$")) then
+		return false
+	end
+	local info = Pose.info(caster)
+	info.hold = if source == "beast" then 4 else 1.9
+	local ok, took = pcall(Stage.ultimate, c, info)
+	return ok and took == true
+end
+
 local function onCast(e: any)
 	local attack = Content.attack[e.attack]
 	local caster = Players:GetPlayerByUserId(e.by)
@@ -290,19 +302,12 @@ local function onCast(e: any)
 			return Pose.from(caster, source, name)
 		end,
 	})
-	c.step = e.step
+	c.step, c.short = e.step, e.short
 	guessHits(attack, e, c)
 	Pose.cast(caster, source, attack, c)
-	local ultimate = string.find(attack.id, "%.ultimate$") or string.find(attack.id, "%.burst$")
-	if ultimate and mine and Stage and not e.short then
-		local info = Pose.info(caster)
-		info.hold = if source == "beast" then 4 else 1.9
-		if pcall(Stage.ultimate, c, info) then
-			return
-		end
+	if not staged(attack, c, caster, source) then
+		show(attack, c)
 	end
-	c.short = e.short
-	show(attack, c)
 end
 
 local function onWarn(e: any)
@@ -351,7 +356,9 @@ local function onSeen(userId: number, attackId: string, x: number, z: number, fa
 		})
 		c.hits = { { t = c.hit, at = c.to, big = false } }
 		Pose.cast(caster, source, attack, c)
-		show(attack, c)
+		if not staged(attack, c, caster, source) then
+			show(attack, c)
+		end
 	end
 end
 
@@ -370,15 +377,22 @@ end
 
 local handle: { [string]: (any) -> () } = {}
 
-function handle.enter(e)
+local function clearAll()
 	clearFoes()
+	if Fx then
+		Fx.clear()
+	end
+end
+
+function handle.enter(e)
+	clearAll()
 	Run.area, Run.phase, Run.round, Run.barrier = e.area, "rest", nil, nil
 	Run.centre, Run.radius = flat(e.x, e.z), e.radius
 	Run.me = { hp = e.hp, max = e.max }
 	table.clear(Run.cool)
 end
 function handle.leave(_)
-	clearFoes()
+	clearAll()
 	Run.area, Run.phase, Run.round, Run.centre, Run.barrier = nil, "none", nil, nil, nil
 end
 function handle.barrier(e)

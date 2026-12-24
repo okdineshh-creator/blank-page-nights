@@ -1,6 +1,6 @@
 --!strict
 -- The power level: the one number players chase. Damage and health come straight from it.
--- power = 100 x level x book x book level x rebirths x boosts x beast
+-- power = 100 x level x book x book level x rebirths x boosts x beast, doubled while a bought Double Power runs
 local Config = require(script.Parent.Parent.Config)
 local Content = require(script.Parent.Parent.Content)
 local Boosts = require(script.Parent.Boosts)
@@ -50,11 +50,18 @@ function Power.book(profile: any, boosts: Boosts.Boosts?): number
 		* Power.bookLevel(profile.bookLevel)
 		* (1 + profile.rebirths * Config.Rebirth.damagePer)
 		* (1 + b.damage)
+		* b.timesPower
 end
 
 function Power.of(profile: any, boosts: Boosts.Boosts?): number
 	local _, second = Power.secondBeast(profile)
 	return math.floor(Power.book(profile, boosts) * (1 + Power.beastShare(profile) + second) + 0.5)
+end
+
+-- Power without a bought boost that runs out. Leaderboards and counted waves use this one.
+function Power.steady(profile: any, boosts: Boosts.Boosts?): number
+	local b = boosts or Boosts.of(profile)
+	return math.floor(Power.of(profile, b) / b.timesPower + 0.5)
 end
 
 function Power.health(profile: any, boosts: Boosts.Boosts?): number

@@ -1,0 +1,244 @@
+--!strict
+-- The Robux shop. Opens Roblox's payment window, hands goods out exactly once for every payment and runs the clocks of
+-- bought boosts. The list is Content/Shop, the sums are Rules/Shop, the numbers from Creator Hub are Content/ShopIds.
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Boosts = require(Shared.Rules.Boosts)
+local Config = require(Shared.Config)
+local Content = require(Shared.Content)
+local Rules = require(Shared.Rules.Shop)
+local Types = require(Shared.Types)
+local Flags = require(script.Parent.Flags)
+local Link = require(script.Parent.Link)
+local People = require(script.Parent.People)
+local Profiles = require(script.Parent.Profiles)
+
+type Person = People.Person
+type Item = Types.ShopItem
+
+local Shop = {}
+
+local KEEP = 200 -- payments remembered for each player
+local RECHECK = { 0, 2, 4, 8, 15, 30 } -- seconds between questions while Roblox still books a new pass
+local studio = RunService:IsStudio()
+local free: { [Player]: boolean } = {} -- the rules of their country allow items that touch random rewards
+local asking: { [Player]: boolean } = {}
+local host: Person? = nil -- whose XP Party is on
+
+-- id -> true for everything this player can buy right now. Items without a number only show in Studio.
+function Shop.sale(person: Person): { [string]: boolean }
+	local out = {}
+	if Flags.on("shop") then
+		for _, item in Content.shop do
+			local real = item.productId > 0 or studio
+			if real and (not item.random or free[person.player]) and Rules.useful(person.profile, item) then
+				out[item.id] = true
+			end
+		end
+	end
+	return out
+end
+
+local function hand(person: Person, item: Item)
+	Rules.give(person.profile, item)
+	People.changed(person, true)
+	Link.toast(person.player, `{item.name} is yours. Thank you!`, "good")
+end
+
+function Shop.buy(person: Person, id: string)
+	local item = Content.shopItem[id]
+	if not item or not Shop.sale(person)[id] then
+		Link.toast(person.player, "Not for sale right now", "bad")
+	elseif item.productId == 0 then
+		hand(person, item) -- Studio only, nothing is charged
+	elseif item.kind == "pass" then
+		MarketplaceService:PromptGamePassPurchase(person.player, item.productId)
+	else
+		MarketplaceService:PromptProductPurchase(person.player, item.productId)
+	end
+end
+
+-- ───────────────────────── products ─────────────────────────
+
+local function byNumber(kind: string, number: number): Item?
+	for _, item in Content.shop do
+		if item.kind == kind and item.productId == number and number > 0 then
+			return item
+		end
+	end
+	return nil
+end
+
+-- A payment can arrive before the save has loaded, for example one made on the website.
+local function waitFor(userId: number): Person?
+	local stop = os.clock() + Config.Shop.wait
+	while os.clock() < stop do
+		local player = Players:GetPlayerByUserId(userId)
+		if not player then
+			return nil
+		end
+		local person = People.get(player)
+		if person then
+			return person
+		end
+		task.wait(0.5)
+	end
+	return nil
+end
+
+local function remember(receipts: { [string]: number }, id: string)
+	receipts[id] = os.time()
+	local n, oldest = 0, id
+	for other, at in receipts do
+		n += 1
+		oldest = if at < receipts[oldest] then other else oldest
+	end
+	if n > KEEP then
+		receipts[oldest] = nil
+	end
+end
+
+-- Roblox calls this for every payment and again later until it hears "granted". The payment's id goes into the save
+-- together with the goods, so they are either both kept or both lost, and nothing is given twice.
+function Shop.receipt(info: { [string]: any }): Enum.ProductPurchaseDecision
+	local later = Enum.ProductPurchaseDecision.NotProcessedYet
+	local item = byNumber("product", info.ProductId)
+	if not item then
+		warn(`[Blank Page Nights] somebody paid for product {info.ProductId}, which is not in Content/ShopIds`)
+		return later
+	end
+	local person = waitFor(info.PlayerId)
+	if not person then
+		return later
+	end
+	local id = tostring(info.PurchaseId)
+	if not person.profile.receipts[id] then
+		remember(person.profile.receipts, id)
+		hand(person, item)
+	end
+	return if Profiles.now(person.player) then Enum.ProductPurchaseDecision.PurchaseGranted else later
+end
+
+-- ───────────────────────── passes ─────────────────────────
+
+-- Asks Roblox itself. A phone saying "I have paid" is never enough.
+local function owns(player: Player, item: Item): boolean
+	local ok, yes = pcall(function()
+		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, item.productId)
+	end)
+	return ok and yes == true
+end
+
+local function finished(player: Player, number: number, paid: boolean)
+	local item = byNumber("pass", number)
+	if not item or not paid or asking[player] then
+		return
+	end
+	asking[player] = true
+	for _, seconds in RECHECK do
+		task.wait(seconds)
+		local person = People.get(player)
+		if not person or Boosts.owns(person.profile, item.id) then
+			break
+		elseif owns(player, item) and People.get(player) == person then
+			hand(person, item)
+			Profiles.soon(player)
+			break
+		end
+	end
+	asking[player] = nil
+end
+
+-- Passes bought on the website or on another day, and what this player's country allows.
+function Shop.join(person: Person)
+	local player = person.player
+	local ok, policy = pcall(function()
+		return PolicyService:GetPolicyInfoForPlayerAsync(player)
+	end)
+	free[player] = if ok then policy.ArePaidRandomItemsRestricted == false else studio
+	for _, item in Content.shop do
+		if item.kind == "pass" and item.productId > 0 and not Boosts.owns(person.profile, item.id) and owns(player, item) then
+			if People.get(player) ~= person then
+				return
+			end
+			hand(person, item)
+		end
+	end
+	People.changed(person)
+end
+
+function Shop.leave(player: Player)
+	free[player], asking[player] = nil, nil
+end
+
+-- ───────────────────────── clocks ─────────────────────────
+
+local function everybody()
+	for _, person in People.all() do
+		People.changed(person)
+	end
+end
+
+local function left(person: Person, clock: string): number
+	return person.profile.timers[clock] or 0
+end
+
+-- One party at a time: when it ends or its host leaves, the next one starts. No bought minute is lost.
+local function party()
+	local before = host
+	if host and (People.get(host.player) ~= host or left(host, "party") <= 0) then
+		host = nil
+	end
+	if not host then
+		for _, person in People.all() do
+			if left(person, "party") > 0 then
+				host = person
+				break
+			end
+		end
+	end
+	if host ~= before then
+		People.party = host ~= nil
+		Workspace:SetAttribute("PartyBy", if host then host.player.DisplayName else nil)
+		everybody()
+		Link.all("Toast", if host then `{host.player.DisplayName} started an XP Party. Double XP for everybody!` else "The XP Party is over", if host then "good" else "plain")
+	end
+	if host then
+		host.profile.timers.party = left(host, "party") - 1
+		Workspace:SetAttribute("PartyEnds", math.floor(Workspace:GetServerTimeNow() + left(host, "party") + 0.5))
+	end
+end
+
+-- Double Power only counts down inside a fight area. The screen counts along and is put right now and then.
+local function second()
+	for _, person in People.all() do
+		local rest = left(person, "power")
+		if rest > 0 and person.run then
+			person.profile.timers.power = rest - 1
+			if rest == 1 then
+				Link.toast(person.player, "Double Power is over", "plain")
+			end
+			if rest == 1 or rest % 15 == 0 then
+				People.changed(person)
+			end
+		end
+	end
+	party()
+end
+
+function Shop.start()
+	MarketplaceService.ProcessReceipt = Shop.receipt
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(finished)
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			second()
+		end
+	end)
+end
+
+return Shop

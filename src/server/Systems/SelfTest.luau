@@ -64,6 +64,13 @@ local CHECKS: { { name: string, run: () -> (boolean, string) } } = {
 	{ name = "Saving", run = function()
 		return Profiles.mode ~= "memory", if Profiles.mode == "memory" then "off: allow Studio access to API services" else Profiles.mode
 	end },
+	{ name = "Shop", run = function()
+		local n = 0
+		for _, item in Content.shop do
+			n += if item.productId > 0 then 1 else 0
+		end
+		return n == #Content.shop, `{n} of {#Content.shop} items have a number from Creator Hub`
+	end },
 	{ name = "Looks", run = function()
 		local looks = Shared:FindFirstChild("Looks")
 		local n = if looks then #looks:GetDescendants() else 0

@@ -7,6 +7,10 @@ local V2, V3 = roblox.Vector2, roblox.Vector3
 
 local Harness = {}
 
+-- Roblox's shop, as far as the game needs it. owned["101 555"] = that player has that pass, prompts = windows opened,
+-- restricted = their country forbids paid random items, receipt = what the game set as ProcessReceipt
+Harness.market = { owned = {}, prompts = {}, restricted = false, receipt = nil, asked = 0 }
+
 local ready = false
 local function install()
 	if ready then
@@ -16,6 +20,7 @@ local function install()
 	local events = {
 		UserInputService = { "WindowFocusReleased", "WindowFocused" },
 		ProximityPromptService = { "PromptShown", "PromptHidden", "PromptTriggered" },
+		MarketplaceService = { "PromptGamePassPurchaseFinished", "PromptProductPurchaseFinished" },
 	}
 	for class, names in events do
 		for _, event in names do
@@ -26,6 +31,30 @@ local function install()
 	end
 	roblox.implementMethod("PhysicsService", "RegisterCollisionGroup", function() end)
 	roblox.implementMethod("PhysicsService", "CollisionGroupSetCollidable", function() end)
+	for _, name in { "Play", "Stop" } do
+		roblox.implementMethod("HapticEffect", name, function() end)
+	end
+	local market = Harness.market
+	roblox.implementProperty("MarketplaceService", "ProcessReceipt", function()
+		return market.receipt
+	end, function(_, fn)
+		market.receipt = fn
+	end)
+	for _, name in { "PromptProductPurchase", "PromptGamePassPurchase" } do
+		roblox.implementMethod("MarketplaceService", name, function(_, player, number)
+			table.insert(market.prompts, { player = player, number = number, kind = name })
+		end)
+	end
+	roblox.implementMethod("MarketplaceService", "UserOwnsGamePassAsync", function(_, userId, number)
+		market.asked += 1
+		return market.owned[`{userId} {number}`] == true
+	end)
+	roblox.implementMethod("MarketplaceService", "GetProductInfoAsync", function(_, number)
+		return { PriceInRobux = number, Name = "Item" }
+	end)
+	roblox.implementMethod("PolicyService", "GetPolicyInfoForPlayerAsync", function()
+		return { ArePaidRandomItemsRestricted = market.restricted }
+	end)
 	roblox.implementMethod("AnalyticsService", "LogOnboardingFunnelStepEvent", function() end)
 	for i, name in { "GetSunDirection", "GetMoonDirection" } do
 		pcall(roblox.implementMethod, "Lighting", name, function(self) -- a test may bring its own

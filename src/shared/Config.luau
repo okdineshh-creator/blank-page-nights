@@ -195,6 +195,13 @@ Config.Auto = {
 	comfort = 1.2, -- it goes where power is at least this many times recommended
 }
 
+Config.Shop = {
+	catchUp = 1.25, -- Catch Up aims at this many times the strength of your best area's first wave
+	catchUpLeast = 5, -- and is only sold when it gives at least this many levels
+	longest = 4 * 3600, -- seconds one clock can hold
+	wait = 20, -- seconds a payment waits for a save that is still loading
+}
+
 Config.Offline = { share = 0.25, hours = 8, longHours = 12, minSeconds = 300 }
 
 Config.Friends = { ink = 0.10, max = 3 }
