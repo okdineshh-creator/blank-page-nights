@@ -21,7 +21,10 @@ end
 Bot.play(sim, { bot }, minutes * 60)
 
 local view = bot.view
-print(`{kind} player, {minutes} minutes: level {view.level}, power {view.power}, rebirths {view.rebirths}, fell {bot.falls} times, errors {#sim.errors}`)
+print(`{kind} player, {minutes} minutes: level {view.level} open, power {view.power}, rebirths {view.rebirths}, fell {bot.falls} times, went home {bot.homes} times, errors {#sim.errors}`)
+for i = 1, math.min(3, #sim.errors) do
+	print("  " .. tostring(sim.errors[i]))
+end
 local list = {}
 for what, at in bot.times do
 	table.insert(list, { what, at })

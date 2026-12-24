@@ -1,7 +1,7 @@
 --!nocheck
 -- A pretend player for tests. It only knows what a phone knows: it listens to the server's messages, walks its
 -- character and sends the same requests. Two kinds: "hand" reacts after a quarter second, gets out of most
--- warnings and spends its ink; "auto" switches auto-farm on as soon as it can and mostly watches.
+-- warnings and spends its ink at home; "auto" switches auto-farm on as soon as it can and mostly watches.
 local Sim = require("../tools/lune/sim")
 
 local Bot = {}
@@ -19,8 +19,10 @@ function Bot.new(sim, name, id, options)
 		Shapes = sim:need("ReplicatedStorage/Shared/Rules/Shapes"), Net = sim:need("ReplicatedStorage/Shared/Net"),
 		Economy = sim:need("ReplicatedStorage/Shared/Rules/Economy"), Config = sim:need("ReplicatedStorage/Shared/Config"),
 		Rounds = sim:need("ReplicatedStorage/Shared/Rules/Rounds"), Combo = sim:need("ReplicatedStorage/Shared/Rules/Combo"),
-		view = {}, foes = {}, warns = {}, run = nil, phase = "none", ready = {}, log = {}, times = {}, reveals = {}, toasts = {},
-		goal = nil, nextThink = 0, dash = nil, down = false, falls = 0, rounds = {}, state = (options.seed or id) % 2147483646 + 1,
+		Path = sim:need("ReplicatedStorage/Shared/Rules/Path"), Farm = sim:need("ReplicatedStorage/Shared/Rules/Farm"),
+		Skills = sim:need("ReplicatedStorage/Shared/Rules/Skills"), Levels = sim:need("ReplicatedStorage/Shared/Rules/Levels"),
+		view = {}, foes = {}, warns = {}, run = nil, phase = "hub", ready = {}, log = {}, times = {}, reveals = {}, toasts = {},
+		nextThink = 0, homeAt = 0, dash = nil, down = false, falls = 0, homes = 0, rounds = {}, state = (options.seed or id) % 2147483646 + 1,
 	}, Bot)
 	table.insert(sim.taps, function(player, message, ...)
 		if player == self.player then
@@ -89,21 +91,27 @@ function Bot:hear(name, a, b)
 end
 
 function Bot:on_enter(e)
-	self.run = { area = e.area, x = e.x, z = e.z, radius = e.radius }
-	self.foes, self.warns, self.phase = {}, {}, "rest"
-	self:mark("enter " .. e.area)
+	self.run = { area = e.area, level = e.level, x = e.x, z = e.z, cx = e.x, cz = e.z, radius = e.radius }
+	self.foes, self.warns, self.phase, self.gate = {}, {}, "gate", nil
+	self:mark("level" .. e.level)
 end
 function Bot:on_leave()
-	self.run, self.foes, self.phase = nil, {}, "none"
+	self.run, self.foes, self.phase, self.gate, self.down = nil, {}, "hub", nil, false
+	self.homeAt = self.sim.now
+end
+function Bot:on_over(e)
+	self.over = e
+	self[if e.how == "fell" then "falls" else "homes"] += 1
+end
+function Bot:on_gate(e)
+	self.phase, self.gate, self.gateAt = "gate", e, self.sim.now
 end
 function Bot:on_barrier(e)
-	if e.hp > 0 then
-		self.phase = "barrier"
-		self.foes = { [e.id] = { x = e.x, z = e.z, wall = true } }
-	end
+	self.foes = if e.hp > 0 then { [e.id] = { x = e.x, z = e.z, wall = true } } else {}
 end
 function Bot:on_round(e)
-	self.phase, self.foes, self.warns, self.round = "fight", {}, {}, e
+	self.phase, self.foes, self.warns, self.round, self.gate = "fight", {}, {}, e, nil
+	self.run.cx, self.run.cz = e.x, e.z
 	self.roundAt = self.sim.now
 end
 function Bot:on_spawn(e)
@@ -130,20 +138,14 @@ function Bot:on_cool(e)
 end
 function Bot:on_down()
 	self.down = true
-	self.falls += 1
-end
-function Bot:on_up()
-	self.down = false
 end
 function Bot:on_clear(e)
-	self.phase = "rest"
+	self.phase = "gate"
 	self.warns = {}
-	if self.roundAt and e.kind ~= "barrier" then
-		table.insert(self.rounds, {
-			area = self.run.area, number = e.number, kind = e.kind, seconds = self.sim.now - self.roundAt,
-			ratio = (self.view.power or 1) / self.round.recommended, at = self.sim.now / 60,
-		})
-	end
+	table.insert(self.rounds, {
+		level = e.level, index = e.index, kind = e.kind, seconds = self.sim.now - self.roundAt, power = e.power,
+		ratio = (self.view.power or 1) / self.round.recommended, at = self.sim.now / 60,
+	})
 	if e.kind == "mid" then
 		self:mark("firstMid")
 	end
@@ -188,15 +190,25 @@ local function near(x, z, tx, tz)
 	return math.sqrt((x - tx) ^ 2 + (z - tz) ^ 2)
 end
 
--- Where to stand: out of every warning, inside the circle, at casting distance.
+-- The way there leads through the gaps between the circles.
+function Bot:way(x, z, tx, tz)
+	local o = self.Content.area[self.run.area].origin
+	local nx, nz = self.Path.next(x - o.x, z - o.z, tx - o.x, tz - o.z)
+	return nx + o.x, nz + o.z
+end
+
+-- Where to stand: out of every warning, inside the circle, at casting distance. Between rounds in front of the wall.
 function Bot:choose(x, z)
 	local run, now = self.run, self:clock()
 	if not run then
-		return self.sim.game and 0 or 0, 20
-	end
-	local area = self.Content.area[run.area]
-	if self.phase == "barrier" then
-		return area.origin.x + (self.id % 5 - 2) * 4, area.origin.z + 45
+		return if self.setsOut then 0 else x, if self.setsOut then 40 else z
+	elseif self.phase == "gate" then
+		local gate = self.gate
+		if not gate or gate.shut then
+			return x, z
+		end
+		local dx, dz = self.Shapes.dir(gate.face)
+		return self:way(x, z, gate.x - dx * 11, gate.z - dz * 11)
 	end
 	local foe, far = nil, math.huge
 	for _, f in self.foes do
@@ -212,7 +224,7 @@ function Bot:choose(x, z)
 			for i = 1, 12 do
 				local turn = i / 12 * 2 * math.pi
 				local gx, gz = x + math.cos(turn) * ring * 5, z + math.sin(turn) * ring * 5
-				if near(gx, gz, run.x, run.z) < run.radius - 2 and not self:danger(gx, gz, now) then
+				if near(gx, gz, run.cx, run.cz) < run.radius - 2 and not self:danger(gx, gz, now) then
 					local score = ring * 5 + (if foe then math.abs(near(gx, gz, foe.x, foe.z) - 24) * 0.2 else 0)
 					if score < bestScore then
 						best, bestScore = { gx, gz }, score
@@ -229,13 +241,13 @@ function Bot:choose(x, z)
 			return best[1], best[2]
 		end
 	end
-	if near(x, z, run.x, run.z) > run.radius - 4 then
-		return run.x, run.z + run.radius * 0.5
+	if near(x, z, run.cx, run.cz) > run.radius - 4 then
+		return self:way(x, z, run.cx, run.cz)
 	elseif foe and far < 13 then
 		-- step back, but slide along the edge instead of leaving the circle
 		local ax, az = x + (x - foe.x) / math.max(far, 1) * 8, z + (z - foe.z) / math.max(far, 1) * 8
-		if near(ax, az, run.x, run.z) > run.radius - 4 then
-			ax, az = run.x - (foe.x - run.x) * 0.5, run.z - (foe.z - run.z) * 0.5
+		if near(ax, az, run.cx, run.cz) > run.radius - 4 then
+			ax, az = run.cx - (foe.x - run.cx) * 0.5, run.cz - (foe.z - run.cz) * 0.5
 		end
 		return ax, az
 	elseif foe and far > 32 then
@@ -261,7 +273,7 @@ end
 
 function Bot:press()
 	local now, view = self.sim.now, self.view
-	if self.down or not (self.phase == "fight" or self.phase == "barrier") or not next(self.foes) then
+	if self.down or self.phase ~= "fight" or not next(self.foes) then
 		return
 	end
 	if now >= (self.nextBasic or 0) then
@@ -269,13 +281,10 @@ function Bot:press()
 		self.combo = self.Combo.step(self.combo or 0, now - (self.lastBasic or 0))
 		self.lastBasic, self.nextBasic = now, now + self.Combo.wait(self.combo, view.boosts.speed) * 1.02
 	end
-	if self.phase == "barrier" and view.level < 3 then
-		return
-	end
 	for _, slot in { "ultimate", "special", "skill2", "skill1" } do
 		if now >= (self.ready[slot] or 0) + 0.35 and now >= (self.nextSkill or 0) then
-			local usable = slot == "ultimate" or (slot == "special" and view.beast ~= "") or (view.level >= (self.Config.Skill[slot] or 999))
-			local save = slot == "ultimate" and self.round and self.round.kind == "wave" and self.phase == "fight"
+			local usable = slot == "ultimate" or (slot == "special" and view.beast ~= "") or (view.skills[slot] or 0) > 0
+			local save = slot == "ultimate" and self.round and self.round.kind == "wave"
 			if usable and not save then
 				self:ask("Cast", slot)
 				self.nextSkill = now + 0.5
@@ -286,18 +295,24 @@ function Bot:press()
 	end
 end
 
--- Spends ink, opens vessels, moves on. About what somebody does between fights.
-function Bot:shop()
-	local v = self.view
-	if v.book == nil then
-		return
-	elseif v.book == "" then
-		self:ask("ChooseElement", self.element)
-		return
-	elseif v.clan == "" then
-		self:ask("ChooseClan", self.clan)
+-- At a wall: a look at the loot, then on if the next round looks fair. Else wait for the same enemies a few times,
+-- or go home and spend.
+function Bot:decide()
+	local gate, power = self.gate, self.view.power
+	if not gate or self.sim.now < self.gateAt + 2.5 then
 		return
 	end
+	local fair = power >= gate.recommended * (if gate.kind == "wave" then 0.75 else 0.95)
+	if fair and not gate.shut then
+		self:ask("BreakWall")
+	elseif self.run and self.sim.now > self.gateAt + 4 then
+		self:ask("Leave")
+	end
+end
+
+-- At home: spends ink on the cheapest useful thing, opens vessels, is reborn, and sets out again.
+function Bot:shop()
+	local v = self.view
 	if v.offline then
 		self:ask("ClaimOffline")
 	end
@@ -305,35 +320,61 @@ function Bot:shop()
 		self:ask("Rebirth")
 		self:mark("rebirth " .. v.rebirths + 1)
 		self.ready = {}
-		return
+		return true
 	end
-	if v.torn >= self.Config.Vessel.pages and next(v.wild) then
+	if v.torn >= self.Config.Vessel.pages then
 		self:ask("OpenVessel")
 	end
-	if v.bookLevel < self.Config.Book.maxLevel and v.ink >= v.bookPrice and v.bookPrice <= v.rollPrice * 6 then
+	local skill, cost = nil, math.huge
+	for _, slot in self.Skills.slots do
+		local price = self.Skills.price(v, slot)
+		if price < cost then
+			skill, cost = slot, price
+		end
+	end
+	if v.ink >= cost and cost <= v.bookPrice then
+		self:ask("Skill", skill)
+		return true
+	elseif v.ink >= v.bookPrice and v.bookPrice <= v.rollPrice * 6 then
 		self:ask("UpgradeBook")
+		return true
 	elseif v.ink >= v.rollPrice * 1.5 then
 		self:ask("RollBook", 1)
+		return true
 	end
-	local auto = (v.stats.captains or 0) >= 1
-	if self.kind == "auto" and auto and not self.autoOn then
-		self.autoOn = true
-		self:ask("SetAuto", true)
-	end
-	if self.phase == "rest" or self.phase == "none" then
-		-- go on when the next place is fair, or back when this one is too hard
-		local best = self.Content.areas[1]
-		for _, area in self.Content.openAreas do
-			local before = self.Content.areas[area.order - 1]
-			local save = before and v.areas[before.id]
-			if (not before or (save and save.captain > 0)) and v.power >= area.base * 0.75 then
-				best = area
+	return false
+end
+
+function Bot:think()
+	local v = self.view
+	if v.book == nil then
+		return
+	elseif v.book == "" then
+		self:ask("ChooseElement", self.element)
+	elseif v.clan == "" then
+		self:ask("ChooseClan", self.clan)
+	elseif self.phase == "hub" then
+		self.setsOut = false
+		if self.kind == "auto" and not self.autoOn and (v.stats.captains or 0) >= 1 then
+			self.autoOn = true
+			self:ask("SetAuto", true)
+		end
+		local n = self.Farm.level(v, v.power * 1.1, 1)
+		if self:shop() then
+			return
+		elseif self.autoOn then
+			if n > v.place then
+				self:ask("EnterLevel", n) -- looks at the map now and then
+			end
+		elseif self.sim.now > self.homeAt + 3 then
+			if v.cleared == 0 then
+				self.setsOut = true -- the first time on foot
+			else
+				self:ask("EnterLevel", n)
 			end
 		end
-		if not self.run or self.run.area ~= best.id then
-			self:ask("EnterArea", best.id)
-			self:mark("area" .. best.order)
-		end
+	elseif self.phase == "gate" and not self.autoOn then
+		self:decide()
 	end
 end
 
@@ -344,7 +385,7 @@ function Bot:step(dt)
 	end
 	if self.sim.now >= self.nextThink then
 		self.nextThink = self.sim.now + 1
-		self:shop()
+		self:think()
 	end
 end
 

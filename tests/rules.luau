@@ -6,8 +6,10 @@ local need = function(p)
 	return sim:need("ReplicatedStorage/Shared/" .. p)
 end
 local Config, Content, Net = need("Config"), need("Content"), need("Net")
-local Boosts, Power, Rounds, Economy, Odds, Goals = need("Rules/Boosts"), need("Rules/Power"), need("Rules/Rounds"), need("Rules/Economy"), need("Rules/Odds"), need("Rules/Goals")
+local Power, Rounds, Economy, Odds, Goals = need("Rules/Power"), need("Rules/Rounds"), need("Rules/Economy"), need("Rules/Odds"), need("Rules/Goals")
+local Levels, Skills, Path = need("Rules/Levels"), need("Rules/Skills"), need("Rules/Path")
 local Fmt = need("Util/Fmt")
+local Blank = sim:need("ServerScriptService/Server/Systems/Blank")
 
 local passed = 0
 local function check(name, ok, note)
@@ -18,7 +20,7 @@ end
 -- content is complete and consistent
 check("8 areas, 6 open", #Content.areas == 8 and #Content.openAreas == 6)
 local SHAPES = { bolt = 1, burst = 1, fan = 1, ring = 1, line = 1, rain = 1, zone = 1, chain = 1, orbit = 1, sweep = 1, charge = 1, summon = 1, flood = 1 }
-local STATS = { damage = 1, ink = 1, xp = 1, health = 1, speed = 1, luck = 1, torn = 1, ultimate = 1 }
+local STATS = { damage = 1, ink = 1, gain = 1, health = 1, speed = 1, luck = 1, torn = 1, ultimate = 1 }
 local needs = { burst = { "radius" }, fan = { "range", "angle" }, ring = { "range", "speed", "radius" }, line = { "range", "radius" }, rain = { "count", "gap", "range", "radius" }, zone = { "radius", "time", "gap" }, chain = { "count", "range" }, orbit = { "radius", "time", "gap" }, sweep = { "range", "angle", "time", "radius" }, charge = { "range", "radius" }, flood = { "count", "radius" }, bolt = { "speed" }, summon = { "count", "summon" } }
 for id, a in Content.attack do
 	check(id .. " shape", SHAPES[a.shape] ~= nil, a.shape)
@@ -81,21 +83,108 @@ end
 
 -- a new player
 local function fresh(book)
-	return {
-		clan = "", clanSwaps = 0, level = 1, xp = 0, ink = 0, torn = 0, rebirths = 0, bookLevel = 1, bookFeed = 0,
-		books = { [book] = { n = 1 } }, book = book, beasts = {}, beast = "", allies = {}, squad = {}, wild = {}, vessels = 0, beastPity = 0,
-		bookPity = {}, areas = { chimewick = { open = true, colour = 0, captain = 0, depth = 0, bookPity = 0 } }, seen = {}, farm = { ink = 2, xp = 1, at = 0 },
-	}
+	local p = Blank.new(0)
+	p.book, p.books = book, { [book] = { n = 1 } }
+	return p
 end
 local p = fresh("matchbook")
-check("start power is 100", Power.of(p) == 100, tostring(Power.of(p)))
-check("uncommon starts at 120", Power.of(fresh("hearthbook")) == 120)
+check("start power is 1,000", Power.of(p) == 1000, tostring(Power.of(p)))
+check("uncommon starts at 1,200", Power.of(fresh("hearthbook")) == 1200)
 p.clan = "lanternMoths"
-check("moths add 10%", Power.of(p) == 110)
+check("moths add 10%", Power.of(p) == 1100)
 p.beasts.puddle = { star = 0, aspect = "bright" }
 p.beast = "puddle"
-check("rare beast adds 40%", Power.of(p) == 154, tostring(Power.of(p)))
+check("a rare beast adds power", Power.of(p) > 1300, tostring(Power.of(p)))
 check("words", Power.word(100, 100) == "Easy" and Power.word(70, 100) == "Fair" and Power.word(50, 100) == "Hard")
+
+-- levels: the six areas, then the same six again as a stronger version, one step after another without a gap
+for n = 1, 60 do
+	local level = Levels.get(n)
+	check("level " .. n, level.area == Content.openAreas[(n - 1) % 6 + 1] and level.tier == (n - 1) // 6 + 1)
+	check("harder than the one before", n == 1 or level.base > Levels.get(n - 1).base)
+	local last = 0
+	for i = 1, Rounds.count(n) do
+		local info = Rounds.get(n, i)
+		check("climbs", info.recommended > last, `level {n} round {i}`)
+		check("a boss after every second wave", (info.kind == "wave") == (i % 3 ~= 0), `level {n} round {i} is {info.kind}`)
+		last = info.recommended
+	end
+	check("a level ends with its captain", Rounds.get(n, Rounds.count(n)).kind == "captain")
+end
+check("numbers stay finite", Levels.get(5000).base < math.huge and Rounds.get(5000, 6).recommended < math.huge)
+
+-- six levels for each rebirth, and a rebirth only resets power
+local q = fresh("matchbook")
+check("first only level 1", Levels.top(q) == 1)
+q.clan, q.cleared = "thornOwls", 4
+check("no rebirth at level 5", Levels.top(q) == 5 and not Economy.canRebirth(q))
+q.cleared = 5
+check("reaching level 6 opens the rebirth", Levels.top(q) == 6 and Economy.canRebirth(q))
+q.cleared = 6
+check("no level 7 before the rebirth", Levels.top(q) == 6 and Economy.canRebirth(q) and Goals.next(q).go == "rebirth")
+q.might, q.ink, q.torn, q.beasts, q.skills.skill1 = 9000, 777, 5, { puddle = { star = 2, aspect = "bright" } }, 3
+q.loot = { scrap = 4 }
+local before = Power.of(q)
+Economy.rebirth(q)
+check("power is back at the start", q.might == Config.Power.base and Power.of(q) < before)
+check("all else stays", q.cleared == 6 and q.ink == 777 and q.torn == 5 and q.beasts.puddle.star == 2 and q.skills.skill1 == 3 and q.loot.scrap == 4 and q.books.matchbook ~= nil)
+check("level 7 is open, up to 12", Levels.top(q) == 7 and Levels.cap(q.rebirths) == 12 and not Economy.canRebirth(q))
+
+-- a save from the first version of the game
+local old = {
+	version = 1, clan = "pennyHares", level = 23, xp = 400, ink = 1234, torn = 7, rebirths = 1, bookLevel = 9, book = "hearthbook",
+	books = { hearthbook = { n = 3 }, gone = { n = 1 } }, beasts = { amberhorn = { star = 1, aspect = "burning" } }, beast = "amberhorn",
+	allies = { ringer = { star = 2 } }, squad = { "ringer" }, wild = { amberhorn = 2 }, waves = 88, powerBest = 5000,
+	areas = { chimewick = { open = true, colour = 100, captain = 2, depth = 2, bookPity = 1 }, paperwood = { open = true, colour = 100, captain = 1, depth = 1, bookPity = 0 } },
+	settings = { music = "25", tutorial = "done" }, farm = { ink = 3, xp = 9, at = 5 }, owned = { doubleXp = true }, bought = { starter = 1 }, receipts = { a = 1 },
+	timers = { power = 30 }, stats = { captains = 3 },
+}
+local fixed = Blank.repair(old, 10)
+check("old save: version", fixed.version == 3 and fixed.level == nil and fixed.xp == nil)
+check("old save: levels became power", math.abs(fixed.might - 1000 * 1.07 ^ 22) < 1, fixed.might)
+check("old save: captains became levels", fixed.cleared == 2 and Levels.top(fixed) == 3, fixed.cleared)
+check("old save: spells stay learned", fixed.skills.skill1 == 1 and fixed.skills.skill2 == 1)
+check("old save: everything earned is there", fixed.ink == 1234 and fixed.torn == 7 and fixed.rebirths == 1 and fixed.bookLevel == 9 and fixed.book == "hearthbook" and fixed.books.gone == nil
+	and fixed.beasts.amberhorn.star == 1 and fixed.beast == "amberhorn" and fixed.allies.ringer.star == 2 and fixed.squad[1] == "ringer" and fixed.waves == 88)
+check("old save: what was paid for is there", fixed.owned.doubleXp and fixed.bought.starter == 1 and fixed.receipts.a == 1 and fixed.timers.power == 30)
+check("old save: settings", fixed.settings.music == "25" and fixed.settings.tutorial == "done" and fixed.settings.bookAuto == "on")
+check("old save: best power for the board", fixed.powerBest == 50000)
+check("version 2 save", Blank.repair({ version = 2, might = 250, powerBest = 300, farm = { ink = 1, power = 2, at = 3 } }, 1).might == 2500)
+check("old save: loading it again changes nothing", Blank.repair(fixed, 11).might == fixed.might)
+for i, odd in { "text", 5, {}, { version = 1 }, { version = 2, might = 0 / 0, skills = "x", areas = 3, beasts = { puddle = 4 } }, { version = 99, ink = -5 } } do
+	local ok, back = pcall(Blank.repair, odd, 1)
+	check("odd save " .. i, ok and back.might >= 1000 and back.ink >= 0 and Power.of(back) >= 0, tostring(back))
+end
+
+-- the way between the circles always leads through a gap, and arrives
+local middle = { { 0, -60 }, { -115, -60 }, { 115, -60 }, { 0, -175 } }
+for from = 1, 4 do
+	for to = 1, 4 do
+		for try = 1, 30 do
+			local x, z = middle[from][1] + (try * 37 % 60) - 30, middle[from][2] + (try * 53 % 60) - 30
+			local gx, gz = middle[to][1] + (try * 29 % 50) - 25, middle[to][2] + (try * 17 % 50) - 25
+			local here = false
+			for _ = 1, 900 do
+				local nx, nz = Path.next(x, z, gx, gz)
+				local far = math.sqrt((nx - x) ^ 2 + (nz - z) ^ 2)
+				if math.abs(nx - gx) < 0.01 and math.abs(nz - gz) < 0.01 and far < 1 then
+					here = true
+					break
+				end
+				local ox, oz = x, z
+				x += (nx - x) / math.max(far, 1)
+				z += (nz - z) / math.max(far, 1)
+				for circle = 2, 4 do
+					local w = Config.Walls[circle]
+					local cut = if circle == 4 then (oz - w.z) * (z - w.z) < 0 else (ox - w.x) * (x - w.x) < 0 and z > Config.Walls[4].z
+					local side = if circle == 4 then math.abs(x - w.x) else math.abs(z - w.z)
+					check("walks through the gap", not cut or side <= w.width / 2, `{from} to {to}: {x} {z}`)
+				end
+			end
+			check("arrives", here, `{from} to {to}, now {x} {z}`)
+		end
+	end
+end
 
 -- odds always add up, and pity holds
 for _, luck in { 0, 0.15, 1, 3 } do
@@ -131,41 +220,16 @@ check("epic by 30", worst.epic <= 30, tostring(worst.epic))
 check("legendary by 100", worst.legendary <= 100, tostring(worst.legendary))
 check("mythic by 500", worst.mythic <= 500, tostring(worst.mythic))
 p.wild = { amberhorn = 1, puddle = 1, candlehorn = 1 }
-p.areas.paperwood = { open = true }
+p.areas.chimewick, p.areas.paperwood = Blank.area(), Blank.area()
+p.areas.chimewick.open, p.areas.paperwood.open = true, true
+check("beasts come from the forge, not from the library", #Odds.beasts(p) == 0 and Odds.canOpen(p))
 local total = 0
-for _, e in Odds.beasts(p) do
-	total += e.units
-end
-check("beasts add to 100%", total == Odds.Total)
-total = 0
 for _, e in Odds.allies(p) do
 	total += e.units
 end
 check("allies add to 100%", total == Odds.Total)
-local q = fresh("matchbook")
-q.wild = { amberhorn = 1 }
-check("first vessel is a beast", Odds.openVessel(q, rng).kind == "beast")
-q.beasts.amberhorn = { star = 0, aspect = "bright" }
-local gap, longest, beasts = 0, 0, 0
-for _ = 1, 20000 do
-	gap += 1
-	if Odds.openVessel(q, rng).kind == "beast" then
-		longest = math.max(longest, gap)
-		beasts += 1
-		gap = 0
-	end
-end
-check("beast by 10", longest <= 10, tostring(longest))
-
--- rounds climb and loop
-for _, area in Content.openAreas do
-	local last = 0
-	for n = 1, #area.rounds do
-		local r = Rounds.get(area, n)
-		check("climbs", r.recommended >= last)
-		last = r.recommended
-	end
-	check("second loop is harder at the end", Rounds.get(area, #area.rounds * 2).recommended > last)
+for _ = 1, 2000 do
+	check("a vessel holds an ally", Odds.openVessel(p, rng).kind == "ally")
 end
 
 -- network packing survives a round trip
@@ -176,8 +240,8 @@ end
 local snap = Net.unpack(Net.pack(300, 1.8e9 + 12.35, 1500, -60, list), 1500, -60)
 check("snap", #snap.list == 8 and math.abs(snap.list[3].x - list[3].x) < 0.03 and math.abs(snap.list[8].health - 1) < 0.01 and snap.seq == 300 % 256)
 
-check("numbers", Fmt.number(940) == "940" and Fmt.number(9400) == "9,400" and Fmt.number(12400) == "12.4K" and Fmt.number(1.5e6) == "1.5M" and Fmt.number(999999) == "999K")
+check("numbers", Fmt.number(940) == "940" and Fmt.number(9400) == "9,400" and Fmt.number(12400) == "12.4K" and Fmt.number(1.5e6) == "1.5M" and Fmt.number(999999) == "999K" and Fmt.number(2.5e33) == "2.5Dc" and Fmt.number(1.26e66) == "1.2e66")
+check("skills cost more each time", Skills.price(p, "basic") < Skills.price({ skills = { basic = 2 } }, "basic"))
 check("percent", Fmt.percent(0.0412) == "4.12%" and Fmt.percent(0.4) == "40%")
 print(`rules: {passed} checks passed`)
 print(string.format("altar over 200,000 rolls: common %.1f%% uncommon %.1f%% rare %.1f%% epic %.1f%% legendary %.2f%% mythic %.2f%%", got[1] / 2000, got[2] / 2000, got[3] / 2000, got[4] / 2000, got[5] / 2000, (got[6] or 0) / 2000))
-print(string.format("vessels: 1 beast in every %.1f, never more than %d", 20000 / beasts, longest))

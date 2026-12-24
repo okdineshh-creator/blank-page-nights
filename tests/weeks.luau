@@ -114,8 +114,8 @@ local function fight(area, info)
 	return true
 end
 
-local function unbeaten(area)
-	for _, id in area.wild do
+local function unbeaten(area, loop)
+	for _, id in Rounds.wildIn(area, loop) do
 		if (profile.wild[id] or 0) == 0 then
 			return id
 		end
@@ -135,7 +135,8 @@ local function visit(area)
 	local number, losses, wild = Runs.startNumber(profile, area, person.stats.power, care), 0, nil
 	for _ = 1, 60 do
 		local loop = (number - 1) // Rounds.count(area) + 1
-		local info = Rounds.get(area, number, if #area.wild > 0 then area.wild[loop % #area.wild + 1] else nil)
+		local here = Rounds.wildIn(area, loop)
+		local info = Rounds.get(area, number, if #here > 0 then here[loop % #here + 1] else nil)
 		if wild then
 			info = Rounds.wild(area, number, wild)
 		elseif care then
@@ -146,7 +147,7 @@ local function visit(area)
 			losses = 0
 			if info.kind == "captain" then
 				mark("captain " .. area.id)
-				wild = unbeaten(area)
+				wild = unbeaten(area, loop)
 			elseif info.kind == "wild" then
 				wild = nil
 			end
