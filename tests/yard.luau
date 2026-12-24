@@ -1,6 +1,6 @@
 --!nocheck
--- The training yard and the Lost Chapters on a running server: pay, golden marks, twenty trainers at once, and every way
--- to play that rebirths open. Usage: tools/bin/lune run tests/yard [phone]
+-- Power Level Grinding and the Lost Chapters on a running server: pay, strikes in time, finds, bought stations, twenty
+-- trainers at once, and every way to play that rebirths open. Usage: tools/bin/lune run tests/yard [phone]
 -- With "phone" the whole phone side runs too, for one player among other trainers: does anything there go wrong?
 local Bot = require("./bot")
 local Harness = require("./harness")
@@ -13,10 +13,11 @@ local sim = Harness.server({ stores = stores })
 local V3, CF, new = sim.env.Vector3, sim.env.CFrame, sim.env.Instance.new
 local Content, Yard, Rules = sim:need("ReplicatedStorage/Shared/Content"), sim:need("ReplicatedStorage/Shared/Rules/Yard"), sim:need("ReplicatedStorage/Shared/Rules/Chapters")
 local People = sim:need("ServerScriptService/Server/Systems/People")
+local Levels, Rounds = sim:need("ReplicatedStorage/Shared/Rules/Levels"), sim:need("ReplicatedStorage/Shared/Rules/Rounds")
 
--- ───────────── a yard to train in ─────────────
+-- ───────────── the place ─────────────
 
-local MIDDLE = V3.new(150, 0, 84)
+-- The world stands in the build already. Without it, a row of parts does.
 local function child(parent, class, name)
 	local found = parent:FindFirstChild(name)
 	if not found then
@@ -27,10 +28,22 @@ local function child(parent, class, name)
 end
 local world = child(sim.game:GetService("Workspace"), "Folder", "World")
 local spots = child(child(world, "Model", Content.areas[1].id), "Folder", "Spots")
-for i = 1, Yard.places do
-	local part = child(spots, "Part", string.format("Train%02d", i))
-	part.CFrame = CF.new(MIDDLE + V3.new(math.cos(i / 20 * math.pi * 2) * 40, 0, math.sin(i / 20 * math.pi * 2) * 40))
+local function spot(name, at)
+	local part = spots:FindFirstChild(name)
+	if not part then
+		part = child(spots, "Part", name)
+		part.CFrame = CF.new(at)
+	end
+	return part.CFrame.Position
 end
+for i = 1, Yard.levels * Yard.each do
+	spot(string.format("Station%02d", i), V3.new(121 + (i - 1) // Yard.each * 22, 7, 20 + (i - 1) % Yard.each * 14))
+end
+for i = 1, Yard.reborn do
+	spot(`StationR{i}`, V3.new(260, 50, 40 + i * 20))
+end
+spot("Way03", V3.new(160, 21, 84))
+local FIRST, FOOT = spot("Station01"), spot("Grind", V3.new(97, 0, 84))
 
 -- ───────────── helpers ─────────────
 
@@ -46,13 +59,24 @@ local function stand(bot, at)
 		root.CFrame = CF.new(at)
 	end
 end
--- picks grimoire and clan, and walks into the yard
+-- picks grimoire and clan, and walks to the first station
 local function begin(bot)
 	for _ = 1, 3 do
 		bot:think()
 		sim:run(1)
 	end
-	stand(bot, MIDDLE)
+	stand(bot, FIRST)
+end
+-- lets the time run until the next ring of a player's station has closed, or so many seconds later
+local function strikeIn(bot, late)
+	local target = Yard.get(bot.view, bot.view.training.target).target
+	local pulse, now = Yard.pulse(target), bot:clock()
+	local left = pulse - now % pulse
+	sim:run(if left < 0.3 then left + pulse + late else left + late)
+end
+-- strikes at this moment, or tells the server that it was so many seconds ago
+local function strike(bot, ago)
+	bot:ask("Strike", math.floor((bot:clock() - (ago or 0) - bot.view.training.since) * 1000 + 0.5))
 end
 local function stay() -- instead of Bot.loaded: a full bag is no reason to go home here
 	return false
@@ -73,40 +97,40 @@ if process.args[1] == "phone" then
 	for _, bot in bots do
 		begin(bot)
 	end
-	local BEASTS = { "puddle", "amberhorn", "smokestack", "candlehorn" }
+	local top = 19 -- its level is won, so all its free stations are open
+	local BEASTS = { "emberhound", "tollwing", "cairnhorn", "shardtail" }
 	for i, bot in bots do
 		give(bot, function(profile)
-			profile.rebirths, profile.cleared, profile.settings.tutorial = 19, 30, "done"
+			profile.rebirths, profile.cleared, profile.settings.tutorial = 19, top, "done"
+			profile.yard.own = { [`L{top}P`] = true }
 			profile.books.tideAtlas = { n = 1 }
 			for _, id in BEASTS do
-				profile.beasts[id] = { star = 0, aspect = "" }
+				profile.beasts[id] = { star = 0, aspect = "", rank = "F", level = 1 }
 			end
 			profile.beast = BEASTS[i]
 		end)
-		bot:ask("Train", Yard.targets[i * 2 - 1].id, BEASTS[i])
+		bot:ask("Train", `L{top}S{i}`, BEASTS[i])
 	end
 	local me, Workspace = bots[1], sim.game:GetService("Workspace")
 	local get = Harness.client(sim, me.player)
 	local State, Actions, Run = get("State"), get("Actions"), get("RunView")
 	local clock = os.clock()
-	local taps = 0
-	for _ = 1, 40 do
-		sim:run(0.5)
-		local training = State.view.training
-		if training and training.mark and training.mark.id ~= taps then
-			taps = training.mark.id
-			Actions.ask("Mark", taps)
-		end
+	sim:run(3)
+	check("the phone sees the training", State.view.training ~= nil and State.view.training.target == `L{top}S1`)
+	check("the ring closes around the target", sim.actions.GrindStrike ~= nil)
+	for _ = 1, 6 do
+		strikeIn(me, 0)
+		sim.actions.GrindStrike("GrindStrike", sim.env.Enum.UserInputState.Begin)
+		sim:run(0.2)
 	end
-	check("the phone sees the training", State.view.training ~= nil and State.view.training.target == "post")
-	check("marks were tapped", taps >= 2, taps)
+	check("strikes in time warm it up", State.view.training.heat == Yard.heat.steps, State.view.training.heat)
 	check("the board knows me", State.boards.mine ~= nil and State.boards.mine.power.value > 0)
-	for _, target in Yard.targets do
-		Actions.ask("Train", target.id, "puddle")
+	for _, id in { `L{top}S2`, `L{top}S3`, `L{top}S4`, `L{top}P`, "R19", "R18", "R17" } do
+		Actions.ask("Train", id, "emberhound")
 		sim:run(3)
-		check(target.id .. " on the phone", State.view.training and State.view.training.target == target.id)
+		check(id .. " on the phone", State.view.training and State.view.training.target == id)
 	end
-	print(string.format("  38 s in the yard took %.1f s", os.clock() - clock))
+	print(string.format("  45 s at the stations took %.1f s", os.clock() - clock))
 	give(me, function(profile)
 		profile.rebirths = 20
 	end)
@@ -139,10 +163,13 @@ if process.args[1] == "phone" then
 		end
 	end
 	play(60)
+	if not seen.giant then
+		play(60)
+	end
 	check("strikes reach the phone", strikes.twin > 5, strikes.twin)
 	check("cards after the first boss", seen.offer)
 	check("the beast grew", seen.giant)
-	print(string.format("  60 s of fighting took %.1f s: %d strikes, %d giant blows", os.clock() - clock, strikes.twin, strikes.giant))
+	print(string.format("  the fighting took %.1f s: %d strikes, %d giant blows", os.clock() - clock, strikes.twin, strikes.giant))
 	give(me, function(profile)
 		profile.rebirths, profile.settings.bookAuto = 30, "off"
 	end)
@@ -181,93 +208,211 @@ end
 
 -- ───────────── one trainer ─────────────
 
+local Grind = sim:need("ReplicatedStorage/Shared/Content/Grind")
+local Loot = sim:need("ReplicatedStorage/Shared/Rules/Loot")
 local one = Bot.new(sim, "One", 101, { seed = 3 })
 sim:run(0.5)
 begin(one)
+local FLAME = "emberhound"
+local function own(profile, id)
+	profile.beasts[id] = { star = 0, aspect = "", rank = "F", level = 1 }
+end
 check("nobody trains before they ask", one.view.training == nil)
 give(one, function(profile)
-	profile.might, profile.cleared = 50000, 5 -- big enough for whole numbers
+	profile.beasts, profile.beast, profile.forges = {}, "", 0
 end)
-one:ask("Train", "post", "")
+one:ask("Train", "L1S1", "")
 sim:run(1.2)
 local t = one.view.training
-check("the grimoire trains alone", t and t.target == "post" and t.beast == "" and t.place == 1, t and t.beast)
-check("everybody sees it", one.player:GetAttribute("Train") == "1|post|", one.player:GetAttribute("Train"))
+check("the grimoire trains alone", t and t.target == "L1S1" and t.beast == "", t and t.target)
+check("everybody sees it", one.player:GetAttribute("Train") == "L1S1|", one.player:GetAttribute("Train"))
 local rate, power, earned = t.rate, one.view.power, t.earned
 sim:run(60)
 check("a minute pays what the sign says", near(one.view.training.earned - earned, rate, 0.12), `{one.view.training.earned - earned} of {rate}`)
 check("the power level went up", one.view.power > power, `{power} to {one.view.power}`)
-
-one:ask("Train", "quill", "")
+for _, id in { "L1S4", "L1P", "L2S1", "R1", "L9", "nonsense" } do
+	one:ask("Train", id, "")
+end
 sim:run(0.5)
-check("a sealed target stays sealed", one.view.training.target == "post")
-one:ask("Train", "post", "puddle")
+check("a closed station stays closed", one.view.training.target == "L1S1", one.view.training.target)
+one:ask("Train", "L1S1", FLAME)
 sim:run(0.5)
 check("a beast you do not own cannot train", one.view.training.beast == "")
-
 give(one, function(profile)
-	profile.beasts.puddle = { star = 0, aspect = "" }
-	profile.beasts.amberhorn = { star = 0, aspect = "" }
+	own(profile, FLAME)
 end)
-one:ask("Train", "post", "puddle")
+one:ask("Train", "L1S1", FLAME)
 sim:run(1.5)
-check("the beast trains", one.view.training.beast == "puddle" and #one.view.training.team == 1)
+check("the beast trains", one.view.training.beast == FLAME and #one.view.training.team == 1)
 check("a beast is worth twice a grimoire", near(one.view.training.rate, rate * 2, 0.35), one.view.training.rate)
 sim:run(25)
-check("the beast learns", (one.view.beasts.puddle.train or 0) > 5, one.view.beasts.puddle.train)
+check("the beast learns", (one.view.beasts[FLAME].train or 0) > 5, one.view.beasts[FLAME].train)
 
--- ───────────── golden marks ─────────────
+-- ───────────── strikes in time ─────────────
 
-local function mark()
-	for _ = 1, 80 do
-		if one.view.training and one.view.training.mark then
-			return one.view.training.mark
-		end
-		sim:run(0.25)
-	end
-	return nil
+rate = one.view.training.rate
+strikeIn(one, 0)
+strike(one)
+strike(one)
+sim:run(0.2)
+check("every ring counts once", one.view.training.heat == 2, one.view.training.heat)
+strikeIn(one, 0.2)
+strike(one)
+sim:run(0.2)
+check("a good strike is worth less", one.view.training.heat == 3, one.view.training.heat)
+strikeIn(one, 0)
+strike(one, 5)
+one:ask("Strike", 2147483647)
+sim:run(0.2)
+check("no strikes from another time", one.view.training.heat == 3, one.view.training.heat)
+strikeIn(one, 0.6)
+strike(one)
+sim:run(0.2)
+check("a miss cools it down", one.view.training.heat == 1, one.view.training.heat)
+for _ = 1, 5 do
+	strikeIn(one, 0)
+	strike(one)
+	sim:run(0.2)
 end
-local m = mark()
-check("a golden mark comes up", m ~= nil)
-local before = one.view.training.earned
-one:ask("Mark", m.id + 1)
-sim:run(0.3)
-check("a wrong mark pays nothing", one.view.training.mark ~= nil and one.view.training.streak == 0)
-one:ask("Mark", m.id)
-one:ask("Mark", m.id)
-sim:run(0.3)
-check("a tap pays once", one.view.training.streak == 1 and one.view.training.mark == nil, one.view.training.streak)
-m = mark()
-one:ask("Mark", m.id)
-sim:run(0.3)
-check("a second one in a row is worth more", one.view.training.streak == 2, one.view.training.streak)
-m = mark()
-sim:run(Yard.mark.stay + 1)
-one:ask("Mark", m.id)
-sim:run(0.3)
-check("too late ends the streak", one.view.training.streak == 0, one.view.training.streak)
+check("fully warm pays three times as much", near(one.view.training.rate, rate * Yard.heat.most, 0.02), one.view.training.rate / rate)
+check("others see how warm it is", one.player:GetAttribute("Heat") == Yard.heat.steps, one.player:GetAttribute("Heat"))
+sim:run(Yard.pulse(Yard.targets.post) * (Yard.heat.steps + Yard.heat.rest + 2))
+check("alone it cools down", one.view.training.heat == 0, one.view.training.heat)
 stand(one, V3.new(0, 3, 150))
-sim:run(12)
-check("no marks far from the yard", one.view.training.mark == nil)
-check("it goes on training while they are elsewhere in the lobby", one.view.training.earned > before)
+strikeIn(one, 0)
+strike(one)
+earned = one.view.training.earned
+sim:run(6)
+check("nobody strikes from far away", one.view.training.heat == 0)
+check("it goes on training while they are elsewhere in the lobby", one.view.training.earned > earned)
+stand(one, FIRST)
+
+-- ───────────── finds ─────────────
+
+local kinds, found = {}, Loot.found
+Loot.found = function(level, kind, rng)
+	table.insert(kinds, `{level} {kind}`)
+	return found(level, kind, rng)
+end
+local function pieces(profile)
+	local n = 0
+	for _, count in profile.loot do
+		n += count
+	end
+	return n
+end
+sim:run(Grind.Find.every + 2)
+check("no finds before the first forge", #kinds == 0, #kinds)
+give(one, function(profile)
+	profile.forges = 1
+end)
+local had = pieces(personOf(one).profile)
+sim:run(Grind.Find.every + 2)
+check("then one a minute", #kinds == 1 and kinds[1] == "1 free", table.concat(kinds, ", "))
+check("a find is one emblem", pieces(personOf(one).profile) == had + 4, pieces(personOf(one).profile) - had)
+check("its player sees it", one.view.training.found and one.view.training.found.n == 1 and Content.lootItem[one.view.training.found.id] ~= nil)
+
+-- ───────────── stations open and are bought ─────────────
+
+local function waves(n)
+	give(one, function(profile)
+		profile.yard.level, profile.yard.waves = 1, n
+	end)
+	sim:run(0.6)
+end
+waves(Rounds.count(1))
+check("won waves open the free ones, and the beast moves up", one.view.training.target == "L1S4", one.view.training.target)
+one:ask("Train", "L1S2", FLAME)
+sim:run(0.5)
+check("a weaker one can be picked", one.view.training.target == "L1S2")
+local gives = one.view.training.rate
+one:ask("BuyStation", "L2P")
+one:ask("BuyStation", "L1S3")
+sim:run(0.5)
+check("no station of a level that is not reached yet", next(personOf(one).profile.yard.own) == nil)
+sim:run(2)
+check("signs and page may sell all four", one.view.sale.station10 and one.view.sale.station20 and one.view.sale.station30 and one.view.sale.station59)
+one:ask("BuyStation", "L1P")
+sim:run(1)
+check("the golden one is bought and the beast moves there", one.view.yard.own.L1P == true and one.view.training.target == "L1P", one.view.training.target)
+check("100x pays ten times as much as 10x", near(one.view.training.rate, gives * 10, 0.05), one.view.training.rate / gives)
+sim:run(2)
+one:ask("BuyStation", "L1P")
+sim:run(0.5)
+check("nobody buys it twice", personOf(one).profile.yard.wants.station59 == nil)
+sim:run(Grind.Find.every + 2)
+check("it finds as a golden one", kinds[#kinds] == "1 premium", kinds[#kinds])
+
+-- a payment that comes in much later: for the level it was meant for, never for nothing
+local save = personOf(one).profile
+save.cleared = 2
+check("three levels are open", Levels.top(save) == 3)
+check("asked for level 2", Yard.want(save, "L2R1") == "station10")
+save.cleared = 4
+check("the payment goes to level 2", Yard.give(save, "station10").id == "L2R1" and save.yard.own.L2R1 == true)
+check("without a wish to the highest level", Yard.give(save, "station10").id == "L5R1")
+check("then to the next one without it", Yard.give(save, "station10").id == "L4R1")
+check("the same twice in a row", Yard.give(save, "station10").id == "L3R1" and Yard.give(save, "station10").id == "L1R1")
+check("and in the end to a level that is still to come", Yard.give(save, "station10").id == "L6R1")
+save.rebirths, save.cleared = 1, 6
+check("bought stations stay after a rebirth", Yard.get(save, "L1P").open and Yard.get(save, "L2R1").open and not Yard.get(save, "L7P").owned)
+check("a rebirth opens its own station", Yard.get(save, "R1").open and not Yard.get(save, "R2").open)
+save.rebirths, save.cleared, save.yard.own = 0, 0, { L1P = true }
+People.changed(personOf(one), true)
+
+-- where paid chances are forbidden, a bought station finds what a free one does
+Harness.market.restricted = true
+local two = Bot.new(sim, "Two", 102, { seed = 4 })
+sim:run(0.5)
+begin(two)
+give(two, function(profile)
+	own(profile, FLAME)
+	profile.forges, profile.yard.own = 1, { L1P = true }
+end)
+two:ask("Train", "L1P", FLAME)
+one:ask("Train", "", "")
+sim:run(1)
+table.clear(kinds)
+sim:run(Grind.Find.every + 2)
+check("no paid chances where they are forbidden", two.view.training.target == "L1P" and #kinds == 1 and kinds[1] == "1 free", table.concat(kinds, ", "))
+Harness.market.restricted = false
+sim:leave(two.player)
+Loot.found = found
+
+-- ───────────── the way there ─────────────
+
+local function gap(bot, at)
+	local p = bot.player.Character.HumanoidRootPart.CFrame.Position
+	return V3.new(p.X - at.X, 0, p.Z - at.Z).Magnitude
+end
+one:ask("Travel", "square")
+sim:run(0.5)
+check("back to the square", gap(one, FOOT) > 40, gap(one, FOOT))
+one:ask("Travel", "grind")
+sim:run(0.5)
+check("to the foot of the hill", gap(one, FOOT) < 14, gap(one, FOOT))
 
 -- ───────────── a run in between ─────────────
 
+one:ask("Train", "L1P", FLAME)
+sim:run(0.5)
 one:ask("EnterLevel", 1)
 sim:run(1)
 check("training rests during a run", one.view.training == nil and one.player:GetAttribute("Train") == nil)
+one:ask("Travel", "grind")
+sim:run(0.3)
+check("nobody travels out of a run", personOf(one).run ~= nil and gap(one, FOOT) > 100, gap(one, FOOT))
 one:ask("Leave")
 sim:run(3)
-check("and goes on at home", one.view.training ~= nil and one.view.training.target == "post")
+check("and goes on at home", one.view.training ~= nil and one.view.training.target == "L1P")
 one:ask("Train", "", "")
 sim:run(0.5)
 check("it can be stopped", one.view.training == nil)
 
 -- ───────────── away and back ─────────────
 
-one:ask("Train", "post", "puddle")
+one:ask("Train", "L1P", FLAME)
 sim:run(2)
-local learned = one.view.beasts.puddle.train
 sim:leave(one.player)
 sim:run(3)
 check("no errors so far", #sim.errors == 0, sim.errors[1])
@@ -285,33 +430,32 @@ for _ = 1, 3 do
 	end
 	sim:run(1)
 end
-local BEASTS = { "puddle", "amberhorn", "smokestack", "candlehorn" }
+local BEASTS = { "emberhound", "tollwing", "cairnhorn", "shardtail" }
 for i, bot in crowd do
-	stand(bot, MIDDLE)
+	stand(bot, FIRST)
 	local profile = personOf(bot).profile
-	profile.rebirths, profile.cleared = 8, 20
+	profile.rebirths, profile.cleared, profile.forges = 8, 20, 1
 	for _, id in BEASTS do
-		if Content.beast[id] then
-			profile.beasts[id] = { star = 0, aspect = "" }
-		end
+		own(profile, id)
 	end
 	People.changed(personOf(bot), true)
-	bot:ask("Train", Yard.targets[i % 6 + 1].id, BEASTS[i % 4 + 1])
+	bot:ask("Train", ({ "L21S1", "L20S4", "L19S4", "R8", "R7" })[i % 5 + 1], BEASTS[i % 4 + 1])
 end
 sim:run(5)
-local places, all = {}, 0
+local all = 0
 for _, bot in crowd do
-	local training = bot.view.training
-	if training and not places[training.place] then
-		places[training.place] = true
-		all += 1
-	end
+	all += if bot.view.training then 1 else 0
 end
-check("twenty trainers, twenty places", all == 20, all)
+check("twenty train at five stations", all == 20, all)
 check("two helpers at rebirth 8", #crowd[1].view.training.team == 3, #crowd[1].view.training.team)
 table.clear(sim.sent)
 local clock = os.clock()
-sim:run(60)
+for _ = 1, 24 do -- everybody strikes all the time
+	sim:run(2.5)
+	for _, bot in crowd do
+		strike(bot)
+	end
+end
 local worked = os.clock() - clock
 local total = 0
 for name, count in sim.sent do
@@ -341,8 +485,8 @@ end
 give(hero, function(profile)
 	profile.rebirths, profile.cleared = 20, 1
 	profile.books.tideAtlas = { n = 1 }
-	profile.beasts.puddle = { star = 0, aspect = "" }
-	profile.beast = "puddle"
+	profile.beasts.emberhound = { star = 0, aspect = "", rank = "F", level = 1 }
+	profile.beast = "emberhound"
 end)
 check("power is multiplied for good", near(personOf(hero).boosts.might, 3 * 5 * 8 * 13, 0.001), personOf(hero).boosts.might)
 give(hero, function(profile)

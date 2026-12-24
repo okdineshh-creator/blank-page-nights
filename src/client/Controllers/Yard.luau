@@ -1,12 +1,13 @@
 --!strict
--- The training yard on a phone: every trainer's beasts run to their place and strike their target, for all to see.
--- What it pays is the server's business. This file draws it, and shows the golden mark to tap.
+-- Power Level Grinding on a phone: every trainer's beasts run to their station and strike its target, for all to see, and
+-- your own training is played: a ring closes, and a strike in time warms it up. What it pays is the server's business.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Content = require(Shared.Content)
 local Ease = require(Shared.Kit.Ease)
+local Look = require(Shared.Looks.Loot)
 local Rules = require(Shared.Rules.Yard)
 local Theme = require(Shared.Theme)
 local Try = require(Shared.Util.Try)
@@ -15,6 +16,8 @@ local Actions: any = require(script.Parent.Actions)
 local Casting = require(script.Parent.Casting)
 local Painter = require(script.Parent.Painter)
 local Pose = require(script.Parent.Pose)
+local Stage: any = require(script.Parent.Stage)
+local Stands = require(script.Parent.Stands)
 local State = require(script.Parent.State)
 local YardMark = require(script.Parent.YardMark)
 
@@ -22,60 +25,38 @@ type Actor = {
 	id: string, book: boolean, rig: any, at: CFrame, home: CFrame, act: any, clip: string, there: boolean,
 	basic: Types.Attack, big: Types.Attack, color: Types.Element,
 }
-type Spot = { at: CFrame, hit: Vector3, top: number, own: Instance? } -- own = the world's war post, there while nobody trains
 type Trainer = {
-	player: Player, key: string, place: number, target: Rules.Target, spot: Spot, rig: any, team: { Actor },
+	player: Player, key: string, target: Rules.Target, stand: Stands.Stand, side: number, team: { Actor },
 	blow: number, due: { { at: number, big: boolean, from: Actor } }, bank: number, mine: boolean, hidden: any,
 }
-type Near = { player: Player, key: string, far: number }
+type Near = { player: Player, key: string, spot: string, far: number, side: number }
 
 local Yard = {}
 
 local LEAD = 0.45 -- seconds a blow is on its way. The falling star needs exactly as long, see Looks/Targets/stars
 local MOST = { full = 12, low = 5 } -- trainers drawn at once, the nearest first
+local SIDES = { 36, -36, 82, -82, 126 } -- degrees around a target. The front is left free: there you stand yourself
 local FAR = 170 -- studs. Nobody is drawn beyond
+local PLAY = 42 -- studs from your target within which the ring shows
 local RUN = 44 -- studs a second a beast runs to its place
 local SIZE = { one = 0.8, more = 0.62, wide = 4.2 } -- how big beasts are here, alone or in a team, and their widest radius
 local GOLD, PALE = Theme.Color.gold, Theme.Color.goldPale
 
 local me = Players.LocalPlayer
 local drawn: { [Player]: Trainer } = {}
-local Rigs: any, Fx: any, Feel: any, Screen: any, Sound: any = nil, nil, nil, nil, nil
+local Rigs: any, Fx: any, Feel: any, Screen: any, Sound: any, UI: any = nil, nil, nil, nil, nil, nil
 local paint: any, layer: any = nil, nil -- rings and light of our own
 local rings: { { at: Vector3, t: number, wide: number, color: Color3 } } = {}
+local struck, warm = 0, 0 -- the last ring we struck, and our own warmth
+local playing = false
+local finds: { { item: any, from: Vector3, t: number } } = {}
 
 -- ───────────── places ─────────────
 
-local function hub(): Instance?
-	local world = Workspace:FindFirstChild("World")
-	return world and world:FindFirstChild(Content.areas[1].id)
-end
-
-local function spotOf(place: number): Spot?
-	local home = hub()
-	local spots, named = home and home:FindFirstChild("Spots"), home and home:FindFirstChild("Named")
-	local part = spots and spots:FindFirstChild(string.format("Train%02d", place))
-	if not part or not part:IsA("BasePart") then
-		return nil
-	end
-	local at = part.CFrame
-	local hit = part:GetAttribute("Hit")
-	return {
-		at = at, hit = if typeof(hit) == "Vector3" then hit else (at * CFrame.new(0, 5, -12)).Position,
-		top = tonumber(part:GetAttribute("Top")) or 0, own = named and named:FindFirstChild(string.format("Target%02d", place)),
-	}
-end
-
--- The world's own post steps aside while another target stands in its place.
-local function aside(t: Trainer, away: boolean)
-	local own = t.spot.own
-	if own then
-		for _, part in own:GetDescendants() do
-			if part:IsA("BasePart") then
-				part.LocalTransparencyModifier = if away then 1 else 0
-			end
-		end
-	end
+-- Where the first beast of a trainer stands. side = its place around the target
+local function front(stand: Stands.Stand, side: number): CFrame
+	local middle = Vector3.new(stand.foot.X, stand.at.Position.Y, stand.foot.Z)
+	return CFrame.new(middle) * stand.at.Rotation * CFrame.Angles(0, math.rad(SIDES[side] or 0), 0) * CFrame.new(0, 0, Rules.reach)
 end
 
 local function ring(at: Vector3, wide: number, color: Color3)
@@ -90,20 +71,19 @@ local function sizeOf(id: string, team: number): number
 end
 
 -- Side by side, the first one in the middle.
-local function standOf(spot: Spot, i: number, team: number): CFrame
+local function standOf(at: CFrame, i: number, team: number): CFrame
 	local x, z = 0, 0
 	if team == 2 then
 		x = if i == 1 then -2.4 else 2.6
 	elseif i > 1 then
 		x, z = if i == 2 then -4 else 4, 1.6
 	end
-	local at = (spot.at * CFrame.new(x, 0, z)).Position
-	return CFrame.lookAt(at, Vector3.new(spot.hit.X, at.Y, spot.hit.Z))
+	return at * CFrame.new(x, 0, z)
 end
 
 -- star = the stage of the bond between player and beast
 local function actorOf(t: Trainer, id: string, star: number, i: number, team: number): Actor
-	local home = standOf(t.spot, i, team)
+	local home = standOf(front(t.stand, t.side), i, team)
 	local from = Pose.where(t.player)
 	local near = from ~= nil and ((from :: Vector3) - home.Position).Magnitude < 130
 	local at = if near then CFrame.lookAt(Vector3.new((from :: Vector3).X, home.Position.Y, (from :: Vector3).Z), home.Position) else home
@@ -126,7 +106,7 @@ local function actorOf(t: Trainer, id: string, star: number, i: number, team: nu
 end
 
 local function strike(t: Trainer, a: Actor, big: boolean)
-	local attack, hit = if big then a.big else a.basic, t.spot.hit
+	local attack, hit = if big then a.big else a.basic, t.stand.hit
 	local flies = attack.shape == "bolt" or attack.shape == "chain"
 	local c = Casting.of({
 		attack = attack, color = a.color, stand = a.home.Position, hit = LEAD, seed = t.blow, step = if big then 3 else t.blow % 2 + 1, big = big, mine = false, arena = 60,
@@ -139,8 +119,8 @@ local function strike(t: Trainer, a: Actor, big: boolean)
 	a.rig:play(if a.book then (if big then "skill1" else "basic") else attack.clip or (if big then "special" else "attack"), { hit = LEAD, mirror = t.blow % 2 == 0 })
 	a.act = { fx = fx, at = os.clock(), c = c }
 	Fx.play(fx, c)
-	if t.target.id == "stars" then
-		t.rig:play("call")
+	if t.target.id == "stars" and t.stand.rig then
+		t.stand.rig:play("call")
 	end
 	table.insert(t.due, { at = os.clock() + LEAD, big = big, from = a })
 end
@@ -187,7 +167,7 @@ local function gain(t: Trainer, seconds: number, big: boolean)
 	if training and Screen then
 		t.bank += training.rate / 60 * seconds
 		if t.bank >= 1 then
-			Screen.number(t, t.spot.hit + Vector3.new(0, 2.5, 0), math.floor(t.bank), { sign = "+", color = if big then PALE else GOLD, big = big })
+			Screen.number(t, t.stand.hit + Vector3.new(0, 2.5, 0), math.floor(t.bank), { sign = "+", color = if big then PALE else GOLD, big = big })
 			t.bank %= 1
 		end
 	end
@@ -195,11 +175,15 @@ end
 
 -- The blow lands: the target answers, and our own gain flies up.
 local function land(t: Trainer, big: boolean, a: Actor)
-	local hit = t.spot.hit
-	t.rig:play(if big then "big" else "hit")
+	local hit, rig = t.stand.hit, t.stand.rig
+	if rig then
+		rig:play(if big then "big" else "hit")
+	end
 	if big then
-		t.rig:flash(a.color.light)
-		ring(Vector3.new(hit.X, t.spot.top, hit.Z), 9, a.color.glow)
+		if rig then
+			rig:flash(a.color.light)
+		end
+		ring(t.stand.foot, 9, a.color.glow)
 	end
 	if Sound then
 		Sound.play("train.hit", { at = hit, heavy = big, volume = if t.mine then 1 else 0.5 })
@@ -212,10 +196,10 @@ local function land(t: Trainer, big: boolean, a: Actor)
 	end
 end
 
--- Blows come on the server's clock, so everybody sees the same one at the same time.
+-- Blows land on the server's clock, so everybody sees the same one at the same time, and yours land as the ring closes.
 local function beat(t: Trainer)
 	local target = t.target
-	local n = math.floor((Workspace:GetServerTimeNow() + LEAD) / target.beat + t.place * 0.37)
+	local n = math.floor((Workspace:GetServerTimeNow() + LEAD) / target.beat + (t.side - 1) * 0.23)
 	if n ~= t.blow then
 		t.blow = n
 		local a = t.team[n % #t.team + 1]
@@ -230,40 +214,123 @@ local function beat(t: Trainer)
 	end
 end
 
--- ───────────── our own training ─────────────
+-- ───────────── our own strikes ─────────────
 
--- A tap on the golden mark: all of the team leaps at the target at once.
-local function tapped(t: Trainer, id: number, at: Vector3, streak: number)
-	Actions.ask("Mark", id)
-	local worth = Rules.mark.worth
-	gain(t, worth[math.min(streak + 1, #worth)], true)
+-- Near your own station, with nothing else on the screen.
+local function ready(t: Trainer?): boolean
+	local at = Pose.where(me)
+	return t ~= nil and at ~= nil and State.view.training ~= nil and (at - t.stand.hit).Magnitude < PLAY and not Stage.busy() and not (UI and UI.isOpen())
+end
+
+local function press()
+	local t, training = drawn[me], State.view.training
+	if not t or not training or not playing then
+		return
+	end
+	local now = Workspace:GetServerTimeNow()
+	local grade, number = Rules.grade(t.target, now)
+	if number <= struck then
+		return
+	end
+	struck = number
+	Actions.ask("Strike", math.max(0, math.floor((now - training.since) * 1000 + 0.5)))
+	warm = math.clamp(warm + Rules.heat.up[grade], 0, Rules.heat.steps)
+	YardMark.say(grade)
+	local hit, rig = t.stand.hit, t.stand.rig
+	if grade == "miss" then
+		if Sound then
+			Sound.play("ui.no", { at = hit })
+		end
+		return
+	end
+	local best = grade == "perfect"
+	if rig then
+		rig:play(if best then "big" else "hit")
+		if best then
+			rig:flash(PALE)
+		end
+	end
+	ring(t.stand.foot, if best then 12 else 7, if best then PALE else GOLD)
 	if Sound then
-		Sound.play("train.gain", { at = at })
+		Sound.play(if best then "train.gain" else "train.hit", { at = hit, heavy = best })
 	end
-	if Feel then
-		Feel.at("hit", at, PALE)
+	if Feel and best then
+		Feel.at("hit", hit, PALE)
 	end
-	for _, a in t.team do
+	for _, a in if best and warm >= Rules.heat.steps then t.team else {} do -- fully warm: all of them leap at once
 		if a.there and not a.act then
 			strike(t, a, true)
 		end
 	end
 end
 
--- The server says when a mark is up. Where it sits on the target is up to its number.
-local function onTraining(view: any)
-	local t, training = drawn[me], view.training
-	local mark = training and training.mark
-	if not mark or not t then
-		YardMark.hide()
-	elseif YardMark.id() ~= mark.id then
-		local left = mark.til - Workspace:GetServerTimeNow()
-		if left > 0.3 then
-			local x, y = Ease.rand(mark.id * 3.7) - 0.5, Ease.rand(mark.id * 5.1) - 0.35
-			local at = t.spot.hit + t.spot.at:VectorToWorldSpace(Vector3.new(x * 5, y * 4.5, 1.6))
-			YardMark.show(mark.id, left, at, training.streak, function()
-				tapped(t, mark.id, at, training.streak)
-			end)
+local function onTraining(view: any, old: any)
+	local training = view.training
+	warm = if training then training.heat else 0
+	if not training then
+		struck = 0
+	elseif old and training.found and training.found.n > (if old.found then old.found.n else 0) then
+		local t, item = drawn[me], Content.lootItem[training.found.id]
+		if t and item then
+			table.insert(finds, { item = item, from = t.stand.hit, t = 0 })
+			if UI then
+				UI.toast(`Found: {item.name}`, "good")
+			end
+			if Sound then
+				Sound.play("loot.drop", { at = t.stand.hit })
+			end
+		end
+	end
+end
+
+-- A find jumps out of the target, turns in the light for a moment and flies to its player.
+local function findings(d: any, dt: number, now: number)
+	local to = Pose.where(me)
+	for i = #finds, 1, -1 do
+		local f = finds[i]
+		f.t += dt
+		if f.t >= 1.7 or not to then
+			table.remove(finds, i)
+			continue
+		end
+		local up, go = Ease.outCubic(math.min(f.t / 0.5, 1)), Ease.inQuad(math.clamp((f.t - 1) / 0.7, 0, 1))
+		local at = (f.from + Vector3.new(0, 1 + 4 * up, 0)):Lerp(to, go)
+		Look.draw(d, f.item.id, CFrame.new(at) * CFrame.Angles(0, now * 5, 0), now, 2.2 * up * (1 - 0.6 * go))
+		d:sparks(at, f.t % 0.5, { n = 6, seed = i + math.floor(f.t * 2), color = f.item.light, speed = 8, life = 0.5, size = 0.18, gravity = 6 })
+	end
+end
+
+-- How warm it is shows on the ground: one light for each step around the stone, and the ring that closes on it.
+local LIGHTS = Rules.heat.steps
+local function glow(d: any, t: Trainer, now: number, heat: number)
+	local foot = CFrame.new(t.stand.foot + Vector3.new(0, 0.1, 0))
+	for i = 1, heat do
+		local a = i / LIGHTS * 2 * math.pi + now * 0.25
+		d:ring(foot * CFrame.Angles(0, a, 0), 5.7, 0.36, if heat >= LIGHTS then PALE else GOLD, 0.9, 360 / LIGHTS - 12)
+	end
+	if heat > 0 then
+		d:motes(foot, now, { n = heat * 2, radius = 5.4, height = 3 + heat * 0.7, color = if heat >= LIGHTS then PALE else GOLD, size = 0.22, period = 1.6 })
+	end
+end
+
+local function play(d: any, now: number)
+	local t = drawn[me]
+	local on = ready(t)
+	if on ~= playing then
+		playing = on
+		if on and t then
+			YardMark.show(t.stand.hit, press)
+		else
+			YardMark.hide()
+		end
+	end
+	if on and t then
+		local pulse = Rules.pulse(t.target)
+		local left = (math.floor(now / pulse) + 1) * pulse - now
+		YardMark.move(left, Rules.warm(warm), State.view.yard.marks < 3)
+		local x = left / 1.25
+		if x < 1 then
+			d:ring(CFrame.new(t.stand.foot + Vector3.new(0, 0.14, 0)), 5.7 + 8 * x, 0.3 + 0.3 * (1 - x), PALE, 1 - x)
 		end
 	end
 end
@@ -272,11 +339,8 @@ end
 local function seeOff(view: any, old: any)
 	local training = view.training
 	local owned = if training and not old then view.beasts[training.beast] else nil
-	if owned and (owned.train or 0) == 0 and view.yard.marks == 0 then
-		local UI = Try.load(script.Parent.Parent, "UI")
-		if UI then
-			UI.close()
-		end
+	if owned and (owned.train or 0) == 0 and view.yard.marks == 0 and UI then
+		UI.close()
 	end
 end
 
@@ -300,19 +364,17 @@ end
 
 -- ───────────── who is drawn ─────────────
 
-local function make(player: Player, key: string): Trainer?
-	local parts = string.split(key, "|")
-	local place, target = tonumber(parts[1]), Rules.get(parts[2] or "")
-	local spot = place and spotOf(place)
-	if not place or not target or not spot then
+local function make(near: Near): Trainer?
+	local player = near.player
+	local parts = string.split(near.key, "|")
+	local station, stand = Rules.get(State.view, parts[1]), Stands.get(near.spot)
+	if not station or not stand then
 		return nil
 	end
-	local mine = player == me
-	local at = CFrame.lookAt(Vector3.new(spot.hit.X, spot.top, spot.hit.Z), Vector3.new(spot.at.X, spot.top, spot.at.Z))
-	local rig = Rigs.spawn("Targets", target.id, { at = at, detail = if mine then 3 else 2, colour = 1, scale = 1 })
-	rig:play("appear")
-	local t: Trainer = { player = player, key = key, place = place, target = target, spot = spot, rig = rig, team = {}, blow = 0, due = {}, bank = 0, mine = mine, hidden = nil }
-	local ids = string.split(parts[3] or "", ",")
+	local t: Trainer = {
+		player = player, key = near.key, target = station.target, stand = stand, side = near.side, team = {}, blow = 0, due = {}, bank = 0, mine = player == me, hidden = nil,
+	}
+	local ids = string.split(parts[2] or "", ",")
 	if ids[1] == "" then
 		ids = { player:GetAttribute("Book") :: any }
 	end
@@ -322,8 +384,7 @@ local function make(player: Player, key: string): Trainer?
 			table.insert(t.team, actorOf(t, id, tonumber(star) or 0, i, #ids))
 		end
 	end
-	aside(t, true)
-	ring(at.Position, 7, GOLD)
+	ring(stand.foot, 7, GOLD)
 	return t
 end
 
@@ -331,12 +392,20 @@ local function drop(t: Trainer)
 	for _, a in t.team do
 		a.rig:Destroy()
 	end
-	t.rig:Destroy()
-	aside(t, false)
 	if t.hidden then
 		t.hidden:show(true)
 	end
 	drawn[t.player] = nil
+end
+
+-- Somebody came or went: the others who train at the same target move up.
+local function moveTo(t: Trainer, side: number)
+	if t.side ~= side then
+		t.side = side
+		for i, a in t.team do
+			a.home, a.there = standOf(front(t.stand, side), i, #t.team), false
+		end
+	end
 end
 
 -- The beast cannot be in two places: while it trains, its player walks alone. The same goes for the book.
@@ -364,33 +433,41 @@ local function look(eye: Vector3)
 	local list: { Near } = {}
 	for _, player in Players:GetPlayers() do
 		local key = player:GetAttribute("Train")
-		local spot = if type(key) == "string" then spotOf(tonumber(string.match(key, "^%d+")) or 0) else nil
-		if spot then
-			local far = (spot.at.Position - eye).Magnitude - (if drawn[player] then 12 else 0)
+		local station = if type(key) == "string" and State.view then Rules.get(State.view, string.match(key, "^%w+") or "") else nil
+		local stand = if station then Stands.get(station.spot) else nil
+		if station and stand then
+			local far = (stand.foot - eye).Magnitude - (if drawn[player] then 12 else 0)
 			if player == me or far < FAR then
-				table.insert(list, { player = player, key = key :: string, far = if player == me then 0 else far })
+				table.insert(list, { player = player, key = key :: string, spot = station.spot, far = if player == me then -1000 else far, side = 1 })
 			end
 		end
 	end
 	table.sort(list, function(a: Near, b: Near)
-		return a.far < b.far
+		return if a.far == b.far then a.player.UserId < b.player.UserId else a.far < b.far
 	end)
-	local keep = {}
+	local keep, there = {}, {}
 	for i = 1, math.min(#list, if Painter.low then MOST.low else MOST.full) do
-		keep[list[i].player] = list[i].key
+		local one = list[i]
+		there[one.spot] = (there[one.spot] or 0) + 1
+		one.side = there[one.spot]
+		if one.side <= #SIDES then
+			keep[one.player] = one
+		end
 	end
 	for player, t in table.clone(drawn) do
-		if keep[player] ~= t.key then
+		local one: Near? = keep[player]
+		if not one or one.key ~= t.key then
 			drop(t)
 		end
 	end
-	for player, key in keep do
+	for player, one in keep do
 		local t = drawn[player]
 		if not t then
-			t = make(player, key) :: any
+			t = make(one) :: any
 			drawn[player] = t :: any
 		end
 		if t then
+			moveTo(t, one.side)
 			hideUsual(t)
 		end
 	end
@@ -411,9 +488,16 @@ local function step(dt: number, eye: CFrame)
 			beat(t)
 		end
 	end
-	if #rings > 0 or paint.busy then
-		paint.busy = #rings > 0
+	local now = Workspace:GetServerTimeNow()
+	if #rings > 0 or paint.busy or next(drawn) then
+		paint.busy = #rings > 0 or next(drawn) ~= nil
 		layer:open()
+		play(paint.d, now)
+		findings(paint.d, dt, now)
+		for player, t in drawn do
+			local heat = if t.mine then warm else tonumber(player:GetAttribute("Heat")) or 0
+			glow(paint.d, t, now, heat)
+		end
 		for i = #rings, 1, -1 do
 			local r = rings[i]
 			r.t += dt / 0.6
@@ -424,13 +508,16 @@ local function step(dt: number, eye: CFrame)
 			end
 		end
 		layer:close()
+	elseif playing then
+		playing = false
+		YardMark.hide()
 	end
 end
 
 function Yard.start()
 	local controllers = script.Parent
 	Rigs = Try.load(controllers, "Rigs")
-	Screen, Sound = Try.load(controllers, "Screen"), Try.load(controllers, "Sound")
+	Screen, Sound, UI = Try.load(controllers, "Screen"), Try.load(controllers, "Sound"), Try.load(script.Parent.Parent, "UI")
 	local effects: any = script.Parent.Parent:FindFirstChild("Fx")
 	Fx, Feel = Try.load(script.Parent.Parent, "Fx"), effects and Try.load(effects:FindFirstChild("Common"), "Feel")
 	if not Rigs or not Fx then
@@ -442,6 +529,7 @@ function Yard.start()
 	State.on("training", onTraining)
 	State.on("training", seeOff)
 	State.on("beasts", onBeasts)
+	Stands.start()
 end
 
 return Yard
