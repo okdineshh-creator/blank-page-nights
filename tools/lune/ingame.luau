@@ -3,6 +3,7 @@
 -- client controllers on the test machine and turns every part, drawing and light into a scene for the viewer.
 --   lune run tools/lune/ingame -- models <scene.json> knights/ringer beasts/puddle ...
 --   lune run tools/lune/ingame -- fx <scene.json> water.skill1 !dob.attack1      (! = done by an enemy, with floor warning)
+--   lune run tools/lune/ingame -- stage <scene.json> puddle.ultimate [film]      the ultimate camera, the big beast, bars and name
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -188,6 +189,121 @@ elseif mode == "fx" then
 		table.insert(names, `{name} x{n}`)
 	end
 	print("sounds asked for: " .. table.concat(names, ", "))
+elseif mode == "stage" then
+	-- Stage.ultimate as RunView calls it, seen through the camera the player gets
+	local Content = sim:need("ReplicatedStorage/Shared/Content")
+	local Rigs = sim:need(CLIENT .. "Controllers/Rigs")
+	local Stage = sim:need(CLIENT .. "Controllers/Stage")
+	local Blow = sim:need("ReplicatedStorage/Shared/Kit").Feel
+	local Fx = sim:need(CLIENT .. "Fx")
+	Fx.start()
+	Stage.start()
+	local id, film = args[3], args[4] == "film"
+	local group = string.split(id, ".")[1]
+	local attack = Content.attack[id]
+	assert(attack, `no attack called {id}`)
+	local beast = Content.beast[group]
+	local element = if beast then beast.element else group
+	local color = Content.element[element]
+	local player = Rigs.build(sim:need("ReplicatedStorage/Shared/Kit/Standin")(color.main), { at = CFrame.new(), detail = 3, colour = 1 })
+	local book = Rigs.spawn("Grimoires", if element == "water" then "tideAtlas" else "looseLeaf", { at = CFrame.new(-2.4, 3.4, -1) * CFrame.Angles(0, 0.5, 0), detail = 3, colour = 1 })
+	local pet = if beast then Rigs.spawn("Beasts", group, { at = CFrame.new(5.5, 0, 3.5), detail = 2, colour = 1 }) else nil
+	local to = Vector3.new(0, 0, -math.min(attack.range or 26, 30))
+	local foes = {}
+	for k = 1, 7 do
+		local a = k / 7 * 2 * math.pi
+		local at = to + Vector3.new(math.cos(a) * (5 + 4 * (k % 3)), 0, math.sin(a) * (4 + 3 * (k % 2)))
+		foes[k] = { at = at, rig = Rigs.spawn("Knights", "ringer", { at = CFrame.lookAt(at, Vector3.zero), detail = 2, colour = 0 }) }
+	end
+	local usual = CFrame.lookAt(Vector3.new(6, 9, 15), Vector3.new(0, 4, -8)) -- where the player's own camera is
+	sim.camera.CFrame = usual
+	sim:run(0.5, 1 / 24)
+	local hit = if beast then 2.8 else 1.15
+	local c = setmetatable({
+		attack = attack, color = color, root = CFrame.new(), to = to, hit = hit, hits = {}, seed = 3, power = 1, mine = true, low = false, calm = false, arena = 48,
+		target = function()
+			return to
+		end,
+		socket = function(name)
+			return if pet then pet:socket(name or "Mouth") else book:socket("Pages")
+		end,
+	}, { __index = function(t, key)
+		return if key == "from" then t.socket(nil) else nil
+	end })
+	for i, foe in foes do
+		c.hits[i] = { t = hit, at = foe.at, big = true }
+	end
+	book:play(if beast then "open" else "burst", { hit = if beast then 0.14 else hit })
+	player:play("cast")
+	assert(Stage.ultimate(c, { beast = group, rig = pet, bookRig = book, hold = if beast then 4 else 1.9 }), "Stage did not take it")
+	if pet then
+		pet:play("ultimate", { hit = hit })
+	end
+	local grade = sim.game:GetService("Lighting"):FindFirstChild("Cutscene")
+	local gui = me.PlayerGui:FindFirstChild("Cutscene")
+	local flash, title, under
+	for _, label in gui:GetChildren() do
+		if label.ClassName == "Frame" then
+			flash = label
+		elseif label.ClassName == "TextLabel" then
+			if label.Text == attack.name then
+				title = label
+			else
+				under = label
+			end
+		end
+	end
+	local function see(label)
+		local cf = sim.camera.CFrame
+		local eye, ahead = cf.Position, cf.Position + cf.LookVector * 10
+		local flatRight = cf.LookVector:Cross(Vector3.new(0, 1, 0)).Unit
+		local roll = math.deg(math.atan2(cf.RightVector.Y, cf.RightVector:Dot(flatRight)))
+		local cam = { p = { round(eye.X), round(eye.Y), round(eye.Z) }, l = { round(ahead.X), round(ahead.Y), round(ahead.Z) }, f = round(sim.camera.FieldOfView), roll = round(roll) }
+		shoot(label, cam)
+		local f = scene.frames[#scene.frames]
+		if grade.Enabled then
+			f.dim, f.tint, f.tintPower = round(-grade.Brightness / 0.3), "#" .. grade.TintColor:ToHex(), 1
+		end
+		if gui.Enabled then
+			local wipe = title:FindFirstChildOfClass("UIGradient")
+			f.hud = {
+				flash = round(1 - flash.BackgroundTransparency), flashColor = "#" .. flash.BackgroundColor3:ToHex(), bars = 1,
+				name = title.Text, write = round((wipe.Offset.X + 0.6) / 1.2), nameAlpha = round(1 - title.TextTransparency), sub = under.Text, color = "#" .. under.TextColor3:ToHex(),
+			}
+		end
+	end
+	scene.size = if film then { 854, 480 } else { 640, 360 }
+	scene.env.floor.r = 160
+	scene.fps = 24
+	local length = if beast then 5 else 2.6
+	local times = {}
+	if film then
+		scene.cells = nil
+	end
+	for i = 1, if film then math.floor(length * 24) else 16 do
+		times[i] = if film then i / 24 else (i - 0.4) / 16 * length
+	end
+	local last, landed = 0, false
+	for _, t in times do
+		while last < t - 1e-6 do
+			sim.camera.CFrame = if Stage.busy() then sim.camera.CFrame else usual
+			local dt = math.min(1 / 24, t - last)
+			sim:run(dt, 1 / 24)
+			last += dt
+			if last >= hit and not landed then
+				landed = true
+				for i, foe in foes do
+					local blow = Blow.blow(4, 5.5, false)
+					foe.rig:flash()
+					foe.rig:freeze(blow.stop, blow.shake)
+					foe.rig:launch((foe.at - to).Unit, blow.height, blow.time, blow.rest, blow.flips)
+				end
+			end
+		end
+		see(string.format("%.2f", t))
+	end
+	sim:run(4, 1 / 20)
+	print(`{id}: {Fx.count()} effects left over, camera ours: {Stage.busy()}`)
 elseif mode == "many" then
 	-- how long one frame takes with a full fight on screen
 	local Rigs = sim:need(CLIENT .. "Controllers/Rigs")

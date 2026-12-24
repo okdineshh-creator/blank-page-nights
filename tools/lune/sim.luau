@@ -152,11 +152,23 @@ local function install()
 			return if o == nil then value else o
 		end)
 	end
-	method("RunService", "BindToRenderStep", function(_, name, _, fn)
-		active.renderSteps[name] = fn
+	local function unbind(name)
+		for i, one in active.renderSteps do
+			if one.name == name then
+				table.remove(active.renderSteps, i)
+				return
+			end
+		end
+	end
+	method("RunService", "BindToRenderStep", function(_, name, priority, fn)
+		unbind(name)
+		table.insert(active.renderSteps, { name = name, priority = priority, fn = fn })
+		table.sort(active.renderSteps, function(a, b)
+			return a.priority < b.priority
+		end)
 	end)
 	method("RunService", "UnbindFromRenderStep", function(_, name)
-		active.renderSteps[name] = nil
+		unbind(name)
 	end)
 
 	-- Players
@@ -671,8 +683,8 @@ function Sim:run(seconds, step)
 		signalOf(rs, "PreSimulation"):Fire(dt)
 		signalOf(rs, "Heartbeat"):Fire(dt)
 		signalOf(rs, "PostSimulation"):Fire(dt)
-		for _, fn in table.clone(self.renderSteps) do
-			self:spawn(fn, dt)
+		for _, one in table.clone(self.renderSteps) do
+			self:spawn(one.fn, dt)
 		end
 		signalOf(rs, "RenderStepped"):Fire(dt)
 		signalOf(rs, "PreRender"):Fire(dt)
