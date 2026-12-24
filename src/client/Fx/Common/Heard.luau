@@ -270,7 +270,7 @@ local function wander()
 	while true do
 		task.wait(math.random(CALL[1], CALL[2]))
 		local beast = Pose.info(me).beast
-		if beast and Run.phase ~= "fight" and Run.phase ~= "down" then
+		if beast and Run.phase ~= "fight" and Run.phase ~= "down" and not me:GetAttribute("Form") then -- a devil speaks for itself, see Controllers/Forms
 			Sound.play(beast .. ".cry", {
 				volume = 0.4,
 				at = function(): Vector3
