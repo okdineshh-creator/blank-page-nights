@@ -35,13 +35,15 @@ Every enemy can leave loot on the ground. Walk over it and it flies into your ba
 
 - Level 1 leaves mostly rank F, and every level is a little better. Strong enemies leave more: a small knight about 0.7, a heavy one 2, a boss 5, a captain or a wild beast 9. Any piece can jump a rank, and again.
 - Every captain always leaves a **trophy**. That captain's own grimoire is forged from those.
+- **Loot belongs to the level it dropped on.** Emblems from level 1 only forge at level 1, emblems from level 2 at level 2. You can always go back to an earlier level for more. Beasts fight on every level, and every emblem can be sold.
+- The last boss of a level leaves a **Devil Emblem** in 2% of fights. No luck and no item changes that. It is the only emblem that fits every level.
 - **The bag holds 40 pieces.** Ink buys 5 more places as often as you like. When it is full, a better piece takes the place of the worst one.
 - **Go home and the bag is safe in your chest. Fall and everything in it is lost.** The chest itself has no limit and is never touched.
-- The merchant in the lobby buys loot for ink. The price follows your best level, so old loot stays worth something. You can let the lower ranks sell by themselves.
+- The merchant in the lobby buys loot for ink. The price follows the level the loot is from. You can let the lower ranks sell by themselves.
 
 ## The forge
 ### Beasts
-The forge has a ring of 5 sockets. Drag any loot you like into them: that is your emblems. An emblem takes 4 pieces (2 for your very first beast), a captain's trophy goes in alone. Three dials move with every emblem, and each one decides one thing:
+The forge has a ring of 5 sockets. Drag any loot you like into them: that is your emblems. An emblem takes 4 pieces, a captain's trophy goes in alone. Three dials move with every emblem, and each one decides one thing:
 
 | Dial | Comes from | Decides |
 |---|---|---|
@@ -49,7 +51,11 @@ The forge has a ring of 5 sockets. Drag any loot you like into them: that is you
 | **Lean** | the elements of the emblems; a trophy calls twice as loud | which **kind** of beast of that rank comes, never the rank itself |
 | **Forge factor** | 5% for every two neighbours in the ring with the same element, and up to 25% for heating and striking well with your own hands | how **strong** the beast is, for good. Never how rare it is |
 
+At the forge you pick the level, and only emblems of that level go in. Every level makes the beast 5% stronger than the level before. When you forge the same beast on a later level, it moves up to that level.
+
 The exact chance of every rank and of every beast stands beside the ring and changes with each emblem. The server rolls when you commit. The hammer work comes after that and only makes the beast stronger, so the chances you saw are the ones that count.
+
+**The very first beast is sure.** Right after the grimoire and the clan the chest holds 4 Paper Scraps, and the forge has only 4 sockets open, one scrap each. It takes four steps by hand: lay in, heat, strike, open. The beast belongs to your grimoire: Fire brings Ember Hound, Water brings Drownlight, Earth brings Cairnhorn, Air brings Tollwing. It always starts with rank F, so nobody has a better start than anybody else.
 
 Chances with luck 1, before any boost:
 
@@ -67,8 +73,6 @@ Chances with luck 1, before any boost:
 | **Ultra Luck**, luck 1 |  | 0% | 0% | 0% | 0% | 0% | 0% | 74.992% | 24.997% | 0.01% |
 | **Ultra Luck**, very high luck |  | 0% | 0% | 0% | 0% | 0% | 0% | 58.14% | 41.849% | 0.01% |
 
-Your very first beast is at least a D.
-
 | Beast | Rank | Called by |
 |---|---|---|
 | **Ember Hound** | F | Bright Feather |
@@ -78,7 +82,7 @@ Your very first beast is at least a D.
 | **Drownlight** | B | Deep Scale, Anchor Ring |
 | **Hollow Stag** | A | Old Bone, Frost Tear |
 | **Gatewarden** | S | Storm Horn, Duke's Feather |
-| **Duskwyrm** | SS | Ink Shard |
+| **Duskwyrm** | SS | Ink Shard, Devil Emblem |
 
 - **Ultra Luck** gives S or SS for sure.
 - You earn Ultra Luck by playing: every rebirth brings one, and every beast you forge fills a bar that gives one when it is full.
@@ -97,12 +101,14 @@ Devils are a rank of their own, above SS. Nobody messes with them.
 |---|---|
 | Everybody, always | **0.01%, 1 in 10,000** |
 | With Devil Ink from the Robux shop, for 10 forges | **0.1%, 1 in 1,000** |
+| With five Devil Emblems in the forge, 2,000% luck or more, and Devil Ink | **10%** |
 
-- Nothing you earn or get for free changes this chance: no emblem, luck level, Lucky Ink, Ultra Luck, hammer work, clan, ally, rebirth or gift. Nothing counts up to a devil and nothing promises one. The tests in tests/loot.luau prove it.
+- All three must come together: five Devil Emblems, 2,000% luck on the dial, and Devil Ink. Without Devil Ink the emblems change nothing. 10 such forges bring a devil in about 65.1% of cases.
+- Nothing you earn or get for free changes this chance by itself: no emblem, luck skill, Lucky Ink, Ultra Luck, hammer work, clan, ally, rebirth or gift. Nothing counts up to a devil and nothing promises one. The tests in tests/loot.luau prove it.
 - Devil Ink costs Robux and is never given away. All 10 forges together bring a devil in about 1% of cases. The shop says so before you pay, and the forge shows the chance that counts right now.
 - In countries that forbid paid random items it is hidden, and everybody there keeps the normal chance.
 - A devil adds 25 times your own power straight from the forge, a beast of rank SS once. It needs no upgrade: even at the last stage of its bond an SS beast adds 2 times.
-- So far: Infernal Overlord with the grimoire Cinderbound. You never get one twice until you have them all.
+- So far: Naberius, Infernal Overlord with the grimoire Cinderbound. You never get one twice until you have them all.
 
 ### Grimoires
 These always work, no luck needed.
@@ -125,23 +131,37 @@ These always work, no luck needed.
 | **Frost Psalter** | Legendary | 50 Storm Horn, 50 Frost Tear |
 | **The Blank Book** | Mythic | 50 Dawn Gem, 25 Bell Tongue, 25 Paper Crown, 25 Glass Fang, 25 Anchor Ring, 25 Duke's Feather, 25 Frost Tear |
 
-### Power-ups
-They never end and a rebirth does not touch them. When you run out of the loot they ask for, better pieces count too. That also goes for grimoires and stars.
+When you run out of the loot a grimoire or a star asks for, better pieces count too. Grimoires take loot of any level, a star takes loot of the level its beast is from.
 
-| Power-up | Each level | Paid with |
+### Skills
+You buy them with ink at the Skills stall in the lobby. They never end and a rebirth does not touch them. The price is in waves of ink on your best level.
+
+| Skill | Each level | First price |
 |---|---|---|
-| **Strength** | You and your beast hit harder: 4% more, on top of all levels before | Loot, five levels for each rank |
-| **Life** | More health: 4% more, on top of all levels before | Loot, five levels for each rank |
-| **Rich Ink** | More ink from every fight: 3% more, on top of all levels before | Loot, five levels for each rank |
-| **Quick Mind** | More power from fights and training: 3% more, on top of all levels before | Loot, five levels for each rank |
-| **Luck** | Better beasts from the forge: 5% more | Ink |
-| **Bigger Bag** | Carry more loot home: 5 more | Ink |
-| **Long Arms** | Pick up loot from farther away: 1 more | Ink |
+| **Bigger Bag** | Carry more loot home: 5 more | 40 ink |
+| **Luck** | Better beasts from the forge: 5% more | 60 ink |
+| **Strength** | You and your beast hit harder: 10% more, on top of all levels before | 2 waves of ink |
+| **More Drops** | Every enemy leaves more loot: 5% more | 50 ink |
+| **Life** | More health: 10% more, on top of all levels before | 2 waves of ink |
+| **Rich Ink** | More ink from every fight: 8% more, on top of all levels before | 2 waves of ink |
+| **Quick Mind** | More power from fights and training: 8% more, on top of all levels before | 2 waves of ink |
+| **Long Arms** | Pick up loot from farther away: 1 more | 50 ink |
+
+### What the training stations find
+Somebody who trains by hand finds an emblem about every 60 seconds, always one of the level the station stands on. Robux stations find better ones. The page of a station shows both lists before you pay, and players in countries that forbid paid random items always get the chances of the free ones.
+
+| Station on level 1 | F | E | D | C | B | A | S | SS |
+|---|---|---|---|---|---|---|---|---|
+| Free | 82.003% | 14.76% | 2.656% | 0.478% | 0.086% | 0.015% | 0.002% | 0% |
+| 10 Robux | 37% | 46.622% | 12.121% | 3.151% | 0.819% | 0.213% | 0.055% | 0.019% |
+| 20 Robux | 0% | 66.003% | 22.44% | 7.629% | 2.594% | 0.881% | 0.299% | 0.154% |
+| 30 Robux | 0% | 29% | 41.183% | 17.295% | 7.264% | 3.05% | 1.281% | 0.927% |
+| 59 Robux | 0% | 0% | 50% | 25% | 12.5% | 6.25% | 3.125% | 3.125% |
 
 ### Luck
-Your luck starts at 1. It grows with luck levels bought with ink (5% each), with every enemy you beat (100 enemies 1%, 10,000 enemies 10%), with your clan, allies and gifts. The forge lists where it comes from.
+Your luck starts at 1. It grows with the Luck skill (5% each), with every enemy you beat (100 enemies 1%, 10,000 enemies 10%), with your clan, allies and gifts. The forge lists where it comes from.
 
-**For Robux:** Big Bag, Giant Bag, Loot Magnet, Double Loot, Lucky Ink, Ultra Luck and Devil Ink. Double Loot and the three inks touch chances, so Roblox counts them as paid random items: the exact numbers stand in the shop and at the forge, and players in countries that forbid them do not see them. Lucky Ink and Ultra Luck can also be earned by playing, Devil Ink can not. Loot itself is never sold.
+**For Robux:** Big Bag, Giant Bag, Loot Magnet, Double Loot, Lucky Ink, Ultra Luck, Devil Ink, Keep Your Power and the training stations. Double Loot and the three inks touch chances, so Roblox counts them as paid random items: the exact numbers stand in the shop and at the forge, and players in countries that forbid them do not see them. Lucky Ink and Ultra Luck can also be earned by playing, Devil Ink can not. Loot itself is never sold.
 
 
 ## Grimoires
@@ -199,6 +219,7 @@ One beast walks at your side and fights by itself. Its special and its ultimate 
 | **Hollow Stag** | Epic | Frost | Hunters shot it a hundred years ago. It came back for the arrows | Ghost Herd | The Last Winter |
 | **Gatewarden** | Legendary | Storm | It stood at the wall for a thousand years and counted everyone who went through | Portcullis | Nobody Passes |
 | **Duskwyrm** | Mythic | Ink | It wrote the first evening. It has been angry about every morning since | Falling Night | The First Night |
+| **Naberius** | Mythic | Frost | Every window is his. He looks out of the one you just closed. | Shut the Box | The Smallest Room |
 | **Infernal Overlord** | Mythic | Fire | They crowned it for the fire. The crown broke. The fire did not go out. | Crown of Cinders | Burn the Page |
 
 ### The rarer the beast, the bigger the ultimate
@@ -382,6 +403,7 @@ Everything that makes you stronger can also be earned by playing. Ink, torn page
 | **Giant Bag** | 150 more places in your bag | 249 | Once, forever |
 | **Loot Magnet** | Loot flies to you by itself | 149 | Once, forever |
 | **Double Loot** | Twice the loot, forever | 349 | Once, forever |
+| **Keep Your Power** | Your power stays through every rebirth | 59 | Once, forever |
 | **Hero Pack** | Five passes in one | 799 | Once, forever |
 | **Starter Pack** | Power right away and 30 minutes of double power | 99 | Once |
 | **Double Power** | Double power for 30 minutes | 79 | As often as you like |
@@ -393,5 +415,9 @@ Everything that makes you stronger can also be earned by playing. Ink, torn page
 | **Ultra Luck** | One beast of rank S or SS, for sure | 149 | As often as you like |
 | **5 Ultra Luck** | Five beasts of rank S or SS, for sure | 599 | As often as you like |
 | **Power Party** | Everybody here grows twice as fast | 129 | As often as you like |
+| **Iron Station** | 40x power, for one level, forever | 10 | As often as you like |
+| **Silver Station** | 60x power, for one level, forever | 20 | As often as you like |
+| **Ruby Station** | 80x power, for one level, forever | 30 | As often as you like |
+| **Golden Station** | 100x power, for one level, forever | 59 | As often as you like |
 
 Items that change chances show the exact numbers first and are hidden where Roblox does not allow them.
