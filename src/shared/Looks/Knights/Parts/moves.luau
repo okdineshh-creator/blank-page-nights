@@ -174,7 +174,7 @@ function Moves.hits(s: any, o: { low: number, heavy: boolean?, fall: string, sid
 			Head = { { 0, 0, 0, 0 }, { 0.5, 20, 0, 0 }, { 0.78, -24, 0, 10 * side, e = "back" } },
 		}
 	end
-	s:clip("fall", { length = 1.2, hold = true, fade = 0.05, faces = { { 0, "hurt" } }, keys = merge(from(o.grip, keys, false), o.down), cues = { { if o.fall == "spin" then 0.55 else 0.95, "land" } } })
+	s:clip("fall", { length = 1.2, hold = true, fade = 0.05, faces = { { 0, "hurt" } }, keys = from(o.grip, merge(keys, o.down), false), cues = { { if o.fall == "spin" then 0.55 else 0.95, "land" } } })
 end
 
 -- only the arms and what they hold, taken from a pose

@@ -158,13 +158,13 @@ return function(s: Kit.Builder)
 	local function whirl(turn: number, tip: number): any
 		return { Root = { 0, turn, 0 }, Hips = { -4, 0, tip, 0, -0.34 }, Chest = { -4, 0, -tip }, Head = { 10, 0, 0 }, LegL = { 10, 0, -20 }, LegR = { 10, 0, 20 }, R = { 0.42, 3.42, -1.36 }, L = { -0.36, 4.7, -1.36 }, hold = { Mill = { 0, 0, tip } } }
 	end
-	local slam = { Hips = { -24, 0, 0, 0, -0.72, -0.2 }, Chest = { -20, 0, 0 }, Head = { 34, 0, 0 }, LegL = { 34, 0, -16 }, LegR = { -6, 0, 18 }, R = { 0.5, 2.3, -2 }, L = { -0.36, 3.4, -2.3 }, hold = { Mill = { -14, 0, 0 } } }
+	local slam = { Hips = { -24, 0, 0, 0, -0.3, -0.2 }, Chest = { -20, 0, 0 }, Head = { 34, 0, 0 }, LegL = { 34, 0, -16 }, LegR = { -6, 0, 18 }, R = { 0.5, 2.3, -2 }, L = { -0.36, 3.4, -2.3 }, hold = { Mill = { -14, 0, 0 } } }
 	s:clip("attack", {
 		length = 3.4, hit = 1,
 		keys = J(Moves.act(s, {
 			{ 0, pose({}) }, { 0.3, pose({ Hips = { 10, -30, 0, 0, -0.24 }, Chest = { 8, -16, 0 }, Head = { 0, 40, 0 }, R = { 1.3, 3.7, -1.2 }, hold = { Mill = { 60, 0, -10 } } }), "out" }, { 0.62, lift, "back" }, { 0.87, J(lift, { Hips = { 8, -70, 0, 0, -0.4 }, Head = { 0, 84, 0 } }) },
 			{ 1, whirl(20, 0), "in" }, { 1.3, whirl(130, 5), "lin" }, { 1.6, whirl(250, -5), "lin" }, { 1.9, whirl(370, 5), "lin" }, { 2.2, whirl(490, -5), "lin" }, { 2.5, whirl(610, 5), "lin" }, { 2.76, whirl(720, 0), "out" }, { 2.77, whirl(0, 0), "hold" },
-			{ 2.94, slam, "in" }, { 3.1, J(slam, { Hips = { -20, 0, 0, 0, -0.64, -0.2 } }) }, { 3.4, pose({}), "back" },
+			{ 2.94, slam, "in" }, { 3.1, J(slam, { Hips = { -20, 0, 0, 0, -0.2, -0.2 } }) }, { 3.4, pose({}), "back" },
 		}, HOLD), turning(3.4, 9, { { 0, 0, 0, 0, e = "lin" }, { 0.6, 0, 90, 0 }, { 1, 0, 540, 0, e = "in" }, { 2.8, 0, 3420, 0, e = "lin" }, { 3.1, 0, 3580, 0, e = "out" }, { 3.4, 0, 3600, 0 } })),
 		faces = { { 0, "angry" }, { 3.2, "open" } }, cues = { { 0.56, "whoosh" }, { 1.3, "whoosh" }, { 1.9, "whoosh" }, { 2.5, "whoosh" }, { 2.92, "land" } },
 	})
@@ -173,7 +173,7 @@ return function(s: Kit.Builder)
 		hurt = { Wheel = { { 0, 0, 0, 0 }, { 0.36, 0, 72, 0, e = "out" } } },
 		launch = { Wheel = { { 0, 0, 0, 0 }, { 1, 0, 720, 0, e = "out" } } },
 		-- the wheel rolls over his head and spins out
-		down = { Wheel = { { 0, 0, 0, 0 }, { 0.6, 0, 200, 0 }, { 1.2, 0, 432, 0, e = "out" } }, Mill = { { 0, 0, 0, 0 }, { 0.5, 0, 0, 0 }, { 0.95, 76, 0, 0, e = "in" } } },
+		down = { Wheel = { { 0, 0, 0, 0 }, { 0.6, 0, 200, 0 }, { 1.2, 0, 432, 0, e = "out" } }, Mill = { { 0, 0, 0, 0 }, { 0.95, 76, 0, 0, e = "in" } } },
 	})
 	-- comes down slowly under his own turning sails, then lands with all his weight
 	s:clip("spawn", {
