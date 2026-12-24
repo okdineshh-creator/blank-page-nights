@@ -2,7 +2,7 @@
 -- Plays the real summon show without Roblox and writes what is on stage to a scene file for view.js.
 --   lune run tools/library/play -- <plan.json> <scene.json>
 -- plan = { win = { kind, id, isNew, star, rank, devil } or items = { several of them }, loot = { "gem", "horn" }, luck, sure = "S", source, device, bright, short, calm, low, size = {w,h}, fps, taps = seconds between taps,
---          forge = long usual quick, lean = element, factor = 1.1, errors = { seconds off for each blow }, pump = seconds between two breaths, still = nobody taps,
+--          forge = first long usual quick (first = four bowls and nothing goes on by itself; opens = seconds of the two taps on the lid), lean = element, factor = 1.1, errors = { seconds off for each blow }, pump = seconds between two breaths, still = nobody taps,
 --          calls = { { 0.4, "lift", 2 }, { 0.7, "move", 0.5, 0.4 }, ... } starts with the open forge: what the screens do to its handle (Handle.luau) and when,
 --                  places as shares of the screen. { 6, "reveal" } lights the fire; without it that happens 0.25 s after { t, "strain", 1 },
 --          sounds = a file for everything that is heard: mix.py lays it under the film,
@@ -350,7 +350,7 @@ if (plan.source == "forge" or win.letter) and win.kind ~= "book" and not plan.ve
 		list[i] = { id = id }
 	end
 	work = {
-		kind = plan.forge or (if all then "quick" elseif plan.short then "usual" else "long"), lean = plan.lean, things = Wins.emblems(list), factor = plan.factor or 1.1,
+		bowls = if plan.forge == "first" then 4 else 5, kind = plan.forge or (if all then "quick" elseif plan.short then "usual" else "long"), lean = plan.lean, things = Wins.emblems(list), factor = plan.factor or 1.1,
 		most = if plan.uncounted then nil else 0.25, share = nil,
 	}
 end
@@ -437,6 +437,11 @@ local function advance()
 			local ring = Forge.ring(show)
 			local off = (plan.errors or { 0.02, -0.1, 0.03, 0.12, 0 })[#job.struck + 1] or 0
 			if ring and (ring - 1) * job.kind.pace >= off then
+				show:tap()
+			end
+		elseif show.phase == "press" and job.press and job.press.wait then
+			local tap = (plan.opens or { 1.3, 2 })[#job.press.snap + 1]
+			if tap and show.t >= tap then
 				show:tap()
 			end
 		end

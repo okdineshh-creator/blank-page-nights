@@ -104,7 +104,7 @@ end
 
 local function dress(part: BasePart, shape: any, color: Color3)
 	part.Size = if shape.kind == "cyl" then Vector3.new(shape.size.Y, shape.size.X, shape.size.Z) else shape.size
-	part.Color = color
+	part.Color = if shape.mat == "neon" then Canvas.shine(color) else color
 	part.Transparency = 1 - shape.a
 end
 
@@ -163,13 +163,15 @@ local function paint(piece: Rigid, name: string?)
 	for color, parts in piece.coats do
 		local coat = theme and theme[color]
 		local c = if coat then coat.color else piece.plain[color]
-		local first = parts[1]
-		if first.Color == c and first.Material == (if coat and coat.neon then Enum.Material.Neon else piece.mats[first]) then
-			continue -- already wears it
-		end
+		local lit = Canvas.shine(c)
 		for _, part in parts do
-			part.Color = c
-			part.Material = if coat and coat.neon then Enum.Material.Neon else piece.mats[part]
+			local mat = if coat and coat.neon then Enum.Material.Neon else piece.mats[part]
+			local own = if mat == Enum.Material.Neon then lit else c
+			if part.Color == own and part.Material == mat then
+				break -- already wears it, and so do the others
+			end
+			part.Color = own
+			part.Material = mat
 		end
 	end
 end
@@ -526,7 +528,7 @@ local function light(self: Stage, mood: Show.Mood, contrast: number, saturation:
 		glow.Intensity = mood.bloom * TUNE.bloom
 	end
 	for _, wall in self.walls do
-		wall.Color = mood.back
+		wall.Color = Canvas.shine(mood.back)
 	end
 end
 

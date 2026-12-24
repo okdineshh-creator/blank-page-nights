@@ -352,13 +352,22 @@ run("real", function()
 	if show then
 		print(string.format("  the first forge: %.1f s, %s, rank %s", finish("the first forge", "Continue"), show.win.name, show.win.letter))
 		check("the first forge is long", not show.short)
-		check("its promise was kept", show.win.step >= 3 and show.sure == 3)
+		check("it is the lesson", show.work and show.work.kind.lesson)
+		check("its promise was kept", show.sure and show.win.step >= show.sure)
 		check("the loot was paid", p.profile().loot.scrap < have, p.profile().loot.scrap)
 		check("the beast is saved", p.profile().beasts[show.win.id] ~= nil)
 		local Mix = p.sim:need("ReplicatedStorage/Shared/Rules/Mix")
 		local own, points = p.profile().beasts[show.win.id], show.work and show.work.points
 		check("the blows were counted", points and points > 0 and points <= 100, points)
 		check("and made it stronger", points and math.abs((own.factor or 0) - (show.work.factor + Mix.worked(points))) < 1e-6, own.factor)
+		check("from there the way leads to the first wall", not p.words()["Forge another"] and not p.press("again"))
+		p.press("close")
+		p.sim:run(1)
+	end
+	show = forge("the second forge", "beast.F", 1, "none")
+	if show then
+		finish("the second forge", "Continue")
+		check("the second one is short", show.short and show.work.kind.strikes == 3)
 		box.show = nil
 		check("the same can be forged again", p.press("again"))
 		p.sim:run(1.6)
@@ -387,7 +396,8 @@ run("real", function()
 	local function away(devil)
 		p.press("close")
 		if devil then
-			check("its grimoire has a card of its own", wait(p, "Continue", false, 6) < 6 and p.words()["Cinderbound"])
+			local book = p.sim:need("ReplicatedStorage/Shared/Content").book[p.sim:need("ReplicatedStorage/Shared/Content/Born").books[devil]]
+			check("its grimoire has a card of its own", wait(p, "Continue", false, 6) < 6 and p.words()[book.name], book.name)
 			p.press("close")
 		end
 		p.sim:run(1)
@@ -396,7 +406,7 @@ run("real", function()
 	if show then
 		finish("Ultra Luck", if show.win.devil then "See its grimoire" else "Continue")
 		check("Ultra Luck gives S or better", show.win.step >= 7, show.win.letter)
-		away(show.win.devil)
+		away(show.win.devil and show.win.id)
 	end
 	-- one in ten thousand by itself, so the odds are turned up for this one forge
 	local Grind = p.sim:need("ReplicatedStorage/Shared/Content/Grind")
@@ -408,9 +418,10 @@ run("real", function()
 		print(string.format("  the devil: %.1f s", finish("the devil", "See its grimoire")))
 		check("the devil has to come", show.win.devil and Grind.Beast.devils[show.win.id] ~= nil, show.win.id)
 		check("nothing gives it away before", show.luck ~= "ultra" and not show.sure)
-		check("and brings its grimoire", show.gift and show.gift.id == "cinderbound")
-		check("Cinderbound is saved", p.profile().books.cinderbound ~= nil)
-		away(true)
+		local book = p.sim:need("ReplicatedStorage/Shared/Content/Born").books[show.win.id] -- any of them can come
+		check("and brings its grimoire", show.gift and show.gift.id == book, show.gift and show.gift.id)
+		check("the grimoire is saved", p.profile().books[book] ~= nil, book)
+		away(show.win.id)
 	end
 	check("free at the end", not p.Library.busy())
 	p.same("after real forges", before)
@@ -531,7 +542,7 @@ run("hands", function()
 	local ALL = "melt heat strike press climb card"
 
 	local result = forged("A")
-	result.first = true
+	result.long = true
 	local order, seen, show = play(result, good)
 	check("the first forge has every part", order == "enter " .. ALL, order)
 	check("five blows, all of them perfect", #show.work.struck == 5 and #show.work.pumped == 6 and seen.Perfect and not seen.Late and not seen.Early, table.concat(show.work.words, " "))
@@ -588,6 +599,159 @@ run("hands", function()
 	p.sim.game:GetService("GuiService").ReducedMotionEnabled = false
 	check("free at the end", not p.Library.busy())
 	p.same("after working the forge", before)
+	errors(p)
+end)
+
+run("first", function()
+	-- the first beast of a new player: four bowls, and every step waits until the player does something
+	local p = phone()
+	p.sim:run(3)
+	local before = p.look()
+	local box = watch(p)
+	local Forge = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Forge")
+	local Set = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Set")
+	local asked = {}
+	p.Actions.ask = function(...)
+		table.insert(asked, { ... })
+	end
+	local function lesson(more)
+		local result = forged("F", "drownlight")
+		result.first, result.sure, result.again = true, "F", { recipe = { "scrap" }, count = 1 }
+		result.loot = {}
+		for i = 1, 4 do
+			result.loot[i] = { id = "scrap", n = 1 }
+		end
+		return result
+	end
+	local letters = { "E", "D", "C", "B", "A", "S", "SS", "Forge factor", "Your first forge" }
+	local function quiet(name)
+		for _, word in letters do
+			check(`{name}: {word} is not on the screen`, not p.words()[word])
+		end
+	end
+	-- runs until the show is in this phase
+	local function reach(phase, tapping)
+		for _ = 1, 400 do
+			if box.show and box.show.phase == phase then
+				return true
+			end
+			p.sim:run(0.05)
+			if tapping then
+				p.tap()
+			end
+		end
+		return false
+	end
+
+	local forge = p.Library.forge(function() end)
+	forge:first("water")
+	forge:shelf({ { id = "scrap", n = 4 } })
+	p.sim:run(1.2)
+	local show = box.show
+	local w = show.work
+	check("a lid lies on the fifth bowl", w.bowls == 4)
+	check("the fire is still an ordinary one", w.paint == nil)
+	forge:lift(1)
+	forge:move(forge:spot(5))
+	forge:near(5)
+	p.sim:run(0.2)
+	check("the fifth bowl does not pull", w.open.near == nil)
+	forge:drop(5)
+	p.sim:run(0.6)
+	check("and takes nothing", next(w.open.bowls) == nil and forge:lay(5, "scrap") == 0)
+	p.sim:run(0.6)
+	check("not even without a finger", w.open.bowls[5] == nil)
+	forge:lay(1, "scrap")
+	p.sim:run(0.6)
+	check("the first emblem gives the fire its element", w.paint == "water")
+	forge:lean("fire")
+	p.sim:run(0.1)
+	check("and it stays that", w.paint == "water")
+	for i = 2, 4 do
+		forge:lay(i, "scrap")
+	end
+	p.sim:run(0.8)
+	forge:strain(1)
+	p.sim:run(0.7)
+	check("four fill the mould", p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Hearth").full(w.open, 4) > 0.99)
+
+	p.reveal(lesson())
+	p.sim:run(0.3)
+	show = box.show
+	w = show.work
+	check("it goes on in the same picture", show.phase == "strike" and w.bowls == 4 and w.kind.lesson and w.paint == "water", show.phase)
+	check("says what to do", p.words()["Strike it"] and p.words()["Strike when the rings meet"] and p.words().Skip)
+	p.sim:run(12)
+	check("the hammer waits for the player", show.phase == "strike" and #w.struck == 0 and not w.drop)
+	quiet("striking")
+	local again = 0
+	for n = 1, 3 do
+		for _ = 1, 400 do
+			p.sim:run(1 / 60)
+			if (Forge.ring(show) or 0) >= 1 then
+				break
+			end
+		end
+		p.tap()
+		p.sim:run(0.3)
+		check(`blow {n} lands`, #w.struck == n, #w.struck)
+		if n == 2 then
+			p.sim:run(5)
+			again = #w.struck
+		end
+	end
+	check("it waits between two blows as well", again == 2, again)
+	check("in time is perfect", table.concat(w.words, " ") == "Perfect Perfect Perfect", table.concat(w.words, " "))
+	check("the server hears of it once", #asked == 1 and asked[1][1] == "ForgeWork" and asked[1][3] >= 98, asked[1] and asked[1][3])
+	check("then the lid", reach("press"))
+	p.sim:run(12)
+	check("which stays shut until somebody opens it", show.phase == "press" and #w.press.snap == 0)
+	check("and steams meanwhile", #w.press.jets > 3 and #w.press.jets < 10, #w.press.jets)
+	check("says what to do there", p.words()["Tap to open"] and p.words()["Break both chains"])
+	quiet("opening")
+	p.tap()
+	p.tap()
+	p.sim:run(6)
+	check("one tap, one chain", #w.press.snap == 1 and show.phase == "press", #w.press.snap)
+	p.tap()
+	p.sim:run(0.1)
+	check("the second one was the last", #w.press.snap == 2 and not Forge.still(show))
+	p.sim:run(1.2)
+	check("then silence", Forge.still(show))
+	check("and the beast", reach("climb") and show:color() == w.tone.main)
+	local time = wait(p, "Continue", false, 10)
+	check("its card says what it is", time < 10 and p.words()["Rank F"] and p.words()["F"])
+	p.sim:run(2)
+	check("no button to forge again", not p.words()["Forge another"] and not p.press("again"))
+	p.press("close")
+	p.sim:run(1.4)
+	forge:close()
+	p.sim:run(1.5)
+	check("the lobby is back", not p.Library.holds() and not p.Library.busy())
+	p.same("after the first forge", before)
+
+	-- without the open forge, and somebody who only wants to get on
+	asked = {}
+	box.show = nil
+	p.reveal(lesson())
+	time = wait(p, "Continue", true, 40)
+	print(string.format("  the first forge without the open one, tapping all the time: %.1f s", time))
+	check("tapping fast gets there, too", time < 25, time)
+	p.press("close")
+	p.sim:run(1)
+	for _, phase in { "enter", "melt", "strike", "press" } do
+		asked, box.show = {}, nil
+		p.reveal(lesson())
+		check("reached " .. phase, reach(phase, phase == "press"))
+		p.sim:run(0.2)
+		check("Skip in " .. phase, p.press("skip"))
+		check("card after Skip in " .. phase, wait(p, "Continue", false, 4) < 4 and p.words()["Rank F"])
+		check("Skip in " .. phase .. " counts once", #asked == 1 and asked[1][1] == "ForgeWork", #asked)
+		p.press("close")
+		p.sim:run(1)
+	end
+	check("free at the end", not p.Library.busy())
+	p.same("after the lessons", before)
 	errors(p)
 end)
 

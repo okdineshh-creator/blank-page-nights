@@ -137,6 +137,7 @@ function Samples.next(long: boolean): any
 		aspect = if turn % 2 == 1 then "bright" else "burning",
 		before = 7, pity = if pick.source == "vessel" then 6 else Config.Vessel.beastSure,
 		long = long,
+		first = if long and pick.source == "forge" and #pick.items == 1 then true else nil,
 	}
 end
 

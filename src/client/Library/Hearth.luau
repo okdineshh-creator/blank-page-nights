@@ -64,12 +64,12 @@ function Hearth.gone(o: Open, i: number): number
 	return at(o.strain, (i - 1) * 0.15, (i - 1) * 0.15 + 0.38)
 end
 -- how full that makes the mould
-function Hearth.full(o: Open): number
-	local sum = 0
-	for i = 1, 5 do
+function Hearth.full(o: Open, bowls: number?): number
+	local sum, n = 0, bowls or 5
+	for i = 1, n do
 		sum += if o.bowls[i] then Ease.smooth(at(Hearth.gone(o, i), 0.35, 1)) else 0
 	end
-	return sum / 5
+	return sum / n
 end
 
 -- ───────────────────────── what the screens ask for ─────────────────────────

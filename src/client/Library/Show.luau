@@ -182,6 +182,7 @@ export type Show = typeof(setmetatable(
 		loot: { Bits.Loot }?, -- what goes into the ink instead of pages, one for every page
 		work: Forge.Work?, -- it was forged: what the player's hands do
 		forging: Mood, -- the hall in the light of the forge
+		tint: Color3?, -- the very first beast shines in the colour of its magic, not of its rank
 		luck: string?, -- lucky, ultra
 		bright: boolean, -- which wing wins
 		fallen: boolean, -- a devil has taken the wing
@@ -312,6 +313,12 @@ function Show.new(hand: Hand, win: Win, o: Options): Show
 	local void, hell = devilMoods(win.look)
 	local work = if o.work and not book then Forge.new(o.work) else nil
 	local forging = table.clone(MOODS.lit)
+	local tint: Color3? = nil
+	if work and work.kind.lesson then
+		-- the first beast of all is only an F, and still the greatest moment so far: it comes in the colour of its magic
+		win = table.clone(win)
+		win.order, tint = math.max(win.order, 3), win.tone.main
+	end
 	if work then
 		local tone = work.tone
 		len.enter = work.kind.enter
@@ -324,7 +331,7 @@ function Show.new(hand: Hand, win: Win, o: Options): Show
 	end
 	local start = if not work then "enter" elseif o.start == "heat" and work.kind.pumps == 0 then "strike" else o.start or "enter"
 	local self = setmetatable({
-		work = work, forging = forging,
+		work = work, forging = forging, tint = tint,
 		void = void, hell = hell,
 		win = win, book = book, others = others, all = o.all, gift = if win.devil then o.gift else nil, front = win, sure = o.sure, loot = o.loot, luck = o.luck,
 		home = home, bright = o.bright and not book, fallen = false, short = o.short, calm = o.calm, low = hand.low, len = len,
@@ -354,7 +361,7 @@ end
 -- ───────────────────────── small helpers ─────────────────────────
 -- the colour of a step, or of the find itself
 function Show.color(self: Show, step: number?): Color3
-	return if step then self.win.steps[step].color else self.win.color
+	return if step then self.win.steps[step].color else self.tint or self.win.color
 end
 
 -- When a great find arrives the picture is only ink and paper for a blink, then the colour hits.
@@ -822,7 +829,7 @@ function Show.update(self: Show, dt: number)
 				hand:cue("sound", "library.rise", if self.short then 1.3 else 1)
 				hand:cue("shake", 0.2 + self.win.order * 0.05)
 			elseif work then
-				hand:cue("sound", "burst." .. (self.win.letter or "F"), 1, LOUDEST)
+				hand:cue("sound", "burst." .. (if self.tint then "C" else self.win.letter or "F"), 1, LOUDEST)
 				hand:cue("music", if self.bright then "libraryBright" else "libraryBurning")
 				hand:cue("flash", self:color():Lerp(WHITE, 0.75), 0.75)
 				hand:cue("shake", 0.9 + self.win.order * 0.08)
@@ -2540,6 +2547,7 @@ function Show.devil(self: Show, d: Draw, vessel: CFrame?)
 	if gift and phase ~= "climb" and not (phase == "list") then
 		local g = if phase == "gift" then t else 9
 		local now = giftNow(self)
+		local shade = self.win.tone -- the light around it is the one of the devil it belongs to
 		local full = Ease.smooth(at(g, Devil.Open, Devil.Open + 0.3))
 		on(d, "loose")
 		Devil.chains(d, now.Position, g, clock, gift.tall * 0.42, look)
@@ -2549,16 +2557,17 @@ function Show.devil(self: Show, d: Draw, vessel: CFrame?)
 			-- its own light behind it
 			local back = now * CF(0, 0, 1.6) * ANG(pi / 2, 0, 0)
 			local r = gift.tall * 0.62 * Ease.back(at(q, 0, 0.4))
-			d:disc(back, r, gift.tone.main, 0.3)
-			d:ring(back, r, 0.26, gift.tone.light, 1)
-			d:ring(back * ANG(0, clock * 0.8, 0), r * 1.16, 0.14, gift.color, 1, 280)
+			d:disc(back, r, shade.main, 0.3)
+			d:ring(back, r, 0.26, shade.light, 1)
+			d:ring(back * ANG(0, clock * 0.8, 0), r * 1.16, 0.14, shade.main, 1, 280)
 			if q < 1 then
 				local x = at(q, 0, 0.5)
-				d:ring(back, r + 12 * Ease.outCubic(x), 1.2 * (1 - x) + 0.04, gift.tone.light, 1 - x)
-				d:sparks(now, q, { n = 36, seed = 51, color = gift.tone.main, color2 = gift.tone.light, speed = 26, gravity = 8, drag = 1.8, size = 0.4, long = 3, life = 0.9 })
+				d:ring(back, r + 12 * Ease.outCubic(x), 1.2 * (1 - x) + 0.04, shade.light, 1 - x)
+				d:sparks(now, q, { n = 36, seed = 51, color = shade.main, color2 = shade.light, speed = 26, gravity = 8, drag = 1.8, size = 0.4, long = 3, life = 0.9 })
 			end
-			d:light(now.Position + V3(0, 1, -5), gift.tone.glow, 20, 1.2 * full)
 		end
+		-- it can be seen in its chains already
+		d:light(now.Position + V3(0, 1, -5), shade.light, 20, (0.6 + 0.6 * full) * at(g, 0, 0.4))
 		hand:gift(now, full, full)
 	else
 		hand:gift(nil, 0, 0)

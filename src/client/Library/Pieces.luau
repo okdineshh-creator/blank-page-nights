@@ -195,6 +195,43 @@ end
 
 -- horns for the letter of a devil. size = the diamond between them
 local HORN = { { 0.5, -0.5, 0.3, 0.4, 48 }, { 0.74, -0.74, 0.24, 0.36, 34 }, { 0.88, -1.0, 0.17, 0.34, 14 }, { 0.9, -1.24, 0.1, 0.3, -8 }, { 0.85, -1.43, 0.05, 0.2, -20 } }
+-- A hand that shows where to tap: its fingertip is at x, y. down = 1 while it presses. On a controller it is the button
+local HAND = { -- from the tip: right, down, wide, high, round, turned
+	{ -8.5, 37, 10, 25, 5, -40 }, -- thumb
+	{ 14, 41, 38, 27, 10, 0 }, -- the back of the hand
+	{ 0, 17, 11, 36, 5.5, 0 }, -- the finger
+	{ 10, 27.5, 10.5, 20, 5.2, 0 },
+	{ 19.7, 29, 10.5, 19, 5.2, 0 },
+	{ 29, 31.5, 10, 17, 5, 0 },
+}
+local LEANS = -20 -- degrees
+function Pieces.finger(pen: Pen, x: number, y: number, size: number, down: number, alpha: number, pad: boolean?)
+	local k = size / 56 * (1 - 0.08 * down)
+	if pad then
+		local r = 40 * k
+		pen:box(x, y + 4 * (1 - down) * k, r + 5, r + 5 + 5 * (1 - down), C.ink, alpha, { round = r / 2 + 2.5 })
+		pen:box(x, y, r, r, C.gold:Lerp(C.white, 0.35 * down), alpha, { round = r / 2 })
+		pen:text(x, y, "A", { size = r * 0.7, color = C.ink, font = "number", alpha = alpha })
+		return
+	end
+	local cos, sin = math.cos(math.rad(LEANS)), math.sin(math.rad(LEANS))
+	local fx, fy = x + 7 * k * (1 - down), y + 11 * k * (1 - down)
+	local function part(right: number, low: number, w: number, h: number, round: number, turn: number, color: Color3, more: number)
+		right *= k
+		low *= k
+		pen:box(fx + right * cos - low * sin, fy + right * sin + low * cos, w * k + more, h * k + more, color, alpha, { round = round * k + more / 2, rot = LEANS + turn })
+	end
+	for _, p in HAND do
+		part(p[1], p[2], p[3], p[4], p[5], p[6], C.ink, 5)
+	end
+	for _, p in HAND do
+		part(p[1], p[2], p[3], p[4], p[5], p[6], C.parchment, 0)
+	end
+	for i = 0, 2 do
+		part(5 + 9.7 * i, 29 + 1.5 * i, 1.5, 15 - 2 * i, 0.7, 0, C.oldPage:Lerp(C.ink, 0.45), 0)
+	end
+end
+
 function Pieces.horns(pen: Pen, x: number, y: number, size: number, color: Color3, alpha: number)
 	for i, paint in { C.ink, color } do
 		local more = if i == 1 then 0.1 * size else 0

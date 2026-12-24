@@ -41,6 +41,9 @@ type Lamp = { light: PointLight, spot: Attachment, on: boolean, power: number }
 -- nothing, so a few of them side by side turn paper pure white. Powers in the show are written for a soft lamp
 -- seen from ten studs. They are brought down here, and all lamps together never pass a limit.
 local LAMP, MOST = 0.085, 0.9
+-- Seen in Studio (25 Dec): a neon part is at least a third brighter on screen than its colour, so gold turned into flat
+-- yellow. Everything made of neon is painted that much darker and comes out as it was meant
+local SHINE = 0.72
 
 local Canvas = {}
 Canvas.__index = Canvas
@@ -249,6 +252,11 @@ function Canvas.finish(self: Canvas)
 	end
 end
 
+-- in whole steps, so that a part gives back exactly the colour it was given
+function Canvas.shine(color: Color3): Color3
+	return Color3.fromRGB(math.round(color.R * 255 * SHINE), math.round(color.G * 255 * SHINE), math.round(color.B * 255 * SHINE))
+end
+
 local function put(self: Canvas, kind: string, mat: string, cf: CFrame, size: Vector3, color: Color3, alpha: number)
 	local mats = self.layer.pools[kind]
 	if not mats then
@@ -266,7 +274,7 @@ local function put(self: Canvas, kind: string, mat: string, cf: CFrame, size: Ve
 	if not item then
 		local part = Canvas.part(kind, mat)
 		part.Size = size
-		part.Color = color
+		part.Color = if mat == "neon" then Canvas.shine(color) else color
 		part.Parent = self.folder
 		item = { part = part, size = size, color = color, clear = 0 }
 		pool.list[n] = item
@@ -279,7 +287,7 @@ local function put(self: Canvas, kind: string, mat: string, cf: CFrame, size: Ve
 	if item.color ~= color then
 		self.sets += 1
 		item.color = color
-		item.part.Color = color
+		item.part.Color = if mat == "neon" then Canvas.shine(color) else color
 	end
 	local clear = math.floor((1 - alpha) * 40 + 0.5) / 40
 	if item.clear ~= clear then

@@ -4,7 +4,7 @@ const path = require("path"), fs = require("fs"), { spawn } = require("child_pro
 const pw = require("/opt/node-tools/node_modules/playwright");
 (async () => {
   const [, , input, output, jobs = "3"] = process.argv;
-  const scene = JSON.parse(fs.readFileSync(input, "utf8"));
+  const text = fs.readFileSync(input, "utf8"), scene = JSON.parse(text);
   const browser = await pw.chromium.launch({ args: ["--use-angle=swiftshader", "--use-gl=angle", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--allow-file-access-from-files"] });
   const open = async () => {
     const page = await browser.newPage({ viewport: { width: scene.size[0], height: scene.size[1] } });
@@ -13,7 +13,7 @@ const pw = require("/opt/node-tools/node_modules/playwright");
     page.on("console", (m) => { if (m.type() === "error") console.error("page:", m.text()); });
     await page.goto("file://" + path.join(__dirname, "page.html") + (process.env.LAMP ? "?lamp=" + process.env.LAMP : ""));
     await page.waitForFunction("window.ready");
-    await page.evaluate((s) => window.load(s), scene);
+    await page.evaluate((s) => { window.load(JSON.parse(s)); }, text); // as one piece of text: handing over a long film as an object takes minutes
     return page;
   };
   const bytes = (url) => Buffer.from(url.split(",")[1], "base64");

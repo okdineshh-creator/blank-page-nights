@@ -42,7 +42,7 @@ export type Result = {
 	work: { id: number, most: number }?, -- a beast was forged: the player heats and strikes, and says how well it went (ForgeWork)
 	luck: string?, -- none lucky ultra
 	sure: string?, -- the rank that was promised
-	first: boolean?, -- the first forge of this player: the long version plays
+	first: boolean?, -- the first beast of this player: a lesson of four steps, and every step waits for the player
 	again: { recipe: any, count: number, charm: string? }?, -- the same forge can be paid once more: a recipe or five emblems
 	long: boolean?, -- only set by the samples in Studio
 }
@@ -432,10 +432,16 @@ local function perform(result: Result, set: Stage.Stage, pen: Overlay.Overlay, b
 	-- a beast is forged by hand: all of it the first time, in a few blows later, with a single one when the same forge is
 	-- paid again or ten come out at once
 	local work: any = nil
+	local lesson = result.first == true and win.kind == "beast" and not win.devil
+	local laid = #(result.loot or {})
+	if lesson then
+		long = true
+	end
 	if result.source == "forge" and win.kind ~= "book" then
 		local mix = Try.load(Shared:FindFirstChild("Rules"), "Mix")
 		work = {
-			kind = if long then "long" elseif answer == "again" or all then "quick" else "usual",
+			bowls = if lesson and laid ~= 5 then 4 else 5,
+			kind = if lesson then "first" elseif long then "long" elseif answer == "again" or all then "quick" else "usual",
 			lean = result.lean, things = Wins.emblems(result.loot), factor = result.factor,
 			most = if result.work then result.work.most else nil, share = if mix then mix.worked else nil,
 		}
@@ -450,6 +456,9 @@ local function perform(result: Result, set: Stage.Stage, pen: Overlay.Overlay, b
 	set.calm = isCalm()
 	set.shake = setting("shake") ~= "off"
 	more = if result.source == "forge" and type(result.again) == "table" then result.again else nil
+	if lesson then
+		more = nil -- from here the way leads to the first wall
+	end
 	local again = more ~= nil or vessel and (own.torn or 0) >= Config.Vessel.pages
 	info = {
 		-- how long until a certain beast. Nothing is shown for a counter that does not move, and a devil is never certain
@@ -728,7 +737,7 @@ local function studioKeys()
 			Library.play(require(script.Samples).next(long))
 		end
 	end)
-	print("[Endless Library] Only in Studio: K plays a sample summon, a different one every time. J plays the long first one.")
+	print("[Endless Library] Only in Studio: K plays a sample summon, a different one every time. J plays the version a player sees once.")
 end
 
 function Library.start()

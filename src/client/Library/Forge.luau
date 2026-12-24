@@ -34,9 +34,12 @@ local SPARK = Theme.hex("FFD98A")
 
 local Forge = {}
 
-export type Kind = { enter: number, melt: number, pumps: number, strikes: number, pace: number, rest: number }
+export type Kind = { enter: number, melt: number, pumps: number, strikes: number, pace: number, rest: number, lesson: boolean? }
 local KINDS: { [string]: Kind } = {
-	long = { enter = 1.7, melt = 1.7, pumps = 6, strikes = 5, pace = 0.95, rest = 0.55 }, -- the very first time
+	-- The very first beast. Every step waits for the player: the rings close again until somebody strikes, and the lid stays
+	-- shut until its chains are broken by hand
+	first = { enter = 1.1, melt = 1.2, pumps = 0, strikes = 3, pace = 0.95, rest = 0.55, lesson = true },
+	long = { enter = 1.7, melt = 1.7, pumps = 6, strikes = 5, pace = 0.95, rest = 0.55 },
 	usual = { enter = 0.5, melt = 0.9, pumps = 3, strikes = 3, pace = 0.82, rest = 0.45 },
 	quick = { enter = 0.3, melt = 0.42, pumps = 0, strikes = 1, pace = 0.62, rest = 0.3 }, -- "Forge another", and ten at once
 }
@@ -63,13 +66,17 @@ export type Press = {
 	over: number, -- it bursts
 	jets: { { at: number, turn: number, size: number, sound: string } }, -- steam, bolts and groans, faster and faster
 	snap: { number }, -- the two chains that hold the lid
+	wait: number?, -- in the first forge: from here on the player breaks them. Until then nothing goes on
+	next: number, -- and the next jet of steam meanwhile
 }
 export type Work = {
 	kind: Kind,
 	tone: Bits.Tone, -- the colours of the magic it leans to
 	fire: Fire,
 	paint: string?, -- the coat of the coals
-	things: { Bits.Loot }, -- what lies in the five bowls. Nothing = torn pages
+	things: { Bits.Loot }, -- what lies in the bowls. Nothing = torn pages
+	bowls: number, -- how many are open: five, and four in the first forge
+	own: string?, -- the element of the first beast: the fire takes it on with the first emblem
 	pumped: { number }, -- clock time of every breath of the bellows
 	breath: { number }, -- and how good it was, 0 to 1
 	queued: number,
@@ -77,6 +84,7 @@ export type Work = {
 	marks: { number }, -- and how good it was
 	words: { string },
 	from: number, -- when the ring for the next blow begins to close
+	loop: number, -- how much later that is because nobody has struck yet
 	drop: number?, -- when the hammer was let go
 	mark: number, word: string, -- how good this blow is going to be
 	top: number, -- how high the hammer hung when it was let go
@@ -95,7 +103,8 @@ export type Work = {
 	burning: boolean, -- and whether they are on
 }
 export type Options = {
-	kind: string, -- long usual quick
+	kind: string, -- first long usual quick
+	bowls: number?,
 	lean: string?, -- an element
 	things: { Bits.Loot }?,
 	factor: number?, most: number?,
@@ -139,8 +148,8 @@ end
 function Forge.new(o: Options): Work
 	local tone, fire, paint = fireOf(o.lean)
 	return {
-		kind = KINDS[o.kind] or KINDS.usual, tone = tone, fire = fire, paint = paint, things = o.things or {},
-		pumped = {}, breath = {}, queued = 0, struck = {}, marks = {}, words = {}, from = 0, drop = nil, mark = 0, word = "", top = READY, early = -9, slow = 0,
+		kind = KINDS[o.kind] or KINDS.usual, tone = tone, fire = fire, paint = paint, things = o.things or {}, bowls = o.bowls or 5, own = nil,
+		pumped = {}, breath = {}, queued = 0, struck = {}, marks = {}, words = {}, from = 0, loop = 0, drop = nil, mark = 0, word = "", top = READY, early = -9, slow = 0,
 		points = nil, factor = o.factor, most = o.most, share = o.share, open = Hearth.new(), want = 0.12, low = 0, base = 0.06, press = nil, taps = {}, hummed = 0, burning = false,
 	}
 end
@@ -158,10 +167,10 @@ end
 -- ───────────────────────── numbers ─────────────────────────
 -- when emblem i jumps, in seconds of the melt
 local function hop(w: Work, i: number): number
-	return 0.06 + (i - 1) * w.kind.melt / 5
+	return 0.06 + (i - 1) * w.kind.melt / w.bowls
 end
 local function total(w: Work): number
-	return 2.5 + w.kind.pumps + w.kind.strikes
+	return w.bowls / 2 + w.kind.pumps + w.kind.strikes
 end
 
 -- How well it was worked so far, 0 to 100. What is still to come counts as nothing, so the number only goes up.
@@ -190,18 +199,18 @@ end
 local function filled(self: any): number
 	local w: Work = self.work
 	if self.phase == "lay" then
-		return Hearth.full(w.open)
+		return Hearth.full(w.open, w.bowls)
 	elseif self.phase == "enter" then
 		return 0
 	elseif self.phase ~= "melt" then
 		return 1
 	end
 	local sum = 0
-	for i = 1, 5 do
+	for i = 1, w.bowls do
 		local time = hop(w, i) + HOP
 		sum += Ease.back(at(self.t, time - 0.04, time + 0.22))
 	end
-	return sum / 5
+	return sum / w.bowls
 end
 
 -- how hot the ink is, 0 black to 1 white
@@ -271,8 +280,9 @@ function Forge.lift(self: any): number
 			return DOWN + 0.6 * bump(at(clock, last + 0.05, last + 0.2)) -- from now on it is the lid
 		end
 		local high = READY - 0.6 + (n + 1) / w.kind.strikes * 2.6 -- a little higher every time
-		local begin = if n == 0 then w.from - 0.2 else last + 0.13
-		local x = Ease.smooth(at(clock, begin, w.from + w.kind.pace * 0.8))
+		local from = w.from - w.loop -- once up, it stays up
+		local begin = if n == 0 then from - 0.2 else last + 0.13
+		local x = Ease.smooth(at(clock, begin, from + w.kind.pace * 0.8))
 		local shiver = at(clock, w.from + w.kind.pace * 0.7, w.from + w.kind.pace) * sin(clock * 67) * 0.09
 		return lerp(if n == 0 then READY else DOWN, high, x) + shiver
 	elseif phase == "press" then
@@ -282,7 +292,7 @@ function Forge.lift(self: any): number
 		end
 		local push = Forge.strain(self)
 		local y = DOWN + 0.2 + 0.8 * push * push + 0.34 * push * math.abs(sin(clock * 37))
-		for _, time in p.ranks do
+		for _, time in if p.wait then p.snap else p.ranks do
 			y += 1.1 * bump(at(t, time, time + 0.17))
 		end
 		for _, time in w.taps do
@@ -294,8 +304,22 @@ function Forge.lift(self: any): number
 end
 
 -- ───────────────────────── under pressure ─────────────────────────
+local NEVER = 1e6
+-- steam, bolts and groans on the way up, faster and faster
+local function rush(jets: any, climb: number, still: number, gap: number)
+	local time, k = climb + 0.12, 0
+	while time < still - 0.05 do
+		k += 1
+		table.insert(jets, { at = time, turn = #jets * 2.4 + 0.6, size = 0.9 + 0.5 * at(time, climb, still), sound = if k % 3 == 0 then "forge.groan" elseif k % 3 == 1 then "forge.rivet" else "forge.steam" })
+		time += gap
+		gap = math.max(0.09, gap * 0.84)
+	end
+end
 local function plan(self: any): Press
 	local win = self.win
+	if self.work.kind.lesson then
+		return { ranks = {}, climb = NEVER, still = NEVER + 1, over = NEVER + 2, jets = {}, snap = {}, wait = 0.5, next = 0.25 }
+	end
 	local great = win.order >= 5 or win.devil or not self.short
 	local step, t = if great then 0.36 else 0.2, if great then 0.5 else 0.26
 	local ranks, jets = {}, {}
@@ -312,17 +336,28 @@ local function plan(self: any): Press
 	end
 	local climb = t + (if great then 0.35 else 0.14)
 	local still = climb + (if great then 2 else 1) -- as long as its sound
-	local time, gap, k = climb + 0.12, if great then 0.36 else 0.26, 0
-	while time < still - 0.05 do
-		k += 1
-		jet(time, 0.9 + 0.5 * at(time, climb, still), if k % 3 == 0 then "forge.groan" elseif k % 3 == 1 then "forge.rivet" else "forge.steam")
-		time += gap
-		gap = math.max(0.09, gap * 0.84)
-	end
+	rush(jets, climb, still, if great then 0.36 else 0.26)
 	return {
 		ranks = ranks, climb = climb, still = still, over = still + (if great and win.order >= 5 or win.devil then 0.6 else 0.35), jets = jets,
-		snap = { lerp(climb, still, 0.5), lerp(climb, still, 0.8) },
+		snap = { lerp(climb, still, 0.5), lerp(climb, still, 0.8) }, wait = nil, next = 0,
 	}
+end
+-- the player breaks a chain. The second one was the last thing that held the lid
+local function snap(self: any, p: Press)
+	local t, w = self.t, self.work
+	local last = p.snap[#p.snap]
+	if t < (p.wait or 0) or last and t < last + 0.32 then
+		return
+	end
+	table.insert(p.snap, t + 1e-3)
+	self.hand:cue("flash", w.tone.light, 0.16)
+	self.hand:cue("split", 0.35)
+	if #p.snap == 2 then
+		p.climb = t + 0.14
+		p.still = p.climb + 1
+		p.over = p.still + 0.45
+		rush(p.jets, p.climb, p.still, 0.26)
+	end
 end
 
 -- How hard it pushes, 0 to 1: the gold button in the open forge, later the thing in the mould
@@ -334,6 +369,12 @@ function Forge.strain(self: any): number
 		return 0
 	end
 	local sum = 0
+	if p.wait then
+		for _, time in p.snap do
+			sum += Ease.outCubic(at(t, time, time + 0.12))
+		end
+		return 0.18 * at(t, 0, 0.2) + 0.16 * Ease.smooth(at(t, 0.2, 0.8)) + 0.03 * sin(t * 4) * at(t, 0.6, 1.2) + 0.15 * sum + 0.33 * Ease.inQuad(at(t, p.climb, p.still))
+	end
 	for _, time in p.ranks do
 		sum += Ease.outCubic(at(t, time, time + 0.15))
 	end
@@ -383,7 +424,8 @@ function Forge.tremble(self: any): CFrame
 		a = 0.07 * w.open.strain
 	elseif phase == "press" and not Forge.still(self) then
 		a = 0.03 + 0.16 * Forge.strain(self) ^ 1.5
-		for _, time in (w.press :: Press).ranks do
+		local p = w.press :: Press
+		for _, time in if p.wait then p.snap else p.ranks do
 			a += 0.22 * exp(-math.max(0, self.t - time) * 9) * (if self.t >= time then 1 else 0)
 		end
 	end
@@ -433,11 +475,11 @@ local function light(self: any)
 	local w: Work = self.work
 	local melted = 0
 	if self.phase == "melt" then
-		for i = 1, 5 do
+		for i = 1, w.bowls do
 			melted += if self.t >= hop(w, i) + HOP then 0.5 else 0
 		end
 	else
-		melted = 2.5
+		melted = w.bowls / 2
 	end
 	local want = floor((melted + #w.pumped + #w.struck) / total(w) * 8 + 1e-6)
 	local have = #self.pours
@@ -502,7 +544,7 @@ local function blow(self: any)
 	else
 		-- the last blow of a great find makes you wait for it
 		local breath = if n == w.kind.strikes - 1 then math.max(0, self.win.order - 3) * (if self.short then 0.1 else 0.22) else 0
-		w.from = self.clock + w.kind.rest + breath
+		w.from, w.loop = self.clock + w.kind.rest + breath, 0
 		if breath > 0.15 then
 			hand:cue("duck", w.kind.rest + breath)
 		end
@@ -533,6 +575,10 @@ function Forge.tap(self: any)
 		end
 		let(self, mark, word)
 	elseif self.phase == "press" and not Forge.still(self) then
+		local p = w.press :: Press
+		if p.wait and #p.snap < 2 then
+			return snap(self, p)
+		end
 		-- there is nothing left to do but to hit the lid: it answers with more steam, and with nothing else
 		local last = w.taps[#w.taps]
 		if not last or clock - last > 0.13 then
@@ -566,11 +612,14 @@ function Forge.update(self: any): string?
 			hand:cue("music", "library")
 		end
 		Hearth.update(self, t - math.max(0, self.before))
+		if w.own then
+			Forge.lean(w, if next(w.open.bowls) then w.own else nil)
+		end
 	elseif phase == "melt" then
 		if passed(self, 0) then
 			hand:cue("music", "library")
 		end
-		for i = 1, 5 do
+		for i = 1, w.bowls do
 			if passed(self, hop(w, i)) then
 				hand:cue("sound", "library.page", 0.95 + i * 0.05)
 			end
@@ -582,7 +631,7 @@ function Forge.update(self: any): string?
 				light(self)
 			end
 		end
-		if t >= hop(w, 5) + HOP + (if kind.pumps > 0 then 0.32 else 0.1) then
+		if t >= hop(w, w.bowls) + HOP + (if kind.pumps > 0 then 0.32 else 0.1) then
 			w.from = clock + 0.3
 			return if kind.pumps > 0 then "heat" else "strike"
 		end
@@ -614,11 +663,16 @@ function Forge.update(self: any): string?
 		else
 			local meet = w.from + kind.pace
 			if clock > meet + LATE then
-				let(self, 0.25, "Late")
+				if kind.lesson then
+					w.loop += clock + 0.22 - w.from
+					w.from = clock + 0.22
+				else
+					let(self, 0.25, "Late")
+				end
 			end
 			-- the chains rattle as it is pulled up
 			local was = clock - (self.t - math.max(0, self.before))
-			if was < w.from and clock >= w.from then
+			if was < w.from and clock >= w.from and w.loop == 0 then
 				hand:cue("sound", "forge.raise", 0.94 + 0.05 * #w.struck)
 				if self.win.order >= 4 and #w.struck == kind.strikes - 1 then
 					hand:cue("sound", "library.heart", 1)
@@ -628,9 +682,17 @@ function Forge.update(self: any): string?
 	elseif phase == "press" then
 		local p = w.press :: Press
 		if passed(self, 0) then
-			hand:cue("loop", "forge.strain", 20)
+			hand:cue("loop", "forge.strain", if p.wait then 900 else 20)
 			hand:cue("sound", "library.chain", 0.7)
 			hand:cue("shake", 0.3)
+		end
+		if p.wait and t >= p.next and t < p.climb then
+			-- it pushes and hisses until somebody opens it
+			if #p.jets > 6 then
+				table.remove(p.jets, 1)
+			end
+			table.insert(p.jets, { at = t, turn = t * 3.1, size = 0.7 + 0.3 * #p.snap, sound = if floor(t * 3) % 2 == 0 then "forge.groan" else "forge.steam" })
+			p.next = t + (if #p.snap > 0 then 0.4 else 0.75)
 		end
 		for g, time in p.ranks do
 			if passed(self, time) then
@@ -741,6 +803,10 @@ function Forge.view(self: any): (Shot, string, number)
 			local y = Ease.inQuad(x)
 			return { pos = V3(lerp(-4, 0.4, x), lerp(5.4, 6, x), lerp(-21, -11.4, y) * narrow), look = V3(0, lerp(7.4, 6, x), 0), fov = lerp(54, 40, y), roll = lerp(-4, 3, x) }, "climb", if self.calm then 0.4 else 0.1
 		end
+		if p.wait then
+			local s = t - (p.snap[#p.snap] or -9)
+			return away(STRAINS[1 + #p.snap], (1 - 0.1 * exp(-math.max(0, s) * 11) - 0.02 * math.min(t, 5)) * narrow), "chains" .. #p.snap, if #p.snap == 0 then 0.12 else soft
+		end
 		local step, since = Forge.step(self)
 		local quick = p.still - p.climb < 1.5
 		local v = STRAINS[if quick then 1 else math.max(0, step - 1) % #STRAINS + 1]
@@ -806,7 +872,7 @@ end
 
 local function bowls(self: any, d: Draw)
 	local w: Work, clock, phase, t = self.work, self.clock, self.phase, self.t
-	for i = 1, 5 do
+	for i = 1, w.bowls do
 		local thing: Bits.Loot? = if #w.things > 0 then w.things[(i - 1) % #w.things + 1] else nil
 		local start = hop(w, i)
 		local x = if phase == "melt" then at(t, start, start + HOP) else 0
@@ -971,12 +1037,26 @@ local function cracks(self: any, d: Draw)
 	end
 end
 
+-- where a chain is fixed, below and at the lid. side = -1 on the right of the screen, 1 on the left
+local function chain(side: number, lift: number): (Vector3, Vector3)
+	return V3(side * 8.8, 1.2, -4.4), V3(side * 3.5, lift + 2.6, -3.4)
+end
+-- the middle of it, for the hand that points there
+function Forge.link(self: any, side: number): Vector3
+	local foot, eye = chain(side, Forge.lift(self))
+	return foot:Lerp(eye, 0.55)
+end
+
 local function pressure(self: any, d: Draw)
 	local w: Work, clock, t = self.work, self.clock, self.t
 	local p = w.press :: Press
 	local still, push = Forge.still(self), Forge.strain(self)
 	local color = tint(self)
 	local step, since = Forge.step(self)
+	if p.wait and p.snap[1] then
+		step = 1
+		since = math.max(0, t - p.snap[#p.snap])
+	end
 	local lift = Forge.lift(self)
 	local rim = Set.Forge.rim
 	local gap = math.max(0.16, lift - rim)
@@ -1003,8 +1083,8 @@ local function pressure(self: any, d: Draw)
 	end
 	-- two chains hold the lid down, until they do not
 	for k, side in { -1, 1 } do
-		local foot, eye = V3(side * 8.8, 1.2, -4.4), V3(side * 3.5, lift + 2.6, -3.4)
-		local torn = t - p.snap[k]
+		local foot, eye = chain(side, lift)
+		local torn = if p.snap[k] then t - p.snap[k] else -1
 		if torn < 0 then
 			local x = Ease.outCubic(at(t, 0, 0.12))
 			Bits.chain(d, foot, foot:Lerp(eye, x), 0.25 * sin(clock * 61 + k) * push, IRON, 1.05)
@@ -1063,6 +1143,18 @@ local function omen(self: any, d: Draw, ebb: number)
 				d:zap(V3(sin(a) * 4.4, 4.9, cos(a) * 4.4), V3(sin(a + 0.4) * 3.3, lift + 0.6, cos(a + 0.4) * 3.3), 0.16, light:Lerp(WHITE, 0.4), 0.95, step + i * 5, 0.2)
 			end
 		end
+	end
+end
+
+-- a bowl that is not used yet: a slab of stone with an iron cross on it
+local function lids(w: Work, d: Draw)
+	for i = w.bowls + 1, 5 do
+		local cf = CF(Set.bowl(i) + V3(0, 0.62, 0)) * ANG(0, math.rad(Set.Forge.turns[i]), 0)
+		d:post(cf, 3.5, 0.6, STONE:Lerp(WHITE, 0.12), 1, "slate")
+		for k = 0, 1 do
+			d:box(cf * CF(0, 0.36, 0) * ANG(0, pi / 4 + k * pi / 2, 0), V3(3.5, 0.24, 0.62), IRON:Lerp(INK, 0.35), 1, "metal")
+		end
+		d:post(cf * CF(0, 0.5, 0), 1.1, 0.3, GOLD, 1, "metal")
 	end
 end
 
@@ -1176,6 +1268,10 @@ function Forge.draw(self: any, d: Draw, on: On, due: Due)
 		billet(self, d, heat, filled(self), ebb)
 	end
 	pillars(self, d)
+	if w.bowls < 5 then
+		on(d, "lids")
+		lids(w, d)
+	end
 	on(d, "bowls")
 	if phase == "lay" then
 		Hearth.draw(self, d)
@@ -1197,7 +1293,7 @@ function Forge.draw(self: any, d: Draw, on: On, due: Due)
 	on(d, "loose")
 	if phase == "melt" then
 		-- a splash for every emblem
-		for i = 1, 5 do
+		for i = 1, w.bowls do
 			local s = t - hop(w, i) - HOP
 			if s > 0 and s < 0.7 then
 				local thing = w.things[(i - 1) % math.max(1, #w.things) + 1]

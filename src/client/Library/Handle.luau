@@ -65,6 +65,19 @@ function Handle.alive(self: Handle): boolean
 	return self.live() ~= nil
 end
 
+-- The very first forge: bowls 1 to 4, on the fifth lies a lid of stone. From the first emblem on the fire burns in the
+-- element of the player's grimoire, whatever lies in the bowls, so lean() changes nothing here
+function Handle.first(self: Handle, element: string)
+	local show = open(self)
+	if show then
+		show.work.bowls, show.work.own = 4, element
+	end
+end
+-- a bowl that is open, or nil
+local function bowl(show: any, i: number?): number?
+	return if i and i <= show.work.bowls then i else nil
+end
+
 -- What lies on the ledge: up to six { id =, n = }. n = 0 is drawn dark, a hole in the list stays empty
 function Handle.shelf(self: Handle, list: { [number]: { id: string, n: number } })
 	local show, o = open(self)
@@ -112,24 +125,24 @@ end
 function Handle.near(self: Handle, i: number?)
 	local show = open(self)
 	if show then
-		Hearth.near(show, i)
+		Hearth.near(show, bowl(show, i))
 	end
 end
 -- lets go: into a bowl, or back to the ledge. Returns the seconds until it hits
 function Handle.drop(self: Handle, i: number?): number
 	local show = open(self)
-	return if show then Hearth.drop(show, i) else 0
+	return if show then Hearth.drop(show, bowl(show, i)) else 0
 end
 -- Puts an emblem into a bowl without a finger, or takes it out (nil). Returns the seconds until it hits
 function Handle.lay(self: Handle, i: number, id: string?): number
 	local show = open(self)
-	return if show then Hearth.lay(show, i, thing(id), if id then worth(id) else 0) else 0
+	return if show and bowl(show, i) then Hearth.lay(show, i, thing(id), if id then worth(id) else 0) else 0
 end
 
 -- the element it leans to: the colour of the fire
 function Handle.lean(self: Handle, id: string?)
 	local show = open(self)
-	if show then
+	if show and not show.work.own then
 		Forge.lean(show.work, id)
 	end
 end

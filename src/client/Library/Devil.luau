@@ -1,7 +1,7 @@
 --!strict
 -- What only a devil brings: eyes in the dark shelves, a tear in the air and the hands that open it, broken ground, the sun
 -- behind its back, what flies through the air around it, and the chains on its grimoire. Every great devil has a look of its
--- own (Ranks.look): hellfire, flies, the moon and black feathers, serpents, or a fan of burning blades.
+-- own (Ranks.look): hellfire, flies, the moon and black feathers, serpents, a fan of burning blades, or windows at night.
 -- Show.luau says when, this file says how it looks. No instances here.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
@@ -82,6 +82,12 @@ local function eye(d: Draw, cf: CFrame, w: number, lid: number, look: Look, side
 	elseif sign == "feather" then -- the eye of an owl
 		d:ball(cf, V3(0.86, 0.86 * lid, 0.28) * w, look.flame, alpha)
 		d:ball(cf * CF(0, 0, -0.1 * w), V3(0.42, 0.42 * lid, 0.26) * w, BLACK, alpha, "smooth")
+	elseif sign == "window" then -- not an eye: a light goes on behind a window
+		d:box(cf, V3(0.86, 1.02 * lid, 0.16) * w, look.color:Lerp(look.flame, 0.45), alpha)
+		d:box(cf * CF(0, 0, -0.08 * w), V3(0.08, 1.02 * lid, 0.12) * w, BLACK, alpha, "smooth")
+		if w > 3.5 and not d.low then
+			d:box(cf * CF(0, 0.12 * w * lid, -0.08 * w), V3(0.86, 0.08, 0.12) * w, BLACK, alpha, "smooth")
+		end
 	elseif sign == "blade" then -- a cut of white heat
 		d:ball(cf * ANG(0, 0, side * 0.3), V3(1.2, 0.26 * lid, 0.2) * w, look.hot, alpha)
 	else
@@ -139,7 +145,9 @@ function Devil.stare(d: Draw, root: CFrame, t: number, clock: number, look: Look
 	local x, y = lerp(0.95, 0, found) + sin(clock * 9) * 0.03, lerp(0.35, 0, found) * open
 	local mid = root * CF(0, 5.3, -3.05)
 	local color, hot, sign = look.color, look.hot, look.sign
-	d:ball(mid * CF(0, 0, 0.15), V3(6.1, 4.3 * open, 0.8), COAL, 1, "smooth")
+	if sign ~= "window" then
+		d:ball(mid * CF(0, 0, 0.15), V3(6.1, 4.3 * open, 0.8), COAL, 1, "smooth")
+	end
 	if sign == "swarm" then
 		d:ball(mid, V3(5.5, 3.9 * open, 0.9), look.deep, 1, "smooth")
 		for _, cell in comb(if d.low then 2 else 3) do
@@ -156,6 +164,20 @@ function Devil.stare(d: Draw, root: CFrame, t: number, clock: number, look: Look
 		local wide = lerp(1.1, 1.9, found) + 0.5 * beat
 		d:ball(mid * CF(x, y, -0.36), V3(wide, wide * open, 0.8), BLACK, 1, "smooth")
 		d:ball(mid * CF(x - 0.5, 0.62 * open, -0.74), 0.46 * open, WHITE, 1)
+	elseif sign == "window" then
+		-- a window opens in the ink. It is night in there, and two narrow eyes stand behind the bars
+		d:box(mid * CF(0, 0, 0.2), V3(6, 6 * open, 0.5), COAL, 1, "smooth")
+		d:box(mid * CF(0, 0, 0.1), V3(5.4, 5.4 * open, 0.5), color, 1)
+		d:box(mid * CF(0, 0, 0), V3(5, 5 * open, 0.5), look.deep:Lerp(BLACK, 0.35 - 0.3 * beat), 1, "smooth")
+		for i = 1, if d.low then 5 else 14 do
+			local px, py = (rand(i * 3.1) - 0.5) * 4.6, (rand(i * 7.7) - 0.5) * 4.6
+			d:ball(mid * CF(px, py * open, -0.28), (0.07 + 0.13 * rand(i * 5.3)) * (0.6 + 0.4 * sin(clock * 3 + i * 2)), look.flame)
+		end
+		for side = -1, 1, 2 do
+			d:ball(mid * CF(x * 0.8 + side * 1.05, y * 0.8, -0.34) * ANG(0, 0, side * 0.3), V3(1.5 + 0.2 * beat, (0.36 + 0.16 * beat) * open, 0.2), WHITE, 1)
+		end
+		d:box(mid * CF(0, 0, -0.5), V3(0.24, 5.2 * open, 0.2), COAL, 1, "smooth")
+		d:box(mid * CF(0, 0.9 * open, -0.5), V3(5.2, 0.24, 0.2), COAL, 1, "smooth")
 	elseif sign == "blade" then
 		-- no lid and no pupil: an iris of blades around white heat
 		local n = if d.low then 9 else 18
@@ -341,7 +363,18 @@ function Devil.hands(d: Draw, edge: Edge, grip: number, clock: number, look: Loo
 end
 
 -- ───────────────────────── on the ground ─────────────────────────
--- What breaks through the page where it lands, high behind and nothing in front: feathers, plates of scale or blades
+-- a window that hangs in nothing, seen from both sides: frame, glass and bars
+local function pane(d: Draw, cf: CFrame, w: number, h: number, look: Look, lit: number, alpha: number)
+	local thick = math.max(0.1, w * 0.07)
+	d:box(cf, V3(w, h, thick), COAL, alpha, "smooth")
+	d:box(cf, V3(w * 0.8, h * 0.86, thick * 1.5), look.deep:Lerp(look.color, lit), alpha)
+	d:box(cf, V3(w * 0.09, h * 0.86, thick * 2.1), COAL, alpha, "smooth")
+	if not d.low then
+		d:box(cf * CF(0, h * 0.12, 0), V3(w * 0.8, w * 0.09, thick * 2.1), COAL, alpha, "smooth")
+	end
+end
+
+-- What breaks through the page where it lands, high behind and nothing in front: feathers, plates of scale, blades or windows
 local function thorn(d: Draw, foot: Vector3, way: Vector3, long: number, look: Look, i: number)
 	local dir = way.Unit
 	local mid, turn = foot + dir * long * 0.42, along(Vector3.zero, dir)
@@ -353,9 +386,26 @@ local function thorn(d: Draw, foot: Vector3, way: Vector3, long: number, look: L
 	elseif look.sign == "blade" then
 		d:ball(turn, V3(0.3, long, long * 0.16), GOLD:Lerp(BLACK, 0.3 * (i % 2)), 1, "metal")
 		d:cone(CF(foot) * turn.Rotation, long * 0.05, long * 1.02, look.hot)
+	elseif look.sign == "window" then
+		pane(d, turn * ANG(0, 0.4 * (i % 3 - 1), 0), long * 0.5, long, look, 0.5 + 0.35 * (i % 2), 1)
 	else
 		d:box(turn * ANG(0, 0.5 * (i % 3 - 1), 0), V3(long * 0.12, long, long * 0.34), COAL:Lerp(look.deep, 0.35), 1, "basalt")
 		d:box(turn * CF(-0.05, -long * 0.1, 0) * ANG(0, 0.5 * (i % 3 - 1), 0), V3(long * 0.15, long * 0.72, long * 0.1), look.color)
+	end
+end
+
+-- the blow when it lands. The one of the fire kit throws orange sparks, whatever colour the fire has
+local function blow(d: Draw, mid: Vector3, s: number, size: number, look: Look)
+	local tone = Devil.tone(look)
+	if look.sign == "fire" then
+		Blaze.blast(d, mid, s, size, tone)
+	elseif s < 0.3 then
+		if s < 0.13 then
+			d:emit("fireball", CF(mid), V3(size * 0.3, size * 0.1, size * 0.3), size / 7, 1, tone.core)
+			d:emit("burst", CF(mid), V3(size * 0.3, 0.3, size * 0.3), size / 9, 1, run(look.hot, look.color))
+			d:emit("roll", CF(mid), V3(size * 0.4, 0.3, size * 0.4), size / 9, 1.4, run(look.color:Lerp(BLACK, 0.45), look.deep))
+		end
+		d:light(mid + V3(0, size * 0.2, 0), look.color, size * 2.6, 1.5 * (1 - s / 0.3))
 	end
 end
 
@@ -380,7 +430,7 @@ function Devil.ground(d: Draw, s: number, clock: number, look: Look, calm: boole
 		end
 	end
 	if s < 1.5 then
-		Blaze.blast(d, mid, s, 20, tone)
+		blow(d, mid, s, 20, look)
 		for k = 0, 2 do
 			local x = at(s, k * 0.09, 0.6 + k * 0.14)
 			d:ring(CF(0, Set.BookTop + 0.4 + k * 0.5, 0), 3 + (34 - k * 7) * Ease.outCubic(x), 2 * (1 - x) + 0.05, if k == 1 then look.hot else look.color, 1 - x)
@@ -574,6 +624,41 @@ function SUN.blade(d: Draw, c: Vector3, r: number, clock: number, x: number, loo
 	d:emit("embers", CF(c + V3(0, 0, 1.4)), V3(r * 2.6, r * 2, 1), 1.7, 1.6 * x)
 end
 
+-- the smallest room: windows inside of windows, each one turned a little further than the last. In the middle is a light
+function SUN.window(d: Draw, c: Vector3, r: number, clock: number, x: number, look: Look)
+	local n = if d.low then 6 else 12
+	local twist = 0.13 + 0.05 * sin(clock * 0.6)
+	local near = 1 / (cos(twist) + sin(twist)) -- just small enough to fit into the one around it
+	local side, turned = r * 1.95, 0.1 * sin(clock * 0.35)
+	for i = 1, n do
+		local open = Ease.back(at(x, 0.05 * i, 0.05 * i + 0.4))
+		if open > 0.02 then
+			local frame = CF(c + V3(0, 0, 1.4 - 0.1 * i)) * ANG(0, 0, turned)
+			local s = side * open
+			-- night outside, and lighter with every room. A slow wave of light runs inwards
+			local f = math.clamp((i - 1) / (n * 0.45) + 0.1 * sin(clock * 2.2 - i * 0.8), 0, 1)
+			local wall = if f < 0.45 then look.deep:Lerp(look.color, f / 0.45) else look.color:Lerp(look.hot, (f - 0.45) / 0.55)
+			d:box(frame, V3(s, s, 0.08), if i == 1 then look.flame else look.deep:Lerp(BLACK, 0.3), 1, if i == 1 then nil else "smooth")
+			d:box(frame * CF(0, 0, -0.05), V3(s - r * 0.045, s - r * 0.045, 0.08), wall, 1)
+		end
+		side, turned = side * near * 0.985, turned + twist
+	end
+	local last = CF(c + V3(0, 0, 1.4 - 0.1 * n - 0.1)) * ANG(0, 0, turned)
+	d:box(last, V3(side, side, 0.1) * x, look.hot, x)
+	glow(d, c, r * 0.8, look.color, 0.6 * x)
+	-- stars around it, and somebody has drawn lines between them
+	local stars, before = if d.low then 7 else 15, nil :: Vector3?
+	for i = 1, stars do
+		local a = (i + 0.5 * rand(i * 4.7)) / stars * 2 * pi + clock * 0.02
+		local p = rim(c, a, r * (1.42 + 0.3 * rand(i * 2.3)), 1.5)
+		d:ball(p, r * (0.022 + 0.03 * rand(i * 6.1)) * (0.7 + 0.3 * sin(clock * 2.4 + i * 1.9)) * x, look.hot, 1)
+		if before and i % 5 ~= 0 then
+			d:beam(before, before:Lerp(p, at(x, 0.4, 1)), r * 0.007, look.flame, 0.6 * x)
+		end
+		before = p
+	end
+end
+
 -- What stands behind it instead of a halo, as big as a house. r = its radius
 function Devil.sun(d: Draw, c: Vector3, r: number, clock: number, x: number, look: Look)
 	if x <= 0 then
@@ -661,6 +746,24 @@ function AIR.blade(d: Draw, o: Place, look: Look)
 	end
 	d:emit("blaze", CF(0, o.y + 0.2, o.r * 0.55), V3(o.r * 2.3, 0.3, o.r * 0.5), 1.2, on, Devil.tone(look).pour)
 	d:emit("embers", CF(0, o.y + 1, 0), V3(o.r * 3, 1, o.r * 2), 1.4, 1.6 * on)
+end
+
+function AIR.window(d: Draw, o: Place, look: Look)
+	local on = at(o.s, 0, 0.5)
+	local n = if d.low then 4 else 10
+	for i = 1, n do
+		-- windows hang around it and turn, and now and then a light goes on in one of them
+		local a = (i + 0.4 * rand(i * 3.3)) / n * 2 * pi + o.clock * 0.16
+		local back = 0.5 + 0.5 * cos(a)
+		local p = out(a, o.r * (1.55 + 0.5 * rand(i * 2.7)), o.y + o.top * (0.25 + 0.75 * rand(i * 5.9)) + 0.4 * sin(o.clock * 0.9 + i * 2))
+		local size = (0.7 + 0.8 * back) * Ease.back(at(o.s, 0.04 * i, 0.04 * i + 0.4))
+		if size > 0.05 then
+			local lit = if (o.clock * 0.35 + rand(i * 8.3)) % 1 < 0.4 then 1 else 0.25
+			pane(d, CF(p) * ANG(0.3 * sin(o.clock * 0.7 + i), a + 0.7 * sin(o.clock * 0.5 + i * 1.7), 0.35 * sin(o.clock * 0.6 + i * 2.3)), size, size * 1.35, look, lit, 1)
+		end
+	end
+	d:emit("sparkle", CF(0, o.y + o.top * 0.6, 0), V3(o.r * 3, o.top, o.r * 2), 1.2, 1.5 * on, run(look.hot, look.flame))
+	d:emit("mist", CF(0, o.y + 0.5, 0), V3(o.r * 3, 0.6, o.r * 2), 1.7, 1.3 * on, run(look.color:Lerp(BLACK, 0.35), look.deep))
 end
 
 -- everything that goes on around it for as long as it stands there: low flames in its colour, and what its sign brings

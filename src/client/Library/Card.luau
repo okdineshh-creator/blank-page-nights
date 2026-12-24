@@ -205,10 +205,15 @@ local function winner(pen: Pen, show: any, info: Info)
 	end
 	Pieces.stamp(pen, left - 60, top + 47, mark, color, size, new, 1)
 
-	pen:text(left, top + 130, win.line, { size = 15.5, color = C.oldPage, font = "body", alpha = at(t, 0.55, 0.72), align = -1, wrap = room })
+	-- Never more than two lines of it, a long one gets smaller letters. Whole sentences are about 1.15 as wide as labels.
+	-- Two lines need a little more room below the rank, and so does everything under them
+	local long = wide(win.line, 1.15)
+	local letter = math.min(15.5, room * 1.84 / math.max(1, long))
+	local lower = if long * letter > room then 7 else 0
+	pen:text(left, top + 130 + lower, win.line, { size = letter, color = C.oldPage, font = "body", alpha = at(t, 0.55, 0.72), align = -1, wrap = room })
 
 	-- powers one by one, two in a line
-	local column, y = 0, top + 173
+	local column, y = 0, top + 173 + lower
 	for i, p in win.powers do
 		if p.wide and column == 1 then
 			column, y = 0, y + 45
@@ -240,7 +245,7 @@ local function winner(pen: Pen, show: any, info: Info)
 			local pop = Ease.back(s)
 			sticker(pen, left + wide(win.what, 18) + 64, top + 4, "New", 16 * math.max(0.1, pop), C.goldPale, s, 5)
 		else
-			local low = top + 250
+			local low = top + 250 + lower
 			local words, from = "", left
 			if win.from then
 				words = `Better rank: {win.from} to {win.letter}`
@@ -424,10 +429,37 @@ local function ladder(pen: Pen, steps: { any }, step: number, since: number, alp
 	end
 end
 
+-- The very first forge is learned in four steps. The first two, laying the emblems in and heating them, belong to the
+-- screen that holds them (UI/Screens/Forge): its line and diamonds have the same place and size, so that it reads as one.
+-- since = seconds of this step, done = seconds since it was finished
+local STEPS = 4
+local function lesson(pen: Pen, step: number, words: string, since: number, done: number?, clock: number, ring: boolean)
+	local x, y = pen.w / 2, 42
+	local gone = if done then at(done, 0.05, 0.2) else 0
+	local a = at(since, 0, 0.06)
+	pen:box(x, y + 10, 340, 100, C.ink, 0.6 * at(since, 0, 0.2) * (1 - gone), { fade = "both" })
+	pen:text(x, y, words, { size = 40 * lerp(1.5, 1, Ease.outCubic(at(since, 0, 0.16))), color = C.parchment, font = "title", alpha = a * (1 - gone), line = C.ink, width = 3.4 })
+	local low = 1 - (if done then at(done, 0.35, 0.5) else 0)
+	for i = 1, STEPS do
+		local dx, dy = x + (i - (STEPS + 1) / 2) * 30, y + 38
+		local last: number? = if i == step then done elseif i == step - 1 and ring then since else nil
+		local hit = if last then math.exp(-last * 7) else 0
+		if last and last < 0.45 then
+			local open = Ease.outCubic(at(last, 0, 0.45))
+			pen:box(dx, dy, 14 + 46 * open, 14 + 46 * open, C.gold, 0, { round = 7 + 23 * open, line = C.goldPale, width = 4 * (1 - open) + 0.4, lineAlpha = (1 - at(last, 0.25, 0.45)) * low })
+		end
+		local now = i == step and not done
+		local size = 13 + 8 * hit + (if now then 3 + 2 * math.sin(clock * 7) else 0)
+		diamond(pen, dx, dy, size + 5, C.ink, 0.85 * low)
+		diamond(pen, dx, dy, size, if i < step or i == step and done then C.gold:Lerp(C.white, hit) elseif now then C.white else C.textQuiet:Lerp(C.ink, 0.35), low)
+	end
+end
+
 -- How well a blow was timed, over the mould; the rings that close around it; and what it all adds up to at the top.
 local MARKS: { [string]: Color3 } = { Perfect = C.goldPale, Great = C.white, Good = C.textOnInk }
 local function anvil(pen: Pen, show: any, info: Info)
 	local work: Forge.Work = show.work
+	local learn = work.kind.lesson == true
 	local phase, t, clock = show.phase, show.t, show.clock
 	local w, h = pen.w, pen.h
 	local tone = work.tone
@@ -435,9 +467,9 @@ local function anvil(pen: Pen, show: any, info: Info)
 
 	-- what the player is asked to do, and how much of it is done
 	local y = h - 40
+	local how = if info.device == "keys" then "Click" elseif info.device == "pad" then "Press A" else "Tap"
 	if phase == "heat" then
 		local many = work.kind.pumps
-		local how = if info.device == "keys" then "Click" elseif info.device == "pad" then "Press A" else "Tap"
 		local a = at(t, 0, 0.15)
 		plate(pen, w / 2, y, 232, 50, a)
 		pen:text(w / 2, y - 8, how .. " to raise the fire", { size = 19 * (1 + 0.05 * math.sin(clock * 6)), color = C.textOnInk, alpha = a })
@@ -446,7 +478,32 @@ local function anvil(pen: Pen, show: any, info: Info)
 			diamond(pen, w / 2 + (i - (many + 1) / 2) * 20, y + 12, 8 + 8 * fresh, if i <= #work.pumped then tone.light else C.night, a, C.gold)
 		end
 	end
-	if phase == "press" and not Forge.still(show) then
+	if phase == "press" and learn then
+		-- two chains hold the lid. The hand shows the one that is next
+		local p = work.press :: Forge.Press
+		local torn = #p.snap
+		local done: number? = if torn >= 2 then t - p.snap[2] else nil
+		if not done or done < 0.5 then
+			lesson(pen, 4, how .. " to open", t - 0.15, done, clock, false)
+		end
+		if not done then
+			local side = if torn == 0 then -1 else 1
+			local since = t - (p.snap[torn] or 0.1)
+			local a = at(since, 0.15, 0.3)
+			local x, my = Forge.spot(show.shot, w, h, Forge.link(show, side))
+			local beat = clock % 0.95
+			local down = bump(at(beat, 0.25, 0.6))
+			local open = Ease.outCubic(at(beat, 0.42, 0.85))
+			pen:box(x, my, 20 + 60 * open, 20 + 60 * open, C.gold, 0, { round = 10 + 30 * open, line = C.goldPale, width = 4.5 * (1 - open) + 0.3, lineAlpha = a * (if beat > 0.42 then 1 - open else 0) })
+			Pieces.finger(pen, x, my, 62, down, a, info.device == "pad")
+			plate(pen, w / 2, y, 210, 50, a)
+			pen:text(w / 2, y - 8, "Break both chains", { size = 19, color = C.textOnInk, alpha = a })
+			for i = 1, 2 do
+				local fresh = if p.snap[i] then math.exp(-(t - p.snap[i]) * 6) else 0
+				diamond(pen, w / 2 + (i - 1.5) * 24, y + 12, 10 + 9 * fresh, if i <= torn then C.goldPale else C.night, a, C.gold)
+			end
+		end
+	elseif phase == "press" and not Forge.still(show) then
 		-- the whole way from F to SS, and the letter it has reached
 		local step, last = Forge.step(show)
 		ladder(pen, show.win.steps, step, last, at(t, 0, 0.12))
@@ -481,6 +538,13 @@ local function anvil(pen: Pen, show: any, info: Info)
 	end
 	-- what to do is said once, how far it has come stays
 	local many = work.kind.strikes
+	if learn then
+		lesson(pen, 3, "Strike it", t, if n >= many then since else nil, clock, true)
+		-- the hand comes down in the moment the rings meet, until the player has done it once. Later only if nobody taps
+		if ring and n < many and (n == 0 or work.loop > 0) then
+			Pieces.finger(pen, x + r * 0.16, my + r * 0.12, 62, bump(at(ring, 0.86, 1.14)), at(t, 0.3, 0.4), info.device == "pad")
+		end
+	end
 	local over = 1 - (if n >= many then at(since, 0.3, 0.5) else 0)
 	local told = if n == 0 then 1 elseif n == 1 then 1 - at(since, 0.1, 0.3) else 0
 	if told > 0 then
@@ -509,7 +573,7 @@ local function anvil(pen: Pen, show: any, info: Info)
 	end
 	-- the forge factor, growing with every blow
 	local factor = Forge.factor(work)
-	if factor and work.most then
+	if factor and work.most and not learn then
 		local before = factor
 		if n > 0 and not work.points or n >= work.kind.strikes then
 			before = factor - (work.marks[n] or 0) * (if work.kind.pumps > 0 then 0.7 else 1) / work.kind.strikes * work.most
@@ -535,6 +599,10 @@ function Card.draw(pen: Pen, show: any, info: Info)
 		size = 24 * (1 - at(t, 0, 0.3))
 	elseif phase == "heat" or phase == "strike" then
 		size = 0
+	elseif phase == "press" and work and work.kind.lesson then
+		-- the picture stays open while the player has something to do
+		local climb = (work.press :: Forge.Press).climb
+		size = 24 * Ease.outCubic(at(t, climb, climb + 0.3)) + (if Forge.still(show :: any) then 30 else 0)
 	elseif phase == "press" then
 		size = 24 * Ease.outCubic(at(t, 0, 0.3)) + (if Forge.still(show :: any) then 30 else 0)
 	elseif phase == "enter" then
@@ -603,7 +671,7 @@ function Card.draw(pen: Pen, show: any, info: Info)
 	end
 
 	-- a promise that was made before the show
-	if show.sure and (phase == "melt" or phase == "heat" or phase == "fill" or phase == "hush" and not show.short and not work) then
+	if show.sure and not (work and work.kind.lesson) and (phase == "melt" or phase == "heat" or phase == "fill" or phase == "hush" and not show.short and not work) then
 		local s = if work then (if phase == "melt" then t else 9) else show.clock - 0.4
 		local x = Ease.back(at(s, 0.1, 0.5))
 		local sure = show.win.steps[show.sure]
