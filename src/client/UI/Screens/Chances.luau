@@ -5,7 +5,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Odds = require(Shared:WaitForChild("Rules"):WaitForChild("Odds"))
-local Rule = require(Shared:WaitForChild("Rules"):WaitForChild("Forge"))
+local Mix = require(Shared:WaitForChild("Rules"):WaitForChild("Mix"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
@@ -60,23 +60,26 @@ local function vessel(view: any): List
 	return { title = "Everyone inside", line = "Every new place brings three more knights", rows = rows }
 end
 
--- the beasts for the loot and the charm that lie on the anvil right now
+-- the beasts for the emblems and the ink that are in the forge right now
 local function forge(view: any): List
-	local recipe, charm = Anvil.now(view)
+	local mix, charm = Anvil.now()
 	local rows: { Row } = {}
-	for _, entry in Rule.odds(view, recipe, charm) do
+	for _, entry in Mix.odds(view, mix, charm) do
 		local rank = if entry.devil then Content.devil else Content.rank[entry.rank]
 		table.insert(rows, { name = Content.beast[entry.id].name, word = if entry.devil then rank.name else `Rank {rank.name}`, color = rank.color, order = rank.order, share = entry.units / Odds.Total })
 	end
-	local with: { string } = {}
+	local n = 0
+	for _ in mix do
+		n += 1
+	end
+	local with = { if n == 0 then "No emblems yet" elseif n == 1 then "1 emblem" else `{n} emblems` }
 	if charm then
 		table.insert(with, if charm == "ultra" then "Ultra Luck" else "Lucky Ink")
 	end
 	if (view.devil or 0) > 0 then
 		table.insert(with, "Devil Ink")
 	end
-	local loot = Content.lootItem[next(Rule.needs(view, recipe)) :: string].name
-	return { title = "Every beast", line = `{loot}{if #with > 0 then " with " .. table.concat(with, " and ") else ""}, luck x{string.format("%.2f", Rule.strength(view.luck or 1, recipe, charm))}`, rows = rows }
+	return { title = "Every beast", line = `{table.concat(with, ", ")}, luck {math.floor(Mix.strength(view.luck or 1, mix, charm) * 100 + 0.5)}%`, rows = rows }
 end
 
 local LISTS: { [string]: (any) -> List } = { altar = altar, library = vessel, forge = forge }

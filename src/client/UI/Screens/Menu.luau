@@ -1,5 +1,5 @@
 --!strict
--- Opens the book at the right page and keeps track of where the player is.
+-- Opens the book at the right page and keeps track of where the player is. The forge is no page but a place of its own.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
@@ -10,6 +10,7 @@ local Keys = require(Parts.Keys)
 local Link = require(Parts.Link)
 local Ready = require(Parts.Ready)
 local Spread = require(Parts.Spread)
+local Forge = require(script.Parent.Forge)
 
 local Menu = { changed = Signal.new() } -- fires with true when the book opens and false when it closes
 
@@ -28,7 +29,7 @@ local TABS: { Spread.Tab } = {
 local PAGES: { [string]: { file: string, tab: string } } = {
 	home = { file = "Home", tab = "home" }, rebirth = { file = "Rebirth", tab = "home" }, welcome = { file = "Welcome", tab = "home" },
 	map = { file = "Map", tab = "map" },
-	loot = { file = "Sell", tab = "loot" }, forge = { file = "Forge", tab = "loot" }, pages = { file = "ForgeBook", tab = "loot" }, power = { file = "Upgrades", tab = "loot" },
+	loot = { file = "Sell", tab = "loot" }, forge = { file = "", tab = "loot" }, pages = { file = "ForgeBook", tab = "loot" }, power = { file = "Upgrades", tab = "loot" },
 	book = { file = "Grimoire", tab = "book" }, skills = { file = "Spells", tab = "book" }, altar = { file = "Altar", tab = "book" }, library = { file = "Vessel", tab = "book" },
 	chances = { file = "Chances", tab = "book" },
 	beasts = { file = "Beasts", tab = "team" }, train = { file = "Train", tab = "team" }, allies = { file = "Allies", tab = "team" },
@@ -111,19 +112,28 @@ local function draw(api: any)
 end
 
 function Menu.isOpen(): boolean
-	return spread ~= nil
+	return spread ~= nil or Forge.isOpen()
 end
 function Menu.current(): string?
 	return current
 end
 
-function Menu.close()
+-- puts the book away without telling anybody. True when it was open
+local function shut(): boolean
 	local s = spread
 	spread, current, detail = nil, nil, nil
 	release()
 	clean:clean()
 	if s then
 		s:close()
+	end
+	return s ~= nil
+end
+
+function Menu.close()
+	local place = Forge.isOpen()
+	Forge.close()
+	if shut() or place then
 		Menu.changed:fire(false)
 	end
 end
@@ -137,6 +147,18 @@ function Menu.open(api: any, name: string, more: any?)
 		api.toast("Nothing is for sale yet", "plain")
 		return
 	end
+	if name == "forge" then
+		if not Forge.isOpen() then
+			local open = shut()
+			Forge.open(api)
+			if not open and Forge.isOpen() then
+				Menu.changed:fire(true)
+			end
+		end
+		return
+	end
+	local place = Forge.isOpen()
+	Forge.close()
 	detail = more
 	local before = current
 	current = name
@@ -151,7 +173,9 @@ function Menu.open(api: any, name: string, more: any?)
 				step(api, by)
 			end, Menu.close),
 		}
-		Menu.changed:fire(true)
+		if not place then
+			Menu.changed:fire(true)
+		end
 	elseif before ~= name then
 		local back = (table.find(ORDER, before or "") or 0) > (table.find(ORDER, name) or 0)
 		spread:turn(tabOf(name, more), back)
@@ -164,7 +188,10 @@ end
 -- the screen changed size: build the same page again
 function Menu.again(api: any)
 	local name, more = current, detail
-	if name and spread then
+	if Forge.isOpen() then
+		Forge.close()
+		Forge.open(api)
+	elseif name and spread then
 		clean:clean()
 		release()
 		spread:close()

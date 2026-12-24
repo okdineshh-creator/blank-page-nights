@@ -224,6 +224,11 @@ Scenes.gateBoss = wall("mid", "kilnDeep", 9, { id = 1, level = 9, index = 6, cou
 Scenes.gateFirst = wall("early", "chimewick", 1, { id = 1, level = 1, index = 1, count = 9, kind = "wave", recommended = 60, bonus = 0 })
 Scenes.gateNext = wall("mid", "kilnDeep", 9, { id = 1, level = 10, index = 1, count = 9, kind = "wave", next = true, recommended = 130000, back = 22, bonus = 0.36 })
 Scenes.gateShut = wall("mid", "kilnDeep", 12, { id = 1, level = 13, index = 9, count = 9, kind = "wave", shut = "Rebirth to open Level 13", recommended = 91000, back = 22, bonus = 0.36 })
+-- the wave pays while the choice comes in
+Scenes.gatePay = wall("early", "chimewick", 1, { id = 1, level = 1, index = 5, count = 9, kind = "wave", recommended = 170, back = 23.6, bonus = 0.16 }, function(stage)
+	stage.Run.fire("clear", { ink = 48, power = 7, torn = 0 })
+	stage.run(1)
+end)
 -- picking things up after a wave
 Scenes.take = wall("mid", "kilnDeep", 9, { id = 1, level = 9, index = 5, count = 9, kind = "wave", recommended = 91000, back = 14, bonus = 0.2 }, function(stage)
 	stage.place()
@@ -370,6 +375,20 @@ Scenes.sell = page("loot", "mid")
 Scenes.sellNew = page("loot", "early")
 Scenes.forge = page("forge", "mid")
 Scenes.forgeNew = page("forge", "early")
+-- five emblems lie in it, two pairs of neighbours match
+Scenes.forgeFull = { play = function(stage)
+	stage.State.play("mid")
+	stage.State.set({ loot = { scrap = 182, shard = 96, gear = 44, bone = 21, feather = 13, scale = 9, horn = 6, gem = 4, frostTear = 1 }, lucky = 3 })
+	stage.UI.start()
+	stage.run(0.3)
+	stage.UI.open("forge")
+	stage.run(1)
+	for _, name in { "Bright Feather", "Bright Feather", "Dawn Gem", "Deep Scale", "Deep Scale", "Lucky Ink" } do
+		press(stage, name)
+		stage.run(0.8)
+	end
+	return { settle = 0.7, world = { element = "sound", colour = 0.8 } }
+end }
 Scenes.forgeLate = page("forge", "late")
 -- Devil Ink still covers seven forges
 Scenes.forgeDevil = page("forge", "mid", function(stage)
@@ -545,7 +564,35 @@ local function tap(name)
 	end
 end
 Scenes.filmSell = filmed("loot", "mid", 2.6, { { 1.0, tap("Bent Gear") }, { 1.7, tap("Old Bone") } })
-Scenes.filmForge = filmed("forge", "mid", 5.2, { { 1.3, tap("Lucky Ink") }, { 2.8, tap("Ultra Luck") }, { 4.3, tap("Gold") } })
+-- a chest with something of every magic
+local function rich(stage)
+	stage.State.set({ loot = { scrap = 182, shard = 96, gear = 44, bone = 21, feather = 13, scale = 9, horn = 6, gem = 4, frostTear = 1 }, luck = 1.59, lucky = 3 })
+end
+local function find(stage, name)
+	for _, item in stage.player:FindFirstChild("PlayerGui"):GetDescendants() do
+		if item.Name == name and item:IsA("TextButton") then
+			return item
+		end
+	end
+	error("no button called " .. name)
+end
+-- a finger carries an emblem into a socket, or holds a button
+local function carry(name, socket)
+	return function(stage)
+		stage.place()
+		local to = find(stage, "Socket" .. socket)
+		stage.drag(find(stage, name), to.AbsolutePosition + to.AbsoluteSize / 2, 0.6)
+	end
+end
+local function hold(name, seconds)
+	return function(stage)
+		stage.drag(find(stage, name), nil, seconds)
+	end
+end
+Scenes.filmForge = filmed("forge", "mid", 11, {
+	{ 1.2, carry("Bright Feather", 1) }, { 2.5, carry("Bright Feather", 2) }, { 3.8, carry("Dawn Gem", 3) }, { 5.1, tap("Bright Feather") },
+	{ 6, carry("Frost Tear", 5) }, { 7.6, tap("Lucky Ink") }, { 9, hold("Gold", 1.3) },
+}, rich)
 Scenes.filmPages = filmed("pages", "mid", 2, { { 1.1, tap("frostPsalter") } })
 Scenes.filmPower = filmed("power", "mid", 2.4, { { 1.0, function(stage)
 	stage.State.set({ ups = { ["power.strength"] = 8, ["power.life"] = 4, ["power.ink"] = 2, ["power.luck"] = 5, ["power.bag"] = 3, ["power.reach"] = 1 } })

@@ -13,6 +13,7 @@ local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Plate = require(Parts.Plate)
+local Guide = require(script.Parent.Guide)
 
 local C = Theme.Color
 local at, px = Fit.at, Fit.px
@@ -129,9 +130,9 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 		Motion.pop(label, 1.35, "normal")
 	end
 
-	-- what the round paid: it counts up under the bar at the top, then flies to where it is kept
+	-- what the round paid: it counts up below the choice at the wall, then flies to where it is kept
 	local function pay(e: any)
-		local place = at(0.5, 0, 0, 92)
+		local place = at(0.5, 0, 0, math.max(70, Guide.bottom() + 5) + Fit.pick(103, 107, 111))
 		local row = Make.box(gui, at(0, 360, 0, 36), place, { AnchorPoint = Vector2.new(0.5, 0), Name = "Pay" })
 		Make.list(row, true, 8, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
 		local parts: { any } = {}

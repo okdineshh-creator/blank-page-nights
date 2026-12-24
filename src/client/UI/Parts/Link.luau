@@ -45,6 +45,11 @@ function Link.sound(name: string, options: any?)
 	task.spawn(Link.call, Link.Sound, "play", name, options)
 end
 
+-- ends a sound that is still playing
+function Link.hush(name: string)
+	Link.call(Link.Sound, "stop", name)
+end
+
 -- true when the fight is played with thumbs on the screen, false with keys or a pad
 function Link.thumbs(): boolean
 	local Input, touch = Link.Input, UserInputService.TouchEnabled and not UserInputService.MouseEnabled
@@ -54,17 +59,22 @@ end
 -- buttons other screens want to point at or fly things to: spots.ink = the purse. Set again after every rebuild
 Link.spots = {} :: { [string]: GuiObject }
 
--- true while the Endless Library show is on screen
-function Link.showing(): boolean
+-- the Endless Library, nil when it is not there
+local function library(): any
 	local module = Client:FindFirstChild("Library")
 	if not module or not module:IsA("ModuleScript") then
-		return false
+		return nil
 	end
-	local ok, library: any = pcall(need, module)
-	if not ok or type(library) ~= "table" or type(library.busy) ~= "function" then
-		return false
-	end
-	return (library :: any).busy() == true
+	local ok, value: any = pcall(need, module)
+	return if ok and type(value) == "table" then value else nil
+end
+-- true while its show is on screen
+function Link.showing(): boolean
+	return Link.call(library(), "busy") == true
+end
+-- its forge in 3D, to stand behind the dials: lay, lean, heat, spot and close. nil when it cannot be shown right now
+function Link.forge(): any
+	return Link.call(library(), "forge")
 end
 
 function Link.setting(name: string, default: string): string

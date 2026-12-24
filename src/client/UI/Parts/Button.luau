@@ -46,7 +46,9 @@ function Button.bare(parent: Instance?, size: UDim2, position: UDim2?, fn: () ->
 			return
 		end
 		last = os.clock()
-		Link.sound(sound or "ui.tap")
+		if sound ~= "" then
+			Link.sound(sound or "ui.tap")
+		end
 		fn()
 	end)
 	return b
@@ -157,10 +159,13 @@ function Button.lines(b: TextButton, words: string, sub: string, size: number, o
 	return line(-size, size, o.icon, words, "number"), line(1, size * 0.72, o.subIcon, sub, "label")
 end
 
--- a gold button that has to be held. It fills with light and empties again when you let go too early
+-- a gold button that has to be held. It fills with light and empties again when you let go too early.
+-- options: step(share) hears how far it is, and 0 when it was let go. hum = its sound while it is held, loose = let go
 function Button.hold(parent: Instance?, words: string, size: UDim2, position: UDim2, seconds: number, fn: () -> (), options: Options?): TextButton
 	local b = Button.gold(parent, words, size, position, function() end, options)
 	b.Name = "Hold"
+	local o: { [string]: any } = options or {}
+	local step: ((number) -> ())?, hum: string = o.step, o.hum or "ui.hold"
 	local light = Make.box(b:FindFirstChild("Paint", true), UDim2.fromScale(0, 1), nil, { BackgroundColor3 = C.white, BackgroundTransparency = 0.45, Name = "Light" })
 	Make.corner(light, 5)
 	local turn = 0
@@ -170,8 +175,18 @@ function Button.hold(parent: Instance?, words: string, size: UDim2, position: UD
 		end
 		turn += 1
 		local mine = turn
-		Link.sound("ui.hold")
+		Link.sound(hum)
 		Motion.over(light, seconds, { Size = UDim2.fromScale(1, 1) }, Enum.EasingStyle.Linear)
+		if step then
+			local show = step
+			Motion.each(b, function(_, t)
+				if turn ~= mine or t >= seconds then
+					return false
+				end
+				show(t / seconds)
+				return true
+			end)
+		end
 		task.delay(seconds, function()
 			if turn == mine and b.Parent then
 				turn += 1
@@ -182,8 +197,14 @@ function Button.hold(parent: Instance?, words: string, size: UDim2, position: UD
 	b.InputEnded:Connect(function(input)
 		if isPress(input) or input.UserInputType == Enum.UserInputType.Gamepad1 or input.UserInputType == Enum.UserInputType.Keyboard then
 			turn += 1
-			Link.call(Link.Sound, "stop", "ui.hold")
+			Link.hush(hum)
+			if o.loose and light.Size.X.Scale > 0.05 and light.Size.X.Scale < 0.99 then
+				Link.sound(o.loose)
+			end
 			Motion.to(light, "quick", { Size = UDim2.fromScale(0, 1) })
+			if step then
+				step(0)
+			end
 		end
 	end)
 	return b

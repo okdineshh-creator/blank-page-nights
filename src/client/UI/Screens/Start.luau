@@ -130,7 +130,7 @@ function Start.build(clean: any, hide: (boolean) -> (), wait: number?)
 				if needBook then
 					bookAt = os.clock()
 					if not shown then
-						open("book", "Pick your magic", magics(), "chooseElement", wait)
+						open("book", "Choose your grimoire", magics(), "chooseElement", wait)
 					end
 				elseif shown == "book" then
 					task.wait(0.5)

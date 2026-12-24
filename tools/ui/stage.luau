@@ -165,15 +165,16 @@ local function insideOf(item)
 	end
 	return { V2.new(x, y), V2.new(w, h) }
 end
--- works out where everything is right now. A scene calls it before something flies from one place to another
+-- works out where everything is right now, for whatever flies from one place to another
 function Sim.place(root)
 	for _, item in root:GetDescendants() do
-		if item:IsA("GuiObject") then
+		if item:IsA("GuiObject") or item:IsA("ScreenGui") then
 			local area = Sim.areaOf(item)
 			item.AbsolutePosition, item.AbsoluteSize = area[1], area[2]
 		end
 	end
 end
+-- where something is, corner and size
 function Sim.areaOf(gui)
 	if not gui:IsA("ScreenGui") then
 		return insideOf(gui)
@@ -361,10 +362,50 @@ local stage = {
 		return sim:need("ReplicatedStorage/Shared/" .. path)
 	end,
 	tap = function(button)
+		Sim.place(player:FindFirstChild("PlayerGui"))
 		Sim.signalOf(button, "Activated"):Fire()
 	end,
 	place = function()
 		Sim.place(player:FindFirstChild("PlayerGui"))
+	end,
+	-- a finger takes a button and carries it somewhere, or with to = nil only holds it, for so many seconds
+	drag = function(button, to, seconds)
+		local playerGui = player:FindFirstChild("PlayerGui")
+		Sim.place(playerGui)
+		local service = sim.game:GetService("UserInputService")
+		local from = button.AbsolutePosition + button.AbsoluteSize / 2
+		local finger = { UserInputType = roblox.Enum.UserInputType.Touch, Position = roblox.Vector3.new(from.X, from.Y, 0) }
+		-- a round spot shows where it is
+		local layer = need("UI/Parts/Fit").layer("Finger", 200, true)
+		local spot = roblox.Instance.new("Frame")
+		spot.Size, spot.AnchorPoint = roblox.UDim2.fromOffset(size.h / 9, size.h / 9), V2.new(0.5, 0.5)
+		spot.BackgroundColor3, spot.BackgroundTransparency = roblox.Color3.new(1, 1, 1), 0.55
+		local round = roblox.Instance.new("UICorner")
+		round.CornerRadius, round.Parent = roblox.UDim.new(0.5, 0), spot
+		local function show(place)
+			finger.Position = roblox.Vector3.new(place.X, place.Y, 0)
+			spot.Position = roblox.UDim2.fromOffset(place.X, place.Y)
+		end
+		show(from)
+		spot.Parent = layer
+		Sim.signalOf(button, "InputBegan"):Fire(finger)
+		local count = math.floor(seconds * 30)
+		for i = 1, count + 1 do
+			sim.env.task.delay(i / 30, function()
+				if to then
+					local t = math.min(1, i / count)
+					show(from:Lerp(to, t * t * (3 - 2 * t)) - V2.new(0, math.sin(t * math.pi) * size.h / 14))
+					Sim.signalOf(service, "InputChanged"):Fire(finger)
+				end
+				if i > count then
+					Sim.signalOf(service, "InputEnded"):Fire(finger)
+					if button.Parent then
+						Sim.signalOf(button, "InputEnded"):Fire(finger)
+					end
+					layer:Destroy()
+				end
+			end)
+		end
 	end,
 	later = function(seconds, fn)
 		sim.env.task.delay(seconds, fn)
@@ -375,6 +416,16 @@ local stage = {
 	State = need("Controllers/State"), Run = need("Controllers/RunView"), Actions = need("Controllers/Actions"), Input = need("Controllers/Input"),
 	Keys = need("UI/Parts/Keys"),
 }
+-- a layer that reaches under the notch starts at the edge of the screen
+local Fit = need("UI/Parts/Fit")
+local plain = Fit.layer
+function Fit.layer(...)
+	local layer = plain(...)
+	local area = Sim.areaOf(layer)
+	layer.AbsolutePosition, layer.AbsoluteSize = area[1], area[2]
+	return layer
+end
+
 local frames = {}
 local step = 1 / 30
 local function run(seconds, keep)

@@ -33,6 +33,8 @@ local STEPS: { [string]: Step } = {
 	home = { text = "Your bag is full. Go home", icon = "leave", spot = "home", press = "Tap" },
 	forgeHome = { text = "Go home and forge a beast", icon = "forge", spot = "home", press = "Tap" },
 	forge = { text = "Forge your first beast", icon = "forge", walk = true },
+	train = { text = "Send your beast to train", icon = "train", walk = true },
+	mark = { text = "Tap gold marks for more power", icon = "train" },
 	done = { text = "You are ready", icon = "check" },
 }
 local DONE = 2.6 -- seconds the last line stays

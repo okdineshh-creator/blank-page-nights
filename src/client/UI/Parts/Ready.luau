@@ -6,22 +6,23 @@ local Content = require(Shared:WaitForChild("Content"))
 local Rules = Shared:WaitForChild("Rules")
 local Boosts = require(Rules:WaitForChild("Boosts"))
 local Forge = require(Rules:WaitForChild("Forge"))
+local Mix = require(Rules:WaitForChild("Mix"))
 local Odds = require(Rules:WaitForChild("Odds"))
 local Skills = require(Rules:WaitForChild("Skills"))
 
 local Ready = {}
 
--- enough loot for a beast or a grimoire you do not have, or enough for a power-up
+-- enough loot to fill the forge or for a grimoire you do not have, and enough for a power-up
 local function forge(view: any): (boolean, boolean)
-	local beast, power = false, false
+	local made, power = Mix.ready(view), false
 	for _, recipe in Content.recipes do
 		if recipe.kind == "power" then
 			power = power or Forge.can(view, recipe.id)
-		elseif recipe.kind ~= "charm" and not (recipe.book and view.books[recipe.book]) then
-			beast = beast or Forge.can(view, recipe.id)
+		elseif recipe.book and not view.books[recipe.book] then
+			made = made or Forge.can(view, recipe.id)
 		end
 	end
-	return beast, power
+	return made, power
 end
 
 function Ready.of(view: any): { [string]: boolean }

@@ -1,503 +1,413 @@
 --!strict
--- The forge. Left page: which loot goes in, and with which luck. Right page: the exact chance of every rank, live,
--- and the buttons that make the beast. Every number comes from Rules/Forge, the same list the server rolls.
+-- The forge as a place, not a page. It fills the screen: emblems go from the shelf into five sockets around the fire, by
+-- dragging or with a tap, and every one of them moves the dials at once. Holding the gold button forges, and until then
+-- nothing is spent. Every number comes from Rules/Mix, the same list the server rolls.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
-local Odds = require(Shared:WaitForChild("Rules"):WaitForChild("Odds"))
-local Rule = require(Shared:WaitForChild("Rules"):WaitForChild("Forge"))
+local Mix = require(Shared:WaitForChild("Rules"):WaitForChild("Mix"))
+local Luck = require(Shared:WaitForChild("Rules"):WaitForChild("Luck"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
-local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
-local Bar = require(Parts.Bar)
-local Burst = require(Parts.Burst)
 local Button = require(Parts.Button)
+local Emblem = require(Parts.Emblem)
 local Fit = require(Parts.Fit)
 local Icon = require(Parts.Icon)
+local Keys = require(Parts.Keys)
 local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
 local Piece = require(Parts.Piece)
-local Plate = require(Parts.Plate)
-local Words = require(Parts.Words)
+local Dials = require(script.Parent.ForgeDials)
+local Fire = require(script.Parent.ForgeFire)
+local Flasks = require(script.Parent.ForgeFlasks)
+local Links = require(script.Parent.ForgeLinks)
+local Shelf = require(script.Parent.ForgeShelf)
+local Sockets = require(script.Parent.ForgeSockets)
 
 local C = Theme.Color
 local at = Fit.at
-local MIDDLE = Vector2.new(0.5, 0.5)
-local CENTER, RIGHT = Enum.TextXAlignment.Center, Enum.TextXAlignment.Right
+local MIDDLE, CENTRE = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+local CENTER = Enum.TextXAlignment.Center
+local SOCKETS = 5
+local HOLD = 1.2 -- seconds until the fire is lit, as long as its sound
+local FULL = Mix.same("F") -- any full forge, to ask what an ink does to the luck and what a pair of neighbours is worth
 
 local Forge = {}
 
-type Charm = { id: string?, name: string, sub: string, color: Color3 }
-local CHARMS: { Charm } = {
-	{ id = nil, name = "No charm", sub = "Your own luck", color = C.goldDeep },
-	{ id = "lucky", name = "Lucky Ink", sub = "Luck x2", color = Content.rank.E.color },
-	{ id = "ultra", name = "Ultra Luck", sub = "S or SS, sure", color = Content.rank.S.color },
-}
+-- what lies in the sockets, which ink is poured in and how many beasts at once. It stays until you leave the game
+local mix: { [number]: string } = {}
+local charm: string? = nil
+local times = 1
 
--- what goes in stays chosen until you leave the game
-local chosen: string?, charm: string? = nil, nil
-local wish: string? = nil -- a charm you look at and do not have
-local back = false -- the long list is open and leads back here
+local scene: { close: () -> (), back: () -> () }? = nil
 
--- the loot it takes right now: the very first beast costs less
-local function pieceOf(recipe: any): (string, number)
-	local id, n = next(Rule.needs(Link.State.view, recipe.id))
-	return id :: string, n :: number
+-- what lies in the sockets, and the ink, for the long list of chances
+function Forge.now(): ({ [number]: string }, string?)
+	return mix, charm
 end
 
--- the best loot there is enough of, or the most common one
-local function best(view: any): string
-	local id = "beast.F"
-	for _, rank in Content.ranks do
-		if Rule.can(view, "beast." .. rank.id) then
-			id = "beast." .. rank.id
-		end
-	end
-	return id
+-- where everything goes on this screen, in units: the fire in the middle, dials on both sides, the shelf below.
+-- s, f, k = how much larger than drawn the words, the fire and the dials at the sides are
+local function placeNow()
+	local w, h, left, right = Fit.whole()
+	local s = math.clamp(math.min(Fit.h / 354, Fit.w / 700), 0.86, 3)
+	local ledge, top = Fit.h - 78 * s, 78 * s
+	local half = Fit.w / 2 - 8 * s -- one dial and one half of the fire share this
+	local k = math.min(s * 1.16, (ledge - Fit.top - 8) / 216, half / 342)
+	local f = math.min((ledge - top) / 204, (half - 172 * k) / 170)
+	return { w = w, h = h, left = left, right = right, s = s, f = f, k = k, ledge = ledge, x = w / 2, y = top + (ledge - top - 204 * f) / 2 + 130 * f }
 end
 
-local function percent(units: number): string
-	return string.format("%.3f%%", units / 1000)
+-- everything the dials show, from the rules
+local function numbers(view: any, lying: { [number]: string }): Dials.Now
+	local odds = Mix.odds(view, lying, charm)
+	local ranks = {}
+	for _, row in Mix.byRank(odds) do
+		ranks[if row.devil then "devil" else row.rank] = row.units
+	end
+	local toward, share = Mix.toward(lying)
+	local first = Mix.kinds(odds)[1]
+	local pairs = 0
+	for _, on in Mix.links(lying) do
+		pairs += if on then 1 else 0
+	end
+	local own = view.luck or 1
+	return {
+		own = own, emblems = Mix.quality(lying), ink = Mix.strength(1, FULL, charm) / Mix.strength(1, FULL), luck = Mix.strength(own, lying, charm),
+		ranks = ranks, lean = Mix.lean(lying), toward = toward, share = share,
+		beast = if next(lying) then first.id else nil, units = first.units, factor = Mix.factor(lying), pairs = pairs,
+	}
 end
 
--- how many of a charm can be used now
-local function held(view: any, id: string): number
-	return Rule.charms(view, id, view.paidLuck == true)
+-- until the first beast: a finger takes an emblem to a socket, again and again
+local function teach(layer: Instance, id: string, from: () -> Vector2, to: Vector2, f: number): Frame
+	local hand = Make.box(layer, at(0, 54 * f, 0, 54 * f), nil, { AnchorPoint = MIDDLE, ZIndex = 19, Name = "Teach", Visible = false })
+	Emblem.draw(hand, id, 54 * f, CENTRE)
+	local tip = Make.box(hand, at(0, 30 * f, 0, 30 * f), UDim2.fromScale(0.62, 0.7), { BackgroundColor3 = C.white, BackgroundTransparency = 0.45, ZIndex = 5 })
+	Make.round(tip)
+	Make.stroke(tip, C.ink, 1.6)
+	Motion.each(hand, function(_, t)
+		local way = (t % 2.4) / 1.5
+		hand.Visible = t > 1 and way < 1.15
+		local go = math.clamp(way, 0, 1)
+		local spot = from():Lerp(to, go * go * (3 - 2 * go))
+		hand.Position = UDim2.fromOffset(spot.X, spot.Y)
+	end)
+	return hand
 end
 
--- lets go of a charm that has run out, and puts in the one you just bought
-local function sort(view: any)
-	local mine, want = charm, wish
-	if mine and held(view, mine) < 1 then
-		charm = nil
-	end
-	if want and held(view, want) > 0 then
-		charm, wish = want, nil
-	end
-end
-
--- ───────────── left page ─────────────
-
--- the anvil with five pieces going round it. Returns what sends them in, and calls back when they are gone
-local function anvil(panel: Frame, piece: string, size: number, place: UDim2): (() -> ()) -> ()
-	local fire = Content.element.fire
-	local stand = Make.box(panel, at(0, size, 0, size), place, { AnchorPoint = MIDDLE, Name = "Anvil" })
-	local glow = Plate.gem(stand, UDim2.fromScale(0.5, 0.5), size * 0.96, fire.main, { BackgroundTransparency = 0.45 })
-	if Motion.idle() then
-		Motion.sway(glow, 0.7, { BackgroundTransparency = 0.7 })
-	end
-	local sign = Icon.draw(stand, "forge", size * 0.74, C.parchment, fire.deep, C.goldPale)
-	sign.AnchorPoint, sign.Position, sign.ZIndex = MIDDLE, UDim2.fromScale(0.5, 0.52), 3
-	local pieces = {}
-	for i = 1, 5 do
-		pieces[i] = Piece.sign(stand, piece, size * 0.3, fire.deep)
-		pieces[i].AnchorPoint = MIDDLE
-	end
-	local wide, turn, into = 1, 0, false
-	local function place5()
-		for i, item in pieces do
-			local a = turn + i / 5 * math.pi * 2
-			local near = math.sin(a) > 0
-			item.Position = UDim2.fromScale(0.5 + math.cos(a) * 0.72 * wide, 0.5 + math.sin(a) * 0.24 * wide - (1 - wide) * 0.12)
-			item.ZIndex = if near then 4 else 2
-		end
-	end
-	place5()
-	if not Motion.calm() then
-		Motion.each(stand, function(dt)
-			turn += dt * (if into then 14 else 0.7)
-			wide = if into then math.max(0, wide - dt / 0.42) else math.min(1, wide + dt / 0.5)
-			place5()
-		end)
-	end
-	return function(done: () -> ())
-		if Motion.calm() then
-			done()
-			return
-		end
-		into = true
-		task.delay(0.42, function()
-			if not stand.Parent then
-				return
-			end
-			into = false
-			Burst.sparks(stand, UDim2.fromScale(0.5, 0.42), C.goldPale, { count = 14, reach = size * 0.9, size = 8 })
-			Burst.ring(stand, UDim2.fromScale(0.5, 0.5), fire.light, size * 0.4, size * 1.7, 0.4, 5)
-			Motion.pop(sign, 1.3)
-			done()
-		end)
-	end
-end
-
--- one kind of loot: the piece, its rank and how many you have
-local function heap(page: Frame, view: any, recipe: any, x: number, y: number, w: number, h: number, on: boolean, fn: () -> ())
-	local id, need = pieceOf(recipe)
-	local item, rank, have = Content.lootItem[id], Content.rank[recipe.rank], view.loot[id] or 0
-	local enough = have >= need
-	local b = Button.bare(page, at(0, w, 0, h), at(0, x, 0, y), fn)
-	b.Name = item.name
-	local deep = item.color:Lerp(C.ink, if enough then 0.5 else 0.78)
-	local panel = Plate.panel(b, UDim2.fromScale(1, 1), UDim2.new(), deep, 2)
-	panel.ClipsDescendants = true
-	Plate.rays(panel, UDim2.fromScale(1.3, 1.9), UDim2.fromScale(-0.32, -0.45), item.color, if enough then 0.35 else 0.1, 6)
-	local edge = panel:FindFirstChildOfClass("UIStroke") :: UIStroke
-	if on then
-		edge.Color, edge.Thickness = C.gold, math.max(2, 3.2 * Fit.unit)
-		b.ZIndex = 3
-	end
-	local size = h * 0.66
-	local sign = Piece.sign(panel, id, size, deep)
-	sign.AnchorPoint, sign.Position, sign.ZIndex = MIDDLE, at(0, size * 0.72, 0.46, 0), 2
-	local seal = math.clamp(h * 0.42, 17, 30)
-	Piece.rank(panel, rank.id, seal, at(0, seal / 2 + 1, 0, seal / 2 + 1), { ZIndex = 4 })
-	local text = math.min(h * 0.44, 27)
-	Page.loud(panel, "number", text, Fmt.number(have), if enough then C.white else C.parchment, { Size = at(1, -7, 0, text), Position = at(0, 0, 0.42, -text / 2), TextXAlignment = RIGHT, ZIndex = 4 })
-	-- how much of one beast is there
-	local rail = Make.box(panel, at(1, 0, 0, math.max(4, h * 0.1)), UDim2.fromScale(0, 1), { AnchorPoint = Vector2.new(0, 1), BackgroundColor3 = C.ink, BackgroundTransparency = 0.35, ZIndex = 3 })
-	Make.box(rail, UDim2.fromScale(math.clamp(have / need, 0, 1), 1), nil, { BackgroundColor3 = if enough then C.gold else item.color, ZIndex = 3 })
-end
-
-local function charmCell(page: Frame, view: any, one: Charm, x: number, y: number, w: number, h: number, roomy: boolean, fn: () -> ())
-	local on = (charm or wish) == one.id
-	local have = if one.id then held(view, one.id) else 1
-	local b = Button.bare(page, at(0, w, 0, h), at(0, x, 0, y), fn)
-	b.Name = one.name
-	local color = if on then one.color:Lerp(C.ink, 0.25) else one.color:Lerp(C.ink, 0.66)
-	local panel = Plate.panel(b, UDim2.fromScale(1, 1), UDim2.new(), color, 2)
-	panel.ClipsDescendants = true
-	local edge = panel:FindFirstChildOfClass("UIStroke") :: UIStroke
-	if on then
-		Plate.rays(panel, UDim2.fromScale(1.5, 2.2), UDim2.fromScale(-0.5, -0.6), one.color, 0.55, 6)
-		edge.Color, edge.Thickness = C.gold, math.max(2, 3.2 * Fit.unit)
-		b.ZIndex = 3
-	end
-	local size = if roomy then 21 else 16
-	Page.loud(panel, "number", size, one.name, C.white, { Size = at(1, 0, 0, size), Position = at(0, 7, 0.5, -size - 1), ZIndex = 3 })
-	Page.loud(panel, "label", size * 0.92, one.sub, if on then C.goldPale else C.parchment, { Size = at(1, 0, 0, size), Position = at(0, 7, 0.5, 1), ZIndex = 3 })
-	if one.id then
-		-- how many you have, on a stone in the corner
-		local stone = size * 1.35
-		Plate.gem(b, at(1, -stone * 0.42, 0, stone * 0.42), stone, C.ink, { ZIndex = 4 })
-		Plate.gem(b, at(1, -stone * 0.42, 0, stone * 0.42), stone * 0.84, if have > 0 then C.gold else C.night, { ZIndex = 4 })
-		Make.text(b, "number", size * 0.8, if have > 99 then "99" else tostring(have), if have > 0 then C.ink else C.parchment, { Size = at(0, stone, 0, stone), Position = at(1, -stone * 0.92, 0, -stone * 0.08), TextXAlignment = CENTER, ZIndex = 5 })
-	end
-end
-
-local function left(page: Frame, spread: any, api: any, change: () -> ()): (() -> ()) -> ()
-	local view = Link.State.view
-	local pad, roomy = Page.pad, spread.roomy
-	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
-	local gap = if roomy then 9 else 5
-	local heapH, charmH, barH = if roomy then 66 else 41, if roomy then 66 else 42, if roomy then 28 else 19
-	local tall = h - 2 * heapH - charmH - barH - 4 * gap - (if roomy then 8 else 0)
-	local recipe = Content.recipe[chosen :: string]
-	local panel = Page.picture(page, roomy, w, tall, Content.element.fire, "Forge a beast", recipe.line)
-	local size = if roomy then tall * 0.56 else tall * 0.6
-	local send = anvil(panel, (pieceOf(recipe)), size, if roomy then UDim2.fromScale(0.5, 0.37) else at(1, -size * 0.92, 0.42, 0))
-
-	local y = pad + tall + gap
-	local cw = (w - 3 * gap) / 4
-	for i, rank in Content.ranks do
-		local one = Content.recipe["beast." .. rank.id]
-		heap(page, view, one, pad + (i - 1) % 4 * (cw + gap), y + (i - 1) // 4 * (heapH + gap), cw, heapH, one.id == chosen, function()
-			if chosen ~= one.id then
-				chosen = one.id
-				change()
-			end
-		end)
-	end
-	y += 2 * (heapH + gap)
-	local each = (w - 2 * gap) / 3
-	for i, one in CHARMS do
-		charmCell(page, view, one, pad + (i - 1) * (each + gap), y, each, charmH, roomy, function()
-			if (charm or wish) ~= one.id then
-				local empty = one.id ~= nil and held(view, one.id :: string) < 1
-				charm, wish = if empty then nil else one.id, if empty then one.id else nil
-				change()
-			end
-		end)
-	end
-	-- every forge fills this a little. Full, it is one Ultra Luck for free
-	y += charmH + gap + (if roomy then 5 else 0)
-	local text = if roomy then 21 else 16
-	local bar = view.ultraBar or 0
-	Make.text(page, "label", text, "Free Ultra Luck", Page.quiet, { Size = at(0, w * 0.4, 0, barH), Position = at(0, pad, 0, y) })
-	local railX = if roomy then 150 else 106
-	local numberW = if roomy then 58 else 42
-	local rail = Bar.new(page, w - railX - numberW, if roomy then 17 else 12, at(0, pad + railX, 0, y + barH / 2 - (if roomy then 8 else 6)), { color = Content.rank.S.color, border = 1.8 })
-	rail:set(bar / 100, true)
-	Make.text(page, "number", text, `{math.floor(bar)}%`, C.textOnPage, { Size = at(0, numberW, 0, barH), Position = at(0, pad + w - numberW, 0, y), TextXAlignment = RIGHT })
-	return send
-end
-
--- ───────────── right page: the chances ─────────────
-
-type Row = { units: TextLabel, bar: Frame, words: TextLabel? }
-
--- a rank with its chance. The colour fills as much of the row as the chance is of 100
-local function chanceRow(page: Frame, x: number, y: number, w: number, h: number, rankId: string, roomy: boolean): Row
-	local rank = Content.rank[rankId]
-	local box = Plate.panel(page, at(0, w, 0, h), at(0, x, 0, y), rank.deep:Lerp(C.ink, 0.25), 1.6)
-	box.Name = rank.name
-	box.ClipsDescendants = true
-	local bar = Make.box(box, UDim2.fromScale(0, 1), nil, { BackgroundColor3 = rank.color, BackgroundTransparency = 0.25, Name = "Share" })
-	local size = math.min(h * 0.72, if roomy then 28 else 21)
-	local stone = math.min(h * 0.92, if roomy then 40 else 27)
-	Piece.rank(box, rankId, stone, at(0, stone * 0.66, 0.5, 0), { ZIndex = 3 })
-	local units = Page.loud(box, "number", size, "", C.white, { Size = at(1, -9, 1, 0), TextXAlignment = RIGHT, ZIndex = 4, Name = "Chance" })
-	return { units = units, bar = bar }
-end
-
--- the devil on top of the list, with its chance in words too. Where Devil Ink is for sale the whole row leads to it
-local function devilRow(page: Frame, y: number, w: number, h: number, roomy: boolean, more: (() -> ())?): Row
-	local devil = Content.devil
-	local size, place = at(0, w, 0, h), at(0, Page.pad, 0, y)
-	local holder: Instance = if more then Button.bare(page, size, place, more, nil, "ui.page") else Make.box(page, size, place)
-	holder.Name = devil.name
-	local box = Plate.panel(holder, UDim2.fromScale(1, 1), UDim2.new(), devil.deep:Lerp(C.ink, 0.25), 1.6)
-	box.ClipsDescendants = true
-	local bar = Make.box(box, UDim2.fromScale(0, 1), nil, { BackgroundColor3 = devil.color, BackgroundTransparency = 0.25, Name = "Share" })
-	Burst.motes(box, devil.light, 5)
-	local big, small = if roomy then 29 else 20, if roomy then 20 else 15
-	local stone = h * 0.94
-	Plate.rays(box, at(0, 2 * w, 0, 2 * w), at(0, stone * 0.6 - w, 0.5, -w), devil.color, 0.3, 16)
-	Piece.rank(box, "devil", stone, at(0, stone * 0.6, 0.5, 0), { ZIndex = 3 })
-	Page.loud(box, "title", big * 1.2, "Devil", devil.light, { Size = at(0, w * 0.4, 0, big * 1.2), Position = at(0, stone * 1.2, 0.5, -big * 1.2 + 3), ZIndex = 4 })
-	local words = Page.loud(box, "label", small, "", C.parchment, { Size = at(0, w * 0.5, 0, small), Position = at(0, stone * 1.2, 0.5, 4), ZIndex = 4, Name = "Words" })
-	local wide = 0
-	if more then
-		wide = if roomy then 112 else 78
-		local plate = Make.box(box, at(0, wide - 9, 0.62, 0), at(1, -wide, 0.19, 0), { BackgroundColor3 = devil.deep, ZIndex = 4, Name = "More" })
-		Make.corner(plate, 5)
-		Make.stroke(plate, devil.light, 1.6)
-		Make.text(plate, "label", small, "Devil Ink", devil.light, { Size = UDim2.fromScale(1, 1), TextXAlignment = CENTER, ZIndex = 5 })
-	end
-	local units = Page.loud(box, "number", big, "", C.white, { Size = at(1, -wide - 10, 1, 0), TextXAlignment = RIGHT, ZIndex = 4, Name = "Chance" })
-	return { units = units, bar = bar, words = words }
-end
-
-
--- where the luck of this forge comes from, in numbers
-local function luckWords(view: any): (string, string)
-	local own, rank = view.luck or 1, Content.recipe[chosen :: string].rank :: string
-	local loot = Content.grind.Beast.quality[rank]
-	local all = Rule.strength(own, chosen :: string, charm or wish)
-	return `Luck x{string.format("%.2f", all)}`, `You {string.format("%.2f", own)}, loot {loot}` .. (if (charm or wish) == "lucky" then ", ink 2" else "")
-end
-
-local function hint(view: any): string
-	local ink = view.devil or 0
-	if charm or wish then
-		local share, odds = Words.devil(ink > 0)
-		return `A devil stays at {share}, {odds}`
-	elseif ink > 0 then
-		return `Devil Ink: {ink} {if ink == 1 then "forge" else "forges"} left`
-	elseif (view.forges or 0) == 0 then
-		return "Your first beast is rank D or better"
-	end
-	return "A beast you have grows closer to you"
-end
-
--- the recipe on the anvil and the charm beside it, for the long list of chances
-function Forge.now(view: any): (string, string?)
-	return chosen or best(view), charm or wish
-end
-
-function Forge.build(spread: any, clean: any, api: any)
+function Forge.open(api: any)
 	local State = Link.State
-	if not State or not State.view then
+	if scene or not State or not State.view then
 		return
 	end
-	if not chosen or not Rule.can(State.view, chosen) then
-		chosen = best(State.view)
+	local clean, buttons = Clean.new(), Clean.new()
+	local place = placeNow()
+	local f, s = place.f, place.s
+	local layer: ScreenGui = clean:add(Fit.layer("Forge", Theme.Layer.menu, true))
+	local ground = Make.box(layer, UDim2.fromScale(1, 1), nil, { ZIndex = 1, Name = "Ground" }) -- everything that shakes
+	local fire = Link.forge() or Fire.new(ground, place)
+	local dials = Dials.new(layer, place)
+	local sockets: any, shelf: any, flasks: any, links: any
+	local lit, hand = false, nil :: Frame? -- the fire is lit, and the finger that shows new players how it works
+
+	-- ───────────── counting ─────────────
+
+	local function price(id: string): number
+		return Mix.pieces(State.view, id)
 	end
-	if not back then
-		wish = nil
+	local function left(id: string): number
+		return (State.view.loot[id] or 0) - (Mix.needs(State.view, mix)[id] or 0)
 	end
-	back = false
-	sort(State.view)
-	local pad, roomy = Page.pad, spread.roomy
-	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
-	local top = Page.tabs(spread.right, Page.lootTabs, "forge", w, spread.color, api.open)
-	local fuel, table9, press = Clean.new(), Clean.new(), Clean.new()
-	clean:add(function()
-		fuel:clean()
-		table9:clean()
-		press:clean()
+	local function gain(id: string): string
+		return "+" .. Dials.whole(Mix.strength(State.view.luck or 1, { id }, charm))
+	end
+	-- the best emblem that still fills a socket. What captains leave behind stays on the shelf
+	local function good(): string?
+		for _, heap in Piece.heaps(State.view.loot) do
+			if not Content.lootItem[heap.id].trophy and left(heap.id) >= price(heap.id) then
+				return heap.id
+			end
+		end
+		return nil
+	end
+	local function took()
+		shelf:refresh(State.view.loot, function(id)
+			local pieces, each = left(id), price(id)
+			return { many = pieces // each, pieces = pieces, price = each, gain = gain(id) }
+		end)
+	end
+
+	-- ───────────── showing it ─────────────
+
+	local heart: Frame = Make.box(ground, at(0, 90 * f, 0, 90 * f), at(0, place.x, 0, place.y), { AnchorPoint = MIDDLE, ZIndex = 3, Name = "Heart" })
+	local more = Page.loud(heart, "number", 40 * f, "", C.white, { Size = at(1, 0, 0, 40 * f), Position = at(0, 0, 0.5, -31 * f), TextXAlignment = CENTER, Name = "More" })
+	local word = Page.loud(heart, "label", math.max(15, 15 * f), "more", C.white, { Size = at(1, 0, 0, 16 * f), Position = at(0, 0, 0.5, 9 * f), TextXAlignment = CENTER })
+	local ready = Icon.draw(heart, "forge", 46 * f, C.ink, C.goldPale, C.ink)
+	ready.AnchorPoint, ready.Position = MIDDLE, CENTRE
+	if Motion.idle() then
+		Motion.sway(Make.new("UIScale", ready, { Name = "Pop", Scale = 0.94 }), 0.7, { Scale = 1.1 })
+	end
+
+	local light: () -> ()
+	-- loud = an emblem has just moved, so the numbers may jump
+	local function show(loud: boolean)
+		local lying, n = sockets:landed()
+		local now = numbers(State.view, lying)
+		dials.show(now, loud)
+		links:show(Mix.links(lying), lying, loud, `Forge +{math.floor((Mix.factor(FULL) - 1) / SOCKETS * 100 + 0.5)}%`)
+		fire:lean(now.toward)
+		-- luck is what makes it hot, and a full forge breaks the last crust
+		fire:heat(math.min(1.1, 0.1 + 0.03 * n + 0.19 * math.log(1 + now.luck, 2) + (if n == SOCKETS then 0.2 else 0)))
+		more.Text, more.Visible, word.Visible, ready.Visible = tostring(SOCKETS - n), n < SOCKETS, n < SOCKETS, n == SOCKETS
+		took()
+		flasks:refresh(State.view, charm)
+		light()
+	end
+
+	sockets = Sockets.new(layer, ground, place, fire, mix, {
+		enough = function(id)
+			return left(id) >= price(id)
+		end,
+		home = function(id)
+			return shelf:spot(id)
+		end,
+		gain = gain, took = took, changed = show,
+		say = function(words)
+			api.toast(words, "plain")
+		end,
+		hit = function(id)
+			local worth = Mix.worth(id) -- a scrap is a knock, a gem is an earthquake
+			Motion.shake(ground, Fit.px(1.2 + 3 * worth), 0.2 + 0.09 * worth)
+		end,
+		touched = function()
+			flasks.shut()
+			if hand then
+				hand:Destroy()
+				hand = nil
+			end
+		end,
+	})
+	links = Links.new(ground, sockets:spots(), f)
+	shelf = Shelf.new(layer, place, function(id)
+		return sockets:hands(id)
+	end)
+	flasks = Flasks.new(layer, place, api, function(id)
+		charm = id
+		Link.sound(if id == "ultra" then "luck.ultra" elseif id then "luck.up" else "ui.take")
+		show(true)
 	end)
 
-	-- the head of the right page: all luck in one number, and the long list
-	local big, small = if roomy then 34 else 23, if roomy then 21 else 16
-	local headH = if roomy then 60 else 44
-	local luckSign = Page.sign(spread.right, "luck", if roomy then 38 else 25, Content.rank.E.color, at(0, pad + (if roomy then 4 else 2), 0, top + (headH - (if roomy then 38 else 25)) / 2))
-	luckSign.Name = "Luck"
-	local luckX = pad + (if roomy then 56 else 36)
-	local luckText = Make.text(spread.right, "number", big, "", C.textOnPage, { Size = at(0, w * 0.6, 0, big), Position = at(0, luckX, 0, top + headH / 2 - big + 2) })
-	local fromText = Make.text(spread.right, "label", small, "", Page.quiet, { Size = at(0, w * 0.62, 0, small), Position = at(0, luckX, 0, top + headH / 2 + 3) })
-	Page.details(spread.right, roomy, spread.color, top + headH / 2, w, function()
-		back = true
-		api.open("chances", "forge")
-	end)
-
-	local buttonH, hintH = if roomy then 74 else 50, if roomy then 34 else 21
-	local listY = top + headH + (if roomy then 8 else 4)
-	local listH = h + pad - buttonH - hintH - listY
-	local hintText = Make.text(spread.right, "label", small, "", Page.quiet, { Size = at(0, w, 0, hintH), Position = at(0, pad, 0, listY + listH), TextXAlignment = CENTER })
-
-	local rows: { [string]: Row } = {}
-	local shape = ""
-	local send: (() -> ()) -> () = function(done: () -> ())
-		done()
-	end
-	local busy = false
-
-	local function showChances()
-		local view = State.view
-		local list = Rule.byRank(Rule.odds(view, chosen :: string, charm or wish))
-		local keys = {}
-		for i, row in list do
-			keys[i] = if row.devil then "devil" else row.rank
-		end
-		local sold = view.sale ~= nil and view.sale.devilInk ~= nil
-		local now = table.concat(keys, " ") .. tostring(sold)
-		if now ~= shape then
-			-- other ranks can come out: draw the rows again, the devil across the whole page
-			shape, rows = now, {}
-			table9:clean()
-			local page = table9:add(Make.box(spread.right, UDim2.fromScale(1, 1), nil, { Name = "Chances" }))
-			local gap = if roomy then 7 else 4
-			local devil = list[#list].devil == true
-			local others = #list - (if devil then 1 else 0)
-			local lines = math.ceil(others / 2) + (if devil then 1 else 0)
-			local larger = if not devil then 0 elseif roomy then 0.3 else 0.6 -- the row of the devil is as much higher
-			local tall = math.min((listH - gap * (lines - 1)) / (lines + larger), if roomy then 66 else 40)
-			local y = listY + (listH - (lines + larger) * tall - (lines - 1) * gap) / 2
-			if devil then
-				rows.devil = devilRow(page, y, w, tall * (1 + larger), roomy, if sold then function()
-					api.open("shop", "devilInk")
-				end else nil)
-				y += tall * (1 + larger) + gap
-			end
-			for i = 1, others do
-				local row = list[others - i + 1]
-				local half = (w - gap) / 2
-				local alone = i == others and others % 2 == 1
-				rows[row.rank] = chanceRow(page, pad + (i - 1) % 2 * (half + gap), y + (i - 1) // 2 * (tall + gap), if alone then w else half, tall, row.rank, roomy)
+	local function fill()
+		local best = if next(mix) then {} else Mix.best(State.view)
+		local n = 0
+		for i = 1, SOCKETS do
+			local id = if mix[i] then nil else best[i] or good()
+			if id then
+				sockets:send(id, i, 0.13 * n)
+				n += 1
 			end
 		end
-		for i, row in list do
-			local mine = rows[keys[i]]
-			Motion.roll(mine.units, row.units, percent, 0.5)
-			Motion.to(mine.bar, "big", { Size = UDim2.fromScale(math.max(0.006, row.units / Odds.Total), 1) })
-			if mine.words then
-				local _, odds = Words.devil((view.devil or 0) > 0)
-				mine.words.Text = odds
-			end
-		end
-		local all, from = luckWords(view)
-		luckText.Text, fromText.Text = all, from
-		hintText.Text = hint(view)
 	end
 
-	local function make(times: number)
+	-- ───────────── lighting the fire ─────────────
+
+	local dark = Make.box(ground, UDim2.fromScale(1, 1), nil, { BackgroundColor3 = C.ink, BackgroundTransparency = 1, ZIndex = 2, Name = "Dark" })
+	local locked = 0
+	-- while the button is held the sockets lock one after another, the fire grows and everything else goes dark
+	local function step(share: number)
+		if lit then
+			return
+		end
+		local n = if share == 0 then 0 else math.min(SOCKETS, math.floor(share * SOCKETS) + 1)
+		dark.BackgroundTransparency = 1 - 0.6 * share
+		if n ~= locked then
+			sockets:lock(n, n > locked)
+			fire:heat(0.6 + 0.1 * n)
+		end
+		locked = n
+	end
+
+	-- the dials make room for the hammer, or come back
+	local function clear(on: boolean)
+		lit, sockets.shut = on, on
+		dials.slide(not on)
+		shelf:slide(not on)
+		flasks:slide(not on)
+		links:slide(not on)
+		sockets:show(not on)
+		heart.Visible = not on
+	end
+	-- the real forge goes on by itself. The drawn one floods the screen with ink, and the hammer scene begins behind it
+	local function flood()
+		sockets:melt()
+		Link.sound("forge.black")
+		fire:heat(1.4)
+		local ink = Make.box(layer, UDim2.new(), at(0, place.x, 0, place.y), { AnchorPoint = MIDDLE, BackgroundColor3 = C.ink, ZIndex = 30, Name = "Flood" })
+		Make.round(ink)
+		local far = 1.3 * math.max(place.w, place.h)
+		Motion.over(ink, 0.34, { Size = at(0, far, 0, far) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0.22)
+	end
+	local function commit()
 		local view = State.view
-		local ok, why = Rule.can(view, chosen :: string, times, charm, view.paidLuck == true)
-		if busy then
+		local ok, why = Mix.can(view, mix, times, charm, view.paidLuck == true)
+		if lit then
 			return
 		elseif not ok then
-			api.toast(why, "plain")
+			api.toast(why or "", "plain")
+			step(0)
 			return
 		end
-		busy = true
-		Link.sound("ui.spark")
-		send(function()
-			busy = false
-			Link.sound("ui.perfect")
-			Link.call(Link.Actions, "ask", "Forge", chosen, times, charm or "none")
-		end)
+		if fire.drawn then
+			flood()
+		end
+		clear(true)
+		Link.call(Link.Actions, "ask", "Forge", table.clone(mix), times, charm or "none")
+		Forge.wait(api)
 	end
 
-	-- a charm you do not have: ink buys one, and the shop sells more where Roblox allows it
-	local function buy(page: Frame, y: number, text: number, id: string)
+	-- one gold button that always knows the next step: fill, then light the fire. Beside it how many at once
+	light = function()
+		buttons:clean()
+		locked, dark.BackgroundTransparency = 0, 1
 		local view = State.view
-		local recipe, item = "charm." .. id, if id == "lucky" then "luckyInk" else "ultraLuck"
-		local price, enough = Rule.ink(view, recipe), Rule.can(view, recipe)
-		local sold = view.sale ~= nil and view.sale[item] ~= nil
-		local half = (w - 8) / 2
-		if sold then
-			local row = Content.shopItem[item]
-			Button.lines(Button.color(page, "", at(0, half, 0, buttonH), at(0, pad, 0, y), spread.color, function()
-				api.open("shop", item)
-			end), row.name, "In the shop", text)
-		end
-		local size, spot = at(0, if sold then half else w, 0, buttonH), at(0, if sold then pad + half + 8 else pad, 0, y)
-		if enough then
-			Button.lines(Button.gold(page, "", size, spot, function()
-				Link.call(Link.Actions, "ask", "Forge", recipe, 1, "none")
-			end, { sound = if id == "lucky" then "luck.up" else "luck.ultra" }), if sold then "Buy 1" else `Buy 1 {Content.recipe[recipe].name}`, `{Fmt.number(price)} ink`, text, { subIcon = "ink" })
+		local _, n = sockets:landed()
+		local box = buttons:add(Make.box(shelf.buttons, UDim2.fromScale(1, 1), nil, { Name = "Now" }))
+		local size, text = UDim2.fromScale(1, 1), 25 * s
+		if n == SOCKETS then
+			local most = Mix.most(view, mix, charm, view.paidLuck == true)
+			times = math.clamp(times, 1, math.max(1, most))
+			local pieces = 0
+			for _, each in Mix.needs(view, mix) do
+				pieces += each * times
+			end
+			local gold = Button.hold(box, "", size, UDim2.new(), HOLD, commit, { step = step, hum = "forge.light", loose = "forge.let" })
+			Button.lines(gold, if times > 1 then `Hold: forge {times}` else "Hold to forge", `Takes {pieces} loot`, text)
+			gold.Name = "Gold"
+			if most > 1 then
+				local b = Button.color(buttons:add(Make.box(shelf.many, UDim2.fromScale(1, 1), nil, { Name = "Times" })), "", UDim2.fromScale(1, 1), UDim2.new(), Content.element.fire.deep, function()
+					times = if times >= most then 1 elseif times < 5 and most > 5 then 5 else most
+					light()
+				end, { sound = "ui.tap" })
+				b.Name = "Many"
+				Button.lines(b, `x{times}`, "at once", 23 * s)
+			end
+		elseif n > 0 and next(mix) and sockets:free() == nil then
+			return -- the rest is still in the air
+		elseif good() then
+			local gold = Button.gold(box, "", size, UDim2.new(), fill, { sound = "emblem.lift" })
+			Button.lines(gold, "Fill it", "The best you have", text)
+			gold.Name = "Gold"
 		else
-			Button.lines(Button.color(page, "", size, spot, C.ink:Lerp(spread.color, 0.2), function()
-				api.toast("Not enough ink", "plain")
-			end, { sound = "ui.no" }), if sold then "Buy 1" else `Buy 1 {Content.recipe[recipe].name}`, `{Fmt.number(view.ink)} of {Fmt.number(price)} ink`, text)
-		end
-	end
-
-	local function showButtons()
-		press:clean()
-		local view = State.view
-		local recipe = Content.recipe[chosen :: string]
-		local id, need = pieceOf(recipe)
-		local many = Rule.most(view, chosen :: string, charm, view.paidLuck == true)
-		local page = press:add(Make.box(spread.right, UDim2.fromScale(1, 1), nil, { Name = "Make" }))
-		local y, text = h + pad - buttonH, if roomy then 30 else 22
-		if wish then
-			buy(page, y, text, wish)
-			return
-		end
-		if many < 1 then
-			local lack = need - (view.loot[id] or 0)
-			Button.lines(Button.gold(page, "", at(0, w, 0, buttonH), at(0, pad, 0, y), function()
+			local gold = Button.gold(box, "", size, UDim2.new(), function()
 				api.fight()
-			end, { sound = "ui.slash" }), "Fight for more", `{lack} more {if lack == 1 then "piece" else "pieces"} for a beast`, text)
-			return
+			end, { sound = "ui.slash" })
+			Button.lines(gold, "Fight for more", "Loot drops in fights", text)
+			gold.Name = "Gold"
 		end
-		local half = (w - 8) / 2
-		if many > 1 then
-			Button.lines(Button.color(page, "", at(0, half, 0, buttonH), at(0, pad, 0, y), Content.element.fire.main:Lerp(C.ink, 0.12), function()
-				make(1)
-			end), "Forge 1", `{need} pieces`, text)
-		end
-		Button.lines(Button.gold(page, "", at(0, if many > 1 then half else w, 0, buttonH), at(0, if many > 1 then pad + half + 8 else pad, 0, y), function()
-			make(many)
-		end), if many > 1 then `Forge {many}` else "Forge a beast", `{need * many} pieces`, text, { icon = "forge" })
 	end
 
-	local function showFuel()
-		fuel:clean()
-		send = left(fuel:add(Make.box(spread.left, UDim2.fromScale(1, 1), nil, { Name = "Fuel" })), spread, api, function()
-			showFuel()
-			showChances()
-			showButtons()
-		end)
-	end
-	showFuel()
-	showChances()
-	showButtons()
-	clean:add(State.on("*", function(_, old)
-		local loot = old.loot ~= nil or old.lucky ~= nil or old.ultra ~= nil or old.ultraBar ~= nil or old.devil ~= nil or old.paidLuck ~= nil
-		if loot then
-			sort(State.view)
-			showFuel()
-			showButtons()
-		elseif wish and old.ink ~= nil then
-			showButtons()
+	-- ───────────── the corners ─────────────
+
+	local function corner(name: string, x: number, wide: number, words: string?, icon: string?, fn: () -> (), sound: string)
+		local b = Button.ink(layer, words or "", at(0, wide, 0, 44), at(0, place.w - place.right - x - wide, 0, 6), fn, { text = 19, sound = sound, alpha = 0.92 })
+		b.Name, b.ZIndex = name, 6
+		if icon then
+			local sign = Icon.draw(b, icon, 20, C.textOnInk, C.ink, C.gold)
+			sign.AnchorPoint, sign.Position = MIDDLE, CENTRE
 		end
-		if loot or old.luck ~= nil or old.forges ~= nil or old.devil ~= nil or old.boosts ~= nil or old.sale ~= nil then
-			showChances()
+	end
+	corner("Close", 8, 44, nil, "close", api.close, "ui.close")
+	corner("Details", 58, 82, "Details", nil, function()
+		api.open("chances", "forge")
+	end, "ui.page")
+	corner("Books", 146, 44, nil, "book", function()
+		api.open("pages")
+	end, "ui.page")
+
+	-- ───────────── opening ─────────────
+
+	-- gives back what is not there any more, after a forge or a sale
+	local function settle()
+		sockets:settle(function(id)
+			return left(id) < 0
+		end)
+		if charm and Luck.charms(State.view, charm, State.view.paidLuck == true) < 1 then
+			charm = nil
+		end
+		show(false)
+	end
+	settle()
+	clear(false)
+	local first = good()
+	if (State.view.forges or 0) == 0 and not next(mix) and first and not Motion.calm() then
+		hand = teach(layer, first, function()
+			return shelf:spot(first)
+		end, sockets:spots()[3], f)
+	end
+
+	clean:add(State.on("*", function(_, old)
+		for _, name in { "loot", "lucky", "ultra", "paidLuck", "luck", "forges", "devil", "sale", "ultraBar" } do
+			if old[name] ~= nil and not lit then
+				settle()
+				return
+			end
 		end
 	end))
+	clean:add(Keys.walk(layer))
+	clean:add(Keys.hold(function(by)
+		shelf:turn(by)
+	end, api.close))
+
+	scene = {
+		close = function()
+			scene = nil
+			sockets:close()
+			buttons:clean()
+			fire:close()
+			clean:clean()
+		end,
+		-- after a forge the dials come back
+		back = function()
+			local ink = layer:FindFirstChild("Flood")
+			if ink then
+				ink:Destroy()
+			end
+			settle()
+			clear(false)
+		end,
+	}
+end
+
+function Forge.close()
+	if scene then
+		scene.close()
+	end
+end
+function Forge.isOpen(): boolean
+	return scene ~= nil
+end
+
+-- after the fire is lit the show takes over. When it is done, or when the server said no, the player is back at the forge
+function Forge.wait(api: any)
+	task.spawn(function()
+		local since, seen = os.clock(), false
+		while seen or os.clock() - since < 4 do
+			task.wait(0.1)
+			local showing = Link.showing()
+			if seen and not showing then
+				break
+			end
+			seen = seen or showing
+		end
+		if scene then
+			scene.back()
+		elseif seen and not api.isOpen() then
+			api.open("forge")
+		end
+	end)
 end
 
 return Forge
