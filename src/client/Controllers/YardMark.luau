@@ -1,20 +1,29 @@
 --!strict
--- The golden mark of the training yard: it lights up on the target, a ring closes around it, and a tap in time pays
--- extra. Controllers/Yard says when and where, the server decides what a tap is worth.
+-- The ring of Power Level Grinding: it closes around your target, and a strike at the moment it meets the stone counts.
+-- This file draws the ring and hears the strike. Controllers/Yard says when, Rules/Yard how good it was.
+local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Theme = require(Shared.Theme)
 
-type Shown = { id: number, gui: BillboardGui, spot: Part, core: Frame, scale: UIScale, ring: Frame, line: UIStroke, done: boolean }
+type Shown = {
+	gui: BillboardGui, spot: Part, ring: Frame, line: UIStroke, goal: UIStroke, goalScale: UIScale,
+	word: TextLabel, wordScale: UIScale, times: TextLabel, hint: TextLabel,
+}
 
 local YardMark = {}
 
-local C = Theme.Color
-local SIZE = 104 -- pixels, the ring at its widest. The part to tap is all of it
-local CORE = 0.4 -- share of that
+local C, F = Theme.Color, Theme.Font
+local CORE = 0.4 -- how big the fixed ring is, as a share of all
+local CLOSE = 1.25 -- seconds in which the moving one closes
+local WORDS = {
+	perfect = { text = "Perfect", color = C.goldPale, pop = 1.5 }, good = { text = "Good", color = C.white, pop = 1.2 }, miss = { text = "Missed", color = C.textQuiet, pop = 0.9 },
+}
 local shown: Shown? = nil
+local said = 0 -- os.clock of the last word
 
 local function make(class: string, parent: Instance, props: { [string]: any }): any
 	local item: any = Instance.new(class :: any)
@@ -25,71 +34,109 @@ local function make(class: string, parent: Instance, props: { [string]: any }): 
 	return item
 end
 
-local function disc(parent: Instance, share: number, color: Color3?, turn: number?): Frame
-	return make("Frame", parent, {
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(share, share), Rotation = turn or 0, BorderSizePixel = 0,
-		BackgroundColor3 = color or C.gold, BackgroundTransparency = if color then 0 else 1,
+local function circle(parent: Instance, share: number, thick: number, color: Color3): (Frame, UIStroke)
+	local frame: Frame = make("Frame", parent, {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(share, share), BackgroundTransparency = 1, BorderSizePixel = 0,
 	})
+	make("UICorner", frame, { CornerRadius = UDim.new(0.5, 0) })
+	return frame, make("UIStroke", frame, { Color = color, Thickness = thick })
 end
 
--- streak: how many marks in a row were hit, 0 to 3. tap() is called once.
-function YardMark.show(id: number, seconds: number, at: Vector3, streak: number, tap: () -> ())
-	YardMark.hide()
-	local spot: Part = make("Part", Workspace, { Name = "GoldenMark", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.one, CFrame = CFrame.new(at) })
-	local gui: BillboardGui = make("BillboardGui", Players.LocalPlayer:WaitForChild("PlayerGui"), {
-		Name = "GoldenMark", Adornee = spot, AlwaysOnTop = true, Active = true, LightInfluence = 0, MaxDistance = 140, ResetOnSpawn = false,
-		Size = UDim2.fromOffset(SIZE, SIZE), ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+local function text(parent: Instance, font: Font, size: number, y: number, color: Color3): TextLabel
+	local label: TextLabel = make("TextLabel", parent, {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y), Size = UDim2.new(1, 80, 0, size + 4), BackgroundTransparency = 1, FontFace = font, TextSize = size,
+		TextColor3 = color, Text = "", ZIndex = 5,
 	})
-	local ring = disc(gui, 0.96)
-	make("UICorner", ring, { CornerRadius = UDim.new(0.5, 0) })
-	local line: UIStroke = make("UIStroke", ring, { Color = C.goldPale, Thickness = 3, Transparency = 0.1 })
-	local core = disc(gui, CORE, C.ink, 45)
-	make("UICorner", core, { CornerRadius = UDim.new(0.14, 0) })
-	make("UIStroke", core, { Color = C.gold, Thickness = 3 })
-	local heart = disc(core, 0.52, C.goldPale)
-	make("UICorner", heart, { CornerRadius = UDim.new(0.14, 0) })
-	local scale: UIScale = make("UIScale", core, { Scale = 0.2 })
-	for i = 1, 3 do -- one light for each mark hit in a row
-		local pip = disc(gui, 0.08, if i <= streak then C.gold else C.ink, 45)
-		pip.Position = UDim2.fromScale(0.5 + (i - 2) * 0.15, 0.93)
-		make("UIStroke", pip, { Color = C.gold, Thickness = 1.5 })
-	end
-	local one: Shown = { id = id, gui = gui, spot = spot, core = core, scale = scale, ring = ring, line = line, done = false }
-	shown = one
-	TweenService:Create(scale, Theme.Tween.normal, { Scale = 1 }):Play()
-	TweenService:Create(ring, TweenInfo.new(math.max(seconds, 0.1), Enum.EasingStyle.Linear), { Size = UDim2.fromScale(CORE * 1.42, CORE * 1.42) }):Play()
-	local button: TextButton = make("TextButton", gui, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 9, Name = "Tap" })
-	button.Activated:Connect(function()
-		if not one.done then
-			tap()
-			YardMark.hide(true)
-		end
-	end)
+	make("UIStroke", label, { Color = C.ink, Thickness = 2.5 })
+	return label
 end
 
--- hit: it bursts instead of fading.
-function YardMark.hide(hit: boolean?)
-	local one = shown
-	if not one or one.done then
+-- Words to the right of the ring. Below it is the player's own head, and above it the sign of the station.
+local function beside(parent: Instance, font: Font, size: number, y: number, color: Color3): TextLabel
+	local label = text(parent, font, size, y, color)
+	label.AnchorPoint, label.Position, label.Size = Vector2.new(0, 0.5), UDim2.fromScale(0.95, y), UDim2.fromOffset(220, size + 4)
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	return label
+end
+
+-- press(): the player strikes. at = the middle of the target
+function YardMark.show(at: Vector3, press: () -> ())
+	if shown then
 		return
 	end
-	one.done, shown = true, nil
-	TweenService:Create(one.scale, if hit then Theme.Tween.quick else Theme.Tween.leave, { Scale = if hit then 1.8 else 0 }):Play()
-	TweenService:Create(one.line, Theme.Tween.quick, { Transparency = 1 }):Play()
-	if hit then
-		TweenService:Create(one.ring, Theme.Tween.quick, { Size = UDim2.fromScale(1.3, 1.3) }):Play()
-		for _, frame in { one.core, one.core:FindFirstChildOfClass("Frame") :: Frame } do
-			TweenService:Create(frame, Theme.Tween.quick, { BackgroundTransparency = 1 }):Play()
+	local spot: Part = make("Part", Workspace, { Name = "GrindRing", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.one, CFrame = CFrame.new(at) })
+	local gui: BillboardGui = make("BillboardGui", Players.LocalPlayer:WaitForChild("PlayerGui"), {
+		Name = "GrindRing", Adornee = spot, AlwaysOnTop = true, Active = true, LightInfluence = 0, MaxDistance = 90, ResetOnSpawn = false,
+		Size = UDim2.new(7, 70, 7, 70), ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	})
+	local fixed, goal = circle(gui, CORE, 3, C.gold)
+	local ring, line = circle(gui, 1, 4, C.goldPale)
+	local word = text(gui, F.title, 34, 0.16, C.goldPale)
+	local times, hint = beside(gui, F.title, 34, 0.42, C.goldPale), beside(gui, F.label, 20, 0.6, C.white)
+	shown = {
+		gui = gui, spot = spot, ring = ring, line = line, goal = goal, goalScale = make("UIScale", fixed, { Scale = 1 }),
+		word = word, wordScale = make("UIScale", word, { Scale = 1 }), times = times, hint = hint,
+	}
+	local button: TextButton = make("TextButton", gui, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 9, Name = "Strike" })
+	button.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			press()
 		end
-	end
-	task.delay(0.22, function()
-		one.gui:Destroy()
-		one.spot:Destroy()
 	end)
+	-- a click anywhere, F, or the right trigger do the same
+	ContextActionService:BindAction("GrindStrike", function(_, state)
+		if state == Enum.UserInputState.Begin then
+			press()
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.UserInputType.MouseButton1, Enum.KeyCode.F, Enum.KeyCode.ButtonR2)
 end
 
-function YardMark.id(): number?
-	return if shown then shown.id else nil
+function YardMark.hide()
+	local one = shown
+	if one then
+		shown = nil
+		ContextActionService:UnbindAction("GrindStrike")
+		one.gui:Destroy()
+		one.spot:Destroy()
+	end
+end
+
+-- Every picture. left = seconds until the ring meets the stone, times = what the warmth multiplies by, hint = for beginners
+function YardMark.move(left: number, times: number, hint: boolean)
+	local one = shown
+	if not one then
+		return
+	end
+	local x = math.clamp(left / CLOSE, 0, 1)
+	local size = CORE + (1 - CORE) * x
+	one.ring.Size = UDim2.fromScale(size, size)
+	one.line.Color = C.white:Lerp(C.gold, 1 - x)
+	one.line.Thickness = 3 + 3 * (1 - x)
+	one.line.Transparency = if left > CLOSE then 1 else x * 0.6
+	one.times.Text = if times > 1 then string.format("x%.4g", times) else ""
+	one.hint.Text = if not hint then "" elseif UserInputService.TouchEnabled then "Tap when it closes" else "Click when it closes"
+	local since = os.clock() - said
+	one.word.TextTransparency = math.clamp((since - 0.45) / 0.25, 0, 1)
+	local edge = one.word:FindFirstChildOfClass("UIStroke")
+	if edge then
+		edge.Transparency = one.word.TextTransparency
+	end
+end
+
+-- How the strike was: "perfect", "good" or "miss".
+function YardMark.say(grade: string)
+	local one = shown
+	local word = (WORDS :: any)[grade]
+	if one and word then
+		said = os.clock()
+		one.word.Text, one.word.TextColor3 = word.text, word.color
+		one.wordScale.Scale, one.goalScale.Scale = word.pop * 0.7, word.pop
+		one.goal.Color, one.goal.Thickness = word.color, 7
+		TweenService:Create(one.wordScale, Theme.Tween.normal, { Scale = 1 }):Play()
+		TweenService:Create(one.goalScale, Theme.Tween.normal, { Scale = 1 }):Play()
+		TweenService:Create(one.goal, Theme.Tween.normal, { Thickness = 3, Color = C.gold }):Play()
+	end
 end
 
 return YardMark
