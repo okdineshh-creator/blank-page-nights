@@ -71,6 +71,25 @@ local function row(n: number, value: any): { any }
 	return table.create(n, value)
 end
 
+-- true if the plot is in the Terrain already, because the place file came with it (tools/world/first.luau). Looks at some
+-- hundred spots: the cell under the ground has to be solid and the second one above it must not be
+function Land.there(terrain: any, plot: Plot, ox: number, oz: number): boolean
+	local good, all = 0, 0
+	for x = plot.x0, plot.x1 - STEP, 14 * STEP do
+		for z = plot.z0, plot.z1 - STEP, 14 * STEP do
+			local h = plot.at(x + STEP / 2, z + STEP / 2)
+			local from = Vector3.new(ox + x, (floor(h / STEP) - 1) * STEP, oz + z)
+			local mats = terrain:ReadVoxels(Region3.new(from, from + Vector3.new(1, 4, 1) * STEP), STEP)
+			local under, over = mats[1][1][1], mats[1][4][1]
+			all += 1
+			if under ~= Enum.Material.Air and under ~= Enum.Material.Water and (over == Enum.Material.Air or over == Enum.Material.Water) then
+				good += 1
+			end
+		end
+	end
+	return good >= all * 0.98
+end
+
 -- Writes one plot into the Terrain, with the middle of the area at ox, oz. rest() is called between pieces
 function Land.write(terrain: any, plot: Plot, ox: number, oz: number, rest: () -> ())
 	local material = {} :: { [string]: Enum.Material }

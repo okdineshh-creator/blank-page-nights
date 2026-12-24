@@ -7,7 +7,8 @@
 -- An area is a Model named after its id: Floor (invisible, holds people up), Main, Detail (weak phones drop it),
 -- Move (things the client moves), Named (groups the client looks up), Spots (places and walk-up prompts), Barrier (the great
 -- seal) and Barrier2 to Barrier5 (the seals between the duel rings, and the way on).
--- The land is Roblox terrain. A place file made in Lune cannot hold it, so the server writes it when it starts.
+-- The land is Roblox terrain. tools/world/first.luau puts it into the place file; where it is missing or wrong, the server
+-- writes it when it starts.
 -- The parts sit in small models with an attribute At: the colour percent at which they get their colour back.
 -- A part's name says how it is painted: "wall F6E6C8", "light FFC861 neon". The skyline goes to skies/<id> instead.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -293,7 +294,8 @@ function Build.area(id: string): (Model, Model)
 	return model, sky
 end
 
--- Writes the land of every finished area, the lobby's first, a piece in every frame. Lune has no terrain to write to
+-- Writes the land of every finished area that did not come with the place file, the lobby's first, a piece in every frame.
+-- Lune has no terrain to write to
 local function land(world: Instance)
 	local ground = Workspace:FindFirstChildOfClass("Terrain") :: any
 	local can = ground ~= nil and pcall(function()
@@ -306,9 +308,12 @@ local function land(world: Instance)
 		for _, area in Content.areas do
 			local plot = script.Lands:FindFirstChild(area.id)
 			if plot and world:FindFirstChild(area.id) then
-				Land.write(ground, require(plot) :: any, area.origin.x, area.origin.z, function()
-					task.wait()
-				end)
+				local shape = require(plot) :: any
+				if not Land.there(ground, shape, area.origin.x, area.origin.z) then
+					Land.write(ground, shape, area.origin.x, area.origin.z, function()
+						task.wait()
+					end)
+				end
 			end
 		end
 	end)
