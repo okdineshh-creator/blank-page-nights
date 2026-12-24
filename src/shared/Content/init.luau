@@ -1,6 +1,7 @@
 --!strict
 -- Everything the game contains, by id. Reads its children; never edit this file to add content.
 --   Content.area.chimewick, Content.areas (in order), Content.knight, Content.boss, Content.beast,
+--   Content.beasts (what players can own, in order), Content.wilds (what fights against them),
 --   Content.book, Content.spells, Content.element, Content.clan, Content.shop (in order), Content.shopItem,
 --   Content.rank, Content.ranks, Content.devil, Content.loot (in order), Content.lootItem, Content.recipes, Content.recipe,
 --   Content.grind (the numbers of loot, forge and luck)
@@ -24,6 +25,7 @@ local Content = {
 	boss = {} :: { [string]: Types.Boss },
 	beast = {} :: { [string]: Types.Beast },
 	beasts = {} :: { Types.Beast },
+	wilds = {} :: { Types.Beast },
 	book = {} :: { [string]: Types.Grimoire },
 	books = {} :: { Types.Grimoire },
 	clans = {} :: { Types.Clan },
@@ -84,16 +86,30 @@ for _, area in Content.areas do
 	end
 end
 
-for _, beast in require(script.Beasts) :: { any } do
-	Content.beast[beast.id] = beast
-	table.insert(Content.beasts, beast)
-	beast.special.clip = beast.special.clip or "special"
-	beast.ultimate.clip = beast.ultimate.clip or "ultimate"
-	note(beast.basic)
-	note(beast.special)
-	note(beast.ultimate)
-	for _, attack in beast.wild.attacks do
-		note(attack)
+-- Players own the devils once their list is open, and the animals until then. An id in both lists counts where it is owned.
+local file = script:FindFirstChild("Devils")
+local devils = if file then (require :: any)(file) else { open = false, list = {} }
+local animals = require(script.Beasts) :: { any }
+for i, list in if devils.open then { devils.list, animals } else { animals, devils.list } do
+	for _, beast in list do
+		if Content.beast[beast.id] then
+			continue
+		end
+		Content.beast[beast.id] = beast
+		if i == 1 then
+			table.insert(Content.beasts, beast)
+		end
+		beast.special.clip = beast.special.clip or "special"
+		beast.ultimate.clip = beast.ultimate.clip or "ultimate"
+		note(beast.basic)
+		note(beast.special)
+		note(beast.ultimate)
+		if beast.wild then
+			table.insert(Content.wilds, beast)
+			for _, attack in beast.wild.attacks do
+				note(attack)
+			end
+		end
 	end
 end
 

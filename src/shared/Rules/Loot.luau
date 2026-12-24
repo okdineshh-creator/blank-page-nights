@@ -3,14 +3,16 @@
 -- Pure sums that the server and the screens share. Selling, luck and forging are in Rules/Forge.
 local Config = require(script.Parent.Parent.Config)
 local Content = script.Parent.Parent.Content
-local Beasts = require(Content.Beasts)
 local Grind = require(Content.Grind)
 local Items = require(Content.Loot)
 local Ranks = require(Content.Ranks)
 local Recipes = require(Content.Recipes)
 
+local bond = script.Parent:FindFirstChild("Bond")
+local Bond = if bond then (require :: any)(bond) else nil
+
 export type List = { [string]: number } -- loot id -> how many
-type Foe = { kind: string, content: string, role: string, captain: boolean } -- what a fallen enemy was, see Runs.Fallen
+type Foe = { kind: string, content: string, role: string, boss: boolean, captain: boolean } -- what a fallen enemy was, see Runs.Fallen
 
 local Loot = {}
 
@@ -45,7 +47,7 @@ function Loot.fresh(): { [string]: any }
 		lucky = 0, ultra = 0, -- Lucky Ink and Ultra Luck won by playing
 		used = {}, -- how many bought ones are spent; how many were bought is in profile.bought
 		ultraBar = 0, -- 0 to 100
-		ultraDry = 0, -- Ultra Lucks since the last devil beast
+		ultraDry = 0, -- Ultra Lucks since the last great devil
 		ultraFrom = 0, -- rebirths that have brought theirs
 	}
 end
@@ -72,7 +74,9 @@ for _, rank in Ranks.list do
 		usual[id] = if plain or not usual[id] then rank.id else usual[id]
 	end
 end
-usual[Grind.Beast.devil.beast] = Grind.Beast.devil.rank
+for id in Grind.Beast.great do
+	usual[id] = Grind.Beast.devil.rank
+end
 
 function Loot.repair(profile: any)
 	profile.bag, profile.loot = clean(profile.bag, item), clean(profile.loot, item)
@@ -243,17 +247,16 @@ end
 
 -- ───────────────────────── beasts ─────────────────────────
 
-local devil: { [string]: boolean } = { [Grind.Beast.devil.beast] = true }
-
+-- One of the great devils, who bring their own grimoire.
 function Loot.isDevil(id: string): boolean
-	return devil[id] == true
+	return Grind.Beast.great[id] ~= nil
 end
 
--- The share of your power a beast adds: its rank, and 20% more for each star.
+-- The share of your power a devil adds: its rank, times how far your bond has grown. The star is the stage of the bond.
 function Loot.beastShare(id: string, owned: any): number
 	local power = Grind.Beast.power
-	local share = if devil[id] then power.devil else power[owned.rank or usual[id] or "F"]
-	return share * (1 + Config.Power.beastStar * (owned.star or 0))
+	local share = if Loot.isDevil(id) then power.devil else power[owned.rank or usual[id] or "F"]
+	return share * (if Bond then Bond.strength(owned.star or 0) else 1 + Config.Power.beastStar * (owned.star or 0))
 end
 
 -- ───────────────────────── drops ─────────────────────────
@@ -261,7 +264,7 @@ end
 -- Which row of the drop table an enemy uses.
 function Loot.who(foe: Foe): string
 	if foe.kind == "beast" then
-		return "wild"
+		return if foe.boss then "wild" else "heavy" -- a small one in a wave counts like a heavy knight
 	elseif foe.kind == "boss" then
 		return if foe.captain then "captain" else "mid"
 	end
@@ -322,15 +325,6 @@ function Loot.drops(level: number, foe: Foe, bonus: number, boosts: { [string]: 
 	local trophy = Loot.trophy(foe.content)
 	if trophy and who == "captain" then
 		table.insert(out, trophy)
-	end
-	return out
-end
-
--- Every beast the forge knows, for the collection page and the tests.
-function Loot.beasts(): { string }
-	local out = {}
-	for _, beast in Beasts :: { any } do
-		table.insert(out, beast.id)
 	end
 	return out
 end

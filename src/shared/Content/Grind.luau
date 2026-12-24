@@ -1,6 +1,7 @@
 --!strict
 -- Every number behind loot, the bag, selling, forging and luck. Change them here and nowhere else,
 -- then run tests/loot and tests/grind: they check that chances add up and that the pace still fits.
+local Born = require(script.Parent.Born)
 local Grind = {}
 
 -- ───────────────────────── loot ─────────────────────────
@@ -49,7 +50,7 @@ Grind.Beast = {
 		{ rank = "SS", chance = 0.02, pull = 1.4 },
 		{ rank = "devil", chance = 0.01, pull = 1.4 },
 	},
-	-- which beasts can be born with a rank, and how the chance is shared
+	-- which beasts can be born with a rank, and how the chance is shared. Once Content/Devils is open, Content/Born fills it
 	born = {
 		F = { emberhound = 1 },
 		E = { emberhound = 2, amberhorn = 1, smokestack = 1, puddle = 1 },
@@ -61,10 +62,11 @@ Grind.Beast = {
 		SS = { stormtrunk = 1, stillwing = 1 },
 		devil = { overlord = 1 },
 	} :: { [string]: { [string]: number } },
-	devil = { beast = "overlord", rank = "SS", book = "cinderbound" }, -- and the grimoire that comes with it
-	-- Ultra Luck: always S or SS. The devil's chance starts at 5% and grows toward 10% with luck
+	great = Born.great, -- great devil -> the grimoire it brings
+	devil = { beast = "overlord", rank = "SS", book = "cinderbound" }, -- the great devil that samples show, and the rank they all have
+	-- Ultra Luck: always S or SS. The chance of a great devil starts at 5% and grows toward 10% with luck
 	ultra = { devil = 5, devilMost = 10, ss = 20, ssMost = 32, pull = 0.5 },
-	ultraSure = 15, -- the devil beast comes with this many Ultra Lucks at the latest
+	ultraSure = 15, -- a great devil comes with this many Ultra Lucks at the latest
 	lucky = 2, -- Lucky Ink multiplies luck by this, for one forge
 	-- points a forge adds to the Ultra Luck bar. A full bar (100) is one free Ultra Luck
 	bar = { F = 0.5, E = 0.7, D = 0.9, C = 1.2, B = 1.5, A = 1.8, S = 2.1, SS = 2.5 } :: { [string]: number },
@@ -90,5 +92,11 @@ Grind.Levels = { each = 5, first = 6, more = 2, growth = 1.07 }
 
 -- What one item from the Robux shop holds
 Grind.Bought = { luckyInk = 10, ultraLuck = 1, ultraLuck5 = 5 } :: { [string]: number }
+
+local file = script.Parent:FindFirstChild("Devils")
+local devils = if file then (require :: any)(file) else nil
+if devils and devils.open then
+	Grind.Beast.born = Born.from(devils.list)
+end
 
 return Grind

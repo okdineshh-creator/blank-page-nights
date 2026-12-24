@@ -3,6 +3,7 @@
 -- Usage: tools/bin/lune run tests/loot
 local Harness = require("./harness")
 local Sim = require("../tools/lune/sim")
+local Instance = require("@lune/roblox").Instance
 local market = Harness.market
 local check, done = Harness.checks("loot")
 
@@ -103,7 +104,7 @@ for _, recipe in Content.recipes do
 		check(`{recipe.id} takes real loot`, Content.lootItem[id] ~= nil, id)
 	end
 	check(recipe.id .. " makes something real", recipe.book == nil or (Content.book[recipe.book] ~= nil and recipe.name ~= ""))
-	check(recipe.id .. " does not give the devil's book away", recipe.book ~= Grind.Beast.devil.book)
+	check(recipe.id .. " does not give a great devil's book away", recipe.book == nil or (Content.book[recipe.book] :: any).withBeast == nil)
 end
 for _, beast in Content.beasts do
 	local born = false
@@ -167,54 +168,123 @@ do
 			check("a captain always leaves the trophy", false)
 		end
 	end
+	check("a small animal in a wave counts like a heavy knight", Loot.who({ kind = "beast", role = "beast", boss = false }) == "heavy")
+	check("a wild one that comes alone leaves a pile", Loot.who({ kind = "beast", role = "beast", boss = true }) == "wild")
 	check("a small knight leaves seven pieces in ten", math.abs(n.light / 2000 - Grind.Drop.pieces.light) < 0.06, n.light / 2000)
 	check("a captain leaves a pile", n.captain / 2000 >= Grind.Drop.pieces.captain, n.captain / 2000)
 end
 
 -- ───────────────────────── chances of a beast ─────────────────────────
-for _, recipe in Content.recipes do
-	if recipe.kind == "beast" then
-		for _, charm in { "none", "lucky", "ultra" } do
-			local best = 0
-			for _, luck in { 1, 1.4, 2, 5, 20, 300, 1e6 } do
-				for _, start in { { forges = 0, ultraDry = 0 }, { forges = 9, ultraDry = 0 }, { forges = 9, ultraDry = 14 } } do
-					local list = Forge.odds(start, recipe.id, if charm == "none" then nil else charm, luck)
-					local sum, devil, high, small = 0, 0, 0, 0
-					for _, entry in list do
-						sum += entry.units
-						devil += if entry.devil then entry.units else 0
-						high += if entry.rank == "S" or entry.rank == "SS" then entry.units else 0
-						small += if entry.rank == "F" or entry.rank == "E" then entry.units else 0
-						if entry.units < 0 or not Content.beast[entry.id] then
-							check(`{recipe.id} {charm} has only real entries`, false, entry.id)
+local function chances(Content, Forge)
+	for _, recipe in Content.recipes do
+		if recipe.kind == "beast" then
+			for _, charm in { "none", "lucky", "ultra" } do
+				local best = 0
+				for _, luck in { 1, 1.4, 2, 5, 20, 300, 1e6 } do
+					for _, start in { { forges = 0, ultraDry = 0, beasts = {} }, { forges = 9, ultraDry = 0, beasts = {} }, { forges = 9, ultraDry = 14, beasts = { overlord = {} } } } do
+						local list = Forge.odds(start, recipe.id, if charm == "none" then nil else charm, luck)
+						local sum, devil, high, small = 0, 0, 0, 0
+						for _, entry in list do
+							sum += entry.units
+							devil += if entry.devil then entry.units else 0
+							high += if entry.rank == "S" or entry.rank == "SS" then entry.units else 0
+							small += if entry.rank == "F" or entry.rank == "E" then entry.units else 0
+							if entry.units < 0 or not Content.beast[entry.id] then
+								check(`{recipe.id} {charm} has only real entries`, false, entry.id)
+							end
+							if entry.devil and not (entry.book and (Content.book[entry.book] :: any).withBeast == entry.id) then
+								check(`{entry.id} brings its own grimoire`, false, entry.book)
+							end
 						end
-						if entry.devil and entry.book ~= "cinderbound" then
-							check("the devil brings its book", false)
+						if sum ~= Total then
+							check(`{recipe.id} {charm} luck {luck} adds up to 100%`, false, sum)
 						end
-					end
-					if sum ~= Total then
-						check(`{recipe.id} {charm} luck {luck} adds up to 100%`, false, sum)
-					end
-					if charm == "ultra" then
-						check(`{recipe.id} ultra luck {luck} is S or SS for sure`, high == Total, high)
-						if start.ultraDry == 14 then
-							check("the 15th is the devil", devil == Total, devil)
+						if charm == "ultra" then
+							check(`{recipe.id} ultra luck {luck} is S or SS for sure`, high == Total, high)
+							if start.ultraDry == 14 then
+								check("the 15th is the devil", devil == Total, devil)
+							else
+								check(`the devil has 5% to 10% with luck {luck}`, devil >= 0.05 * Total - 1 and devil <= 0.1 * Total + 1, devil / Total)
+							end
+						elseif start.forges == 0 then
+							check("the first beast is D or better", small == 0, small)
 						else
-							check(`the devil has 5% to 10% with luck {luck}`, devil >= 0.05 * Total - 1 and devil <= 0.1 * Total + 1, devil / Total)
+							check(`{recipe.id} {charm}: more luck never hurts`, high >= best, `{high} after {best}`)
+							best = high
 						end
-					elseif start.forges == 0 then
-						check("the first beast is D or better", small == 0, small)
-					else
-						check(`{recipe.id} {charm}: more luck never hurts`, high >= best, `{high} after {best}`)
-						best = high
 					end
 				end
 			end
 		end
 	end
 end
+chances(Content, Forge)
+
+-- The same with the devils open: a pretend list goes into the game before anything reads it.
 do
-	local list = Forge.odds({ forges = 3, ultraDry = 0 }, "beast.F", nil, 1)
+	local function row(id, rank)
+		local function attack(slot, damage)
+			return `{slot} = \{ id = "{id}.{slot}", name = "{slot}", shape = "burst", radius = 6, damage = {damage}, cooldown = 10 \}`
+		end
+		return `\{ id = "{id}", rank = "{rank}", name = "{id}", element = "fire", rarity = "rare", {attack("basic", 0.5)}, {attack("special", 3)}, {attack("ultimate", 18)} \}`
+	end
+	local function open(list)
+		local other = Harness.new({ quiet = true, flags = { IsStudio = false } })
+		local shared = other.game:GetService("ReplicatedStorage").Shared
+		local rows = {}
+		for _, one in list do
+			table.insert(rows, row(one[1], one[2]))
+			if one[3] ~= "no look" and not shared.Looks.Beasts:FindFirstChild(one[1]) then
+				local look = Instance.new("ModuleScript")
+				look.Name, look.Parent = one[1], shared.Looks.Beasts
+			end
+		end
+		local old = shared.Content:FindFirstChild("Devils")
+		if old then
+			old:Destroy()
+		end
+		local file = Instance.new("ModuleScript")
+		file.Name, file.Source, file.Parent = "Devils", `return \{ open = true, list = \{ {table.concat(rows, ", ")} \} \}`, shared.Content
+		return other:need(Shared .. "Content"), other:need(Shared .. "Rules/Forge")
+	end
+	local all = {
+		{ "emberhound", "F" }, { "titivillus", "E" }, { "naberius", "D" }, { "andras", "C" }, { "mammon", "B" }, { "naamah", "A" },
+		{ "astaroth", "S" }, { "adramelech", "S" }, { "overlord", "SS" },
+	}
+	local C, F = open(all)
+	chances(C, F)
+	local born = C.grind.Beast.born
+	check("players own the devils", #C.beasts == #all and C.beasts[1].id == "emberhound")
+	check("the animals still fight", C.beast.puddle ~= nil and #C.wilds >= 8, #C.wilds)
+	check("a devil comes with its own rank or one better", born.C.andras == 2 and born.C.naberius == 1 and born.B.andras == 1 and born.A.andras == nil)
+	check("the first rank has only its own", born.F.emberhound == 2 and born.F.titivillus == nil)
+	check("a great devil only comes as a great devil", born.devil.overlord == 1 and born.SS.overlord == nil and born.SS.astaroth == 1)
+
+	C, F = open({ { "emberhound", "F" }, { "titivillus", "E", "no look" }, { "astaroth", "S" }, { "overlord", "SS" } })
+	chances(C, F)
+	born = C.grind.Beast.born
+	check("a rank without a devil takes the nearest below", born.C.emberhound == 1 and born.C.astaroth == nil and born.A.emberhound == 1)
+	check("one without a look stays out", born.E.titivillus == nil and born.E.emberhound == 1)
+	C, F = open({ { "naberius", "D" }, { "overlord", "SS" } })
+	check("with none below it takes the nearest above", C.grind.Beast.born.F.naberius == 1)
+
+	-- great devils one after another
+	C, F = open({ { "emberhound", "F" }, { "astaroth", "S" }, { "overlord", "SS" }, { "lilith", "SS" } })
+	C.grind.Beast.great.lilith = "cinderbound" -- a pretend book until hers is there
+	C.grind.Beast.born.devil, C.grind.Beast.born.SS.lilith = { overlord = 1, lilith = 1 }, nil
+	local function greats(have)
+		local out = {}
+		for _, entry in F.odds({ forges = 9, ultraDry = 14, beasts = have }, "beast.F", "ultra", 1) do
+			out[entry.id] = entry.units
+		end
+		return out
+	end
+	check("great devils have equal shares", greats({}).overlord == Total / 2 and greats({}).lilith == Total / 2)
+	check("never one you have", greats({ overlord = {} }).lilith == Total and greats({ overlord = {} }).overlord == nil)
+	check("until you have them all", greats({ overlord = {}, lilith = {} }).overlord == Total / 2)
+end
+do
+	local list = Forge.odds({ forges = 3, ultraDry = 0, beasts = {} }, "beast.F", nil, 1)
 	check("the smallest roll gives the first entry", Forge.pick(list, 0) == list[1])
 	check("the biggest roll gives the last entry", Forge.pick(list, 0.9999999999) == list[#list])
 	local units, seen = {}, {}
@@ -349,7 +419,7 @@ check("a new save has an empty bag", next(profile.bag) == nil and next(profile.l
 check("the bag starts with 40 places", Loot.room(profile) == 40, Loot.room(profile))
 
 hooks.away = true
-local captain = { kind = "boss", content = "crackbell", role = "boss", captain = true, x = 10, z = 10, last = true }
+local captain = { kind = "boss", content = "crackbell", role = "boss", boss = true, captain = true, x = 10, z = 10, last = true }
 each(hooks.onKill, person, captain, run)
 local drop = said("drop")
 check("a captain drops loot", drop ~= nil and #drop.list >= Grind.Drop.pieces.captain, drop and #drop.list)
@@ -384,7 +454,7 @@ end
 
 -- a full bag keeps the better piece
 profile.bag = { scrap = 40 }
-each(hooks.onKill, person, { kind = "beast", content = "stormtrunk", role = "beast", x = 0, z = 0 }, { level = 30, tier = 5, area = run.area, index = 1, bonus = 1, auto = false })
+each(hooks.onKill, person, { kind = "beast", content = "stormtrunk", role = "beast", boss = true, x = 0, z = 0 }, { level = 30, tier = 5, area = run.area, index = 1, bonus = 1, auto = false })
 each(hooks.onStep, person, run, clock + 2, 0, 0)
 check("a full bag never holds more than its places", total(profile.bag) == 40, total(profile.bag))
 check("better loot pushes out the worst", (profile.bag.scrap or 0) < 40 and said("take").out == "scrap")
@@ -531,6 +601,7 @@ end
 check("the others hear about a devil beast", text ~= nil and string.find(text, "Anna") ~= nil and string.find(text, "Infernal") ~= nil, text)
 check("and see the fire", last(sim, ben, "Run") ~= nil and last(sim, ben, "Run")[1].name == "forged")
 check("the Ultra Luck is used up", profile.ultra == 0 and profile.ultraDry == 0)
+check("the reveal counts to the sure devil", reveal.before >= 1 and reveal.pity == Grind.Beast.ultraSure, reveal.before)
 local before = profile.forges
 ask(sim, player, "Forge", "beast.F", 1, "ultra")
 sim:run(0.5)
@@ -539,7 +610,9 @@ profile.ultra = 2
 roll(0)
 ask(sim, player, "Forge", "beast.F", 10, "ultra")
 sim:run(0.5)
-check("Ultra Luck gives S at the least, one at a time", last(sim, player, "Reveal").items[1].rank == "S" and profile.ultra == 1 and profile.ultraDry == 1)
+reveal = last(sim, player, "Reveal")
+check("Ultra Luck gives S at the least, one at a time", reveal.items[1].rank == "S" and profile.ultra == 1 and profile.ultraDry == 1)
+check("and the count goes down by one", reveal.before == Grind.Beast.ultraSure and reveal.pity == reveal.before - 1)
 
 -- bought luck
 profile.ultra, profile.lucky, profile.loot = 0, 0, { scrap = 400 }

@@ -24,7 +24,8 @@ type Ash = { item: string, at: Vector3, away: Vector3, start: number, seed: numb
 local Drops = {}
 
 local JUMP, HOP = 0.4, 0.55 -- seconds until the first and the second landing
-local FLOAT = 1.25 -- studs above the ground
+local SIZE = 1.6 -- how big a piece is out in the world, where the camera hangs far back
+local FLOAT = 1.75 -- studs above the ground
 local FADE = 0.35
 local NEAR, CROWD = 60, 28 -- studs within which a piece is drawn in full, and when a lot of it lies around
 local MANY, SHINE = 22, 12 -- pieces that count as a lot, and how many of the newest keep their full light then
@@ -71,12 +72,12 @@ local function bodyOf(piece: Piece): (Vector3, number)
 		return piece.from, 0
 	elseif t < JUMP then
 		local x = t / JUMP
-		return piece.from:Lerp(piece.at + Vector3.new(0, FLOAT, 0), x) + Vector3.new(0, 4 * x * (1 - x) * 4.2, 0), 0.4 + 0.6 * x
+		return piece.from:Lerp(piece.at + Vector3.new(0, FLOAT, 0), x) + Vector3.new(0, 4 * x * (1 - x) * 5.5, 0), SIZE * (0.4 + 0.6 * x)
 	elseif t < HOP then
 		local x = (t - JUMP) / (HOP - JUMP)
-		return piece.at + Vector3.new(0, FLOAT + 4 * x * (1 - x) * 0.9, 0), 1
+		return piece.at + Vector3.new(0, FLOAT + 4 * x * (1 - x) * 1.2, 0), SIZE
 	end
-	return piece.at + Vector3.new(0, FLOAT + math.sin(t * 2.2 + piece.seed) * 0.16, 0), 1
+	return piece.at + Vector3.new(0, FLOAT + math.sin(t * 2.2 + piece.seed) * 0.2, 0), SIZE
 end
 
 local function take(e: any)
@@ -88,7 +89,7 @@ local function take(e: any)
 			table.insert(flights, {
 				item = piece.item, from = from, to = function()
 					return chest() or from
-				end, start = now + math.min(i - 1, 12) * 0.035, time = FLY, high = 3, seed = piece.seed, size = 1,
+				end, start = now + math.min(i - 1, 12) * 0.035, time = FLY, high = 3, seed = piece.seed, size = SIZE,
 			})
 		end
 	end
@@ -135,7 +136,7 @@ local function pour()
 			table.insert(flights, {
 				item = item, from = from, to = function()
 					return to
-				end, start = now + 0.5 + (i - 1) / math.max(1, #waiting.list - 1) * STREAM, time = POUR, high = 9, seed = i, size = 0.9,
+				end, start = now + 0.5 + (i - 1) / math.max(1, #waiting.list - 1) * STREAM, time = POUR, high = 9, seed = i, size = SIZE,
 			})
 		end
 	end
@@ -204,7 +205,7 @@ local function burn(d: Draw.Draw)
 		else
 			local at = a.at + a.away * Ease.outCubic(math.min(1, x * 1.4)) - Vector3.new(0, x * x * 5, 0)
 			if x < 0.6 then
-				Look.draw(d, a.item, CFrame.new(at) * CFrame.Angles(now * 4 + a.seed, now * 3, 0), now, 0.9 * (1 - x), 1 - x / 0.6)
+				Look.draw(d, a.item, CFrame.new(at) * CFrame.Angles(now * 4 + a.seed, now * 3, 0), now, SIZE * (1 - x), 1 - x / 0.6)
 			end
 			d:sparks(at, (x - 0.3) * 1.5, { n = 6, seed = a.seed, color = Color3.fromHex("FF9A4A"), color2 = Color3.fromHex("6A6070"), speed = 3, up = Vector3.new(0, 1, 0), spread = 0.6, gravity = -5, life = 0.9, size = 0.2 })
 		end
@@ -238,13 +239,13 @@ local function lying(d: Draw.Draw, eye: Vector3)
 				Look.simple(d, piece.item, turn, size, alpha)
 			end
 		end
-		local rank: number = Content.rank[Content.lootItem[piece.item].rank].order
-		if t > JUMP and t < JUMP + 0.6 and rank >= 5 then
-			-- a good piece lands with a bang
-			local x = (t - JUMP) / 0.6
+		if t > JUMP and t < JUMP + 0.6 then
+			-- it lands with a burst, a good piece with a bang
+			local rank: number = Content.rank[Content.lootItem[piece.item].rank].order
+			local x, bang = (t - JUMP) / 0.6, math.max(0, rank - 3)
 			local color = Content.lootItem[piece.item].light
-			d:ring(piece.at + Vector3.new(0, 0.15, 0), 1 + Ease.outCubic(x) * (1.5 + rank * 0.5), 0.4 * (1 - x), color, 1 - x)
-			d:sparks(piece.at + Vector3.new(0, 0.6, 0), t - JUMP, { n = rank * 3, seed = piece.seed, color = color, speed = 8 + rank, life = 0.55, size = 0.2 })
+			d:ring(piece.at + Vector3.new(0, 0.15, 0), 1 + Ease.outCubic(x) * (1.6 + bang * 0.9), (0.26 + bang * 0.06) * (1 - x), color, 1 - x)
+			d:sparks(piece.at + Vector3.new(0, 0.6, 0), t - JUMP, { n = 4 + bang * 4, seed = piece.seed, color = color, speed = 7 + rank, life = 0.55, size = 0.24 })
 		end
 	end
 end

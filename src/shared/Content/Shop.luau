@@ -23,8 +23,8 @@ local list: { any } = {
 	},
 	{
 		id = "secondBeast", kind = "pass", group = "forever", price = 399, icon = "beast",
-		name = "Second Beast", line = "Two beasts fight beside you",
-		detail = "The best of your other beasts joins in at half strength. You still win your beasts yourself. Everybody gets this at rebirth 5, the pass gives it now.",
+		name = "Second Devil", line = "Two devils fight beside you",
+		detail = "The best of your other devils joins in at half strength. You still win your devils yourself. Everybody gets this at rebirth 5, the pass gives it now.",
 	},
 	{
 		id = "extraAlly", kind = "pass", group = "forever", price = 199, icon = "allies",
@@ -54,13 +54,13 @@ local list: { any } = {
 	{
 		id = "doubleLoot", kind = "pass", group = "forever", price = 349, icon = "bag",
 		name = "Double Loot", line = "Twice the loot, forever",
-		detail = "Every enemy leaves twice as many pieces of loot. How good each piece is stays the same, and so do the chances of every beast at the forge.",
+		detail = "Every enemy leaves twice as many pieces of loot. How good each piece is stays the same, and so do the chances of every devil at the forge.",
 		random = true,
 	},
 	{
 		id = "everything", kind = "pass", group = "forever", price = 799, icon = "gift",
 		name = "Hero Pack", line = "Five passes in one",
-		detail = "Double Ink, Double Growth, Second Beast, Extra Ally and VIP. The bags and the loot passes are not part of it.",
+		detail = "Double Ink, Double Growth, Second Devil, Extra Ally and VIP. The bags and the loot passes are not part of it.",
 		gives = { "doubleInk", "doubleXp", "secondBeast", "extraAlly", "vip" }, random = true,
 	},
 	-- right away
@@ -95,18 +95,18 @@ local list: { any } = {
 	},
 	{
 		id = "luckyInk", kind = "product", group = "luck", price = 99, icon = "luck", random = true,
-		name = "10 Lucky Ink", line = "Twice the luck for 10 beast forges",
-		detail = "One Lucky Ink doubles your luck for one beast. The forge shows the exact chance of every beast, with and without it, before you use it. You also win Lucky Ink from wild beasts.",
+		name = "10 Lucky Ink", line = "Twice the luck for 10 forges",
+		detail = "One Lucky Ink doubles your luck for one devil. The forge shows the exact chance of every devil, with and without it, before you use it. You also win Lucky Ink from wild beasts.",
 	},
 	{
 		id = "ultraLuck", kind = "product", group = "luck", price = 149, icon = "luck", random = true,
-		name = "Ultra Luck", line = "One beast of rank S or SS, for sure",
-		detail = "Your next beast is rank S or SS for sure. 5% to 10% is the chance of a devil beast, which brings its own grimoire, and 20% to 32% of another SS: the more luck you have, the higher. The rest is S. The forge shows your exact chances first. If 14 Ultra Lucks bring no devil, the 15th does. You also earn Ultra Luck by forging.",
+		name = "Ultra Luck", line = "One devil of rank S or SS, for sure",
+		detail = "Your next devil is rank S or SS for sure. 5% to 10% is the chance of a great devil, who brings a grimoire, and 20% to 32% of another SS: the more luck you have, the higher. The rest is S. The forge shows your exact chances first. If 14 Ultra Lucks bring no great devil, the 15th does. You also earn Ultra Luck by forging.",
 	},
 	{
 		id = "ultraLuck5", kind = "product", group = "luck", price = 599, icon = "luck", random = true,
-		name = "5 Ultra Luck", line = "Five beasts of rank S or SS, for sure",
-		detail = "Five times Ultra Luck. Each one gives a beast of rank S or SS for sure, 5% to 10% of them a devil beast with its own grimoire. The forge shows your exact chances first. If 14 Ultra Lucks bring no devil, the 15th does.",
+		name = "5 Ultra Luck", line = "Five devils of rank S or SS, for sure",
+		detail = "Five times Ultra Luck. Each one gives a devil of rank S or SS for sure, 5% to 10% of them a great devil with a grimoire. The forge shows your exact chances first. If 14 Ultra Lucks bring no great devil, the 15th does.",
 	},
 	{
 		id = "party", kind = "product", group = "server", price = 129, icon = "allies",

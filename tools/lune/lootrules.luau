@@ -37,8 +37,8 @@ return function(w, need)
 	w("- The merchant in the lobby buys loot for ink. The price follows your best level, so old loot stays worth something. You can let the lower ranks sell by themselves.")
 	w("")
 	w("## The forge")
-	w("### Beasts")
-	w(`{B.pieces} pieces of one rank make one beast, ranked F to SS. The very first one costs {B.firstPieces} and is at least a D. Better loot counts as more luck. These are the chances with luck 1, before any boost; the forge always shows your own, to the third decimal, before you pay.`)
+	w("### Devils")
+	w(`{B.pieces} pieces of one rank make one devil, ranked F to SS. The very first one costs {B.firstPieces} and is at least a D. Better loot counts as more luck. These are the chances with luck 1, before any boost; the forge always shows your own, to the third decimal, before you pay.`)
 	w("")
 	local start = { forges = 1, ultraDry = 0 }
 	local ranks = { "F", "E", "D", "C", "B", "A", "S", "SS" }
@@ -62,14 +62,21 @@ return function(w, need)
 	row("**Ultra Luck**, luck 1", "beast.F", "ultra", 1)
 	row("**Ultra Luck**, very high luck", "beast.SS", "ultra", 1000)
 	w("")
-	w(`- **Ultra Luck** gives S or SS for sure, and a devil beast {B.ultra.devil}% to {B.ultra.devilMost}% of the time. The devil beast is the {Content.beast[B.devil.beast] and Content.beast[B.devil.beast].name or "Infernal Overlord"}, and it brings its own grimoire, {Content.book[B.devil.book].name}. If {B.ultraSure - 1} Ultra Lucks bring no devil, the {B.ultraSure}th does.`)
-	w(`- You earn Ultra Luck by playing: every rebirth brings one, and every beast you forge fills a bar that gives one when it is full.`)
-	w(`- **Lucky Ink** doubles your luck for one beast. Wild beasts leave one each time you beat them.`)
+	local great = {}
+	for id, book in B.great do
+		if Content.beast[id] then
+			table.insert(great, `{Content.beast[id].name} with {Content.book[book].name}`)
+		end
+	end
+	table.sort(great)
+	w(`- **Ultra Luck** gives S or SS for sure, and a great devil {B.ultra.devil}% to {B.ultra.devilMost}% of the time. Each great devil brings a grimoire: {table.concat(great, ", ")}. You never get one twice until you have them all. If {B.ultraSure - 1} Ultra Lucks bring none, the {B.ultraSure}th does.`)
+	w(`- You earn Ultra Luck by playing: every rebirth brings one, and every devil you forge fills a bar that gives one when it is full.`)
+	w(`- **Lucky Ink** doubles your luck for one devil. Wild beasts leave one each time you beat them.`)
 	local lucky, ultra = Content.recipe["charm.lucky"], Content.recipe["charm.ultra"]
 	w(`- Ink buys both as well: a Lucky Ink for {lucky.waves} waves of ink on your best level, an Ultra Luck for {ultra.waves}. Each one costs a little more than the last.`)
-	w("- A double lifts your beast to the better rank, or gives it a star, up to five. Stars can also be bought with loot of its rank.")
+	w("- A double lifts your devil to the better rank, or makes your bond stronger. Loot of its rank does that too, and so do rounds won together.")
 	w("")
-	w("| Rank | F | E | D | C | B | A | S | SS | Devil |")
+	w("| Rank | F | E | D | C | B | A | S | SS | Great |")
 	w("|---|---|---|---|---|---|---|---|---|---|")
 	local t = {}
 	for _, rank in ranks do

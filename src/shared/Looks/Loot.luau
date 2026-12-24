@@ -209,33 +209,34 @@ end
 function Loot.glow(d: Draw, id: string, floor: Vector3, t: number, alpha: number, plain: boolean?)
 	local item, p = paint(id)
 	local rank: number = Content.rank[item.rank].order
-	local wide = 0.8 + rank * 0.08
-	d:ring(floor + V(0, 0.09, 0), wide * (1 + 0.05 * math.sin(t * 3)), 0.07 + rank * 0.012, p.main, 0.75 * alpha)
+	local wide = 1.15 + rank * 0.1
+	d:ring(floor + V(0, 0.09, 0), wide * (1 + 0.05 * math.sin(t * 3)), 0.12 + rank * 0.015, p.main, 0.85 * alpha)
 	if plain then
 		return
 	end
-	d:disc(floor + V(0, 0.06, 0), wide * 0.92, p.main, 0.18 * alpha)
+	d:disc(floor + V(0, 0.06, 0), wide * 0.92, p.main, 0.28 * alpha)
 	if item.trophy then
-		d:ring(floor + V(0, 0.1, 0), wide * 1.3, 0.1, GOLD, 0.9 * alpha)
+		d:ring(floor + V(0, 0.1, 0), wide * 1.3, 0.14, GOLD, 0.9 * alpha)
 	end
+	-- the light over it: a hand high for F, as tall as a tower for SS. It stands behind the piece and thins out upward.
+	local tall = 1.6 + rank * rank * 0.2 + rank * 0.9
+	local slim = 0.2 + rank * 0.05
+	local breath = 1 + 0.08 * math.sin(t * 2.4)
+	d:post(floor + V(0, tall * 0.5, 0), slim * 1.7 * breath, tall, p.main, 0.2 * alpha)
+	d:post(floor + V(0, tall * 0.32, 0), slim * 2.8 * breath, tall * 0.64, p.main, 0.13 * alpha)
 	if rank >= 3 or item.trophy then
-		local tall = 1.5 + rank * 1.7
-		local slim = 0.1 + rank * 0.035
-		-- starts above the piece, which stays clear, and thins out toward the top
-		d:post(floor + V(0, 2.4 + tall * 0.5, 0), slim * 1.5, tall, p.main, 0.2 * alpha)
-		d:post(floor + V(0, 2.6 + tall * 0.3, 0), slim * 2.4, tall * 0.6, p.main, 0.14 * alpha)
-		d:post(floor + V(0, 2.8 + tall * 0.36, 0), slim * 0.7, tall * 0.72, p.light, 0.5 * alpha)
+		d:post(floor + V(0, tall * 0.55, 0), slim * 0.62, tall * 0.9, p.light, 0.6 * alpha)
 	end
-	if rank >= 6 then
+	if rank >= 5 then
 		for i = 0, 1 do
-			d:ring(CFrame.new(floor + V(0, 0.12, 0)) * A(0, t * 1.6 + i * math.pi, 0), wide * 1.55, 0.1, p.light, 0.8 * alpha, 110)
+			d:ring(CFrame.new(floor + V(0, 0.12, 0)) * A(0, t * 1.6 + i * math.pi, 0), wide * 1.55, 0.14, p.light, 0.8 * alpha, 110)
 		end
-		d:motes(floor, t, { n = 6 + rank, radius = wide, height = 4.5, color = p.light, size = 0.2, seed = rank })
+		d:motes(floor, t, { n = 4 + rank, radius = wide, height = 5, color = p.light, size = 0.26, seed = rank })
 	end
 	if rank >= 7 then
 		local wave = t * 0.8 % 1
-		d:ring(floor + V(0, 0.08, 0), wide + Ease.outCubic(wave) * 3.2, 0.16 * (1 - wave) + 0.02, p.light, (1 - wave) * 0.7 * alpha)
-		d:light(floor + V(0, 2, 0), p.main, 13, 0.7 * alpha)
+		d:ring(floor + V(0, 0.08, 0), wide + Ease.outCubic(wave) * 3.6, 0.2 * (1 - wave) + 0.02, p.light, (1 - wave) * 0.8 * alpha)
+		d:light(floor + V(0, 2, 0), p.main, 14, 0.8 * alpha)
 	end
 end
 

@@ -1,5 +1,5 @@
 --!strict
--- The forge on the server: beasts by chance, grimoires and power-ups for sure, stars for beasts, and the luck that
+-- The forge on the server: devils by chance (the code calls them beasts), grimoires and power-ups for sure, stars for beasts, and the luck that
 -- players earn. The chances come from Rules/Forge, the same list the player has just seen.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -21,6 +21,11 @@ type Item = { [string]: any }
 
 local Forge = {}
 local FULL = 100 -- the Ultra Luck bar
+
+-- How many Ultra Lucks from now a great devil comes for sure, 1 = with the next one.
+local function sureIn(profile: any): number
+	return Grind.Beast.ultraSure - profile.ultraDry
+end
 
 -- Points for the Ultra Luck bar. A full bar is one Ultra Luck to keep.
 local function fill(person: Person, points: number)
@@ -89,7 +94,7 @@ local function news(person: Person, items: { Item })
 				Link.send(other.player, "Run", { { name = "forged", fields = { by = person.player.DisplayName, id = best.id, rank = best.rank, devil = best.devil } } })
 			end
 			if best.devil then
-				Link.toast(other.player, `{person.player.DisplayName} forged a devil beast: {name}!`, "good")
+				Link.toast(other.player, `{person.player.DisplayName} forged a great devil: {name}!`, "good")
 			elseif order(best.rank) >= order("S") then
 				Link.toast(other.player, `{person.player.DisplayName} forged {name}, rank {best.rank}!`, "good")
 			end
@@ -104,6 +109,7 @@ local function beasts(person: Person, recipe: any, cost: LootRules.List, times: 
 		return
 	end
 	take(profile, cost)
+	local before = sureIn(profile)
 	local luck = Rules.luck(profile, person.boosts)
 	local items: { Item } = {}
 	for _ = 1, times do
@@ -123,6 +129,7 @@ local function beasts(person: Person, recipe: any, cost: LootRules.List, times: 
 	Link.send(person.player, "Reveal", {
 		source = "forge", luck = charm or "none", sure = if charm == "ultra" then "S" elseif first then "D" else nil,
 		loot = LootRules.rows(cost), items = items, aspect = items[1].aspect, first = if first then true else nil,
+		before = if charm == "ultra" then before else nil, pity = if charm == "ultra" then sureIn(profile) else nil,
 		again = if Rules.can(profile, recipe.id, times, charm, paid) then { recipe = recipe.id, count = times, charm = charm } else nil,
 	})
 	news(person, items)

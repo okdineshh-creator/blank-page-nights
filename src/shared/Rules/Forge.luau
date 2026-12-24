@@ -107,6 +107,19 @@ local function ranked(profile: any, strength: number, charm: string?): { [string
 	return out
 end
 
+-- Who can come with this rank. A great devil is never one you have, until you have them all.
+local function born(profile: any, rank: string): { [string]: number }
+	local all = B.born[rank]
+	if rank ~= "devil" then
+		return all
+	end
+	local new = {}
+	for id, share in all do
+		new[id] = if profile.beasts[id] then nil else share
+	end
+	return if next(new) then new else all
+end
+
 -- Every single thing that can come out, best last. charm: nil, "lucky" or "ultra"
 function Forge.odds(profile: any, recipeId: string, charm: string?, luck: number?): { Outcome }
 	local strength = Forge.strength(luck or profile.luck or 1, recipeId, charm)
@@ -114,8 +127,8 @@ function Forge.odds(profile: any, recipeId: string, charm: string?, luck: number
 	local sum, shares = 0, {} :: { [string]: number }
 	for rank, weight in weights do
 		shares[rank] = 0
-		for _, beast in Content.beasts do
-			shares[rank] += B.born[rank][beast.id] or 0
+		for _, share in born(profile, rank) do
+			shares[rank] += share
 		end
 		sum += if shares[rank] > 0 then weight else 0
 	end
@@ -123,14 +136,15 @@ function Forge.odds(profile: any, recipeId: string, charm: string?, luck: number
 	local parts: { Part } = {}
 	local used = 0
 	for _, row in B.odds do
+		local who = born(profile, row.rank)
 		for _, beast in if weights[row.rank] then Content.beasts else {} do
-			local share = B.born[row.rank][beast.id]
+			local share = who[beast.id]
 			if share then
 				local devil = row.rank == "devil"
 				local exact = Odds.Total * weights[row.rank] / sum * share / shares[row.rank]
 				local entry: Outcome = {
 					kind = "beast", id = beast.id, rank = if devil then B.devil.rank else row.rank, units = math.floor(exact),
-					book = if devil then B.devil.book else nil, devil = devil or nil,
+					book = if devil then B.great[beast.id] else nil, devil = devil or nil,
 				}
 				used += entry.units
 				table.insert(out, entry)
