@@ -15,6 +15,8 @@ def names():
     import effects
     import extra  # noqa: F401
     import life  # noqa: F401
+    import fires  # noqa: F401
+    import loop  # noqa: F401
 
     return effects.LIST
 
@@ -28,7 +30,9 @@ def one(job):
         return name, i, None
     if e["loud"] >= -12.5 and e["sec"] > 1.5:  # big sounds hit first and then get out of the way
         x = x * dsp.curve([(0, 1), (0.2, 0.95), (0.8, 0.5, 1), (e["sec"], 0.12)], e["sec"])
-    x = dsp.edges(dsp.level(dsp.carry(x), e["loud"]), 0.0006, min(0.03, e["sec"] * 0.12))
+    x = dsp.level(dsp.carry(x), e["loud"])
+    if not e["play"].get("long"):  # those have to fit their own beginning
+        x = dsp.edges(x, 0.0006, min(0.03, e["sec"] * 0.12))
     os.makedirs("out/takes", exist_ok=True)
     np.save(f"out/takes/{name}.{i}.npy", x.astype(np.float32))
     return name, i, (dsp.loudness(x), float(np.max(np.abs(x))), dsp.loudness(dsp.phone(x)), len(x) / dsp.SR)
@@ -37,7 +41,7 @@ def one(job):
 def main(only):
     start = time.time()
     jobs = [(n, i) for n, e in names().items() for i in range(e["takes"]) if not only or any(n.startswith(o) for o in only)]
-    with ProcessPoolExecutor(4) as pool:
+    with ProcessPoolExecutor(int(os.environ.get("JOBS", "4"))) as pool:
         rows = list(pool.map(one, jobs, chunksize=2))
     bad = [r[:2] for r in rows if r[2] is None]
     total = sum(r[2][3] for r in rows if r[2])

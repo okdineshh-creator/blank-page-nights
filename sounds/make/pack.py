@@ -33,6 +33,12 @@ def pack(names):
         cuts[name] = []
         for i in range(render.names()[name]["takes"]):
             x = np.load(f"out/takes/{name}.{i}.npy")
+            if render.names()[name]["play"].get("long"):  # goes round and round: its own ends stand on both sides, so the file format keeps them clean
+                lap = count(0.1)
+                parts += [x[-lap:], x, x[:lap], np.zeros(count(GAP))]
+                cuts[name].append((round(at + lap / SR, 4), round(at + (lap + len(x)) / SR, 4)))
+                at += (len(x) + 2 * lap + count(GAP)) / SR
+                continue
             parts += [x, np.zeros(count(GAP))]
             cuts[name].append((round(at, 3), round(at + len(x) / SR + 0.02, 3)))
             at += (len(x) + count(GAP)) / SR
@@ -107,6 +113,7 @@ export type Entry = {{
 	weight: number?, -- important sounds push out light ones when it gets crowded, usually 1
 	gap: number?, -- not again within this many seconds, usually 0.03
 	climb: boolean?, -- fast repeats walk up the scale
+	long: boolean?, -- made to go round and round, see `seconds` in Sound.play
 	tune: boolean?, -- a clean note, so its pitch does not wander
 }}
 export type Track = {{
