@@ -33,7 +33,7 @@ local function measure()
 		-- phones show 354 to 375 units from top to bottom, tablets about 600
 		Fit.unit = math.clamp(math.min(h / 354, w / 660), 0.72, math.max(1.08, h / 600))
 	else
-		Fit.unit = math.clamp(math.min(h / 720, w / 1000), 0.8, 4)
+		Fit.unit = math.clamp(math.min(h / 720, w / 1000), 0.9, 4) -- never so small that words get hard to read
 	end
 	Fit.w, Fit.h = w / Fit.unit, h / Fit.unit
 	Fit.kind = if Fit.h < 480 then "phone" elseif Fit.w < 1100 then "tablet" else "desktop"

@@ -108,6 +108,71 @@ Scenes.boss = { play = function(stage)
 	Run.fire("hit", { id = 1, n = 4100, hp = 57300, big = true, attack = "puddle.special", foe = Run.boss })
 	return { settle = 0.22, world = { element = "glass", colour = 0.64, foes = drawn } }
 end }
+-- just standing in the town
+Scenes.town = { play = function(stage)
+	stage.State.play("early")
+	stage.UI.start()
+	return { settle = 1, world = { element = "sound", colour = 0.8 } }
+end }
+-- the first minute of the first fight: one spell, the big one and the dodge, and little health left
+Scenes.first = { play = function(stage)
+	local drawn, Run = fight(stage, "chimewick", "early", { number = 1, kind = "wave", loop = 1, recommended = 60, word = "Fair" }, {
+		{ content = "ringer", x = -16, z = -8, max = 260 }, { content = "ringer", x = 8, z = -20, max = 260 },
+	})
+	stage.State.set({ level = 2, xp = 30 })
+	Run.me.hp = Run.me.max * 0.2
+	stage.UI.start()
+	stage.run(0.6)
+	return { settle = 0.6, world = { element = "sound", colour = 0.45, foes = drawn } }
+end }
+local function during(settle, more)
+	return { play = function(stage)
+		local out = Scenes.wave.play(stage)
+		stage.run(0.4)
+		more(stage)
+		return { settle = settle, world = out.world }
+	end }
+end
+Scenes.level = during(0.55, function(stage)
+	stage.State.set({ level = 7, xp = 40 })
+end)
+Scenes.spell = during(0.6, function(stage)
+	stage.State.set({ level = 10, xp = 40 })
+end)
+Scenes.reborn = during(1.6, function(stage)
+	stage.State.set({ rebirths = 3, level = 1, xp = 0 })
+end)
+Scenes.pay = during(0.75, function(stage)
+	stage.Run.fire("clear", { ink = 340, xp = 128, torn = 0 })
+end)
+Scenes.payFly = during(0.5, function(stage)
+	stage.Run.fire("clear", { ink = 340, xp = 128, torn = 2 })
+	stage.State.set({ ink = 640 })
+	stage.run(1.05)
+	stage.place()
+end)
+Scenes.keep = during(0.8, function(stage)
+	stage.Run.fire("try", { ink = 120, xp = 60 })
+end)
+Scenes.perfect = during(0.28, function(stage)
+	stage.Run.fire("miss", { attack = "x", perfect = true })
+end)
+-- the tutorial
+local function lesson(scene, id, info, settle)
+	return { play = function(stage)
+		local out = Scenes[scene].play(stage)
+		stage.run(0.5)
+		stage.place()
+		stage.UI.guide(id, info)
+		return { settle = settle or 1.1, world = out.world }
+	end }
+end
+Scenes.guideWalk = lesson("town", "walk", { count = 1, of = 6 })
+Scenes.guideBarrier = lesson("first", "barrier", { count = 2, of = 6 })
+Scenes.guideDodge = lesson("first", "dodge", { count = 4, of = 6 })
+Scenes.guideBurst = lesson("first", "burst", { count = 5, of = 6 })
+Scenes.guideBook = lesson("town", "book", { count = 6, of = 6 })
+Scenes.guideDone = lesson("town", "done", { count = 6, of = 6 }, 0.5)
 Scenes.waveCard = { play = function(stage)
 	local drawn, Run = fight(stage, "chimewick", "early", { number = 4, kind = "wave", loop = 1, recommended = 110, word = "Fair" }, {})
 	stage.UI.start()
@@ -190,6 +255,41 @@ Scenes.altarEarly = page("altar", "early")
 Scenes.vessel = page("library", "mid")
 Scenes.vesselEarly = page("library", "early")
 Scenes.vesselFull = page("library", "late")
+Scenes.beasts = page("beasts", "mid")
+Scenes.beastsNew = page("beasts", "early")
+Scenes.beastsOther = page("beasts", "mid", nil, "smokestack")
+Scenes.allies = page("allies", "mid")
+Scenes.alliesNew = page("allies", "early")
+Scenes.alliesFull = page("allies", "late", function(stage)
+	stage.State.set({ squad = { "belfryGuard", "chorister", "ringer", "snipper" } })
+	stage.run(0.5)
+end)
+Scenes.rebirth = page("rebirth", "mid")
+Scenes.rebirthReady = page("rebirth", "late")
+Scenes.welcome = { play = function(stage)
+	stage.State.players.back = function()
+		local p = stage.State.players.mid()
+		p.offline = { ink = 48200, xp = 3120, seconds = 11520 }
+		return p
+	end
+	return page("welcome", "back", function(more)
+		more.run(1.6)
+	end).play(stage)
+end }
+local function boards(player, more)
+	return page("boards", player, function(stage)
+		stage.State.boards = stage.State.boardsOf()
+		stage.State.fire("boards")
+		stage.run(0.8)
+		if more then
+			more(stage)
+		end
+	end)
+end
+Scenes.boards = boards("mid")
+Scenes.boardsNew = page("boards", "early")
+Scenes.collection = page("collection", "mid")
+Scenes.settings = page("settings", "mid")
 -- the shop. patch = what the player owns and which clocks run
 local function shop(patch, detail)
 	return page("shop", "mid", function(stage)

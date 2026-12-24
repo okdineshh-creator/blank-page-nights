@@ -1,0 +1,166 @@
+--!strict
+-- Settings and gift codes. Every change works at once.
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Theme = require(Shared:WaitForChild("Theme"))
+local Parts = script.Parent.Parent.Parts
+local Button = require(Parts.Button)
+local Fit = require(Parts.Fit)
+local Icon = require(Parts.Icon)
+local Link = require(Parts.Link)
+local Make = require(Parts.Make)
+local Motion = require(Parts.Motion)
+local Page = require(Parts.Page)
+local Plate = require(Parts.Plate)
+
+local C = Theme.Color
+local at = Fit.at
+local CENTER = Enum.TextXAlignment.Center
+local MIDDLE = Vector2.new(0.5, 0.5)
+
+local Settings = {}
+
+type Choice = { value: string, word: string }
+local ON_OFF: { Choice } = { { value = "on", word = "On" }, { value = "off", word = "Off" } }
+local SWITCHES = {
+	{ id = "effects", word = "Effects", line = "Light runs better on old phones", start = "auto", list = { { value = "auto", word = "Auto" }, { value = "light", word = "Light" }, { value = "full", word = "Full" } } },
+	{ id = "flashes", word = "Bright flashes", line = "Turn off if flashing light hurts", start = "on", list = ON_OFF },
+	{ id = "shake", word = "Camera shake", line = "The screen jumps on big hits", start = "on", list = ON_OFF },
+	{ id = "buzz", word = "Buzz", line = "Your phone or pad shakes along", start = "on", list = ON_OFF },
+}
+local VOLUMES = { { id = "music", word = "Music" }, { id = "sound", word = "Sounds" } }
+
+local function put(name: string, value: string)
+	Link.call(Link.Actions, "setting", name, value)
+end
+
+-- two or three words side by side, the chosen one on gold
+local function choice(parent: Instance, list: { Choice }, current: string, x: number, y: number, w: number, h: number, size: number, fn: (string) -> ())
+	local back = Plate.ink(parent, at(0, w, 0, h), at(0, x, 0, y), { alpha = 1, inset = 2.5, gem = 5, gems = false })
+	local each = w / #list
+	local start = 1
+	for i, one in list do
+		start = if one.value == current then i else start
+	end
+	local slide = Make.box(back, at(0, each - 8, 1, -8), at(0, (start - 1) * each + 4, 0, 4), { BackgroundColor3 = C.gold, Name = "Slide" })
+	Make.corner(slide, 2)
+	local words: { TextLabel } = {}
+	for i, one in list do
+		local b = Button.bare(back, at(0, each, 1, 0), at(0, (i - 1) * each, 0, 0), function()
+			Motion.to(slide, "quick", { Position = at(0, (i - 1) * each + 4, 0, 4) })
+			for n, label in words do
+				label.TextColor3 = if n == i then C.ink else C.textQuiet
+			end
+			fn(one.value)
+		end)
+		b.ZIndex = 2
+		words[i] = Make.text(b, "number", size, one.word, if i == start then C.ink else C.textQuiet, { TextXAlignment = CENTER })
+	end
+end
+
+-- five stones, from silent to loud
+local function volume(page: Frame, roomy: boolean, item: any, y: number, h: number, w: number)
+	local pad = Page.pad
+	local size = if roomy then 26 else 19
+	Make.text(page, "number", size, item.word, C.textOnPage, { Size = at(0, w * 0.34, 0, h), Position = at(0, pad, 0, y) })
+	local now = tonumber(Link.setting(item.id, "75")) or 75
+	local left = pad + w * 0.34
+	local each = w * 0.66 / 5
+	local gems: { Frame } = {}
+	local mute: Frame
+	local function paint()
+		for i, gem in gems do
+			gem.BackgroundColor3 = if now >= i * 25 then C.gold else C.oldPage
+		end
+		Icon.tint(mute, if now == 0 then C.goldDeep else C.textOnPage, if now == 0 then C.textOnPage else C.goldDeep)
+	end
+	local function set(value: number)
+		now = value
+		paint()
+		put(item.id, tostring(value))
+	end
+	local off = Button.bare(page, at(0, each, 0, h), at(0, left, 0, y), function()
+		set(0)
+	end)
+	off.Name = `{item.word} off`
+	mute = Icon.draw(off, "close", size * 0.72, C.goldDeep, C.parchment)
+	mute.AnchorPoint, mute.Position = MIDDLE, UDim2.fromScale(0.5, 0.5)
+	for i = 1, 4 do
+		local b = Button.bare(page, at(0, each, 0, h), at(0, left + i * each, 0, y), function()
+			set(i * 25)
+		end)
+		b.Name = `{item.word} {i * 25}`
+		local stone = math.min(each, h) * (0.42 + 0.09 * i)
+		Plate.gem(b, UDim2.fromScale(0.5, 0.5), stone, C.ink)
+		gems[i] = Plate.gem(b, UDim2.fromScale(0.5, 0.5), stone * 0.78, C.gold, { ZIndex = 2 })
+	end
+	paint()
+end
+
+local function left(page: Frame, spread: any)
+	local pad, roomy = Page.pad, spread.roomy
+	local w = spread.w - 2 * pad
+	-- the sound first, below the corner Roblox uses on phones
+	local y = pad + (if spread.clear > 0 then 26 else 0)
+	local title = if roomy then 48 else 31
+	Page.title(page, "Sound", pad, y, title, w)
+	y += title + (if roomy then 12 else 4)
+	local rowH = if roomy then 58 else 42
+	for i, item in VOLUMES do
+		volume(page, roomy, item, y + (i - 1) * rowH, rowH, w)
+	end
+	y += 2 * rowH + (if roomy then 22 else 10)
+	Plate.rule(page, at(0, pad, 0, y), w)
+
+	-- a gift code
+	y += if roomy then 20 else 9
+	Page.title(page, "Gift code", pad, y, title, w)
+	y += title + (if roomy then 14 else 7)
+	local boxH, wide = if roomy then 62 else 46, w * 0.62
+	local plate = Plate.ink(page, at(0, wide, 0, boxH), at(0, pad, 0, y), { alpha = 1, inset = 3, gem = 6, gems = false })
+	local size = if roomy then 26 else 19
+	local entry = Make.new("TextBox", plate, {
+		Size = at(1, -24, 1, 0), Position = at(0, 12, 0, 0), FontFace = Make.fonts.number, TextSize = Fit.px(size), TextColor3 = C.textOnInk, PlaceholderColor3 = C.textQuiet,
+		PlaceholderText = "Type it here", Text = "", ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left, Name = "Code",
+	})
+	local function use()
+		local text = string.gsub(entry.Text, "%s", "")
+		if text ~= "" then
+			Link.call(Link.Actions, "redeem", text)
+			entry.Text = ""
+		end
+	end
+	entry.FocusLost:Connect(function(enter)
+		if enter then
+			use()
+		end
+	end)
+	Button.gold(page, "Use", at(0, w - wide - 8, 0, boxH), at(0, pad + wide + 8, 0, y), use, { text = if roomy then 30 else 22 })
+end
+
+local function right(page: Frame, spread: any, top: number)
+	local pad, roomy = Page.pad, spread.roomy
+	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
+	local rowH = (h + pad - top) / #SWITCHES
+	local size = if roomy then 26 else 18
+	for i, item in SWITCHES do
+		local y = top + (i - 1) * rowH
+		if i > 1 then
+			Make.box(page, at(0, w, 0, 1), at(0, pad, 0, y), { BackgroundColor3 = C.goldDeep, BackgroundTransparency = 0.65 })
+		end
+		local wide = w * (if #item.list > 2 then 0.5 else 0.36)
+		Make.text(page, "number", size, item.word, C.textOnPage, { Size = at(0, w - wide - 6, 0, size), Position = at(0, pad, 0, y + rowH / 2 - size) })
+		Make.text(page, "label", size * 0.78, item.line, C.goldDeep, { Size = at(0, w - wide - 6, 0, size), Position = at(0, pad, 0, y + rowH / 2 + 1), TextTruncate = Enum.TextTruncate.AtEnd })
+		local tall = math.min(rowH - 12, if roomy then 54 else 42)
+		choice(page, item.list, Link.setting(item.id, item.start), pad + w - wide, y + (rowH - tall) / 2, wide, tall, size * 0.95, function(value)
+			put(item.id, value)
+		end)
+	end
+end
+
+function Settings.build(spread: any, _: any, api: any)
+	local top = Page.tabs(spread.right, Page.moreTabs, "settings", spread.w - 2 * Page.pad, api.open)
+	left(spread.left, spread)
+	right(spread.right, spread, top)
+end
+
+return Settings

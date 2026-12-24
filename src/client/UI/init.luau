@@ -1,12 +1,15 @@
 --!strict
 -- The screens. Other scripts only use the functions in this table; everything else in this folder is private.
 --   UI.start()  UI.open(page, detail)  UI.close()  UI.visit(where)  UI.toast(text, tone)  UI.hud(visible)  UI.bars(on)
+--   UI.guide(step, info)
 local StarterGui = game:GetService("StarterGui")
+local TextChatService = game:GetService("TextChatService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Economy = require(Shared:WaitForChild("Rules"):WaitForChild("Economy"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fit = require(script.Parts.Fit)
 local Link = require(script.Parts.Link)
+local Guide = require(script.Screens.Guide)
 local Menu = require(script.Screens.Menu)
 local Prompts = require(script.Screens.Prompts)
 local Start = require(script.Screens.Start)
@@ -14,10 +17,11 @@ local Toast = require(script.Screens.Toast)
 
 local UI = {}
 
-local ALWAYS = { "Bars", "Hud", "Fight", "BossBar", "RoundCard" }
+local ALWAYS = { "Bars", "Deck", "Hud", "Fight", "BossBar", "RoundCard", "Moment" }
 local clean = Clean.new()
 local layers: { ScreenGui } = {}
 local covered: { [string]: boolean } = {} -- who is hiding the health bars and buttons right now
+local tutorial: ScreenGui? = nil
 local started = false
 
 -- names: home map book altar library beasts allies rebirth shop boards collection settings welcome
@@ -33,6 +37,8 @@ end
 
 -- tone: good bad plain
 UI.toast = Toast.say
+-- one step of the tutorial: UI.guide("dodge", { count = 4, of = 6 }), and UI.guide() to end it
+UI.guide = Guide.show
 -- the two dark bands of a cutscene
 UI.bars = Toast.bars
 
@@ -71,6 +77,10 @@ local function cover(who: string, on: boolean)
 	for _, gui in layers do
 		gui.Enabled = next(covered) == nil
 	end
+	-- the tutorial stays in front of the book, but not in front of a show
+	if tutorial then
+		tutorial.Enabled = not covered.show and not covered.start
+	end
 end
 -- the health bars, buttons and numbers, all at once. Used by the library and the cutscenes
 function UI.hud(visible: boolean)
@@ -78,6 +88,7 @@ function UI.hud(visible: boolean)
 end
 Menu.changed:connect(function(open)
 	cover("book", open)
+	Guide.again()
 end)
 
 local function build()
@@ -95,6 +106,7 @@ local function build()
 		end
 	end
 	cover("none", false)
+	tutorial = Guide.build(clean, UI)
 	Start.build(clean, function(on)
 		cover("start", on)
 	end)
@@ -108,9 +120,17 @@ function UI.start()
 	for _, kind in { Enum.CoreGuiType.Health, Enum.CoreGuiType.Backpack, Enum.CoreGuiType.PlayerList } do
 		pcall(StarterGui.SetCoreGuiEnabled, StarterGui, kind, false)
 	end
-	Fit.changed:connect(function()
+	local function again()
 		build()
 		Menu.again(UI)
+	end
+	Fit.changed:connect(again)
+	-- other buttons are shown for thumbs than for keys, and keys have names
+	Link.call(Link.Input, "on", "device", again)
+	-- the chat may talk, but not over half the screen
+	pcall(function()
+		local window: any = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
+		window.HeightScale, window.WidthScale = 0.7, 0.8
 	end)
 	Prompts.start(UI.visit)
 	build()

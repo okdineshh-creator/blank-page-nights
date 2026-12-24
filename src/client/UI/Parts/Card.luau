@@ -47,14 +47,14 @@ function Card.new(parent: Instance, clean: any, o: Options, fn: (() -> ())?): Ca
 	end
 	local sign = Icon.draw(panel, Icon.ofElement(o.magic.id), math.min(o.w, o.h) * 0.66, tone, back, back:Lerp(tone, 0.5))
 	sign.AnchorPoint, sign.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.44)
-	local words = if o.name then math.clamp(o.h * 0.17, 13, 19) else 0
+	local words = if o.name and met then math.clamp(o.h * 0.17, 13, 19) else 0
 	clean:add(Show.model(panel, o.kind, o.id, at(1, -4, 1, -4 - words * 0.7), at(0, 2, 0, 2), {
 		tier = o.tier, wait = o.wait, dark = not met, fade = 0.3, still = o.still,
 	}))
-	if o.name then
+	if o.name and met then
 		local shade = Make.box(panel, UDim2.fromScale(1, 0.45), UDim2.fromScale(0, 0.55), { BackgroundColor3 = C.ink, ZIndex = 2 })
-		Make.fade(shade, 90, { 0, 0, 1, if met then 0.85 else 0.55 })
-		Page.loud(panel, "label", words, if met then o.name else "Not met", if met then C.white else C.parchment, {
+		Make.fade(shade, 90, { 0, 0, 1, 0.85 })
+		Page.loud(panel, "label", words, o.name, C.white, {
 			Size = at(1, -8, 0, words + 3), Position = at(0, 4, 1, -words - 6), TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3,
 		})
 	end

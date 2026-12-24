@@ -16,7 +16,7 @@ local Page = {
 	-- pages that share a tab
 	bookTabs = { { id = "book", word = "Grimoire" }, { id = "altar", word = "Altar" }, { id = "library", word = "Vessel" } },
 	teamTabs = { { id = "beasts", word = "Beasts" }, { id = "allies", word = "Knights" } },
-	moreTabs = { { id = "boards", word = "Best" }, { id = "collection", word = "Found" }, { id = "settings", word = "Settings" } },
+	moreTabs = { { id = "boards", word = "Leaders" }, { id = "collection", word = "Found" }, { id = "settings", word = "Settings" } },
 }
 
 type Props = { [string]: any }
@@ -49,6 +49,15 @@ function Page.rarity(panel: Instance, id: string, roomy: boolean)
 	local size = if roomy then 21 else 16
 	local wide = #rarity.name * size * 0.42 + size * 0.7
 	Page.chip(panel, rarity.name, rarity.color, at(1, -wide / 2 - size, 0, size * 1.1), size, wide, { ZIndex = 3 })
+end
+
+-- stars and what something is worth to you, under the rarity in the right corner of a picture
+function Page.worth(panel: Instance, roomy: boolean, star: number, most: number, number: string, words: string, yours: boolean)
+	local size, top = if roomy then 15 else 11, if roomy then 58 else 41
+	Page.stars(panel, star, most, at(1, -size * 1.25 * most - (if roomy then 14 else 10), 0, top), size)
+	local big, right = if roomy then 32 else 22, Enum.TextXAlignment.Right
+	Page.loud(panel, "number", big, number, if yours then C.goldPale else C.parchment, { Size = at(0, 120, 0, big), Position = at(1, -132, 0, top + size), TextXAlignment = right, ZIndex = 3 })
+	Page.loud(panel, "label", big * 0.68, words, C.parchment, { Size = at(0, 120, 0, big * 0.7), Position = at(1, -132, 0, top + size + big), TextXAlignment = right, ZIndex = 3 })
 end
 
 -- a word on a small ink blade, for Hard, Rare, Yours. position = its middle

@@ -14,6 +14,7 @@ local SIZES = {
 	small = { w = 667, h = 375, touch = true, left = 0, right = 0, bottom = 0, top = 58 },
 	tablet = { w = 1024, h = 768, touch = true, left = 0, right = 0, bottom = 0, top = 58 },
 	desktop = { w = 1920, h = 1080, touch = false, left = 0, right = 0, bottom = 0, top = 58 },
+	studio = { w = 1362, h = 460, touch = false, left = 0, right = 0, bottom = 0, top = 58 }, -- the low window of Studio's play test
 }
 
 -- The simulator, with three stand-ins swapped: tweens that really move, screen sizes with safe areas, text sizes.
@@ -126,9 +127,55 @@ local function moveTweens(now)
 end
 
 -- where a ScreenGui sits on this device
+local function insideOf(item)
+	if not item.Parent or not (item:IsA("GuiObject") and (item.Parent:IsA("GuiBase2d"))) then
+		return { V2.new(0, 0), V2.new(100, 100) }
+	end
+	local box = Sim.areaOf(item.Parent)
+	local function sizeOf(i)
+		local w, h = i.Size.X.Scale * box[2].X + i.Size.X.Offset, i.Size.Y.Scale * box[2].Y + i.Size.Y.Offset
+		if i:IsA("TextLabel") and i.AutomaticSize.Name == "X" then
+			w = math.max(w, #i.Text * i.TextSize * 0.45) -- near enough
+		end
+		return w, h
+	end
+	local w, h = sizeOf(item)
+	local x = box[1].X + item.Position.X.Scale * box[2].X + item.Position.X.Offset - item.AnchorPoint.X * w
+	local y = box[1].Y + item.Position.Y.Scale * box[2].Y + item.Position.Y.Offset - item.AnchorPoint.Y * h
+	local list = item.Parent:FindFirstChildOfClass("UIListLayout")
+	if list and list.FillDirection.Name == "Horizontal" then
+		local all, total, gap = {}, 0, list.Padding.Offset
+		for _, c in item.Parent:GetChildren() do
+			if c:IsA("GuiObject") and c.Visible then
+				table.insert(all, c)
+				total += sizeOf(c) + gap
+			end
+		end
+		total -= gap
+		local side = list.HorizontalAlignment.Name
+		x = box[1].X + (if side == "Right" then box[2].X - total elseif side == "Center" then (box[2].X - total) / 2 else 0)
+		for _, c in all do
+			if c == item then
+				break
+			end
+			x += sizeOf(c) + gap
+		end
+		y = box[1].Y + (box[2].Y - h) / 2
+	end
+	return { V2.new(x, y), V2.new(w, h) }
+end
+-- works out where everything is right now. A scene calls it before something flies from one place to another
+function Sim.place(root)
+	for _, item in root:GetDescendants() do
+		if item:IsA("GuiObject") then
+			local area = Sim.areaOf(item)
+			item.AbsolutePosition, item.AbsoluteSize = area[1], area[2]
+		end
+	end
+end
 function Sim.areaOf(gui)
 	if not gui:IsA("ScreenGui") then
-		return { V2.new(0, 0), V2.new(100, 100) }
+		return insideOf(gui)
 	end
 	local kind = gui.ScreenInsets.Name
 	if kind == "None" then
@@ -262,7 +309,7 @@ end
 
 -- ───────────── run ─────────────
 local sceneName, sizeName, outPath, film = process.args[1], process.args[2], process.args[3], process.args[4]
-size = assert(SIZES[sizeName], "sizes: phone small tablet desktop")
+size = assert(SIZES[sizeName], "sizes: phone small tablet desktop studio")
 local scenes = luau.load(fs.readFile("tools/ui/scenes.luau"), { debugName = "scenes" })()
 local scene = assert(scenes[sceneName], "no such scene: " .. tostring(sceneName))
 
@@ -314,6 +361,9 @@ local stage = {
 	end,
 	tap = function(button)
 		Sim.signalOf(button, "Activated"):Fire()
+	end,
+	place = function()
+		Sim.place(player:FindFirstChild("PlayerGui"))
 	end,
 	State = need("Controllers/State"), Run = need("Controllers/RunView"), Actions = need("Controllers/Actions"), Input = need("Controllers/Input"),
 }

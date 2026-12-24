@@ -68,6 +68,26 @@ function Motion.press(item: Instance, down: boolean)
 	Motion.to(scaleOf(item), if down then "tap" else "quick", { Scale = if down then 0.94 else 1 })
 end
 
+-- a short shake around the place it belongs to
+local homes: { [Instance]: UDim2 } = setmetatable({}, { __mode = "k" }) :: any
+function Motion.shake(item: GuiObject, pixels: number, seconds: number?)
+	if Motion.calm() or homes[item] then
+		return
+	end
+	local home, length = item.Position, seconds or 0.26
+	homes[item] = home
+	Motion.each(item, function(_, t)
+		if t >= length then
+			item.Position = home
+			homes[item] = nil
+			return false
+		end
+		local left = pixels * (1 - t / length)
+		item.Position = home + UDim2.fromOffset(math.sin(t * 68) * left, math.cos(t * 51) * left * 0.6)
+		return true
+	end)
+end
+
 -- runs every frame until fn returns false or the item is gone. Returns a way to stop it
 function Motion.each(item: Instance, fn: (dt: number, t: number) -> ...any): () -> ()
 	local t = 0

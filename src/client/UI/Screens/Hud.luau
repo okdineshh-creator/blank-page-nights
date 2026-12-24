@@ -1,11 +1,11 @@
 --!strict
--- Always on screen. Top left: level, power, health, ink and the next goal. Top right: leave, auto and your book.
+-- The top of the screen. In the middle of the town: the next goal, one tap to go there. Top right: leave, auto and
+-- your book, and what you own. In a fight the purse stays away until something lands in it.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
-local Bar = require(Parts.Bar)
 local Button = require(Parts.Button)
 local Fit = require(Parts.Fit)
 local Icon = require(Parts.Icon)
@@ -14,188 +14,273 @@ local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Plate = require(Parts.Plate)
 local Ready = require(Parts.Ready)
+local Stamp = require(Parts.Stamp)
+local Timers = require(Parts.Timers)
+local Guide = require(script.Parent.Guide)
 
 local C = Theme.Color
-local at = Fit.at
+local at, px = Fit.at, Fit.px
+local MIDDLE = Vector2.new(0.5, 0.5)
+local E = Content.element
+local PLAIN = { main = C.parchment, deep = C.oldPage, sign = C.ink }
+local GREEN = { main = C.easy, deep = E.earth.deep, sign = C.white }
+local BOOK = { main = E.paper.deep, deep = E.glass.deep, sign = C.pageWhite }
+local STAY = 2.8 -- seconds the purse stays after a change in a fight
+local HIGH = 50 -- the buttons in the corner
 
 local Hud = {}
 
-local function outlined(parent: Instance, kind: string, size: number, text: string, color: Color3, props: { [string]: any }): TextLabel
-	local label = Make.word(parent, kind, size, text, color, props)
-	Make.outline(label, C.ink, math.clamp(size * 0.075, 1.1, 2.4))
-	return label
-end
-
--- ───────────── top left ─────────────
-local function crest(parent: Instance): (TextLabel, Frame)
-	local box = Make.box(parent, at(0, 64, 0, 64), nil, { Name = "Crest" })
-	local middle = UDim2.fromScale(0.5, 0.5)
-	Plate.gem(box, middle, 64, C.ink)
-	local line = Plate.gem(box, middle, 55, C.ink)
-	Make.stroke(line, C.gold, 1.4)
-	local cloak = Plate.gem(box, middle, 46, C.night)
-	Make.fade(cloak, 45, { 0, 1, 1, 0.55 })
-	local level = Make.text(box, "number", 23, "1", C.white, { TextXAlignment = Enum.TextXAlignment.Center })
-	Make.outline(level, C.ink, 1.6)
-	return level, cloak
-end
-
-local function topLeft(gui: Instance, clean: any, api: any)
-	local box = Make.box(gui, at(0, 240, 0, 140), at(0, 6, 0, Fit.top + 3), { Name = "You" })
-	local level, cloak = crest(box)
-	local x = 70
-	local powerRow = Make.box(box, at(0, 180, 0, 30), at(0, x, 0, -4), { Name = "Power" })
-	Make.list(powerRow, true, 6, { VerticalAlignment = Enum.VerticalAlignment.Bottom })
-	local power = outlined(powerRow, "number", 29, "0", C.goldPale, {})
-	outlined(powerRow, "label", 14, "power", C.parchment, { Size = at(0, 0, 0, 20) })
-
-	local health = Bar.new(box, 156, 13, at(0, x - 4, 0, 28), { color = C.health, ghost = true })
-	local healthText = outlined(box, "number", 13, "", C.white, { Position = at(0, x + 158, 0, 28) })
-	local xp = Bar.new(box, 156, 7, at(0, x - 4, 0, 43), { color = C.gold, border = 1.4 })
-
-	local purse = Make.box(box, at(0, 220, 0, 20), at(0, x, 0, 53), { Name = "Purse" })
-	Make.list(purse, true, 5)
-	Icon.draw(purse, "ink", 15, C.parchment, C.ink)
-	local ink = outlined(purse, "number", 17, "0", C.white, {})
-	Make.box(purse, at(0, 5, 0, 5))
-	Icon.draw(purse, "page", 14, C.parchment, C.ink)
-	local torn = outlined(purse, "number", 17, "0", C.white, {})
-
-	-- the next goal: tap to go there
-	local goal = Button.bare(box, at(0, 226, 0, 41), at(0, 2, 0, 79), function()
+-- ───────────── the next goal ─────────────
+local function goalRibbon(gui: Instance, clean: any, api: any): (boolean) -> ()
+	local most = Fit.w - 2 * math.max(Fit.left + 14, 240)
+	local w = math.clamp(most, 220, 340)
+	local home = at(0.5, 0, 0, math.max(6, (Fit.top - 42) / 2) + 21)
+	local ribbon = Button.bare(gui, at(0, w, 0, 48), home, function()
 		api.go()
 	end)
-	goal.Name = "Goal"
-	Plate.ink(goal, UDim2.fromScale(1, 1), nil, { alpha = 0.88, inset = 3, gem = 6, gems = false, lineAlpha = 0.45 })
-	Plate.gem(goal, at(0, 17, 0.5, 0), 11, C.gold)
-	local words = Make.text(goal, "label", 17, "", C.textOnInk, { Position = at(0, 30, 0, 0), Size = at(1, -52, 1, -4), TextTruncate = Enum.TextTruncate.AtEnd })
-	local arrow = Icon.draw(goal, "right", 13, C.gold, C.ink)
-	arrow.AnchorPoint, arrow.Position = Vector2.new(1, 0.5), at(1, -9, 0.5, 0)
-	local track = Make.box(goal, at(1, -44, 0, 2), at(0, 30, 1, -8), { BackgroundColor3 = C.gold, BackgroundTransparency = 0.75 })
-	local fill = Make.box(track, UDim2.fromScale(0, 1), nil, { BackgroundColor3 = C.gold })
+	ribbon.AnchorPoint, ribbon.Name = MIDDLE, "Goal"
+	local blade = Plate.blade(ribbon, w - 40, 42, UDim2.fromScale(0.5, 0.5), C.ink, { Name = "Edge" })
+	for _, f in blade:GetChildren() do
+		if f:IsA("Frame") and f.ZIndex == 2 then
+			f.BackgroundColor3 = C.gold
+		end
+	end
+	local words = Make.text(blade, "number", 21, "", C.ink, { Size = at(1, -26, 1, -6), TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
+	local arrow = Icon.draw(blade, "right", 18, C.ink, C.gold)
+	arrow.AnchorPoint, arrow.Position, arrow.ZIndex = MIDDLE, at(1, -4, 0.5, 0), 3
+	Motion.sway(arrow, 0.55, { Position = at(1, 3, 0.5, 0) })
+	-- how far along you are
+	local track = Make.box(blade, at(1, -26, 0, 4), at(0, 0, 1, -9), { BackgroundColor3 = C.goldDeep, BackgroundTransparency = 0.35, ZIndex = 3, Name = "Track" })
+	Make.round(track)
+	local fill = Make.box(track, UDim2.fromScale(0, 1), nil, { BackgroundColor3 = C.danger, Name = "Fill" })
+	Make.round(fill)
+	Link.spots.goal = ribbon
 
-	local shownGoal, lastPower, lastLevel = "", 0, 0
+	local shown, last = false, ""
+	ribbon.Visible = false
 	local function update(view: any)
-		local first = lastLevel == 0
-		level.Text = tostring(view.level)
-		local clan = Content.clan[view.clan]
-		cloak.BackgroundColor3 = if clan then clan.cloak else C.night
-		Motion.roll(power, view.power)
-		Motion.roll(ink, view.ink)
-		torn.Text = tostring(view.torn)
-		xp:set(view.xp / math.max(1, view.xpNeed), view.level ~= lastLevel)
-		if not first and view.power > lastPower * 1.001 then
-			Motion.beat(power, 1.16)
-		end
-		if not first and view.level > lastLevel then
-			Motion.beat(level, 1.5)
-		end
-		lastPower, lastLevel = view.power, view.level
-		if view.goal.text ~= shownGoal then
-			shownGoal = view.goal.text
-			words.Text = shownGoal
+		if view.goal.text ~= last then
+			local first = last == ""
+			last = view.goal.text
+			words.Text = last
 			if not first then
-				words.Position = at(0, 44, 0, 0)
-				Motion.to(words, "normal", { Position = at(0, 30, 0, 0) })
+				Motion.beat(ribbon, 1.12)
 			end
 		end
-		Motion.to(fill, "big", { Size = UDim2.fromScale(math.clamp(view.goal.share, 0, 1), 1) })
+		local share = math.clamp(view.goal.share, 0, 1)
+		track.Visible = share > 0 and share < 1
+		Motion.to(fill, "big", { Size = UDim2.fromScale(share, 1) })
 	end
-	local State, Run = Link.State, Link.Run
+	local State = Link.State
 	if State then
 		clean:add(State.on("*", update))
 		if State.view then
 			update(State.view)
 		end
 	end
-
-	-- health is only shown while there is something to lose
-	local function showHealth(now: boolean?)
-		local inFight = Run ~= nil and Run.area ~= nil
-		health.frame.Visible = inFight
-		healthText.Visible = inFight
-		xp.frame.Position = if inFight then at(0, x - 4, 0, 43) else at(0, x - 4, 0, 32)
-		if inFight and Run.me and Run.me.max > 0 then
-			health:set(Run.me.hp / Run.me.max, now)
-			healthText.Text = Fmt.number(math.max(0, Run.me.hp))
+	return function(on: boolean)
+		if on == shown then
+			return
 		end
-	end
-	if Run then
-		for _, event in { "enter", "leave", "hurt", "heal", "up", "down", "round" } do
-			clean:add(Run.on(event, function()
-				showHealth()
-				if event == "hurt" then
-					Motion.beat(health.frame, 1.06)
-				end
-			end))
+		shown = on
+		ribbon.Visible = true
+		if on then
+			ribbon.Position = home - at(0, 0, 0, 80)
 		end
+		Motion.to(ribbon, if on then "normal" else "leave", { Position = if on then home else home - at(0, 0, 0, 90) }).Completed:Once(function()
+			ribbon.Visible = shown
+		end)
 	end
-	showHealth(true)
 end
 
--- ───────────── top right ─────────────
-local function topRight(gui: Instance, clean: any, api: any)
-	local row = Make.box(gui, at(0, 260, 0, 44), at(1, -6, 0, math.max(6, (Fit.top - 44) / 2)), { AnchorPoint = Vector2.new(1, 0), Name = "Buttons" })
+-- ───────────── what you own ─────────────
+local function purse(gui: Instance, clean: any): (boolean) -> ()
+	local box = Make.box(gui, at(0, 0, 0, 34), nil, { AnchorPoint = Vector2.new(1, 0), AutomaticSize = Enum.AutomaticSize.X, Name = "Purse" })
+	Make.corner(box, 7)
+	box.BackgroundColor3, box.BackgroundTransparency = C.ink, 0.1
+	Make.list(box, true, 6)
+	Make.pad(box, 10, 0, 12, 0)
+	local inkSign = Icon.draw(box, "ink", 20, E.ink.glow, C.ink, C.white)
+	local ink = Make.word(box, "number", 21, "0", C.white, {})
+	Make.box(box, at(0, 6, 0, 4))
+	Icon.draw(box, "page", 19, C.goldPale, C.ink)
+	local torn = Make.word(box, "number", 21, "0", C.white, {})
+	Link.spots.ink, Link.spots.torn = inkSign, torn
+
+	local hub, turn, lastInk, lastTorn = false, 0, -1, -1
+	local function show(on: boolean, now: boolean?)
+		local to = if hub then at(1, -72, 0, (Fit.top - 34) / 2 + 3) else at(1, if on then -6 else 220, 0, Fit.top + 4)
+		if now then
+			box.Position = to
+		else
+			Motion.to(box, if on then "normal" else "leave", { Position = to })
+		end
+	end
+	local function peek()
+		if hub then
+			return
+		end
+		turn += 1
+		local mine = turn
+		show(true)
+		task.delay(STAY, function()
+			if turn == mine and not hub and box.Parent then
+				show(false)
+			end
+		end)
+	end
+	local function update(view: any)
+		local first = lastInk < 0
+		if view.ink ~= lastInk then
+			Motion.roll(ink, view.ink)
+			if not first and view.ink > lastInk then
+				Motion.beat(inkSign, 1.5)
+				peek()
+			end
+		end
+		if view.torn ~= lastTorn then
+			torn.Text = Fmt.number(view.torn)
+			if not first and view.torn > lastTorn then
+				Motion.beat(torn, 1.6)
+				peek()
+			end
+		end
+		lastInk, lastTorn = view.ink, view.torn
+	end
+	local State = Link.State
+	if State then
+		clean:add(State.on("*", update))
+		if State.view then
+			update(State.view)
+		end
+	end
+	return function(inHub: boolean)
+		local first = turn == 0 and lastInk >= 0 and box.Position == UDim2.new()
+		hub = inHub
+		show(inHub, first)
+	end
+end
+
+-- ───────────── running boosts ─────────────
+local function boosts(gui: Instance, clean: any)
+	local row = Make.box(gui, at(0, 200, 0, 30), at(1, -6, 0, Fit.top + 44), { AnchorPoint = Vector2.new(1, 0), Name = "Boosts" })
+	Make.list(row, true, 6, { HorizontalAlignment = Enum.HorizontalAlignment.Right })
+	local chips: { [string]: { box: Frame, words: TextLabel } } = {}
+	for i, kind in { { "power", "power", C.gold }, { "party", "ink", E.ink.main } } do
+		local box = Make.box(row, at(0, 0, 0, 28), nil, { BackgroundColor3 = kind[3] :: Color3, AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = i, Visible = false, Name = kind[1] :: string })
+		Make.corner(box, 6)
+		Make.stroke(box, C.ink, 2)
+		Make.list(box, true, 5)
+		Make.pad(box, 7, 0, 9, 0)
+		local color = if i == 1 then C.ink else C.white
+		Icon.draw(box, kind[2] :: string, 16, color, kind[3] :: Color3)
+		chips[kind[1] :: string] = { box = box, words = Make.word(box, "number", 17, "", color, {}) }
+	end
+	local wait = 0
+	Motion.each(row, function(dt)
+		wait -= dt
+		if wait > 0 then
+			return
+		end
+		wait = 0.5
+		for name, chip in chips do
+			local left = Timers.left(name :: any)
+			chip.box.Visible = left > 0
+			if left > 0 then
+				chip.words.Text = "x2  " .. Fmt.time(left)
+			end
+		end
+	end)
+	clean:add(row)
+end
+
+-- ───────────── the corner ─────────────
+local function corner(gui: Instance, clean: any, api: any): (boolean) -> ()
+	local row = Make.box(gui, at(0, 260, 0, HIGH), at(1, -6, 0, math.max(4, (Fit.top - HIGH) / 2)), { AnchorPoint = Vector2.new(1, 0), Name = "Buttons" })
 	Make.list(row, true, 7, { HorizontalAlignment = Enum.HorizontalAlignment.Right })
 	local State, Run, Actions = Link.State, Link.Run, Link.Actions
-
-	local leave = Button.icon(row, "leave", 44, UDim2.new(), function()
+	local leave = Stamp.square(row, 54, HIGH, UDim2.new(), "leave", "Leave", PLAIN, function()
 		if Actions then
 			Actions.leave()
 		end
-	end, { name = "Leave" })
-
-	local auto = Button.bare(row, at(0, 48, 0, 44), nil, function()
+	end)
+	local auto = Stamp.square(row, 54, HIGH, UDim2.new(), "auto", "Auto", PLAIN, function()
 		if Actions and Run then
 			Actions.setAuto(not Run.auto)
 		end
 	end)
-	auto.Name = "Auto"
-	local off = Make.box(auto, UDim2.fromScale(1, 1), nil, { Name = "OffLook" })
-	local on = Make.box(auto, UDim2.fromScale(1, 1), nil, { Name = "OnLook" })
-	local function look(box: Frame, plate: Color3, line: Color3, words: Color3): Frame
-		Plate.ink(box, UDim2.fromScale(1, 1), nil, { alpha = 0.92, inset = 3, gem = 6, color = plate, line = line, lineAlpha = 0.7 })
-		local sign = Icon.draw(box, "auto", 18, words, plate)
-		sign.AnchorPoint, sign.Position = Vector2.new(0.5, 0.5), at(0.5, 0, 0, 15)
-		Make.text(box, "number", 15, "Auto", words, { Position = at(0, 0, 0, 24), Size = at(1, 0, 0, 15), TextXAlignment = Enum.TextXAlignment.Center })
-		return sign
-	end
-	look(off, C.ink, C.gold, C.parchment)
-	local sign = look(on, C.gold, C.goldDeep, C.ink)
-	Motion.sway(sign, 0.5, { Position = at(0.5, 4, 0, 15) })
-
-	local book = Button.icon(row, "book", 44, UDim2.new(), function()
+	local book = Stamp.square(row, 58, HIGH, UDim2.new(), "book", "Book", BOOK, function()
 		api.open("home")
-	end, { name = "Book", scale = 0.56, color = C.goldPale })
-	local mark = Plate.gem(book, at(1, -4, 0, 4), 14, C.gold)
+	end)
+	local mark = Plate.gem(book.button, at(1, -4, 0, 4), 18, C.gold, { ZIndex = 9 })
 	Make.stroke(mark, C.ink, 2)
+	Link.spots.book, Link.spots.auto, Link.spots.leave = book.button, auto.button, leave.button
 
+	local on: boolean? = nil
+	local sway: Tween? = nil
 	local function update()
 		local view = State and State.view
-		leave.Visible = Run ~= nil and Run.area ~= nil
-		auto.Visible = Run ~= nil and Ready.auto(view)
-		on.Visible, off.Visible = Run ~= nil and Run.auto == true, not (Run and Run.auto)
+		leave.button.Visible = Run ~= nil and Run.area ~= nil
+		auto.button.Visible = Run ~= nil and Run.area ~= nil and Ready.auto(view)
+		local now = Run ~= nil and Run.auto == true
+		if now ~= on then
+			on = now
+			auto.paint(if now then GREEN else PLAIN)
+			if sway then
+				sway:Cancel()
+			end
+			if now then
+				sway = Motion.sway(auto.sign, 0.5, { Position = auto.sign.Position + at(0, 5, 0, 0) })
+			end
+		end
 		local ready = false
 		for _, yes in Ready.of(view) do
 			ready = ready or yes
 		end
+		if ready and not mark.Visible then
+			Motion.beat(book.button, 1.2)
+		end
 		mark.Visible = ready
 	end
+	-- the mark asks for a look from time to time
+	local wait = 3
+	Motion.each(book.button, function(dt)
+		wait -= dt
+		if wait < 0 then
+			wait = 4
+			if mark.Visible and gui:IsA("ScreenGui") and gui.Enabled then
+				Motion.beat(mark, 1.7)
+				Motion.shake(book.face, px(2.5), 0.4)
+			end
+		end
+	end)
 	if State then
 		clean:add(State.on("*", update))
 	end
 	if Run then
-		for _, event in { "enter", "leave", "auto" } do
-			clean:add(Run.on(event, update))
-		end
+		clean:add(Run.on("auto", update))
 	end
-	update()
+	return update
 end
 
 function Hud.build(clean: any, api: any): ScreenGui
 	local gui = clean:add(Fit.layer("Hud", Theme.Layer.hud))
-	topLeft(gui, clean, api)
-	topRight(gui, clean, api)
+	local goal, own, buttons = goalRibbon(gui, clean, api), purse(gui, clean), corner(gui, clean, api)
+	boosts(gui, clean)
+	local Run = Link.Run
+	local function place()
+		local hub = not (Run ~= nil and Run.area ~= nil)
+		goal(hub and not Guide.on())
+		own(hub)
+		buttons(hub)
+	end
+	if Run then
+		for _, event in { "enter", "leave" } do
+			clean:add(Run.on(event, place))
+		end
+	end
+	Link.changed = place
+	place()
 	return gui
 end
 

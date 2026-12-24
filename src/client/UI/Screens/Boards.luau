@@ -1,0 +1,185 @@
+--!strict
+-- The best players. Left page: the top three, and the choice between power, ink and waves.
+-- Right page: everybody after them, and your own place.
+local Players = game:GetService("Players")
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Theme = require(Shared:WaitForChild("Theme"))
+local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
+local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
+local Parts = script.Parent.Parent.Parts
+local Button = require(Parts.Button)
+local Fit = require(Parts.Fit)
+local Icon = require(Parts.Icon)
+local Link = require(Parts.Link)
+local Make = require(Parts.Make)
+local Motion = require(Parts.Motion)
+local Page = require(Parts.Page)
+local Plate = require(Parts.Plate)
+
+local C = Theme.Color
+local at = Fit.at
+local CENTER = Enum.TextXAlignment.Center
+local RIGHT = Enum.TextXAlignment.Right
+local MIDDLE = Vector2.new(0.5, 0.5)
+local CUT = Enum.TextTruncate.AtEnd
+
+local Boards = {}
+
+type Row = { rank: number, id: number, name: string, value: number }
+-- mine = the number of your own save this board counts
+local KINDS = {
+	{ id = "power", word = "Power", icon = "power", title = "Strongest", mine = "powerBest" },
+	{ id = "ink", word = "Ink", icon = "ink", title = "Richest", mine = "inkEver" },
+	{ id = "waves", word = "Waves", icon = "burst", title = "Most waves", mine = "waves" },
+}
+local kind = KINDS[1] -- stays chosen until you leave the game
+
+local function photo(parent: Instance, id: number, size: number, position: UDim2, color: Color3): Frame
+	local frame = Make.box(parent, at(0, size, 0, size), position, { AnchorPoint = MIDDLE, BackgroundColor3 = color, Name = "Photo" })
+	Make.corner(frame, 3)
+	Make.stroke(frame, C.ink, math.max(1.6, size * 0.035))
+	local face = Make.new("ImageLabel", frame, { Size = UDim2.fromScale(1, 1), Image = `rbxthumb://type=AvatarHeadShot&id={id}&w=150&h=150` })
+	Make.corner(face, 3)
+	return frame
+end
+
+-- ───────────── left page: the top three ─────────────
+local PLACES = {
+	{ x = 0.5, tall = 0.46, size = 0.34, color = C.gold }, { x = 0.19, tall = 0.35, size = 0.28, color = C.parchment }, { x = 0.81, tall = 0.3, size = 0.26, color = C.goldDeep },
+}
+local function best(page: Frame, spread: any, rows: { Row }, pick: (any) -> ())
+	local pad, roomy = Page.pad, spread.roomy
+	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
+	local buttonH = if roomy then 74 else 52
+	local tall = h - buttonH - (if roomy then 14 else 8)
+	local panel = Plate.panel(page, at(0, w, 0, tall), at(0, pad, 0, pad), C.night)
+	panel.ClipsDescendants = true
+	Plate.rays(panel, UDim2.fromScale(1.5, 1.5), UDim2.fromScale(-0.25, -0.3), C.gold, 0.32, 9)
+	local letters = if roomy then 50 else 31
+	Page.loud(panel, "title", letters, kind.title, C.white, { Size = at(1, 0, 0, letters), Position = at(0, 0, 0, if roomy then 14 else 6), TextXAlignment = CENTER, ZIndex = 4 })
+	for place = 3, 1, -1 do
+		local spot = PLACES[place]
+		local row = rows[place]
+		local width = w * 0.3
+		local column = Make.box(panel, at(0, width, 0, 0), at(spot.x, 0, 1, 0), { AnchorPoint = Vector2.new(0.5, 1), BackgroundColor3 = spot.color, ZIndex = 2, Name = `Place {place}` })
+		Make.stroke(column, C.ink, 2)
+		Motion.over(column, 0.5, { Size = at(0, width, spot.tall, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0.06 * (3 - place))
+		local light = Make.box(column, UDim2.fromScale(1, 1), nil, { BackgroundColor3 = C.ink })
+		Make.fade(light, 90, { 0, 0, 0.3, 0.1, 1, 0.8 })
+		local number = if roomy then 54 else 34
+		Page.loud(column, "title", number, tostring(place), C.white, { Size = at(1, 0, 0, number), Position = at(0, 0, 0, if roomy then 8 else 3), TextXAlignment = CENTER })
+		if row then
+			local size = w * spot.size * 0.78
+			local face = photo(panel, row.id, size, at(spot.x, 0, 1 - spot.tall, -size / 2 - 3), spot.color)
+			face.ZIndex = 3
+			Motion.pop(face, 0.7)
+			local text = if roomy then 21 else 14.5
+			Page.loud(column, "number", text, row.name, C.white, { Size = at(1, -4, 0, text + 2), Position = at(0, 2, 1, -2.35 * text - 4), TextXAlignment = CENTER, TextTruncate = CUT })
+			Page.loud(column, "number", text * 1.1, Fmt.number(row.value), C.goldPale, { Size = at(1, 0, 0, text * 1.15), Position = at(0, 0, 1, -1.2 * text - 4), TextXAlignment = CENTER })
+		end
+	end
+	if #rows == 0 then
+		Page.loud(panel, "label", if roomy then 24 else 17, "The first names come in a minute", C.parchment, { Size = at(1, 0, 0, 24), Position = at(0, 0, 0.32, 0), TextXAlignment = CENTER, ZIndex = 4 })
+	end
+
+	-- which board
+	local gap = 6
+	local cw = (w - 2 * gap) / 3
+	for i, choice in KINDS do
+		local on = choice == kind
+		Button.ink(page, choice.word, at(0, cw, 0, buttonH), at(0, pad + (i - 1) * (cw + gap), 0, h + pad - buttonH), function()
+			if not on then
+				pick(choice)
+			end
+		end, { text = if roomy then 25 else 18, icon = choice.icon, color = if on then C.gold else C.textQuiet, line = if on then C.gold else C.goldDeep, sound = "ui.page" })
+	end
+end
+
+-- ───────────── right page: the others and you ─────────────
+local function line(page: Frame, roomy: boolean, row: Row, x: number, y: number, w: number, h: number, me: boolean)
+	local size = if roomy then 23 else 17
+	local box = Make.box(page, at(0, w, 0, h), at(0, x, 0, y), { Name = row.name })
+	if me then
+		Plate.ink(box, UDim2.fromScale(1, 1), nil, { alpha = 1, inset = 2, gem = 5 })
+	else
+		Make.box(box, at(1, 0, 0, 1), at(0, 0, 1, 0), { BackgroundColor3 = C.goldDeep, BackgroundTransparency = 0.7 })
+	end
+	local dark = if me then C.textOnInk else C.textOnPage
+	Make.text(box, "number", size, tostring(row.rank), if me then C.gold else C.goldDeep, { Size = at(0, h * 1.1, 1, 0), Position = at(0, 4, 0, 0), TextXAlignment = CENTER })
+	photo(box, row.id, h * 0.8, at(0, h * 1.75, 0.5, 0), C.oldPage)
+	Make.text(box, "label", size, row.name, dark, { Size = at(1, -h * 2.4 - w * 0.3, 1, 0), Position = at(0, h * 2.4, 0, 0), TextTruncate = CUT })
+	Make.text(box, "number", size, Fmt.number(row.value), dark, { Size = at(0, w * 0.3, 1, 0), Position = at(1, -w * 0.3 - 7, 0, 0), TextXAlignment = RIGHT })
+end
+
+local function others(page: Frame, spread: any, rows: { Row }, top: number, from: number, turn: (number) -> ())
+	local view = Link.State.view
+	local pad, roomy = Page.pad, spread.roomy
+	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
+	local footH = if roomy then 58 else 38
+	local rowH = if roomy then 44 else 26
+	local count = math.floor((h + pad - top - footH - 8) / rowH)
+	local id = Players.LocalPlayer.UserId
+	for i = 0, count - 1 do
+		local row = rows[from + i]
+		if row then
+			line(page, roomy, row, pad, top + i * rowH, w, rowH, row.id == id)
+		end
+	end
+	if #rows <= 3 then
+		Make.text(page, "body", if roomy then 23 else 17, "Clear waves and grow your power. There is still room on this list.", C.goldDeep, { Size = at(0, w, 0, 60), Position = at(0, pad, 0, top + 6), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+	end
+
+	-- your own place, between the two ways to turn
+	local place: number? = nil
+	for _, row in rows do
+		if row.id == id then
+			place = row.rank
+		end
+	end
+	local y = h + pad - footH
+	local plate = Plate.ink(page, at(0, w, 0, footH), at(0, pad, 0, y), { alpha = 1, inset = 3, gem = 6 })
+	local size = if roomy then 24 else 17
+	Make.text(plate, "number", size, if place then `You are number {place}` else "You, not on the list yet", C.textOnInk, { Size = at(1, 0, 0, size), Position = at(0, 0, 0.5, -size * 0.98), TextXAlignment = CENTER })
+	Make.text(plate, "label", size * 0.84, `{Fmt.number((view :: any)[kind.mine] or 0)} {string.lower(kind.word)}`, C.goldPale, { Size = at(1, 0, 0, size), Position = at(0, 0, 0.5, 0), TextXAlignment = CENTER })
+	for _, side in { "left", "right" } do
+		local way = if side == "left" then -1 else 1
+		local goal = from + way * count
+		if goal >= 4 and goal <= #rows or (way < 0 and from > 4) then
+			local b = Button.bare(plate, at(0, footH * 1.5, 1, 0), if way < 0 then UDim2.new() else at(1, -footH * 1.5, 0, 0), function()
+				turn(math.max(4, goal))
+			end, nil, "ui.page")
+			b.Name = side
+			local sign = Icon.draw(b, side, footH * 0.42, C.gold, C.ink)
+			sign.AnchorPoint, sign.Position = MIDDLE, UDim2.fromScale(0.5, 0.5)
+		end
+	end
+end
+
+function Boards.build(spread: any, clean: any, api: any)
+	local State = Link.State
+	if not State or not State.view then
+		return
+	end
+	local inner = Clean.new()
+	clean:add(function()
+		inner:clean()
+	end)
+	local top = Page.tabs(spread.right, Page.moreTabs, "boards", spread.w - 2 * Page.pad, api.open)
+	local from = 4
+	local function draw()
+		inner:clean()
+		local rows: { Row } = State.boards[kind.id] or {}
+		best(inner:add(Make.box(spread.left, UDim2.fromScale(1, 1), nil, { Name = "Best" })), spread, rows, function(choice)
+			kind, from = choice, 4
+			draw()
+		end)
+		others(inner:add(Make.box(spread.right, UDim2.fromScale(1, 1), nil, { Name = "Others" })), spread, rows, top, from, function(goal)
+			from = goal
+			draw()
+		end)
+	end
+	draw()
+	clean:add(State.on("boards", draw))
+end
+
+return Boards

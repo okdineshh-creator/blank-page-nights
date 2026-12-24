@@ -1,5 +1,8 @@
 --!strict
--- What attacks do, in a few plain words.
+-- What attacks and boosts do, in a few plain words.
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
+
 local Words = {}
 
 local SHAPE = {
@@ -21,6 +24,20 @@ function Words.shape(attack: any): string
 		return "Hits and slows"
 	end
 	return (SHAPE :: any)[attack.shape] or "Hits hard"
+end
+
+-- the sign and the words of a boost: a clan's, a knight's or all of yours together
+local BOOST: { [string]: { icon: string, plus: string, words: string } } = {
+	damage = { icon = "power", plus = "+", words = "damage" }, ink = { icon = "ink", plus = "+", words = "ink" },
+	xp = { icon = "xp", plus = "+", words = "XP" }, health = { icon = "health", plus = "+", words = "health" },
+	speed = { icon = "hourglass", plus = "", words = "shorter waits" }, luck = { icon = "altar", plus = "+", words = "luck on books" },
+	torn = { icon = "page", plus = "+", words = "torn pages" }, ultimate = { icon = "burst", plus = "", words = "sooner ultimate" },
+}
+
+-- returns the number, the words and the name of the sign: "+7.5%", "torn pages", "page"
+function Words.boost(stat: string, amount: number): (string, string, string)
+	local b = BOOST[stat] or BOOST.damage
+	return b.plus .. Fmt.percent(math.floor(amount * 1000 + 0.5) / 1000), b.words, b.icon
 end
 
 return Words

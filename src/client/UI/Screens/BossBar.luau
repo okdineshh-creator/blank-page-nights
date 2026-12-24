@@ -6,6 +6,7 @@ local Theme = require(Shared:WaitForChild("Theme"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
 local Bar = require(Parts.Bar)
+local Burst = require(Parts.Burst)
 local Fit = require(Parts.Fit)
 local Icon = require(Parts.Icon)
 local Link = require(Parts.Link)
@@ -27,76 +28,92 @@ local function outlined(parent: Instance, kind: string, size: number, text: stri
 end
 
 -- how much room there is between Roblox's buttons on the left and our three on the right
-local OURS = 44 + 48 + 44 + 3 * 7 + 6
+local OURS = 54 + 54 + 58 + 2 * 7 + 6
 local function roomWide(): number
 	local half = Fit.w / 2 - math.max(Fit.left, OURS) - 8
 	return math.clamp(half * 2, 250, 560)
 end
 
 -- ───────────── wave: one mark per round of this area ─────────────
+local MARK = { wave = 14, mid = 21, captain = 30 }
+local BETWEEN = 11
+
 local function waveView(parent: Instance): any
 	local box = Make.box(parent, UDim2.fromScale(1, 1), nil, { Name = "Wave", Visible = false })
-	local words = Make.box(box, at(1, 0, 0, 24), at(0, 0, 0, 2), { Name = "Words" })
-	Make.list(words, true, 9, { HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Bottom })
-	local title = Make.word(words, "number", 22, "", C.white)
-	Make.outline(title, C.ink, 1.7)
-	local left = Make.word(words, "label", 17, "", C.goldPale, { Size = at(0, 0, 0, 19) })
-	Make.outline(left, C.ink, 1.4)
-	local row = Make.box(box, at(1, 0, 0, 20), at(0, 0, 0, 27), { Name = "Marks" })
-	Make.list(row, true, 9, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
-	return { box = box, title = title, left = left, row = row }
+	local blade = Plate.blade(box, 216, 34, at(0.5, 0, 0, 18), C.gold, { Name = "Words" })
+	local words = Make.box(blade, at(1, -8, 1, 0), at(0, 4, 0, 0), { ZIndex = 3 })
+	Make.list(words, true, 12, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
+	local title = Make.word(words, "number", 24, "", C.white)
+	local left = Make.word(words, "number", 20, "", C.goldPale)
+	local row = Make.box(box, at(1, 0, 0, 30), at(0, 0, 0, 35), { Name = "Marks" })
+	return { box = box, blade = blade, title = title, left = left, row = row }
 end
 local function drawMarks(v: any, area: any, index: number)
 	v.row:ClearAllChildren()
-	Make.list(v.row, true, 9, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
+	local element = Content.element[area.element]
+	v.left.TextColor3 = element.light
+	for _, f in v.blade:GetChildren() do
+		if f:IsA("Frame") and f.ZIndex == 1 then
+			f.BackgroundColor3 = element.main
+		end
+	end
+	local total = -BETWEEN
+	for _, round in area.rounds do
+		total += ((MARK :: any)[round.kind] or MARK.mid) + BETWEEN
+	end
+	-- the road to the captain, coloured as far as you have come
+	local x = -total / 2
+	local road = Make.box(v.row, at(0, total, 0, 5), at(0.5, 0, 0.5, 0), { AnchorPoint = MIDDLE, BackgroundColor3 = C.ink, Name = "Road" })
+	Make.round(road)
+	local walked = Make.box(v.row, at(0, 0, 0, 2.4), at(0.5, x, 0.5, 0), { AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = C.goldPale, Name = "Walked" })
 	for i, round in area.rounds do
-		local big = round.kind ~= "wave"
-		local size = if round.kind == "captain" then 26 elseif big then 17 else 11
-		local cell = Make.box(v.row, at(0, size, 0, 20), nil, { LayoutOrder = i, Name = round.kind })
+		local size = (MARK :: any)[round.kind] or MARK.mid
+		local cell = Make.box(v.row, at(0, size, 0, size), at(0.5, x + size / 2, 0.5, 0), { AnchorPoint = MIDDLE, Name = round.kind, ZIndex = 2 })
 		local done, now = i < index, i == index
 		local middle = UDim2.fromScale(0.5, 0.5)
+		local color = if now then C.white elseif done then C.gold elseif round.kind == "wave" then C.textQuiet else C.danger
+		Plate.gem(cell, middle, size + 6, C.ink)
+		Plate.gem(cell, middle, size, color)
 		if round.kind == "captain" then
-			Plate.gem(cell, middle, 33, if now then C.goldPale else C.goldDeep)
-			Plate.gem(cell, middle, 29.5, C.ink)
-			local crown = Icon.draw(cell, "crown", 15, if now then C.goldPale elseif done then C.gold else C.oldPage, C.ink)
+			Plate.gem(cell, middle, size - 5, C.ink)
+			local crown = Icon.draw(cell, "crown", 16, color, C.ink)
 			crown.AnchorPoint, crown.Position = MIDDLE, middle
-		else
-			Plate.gem(cell, middle, size + 5, C.ink)
-			Plate.gem(cell, middle, size, if now then C.goldPale elseif done then C.gold else C.oldPage)
-			if big then
-				Plate.gem(cell, middle, size * 0.5, C.ink)
-			elseif not done and not now then
-				Plate.gem(cell, middle, size - 4, C.ink)
-			end
+		elseif round.kind ~= "wave" then
+			Plate.gem(cell, middle, size * 0.42, C.ink)
 		end
 		if now then
-			Motion.sway(Make.new("UIScale", cell, { Scale = 1 }), 0.6, { Scale = 1.25 })
+			Motion.sway(Make.new("UIScale", cell, { Scale = 1 }), 0.55, { Scale = 1.28 })
+			Motion.to(walked, "reveal", { Size = at(0, x + size / 2 + total / 2, 0, 2.4) })
 		end
+		x += size + BETWEEN
 	end
 end
 
 -- ───────────── boss ─────────────
 local function bossView(parent: Instance, width: number): any
 	local box = Make.box(parent, UDim2.fromScale(1, 1), nil, { Name = "Boss", Visible = false })
-	local name = outlined(box, "title", 28, "", C.white, { Size = at(1, -110, 0, 28), Position = at(0, 30, 0, 0) })
-	local right = Make.box(box, at(0, 200, 0, 20), at(1, -10, 0, 9), { AnchorPoint = Vector2.new(1, 0), Name = "Power" })
-	Make.list(right, true, 5, { HorizontalAlignment = Enum.HorizontalAlignment.Right })
-	local power = Make.word(right, "number", 15, "", C.parchment)
+	local name = outlined(box, "title", 31, "", C.white, { Size = at(1, -110, 0, 31), Position = at(0, 40, 0, -2) })
+	local right = Make.box(box, at(0, 200, 0, 24), at(1, -10, 0, 6), { AnchorPoint = Vector2.new(1, 0), Name = "Power" })
+	Make.list(right, true, 6, { HorizontalAlignment = Enum.HorizontalAlignment.Right })
+	local power = Make.word(right, "number", 18, "", C.parchment)
 	Make.outline(power, C.ink, 1.8)
-	local word = Make.word(right, "number", 17, "", C.fair)
+	local word = Make.word(right, "number", 21, "", C.fair)
 	Make.outline(word, C.ink, 1.8)
-	local bar = Bar.new(box, width - 14, 18, at(0, 14, 0, 31), { ghost = true, border = 2.4 })
+	local bar = Bar.new(box, width - 18, 23, at(0, 18, 0, 31), { ghost = true, border = 2.6 })
+	local flash = Make.box(bar.frame, UDim2.fromScale(1, 1), nil, { BackgroundColor3 = C.white, BackgroundTransparency = 1, ZIndex = 8, Name = "Flash" })
+	Make.corner(flash, 6)
 	-- the seal on the left end shows the boss's magic
-	local seal = Plate.gem(box, at(0, 15, 0, 40), 38, C.ink)
-	Make.stroke(seal, C.gold, 1.4)
-	local sign = Make.box(box, at(0, 20, 0, 20), at(0, 15, 0, 40), { AnchorPoint = MIDDLE, Name = "Magic" })
-	return { box = box, name = name, power = power, word = word, bar = bar, sign = sign, marks = {}, id = nil }
+	local seal = Plate.gem(box, at(0, 19, 0, 42), 50, C.ink)
+	local face = Plate.gem(box, at(0, 19, 0, 42), 42, C.gold)
+	local sign = Make.box(box, at(0, 23, 0, 23), at(0, 19, 0, 42), { AnchorPoint = MIDDLE, Name = "Magic" })
+	return { box = box, name = name, power = power, word = word, bar = bar, sign = sign, seal = seal, face = face, flash = flash, marks = {} }
 end
 
 local function dressBoss(v: any, name: string, element: any, phases: { number }, round: any)
 	v.name.Text = name
 	v.sign:ClearAllChildren()
-	Icon.draw(v.sign, Icon.ofElement(element.id), 20, element.light, C.ink, element.main)
+	v.face.BackgroundColor3 = element.main
+	Icon.draw(v.sign, Icon.ofElement(element.id), 23, C.white, element.main, element.deep)
 	v.bar:paint(element.main, element.light)
 	for _, mark in v.marks do
 		mark:Destroy()
@@ -116,14 +133,14 @@ end
 function BossBar.build(clean: any, _: any): ScreenGui
 	local gui = clean:add(Fit.layer("BossBar", Theme.Layer.bossBar))
 	local width = roomWide()
-	local box = Make.box(gui, at(0, width, 0, 56), at(0.5, 0, 0, 3), { AnchorPoint = Vector2.new(0.5, 0), Name = "Top" })
+	local box = Make.box(gui, at(0, width, 0, 66), at(0.5, 0, 0, 3), { AnchorPoint = Vector2.new(0.5, 0), Name = "Top" })
 	local wave, boss = waveView(box), bossView(box, width)
 	local Run = Link.Run
 	if not Run then
 		return gui
 	end
 	local mode = "none"
-	local alive = 0
+	local alive, shownAlive = 0, 0
 
 	local function show(next: string)
 		if next == mode then
@@ -132,7 +149,7 @@ function BossBar.build(clean: any, _: any): ScreenGui
 		mode = next
 		wave.box.Visible, boss.box.Visible = mode == "wave", mode == "boss" or mode == "barrier"
 		local shown = if mode == "wave" then wave.box else boss.box
-		shown.Position = at(0, 0, 0, -70)
+		shown.Position = at(0, 0, 0, -90)
 		Motion.to(shown, "normal", { Position = UDim2.new() })
 	end
 	local function count()
@@ -144,6 +161,10 @@ function BossBar.build(clean: any, _: any): ScreenGui
 		if mode == "wave" and round then
 			wave.title.Text = `Wave {round.number}`
 			wave.left.Text = if alive > 0 then `{alive} left` else ""
+			if wave.left.Visible and alive < shownAlive and alive > 0 then
+				Motion.beat(wave.left, 1.4)
+			end
+			shownAlive = alive
 			wave.left.Visible = alive > 0
 		end
 	end
@@ -172,8 +193,10 @@ function BossBar.build(clean: any, _: any): ScreenGui
 		local foe = e.foe or Run.enemies[e.id]
 		if mode == "boss" and foe and (foe.boss or foe == Run.boss) then
 			boss.bar:set((e.hp or foe.hp) / math.max(1, foe.max))
-			if e.big then
-				Motion.beat(boss.box, 1.03)
+			if e.stagger or e.big then
+				boss.flash.BackgroundTransparency = if e.stagger then 0 else 0.35
+				Motion.over(boss.flash, 0.3, { BackgroundTransparency = 1 })
+				Motion.shake(boss.box, Fit.px(if e.stagger then 9 else 4), if e.stagger then 0.45 else 0.22)
 			end
 		end
 	end
@@ -190,7 +213,8 @@ function BossBar.build(clean: any, _: any): ScreenGui
 	on("phase", function(e)
 		local mark = boss.marks[(e.n or 2) - 1]
 		if mark then
-			mark:Destroy()
+			Burst.sparks(mark, UDim2.fromScale(0.5, 0.5), C.goldPale, { count = 12, reach = 60 })
+			task.delay(0.6, mark.Destroy, mark)
 		end
 		Motion.beat(boss.box, 1.08)
 	end)

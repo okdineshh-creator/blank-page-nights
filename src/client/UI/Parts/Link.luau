@@ -1,6 +1,7 @@
 --!strict
 -- The only door from the screens to the rest of the game. Finds the controllers by name; when one is not there
 -- the screens still open and simply show nothing from it.
+local UserInputService = game:GetService("UserInputService")
 local Client = script.Parent.Parent.Parent
 local Controllers = Client:WaitForChild("Controllers")
 local need = require :: any
@@ -41,6 +42,18 @@ end
 function Link.sound(name: string, options: any?)
 	task.spawn(Link.call, Link.Sound, "play", name, options)
 end
+
+-- true when the fight is played with thumbs on the screen, false with keys or a pad
+function Link.thumbs(): boolean
+	local Input, touch = Link.Input, UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+	return if Input and Input.device then Input.device == "touch" else touch
+end
+
+-- buttons other screens want to point at or fly things to: spots.ink = the purse. Set again after every rebuild
+Link.spots = {} :: { [string]: GuiObject }
+
+-- the tutorial tells the town's goal when to wait: Link.changed is replaced by the screen that listens
+Link.changed = function() end :: () -> ()
 
 -- true while the Endless Library show is on screen
 function Link.showing(): boolean

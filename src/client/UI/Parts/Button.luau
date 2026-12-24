@@ -94,6 +94,37 @@ function Button.gold(parent: Instance?, words: string, size: UDim2, position: UD
 	return b
 end
 
+-- a gold button that has to be held. It fills with light and empties again when you let go too early
+function Button.hold(parent: Instance?, words: string, size: UDim2, position: UDim2, seconds: number, fn: () -> (), options: Options?): TextButton
+	local b = Button.gold(parent, words, size, position, function() end, options)
+	b.Name = "Hold"
+	local light = Make.box(b:FindFirstChild("Paint") :: Frame, UDim2.fromScale(0, 1), nil, { BackgroundColor3 = C.white, BackgroundTransparency = 0.45, Name = "Light" })
+	Make.corner(light, 4)
+	local turn = 0
+	b.InputBegan:Connect(function(input)
+		if b:GetAttribute("Off") or not (isPress(input) or input.KeyCode == Enum.KeyCode.ButtonA or input.KeyCode == Enum.KeyCode.Return) then
+			return
+		end
+		turn += 1
+		local mine = turn
+		Link.sound("ui.hold")
+		Motion.over(light, seconds, { Size = UDim2.fromScale(1, 1) }, Enum.EasingStyle.Linear)
+		task.delay(seconds, function()
+			if turn == mine and b.Parent then
+				turn += 1
+				fn()
+			end
+		end)
+	end)
+	b.InputEnded:Connect(function(input)
+		if isPress(input) or input.UserInputType == Enum.UserInputType.Gamepad1 or input.UserInputType == Enum.UserInputType.Keyboard then
+			turn += 1
+			Motion.to(light, "quick", { Size = UDim2.fromScale(0, 1) })
+		end
+	end)
+	return b
+end
+
 -- options: icon, text (size), color, gems, line, alpha
 function Button.ink(parent: Instance?, words: string, size: UDim2, position: UDim2, fn: () -> (), options: Options?): TextButton
 	local o: { [string]: any } = options or {}

@@ -1,38 +1,38 @@
 --!strict
--- The six fight buttons. Round ink wells with a gold ring that fills while a spell gets ready.
--- On phones they sit under the right thumb (Theme.Buttons), with a keyboard they stand in a row at the bottom.
+-- The fight buttons. Every one has its own strong colour, sinks when pressed and answers every cast.
+-- Under the right thumb on phones (Theme.Buttons), in a row with key names when there is a keyboard or pad.
+-- Only what you can cast is shown, plus the next one to earn.
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Parts = script.Parent.Parent.Parts
+local Burst = require(Parts.Burst)
 local Fit = require(Parts.Fit)
 local Icon = require(Parts.Icon)
 local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Ring = require(Parts.Ring)
+local Stamp = require(Parts.Stamp)
 
 local C = Theme.Color
 local at, px = Fit.at, Fit.px
 local MIDDLE = Vector2.new(0.5, 0.5)
 local CENTER = UDim2.fromScale(0.5, 0.5)
 local SLOTS = { "basic", "skill1", "skill2", "special", "ultimate", "dodge" }
--- where they stand with a keyboard: middle of each button from the middle of the screen, and its size
-local ROW = {
-	skill1 = { x = -186, size = 62 }, skill2 = { x = -112, size = 62 }, basic = { x = -28, size = 78 },
-	special = { x = 54, size = 62 }, ultimate = { x = 140, size = 84 }, dodge = { x = 222, size = 58 },
-}
+local WIDE = { basic = 84, skill1 = 70, skill2 = 70, special = 70, ultimate = 82, dodge = 66 } -- with a keyboard
+local GAP = 14
 
 local Fight = {}
 
 type Well = {
-	slot: string, button: TextButton, face: Frame, ring: Ring.Ring, veil: Frame, seconds: TextLabel, sign: Frame?, signBox: Frame,
-	glow: Frame, lock: Frame, lockText: TextLabel, key: string, locked: boolean, cooling: boolean, color: Color3, star: { Frame }, name: TextLabel?,
+	slot: string, button: TextButton, holder: Frame, round: Stamp.Round, ring: Ring.Ring, veil: Frame, seconds: TextLabel, sign: Frame?, signBox: Frame,
+	lock: TextLabel, key: string, shown: boolean, locked: boolean, cooling: boolean, color: Color3, star: { Frame }, size: number,
 }
 
--- what a slot casts for this player: the attack, its colours, and why it is locked
+-- what a slot casts for this player: the attack, its magic, and what it is waiting for
 local function slotOf(view: any, slot: string): (any, any, string?)
 	local book = Content.book[view.book]
 	if slot == "dodge" then
@@ -54,123 +54,130 @@ local function slotOf(view: any, slot: string): (any, any, string?)
 		return spells.burst, element, nil
 	end
 	local need = (Config.Skill :: any)[slot]
-	return spells[slot], element, if need and view.level < need then `Lv {need}` else nil
+	return spells[slot], element, if need and view.level < need then `Level {need}` else nil
+end
+
+-- the three spells of a book share its magic but not their colour: main, deep and light.
+-- Dodge is the colour of wind, or water when wind is already taken
+local function paintOf(view: any, slot: string, element: any): Stamp.Paint
+	if slot == "ultimate" then
+		return { main = C.gold, deep = C.goldDeep, sign = C.ink }
+	elseif slot == "dodge" then
+		local book, beast = Content.book[view.book], Content.beast[view.beast]
+		local taken = (book and book.element == "air") or (beast and beast.element == "air")
+		local wind = if taken then Content.element.water else Content.element.air
+		return { main = wind.main, deep = wind.deep, sign = C.ink }
+	elseif slot == "skill1" then
+		return { main = element.deep:Lerp(element.main, 0.22), deep = element.deep:Lerp(C.ink, 0.45), sign = C.white }
+	elseif slot == "skill2" then
+		return { main = element.light, deep = element.main, sign = element.deep }
+	end
+	return { main = element.main, deep = element.deep, sign = C.white }
 end
 
 local function well(parent: Instance, slot: string, size: number, position: UDim2): Well
 	local s = px(size)
-	local self: any = { slot = slot, key = "", locked = false, cooling = false, color = C.gold, star = {} }
+	local self: any = { slot = slot, key = "", shown = false, locked = false, cooling = false, color = C.gold, star = {}, size = size }
 	local button = Make.new("TextButton", parent, {
-		Name = slot, Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(math.max(s, px(52)), math.max(s, px(52))), Position = position, AnchorPoint = MIDDLE,
+		Name = slot, Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(math.max(s, px(52)), math.max(s, px(52))), Position = position, AnchorPoint = MIDDLE, Visible = false,
 	})
-	local face = Make.box(button, UDim2.fromOffset(s, s), CENTER, { AnchorPoint = MIDDLE, Name = "Face" })
+	local holder = Make.box(button, UDim2.fromOffset(s, s), CENTER, { AnchorPoint = MIDDLE, Name = "Face" })
 	if slot == "ultimate" then
 		-- the big one sits on a gold star made of two squares
 		for i = 1, 2 do
-			local square = Make.box(face, UDim2.fromOffset(math.round(s * 0.88), math.round(s * 0.88)), CENTER, { AnchorPoint = MIDDLE, Rotation = i * 45, BackgroundColor3 = C.ink, Name = "Star" })
+			local square = Make.box(holder, UDim2.fromOffset(math.round(s * 0.9), math.round(s * 0.9)), CENTER, { AnchorPoint = MIDDLE, Rotation = i * 45, BackgroundColor3 = C.goldPale, Name = "Star" })
 			Make.smooth(square)
-			Make.stroke(square, C.gold, 1.6)
+			Make.stroke(square, C.ink, 2.6)
 			table.insert(self.star, square)
 		end
 	end
-	local base = Make.box(face, UDim2.fromScale(1, 1), nil, { BackgroundColor3 = C.ink, BackgroundTransparency = 0.12, Name = "Base" })
-	Make.round(base)
-	local glow = Make.box(base, UDim2.new(1, -px(12), 1, -px(12)), CENTER, { AnchorPoint = MIDDLE, BackgroundColor3 = C.night, Name = "Color" })
-	Make.round(glow)
-	Make.fade(glow, 90, { 0, 0.25, 0.5, 0.6, 1, 1 })
-	-- the quiet ring that is always there, then the bright one on top of it
-	local t = 3
-	local track = Make.box(base, UDim2.new(1, -px(2 * t), 1, -px(2 * t)), CENTER, { AnchorPoint = MIDDLE, Name = "Track" })
-	Make.round(track)
-	Make.new("UIStroke", track, { Color = C.goldDeep, Thickness = math.max(2, px(t)), Transparency = 0.45 })
-	local signBox = Make.box(face, UDim2.fromScale(0.54, 0.54), CENTER, { AnchorPoint = MIDDLE, Name = "Sign" })
-	local veil = Make.box(face, UDim2.new(1, -px(12), 1, -px(12)), CENTER, { AnchorPoint = MIDDLE, BackgroundColor3 = C.ink, BackgroundTransparency = 0.42, Name = "Veil", Visible = false })
-	Make.round(veil)
-	self.ring = Ring.new(face, s, t, C.gold)
-	local seconds = Make.text(face, "number", math.min(30, size * 0.38), "", C.white, { TextXAlignment = Enum.TextXAlignment.Center, Visible = false })
-	Make.outline(seconds, C.ink, 2)
-	local lock = Make.box(face, UDim2.fromScale(1, 1), nil, { Name = "Lock", Visible = false })
-	local lockSign = Icon.draw(lock, "lock", size * 0.34, C.oldPage, C.ink)
-	lockSign.AnchorPoint, lockSign.Position = MIDDLE, UDim2.fromScale(0.5, 0.38)
-	local lockText = Make.text(lock, "number", math.max(13, size * 0.23), "", C.oldPage, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromScale(0, 0.56), Size = UDim2.fromScale(1, 0.28) })
-	Make.outline(lockText, C.ink, 1.5)
-	self.button, self.face, self.glow, self.veil, self.seconds, self.signBox, self.lock, self.lockText = button, face, glow, veil, seconds, signBox, lock, lockText
+	self.round = Stamp.round(holder, s, { main = C.oldPage, deep = C.goldDeep, sign = C.ink })
+	self.signBox = Make.box(self.round.face, UDim2.fromScale(0.62, 0.62), CENTER, { AnchorPoint = MIDDLE, Name = "Sign" })
+	self.veil = Make.box(holder, UDim2.new(1, -px(6), 1, -px(6)), CENTER, { AnchorPoint = MIDDLE, BackgroundColor3 = C.ink, BackgroundTransparency = 0.5, Name = "Veil", Visible = false })
+	Make.round(self.veil)
+	self.ring = Ring.new(holder, s, 4.4, C.white)
+	self.ring.frame.Visible = false
+	self.seconds = Make.text(holder, "number", math.min(34, size * 0.44), "", C.white, { TextXAlignment = Enum.TextXAlignment.Center, Visible = false })
+	Make.outline(self.seconds, C.ink, 2.4)
+	self.lock = Make.text(self.round.face, "number", 17, "", C.ink, { TextXAlignment = Enum.TextXAlignment.Center, Visible = false, TextWrapped = true })
+	self.button, self.holder = button, holder
 	return self
 end
 
--- a ring that runs outward from a button and is gone
-local function ripple(w: Well, color: Color3)
-	local r = Make.box(w.button, UDim2.fromScale(1, 1), CENTER, { AnchorPoint = MIDDLE, ZIndex = 0, Name = "Ripple" })
-	Make.round(r)
-	local s = Make.new("UIStroke", r, { Color = color, Thickness = px(5) })
-	Motion.over(s, 0.35, { Transparency = 1, Thickness = 1 })
-	Motion.over(r, 0.35, { Size = UDim2.fromScale(1.5, 1.5) }).Completed:Once(function()
-		r:Destroy()
-	end)
-end
-
-local function dress(w: Well, view: any)
+-- the colour, the sign and whether it waits for something
+local function dress(w: Well, view: any): boolean
 	local attack, element, locked = slotOf(view, w.slot)
-	local key = (if attack then attack.id else w.slot) .. (locked or "")
+	local key = `{if attack then attack.id else w.slot}{locked or ""}{view.book}{view.beast}`
 	if key == w.key then
-		return
+		return false
 	end
-	local fresh = w.locked and not locked and w.key ~= ""
+	local fresh = w.key ~= "" and w.locked and not locked
 	w.key, w.locked = key, locked ~= nil
-	w.color = if element then element.main else C.parchment
-	w.glow.BackgroundColor3 = if locked then C.night elseif element then element.deep else C.night
 	if w.sign then
 		w.sign:Destroy()
 		w.sign = nil
 	end
 	w.lock.Visible = locked ~= nil
-	w.lockText.Text = locked or ""
-	if not locked then
+	local paint: Stamp.Paint
+	if locked then
+		paint = { main = C.oldPage, deep = C.goldDeep, sign = C.ink }
+		w.lock.Text = string.gsub(locked, " ", "\n")
+	else
+		paint = paintOf(view, w.slot, element)
 		local name = if w.slot == "dodge" then "dodge" else Icon.ofAttack(attack)
-		local behind = if element then element.deep:Lerp(C.ink, 0.4) else C.ink
-		local sign = Icon.draw(w.signBox, name, w.signBox.Size.X.Scale * (w.face.Size.X.Offset / Fit.unit), if element then element.light else C.parchment, behind, C.white)
+		local second = if w.slot == "ultimate" and element then element.deep elseif paint.sign == C.white and element then element.light else paint.main
+		local sign = Icon.draw(w.signBox, name, w.size * 0.55, paint.sign, paint.main, second)
 		sign.Size = UDim2.fromScale(1, 1)
 		w.sign = sign
 	end
-	if fresh then
-		Motion.pop(w.face, 0.3, "big")
-		ripple(w, C.goldPale)
-		Link.sound("ui.unlock")
-	end
+	w.color = if w.slot == "ultimate" then C.gold else paint.main
+	w.round.face.BackgroundColor3, w.round.lip.BackgroundColor3 = paint.main, paint.deep
+	w.holder.Size = UDim2.fromOffset(px(w.size) * (if locked then 0.84 else 1), px(w.size) * (if locked then 0.84 else 1))
+	return fresh
+end
+
+local function earned(w: Well)
+	Motion.pop(w.holder, 0.2, "big")
+	Burst.ring(w.button, CENTER, w.color, w.size, w.size * 2.6, 0.6)
+	Burst.sparks(w.button, CENTER, w.color, { count = 16, reach = w.size * 1.2, size = 12, seconds = 0.6 })
+	Link.sound("ui.unlock")
 end
 
 function Fight.build(clean: any, api: any): ScreenGui
-	local gui = clean:add(Fit.layer("Fight", Theme.Layer.hud))
+	local gui = clean:add(Fit.layer("Fight", Theme.Layer.hud + 1))
 	local State, Run, Actions, Input = Link.State, Link.Run, Link.Actions, Link.Input
-	local thumbs = not Input or Input.device == "touch" or (Input.device == nil and Fit.touch)
-	local holder = Make.box(gui, UDim2.fromScale(1, 1), nil, { Name = "Buttons" })
+	local thumbs = Link.thumbs()
+	local row = Make.box(gui, UDim2.fromScale(1, 1), nil, { Name = "Buttons" })
 	local wells: { [string]: Well } = {}
 
 	for _, slot in SLOTS do
 		local place = (Theme.Buttons :: any)[slot]
 		local w = if thumbs
-			then well(holder, slot, place.size, at(1, -place.x, 1, -place.y))
-			else well(holder, slot, (ROW :: any)[slot].size, at(0.5, (ROW :: any)[slot].x, 1, -64))
+			then well(row, slot, place.size, at(1, -place.x, 1, -place.y))
+			else well(row, slot, (WIDE :: any)[slot], at(0.5, 0, 1, -62))
 		wells[slot] = w
+		Link.spots[slot] = w.button
 		local label = Link.call(Input, "label", slot) or ""
 		if not thumbs and label ~= "" then
-			local chip = Make.box(w.face, UDim2.fromOffset(px(14), px(19)), UDim2.fromScale(0.5, 1), { AnchorPoint = MIDDLE, BackgroundColor3 = C.ink, AutomaticSize = Enum.AutomaticSize.X, Name = "Key" })
-			Make.corner(chip, 3)
-			Make.stroke(chip, C.gold, 1, 0.8)
-			Make.pad(chip, 6, 0, 6, 0)
-			Make.word(chip, "number", 14, label, C.textOnInk, { Size = UDim2.new(0, 0, 1, 0) })
+			local chip = Make.box(w.holder, at(0, 16, 0, 24), UDim2.fromScale(0.5, 1), { AnchorPoint = MIDDLE, BackgroundColor3 = C.pageWhite, AutomaticSize = Enum.AutomaticSize.X, ZIndex = 6, Name = "Key" })
+			Make.corner(chip, 5)
+			Make.stroke(chip, C.ink, 2.2)
+			Make.pad(chip, 7, 0, 7, 0)
+			Make.word(chip, "number", 18, label, C.ink, { Size = UDim2.new(0, 0, 1, 0) })
 		end
 		w.button.InputBegan:Connect(function(input)
 			if input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1 then
 				return
 			end
-			Motion.press(w.face, true)
+			Stamp.press(w.round, true)
 			if w.locked then
 				api.toast(if slot == "special" then "Beat a wild beast to earn one" else `Opens at level {(Config.Skill :: any)[slot]}`, "plain")
+				Motion.shake(w.holder, px(4))
 				return
 			end
 			if not w.cooling then
-				ripple(w, w.color)
+				Burst.ring(w.button, CENTER, w.color, w.size, w.size * 1.6)
+				Burst.sparks(w.button, CENTER, w.color, { count = if slot == "ultimate" then 14 else 7, reach = w.size * 0.85, z = 0 })
 			end
 			if Input then
 				Link.call(Input, "press", slot)
@@ -184,14 +191,63 @@ function Fight.build(clean: any, api: any): ScreenGui
 		end)
 		w.button.InputEnded:Connect(function(input)
 			if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-				Motion.press(w.face, false)
+				Stamp.press(w.round, false)
 				Link.call(Input, "release", slot)
 			end
 		end)
 	end
 
-	-- the star behind the ultimate turns slowly while it is ready
-	Motion.each(holder, function(dt)
+	-- with a keyboard the row stays in the middle, however many buttons there are
+	local function spread(now: boolean?)
+		if thumbs then
+			return
+		end
+		local total = -GAP
+		for _, slot in SLOTS do
+			total += if wells[slot].shown then wells[slot].size + GAP else 0
+		end
+		local x = -total / 2
+		for _, slot in SLOTS do
+			local w = wells[slot]
+			if w.shown then
+				local to = at(0.5, x + w.size / 2, 1, -62)
+				if now or not w.button.Visible then
+					w.button.Position = to
+				else
+					Motion.to(w.button, "big", { Position = to })
+				end
+				x += w.size + GAP
+			end
+		end
+	end
+	local function update(now: any)
+		local view = State and State.view
+		if not view then
+			return
+		end
+		local waiting, changed = false, false
+		for _, slot in SLOTS do
+			local w = wells[slot]
+			local fresh = dress(w, view)
+			-- only the next one to earn is shown
+			local show = view.book ~= "" and not (w.locked and waiting) or slot == "dodge"
+			waiting = waiting or w.locked
+			if show ~= w.shown then
+				w.shown, changed = show, true
+			end
+			if fresh then
+				task.delay(0.1, earned, w)
+			end
+		end
+		if changed then
+			spread(now == true)
+			for _, w in wells do
+				w.button.Visible = w.shown
+			end
+		end
+	end
+
+	Motion.each(row, function(dt)
 		if not Run or not gui.Enabled then
 			return
 		end
@@ -200,48 +256,33 @@ function Fight.build(clean: any, api: any): ScreenGui
 			local cool = Run.cool and Run.cool[slot]
 			local left = if cool then cool.ready - now else 0
 			local cooling = left > 0.02 and not w.locked
+			local long = cooling and cool.length > 0.8
 			if cooling then
-				w.ring:set(1 - left / math.max(0.05, cool.length))
-				local long = cool.length > 1
-				w.veil.Visible, w.seconds.Visible = long, long
-				local text = if left >= 1 then tostring(math.ceil(left)) else string.format("%.1f", left)
-				if w.seconds.Text ~= text then
-					w.seconds.Text = text
+				if long then
+					w.ring:set(1 - left / cool.length)
+					local text = if left >= 1 then tostring(math.ceil(left)) else string.format("%.1f", left)
+					if w.seconds.Text ~= text then
+						w.seconds.Text = text
+					end
 				end
-			elseif w.cooling then
-				w.ring:set(1)
-				w.veil.Visible, w.seconds.Visible = false, false
-				if cool and cool.length > 1 then
-					Motion.beat(w.face, 1.16)
-					ripple(w, C.goldPale)
-					Link.sound(if slot == "ultimate" then "ui.ultimateReady" else "ui.ready")
+			elseif w.cooling and cool and cool.length > 0.8 then
+				Motion.beat(w.holder, 1.2)
+				Burst.ring(w.button, CENTER, C.white, w.size, w.size * 1.7, 0.4)
+				if slot == "ultimate" then
+					Burst.sparks(w.button, CENTER, C.goldPale, { count = 14, reach = w.size, size = 12 })
 				end
+				Link.sound(if slot == "ultimate" then "ui.ultimateReady" else "ui.ready")
 			end
+			w.veil.Visible, w.seconds.Visible, w.ring.frame.Visible = long, long, long
 			w.cooling = cooling
 			if slot == "ultimate" and not cooling and not Motion.calm() then
 				for _, square in w.star do
-					square.Rotation = (square.Rotation + dt * 14) % 360
+					square.Rotation = (square.Rotation + dt * 22) % 360
 				end
 			end
 		end
 	end)
-	for _, w in wells do
-		w.ring:set(if w.locked then 0 else 1)
-	end
 
-	local function update()
-		local view = State and State.view
-		if view then
-			for _, w in wells do
-				dress(w, view)
-				if w.locked then
-					w.ring:set(0)
-				elseif not w.cooling then
-					w.ring:set(1)
-				end
-			end
-		end
-	end
 	local shown = false
 	local function place(now: boolean?)
 		local fighting = Run ~= nil and Run.area ~= nil
@@ -250,15 +291,15 @@ function Fight.build(clean: any, api: any): ScreenGui
 		end
 		shown = fighting
 		if fighting then
-			holder.Visible = true
-			holder.Position = at(0, 0, 0, if now then 0 else 220)
-			Motion.to(holder, "big", { Position = UDim2.new() })
+			row.Visible = true
+			row.Position = at(0, 0, 0, if now then 0 else 220)
+			Motion.to(row, "big", { Position = UDim2.new() })
 		else
-			local tween = Motion.to(holder, "leave", { Position = at(0, 0, 0, 260) })
+			local tween = Motion.to(row, "leave", { Position = at(0, 0, 0, 260) })
 			tween.Completed:Once(function()
-				holder.Visible = shown
+				row.Visible = shown
 			end)
-			holder.Visible = not now
+			row.Visible = not now
 		end
 	end
 	if State then
@@ -266,25 +307,29 @@ function Fight.build(clean: any, api: any): ScreenGui
 	end
 	if Run then
 		clean:add(Run.on("enter", function()
-			update()
+			update(true)
 			place()
 		end))
 		clean:add(Run.on("leave", function()
 			place()
 		end))
+		-- the button kicks with every cast, also when a key or the auto switch did it
 		clean:add(Run.on("cast", function(e: any)
-			if e.by ~= Players.LocalPlayer.UserId or not State or not State.view then
+			if e.by ~= Players.LocalPlayer.UserId or not State or not State.view or not gui.Enabled then
 				return
 			end
 			for slot, w in wells do
 				local attack = slotOf(State.view, slot)
-				if attack and attack.id == e.attack and slot ~= "basic" then
-					ripple(w, w.color)
+				if attack and attack.id == e.attack then
+					Motion.beat(w.holder, if slot == "basic" then 0.9 else 1.14)
+					if slot ~= "basic" then
+						Burst.ring(w.button, CENTER, w.color, w.size, w.size * 1.8, 0.45)
+					end
 				end
 			end
 		end))
 	end
-	update()
+	update(true)
 	place(true)
 	return gui
 end

@@ -1,11 +1,12 @@
 --!strict
 -- The ink band that sweeps in when a round starts: "Wave 4" with the power it needs, or a boss with rays and a line.
--- Also the short lines for a cleared round, a fallen captain and getting back up.
+-- Also what a round paid, a perfect dodge, a fallen captain and getting back up.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
+local Burst = require(Parts.Burst)
 local Fit = require(Parts.Fit)
 local Icon = require(Parts.Icon)
 local Link = require(Parts.Link)
@@ -35,7 +36,7 @@ end
 local function powerLine(parent: Instance, round: any, size: number): Frame
 	local row = Make.box(parent, at(0, 300, 0, size + 4), nil, { Name = "Power" })
 	Make.list(row, true, 8, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
-	Icon.draw(row, "power", size * 0.8, C.gold, C.ink)
+	Icon.draw(row, "power", size * 0.9, C.gold, C.ink)
 	Make.word(row, "label", size, `Power {Fmt.number(round.recommended or 0)}`, C.parchment)
 	Make.word(row, "number", size * 1.2, round.word or "", (WORDS :: any)[round.word or ""] or C.fair)
 	return row
@@ -86,10 +87,12 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 
 	local function wave(e: any)
 		local box = stage(1.35)
+		local area = Content.area[Run.area]
+		local element = Content.element[if area then area.element else "sound"]
 		-- short, so the health and buttons at the sides stay in sight
-		local strip = Plate.blade(box, Fit.pick(204, 236, 236), 78, UDim2.fromScale(0.5, 0.33), C.gold, { Rotation = TURN })
+		local strip = Plate.blade(box, Fit.pick(204, 236, 236), 78, UDim2.fromScale(0.5, 0.33), element.main, { Rotation = TURN })
 		local title = Make.text(strip, "title", 52, `Wave {e.number}`, C.parchment, { Size = at(1, 0, 0, 50), Position = at(0, 0, 0, 3), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
-		local power = powerLine(strip, e, 18)
+		local power = powerLine(strip, e, 19)
 		power.AnchorPoint, power.Position, power.ZIndex = Vector2.new(0.5, 0), at(0.5, 0, 0, 48), 3
 		sweep(strip, { title, power })
 		Link.sound("ui.wave")
@@ -113,7 +116,7 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 		local name = Make.text(inside, "title", 72, content.name, C.white, { Size = at(1, 0, 0, 70), Position = at(0, 0, 0, 8), TextXAlignment = Enum.TextXAlignment.Center })
 		Make.outline(name, C.ink, 3)
 		local title = Make.text(inside, "label", 20, content.title, element.light, { Size = at(1, 0, 0, 22), Position = at(0, 0, 0, 72), TextXAlignment = Enum.TextXAlignment.Center })
-		local power = powerLine(inside, e, 17)
+		local power = powerLine(inside, e, 19)
 		power.AnchorPoint, power.Position = Vector2.new(0.5, 0), at(0.5, 0, 0, 95)
 		sweep(strip, { name, title, power })
 		Link.sound(if content.kind == "captain" then "ui.captain" else "ui.boss")
@@ -126,33 +129,52 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 		Motion.pop(label, 1.35, "normal")
 	end
 
-	-- what the round paid, right under the boss bar
-	local function pay(e: any)
-		local row = Make.box(gui, at(0, 320, 0, 30), at(0.5, 0, 0, 74), { AnchorPoint = Vector2.new(0.5, 0), Name = "Pay" })
-		Make.list(row, true, 7, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
-		local function part(icon: string, amount: number, color: Color3, word: string?)
+	-- what the round paid: it counts up under the bar at the top, then flies to where it is kept
+	local function pay(e: any, words: string?)
+		local place = at(0.5, 0, 0, 92)
+		local row = Make.box(gui, at(0, 360, 0, 36), place, { AnchorPoint = Vector2.new(0.5, 0), Name = "Pay" })
+		Make.list(row, true, 8, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
+		if words then
+			Make.outline(Make.word(row, "number", 22, words, C.parchment), C.ink, 2)
+		end
+		local parts: { any } = {}
+		local function part(icon: string, amount: number, color: Color3, spot: string, word: string?)
 			if amount <= 0 then
 				return
 			end
-			Icon.draw(row, icon, 19, color, C.ink)
-			local label = Make.word(row, "number", 23, "+0", color)
-			Make.outline(label, C.ink, 2)
-			Motion.roll(label, 0, function(n)
+			Icon.draw(row, icon, 24, color, C.ink, C.white)
+			local label = Make.word(row, "number", 28, "+0", C.white)
+			Make.outline(label, C.ink, 2.4)
+			local function write(n: number): string
 				return "+" .. Fmt.number(n) .. (word or "")
-			end)
-			Motion.roll(label, amount, function(n)
-				return "+" .. Fmt.number(n) .. (word or "")
-			end, 0.5)
+			end
+			Motion.roll(label, 0, write)
+			Motion.roll(label, amount, write, 0.5)
 			Make.box(row, at(0, 6, 0, 4))
+			table.insert(parts, { label = label, icon = icon, color = color, spot = spot })
 		end
-		part("ink", e.ink or 0, C.white)
-		part("power", e.xp or 0, C.goldPale, " XP")
-		part("page", e.torn or 0, C.goldPale)
-		Motion.pop(row, 0.7)
-		task.delay(1.5, function()
-			local far = Motion.over(row, 0.35, { Position = UDim2.new(0, Fit.px(150), 0, Fit.px(110)) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-			Motion.over(Make.new("UIScale", row), 0.35, { Scale = 0.3 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-			far.Completed:Once(function()
+		part("ink", e.ink or 0, Content.element.ink.glow, "ink")
+		part("xp", e.xp or 0, C.goldPale, "xp", " XP")
+		part("page", e.torn or 0, C.goldPale, "torn")
+		if #parts == 0 then
+			row:Destroy()
+			return
+		end
+		Motion.pop(row, 0.6)
+		Link.sound("ui.pay")
+		task.delay(if words then 1.7 else 1.1, function()
+			for _, p in parts do
+				local target = Link.spots[p.spot]
+				if target and target.Parent and p.label.Parent and gui.Enabled then
+					Burst.fly(gui, Burst.placeOf(gui, p.label), Burst.placeOf(gui, target), if p.spot == "xp" then nil else p.icon, p.color, if p.spot == "torn" then math.min(5, e.torn) else 9, function(i)
+						Motion.beat(target, if p.spot == "xp" then 1.06 else 1.35)
+						if i % 2 == 1 then
+							Link.sound(if p.spot == "ink" then "ui.drop" else "ui.spark")
+						end
+					end)
+				end
+			end
+			Motion.over(Make.new("UIScale", row), 0.2, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In).Completed:Once(function()
 				row:Destroy()
 			end)
 		end)
@@ -172,7 +194,21 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 			boss(e)
 		end
 	end)
-	on("clear", pay)
+	on("clear", function(e)
+		pay(e)
+	end)
+	-- a lost try still pays a little
+	on("try", function(e)
+		pay(e, "You keep")
+	end)
+	on("miss", function(e)
+		if e.perfect then
+			local wind = Content.element.air
+			Burst.rise(gui, UDim2.fromScale(0.5, 0.42), "Perfect dodge", wind.light, 34)
+			Burst.sparks(gui, UDim2.fromScale(0.5, 0.5), wind.main, { count = 14, reach = 120, size = 12, seconds = 0.6 })
+			Link.sound("ui.perfect")
+		end
+	end)
 	on("captain", function(e)
 		local content = Content.boss[e.boss]
 		if content then
