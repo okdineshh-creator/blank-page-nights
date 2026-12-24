@@ -169,6 +169,21 @@ local function begin(): string?
 	return if born then nil else "the first beast was not born"
 end
 
+-- To the grinding place, a few seconds of training on its first station, and back.
+local function grinding(): string?
+	Actions.ask("Travel", "grind")
+	task.wait(2)
+	Actions.ask("Train", "L1S1", "")
+	local trains = hold(4, function()
+		return Players.LocalPlayer:GetAttribute("Train") ~= nil
+	end)
+	task.wait(5)
+	Actions.ask("Train", "", "")
+	Actions.ask("Travel", "square")
+	task.wait(1)
+	return if trains then nil else "nobody trains there"
+end
+
 local function pages(UI: any, Menu: any): string?
 	local names: { string } = {}
 	for name in Menu.pages do
@@ -282,6 +297,7 @@ function Checkup.run()
 		task.wait(3)
 		return nil
 	end)
+	step("Power Level Grinding", grinding)
 	local UI: any = Try.load(script.Parent.Parent, "UI")
 	if UI then
 		step("Pages of the book", function()

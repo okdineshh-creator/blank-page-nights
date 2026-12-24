@@ -124,4 +124,20 @@ Harness.client(fresh, back)
 fresh:run(12)
 check("auto-farm is on again there", person.auto)
 check("and sets out by itself", person.run ~= nil)
+
+-- somebody who trains at the grinding place is not called away by auto-farm, back on the square it goes on
+local hill = Harness.server({ quiet = true, strict = false })
+local miner = hill:join("Miner", 102)
+hill:run(0.5)
+local one = hill:need("ServerScriptService/Server/Systems/People").get(miner)
+one.ready = true
+one.profile.book, one.profile.clan, one.profile.stats.captains = "matchbook", "saltHerons", 1
+local V3, CF = hill.env.Vector3, hill.env.CFrame
+miner.Character:PivotTo(CF.new(V3.new(119, 10, 84)))
+hill:need("ServerScriptService/Server/Systems/Runs").setAuto(one, true)
+hill:run(20)
+check("auto-farm leaves you at your station", one.auto and one.run == nil)
+miner.Character:PivotTo(CF.new(V3.new(0, 3, 60)))
+hill:run(12)
+check("and goes on when you are back on the square", one.run ~= nil)
 done()

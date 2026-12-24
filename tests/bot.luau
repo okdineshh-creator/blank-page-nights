@@ -243,7 +243,7 @@ end
 function Bot:choose(x, z)
 	local run, now = self.run, self:clock()
 	if not run then
-		return if self.setsOut then 0 else x, if self.setsOut then 40 else z
+		return if self.setsOut then 0 else x, if self.setsOut then 24 else z
 	elseif self.phase == "gate" then
 		local gate, piece = self.gate, self:piece(x, z)
 		if gate and piece and self.sim.now < self.gateAt + FETCH then

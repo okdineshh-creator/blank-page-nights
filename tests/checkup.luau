@@ -33,7 +33,7 @@ for _, d in if gui then gui:GetDescendants() else {} do
 	end
 end
 local text = table.concat(all, "\n")
-for _, name in { "New player", "Lobby", "Pages of the book", "First forge", "Devil", "Level 1", "Boss", "Level 6", "Infernal Overlord", "Infernal Overlord, ultimate", "Way home" } do
+for _, name in { "New player", "Lobby", "Power Level Grinding", "Pages of the book", "First forge", "Devil", "Level 1", "Boss", "Level 6", "Infernal Overlord", "Infernal Overlord, ultimate", "Way home" } do
 	check(`it measured {name}`, string.find(text, name .. ": %d+") ~= nil)
 end
 check("every step went well", string.find(text, "Check finished: 1 problem.", 1, true) ~= nil, text)

@@ -4,7 +4,7 @@
 
 local Config = {}
 
-Config.Version = "0.11.0"
+Config.Version = "0.12.0"
 Config.StoreName = "BlankPageNights_v1"
 Config.MaxPlayers = 20 -- also set in Studio: Game Settings > Places > Max players
 
@@ -33,7 +33,6 @@ Config.Power = {
 	bookLevel = 0.08, -- each level after the first
 	bookMilestone = 0.10, -- extra at 5, 10, 15, 20
 	beast = { uncommon = 0.3, rare = 0.4, epic = 0.5, legendary = 0.6, mythic = 0.8 } :: { [string]: number },
-	beastStar = 0.2, -- each star adds this share of the beast's part
 	healthPerPower = 5,
 }
 
@@ -174,6 +173,7 @@ Config.Pay = {
 	wild = 5,
 	born = 0.35, -- power comes faster after rebirths: (1 + rebirths) ^ this
 	far = 18, -- above this level a wave gives far / level of that share: the climb never ends, it only takes longer
+	deep = 200, -- above this level the climb slows down once more, see Economy.far. A day and a night of farming get here
 	pace = 0.06, -- waves worth of pay a fighting player wins per second, for training and offline pay
 }
 

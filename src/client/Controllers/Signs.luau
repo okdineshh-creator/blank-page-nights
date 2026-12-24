@@ -1,17 +1,15 @@
 --!strict
--- The leaderboards that stand in the lobby: the best eight players on each board, who of them is here, and your own
--- place at the bottom. Boards for power, ink and waves cover everybody who plays; the one in the yard covers this server.
+-- The board beside the way into Power Level Grinding: who of the players here has trained the most since they came in, and
+-- your own place at the bottom. The three big boards of the town are in Leaders.luau.
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared.Content)
 local Theme = require(Shared.Theme)
 local Fmt = require(Shared.Util.Fmt)
-local State = require(script.Parent.State)
 
 type Row = { rank: number, id: number, name: string, value: number }
 type Line = { frame: Frame, gem: Frame, rank: TextLabel, face: ImageLabel, name: TextLabel, value: TextLabel }
-type Board = { spot: string, kind: string, title: string, gui: SurfaceGui?, lines: { Line }, you: Line? }
 
 local Signs = {}
 
@@ -19,13 +17,10 @@ local C, F = Theme.Color, Theme.Font
 local WIDE, HIGH, LINE = 580, 470, 43 -- the drawing, in pixels. It is fitted to whatever size the board has
 local ROWS = 8
 local MEDAL = { C.gold, Color3.fromHex("C3C8D4"), Color3.fromHex("B0733F") } -- gold, silver, bronze
-local boards: { Board } = {
-	{ spot = "boardPower", kind = "power", title = "Strongest", lines = {} },
-	{ spot = "boardInk", kind = "ink", title = "Richest", lines = {} },
-	{ spot = "boardWaves", kind = "waves", title = "Most waves", lines = {} },
-	{ spot = "boardTraining", kind = "training", title = "Top trainers here", lines = {} },
-}
 local me = Players.LocalPlayer
+local board: SurfaceGui? = nil
+local lines: { Line } = {}
+local own: Line? = nil
 
 local function make(class: string, parent: Instance?, props: { [string]: any }): any
 	local item: any = Instance.new(class :: any)
@@ -60,10 +55,10 @@ local function lineOf(parent: Instance, y: number): Line
 	}
 end
 
-local function build(board: Board, part: BasePart)
+local function build(part: BasePart)
 	local perStud = 50
 	local gui: SurfaceGui = make("SurfaceGui", me:WaitForChild("PlayerGui"), {
-		Name = board.spot, Adornee = part, Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = perStud, LightInfluence = 0, MaxDistance = 170,
+		Name = "Trainers", Adornee = part, Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = perStud, LightInfluence = 0, MaxDistance = 170,
 		ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	})
 	local fit = math.min(part.Size.X * perStud / WIDE, part.Size.Y * perStud / HIGH)
@@ -72,17 +67,17 @@ local function build(board: Board, part: BasePart)
 	make("UICorner", plate, { CornerRadius = UDim.new(0, 8) })
 	make("UIStroke", plate, { Color = C.gold, Thickness = 3 })
 	local title = text(plate, F.title, 50, 0, WIDE, Enum.TextXAlignment.Center)
-	title.Size, title.Text, title.TextColor3 = UDim2.fromOffset(WIDE, 62), board.title, C.goldPale
+	title.Size, title.Text, title.TextColor3 = UDim2.fromOffset(WIDE, 62), "Top trainers here", C.goldPale
 	make("Frame", plate, { Position = UDim2.fromOffset(60, 62), Size = UDim2.fromOffset(WIDE - 120, 2), BackgroundColor3 = C.gold })
 	for i = 1, ROWS do
-		board.lines[i] = lineOf(plate, 72 + (i - 1) * LINE)
+		lines[i] = lineOf(plate, 72 + (i - 1) * LINE)
 	end
 	local you = lineOf(plate, 74 + ROWS * LINE)
 	you.frame.BackgroundColor3 = C.gold
 	for _, label in { you.rank, you.name, you.value } do
 		label.TextColor3 = C.ink
 	end
-	board.gui, board.you = gui, you
+	board, own = gui, you
 end
 
 -- 1st 2nd 3rd 4th ... 11th
@@ -124,71 +119,43 @@ local function trained(): { Row }
 	return rows
 end
 
--- Your own place: in the list, or what the server says for places further down.
-local function mine(board: Board, rows: { Row }): (Row?, string)
-	for _, row in rows do
-		if row.id == me.UserId then
-			return row, place(row.rank)
+local function fill()
+	local rows = trained()
+	local mine: Row? = nil
+	for i, row in rows do
+		mine = if row.id == me.UserId then row else mine
+		if lines[i] then
+			lines[i].rank.TextColor3 = if MEDAL[i] then C.ink else C.textQuiet
+			lines[i].name.TextColor3 = if row.id == me.UserId then C.gold else C.textOnInk
 		end
 	end
-	local own = State.boards.mine :: any
-	local found = own and own[board.kind]
-	if found and found.value > 0 then
-		return { rank = 0, id = me.UserId, name = "You", value = found.value }, if found.rank then place(found.rank) else `{found.beyond}+`
+	for i, line in lines do
+		write(line, rows[i], tostring(i))
 	end
-	return nil, ""
-end
-
-local function fill(board: Board)
-	local rows: { Row } = if board.kind == "training" then trained() else State.boards[board.kind] or {}
-	for i, line in board.lines do
-		local row = rows[i]
-		write(line, row, tostring(i))
-		if row then
-			local here = Players:GetPlayerByUserId(row.id) ~= nil
-			line.rank.TextColor3 = if MEDAL[i] then C.ink else C.textQuiet
-			line.name.TextColor3 = if row.id == me.UserId then C.gold elseif here then C.goldPale else C.textOnInk
-		end
-	end
-	local row, rank = mine(board, rows)
-	if board.you then
-		write(board.you, row, rank)
-		if row then
-			board.you.name.Text = "You"
-		end
+	if own then
+		write(own, mine, if mine then place(mine.rank) else "")
+		own.name.Text = "You"
 	end
 end
 
--- Boards may not have arrived on this phone yet, or be gone while the player is far away.
+-- The board may not have arrived on this phone yet, or be gone while the player is far away.
 local function look()
 	local world = Workspace:FindFirstChild("World")
 	local hub = world and world:FindFirstChild(Content.areas[1].id)
 	local spots = hub and hub:FindFirstChild("Spots")
-	for _, board in boards do
-		local part = spots and spots:FindFirstChild(board.spot)
-		local gui = board.gui
-		if part and part:IsA("BasePart") then
-			if not gui then
-				build(board, part)
-				fill(board)
-			elseif gui.Adornee ~= part then
-				gui.Adornee = part
-			end
-			if board.kind == "training" then
-				fill(board)
-			end
-		end
+	local part = spots and spots:FindFirstChild("boardTraining")
+	if not part or not part:IsA("BasePart") then
+		return
 	end
+	if not board then
+		build(part)
+	else
+		board.Adornee = part
+	end
+	fill()
 end
 
 function Signs.start()
-	State.on("boards", function()
-		for _, board in boards do
-			if board.gui then
-				fill(board)
-			end
-		end
-	end)
 	task.spawn(function()
 		while true do
 			look()

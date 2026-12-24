@@ -8,6 +8,7 @@
 local Content = require(script.Parent.Parent.Content)
 local Grind = require(script.Parent.Parent.Content.Grind)
 local Ranks = require(script.Parent.Parent.Content.Ranks)
+local Levels = require(script.Parent.Levels)
 local Loot = require(script.Parent.Loot)
 local Luck = require(script.Parent.Luck)
 local Odds = require(script.Parent.Odds)
@@ -158,7 +159,15 @@ function Mix.devils(mix: Mix): number
 	return n
 end
 
--- The chance of a devil in units. No luck, no emblem and no charm moves it on purpose: only Devil Ink from the Robux shop
+-- Can a devil come out of these emblems at all? With emblems from level 1 never, whoever forges and whatever they paid.
+-- Devil Emblems belong to no level, so for five of them the highest level the player has reached counts.
+-- level: the one that is open on the forge, for sockets that are still empty
+function Mix.devilOpen(profile: any, mix: Mix, level: number?): boolean
+	local from = Mix.level(mix) or (if Mix.devils(mix) == 0 then level else nil)
+	return (from or Levels.top(profile)) >= B.devilFrom
+end
+
+-- The chance of a devil in units, where one can come at all. No luck, no emblem and no charm moves it on purpose: only Devil Ink from the Robux shop
 -- does. The Devil Emblems are for that ink: five of them and enough luck on the dial make it a real chance (B.rite), and
 -- without the ink they do nothing either. strength: what the luck dial shows, 1 = 100%
 function Mix.devil(ink: boolean, mix: Mix?, strength: number?): number
@@ -254,8 +263,8 @@ local function share(units: number, list: { Share }): { number }
 end
 
 -- Every single thing that can come out, best last. charm: nil, "lucky" or "ultra". ink: this forge has Devil Ink. A phone
--- leaves luck and ink out, its view knows both.
-function Mix.odds(profile: any, mix: Mix, charm: string?, luck: number?, ink: boolean?): { Outcome }
+-- leaves luck and ink out, its view knows both. level: the one that is open on the forge, for sockets that are still empty
+function Mix.odds(profile: any, mix: Mix, charm: string?, luck: number?, ink: boolean?, level: number?): { Outcome }
 	if profile.forges == 0 then
 		return { { kind = "beast", id = Mix.first(profile), rank = First.rank, units = Odds.Total } }
 	end
@@ -267,7 +276,8 @@ function Mix.odds(profile: any, mix: Mix, charm: string?, luck: number?, ink: bo
 		end
 	end
 	local strength = Mix.strength(luck or profile.luck or 1, mix, charm)
-	local top = if next(B.born.devil) then Mix.devil(if ink == nil then (profile.devil or 0) > 0 else ink, mix, strength) else 0
+	local open = next(B.born.devil) ~= nil and Mix.devilOpen(profile, mix, level)
+	local top = if open then Mix.devil(if ink == nil then (profile.devil or 0) > 0 else ink, mix, strength) else 0
 	local ranks = ranked(strength, charm)
 	local lean, new = Mix.lean(mix), devils(profile)
 	for i, units in share(Odds.Total - top, ranks) do
@@ -367,10 +377,10 @@ end
 -- ───────────────────────── may it be made ─────────────────────────
 
 -- How many beasts can be forged at once. The chances must not change on the way, so the very first beast and an Ultra
--- Luck are always made alone, and Devil Ink that is running ends with the last one it covers.
+-- Luck are always made alone, and Devil Ink that is running ends with the last one it covers, where it does anything.
 function Mix.most(profile: any, mix: Mix, charm: string?, paid: boolean?): number
 	local most = if charm == "ultra" or profile.forges == 0 then 1 else B.most
-	local ink = Luck.charms(profile, "devil", paid == true)
+	local ink = if Mix.devilOpen(profile, mix) then Luck.charms(profile, "devil", paid == true) else 0
 	most = if ink > 0 then math.min(most, ink) else most
 	for id, n in Mix.needs(profile, mix) do
 		most = math.min(most, (profile.loot[id] or 0) // n)

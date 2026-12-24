@@ -296,6 +296,14 @@ do
 	a.sim:run(1)
 	check("a friend who leaves is counted out", me.friends == 3 and table.find(a.system("View").build(me).company, 22) == nil)
 
+	-- the test tab in Studio, where nobody has friends: one more with every press, and nobody again after the third
+	local Friends, counts = a.system("Friends"), {}
+	for _ = 1, 4 do
+		Friends.pretend(them)
+		table.insert(counts, `{them.friends}/{#a.system("View").build(them).company}`)
+	end
+	check("the test tab can show one, two and three friends", table.concat(counts, " ") == "1/1 2/2 3/3 0/0", table.concat(counts, " "))
+
 	-- Roblox does not answer at first
 	silent = true
 	befriend(31, 29)
@@ -436,13 +444,20 @@ do
 	sim:need("StarterPlayer/StarterPlayerScripts/Client/Library").stop()
 	sim:run(5)
 	check("a new player sees no gift", not stamp() and not sky())
+	p.waves, p.forges, p.beast = 2, 1, "emberhound" -- home from the first run: now the lesson leads to the training place
+	g.system("Library").giveBeast(person, "emberhound", "bright")
+	g.shared("Rules/Parts").each("repair", p)
+	g.People.changed(person)
+	sim:run(8)
+	check("the first lesson still goes on", p.settings.tutorial == "new" and State.view.goal.go == "train", `{p.settings.tutorial} {State.view.goal.go}`)
+	check("nothing opens over it", not stamp() and not sky(), `{stamp()} {sky() ~= nil}`)
 	p.waves, p.forges, p.cleared, p.rebirths, p.settings.tutorial = 40, 1, 4, 1, "done"
 	person.friends = 0
 	g.People.changed(person)
 	sim:run(1)
 	check("the gift stands in the corner, with a mark", stamp() and select(2, stamp()))
 	check("the sky does not jump up at once", not sky())
-	sim:run(4)
+	sim:run(16) -- the scene of the rebirth comes first
 	check("a calm moment later it opens by itself", sky() ~= nil)
 	local gift, had = Rules.gift(p, 1), p.ink
 	check("it says which night this is and what it holds", string.find(words(sky()), "Night 1") ~= nil and string.find(words(sky()), g.shared("Util/Fmt").number(gift.ink), 1, true) ~= nil, words(sky()))
@@ -505,6 +520,28 @@ do
 	sim:run(1)
 	check("and put on again", player:GetAttribute("Halo") == "pages")
 	press(sky(), "Close")
+
+	-- the test tab in Studio makes the next gift ready on the same day: the sky comes back by itself, look after look
+	local worn = {}
+	sim:run(60) -- the quiet minute after the fall
+	for week = 1, 4 do
+		p.daily.n, p.daily.last = week * 7 - 1, 0
+		g.People.changed(person)
+		sim:run(5)
+		if sky() then
+			press(sky(), "Gold")
+			sim:run(3)
+			table.insert(worn, tostring(player:GetAttribute("Halo")))
+			press(sky(), "Close")
+		end
+	end
+	check("a gift that is ready again opens the sky again", table.concat(worn, " ") == "pages ribbons stars dawn", table.concat(worn, " "))
+	sim:run(6)
+	check("and after it was taken the sky stays closed", not sky())
+	p.daily.n, p.daily.look = 7, "pages"
+	player:SetAttribute("Halo", "pages")
+	g.People.changed(person)
+	sim:run(0.5)
 
 	-- every look is drawn around the player, and gone when it is taken off
 	local Painter, layers = get("Painter"), {}

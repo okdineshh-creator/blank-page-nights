@@ -16,9 +16,16 @@ function Economy.gain(profile: any, boosts: Boosts.Boosts): number
 	return (1 + boosts.gain) * boosts.timesGain * (1 + profile.rebirths) ^ Config.Pay.born
 end
 
+-- How much of the usual pay is left on level n: less and less, but never nothing. The climb has no end, and numbers that
+-- farm day and night for months still fit into a save. Waves and training stations both use this.
+function Economy.far(n: number): number
+	local P = Config.Pay
+	return math.min(1, P.far / n) * math.min(1, P.deep / n) ^ 1.5
+end
+
 -- The share of its recommended power that a wave of level n pays.
 local function share(n: number): number
-	return Config.Pay.power * math.min(1, Config.Pay.far / n)
+	return Config.Pay.power * Economy.far(n)
 end
 
 -- The power a won round is worth. bonus = the run bonus, 0 to 1

@@ -366,9 +366,13 @@ if not only or only == "greedy" then
 	nothing("a giant in the lobby", "Grow")
 	nothing("a page in the lobby", "Page")
 	nothing("a line in the lobby", "Pen", "")
-	nothing("a golden mark that is not up", "Mark", 1)
-	for _, target in { "SS", "gold", "devil", "x" } do
+	nothing("a strike without a training", "Strike", 1000)
+	nothing("a hammer blow without a forge", "ForgeWork", 1, 100)
+	for _, target in { "SS", "gold", "x", "L1R1", "L1R3", "L1P", "L4S4", "R1" } do -- not there, not paid for, too high
 		nothing(`training on {target}`, "Train", target, "")
+	end
+	for _, halo in { "pages", "ribbons", "stars", "dawn", "crown" } do
+		nothing(`the halo {halo}`, "Halo", halo)
 	end
 	for name, value in { effects = "none", flashes = "maybe", cheat = "on", ink = "100", music = "101" } do
 		nothing(`the setting {name} = {value}`, "SetSetting", name, value)

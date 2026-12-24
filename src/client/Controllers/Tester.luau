@@ -94,6 +94,15 @@ local CHOICES: { Choice } = {
 		local now = if State.view then State.view.rebirths else 0
 		Actions.cheat("rebirths", tostring((now // 5 + 1) * 5))
 	end },
+	{ text = "To the grinding", fn = function()
+		Actions.ask("Travel", "grind")
+	end },
+	-- each press shows the next size of the wall blocks, and after the last one plain stone
+	{ text = "Wall blocks", fn = function(b)
+		local try: (() -> number)? = (World :: any).tryBlocks
+		local studs = if try then try() else 0
+		b.Text = if studs > 0 then `Wall blocks: {studs}` else "Wall blocks: none"
+	end },
 }
 local LEVELS = { 1, 2, 3, 4, 5, 6, 7, 12 }
 local LIGHTS = { "Light A", "Light B", "Light C" } -- three evenings to choose from

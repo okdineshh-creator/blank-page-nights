@@ -1,6 +1,8 @@
 --!strict
 -- Playing with friends: who is here together. Every friend in the same server brings a little more ink, power and loot,
 -- see Config.Friends. Roblox does not always answer, so a question that was left open is asked again a few times.
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared.Config)
 local People = require(script.Parent.People)
 local View = require(script.Parent.View)
 
@@ -8,6 +10,8 @@ local Friends = {}
 local AGAIN, TRIES = 20, 4 -- seconds between two tries, and how many there are
 
 local here: { [Player]: { [Player]: boolean } } = {} -- everybody whose save has loaded, and which of the others are friends
+
+local made: { [Player]: { number } } = {} -- friends who are not really here, only for the TEST tab in Studio
 
 -- nil = no answer
 local function are(a: Player, b: Player): boolean?
@@ -59,7 +63,7 @@ function Friends.join(player: Player)
 end
 
 function Friends.leave(player: Player)
-	here[player] = nil
+	here[player], made[player] = nil, nil
 	for other, set in here do
 		if set[player] then
 			set[player] = nil
@@ -68,9 +72,22 @@ function Friends.leave(player: Player)
 	end
 end
 
+-- For the TEST tab in Studio (Systems/Cheats), where nobody has friends: one more with every call, nobody again after the
+-- last. The numbers are Roblox's own first accounts.
+function Friends.pretend(person: People.Person)
+	local list = made[person.player] or {}
+	if #list < Config.Friends.max then
+		table.insert(list, #list + 1)
+	else
+		list = {}
+	end
+	made[person.player], person.friends = list, #list
+	People.changed(person)
+end
+
 -- The screen shows their faces.
 View.extra(function(person, out)
-	local ids = {}
+	local ids = table.clone(made[person.player] or {})
 	for other in here[person.player] or {} do
 		table.insert(ids, other.UserId)
 	end

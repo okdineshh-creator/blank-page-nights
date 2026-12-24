@@ -53,6 +53,8 @@ function Shop.useful(profile: any, item: Item): boolean
 	end
 	if (item :: any).station then
 		return true -- one more for every level, Rules/Yard says for which
+	elseif item.from and Levels.top(profile) < item.from then
+		return false -- nobody pays for something that would do nothing on their level
 	elseif item.limit and (profile.bought[item.id] or 0) >= item.limit then
 		return false
 	end

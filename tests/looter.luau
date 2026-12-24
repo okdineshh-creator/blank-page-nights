@@ -1,13 +1,13 @@
 --!nocheck
 -- A pretend player for the long pace tests: picks up what enemies leave, goes home when the bag is full, forges beasts
 -- from all of it, Ultra Luck as soon as there is one, sells what is too little for a beast on an old level, and buys the
--- cheapest skill as long as there is ink.
+-- cheapest skill as long as there is ink. Some beasts follow it home after a boss, once every tier has a finished one.
 -- Only the game's own rules are used, no server. tests/grind uses it, and tests/weeks can. The bot in tests/bot asks
 -- it what to make next and lets the server do it.
 --   local looter = Looter.new(sim, profile, rng)
 --   looter:round(level, row, bonus)     after every won round. row = one entry of area.rounds. true = the bag is full
 --   looter:home(ink)                    back in the lobby. ink = the share of the player's ink it may spend, 0 to 1
---   looter.said = function(what)        "beast", "ultra", "devil" or a rank, each time it happens
+--   looter.said = function(what)        "beast", "ultra", "devil", a rank or a tier, each time it happens
 --   looter:plan()                       the next beast it would forge: five emblems, how many, "ultra" "lucky" or nil
 --   looter:power(ink)                   the cheapest skill for this much ink, nil if there is none
 local Looter = {}
@@ -19,10 +19,11 @@ function Looter.new(sim, profile, rng)
 	end
 	local self = setmetatable({}, Looter)
 	self.Config, self.Content = shared("Config"), shared("Content")
-	self.Loot, self.Forge, self.Mix = shared("Rules/Loot"), shared("Rules/Forge"), shared("Rules/Mix")
+	self.Loot, self.Forge, self.Mix, self.Tiers = shared("Rules/Loot"), shared("Rules/Forge"), shared("Rules/Mix"), shared("Rules/Tiers")
 	self.p, self.rng = profile, rng
 	self.pieces = 0
 	self.made, self.ultras = {}, 0
+	self.tame = {} -- tier -> how many followed this player
 	self.said = function() end
 	return self
 end
@@ -65,8 +66,23 @@ function Looter:round(level, row, bonus)
 			end
 			Loot.add(bag, item, 1)
 		end
+		if foe.kind == "boss" then
+			self:follow(Loot.who(foe))
+		end
 	end
 	return self:full()
+end
+
+-- A boss has fallen: does a beast follow? The same as server/Systems/Tiers.
+function Looter:follow(who)
+	local id = self.Tiers.roll(who, self.rng, who == "captain" and self.p.follows == 0)
+	if id then
+		local tier = self.Content.beast[id].tier
+		self.p.follows += 1
+		self.tame[tier] = (self.tame[tier] or 0) + 1
+		self:keep({ id = id, rank = self.Content.beast[id].rank }, 1)
+		self.said(tier)
+	end
 end
 
 function Looter:fill(points)

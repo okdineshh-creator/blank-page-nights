@@ -304,6 +304,20 @@ do
 	Content.beasts, Content.beast = animals, byId
 end
 
+-- A devil nobody has upgraded is far stronger than the last boss of level 1, even with the plainest book and no skills
+for id in need("Content/Grind").Beast.devils do
+	if Content.beast[id] then
+		local q = Blank.new(1)
+		q.book, q.books, q.clan = "matchbook", { matchbook = { n = 1 } }, "lanternMoths"
+		q.beasts, q.beast = { [id] = { star = 0, aspect = "bright" } } :: any, id
+		q = Blank.repair(q, 1)
+		need("Rules/Loot").repair(q)
+		local power = Power.steady(q)
+		local last = Rounds.get(1, Rounds.count(1)).recommended
+		check("a devil wins level 1 without upgrades", power > last * 4, `{id}: {math.floor(power)} against {last}`)
+	end
+end
+
 -- animals among the knights
 do
 	local seen = 0

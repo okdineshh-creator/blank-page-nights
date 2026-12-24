@@ -51,6 +51,7 @@ local OPENING: Info = {
 	level = 1, index = 1, count = 1, kind = "wave", knights = Config.Opening.knights, recommended = Config.Opening.power, circle = 1,
 }
 local NEAR = 12 -- studs in front of the first wall: whoever comes this close has begun a run
+local GRIND = 92 -- studs east of the middle of the square: Power Level Grinding. Auto-farm calls nobody away from there
 local BACK, ASIDE = 10, 16 -- and this far behind the start, or this far to the side of it, it is over again
 
 local Runs = {}
@@ -566,7 +567,7 @@ function Runs.wander(now: number)
 			if math.abs(dx) < Config.Walls[1].width / 2 + 10 and dz < Config.Walls[1].z + NEAR and dz > -260 then
 				local n = door(person.profile)
 				Runs.enter(person, n, Levels.get(n).area == HUB)
-			elseif person.auto and now >= person.setOut then
+			elseif person.auto and now >= person.setOut and dx < GRIND then
 				Runs.enter(person, Runs.best(person), false, true)
 			end
 		end

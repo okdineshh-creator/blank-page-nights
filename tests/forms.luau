@@ -85,7 +85,7 @@ local function walkIn()
 	for _ = 1, 100 do
 		sim:run(0.1)
 		if Run.phase == "hub" then
-			root(me).CFrame = CF.lookAt(V3.new(0, 3, math.min(38, root(me).CFrame.Position.Z + 2)), V3.new(0, 3, 60))
+			root(me).CFrame = CF.lookAt(V3.new(0, 3, math.max(24, root(me).CFrame.Position.Z - 2)), V3.new(0, 3, 0))
 		elseif Run.phase == "gate" and Run.front() then
 			return true
 		end
