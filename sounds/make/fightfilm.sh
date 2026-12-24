@@ -11,7 +11,7 @@ for a in "$@"; do case "$a" in area=*) AREA="${a#area=}";; stills=?*) KIND=jpg;;
 if [ -z "$KEEP" ] || [ ! -f dist/game.rbxl ]; then
   rojo build default.project.json -o dist/game.rbxl >/dev/null || exit 1
   lune run tools/world/bake dist/game.rbxl >/dev/null || exit 1
-  lune run tools/world/look "$AREA" "out/world/$AREA.json" "${PAINT:-100}" 4 day 20 0.1 >/dev/null || exit 1
+  lune run tools/world/look "$AREA" "out/world/$AREA.json" "${PAINT:-100}" 4 "${LIGHT:-sunset}" 20 0.1 >/dev/null || exit 1
 fi
 S="${OUT:-out/fight}.json"
 lune run tools/lune/fightfx -- "$S" "$@" || exit 1

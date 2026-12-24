@@ -11,6 +11,7 @@ import numpy as np
 from dsp import SR
 
 EARLY = 0.012  # the sound begins this long before its blow
+WHOLE = {"library.crush"}  # the Library needs the run-up of these: a breath in, then the snap
 
 
 def onset(x):
@@ -55,7 +56,7 @@ def late(project, least=0.06):
     out, both = {}, {}
     for name, where in played(project).items():
         real = find(name)
-        if not real or not any(w in ("hit", "each", "last", "first") for _, w in where):
+        if not real or real in WHOLE or not any(w in ("hit", "each", "last", "first") for _, w in where):
             continue
         n = entries[real]["takes"]
         xs = takes(real, n)

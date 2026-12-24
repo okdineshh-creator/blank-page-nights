@@ -16,7 +16,7 @@ local CFrame, Vector2, Vector3 = roblox.CFrame, roblox.Vector2, roblox.Vector3
 local set = {
 	area = "chimewick", round = "4", seconds = "20", level = "14", book = "tideAtlas", beast = "puddle", element = "water", clan = "saltHerons",
 	seed = "4", ultimate = "12", look = "0", stills = "", lead = "0", booklevel = "12",
-	hard = "", bond = "", ears = "", start = "fight", on = "1", files = "", -- hard: recommended power as a share of the player's. bond: the stage it starts with, every won wave brings the next one. ears: 1 = only listen, no pictures
+	hard = "", bond = "", light = "", ears = "", start = "fight", on = "1", files = "", -- light: 1 = the Light setting of a phone. hard: recommended power as a share of the player's. bond: the stage it starts with, every won wave brings the next one. ears: 1 = only listen, no pictures
 }
 local args = { table.unpack(process.args) }
 if args[1] == "--" then
@@ -144,13 +144,14 @@ People.changed(person, true)
 
 local CLIENT = "StarterPlayer/StarterPlayerScripts/Client/"
 local Screen = sim:need(CLIENT .. "Controllers/Screen")
-Screen.low = function() -- 24 pictures a second look like a weak phone to the game
-	return false
+Screen.low = function() -- 24 pictures a second look like a weak phone to the game, so the film says which one it is
+	return set.light == "1"
 end
 local client = Harness.client(sim, me)
 local Rigs, Stage, World = client("Rigs"), client("Stage"), client("World")
 local Shots = require("./shots")(sim, me)
 local scene, round = Shots.scene, Shots.round
+Shots.throws(sim:need(CLIENT .. "Fx/Common/Soft"))
 
 -- the player's own body: the machine only has a bare root, so a figure walks along with it
 local you = Rigs.build(sim:need("ReplicatedStorage/Shared/Kit/Standin")(Content.element[set.element].main), { at = CFrame.new(0, 0, 0), detail = 3, colour = 1 })
@@ -238,6 +239,7 @@ local function step()
 	bot:step(dt)
 	body(dt)
 	sim:run(dt, dt)
+	Shots.step(dt) -- the particles
 end
 
 -- walk in, wait for the round
@@ -272,39 +274,14 @@ print(string.format("round %s started after %.1f s", tostring(bot.round and bot.
 -- the place around the fight: everything that stands still comes from the world's own tool, what moves is watched here
 local ring = area.rings[1]
 local mid = Vector3.new(area.origin.x + ring.x, 0, area.origin.z + ring.z)
-scene.world = serde.decode("json", fs.readFile(`out/world/{area.id}.json`))
-local moving = {}
-local first = scene.world.frames and scene.world.frames[1]
-for _, row in first and first.moved or {} do
-	moving[row[1] + 1] = true
-end
-local still = {}
-for i, shape in scene.world.shapes do
-	if not moving[i] then
-		table.insert(still, shape)
-	end
-end
-scene.world.shapes, scene.world.frames = still, nil
+local movers
+scene.world, movers = Shots.area(area, mid)
 scene.focus, scene.shadow = { round(mid.X), 0, round(mid.Z) }, 80
 scene.env.floor.r = 160
-do
-	local home = sim.game:GetService("Workspace"):FindFirstChild("World")
-	local was = {}
-	for _, p in home and home:GetDescendants() or {} do
-		if p:IsA("BasePart") and (p.CFrame.Position - mid).Magnitude < 130 then
-			was[p] = p.CFrame
-		end
-	end
-	for _ = 1, 14 do
-		step()
-	end
-	for p, at in was do
-		if p.Parent and p.CFrame ~= at then
-			table.insert(Shots.movers, p)
-		end
-	end
-	print(`{#scene.world.shapes} parts stand still around it, {#Shots.movers} move`)
+for _ = 1, 14 do
+	step()
 end
+movers()
 
 local film = set.stills == ""
 local times = {}

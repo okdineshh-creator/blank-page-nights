@@ -14,7 +14,7 @@ import render
 from dsp import SR, count, fit, level
 from onset import late
 from parts import bar
-from words import WORDS
+from words import LENT, WORDS
 
 GAP = 0.14  # silence between two pieces
 LONGEST = 415  # seconds in one file
@@ -114,6 +114,10 @@ def main(project):
         list_ = ", ".join(f"{{ {a:g}, {b:g} }}" for a, b in cuts[name])
         extra = "".join(f", {k} = {lua(v)}" for k, v in e["play"].items())
         rows[home[name]].append(f"\t{key(name)} = {{ file = \"{home[name]}\", cuts = {{ {list_} }}{extra} }},")
+    for name, (other, play) in LENT.items():
+        list_ = ", ".join(f"{{ {a:g}, {b:g} }}" for a, b in cuts[other])
+        extra = "".join(f", {k} = {lua(v)}" for k, v in play.items())
+        rows[home[other]].append(f"\t{key(name)} = {{ file = \"{home[other]}\", cuts = {{ {list_} }}{extra} }}, -- pieces of {other}")
     part = {file: file.removeprefix("bpn-").replace("-", "") for file in rows}  # bpn-effects-1 is the table effects1
     tables = "\n".join(f"local {part[file]}: Rows = {{\n{chr(10).join(some)}\n}}" for file, some in rows.items())
     words = [f"\t\t{key(w)} = \"{name}\"," for name, line in WORDS.items() for w in line.split()]
@@ -141,6 +145,8 @@ export type Entry = {{
 	weight: number?, -- important sounds push out light ones when it gets crowded, usually 1
 	gap: number?, -- not again within this many seconds, usually 0.03
 	climb: boolean?, -- fast repeats walk up the scale
+	chain: number?, -- many at once come one after the other, `gap` apart. No more than this many seconds may be waiting
+	pitch: number?, -- its own pitch, usually 1
 	long: boolean?, -- made to go round and round, see `seconds` in Sound.play
 	tune: boolean?, -- a clean note, so its pitch does not wander
 	reach: number?, -- heard this many times further than others

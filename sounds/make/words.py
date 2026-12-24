@@ -165,3 +165,14 @@ WORDS = {
     "imp.cry": "cackle",
     "gargoyle.wake": "wake awaken",
 }
+
+# Names that play the pieces of another sound, with settings of their own: no new file is needed for them.
+LENT = {
+    # the small ink creatures that pour in: up out of a puddle, one of them chatters, the jump, the bite, and the pop of a burst one
+    "blot.come": ("any.bubble", {"volume": 0.8, "most": 4, "gap": 0.099, "chain": 0.5}),
+    "blot.chirp": ("imp.kid", {"pitch": 1.6, "volume": 1.1, "most": 1, "gap": 1.2}),
+    "blot.jump": ("imp.dart", {"pitch": 1.4, "volume": 0.5, "most": 2, "gap": 0.099}),
+    "blot.bite": ("any.bite", {"pitch": 1.5, "volume": 0.6, "most": 2, "gap": 0.099}),
+    "blot.wet": ("ink.splat", {"pitch": 1.3, "volume": 0.6, "most": 2, "gap": 0.13}),
+    "blot.pop": ("glass.bubble", {"volume": 1.15, "climb": True, "most": 5, "gap": 0.066, "chain": 0.5, "weight": 2}),
+}

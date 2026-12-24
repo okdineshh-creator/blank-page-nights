@@ -6,7 +6,7 @@ import json, re, subprocess, sys
 import numpy as np
 import render
 from dsp import SR
-from words import WORDS
+from words import LENT, WORDS
 
 LOUD, AIR, MUSIC = 0.66, 0.75, 0.75 * 1.25  # as in Controllers/Sound.luau
 CLIMB = [1, 9 / 8, 5 / 4, 4 / 3, 3 / 2, 5 / 3, 15 / 8, 2]
@@ -16,6 +16,7 @@ entries = render.names()
 
 def find(name):  # the same way as Controllers/Sound.luau
     if name in entries: return name, 1, 1
+    if name in LENT: return LENT[name][0], LENT[name][1].get("pitch", 1), LENT[name][1].get("volume", 1)
     m = re.match(r"^(\w+)\.([A-Za-z]+)\d*\.?([A-Za-z]*)", name)
     same = m and (words.get(name) or words.get(m[2].lower()))
     if same:
