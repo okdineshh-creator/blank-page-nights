@@ -524,7 +524,7 @@ end
 type Post = { kind: string, id: string, weight: number, role: string, body: number, speed: number, reach: number, attacks: { Attack } }
 
 -- Everybody who comes in a wave, in the order in which they step in.
-local function crowd(info: { knights: { [string]: number }?, beasts: { [string]: number }? }): ({ Post }, number)
+local function lineUp(info: { knights: { [string]: number }?, beasts: { [string]: number }? }): ({ Post }, number)
 	local line: { Post }, weight = {}, 0
 	for id, count in info.knights or {} do
 		local k = Content.knight[id]
@@ -571,7 +571,7 @@ function Fight.begin(self: Fight, info: { kind: string, knights: { [string]: num
 	local list = {}
 	local side = farSide(self)
 	if info.kind == "wave" and info.knights then
-		local line, weight = crowd(info)
+		local line, weight = lineUp(info)
 		for i, one in line do
 			-- a loose crowd: every one somewhere else, casters at the back
 			local spread = (i - (#line + 1) / 2) * 0.42 + (self.rng() - 0.5) * 0.3
@@ -991,7 +991,7 @@ end
 -- Close to a devil the smaller enemies lose heart now and then: a few steps back and a late attack.
 local function shies(self: Fight, foe: Foe, f: Fighter, far: number): boolean
 	local beast = f.stats.beast
-	if foe.boss or far > F.dread.reach or not (beast and Content.grind.Beast.great[beast]) then
+	if foe.boss or far > F.dread.reach or not (beast and Content.grind.Beast.devils[beast]) then
 		return false
 	end
 	local now = self.now

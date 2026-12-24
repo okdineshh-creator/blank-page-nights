@@ -7,6 +7,7 @@ local Config = require(Shared.Config)
 local Content = require(Shared.Content)
 local Levels = require(Shared.Rules.Levels)
 local Loot = require(Shared.Rules.Loot)
+local Power = require(Shared.Rules.Power)
 local Parts = require(Shared.Rules.Parts)
 local Shop = require(Shared.Rules.Shop)
 local Blank = require(script.Parent.Blank)
@@ -103,12 +104,13 @@ local DO: { [string]: (Person, string) -> () } = {
 		openTo(person, n)
 		Runs.enter(person, n)
 	end,
-	-- goes to a level with the strength that suits it
+	-- goes to a level, out of any fight. The grimoire alone suits it, so a beast can show what it adds
 	visit = function(person, value)
 		local n = math.max(1, math.floor(tonumber(value) or 1))
+		Runs.quit(person)
 		openTo(person, n)
 		People.changed(person)
-		setPower(person, Levels.get(n).base * 1.6)
+		setPower(person, Levels.get(n).base * 1.3 * (1 + Power.beastShare(person.profile)))
 		Runs.enter(person, n)
 	end,
 	-- every spell can be used again at once

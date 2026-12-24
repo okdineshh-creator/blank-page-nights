@@ -136,7 +136,7 @@ local function fear(beast)
 	end
 	return backed / near
 end
-local devil = next(Content.grind.Beast.great)
+local devil = next(Content.grind.Beast.devils)
 check("nobody backs away from a small beast", fear("puddle") == 0)
 local share = fear(devil)
 check("small enemies back away from a devil now and then", share > 0.03 and share < 0.35, share)

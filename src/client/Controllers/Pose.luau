@@ -169,7 +169,7 @@ function Pose.info(player: Player): any
 	return {
 		beast = if pet then pet.id else nil, rig = if pet then pet.rig else nil, bookRig = if b then b.book else nil,
 		book = word(player, "Book"), tier = tierOf(level(player, "BookLevel")),
-		star = level(player, "BeastStar"), aspect = word(player, "Aspect"),
+		star = level(player, "BeastStar"), bond = level(player, "Bond"), aspect = word(player, "Aspect"),
 	}
 end
 

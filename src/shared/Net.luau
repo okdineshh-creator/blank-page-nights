@@ -7,7 +7,8 @@ local Net = {}
 
 Net.Folder = "Net"
 
--- phone -> server. args: id (short word), text, bool, int:min:max, unit (-1 to 1), add ? if it may be missing
+-- phone -> server. args: id (short word), ids:min:max (one, or a list of them), text, bool, int:min:max, unit (-1 to 1),
+-- add ? if it may be missing
 -- rate = how many a second are allowed, burst = how many at once
 Net.Requests = {
 	Ready = { args = {}, rate = 0.5, burst = 3 },

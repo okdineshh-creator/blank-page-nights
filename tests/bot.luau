@@ -242,7 +242,7 @@ function Bot:loaded()
 		for id, n in v.bag do
 			Loot.add(all, id, n)
 		end
-		return Loot.has(all, self.looter.Forge.needs(v, "beast.F"))
+		return self.looter.Mix.ready({ loot = all, forges = 0 })
 	end
 	return Loot.count(v.bag) >= v.bagRoom
 end

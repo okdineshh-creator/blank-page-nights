@@ -2,7 +2,8 @@
 -- Where the gold line in the lobby leads: the next useful place. No tasks and no texts, the player decides.
 -- go: "bind" "clan" (first choices), "rebirth", "forge", "skills", "seller", or "wall", the door to a run
 local Economy = require(script.Parent.Economy)
-local Forge = require(script.Parent.Forge)
+local Loot = require(script.Parent.Loot)
+local Mix = require(script.Parent.Mix)
 local Skills = require(script.Parent.Skills)
 
 local Goals = {}
@@ -16,7 +17,7 @@ local function place(profile: any): string
 		return "clan"
 	elseif Economy.canRebirth(profile) then
 		return "rebirth"
-	elseif profile.forges == 0 and Forge.can(profile, "beast.F") then
+	elseif profile.forges == 0 and Mix.ready(profile) then
 		return "forge" -- the first beast
 	end
 	for _, slot in { "skill1", "skill2" } do
@@ -32,12 +33,11 @@ function Goals.firstBeast(profile: any): boolean
 	if profile.forges ~= 0 then
 		return false
 	end
-	for id, n in Forge.needs(profile, "beast.F") do
-		if (profile.bag[id] or 0) + (profile.loot[id] or 0) < n then
-			return false
-		end
+	local all = table.clone(profile.loot)
+	for id, n in profile.bag do
+		Loot.add(all, id, n)
 	end
-	return true
+	return Mix.ready({ loot = all, forges = 0 })
 end
 
 function Goals.next(profile: any): Goal

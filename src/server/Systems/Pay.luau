@@ -155,7 +155,8 @@ function Pay.round(person: Person, info: Rounds.RoundInfo, bonus: number, now: n
 	measure(person, ink, power, now)
 	profile.waves += 1
 	if info.kind ~= "wild" and level.tier == 1 then
-		save.colour = math.max(save.colour, math.floor(info.index / info.count * 100 + 0.5))
+		local first = Config.World.colour
+		save.colour = math.max(save.colour, math.floor(first + info.index / info.count * (100 - first) + 0.5))
 	end
 	save.depth = math.max(save.depth, level.tier)
 	won.colour = save.colour

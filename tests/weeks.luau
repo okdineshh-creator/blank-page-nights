@@ -52,7 +52,7 @@ Pay.book(profile, "matchbook")
 profile.book, profile.clan = "matchbook", "lanternMoths"
 for id in string.gmatch(bought, "%a+%d*") do
 	if id == "devil" then
-		profile.beast = next(Content.grind.Beast.great)
+		profile.beast = next(Content.grind.Beast.devils)
 		profile.beasts[profile.beast] = { star = 0, aspect = "bright", rank = "SS" }
 	else
 		Shop.give(profile, Content.shopItem[id])

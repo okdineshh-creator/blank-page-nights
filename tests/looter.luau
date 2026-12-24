@@ -7,7 +7,7 @@
 --   looter:round(level, row, bonus)     after every won round. row = one entry of area.rounds. true = the bag is full
 --   looter:home(ink)                    back in the lobby. ink = the share of the player's ink it may spend, 0 to 1
 --   looter.said = function(what)        "beast", "ultra", "devil" or a rank, each time it happens
---   looter:plan()                       the next thing it would make: recipe id, how many, "ultra" "lucky" or nil
+--   looter:plan()                       the next thing it would make: recipe id or five emblems, how many, "ultra" "lucky" or nil
 local Looter = {}
 Looter.__index = Looter
 
@@ -19,10 +19,10 @@ function Looter.new(sim, profile, rng)
 	end
 	local self = setmetatable({}, Looter)
 	self.Config, self.Content = shared("Config"), shared("Content")
-	self.Loot, self.Forge = shared("Rules/Loot"), shared("Rules/Forge")
+	self.Loot, self.Forge, self.Mix = shared("Rules/Loot"), shared("Rules/Forge"), shared("Rules/Mix")
 	self.p, self.rng = profile, rng
 	self.pieces, self.spent = 0, 0
-	self.made, self.ultras, self.devils = {}, 0, { luck = 0, chance = 0 }
+	self.made, self.ultras = {}, 0
 	self.said = function() end
 	return self
 end
@@ -86,10 +86,11 @@ function Looter:pay(cost)
 end
 
 -- The same as giveBeast on the server, without the messages.
-function Looter:keep(got)
+function Looter:keep(got, factor)
 	local own, order = self.p.beasts[got.id], self.Content.rank[got.rank].order
 	if not own then
-		self.p.beasts[got.id] = { star = 0, rank = got.rank, aspect = "bright" }
+		own = { star = 0, rank = got.rank, aspect = "bright" }
+		self.p.beasts[got.id] = own
 	elseif order > self.Content.rank[own.rank].order then
 		own.rank = got.rank
 	elseif own.star < self.Config.Beast.maxStar then
@@ -97,27 +98,26 @@ function Looter:keep(got)
 	else
 		self:fill(self.Content.grind.Beast.barExtra)
 	end
+	own.factor = math.max(own.factor or 1, factor)
 end
 
-function Looter:beast(rank)
-	local p, Forge = self.p, self.Forge
-	local recipe = "beast." .. rank
+local BY_HAND = 60 -- how well this player works the forge, of 100
+
+function Looter:beast(mix)
+	local p, Mix = self.p, self.Mix
 	local ultra = p.ultra > 0
-	local got = Forge.pick(Forge.odds(p, recipe, if ultra then "ultra" else nil, Forge.luck(p, self:boosts())), self.rng())
-	self:pay(Forge.cost(p, recipe))
+	local got = Mix.pick(Mix.odds(p, mix, if ultra then "ultra" else nil, self.Forge.luck(p, self:boosts())), self.rng())
+	self:pay(Mix.needs(p, mix))
 	p.forges += 1
 	local name = if got.devil then "devil" else got.rank
 	self.made[name] = (self.made[name] or 0) + 1
 	if ultra then
 		p.ultra -= 1
-		p.ultraDry += 1
 	end
-	if got.devil then
-		p.ultraDry = 0
-		self.devils[if ultra then "luck" else "chance"] += 1
+	self:keep(got, Mix.factor(mix, BY_HAND))
+	for _, id in mix do
+		self:fill(self.Content.grind.Beast.bar[self.Content.lootItem[id].rank] / #mix)
 	end
-	self:keep(got)
-	self:fill(self.Content.grind.Beast.bar[rank])
 	self.said("beast")
 	self.said(name)
 end
@@ -145,12 +145,9 @@ function Looter:plan()
 		return power, 1
 	end
 	local charm = if p.ultra > 0 then "ultra" elseif p.lucky > 0 then "lucky" else nil
-	for i = #self.Content.ranks, 1, -1 do
-		local id = "beast." .. self.Content.ranks[i].id
-		local n = self.Forge.most(p, id, charm)
-		if n > 0 then
-			return id, n, charm
-		end
+	local mix = self.Mix.best(p)
+	if self.Mix.can(p, mix, 1, charm) then
+		return mix, self.Mix.most(p, mix, charm), charm
 	end
 	return nil
 end
@@ -174,11 +171,8 @@ function Looter:home(ink)
 			p.ups[power] = self.Loot.level(p, power) + 1
 		end
 	until not power
-	for i = #self.Content.ranks, 1, -1 do
-		local rank = self.Content.ranks[i].id
-		while self.Forge.can(p, "beast." .. rank) do
-			self:beast(rank)
-		end
+	while self.Mix.ready(p) do
+		self:beast(self.Mix.best(p))
 	end
 end
 

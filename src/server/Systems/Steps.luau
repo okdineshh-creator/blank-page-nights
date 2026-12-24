@@ -2,7 +2,9 @@
 -- Tells Roblox's own dashboard how far new players get. Nothing personal, nothing outside Roblox.
 local AnalyticsService = game:GetService("AnalyticsService")
 local RunService = game:GetService("RunService")
-local Content = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Content)
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Content = require(Shared.Content)
 local People = require(script.Parent.People)
 
 local ORDER = { "Joined", "Book", "Clan", "Barrier", "First boss", "First captain", "Second area", "First beast", "Rebirth" }
@@ -38,7 +40,7 @@ function Steps.look(person: People.Person)
 	if first and first.open then
 		Steps.reach(person, "Barrier")
 	end
-	if first and first.colour >= 50 then
+	if first and first.colour >= (Config.World.colour + 100) / 2 then
 		Steps.reach(person, "First boss")
 	end
 	if first and first.captain > 0 then

@@ -35,7 +35,7 @@ function Blank.new(now: number): Types.Profile
 end
 
 function Blank.area(): Types.AreaSave
-	return { open = false, colour = 0, captain = 0, depth = 1, bookPity = 0 }
+	return { open = false, colour = Config.World.colour, captain = 0, depth = 1, bookPity = 0 }
 end
 
 local function number(value: any, low: number, high: number, other: number): number
@@ -140,7 +140,7 @@ function Blank.repair(data: any, now: number): Types.Profile
 	end)
 	p.areas = known(p.areas, Content.area, function(a)
 		return {
-			open = a.open == true, colour = number(a.colour, 0, 100, 0), captain = math.floor(number(a.captain, 0, 1e9, 0)),
+			open = a.open == true, colour = number(a.colour, Config.World.colour, 100, Config.World.colour), captain = math.floor(number(a.captain, 0, 1e9, 0)),
 			depth = math.floor(number(a.depth, 1, 1e6, 1)), bookPity = math.floor(number(a.bookPity, 0, 1e6, 0)),
 		}
 	end)

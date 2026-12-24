@@ -58,7 +58,7 @@ local function heir(id: string, rank: string?): string?
 			return beast.id
 		end
 		local new = Ranks.byId[beast.rank]
-		if new and beast.rank ~= "DEVIL" then
+		if new and new.order <= #Ranks.list then
 			local away = math.abs(new.order - (if old then old.order else 1))
 			if away < far then
 				best, far = beast.id, away

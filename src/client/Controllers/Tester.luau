@@ -1,0 +1,136 @@
+--!strict
+-- A tab with shortcuts for trying things out in Studio: jump to a level, look at every beast and grimoire, start over.
+-- It does not exist in the live game, and neither do the things it asks the server for (Systems/Cheats).
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Content = require(Shared.Content)
+local Theme = require(Shared.Theme)
+local Actions = require(script.Parent.Actions)
+local State = require(script.Parent.State)
+
+local Tester = {}
+
+local C, F = Theme.Color, Theme.Font
+local WIDE, ROW, GAP = 208, 34, 6
+
+local function make(class: string, parent: Instance, props: { [string]: any }): any
+	local item: any = Instance.new(class :: any)
+	for name, value in props do
+		item[name] = value
+	end
+	item.Parent = parent
+	return item
+end
+
+local function button(parent: Instance, text: string, x: number, y: number, wide: number, fn: () -> ()): TextButton
+	local b: TextButton = make("TextButton", parent, {
+		Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(wide, ROW), BackgroundColor3 = C.night, BorderSizePixel = 0,
+		Text = text, TextColor3 = C.textOnInk, FontFace = F.bodyBold, TextSize = 14,
+	})
+	make("UICorner", b, { CornerRadius = UDim.new(0, 6) })
+	make("UIStroke", b, { Color = C.goldDeep, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	b.Activated:Connect(function()
+		fn()
+	end)
+	return b
+end
+
+-- the one after this in a list of things with an id
+local function after(list: { any }, id: string): any
+	for i, item in list do
+		if item.id == id then
+			return list[i % #list + 1]
+		end
+	end
+	return list[1]
+end
+
+type Choice = { text: string, fn: (TextButton) -> () }
+
+local function cheat(name: string, value: string?): (TextButton) -> ()
+	return function()
+		Actions.cheat(name, value)
+	end
+end
+
+local devils: { any } = {}
+for _, beast in Content.beasts do
+	if Content.grind.Beast.devils[beast.id] then
+		table.insert(devils, beast)
+	end
+end
+
+local CHOICES: { Choice } = {
+	{ text = "Start over", fn = cheat("fresh") },
+	{ text = "Win this wave", fn = cheat("win") },
+	{ text = "Power x10", fn = cheat("stronger", "10") },
+	{ text = "Spells ready", fn = cheat("ready") },
+	{ text = "Next devil", fn = function(b)
+		local devil = after(devils, if State.view then State.view.beast else "")
+		Actions.cheat("beast", devil.id)
+		b.Text = devil.name
+	end },
+	{ text = "Next beast", fn = function(b)
+		local beast = after(Content.beasts, if State.view then State.view.beast else "")
+		Actions.cheat("beast", beast.id)
+		b.Text = beast.name
+	end },
+	{ text = "Next grimoire", fn = function(b)
+		local book = after(Content.books, if State.view then State.view.book else "")
+		Actions.cheat("book", book.id)
+		b.Text = book.name
+	end },
+	{ text = "10 of all loot", fn = cheat("loot") },
+	{ text = "Much ink", fn = cheat("ink", "1e9") },
+	{ text = "Rebirth ready", fn = cheat("level", "6") },
+	{ text = "VIP looks", fn = cheat("own", "vip") },
+	-- the powers that come with rebirth 5, 10, 15, 20, 25 and 30, one after the other
+	{ text = "Next rebirth power", fn = function()
+		local now = if State.view then State.view.rebirths else 0
+		Actions.cheat("rebirths", tostring((now // 5 + 1) * 5))
+	end },
+}
+local LEVELS = { 1, 2, 3, 4, 5, 6, 7, 12 }
+
+function Tester.start()
+	if not RunService:IsStudio() then
+		return
+	end
+	local gui: ScreenGui = make("ScreenGui", Players.LocalPlayer:WaitForChild("PlayerGui"), { Name = "Tester", ResetOnSpawn = false, DisplayOrder = 90 })
+	local rows = math.ceil(#CHOICES / 2) + math.ceil(#LEVELS / 4)
+	local high = 34 + rows * (ROW + GAP) + 26
+	local panel: Frame = make("Frame", gui, {
+		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 34, 0.5, 0), Size = UDim2.fromOffset(WIDE + 16, high), BackgroundColor3 = C.ink, BackgroundTransparency = 0.08,
+		BorderSizePixel = 0, Visible = false,
+	})
+	make("UICorner", panel, { CornerRadius = UDim.new(0, 8) })
+	local function words(text: string, y: number)
+		make("TextLabel", panel, {
+			Position = UDim2.fromOffset(8, y), Size = UDim2.fromOffset(WIDE, 20), BackgroundTransparency = 1, Text = text, TextColor3 = C.textQuiet, FontFace = F.body, TextSize = 13,
+			TextXAlignment = Enum.TextXAlignment.Left,
+		})
+	end
+	words("Only in Studio. Players never see it.", 8)
+	local half = (WIDE - GAP) / 2
+	for i, choice in CHOICES do
+		local b: TextButton
+		b = button(panel, choice.text, 8 + (i - 1) % 2 * (half + GAP), 34 + (i - 1) // 2 * (ROW + GAP), half, function()
+			choice.fn(b)
+		end)
+	end
+	local top = 34 + math.ceil(#CHOICES / 2) * (ROW + GAP)
+	words("Go to level", top)
+	local quarter = (WIDE - 3 * GAP) / 4
+	for i, n in LEVELS do
+		button(panel, tostring(n), 8 + (i - 1) % 4 * (quarter + GAP), top + 24 + (i - 1) // 4 * (ROW + GAP), quarter, function()
+			Actions.cheat("visit", tostring(n))
+		end)
+	end
+	local tab = button(gui, "TEST", 0, 0, 64, function()
+		panel.Visible = not panel.Visible
+	end)
+	tab.AnchorPoint, tab.Position, tab.Rotation = Vector2.new(0.5, 0.5), UDim2.new(0, 14, 0.5, 0), -90
+end
+
+return Tester

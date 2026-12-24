@@ -1,7 +1,8 @@
 --!nocheck
 -- Pacing: one pretend player plays the whole game loop and the times are held against the goals in Config.Milestones.
 -- Usage: tools/bin/lune run tests/play [minutes] [hand|auto] [seed] [doubleXp,doubleInk,...]
--- The last word names shop items the player owns from the start, to see how much faster paying is.
+-- The last word names shop items the player owns from the start, to see how much faster paying is. It can also hold
+-- "devil" (one at your side from the first minute) and "bare" (never forges, buys, learns or trains anything).
 local Bot = require("./bot")
 local Harness = require("./harness")
 local process = require("@lune/process")
@@ -13,8 +14,26 @@ if process.args[4] then
 	sim:run(1)
 	local People, Shop = sim:need("ServerScriptService/Server/Systems/People"), sim:need("ReplicatedStorage/Shared/Rules/Shop")
 	local person = People.get(bot.player)
+	local Content = sim:need("ReplicatedStorage/Shared/Content")
 	for id in string.gmatch(process.args[4], "%a+%d*") do
-		Shop.give(person.profile, sim:need("ReplicatedStorage/Shared/Content").shopItem[id])
+		if id == "devil" then
+			person.profile.beast = next(Content.grind.Beast.devils)
+			person.profile.beasts[person.profile.beast] = { star = 0, aspect = "bright", rank = "SS" }
+		elseif id == "bare" then
+			function bot:loaded()
+				return self.looter.Loot.count(self.view.bag) >= self.view.bagRoom
+			end
+			function bot:shop()
+				if self.view.canRebirth then
+					self:ask("Rebirth")
+					self:mark("rebirth " .. self.view.rebirths + 1)
+					return true
+				end
+				return false
+			end
+		else
+			Shop.give(person.profile, Content.shopItem[id])
+		end
 	end
 	People.changed(person, true)
 end

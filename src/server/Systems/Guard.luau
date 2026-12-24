@@ -18,13 +18,36 @@ function Guard.new(spec: { args: { string }, rate: number, burst: number }): Gua
 	return setmetatable({ rules = rules, rate = spec.rate, burst = spec.burst, buckets = {} }, Guard)
 end
 
+local function word(value: any): boolean
+	return type(value) == "string" and #value <= 40 and string.match(value, "^[%w_:%.%-]*$") ~= nil
+end
+
+-- One short word, or a list of them. Only the list itself is copied, so nothing else a phone hides in it gets through.
+local function words(rule: Rule, value: any): (boolean, any)
+	if type(value) ~= "table" then
+		return word(value), value
+	elseif #value < rule.low or #value > rule.high then
+		return false, nil
+	end
+	local list = {}
+	for i = 1, #value do
+		if not word(value[i]) then
+			return false, nil
+		end
+		list[i] = value[i]
+	end
+	return true, list
+end
+
 local function clean(rule: Rule, value: any): (boolean, any)
 	if value == nil then
 		return rule.optional, nil
 	end
 	local kind = rule.kind
 	if kind == "id" then
-		return type(value) == "string" and #value <= 40 and string.match(value, "^[%w_:%.%-]*$") ~= nil, value
+		return word(value), value
+	elseif kind == "ids" then
+		return words(rule, value)
 	elseif kind == "text" then
 		if type(value) ~= "string" or #value > 60 then
 			return false, nil
