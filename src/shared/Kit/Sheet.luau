@@ -5,12 +5,13 @@
 -- Space: studs, feet at y = 0, facing -z, right side is +x. Turns are in degrees.
 -- Shapes hang on bones; `at` and `rot` are measured from the bone.
 
+local Cloth = require(script.Parent.Cloth)
 local Ease = require(script.Parent.Ease)
 
 export type V = { number }
 export type Opts = {
 	rot: V?,
-	mat: string?, -- smooth metal foil cloth wood stone sand ice glass neon field
+	mat: string?, -- smooth metal foil rust cloth leather wood stone marble brick sand ice glass neon field
 	a: number?, -- 1 solid, 0 gone
 	d: number?, -- detail: 1 always, 2 medium phones and up, 3 full only. Default 1
 	face: string?, -- shown only with these faces: "open|angry". Faces: open blink angry hurt happy
@@ -50,6 +51,8 @@ export type Clip = {
 }
 export type Sway = { bones: { number }, stiff: number, damp: number, lift: number, wind: number, hang: number }
 export type Aura = (d: any, t: number, c: any) -> ()
+-- Moves bones from other bones, every frame: function(pose, turn, dt). turn(bone, rx, ry, rz) adds degrees to a bone.
+export type Drive = (pose: any, turn: (bone: string, rx: number, ry: number, rz: number) -> (), dt: number) -> ()
 export type Sheet = {
 	id: string,
 	names: { string },
@@ -65,13 +68,20 @@ export type Sheet = {
 	auras: { Aura },
 	trails: { { bone: number, a: Vector3, b: Vector3, color: string } }, -- blades, claws and tails that leave a slash behind
 	twin: { number }, -- the same bone on the other side, for mirrored moves
+	cloths: { Cloth.Def },
+	laid: { [number]: boolean }, -- bones that a cloth moves
+	drives: { Drive },
 	height: number,
 	radius: number,
 	info: { [string]: any },
 }
 
 local CHANNEL = { rx = 1, ry = 2, rz = 3, x = 4, y = 5, z = 6 }
-local MATS = { smooth = true, metal = true, foil = true, cloth = true, wood = true, stone = true, sand = true, ice = true, glass = true, neon = true, field = true }
+local MATS = { smooth = true, metal = true, foil = true, rust = true, cloth = true, leather = true, wood = true, stone = true, marble = true, brick = true, sand = true, ice = true, glass = true, neon = true, field = true }
+-- the same with other grain, for serious creatures: s:grain({ skin = "basalt" }) gives it to every shape of that colour
+for _, name in { "basalt", "rock", "slate", "lava", "limestone", "steel", "hide", "weave", "bark", "glacier", "granite", "snow", "mud", "concrete" } do
+	(MATS :: any)[name] = true
+end
 
 local Sheet = {}
 Sheet.__index = Sheet
@@ -101,6 +111,9 @@ function Sheet.new(id: string): Builder
 		auras = {},
 		trails = {},
 		twin = {},
+		cloths = {},
+		laid = {},
+		drives = {},
 		height = 0,
 		radius = 0,
 		info = {},
@@ -113,6 +126,11 @@ function Sheet.palette(self: Builder, colors: { [string]: string })
 	for name, hex in colors do
 		self.colors[name] = Color3.fromHex(hex)
 	end
+end
+
+-- The material a colour is made of when a shape names none: s:grain({ skin = "basalt", horn = "slate" })
+function Sheet.grain(self: Builder, grains: { [string]: string })
+	self.info.grain = grains
 end
 
 -- Colours while drained. Anything left out is worked out from its own brightness.
@@ -154,12 +172,17 @@ function Sheet.sway(self: Builder, bones: { string }, o: { stiff: number?, damp:
 	})
 end
 
+-- A small program that moves bones from other bones: a skirt that follows the legs. See Drive above.
+function Sheet.drive(self: Builder, fn: Drive)
+	table.insert(self.drives, fn)
+end
+
 local function add(self: Builder, kind: string, bone: string, size: V, at: V?, color: string, o: Opts?)
 	local opts = (o or {}) :: Opts
 	local b = self.index[bone]
 	assert(b, `{self.id}: a {kind} hangs on {bone}, which does not exist`)
 	assert(self.colors[color] or string.match(color, "^%x%x%x%x%x%x$"), `{self.id}: unknown colour {color}`)
-	local mat = opts.mat or "smooth"
+	local mat = opts.mat or (self.info.grain and self.info.grain[color]) or "smooth"
 	assert(MATS[mat], `{self.id}: unknown material {mat}`)
 	local faces
 	if opts.face then
@@ -339,6 +362,87 @@ function Sheet.stack(self: Builder, bone: string, slices: { V }, at: V?, color: 
 		add(self, "cyl", bone, { s[1], s[2], s[1] }, { p[1], y + s[2] / 2, p[3] }, color, o)
 		y += s[2]
 	end
+end
+
+export type ClothOpts = {
+	top: { V }, -- left, middle, right end of the upper edge, measured from the bone
+	long: number, -- from the edge to the hem
+	wide: { number }, -- how wide it hangs at the edge and at the hem
+	rows: number?, cols: number?, -- cols has to be odd: the strip in the middle lies flat, for a mark
+	core: number?, -- width of that strip
+	full: { number }?, -- how much more cloth than width, at the edge and at the hem: deeper folds. Default 1.03 and 1.16
+	thick: number?, back: number?, legs: { { any } }?, -- legs: { { bone, thickness, half its length } }
+	weight: number?, drag: number?, ropes: number?,
+	color: any, -- one colour, or two that take turns from fold to fold. false: only the bones, you draw on them yourself
+	mat: string?, d: number?,
+}
+
+-- A cloth that hangs from a bone and flows by itself, made of rows * cols pieces. Every piece is a bone: rows[row][col] is its name and
+-- sizes[row] = { width, height }, so hems and marks can hang on it. The outside of the cloth is +z.
+function Sheet.cloth(self: Builder, name: string, bone: string, o: ClothOpts): ({ { string } }, { { number } })
+	local b = assert(self.index[bone], `{self.id}: cloth {name} hangs on {bone}, which does not exist`)
+	local rows, cols = o.rows or 4, o.cols or 5
+	local thick, core = o.thick or 0.07, o.core or o.wide[1] / cols
+	local full: { number } = o.full or { 1.03, 1.16 }
+	local span, cloth, cores, seams, sign, names, sizes = {}, {}, {}, {}, {}, {}, {}
+	for line = 0, rows do
+		local x = line / rows
+		local wide = o.wide[1] + (o.wide[2] - o.wide[1]) * x
+		local middle = if cols == 1 then wide else core * (0.86 + 0.14 * wide / o.wide[1])
+		span[line + 1], cores[line + 1] = wide, middle
+		cloth[line + 1] = wide * (full[1] + (full[2] - full[1]) * x)
+		local list = {}
+		local half = (cols - 1) / 2
+		for i = 0, cols do
+			local at = if cols == 1 then i else if i <= half then i / half * (0.5 - middle / wide / 2) else 0.5 + middle / wide / 2 + (i - half - 1) / half * (0.5 - middle / wide / 2)
+			list[i + 1] = at
+		end
+		seams[line + 1] = list
+	end
+	local half = (cols - 1) / 2
+	for i = 0, cols do -- the strip in the middle stands out, the folds go in and out from there
+		local far = if i <= half then half - i else i - half - 1
+		sign[i + 1] = if cols == 1 then 0 elseif far % 2 == 0 then 1 else -1
+	end
+	local top = {}
+	for i, p in o.top do
+		top[i] = Vector3.new(p[1], p[2], p[3])
+	end
+	local step = o.long / rows
+	local legs = {}
+	for _, leg in o.legs or {} do
+		local index = assert(self.index[leg[1]], `{self.id}: cloth {name} needs bone {leg[1]}`)
+		table.insert(legs, index)
+		table.insert(legs, leg[2])
+		table.insert(legs, leg[3])
+	end
+	local cells = {}
+	for row = 1, rows do
+		names[row] = {}
+		local wide = (cloth[row] + cloth[row + 1]) / 2
+		local middle = (cores[row] + cores[row + 1]) / 2
+		local each = if cols == 1 then wide else (wide - middle) / (cols - 1)
+		sizes[row] = { each, step, middle }
+		for i = 1, cols do
+			local own = `{name}{row}_{i}`
+			local u = (seams[row][i] + seams[row][i + 1] + seams[row + 1][i] + seams[row + 1][i + 1]) / 4 - 0.5
+			local at = top[2] + Vector3.new(u * (span[row] + span[row + 1]) / 2, -(row - 0.5) * step, 0.05 * row)
+			self:bone(own, bone, { at.X, at.Y, at.Z })
+			names[row][i] = own
+			local index = self.index[own]
+			table.insert(cells, index)
+			self.laid[index] = true
+			if o.color then
+				local color = if type(o.color) == "table" then o.color[(i + (if cols % 4 == 1 then 0 else 1)) % 2 + 1] else o.color
+				self:box(own, { if i == half + 1 then middle * 1.02 else each * 1.04, step * 1.06, thick }, nil, color, { mat = o.mat, d = o.d })
+			end
+		end
+	end
+	table.insert(self.cloths, {
+		bone = b, top = top, ropes = o.ropes or 3, rows = rows, cols = cols, step = step, span = span, cloth = cloth, core = cores, u = seams, sign = sign,
+		cells = cells, back = o.back or 0, legs = legs, thick = thick, weight = o.weight or 26, drag = o.drag or 2.4,
+	})
+	return names, sizes
 end
 
 -- Runs fn for the left (-1, "L") and the right (1, "R") side.

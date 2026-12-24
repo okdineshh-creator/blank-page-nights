@@ -17,6 +17,8 @@ export type Backend = {
 	ring: (self: any, cf: CFrame, radius: number, inner: number, color: Color3, alpha: number, arc: number) -> (), -- flat, inner = share of radius
 	light: (self: any, at: Vector3, color: Color3, range: number, power: number) -> (),
 	sheet: (self: any, cf: CFrame, width: number, height: number, colors: { Color3 }, alpha: number, from: number, to: number) -> (), -- painted paper
+	ribbon: ((self: any, a: Vector3, bend1: Vector3, bend2: Vector3, b: Vector3, w0: number, w1: number, colors: { Color3 }, fade: { number }, alpha: number, look: string) -> ())?,
+	emit: ((self: any, kind: string, at: CFrame, size: Vector3, scale: number, amount: number, colors: { Color3 }?) -> ())?,
 	low: boolean,
 }
 
@@ -116,6 +118,44 @@ function Draw.path(self: Draw, points: { Vector3 }, w0: number, w1: number, colo
 	for i = 1, n - 1 do
 		local f = i / math.max(1, n - 1)
 		self:beam(points[i], points[i + 1], w0 + (w1 - w0) * f, color, a0 + (a1 - a0) * f, mat)
+	end
+end
+
+-- One soft curved streak from a to b, always turned to the camera: flames, trails, slashes, light. bend1 and bend2 pull the
+-- curve like the handles in a drawing program. colors and fade (1 solid, 0 gone) run from a to b: keep one table of each and
+-- hand over the same ones every frame. look: soft (glowing, default), hard (glowing, sharp edge), dark (soft, covers), ink (sharp, covers)
+function Draw.lick(self: Draw, a: Vector3, bend1: Vector3, bend2: Vector3, b: Vector3, w0: number, w1: number, colors: { Color3 }, fade: { number }, alpha: number?, look: string?)
+	local whole = math.min(alpha or 1, 1)
+	if whole < 0.02 or w0 + w1 < 0.02 or (b - a).Magnitude < 0.03 then
+		return
+	end
+	local to = self.to
+	if to.ribbon then
+		(to :: any):ribbon(a, bend1, bend2, b, w0, w1, colors, fade, whole, look or "soft")
+		return
+	end
+	-- a screen or an old preview shows a few bars instead
+	local last = a
+	for i = 1, 4 do
+		local x = i / 4
+		local y = 1 - x
+		local p = a * (y * y * y) + bend1 * (3 * y * y * x) + bend2 * (3 * y * x * x) + b * (x * x * x)
+		local k = (x - 0.125) * (#colors - 1)
+		local n = math.min(math.floor(k), #colors - 2)
+		local color = if #colors > 1 then colors[n + 1]:Lerp(colors[n + 2], k - n) else colors[1]
+		self:beam(last, p, (w0 + (w1 - w0) * (x - 0.125)) * 0.45, color, whole)
+		last = p
+	end
+end
+
+-- Pours out fire, smoke, embers, dust and so on: the names are in Kit/Emits. Call it every frame while it should flow; what is
+-- already in the air lives on when you stop. size: the box it comes out of, up is the box's up. amount 0 to 1. For one burst
+-- hold it open for a tenth of a second. colors replaces the usual ones: keep one table and hand over the same one.
+function Draw.emit(self: Draw, kind: string, at: Place, size: any, scale: number?, amount: number?, colors: { Color3 }?)
+	local much = amount or 1
+	local to = self.to
+	if much > 0.02 and to.emit then
+		(to :: any):emit(kind, frame(at), vec(size), scale or 1, math.min(much, 4), colors)
 	end
 end
 

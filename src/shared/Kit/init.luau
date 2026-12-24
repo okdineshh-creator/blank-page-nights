@@ -21,9 +21,13 @@ return {
 	Feel = require(script.Feel),
 	Floor = require(script.Floor),
 	Generic = require(script.Generic),
+	Cloth = require(script.Cloth),
+	Avatar = require(script.Avatar),
 	Legs = require(script.Legs),
 	Cutscene = Cutscene,
 	Depth = Depth,
 	Realm = require(script.Realm),
 	After = require(script.After),
+	Blaze = require(script.Blaze),
+	Emits = require(script.Emits),
 }

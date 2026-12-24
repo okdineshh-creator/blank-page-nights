@@ -16,6 +16,8 @@ export type Options = {
 	at: CFrame?, detail: number?, tier: number?, scale: number?, big: boolean?,
 	colour: number?, -- 0 paper and ink, 1 in full colour
 	clip: string?, still: boolean?, turn: number?, parent: Instance?,
+	worn: ((rig: any) -> ())?, -- called before every move, to hold bones that belong to something else. See Robes
+	loose: boolean?, -- one of a kind: its parts are thrown away in the end instead of kept for the next one
 }
 
 -- one part of a body, and what it currently looks like
@@ -45,6 +47,9 @@ export type Rig = typeof(setmetatable({} :: {
 	dust: { at: Vector3, t: number, size: number }?, thrown: boolean, order: number,
 	eyes: any, -- where it was told to look: a place, false for nowhere, nil to decide for itself
 	lens: CFrame?, -- the camera of the screen it stands in
+	worn: ((rig: any) -> ())?, loose: boolean,
+	runs: boolean, -- it is worn by somebody who is moving
+	pieces: number, -- parts of its aura at the moment
 }, Rig))
 
 -- ───────────── sheets ─────────────
@@ -70,7 +75,7 @@ end
 
 -- The finished sheet of a creature or book. Made once, then kept.
 function Rigs.sheet(kind: string, id: string, tier: number?): Sheet
-	local level = if kind == "Grimoires" then tier or 0 else 0
+	local level = if kind == "Grimoires" or kind == "Beasts" then tier or 0 else 0 -- a rank of the book, a stage of the bond with the beast
 	local key = `{kind}/{id}/{level}`
 	local s = sheets[key]
 	if not s then
@@ -264,6 +269,11 @@ local function paintAura(self: Rig, dt: number, eye: CFrame, light: boolean?)
 		end
 	end
 	layer:close()
+	local pieces = 0
+	for _, n in layer.used do
+		pieces += n
+	end
+	self.pieces = pieces
 end
 
 local live: { Rig } = {}
@@ -271,6 +281,8 @@ local frames, orders = 0, 0
 local SEES = { Knights = 48, Bosses = 120, Beasts = 60 } -- from how far they notice you
 local spectacle: Vector3? = nil -- something so big that everybody looks at it
 local room = 0 -- studs around the camera that enemies leave free
+local squeeze = 1 -- how much less often other people's figures move while there are too many for this device
+local load = { figures = 0, parts = 0, moved = 0 } -- for tests and the speed report
 
 -- What this body looks at: what it was told to, the spectacle, or the player when he is near. Friends look around.
 local function watch(rig: Rig, you: Vector3?)
@@ -291,6 +303,7 @@ local function step(dt: number, eye: CFrame)
 	local head = body and body:FindFirstChild("Head")
 	local you = if head and head:IsA("BasePart") then head.CFrame.Position else nil
 	local eyeAt, look = eye.Position, eye.LookVector
+	local first, others, parts, moved = 0, 0, 0, 0 -- parts a picture
 	for i = #live, 1, -1 do
 		local rig = live[i]
 		if rig.own and not rig.shell.model.Parent then -- its screen was closed without telling us
@@ -302,14 +315,34 @@ local function step(dt: number, eye: CFrame)
 		local far = to.Magnitude
 		local reach = math.max(rig.radius, rig.height)
 		local ahead = to:Dot(look) > -reach - 2
-		local every = if not rig.shown then 8 elseif not ahead then 10 elseif far > 180 then 6 elseif far > 100 then 3 elseif Painter.low and far > 50 then 2 else 1
+		-- how often: what is far away or behind you moves less. A robe has to keep up with a running body
+		local every = if not rig.shown then 8 elseif not ahead then 10 elseif far > 180 then 6 elseif far > 100 then 3 elseif far > 45 and (Painter.low or rig.worn) then 2 else 1
+		if rig.worn and rig.detail < 3 and not rig.runs then
+			every *= 3
+		end
+		local weight = #rig.shell.items + rig.pieces
+		parts += weight
+		if rig.shown and ahead then
+			if rig.own or rig.detail >= 2 or rig.worn and far < 45 then
+				first += weight / every
+			else
+				others += weight / every
+				every = math.ceil(every * squeeze)
+			end
+		end
 		if (frames + rig.order) % every == 0 or rig.own then
+			moved += weight
 			local passed = math.min(rig.wait, 0.25)
 			rig.wait = 0
 			if rig.turn ~= 0 then
 				rig.at *= CFrame.Angles(0, math.rad(rig.turn) * passed, 0)
 			end
 			watch(rig, you)
+			if rig.worn then
+				local was = rig.at.Position
+				rig.worn(rig)
+				rig.runs = (rig.at.Position - was).Magnitude > 2 * passed
+			end
 			rig.pose:update(rig.at, passed)
 			if rig.colourNow ~= rig.colourTo then
 				local go = passed / 0.4
@@ -329,6 +362,7 @@ local function step(dt: number, eye: CFrame)
 					paintAura(rig, passed, eye)
 				else
 					rig.layer:clear()
+					rig.pieces = 0
 				end
 			end
 		end
@@ -343,6 +377,15 @@ local function step(dt: number, eye: CFrame)
 			end
 		end
 	end
+	-- everybody else's figures share what yours leave free, but always get a fifth
+	local want = math.clamp(others / math.max(Painter.room - first, Painter.room * 0.2), 1, 8)
+	squeeze += (want - squeeze) * math.min(dt * 4, 1)
+	load.figures, load.parts, load.moved = #live, parts, load.moved + (moved - load.moved) * 0.05
+end
+
+-- How many figures there are, their parts, and how many of these move in one picture.
+function Rigs.load(): (number, number, number)
+	return load.figures, load.parts, load.moved
 end
 
 -- ───────────── what others call ─────────────
@@ -491,7 +534,7 @@ function Rig.Destroy(self: Rig)
 	end
 	self.layer:clear()
 	local shell = self.shell
-	if self.own then
+	if self.own or self.loose then
 		shell.model:Destroy()
 		return
 	end
@@ -551,7 +594,7 @@ local function create(sheet: Sheet, kind: string, key: string, o: Options, view:
 		at = o.at or CFrame.new(), scale = scale, detail = o.detail or 2, height = sheet.height * scale, radius = sheet.radius * scale,
 		colourNow = colour, colourTo = colour, flashLeft = 0, face = "", full = false, big = pose.big,
 		layer = layer, d = layer:draw(), context = pose:context(CFrame.new(), 1, false), own = view ~= nil, shown = true, alive = true,
-		wait = 0, turn = o.turn or 0, dust = nil, thrown = false, order = orders, eyes = nil,
+		wait = 0, turn = o.turn or 0, dust = nil, thrown = false, order = orders, eyes = nil, worn = o.worn, loose = o.loose == true, runs = false, pieces = 0,
 	}, Rig) :: any
 	pose.onCue = function(name: string, value: any)
 		onCue(rig, name, value)
@@ -560,6 +603,9 @@ local function create(sheet: Sheet, kind: string, key: string, o: Options, view:
 		pose:live(math.random() * 100, kind == "Knights" and sheet.height < 9)
 	end
 	pose:play(o.clip or "idle", { base = true })
+	if rig.worn then
+		rig.worn(rig)
+	end
 	pose:update(rig.at, 0)
 	recolour(rig)
 	reveal(rig)

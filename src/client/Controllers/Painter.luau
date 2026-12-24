@@ -7,21 +7,28 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DrawModule = require(Shared.Kit.Draw)
+local Emits = require(Shared.Kit.Emits)
 local Try = require(Shared.Util.Try)
 
 local Painter = {}
 
 local HIDDEN = CFrame.new(0, 9000, 0) -- where unused parts wait
-local LIMIT = { full = 1100, low = 420 } -- most pieces on screen at once
+local LIMIT = { full = 1500, low = 420 } -- most pieces on screen at once
 local LAY = CFrame.Angles(0, 0, math.rad(90)) -- Roblox cylinders lie along x
 local STAND = CFrame.Angles(math.rad(90), 0, 0) -- drawn rings and cones point along -z
 local FLAT = 0.06
 local PAPER = Color3.fromHex("E9DDC2") -- the back of a painted sheet
 
 Painter.low = false -- weak phone, or the light effects setting
+Painter.missed = 0 -- pieces that found no room, for tests
+-- How many parts all figures together may move in one picture. Yours and your enemies come first, everybody else takes turns
+-- with the rest (Rigs). It follows the device: less while pictures come late, more while there is time.
+local ROOM = { full = { 600, 1400, 2200 }, low = { 260, 420, 600 } } -- least, at the start, most
+Painter.room = ROOM.full[2]
 
 type Slot = {
 	key: string, thing: any, x: number, y: number, z: number, r: number, g: number, b: number, a: number, away: boolean, colors: any?,
+	extra: { any }?, -- the two ends of a ribbon
 }
 type Fields = {
 	low: boolean, home: Instance?, own: boolean, lists: { [string]: { Slot } }, used: { [string]: number },
@@ -30,9 +37,15 @@ type Fields = {
 
 -- ───────────── parts ─────────────
 local MATERIAL: { [string]: Enum.Material } = {
-	neon = Enum.Material.Neon, field = Enum.Material.ForceField, ice = Enum.Material.SmoothPlastic, metal = Enum.Material.SmoothPlastic,
+	neon = Enum.Material.Neon, field = Enum.Material.ForceField, ice = Enum.Material.Ice, metal = Enum.Material.Metal, rust = Enum.Material.CorrodedMetal,
+	stone = Enum.Material.Slate, marble = Enum.Material.Marble, brick = Enum.Material.Brick, sand = Enum.Material.Sand,
+	wood = Enum.Material.Wood, cloth = Enum.Material.Fabric, leather = Enum.Material.Leather,
+	-- the same with other grain: for serious creatures and broken ground
+	basalt = Enum.Material.Basalt, rock = Enum.Material.Rock, slate = Enum.Material.Slate, lava = Enum.Material.CrackedLava, limestone = Enum.Material.Limestone,
+	steel = Enum.Material.Metal, hide = Enum.Material.Leather, weave = Enum.Material.Fabric, bark = Enum.Material.Wood, glacier = Enum.Material.Glacier,
+	granite = Enum.Material.Granite, snow = Enum.Material.Snow, mud = Enum.Material.Mud, concrete = Enum.Material.Concrete,
 }
-local SHINE: { [string]: number } = { metal = 0.16, foil = 0.28, glass = 0.08, ice = 0.1 }
+local SHINE: { [string]: number } = { metal = 0.16, foil = 0.28, glass = 0.08, ice = 0.1, marble = 0.06, rust = 0.05 }
 
 function Painter.material(name: string): (Enum.Material, number)
 	return MATERIAL[name] or Enum.Material.SmoothPlastic, SHINE[name] or 0
@@ -134,6 +147,9 @@ local function giveUp(): boolean
 		local spare = table.remove(pile)
 		if spare then
 			spare.thing:Destroy()
+			for _, one in spare.extra or {} do
+				one:Destroy()
+			end
 			made -= 1
 			return true
 		end
@@ -141,8 +157,57 @@ local function giveUp(): boolean
 	return false
 end
 
+-- pictures every Roblox player already has
+local PARTICLES = "rbxasset://textures/particles/"
+local PICTURE = {
+	fire = PARTICLES .. "fire_main.dds", smoke = PARTICLES .. "smoke_main.dds", spark = PARTICLES .. "sparkles_main.dds",
+	glow = PARTICLES .. "explosion01_implosion_main.dds", core = PARTICLES .. "explosion01_core_main.dds", ring = PARTICLES .. "explosion01_shockwave_main.dds",
+}
+local FACE = { camera = Enum.ParticleOrientation.FacingCamera, up = Enum.ParticleOrientation.FacingCameraWorldUp, fly = Enum.ParticleOrientation.VelocityParallel }
+
+local function keys(list: { { number } }, scale: number): NumberSequence
+	local out = {}
+	for i, k in list do
+		out[i] = NumberSequenceKeypoint.new(k[1], k[2] * scale, (k[3] or 0) * scale)
+	end
+	return NumberSequence.new(out)
+end
+local function colorKeys(list: { Color3 }): ColorSequence
+	if #list == 1 then
+		return ColorSequence.new(list[1])
+	end
+	local out = {}
+	for i, c in list do
+		out[i] = ColorSequenceKeypoint.new((i - 1) / (#list - 1), c)
+	end
+	return ColorSequence.new(out)
+end
+
+local function makeRibbon(look: string): (Instance, { Attachment })
+	local beam = Instance.new("Beam")
+	local light = look == "soft" or look == "hard"
+	beam.FaceCamera, beam.LightInfluence, beam.Segments = true, 0, 10
+	beam.LightEmission, beam.Brightness = if light then 1 else 0, if light then 2 else 1
+	beam.Texture = if look == "soft" or look == "dark" then PICTURE.glow else ""
+	beam.TextureMode, beam.TextureLength, beam.TextureSpeed = Enum.TextureMode.Stretch, 1, 0
+	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+	a.Parent, b.Parent = Workspace.Terrain, Workspace.Terrain
+	beam.Attachment0, beam.Attachment1 = a, b
+	beam.Parent = Painter.home()
+	return beam, { a, b }
+end
+
 local function make(self: Layer, key: string, kind: string, mat: string): Slot
 	local thing: any
+	if kind == "ribbon" then
+		local beam, ends = makeRibbon(mat)
+		return { key = key, thing = beam, x = -1, y = -1, z = -1, r = -1, g = -1, b = -1, a = -1, away = true, extra = ends }
+	elseif kind == "emit" then
+		thing = Painter.part("box", "smooth")
+		thing.Transparency = 1
+		thing.Parent = Painter.home()
+		return { key = key, thing = thing, x = -1, y = -1, z = -1, r = -1, g = -1, b = -1, a = -1, away = true }
+	end
 	if kind == "ring" or kind == "cone" then
 		thing = Instance.new(if kind == "ring" then "CylinderHandleAdornment" else "ConeHandleAdornment")
 		thing.Adornee = Workspace.Terrain
@@ -194,6 +259,7 @@ local function take(self: Layer, kind: string, mat: string): Slot?
 		else
 			if not self.own then
 				if made >= (if Painter.low then LIMIT.low else LIMIT.full) and not giveUp() then
+					Painter.missed += 1
 					return nil
 				end
 				made += 1
@@ -212,7 +278,12 @@ local function hide(self: Layer, slot: Slot)
 	end
 	slot.away = true
 	local thing = slot.thing
-	if thing:IsA("BasePart") then
+	local pours = thing:FindFirstChildOfClass("ParticleEmitter")
+	if pours then
+		pours.Enabled = false -- what is in the air lives on where it is
+	elseif thing:IsA("Beam") then
+		thing.Enabled = false
+	elseif thing:IsA("BasePart") then
 		if self.own then
 			thing.CFrame = HIDDEN
 		else
@@ -474,6 +545,158 @@ function Layer.light(self: Layer, at: Vector3, color: Color3, range: number, pow
 	end
 end
 
+-- ───────────── ribbons and particles ─────────────
+local runs: { [any]: ColorSequence } = setmetatable({}, { __mode = "k" }) :: any
+local fades: { [any]: { NumberSequence } } = setmetatable({}, { __mode = "k" }) :: any
+local function runOf(colors: { Color3 }): ColorSequence
+	local seq = runs[colors]
+	if not seq then
+		seq = colorKeys(colors)
+		runs[colors] = seq
+	end
+	return seq
+end
+local STEPS = 16 -- how finely a ribbon fades
+
+function Layer.ribbon(self: Layer, a: Vector3, bend1: Vector3, bend2: Vector3, b: Vector3, w0: number, w1: number, colors: { Color3 }, fade: { number }, alpha: number, look: string)
+	if self.own then
+		return
+	end
+	local step = math.ceil(alpha * STEPS)
+	local slot = take(self, "ribbon", look)
+	if not slot or step < 1 then
+		return
+	end
+	local beam, ends = slot.thing :: Beam, slot.extra :: { Attachment }
+	local s, o = self.scale, self.origin
+	if s ~= 1 then
+		a, bend1, bend2, b = o + (a - o) * s, o + (bend1 - o) * s, o + (bend2 - o) * s, o + (b - o) * s
+	end
+	for i = 1, 2 do
+		local from, to = if i == 1 then a else bend2, if i == 1 then bend1 else b
+		local way = to - from
+		if way.Magnitude < 0.01 then
+			way = b - a
+		end
+		local x = way.Unit
+		local up = if math.abs(x.Y) > 0.95 then Vector3.new(0, 0, 1) else Vector3.new(0, 1, 0)
+		local z = x:Cross(up).Unit
+		ends[i].CFrame = CFrame.fromMatrix(if i == 1 then a else b, x, z:Cross(x), z)
+	end
+	beam.CurveSize0, beam.CurveSize1 = (bend1 - a).Magnitude, (b - bend2).Magnitude
+	if not (near(w0 * s, slot.x) and near(w1 * s, slot.y)) then
+		slot.x, slot.y = w0 * s, w1 * s
+		beam.Width0, beam.Width1 = slot.x, slot.y
+	end
+	if slot.colors ~= colors then
+		slot.colors = colors
+		beam.Color = runOf(colors)
+	end
+	local list = fades[fade]
+	if not list then
+		list = {}
+		for i = 1, STEPS do
+			local out = {}
+			for k, v in fade do
+				out[k] = NumberSequenceKeypoint.new((k - 1) / (#fade - 1), 1 - math.clamp(v * i / STEPS, 0, 1))
+			end
+			list[i] = NumberSequence.new(out)
+		end
+		fades[fade] = list
+	end
+	if (slot :: any).fade ~= list or slot.a ~= step then
+		(slot :: any).fade, slot.a = list, step
+		beam.Transparency = list[step]
+	end
+	if slot.away then
+		slot.away = false
+		beam.Enabled = true
+	end
+end
+
+-- the same fire in nearly the same size shares its emitters
+local names: { [string]: { [number]: { [any]: string } } } = {}
+local count2 = 0
+local function nameOf(kind: string, size: number, colors: any): string
+	local a = names[kind]
+	if not a then
+		a = {}
+		names[kind] = a
+	end
+	local b = a[size]
+	if not b then
+		b = setmetatable({}, { __mode = "k" }) :: any
+		a[size] = b
+	end
+	local name = b[colors]
+	if not name then
+		count2 += 1
+		name = `{kind} {size} {count2}`
+		b[colors] = name
+	end
+	return name
+end
+
+function Layer.emit(self: Layer, kind: string, at: CFrame, size: Vector3, scale: number, amount: number, colors: { Color3 }?)
+	local k = Emits[kind]
+	if self.own or not k then
+		return
+	end
+	local tint = colors or k.colors
+	local grade = math.round(math.log(math.max(scale * self.scale, 0.05)) / 0.2) -- steps of about a fifth
+	local slot = take(self, "emit", nameOf(kind, grade, tint))
+	if not slot then
+		return
+	end
+	local part = slot.thing :: Part
+	local pours = part:FindFirstChildOfClass("ParticleEmitter") :: ParticleEmitter?
+	if not pours then
+		local big = math.exp(grade * 0.2)
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = (PICTURE :: any)[k.tex]
+		e.LightEmission, e.LightInfluence, e.Brightness = k.glow, k.lit or 0, k.bright or 1
+		e.Lifetime = NumberRange.new(k.life[1], k.life[2])
+		e.Speed = NumberRange.new(k.speed[1] * big, k.speed[2] * big)
+		e.SpreadAngle = Vector2.new(k.spread, k.spread)
+		e.Acceleration, e.Drag = (k.push or Vector3.zero) * big, k.drag or 0
+		e.Size = keys(k.size, big)
+		if k.tall then
+			e.Squash = keys(k.tall, 1)
+		end
+		if k.turn then
+			e.Rotation = NumberRange.new(k.turn[1], k.turn[2])
+		end
+		if k.spin then
+			e.RotSpeed = NumberRange.new(k.spin[1], k.spin[2])
+		end
+		e.Orientation = (FACE :: any)[k.face or "camera"]
+		e.EmissionDirection = Enum.NormalId.Top
+		e.Color = runOf(tint)
+		local solid = {}
+		for i, v in k.fade do
+			solid[i] = NumberSequenceKeypoint.new(v[1], 1 - v[2])
+		end
+		e.Transparency = NumberSequence.new(solid)
+		e.ZOffset = (k.near or 0) * big
+		e.Enabled = false
+		e.Parent = part
+		pours = e
+	end
+	local e = pours :: ParticleEmitter
+	local rate = math.min(k.rate * amount * (if self.low then 0.5 else 1), 400)
+	if not near(rate, slot.a) then
+		slot.a = rate
+		e.Rate = rate
+	end
+	sized(slot, size.X * self.scale, size.Y * self.scale, size.Z * self.scale)
+	local fresh = slot.away
+	place(self, slot, at)
+	-- it opens one frame after it was put there, so nothing comes out where it was before
+	if not fresh and not e.Enabled then
+		e.Enabled = true
+	end
+end
+
 -- a drawing tool for this layer
 function Layer.draw(self: Layer): DrawModule.Draw
 	return DrawModule.new(self :: any)
@@ -511,10 +734,31 @@ function Painter.pass(dt: number): number
 	return pass
 end
 
+local since, pictures, wasLow = 0, 0, false
+local function measure(dt: number)
+	local room = if Painter.low then ROOM.low else ROOM.full
+	if Painter.low ~= wasLow then
+		wasLow = Painter.low
+		Painter.room, since, pictures = room[2], 0, 0
+	end
+	since += dt
+	pictures += 1
+	if since >= 1 then
+		local speed = pictures / since
+		since, pictures = 0, 0
+		if speed < 45 then
+			Painter.room = math.max(room[1], Painter.room * 0.8)
+		elseif speed > 55 then
+			Painter.room = math.min(room[3], Painter.room * 1.06)
+		end
+	end
+end
+
 local said: { [any]: boolean } = {}
 local function frame(dt: number)
 	local pass = Painter.pass(dt)
 	passed = nil
+	measure(dt)
 	local camera = Workspace.CurrentCamera
 	if not camera then
 		return

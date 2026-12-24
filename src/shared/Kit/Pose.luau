@@ -1,5 +1,6 @@
 --!strict
 -- Works out where every bone is at a moment. No parts here, so tools can use it too.
+local Cloth = require(script.Parent.Cloth)
 local Ease = require(script.Parent.Ease)
 local SheetModule = require(script.Parent.Sheet)
 
@@ -58,6 +59,10 @@ export type Pose = typeof(setmetatable(
 		tips: { Vector3 },
 		life: Life?,
 		watching: Vector3?, -- a place in the world this body looks at
+		held: { [number]: CFrame }?, -- bones that something else moves: a robe follows the limbs of an avatar
+		cloths: { Cloth.State },
+		wind: Vector3?, -- how the air moves here, for cloth. nil: the breeze of the whole place
+		spring: { [string]: { number } }, -- memory for drives, see Pose.chase
 	},
 	Pose
 ))
@@ -70,13 +75,38 @@ function Pose.new(sheet: Sheet): Pose
 	for i = 1, #sheet.sways do
 		sways[i] = { ax = 0, az = 0, vx = 0, vz = 0, last = nil, velocity = Vector3.new() }
 	end
+	local cloths = {}
+	for i, def in sheet.cloths do
+		cloths[i] = Cloth.new(def)
+	end
 	return setmetatable({
 		sheet = sheet, base = {}, act = {}, world = table.clone(sheet.rest), chan = chan, sways = sways,
 		clock = 0, root = CFrame.new(), face = "open", big = false, mood = nil, blinkAt = 1.5,
 		shoveX = 0, shoveZ = 0, shoveVX = 0, shoveVZ = 0, onCue = nil,
 		still = 0, shake = 0, beat = 0, air = nil, height = 0, lastRoot = nil, drift = Vector3.new(),
 		leanX = 0, leanZ = 0, leanVX = 0, leanVZ = 0, slashes = {}, tips = {}, life = nil, watching = nil,
+		held = nil, cloths = cloths, wind = nil, spring = {},
 	}, Pose) :: any
+end
+
+-- For drives: a number that runs after `want` like something on a spring, so that cloth swings on when the leg has stopped.
+function Pose.chase(self: Pose, name: string, want: number, dt: number, stiff: number?, damp: number?): number
+	local s = self.spring[name]
+	if not s then
+		s = { want, 0 }
+		self.spring[name] = s
+	end
+	local h = math.min(dt, 1 / 20)
+	s[2] += ((stiff or 220) * (want - s[1]) - (damp or 16) * s[2]) * h
+	s[1] += s[2] * h
+	return s[1]
+end
+
+-- A push of air against every cloth on this body: a spell going off, a landing, a blow. In the world, studs a second.
+function Pose.blow(self: Pose, push: Vector3)
+	for _, state in self.cloths do
+		state.gust += push
+	end
 end
 
 -- layer: nothing = base for looping clips, act for the rest
@@ -623,7 +653,27 @@ function Pose.update(self: Pose, root: CFrame, dt: number)
 		base = CFrame.new(math.sin(self.beat * 91) * self.shake, 0, math.cos(self.beat * 73) * self.shake) * base
 		self.shake = if self.still > 0 then self.shake else self.shake * 0.8
 	end
+	local held, laid = self.held, sheet.laid
+	if held then
+		for i, at in held do
+			world[i] = at
+		end
+	end
+	if #sheet.drives > 0 then
+		local function turn(name: string, rx: number, ry: number, rz: number)
+			local c = chan[sheet.index[name]]
+			c[1] += rx
+			c[2] += ry
+			c[3] += rz
+		end
+		for _, fn in sheet.drives do
+			fn(self, turn, dt)
+		end
+	end
 	for i = 1, #rest do
+		if laid[i] or held and held[i] then
+			continue
+		end
 		local c = chan[i]
 		local p = parent[i]
 		local at = if p == 0 then base else world[p]
@@ -632,6 +682,9 @@ function Pose.update(self: Pose, root: CFrame, dt: number)
 		else
 			world[i] = at * rest[i] * CFrame.new(c[4], c[5], c[6]) * CFrame.fromEulerAnglesYXZ(math.rad(c[1]), math.rad(c[2]), math.rad(c[3]))
 		end
+	end
+	for i, def in sheet.cloths do
+		Cloth.step(def, self.cloths[i], world, dt, self.wind)
 	end
 	if #sheet.trails > 0 then
 		self:mark(dt)
