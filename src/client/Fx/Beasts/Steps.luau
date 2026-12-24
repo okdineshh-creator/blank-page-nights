@@ -26,6 +26,23 @@ function Steps.around(c: any, turn: number, far: number): Vector3
 	return Vector3.new(at.X, c.home.Y, at.Z)
 end
 
+-- Where a giant fights: behind the enemy or at its flanks as this player sees it, never in front, where it would hide the
+-- fight. turn: degrees from straight behind. It follows the enemy and the camera slowly, so it walks there and never jumps.
+function Steps.beyond(c: any, turn: number, far: number): Vector3
+	local now, to = os.clock(), c.target()
+	local gone: number = now - (c.beyondAt or -9)
+	c.beyondAt = now
+	local camera = workspace.CurrentCamera
+	local eye: Vector3 = if camera then camera.CFrame.Position else c.home.Position
+	local focus: Vector3 = if gone > 0.5 then to else c.focus:Lerp(to, 1 - math.exp(-4 * gone))
+	local away = Vector3.new(focus.X - eye.X, 0, focus.Z - eye.Z)
+	local want = if away.Magnitude < 1 then c.home.LookVector else away.Unit
+	local out: Vector3 = if gone > 0.5 then want else c.out:Lerp(want, 1 - math.exp(-1.8 * gone))
+	c.focus, c.out = focus, if out.Magnitude < 0.2 then want else out.Unit
+	local dir = CFrame.Angles(0, math.rad(turn), 0):VectorToWorldSpace(c.out)
+	return Vector3.new(focus.X + dir.X * far, c.home.Y, focus.Z + dir.Z * far)
+end
+
 -- ground under the enemies in a cutscene, looking away from the caster. The beast stands on its +z side
 function Steps.stage(c: any): CFrame
 	return Steps.facing(c.to, c.to + (c.to - c.root.Position), c.root)
