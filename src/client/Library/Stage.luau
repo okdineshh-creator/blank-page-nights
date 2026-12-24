@@ -29,6 +29,9 @@ type Actor = {
 	shade: Color3?,
 }
 
+-- In Roblox welded parts follow their block at once. A machine without welds, like the one that films the whole loop, sets
+-- this on Workspace, and they are carried one by one
+local CARRY = Workspace:GetAttribute("CarryWelds") == true
 -- Tuning for the real engine in one place. Change these after the first look in Studio, not the show.
 local TUNE = { sun = 1.15, ambient = 1, bloom = 0.7, bloomSize = 26, bloomFrom = 1.35 }
 
@@ -66,7 +69,7 @@ export type Stage = typeof(setmetatable(
 		calm: boolean,
 		flash: { color: Color3, alpha: number, at: number }?,
 		flashes: { number }, -- when the last ones were
-		onCue: ((kind: string, a: any, b: any) -> ())?, -- sounds and screen effects
+		onCue: ((kind: string, a: any, b: any, c: any) -> ())?, -- sounds and screen effects
 	},
 	Stage
 ))
@@ -172,12 +175,23 @@ local function paint(piece: Rigid, name: string?)
 end
 
 local function put(piece: Rigid, cf: CFrame?)
-	if cf then
-		piece.away = false
-		piece.root.CFrame = cf + ORIGIN
-	elseif not piece.away then
-		piece.away = true
-		piece.root.CFrame = HIDE + ORIGIN
+	if not cf and piece.away then
+		return
+	end
+	piece.away = cf == nil
+	local root = piece.root
+	local at = (cf or HIDE) + ORIGIN
+	if root.CFrame == at then
+		return
+	end
+	root.CFrame = at
+	if CARRY then
+		for _, part in (root.Parent :: Instance):GetChildren() do
+			local weld = part:FindFirstChildOfClass("Weld")
+			if weld then
+				(part :: BasePart).CFrame = at * weld.C0
+			end
+		end
 	end
 end
 
@@ -239,6 +253,7 @@ local function build(self: Stage)
 	self.pieces.burning = rigid(self, "Burning", Set.burning(), Set.BurnPaints, false)
 	self.pieces.forge = rigid(self, "Forge", Set.forge(), Set.ForgePaints, true)
 	self.pieces.hammer = rigid(self, "Hammer", Set.hammer(), nil, true)
+	self.pieces.ledge = rigid(self, "Ledge", Set.ledge(), nil, true)
 	self.pieces.core = rigid(self, "Core", Set.core(), nil, true)
 	self.pieces.tearup = rigid(self, "TearUp", Set.tear(true), nil, false)
 	self.pieces.teardown = rigid(self, "TearDown", Set.tear(false), nil, false)
@@ -393,7 +408,7 @@ local function perform(someone: Actor?, moment: string)
 	end
 end
 
-function Stage.cue(self: Stage, kind: string, a: any, b: any)
+function Stage.cue(self: Stage, kind: string, a: any, b: any, c: any)
 	if kind == "clip" then
 		perform(self.winner, a)
 	elseif kind == "giftclip" then
@@ -412,7 +427,7 @@ function Stage.cue(self: Stage, kind: string, a: any, b: any)
 		end
 	end
 	if self.onCue then
-		self.onCue(kind, a, b)
+		self.onCue(kind, a, b, c)
 	end
 end
 
@@ -450,6 +465,7 @@ local function takeLight(self: Stage)
 		end
 	end)
 	local camera = Workspace.CurrentCamera
+	local parked: { [Instance]: boolean } = {}
 	for _, place in { Lighting :: Instance, camera :: Instance } do
 		for _, thing in place:GetChildren() do
 			if thing:IsA("PostEffect") and thing.Enabled then
@@ -460,7 +476,14 @@ local function takeLight(self: Stage)
 			elseif thing:IsA("Atmosphere") then
 				-- our own haze is plain fog, and Roblox draws none while an Atmosphere is about
 				thing.Parent = nil
+				parked[thing] = true
 				table.insert(self.undo, function()
+					-- one that somebody made meanwhile would be a second one
+					for _, other in place:GetChildren() do
+						if other:IsA("Atmosphere") and not parked[other] then
+							other:Destroy()
+						end
+					end
 					thing.Parent = place
 				end)
 			end

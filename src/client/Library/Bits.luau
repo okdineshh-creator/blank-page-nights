@@ -150,4 +150,28 @@ function Bits.loot(d: Draw, cf: CFrame, size: number, loot: Loot, clock: number,
 	end
 end
 
+-- the same piece as a dark shape: there are too few of them
+local Shade = setmetatable({}, { __index = Melt })
+Shade.__index = Shade
+local shade = setmetatable({ to = nil :: any, x = 0, low = false }, Shade)
+local DARK = Theme.hex("1B1820")
+function Shade.shape(self: any, kind: string, cf: CFrame, size: Vector3, _color: Color3, alpha: number, _mat: string)
+	self.to:shape(kind, cf, size, DARK, alpha, "smooth")
+end
+function Shade.post(self: any, cf: CFrame, width: number, height: number, _color: Color3, alpha: number, _mat: string)
+	self.to:post(cf, width, height, DARK, alpha, "smooth")
+end
+function Shade.cone(self: any, cf: CFrame, radius: number, height: number, _color: Color3, alpha: number)
+	self.to:cone(cf, radius, height, DARK, alpha)
+end
+function Shade.ring(self: any, cf: CFrame, radius: number, inner: number, _color: Color3, alpha: number, arc: number)
+	self.to:ring(cf, radius, inner, DARK, alpha, arc)
+end
+function Shade.sheet(_self: any) end
+local dull = Kit.Draw.new(shade :: any)
+function Bits.shade(d: Draw, cf: CFrame, size: number, loot: Loot, clock: number)
+	shade.to, dull.low, dull.eye = d.to, d.low, d.eye
+	Look.draw(dull, loot.id, cf, clock, size * 2.2, 1)
+end
+
 return Bits

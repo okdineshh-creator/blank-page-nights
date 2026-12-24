@@ -90,12 +90,18 @@ function Overlay.new(parent: Instance): Overlay
 	return self
 end
 
+-- the whole screen, in pixels
+function Overlay.size(): (number, number)
+	local camera = Workspace.CurrentCamera
+	local size = if camera then camera.ViewportSize else Vector2.new(812, 375)
+	return math.max(1, size.X), math.max(1, size.Y)
+end
+
 -- start a new frame
 function Overlay.begin(self: Overlay)
 	local size = self.gui.AbsoluteSize
 	if size.X < 10 or size.Y < 10 then
-		local camera = Workspace.CurrentCamera
-		size = if camera then camera.ViewportSize else Vector2.new(812, 375)
+		size = Vector2.new(Overlay.size())
 	end
 	self.k = math.max(0.2, math.min(size.Y / 375, size.X / 667))
 	self.w, self.h = size.X / self.k, size.Y / self.k
@@ -324,6 +330,11 @@ function Overlay.zone(self: Overlay, name: string, x: number, y: number, w: numb
 	local k = self.k
 	zone.button.Position = UDim2.fromOffset(x * k, y * k)
 	zone.button.Size = UDim2.fromOffset(w * k, h * k)
+end
+
+-- false: taps go to whatever is behind the show
+function Overlay.listen(self: Overlay, on: boolean)
+	self.catch.Visible = on
 end
 
 function Overlay.curtain(self: Overlay, alpha: number)

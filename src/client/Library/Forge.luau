@@ -1,11 +1,12 @@
 --!strict
 -- Forging by hand: the first half of the show for everything that comes out of the forge, up to the moment the library tears.
 --
--- lay     the empty forge. It stands behind the screen where the player drags emblems into the five bowls (Library.forge)
+-- lay     the open forge: the player carries loot into the five bowls (Hearth.luau)
 -- melt    the emblems hop into the mould one after another, the ink rises and is black
 -- heat    every tap is one breath of the bellows: the fire jumps up, the ink goes from black to white hot
--- strike  a ring closes around the mould, and a tap lets the giant seal hammer fall. The last blow draws the ink up out of
---         the mould, and it hardens in the air: the core. From there on Show.luau goes on
+-- strike  a ring closes around the mould, and a tap lets the giant seal hammer fall
+-- press   the hammer stays down as a lid. Whatever is in there pushes: iron groans, chains tear, steam and light break out,
+--         and rank by rank its colour climbs. Then everything stands still for a moment, and Show.luau lets it burst
 --
 -- What comes out was decided on the server before any of this. A good hand only makes it stronger (points, 0 to 100), so
 -- nothing here may look as if a better blow brought a better rank: the tension grows with the rank and with the number of
@@ -16,6 +17,7 @@ local Content = require(Shared.Content) :: any
 local Kit = require(Shared.Kit)
 local Theme = require(Shared.Theme)
 local Bits = require(script.Parent.Bits)
+local Hearth = require(script.Parent.Hearth)
 local Set = require(script.Parent.Set)
 
 local Ease, Blaze = Kit.Ease, Kit.Blaze
@@ -39,17 +41,29 @@ local KINDS: { [string]: Kind } = {
 	quick = { enter = 0.3, melt = 0.42, pumps = 0, strikes = 1, pace = 0.62, rest = 0.3 }, -- "Forge another", and ten at once
 }
 Forge.Kinds = KINDS
+Forge.Leap = 0.42 -- seconds the beast is in the air after the burst
 
 local HOP = 0.36 -- seconds an emblem is in the air
 local FALL = 0.085 -- and the hammer
 local LATE = 0.34 -- nobody lets the hammer go: it falls by itself this long after the rings have met
 local EARLY = 0.35 -- a tap before this share of the ring's way is not a blow yet
-local OUT = 0.72 -- how long the last blow is on screen before the light goes out
+local OUT = 0.5 -- how long the last blow is on screen before the lid is locked
 local DOWN, READY, PARK = 4.6, 13.6, 19.5 -- how high the face of the hammer hangs: on the ink, before a blow, out of the way
 local FLOOR = Set.Forge.floor
+-- how long after the one before each rank comes, in steps. The way from A to SS is meant to feel far
+local PACE = { 0, 0.75, 0.75, 0.8, 0.95, 1.3, 1.8, 2.3 }
 -- how good a blow was, by its distance from the right moment in seconds
 local GRADES = { { 0.07, 1, "Perfect" }, { 0.16, 0.8, "Great" }, { 0.3, 0.55, "Good" } }
 
+-- when what happens while it is under pressure, in seconds of the press
+export type Press = {
+	ranks: { number }, -- each rank it climbs past
+	climb: number, -- from here on it only goes up, until
+	still: number, -- everything stops, and
+	over: number, -- it bursts
+	jets: { { at: number, turn: number, size: number, sound: string } }, -- steam, bolts and groans, faster and faster
+	snap: { number }, -- the two chains that hold the lid
+}
 export type Work = {
 	kind: Kind,
 	tone: Bits.Tone, -- the colours of the magic it leans to
@@ -72,9 +86,13 @@ export type Work = {
 	factor: number?, -- what the emblems already give
 	most: number?, -- what the hand can add. nil = the server does not count it
 	share: ((points: number) -> number)?,
-	lay: { [number]: Bits.Loot }?, -- while the player still drags: what lies in which bowl
-	laid: { [number]: number }, -- and since when
-	low: number, -- how high the fire burns meanwhile, 0 to 1
+	open: Hearth.Open, -- what the player's hand does before the fire is lit
+	want: number, low: number, -- how high the fire should burn meanwhile, and how high it does, 0 to 1
+	base: number, -- how hot the ink was when the fire was lit
+	press: Press?,
+	taps: { number }, -- the player hits the lid while it is under pressure: another jet of steam
+	hummed: number, -- when the voices of the fire were last set
+	burning: boolean, -- and whether they are on
 }
 export type Options = {
 	kind: string, -- long usual quick
@@ -87,13 +105,8 @@ export type Options = {
 -- ───────────────────────── colours ─────────────────────────
 local PLAIN: Bits.Tone = { main = Theme.hex("FF7A1C"), light = Theme.hex("FFC968"), deep = Theme.hex("8A2408"), glow = Theme.hex("FF8A34") }
 local fires: { [string]: Fire } = {}
--- the fire of an element: white, its light, its colour, black
-local function fireOf(id: string?): (Bits.Tone, Fire, string?)
-	local tone = if id then Content.element[id] else nil
-	if not id or not tone or id == "fire" then
-		return PLAIN, Blaze.fireTone, nil
-	end
-	local old = fires[id]
+local function blaze(name: string, tone: Bits.Tone): Fire
+	local old = fires[name]
 	if not old then
 		local c, light, deep = tone.main, tone.light, tone.deep
 		local made: any = {
@@ -101,13 +114,26 @@ local function fireOf(id: string?): (Bits.Tone, Fire, string?)
 			body = { light, c, c:Lerp(deep, 0.6), deep:Lerp(INK, 0.4) },
 			heart = { WHITE, light:Lerp(WHITE, 0.5), light:Lerp(c, 0.4) },
 			pour = { light:Lerp(WHITE, 0.6), light, c, deep, deep:Lerp(INK, 0.5) },
+			core = { WHITE, light, c, deep, deep:Lerp(INK, 0.7) },
 			glow = tone.glow,
 			vein = { deep, c, light, light:Lerp(WHITE, 0.7) },
 		}
 		old = made
-		fires[id] = made
+		fires[name] = made
 	end
-	return tone, old :: Fire, id
+	return old :: Fire
+end
+-- the fire of an element: white, its light, its colour, black
+local function fireOf(id: string?): (Bits.Tone, Fire, string?)
+	local tone = if id then Content.element[id] else nil
+	if not id or not tone or id == "fire" then
+		return PLAIN, Blaze.fireTone, nil
+	end
+	return tone, blaze(id, tone), id
+end
+-- and the light under the lid, in the colour of the rank it has reached
+local function lightOf(color: Color3): Fire
+	return blaze(color:ToHex(), { main = color, light = color:Lerp(WHITE, 0.55), deep = color:Lerp(INK, 0.6), glow = color })
 end
 
 function Forge.new(o: Options): Work
@@ -115,7 +141,7 @@ function Forge.new(o: Options): Work
 	return {
 		kind = KINDS[o.kind] or KINDS.usual, tone = tone, fire = fire, paint = paint, things = o.things or {},
 		pumped = {}, breath = {}, queued = 0, struck = {}, marks = {}, words = {}, from = 0, drop = nil, mark = 0, word = "", top = READY, early = -9, slow = 0,
-		points = nil, factor = o.factor, most = o.most, share = o.share, lay = nil, laid = {}, low = 0,
+		points = nil, factor = o.factor, most = o.most, share = o.share, open = Hearth.new(), want = 0.12, low = 0, base = 0.06, press = nil, taps = {}, hummed = 0, burning = false,
 	}
 end
 -- another element while the player still drags
@@ -123,7 +149,7 @@ function Forge.lean(w: Work, id: string?)
 	w.tone, w.fire, w.paint = fireOf(id)
 end
 
-local OWN = { lay = true, melt = true, heat = true, strike = true }
+local OWN = { lay = true, melt = true, heat = true, strike = true, press = true }
 -- true for the phases that are played here
 function Forge.runs(phase: string): boolean
 	return OWN[phase] == true
@@ -163,7 +189,9 @@ end
 -- how full the mould is, 0 to 1
 local function filled(self: any): number
 	local w: Work = self.work
-	if self.phase == "lay" or self.phase == "enter" then
+	if self.phase == "lay" then
+		return Hearth.full(w.open)
+	elseif self.phase == "enter" then
 		return 0
 	elseif self.phase ~= "melt" then
 		return 1
@@ -180,15 +208,16 @@ end
 function Forge.heat(self: any): number
 	local w: Work, phase = self.work, self.phase
 	if phase == "lay" or phase == "enter" then
-		return w.low * 0.5
+		return w.low * 0.4 + 0.1 * w.open.strain
 	elseif phase == "melt" then
-		return if w.kind.pumps > 0 then math.max(0.06, w.low * 0.5 * (1 - at(self.t, 0, 0.4))) else Ease.smooth(at(self.t, 0.1, w.kind.melt + 0.3))
+		return if w.kind.pumps > 0 then 0.06 else Ease.smooth(at(self.t, 0.1, w.kind.melt + 0.3))
 	elseif phase == "heat" then
 		local sum = 0
 		for _, time in w.pumped do
 			sum += Ease.back(at(self.clock, time, time + 0.34))
 		end
-		return 0.06 + 0.94 * sum / w.kind.pumps
+		local base = lerp(w.base, 0.06, Ease.smooth(at(self.clock - self.lit, 0, 1.2)))
+		return base + (1 - base) * sum / w.kind.pumps
 	end
 	return 1
 end
@@ -209,6 +238,9 @@ end
 local function might(self: any): number
 	local w: Work = self.work
 	local order = self.win.order
+	if self.phase == "press" then
+		return (0.3 + 0.7 * math.clamp((order - 1) / 4, 0, 1)) * Forge.strain(self)
+	end
 	return math.clamp((order - 2) / 4, 0, 1) * math.clamp(#w.struck / w.kind.strikes, 0, 1)
 end
 
@@ -236,31 +268,164 @@ function Forge.lift(self: any): number
 		if w.drop then
 			return lerp(w.top, DOWN, Ease.inQuad(at(clock, w.drop, w.drop + FALL)))
 		elseif n >= w.kind.strikes then
-			-- the last blow throws it back up into the beam
-			return lerp(DOWN, PARK, Ease.outCubic(at(clock, last + 0.1, last + 0.55)))
+			return DOWN + 0.6 * bump(at(clock, last + 0.05, last + 0.2)) -- from now on it is the lid
 		end
 		local high = READY - 0.6 + (n + 1) / w.kind.strikes * 2.6 -- a little higher every time
 		local begin = if n == 0 then w.from - 0.2 else last + 0.13
 		local x = Ease.smooth(at(clock, begin, w.from + w.kind.pace * 0.8))
 		local shiver = at(clock, w.from + w.kind.pace * 0.7, w.from + w.kind.pace) * sin(clock * 67) * 0.09
 		return lerp(if n == 0 then READY else DOWN, high, x) + shiver
+	elseif phase == "press" then
+		local p, t = w.press :: Press, self.t
+		if t >= p.still then
+			return DOWN + 0.34
+		end
+		local push = Forge.strain(self)
+		local y = DOWN + 0.2 + 0.8 * push * push + 0.34 * push * math.abs(sin(clock * 37))
+		for _, time in p.ranks do
+			y += 1.1 * bump(at(t, time, time + 0.17))
+		end
+		for _, time in w.taps do
+			y += 0.4 * bump(at(clock, time, time + 0.13))
+		end
+		return y
 	end
 	return PARK + 0.14 * sin(clock * 0.8)
 end
 
--- where the core hangs once the last blow has made it: the foot of it, like the foot of the vessel
-function Forge.born(self: any): number?
-	local w: Work = self.work
-	local since = Forge.since(self)
-	if self.phase == "strike" and #w.struck >= w.kind.strikes and since > 0.36 then
-		return 4.3
+-- ───────────────────────── under pressure ─────────────────────────
+local function plan(self: any): Press
+	local win = self.win
+	local great = win.order >= 5 or win.devil or not self.short
+	local step, t = if great then 0.36 else 0.2, if great then 0.5 else 0.26
+	local ranks, jets = {}, {}
+	local function jet(time: number, size: number, sound: string)
+		table.insert(jets, { at = time, turn = #jets * 2.4 + 0.6, size = size, sound = sound })
 	end
-	return nil
+	for g = 1, win.step do
+		if g > 1 then
+			-- what was promised is broken through in one go
+			t += step * (if self.sure and g < self.sure then 0.3 else PACE[g] or 1)
+		end
+		ranks[g] = t
+		jet(t, 0.7 + 0.08 * g, if g % 2 == 1 then "forge.groan" else "forge.steam")
+	end
+	local climb = t + (if great then 0.35 else 0.14)
+	local still = climb + (if great then 2 else 1) -- as long as its sound
+	local time, gap, k = climb + 0.12, if great then 0.36 else 0.26, 0
+	while time < still - 0.05 do
+		k += 1
+		jet(time, 0.9 + 0.5 * at(time, climb, still), if k % 3 == 0 then "forge.groan" elseif k % 3 == 1 then "forge.rivet" else "forge.steam")
+		time += gap
+		gap = math.max(0.09, gap * 0.84)
+	end
+	return {
+		ranks = ranks, climb = climb, still = still, over = still + (if great and win.order >= 5 or win.devil then 0.6 else 0.35), jets = jets,
+		snap = { lerp(climb, still, 0.5), lerp(climb, still, 0.8) },
+	}
+end
+
+-- How hard it pushes, 0 to 1: the gold button in the open forge, later the thing in the mould
+function Forge.strain(self: any): number
+	local w: Work, p, t = self.work, self.work.press, self.t
+	if self.phase == "lay" then
+		return w.open.strain
+	elseif self.phase ~= "press" or not p then
+		return 0
+	end
+	local sum = 0
+	for _, time in p.ranks do
+		sum += Ease.outCubic(at(t, time, time + 0.15))
+	end
+	return 0.2 * at(t, 0, 0.2) + 0.35 * sum / #p.ranks + 0.45 * Ease.inQuad(at(t, p.climb, p.still))
+end
+-- true while everything holds its breath before the burst
+function Forge.still(self: any): boolean
+	local p = self.work.press
+	return self.phase == "press" and p ~= nil and self.t >= p.still
+end
+-- which rank it has reached and how long ago, for the words on screen
+function Forge.step(self: any): (number, number)
+	local n, since, p = 0, 0, self.work.press
+	if p then
+		for g, time in p.ranks do
+			if self.t >= time then
+				n, since = g, self.t - time
+			end
+		end
+	end
+	return n, since
+end
+-- the colour of the light in there
+local function tint(self: any): Color3
+	local n, since = Forge.step(self)
+	local win, p = self.win, self.work.press :: Press
+	local before = if n > 1 then win.steps[n - 1].color else self.work.tone.light
+	local c = if n > 0 then before:Lerp(win.steps[n].color, at(since, 0, 0.08)) else before
+	if win.devil then
+		c = c:Lerp(win.color, Ease.smooth(at(self.t, p.still - 0.7, p.still - 0.2))) -- this one is not on the list
+	end
+	return c
+end
+-- the ledge with the loot. It sinks into the table as soon as the fire is lit
+function Forge.ledge(self: any): CFrame?
+	if self.phase == "lay" then
+		return CF()
+	end
+	local since = self.clock - self.lit
+	return if since < 0.25 and Forge.runs(self.phase) then CF(0, -3.4 * Ease.inQuad(since / 0.25), 0) else nil
+end
+-- how the stone and the hammer tremble
+function Forge.tremble(self: any): CFrame
+	local w: Work, phase, c = self.work, self.phase, self.clock
+	local a = 0
+	if phase == "lay" then
+		a = 0.07 * w.open.strain
+	elseif phase == "press" and not Forge.still(self) then
+		a = 0.03 + 0.16 * Forge.strain(self) ^ 1.5
+		for _, time in (w.press :: Press).ranks do
+			a += 0.22 * exp(-math.max(0, self.t - time) * 9) * (if self.t >= time then 1 else 0)
+		end
+	end
+	if a <= 0 then
+		return CF()
+	end
+	a *= if self.calm then 0.5 else 1
+	return CF(sin(c * 71) * a, math.abs(sin(c * 53)) * a * 0.7, sin(c * 63) * a * 0.8) * ANG(sin(c * 47) * a * 0.02, sin(c * 41) * a * 0.03, sin(c * 59) * a * 0.02)
 end
 
 -- ───────────────────────── the clock ─────────────────────────
 local function passed(self: any, time: number): boolean
 	return self.before < time and self.t >= time
+end
+
+-- The fire simmers while it is small, boils once it is hot, and the stone groans with the strain
+local function hum(self: any)
+	local w: Work, hand = self.work, self.hand
+	if not w.burning then
+		w.burning = true
+		hand:cue("loop", "forge.simmer", 900)
+		hand:cue("loop", "forge.boil", 900)
+	end
+	if self.clock - w.hummed > 0.09 then
+		w.hummed = self.clock
+		local hot = if self.phase == "lay" then 0.12 + 0.7 * w.low else 0.2 + 0.8 * Forge.heat(self)
+		hand:cue("level", "forge.simmer", 1 - 0.6 * hot)
+		hand:cue("level", "forge.boil", hot)
+		local strain = Forge.strain(self)
+		if strain > 0 then
+			hand:cue("level", "forge.strain", strain)
+		end
+	end
+end
+local function silent(self: any)
+	local w: Work = self.work
+	if w.burning then
+		w.burning = false
+		for _, name in { "forge.simmer", "forge.boil", "forge.strain" } do
+			self.hand:cue("quiet", name)
+		end
+	end
 end
 
 -- Everything the player does lights the hall up a little more: the candles, the seal and the eyes of the Wardens
@@ -367,13 +532,21 @@ function Forge.tap(self: any)
 			end
 		end
 		let(self, mark, word)
+	elseif self.phase == "press" and not Forge.still(self) then
+		-- there is nothing left to do but to hit the lid: it answers with more steam, and with nothing else
+		local last = w.taps[#w.taps]
+		if not last or clock - last > 0.13 then
+			table.insert(w.taps, clock)
+			self.hand:cue("sound", "forge.steam", 1.1)
+			self.hand:cue("shake", 0.22)
+		end
 	end
 end
 
 -- The player does not want to watch: half of what the hand can give.
 function Forge.leave(self: any)
 	local w: Work = self.work
-	self.hand:cue("quiet", "forge.heat")
+	silent(self)
 	if not w.points then
 		w.points = 50
 		self.hand:cue("worked", 50)
@@ -385,16 +558,24 @@ function Forge.update(self: any): string?
 	local w: Work, hand, clock, t = self.work, self.hand, self.clock, self.t
 	local kind = w.kind
 	local phase = self.phase
-	if phase == "melt" then
+	if not Forge.still(self) then
+		hum(self)
+	end
+	if phase == "lay" then
 		if passed(self, 0) then
 			hand:cue("music", "library")
-			hand:cue("loop", "forge.heat", kind.melt + kind.pumps * 0.8 + kind.strikes * (kind.pace + kind.rest) + 1.6)
+		end
+		Hearth.update(self, t - math.max(0, self.before))
+	elseif phase == "melt" then
+		if passed(self, 0) then
+			hand:cue("music", "library")
 		end
 		for i = 1, 5 do
 			if passed(self, hop(w, i)) then
 				hand:cue("sound", "library.page", 0.95 + i * 0.05)
 			end
 			if passed(self, hop(w, i) + HOP) then
+				hand:cue("sound", "forge.sizzle", 0.92 + i * 0.05)
 				hand:cue("sound", "library.pour", 0.85 + i * 0.07)
 				hand:cue("sound", "library.chime", SCALE[i])
 				hand:cue("shake", 0.06 + i * 0.02)
@@ -423,7 +604,8 @@ function Forge.update(self: any): string?
 	elseif phase == "strike" then
 		if #w.struck >= kind.strikes then
 			if Forge.since(self) > OUT then
-				return "hush"
+				w.press = plan(self)
+				return "press"
 			end
 		elseif w.drop then
 			if clock >= w.drop + FALL then
@@ -442,6 +624,51 @@ function Forge.update(self: any): string?
 					hand:cue("sound", "library.heart", 1)
 				end
 			end
+		end
+	elseif phase == "press" then
+		local p = w.press :: Press
+		if passed(self, 0) then
+			hand:cue("loop", "forge.strain", 20)
+			hand:cue("sound", "library.chain", 0.7)
+			hand:cue("shake", 0.3)
+		end
+		for g, time in p.ranks do
+			if passed(self, time) then
+				local size = self.win.steps[g].order
+				hand:cue("shake", 0.3 + size * 0.09)
+				hand:cue("flash", self.win.steps[g].color, 0.08 + size * 0.04)
+				if size >= 4 then
+					hand:cue("split", 0.15 + size * 0.07)
+				end
+			end
+		end
+		for _, jet in p.jets do
+			if passed(self, jet.at) then
+				hand:cue("sound", jet.sound, 0.94 + 0.06 * jet.size)
+			end
+		end
+		for k, time in p.snap do
+			if passed(self, time) then
+				hand:cue("sound", "forge.crack", 0.8 + 0.15 * k)
+				hand:cue("shake", 0.5 + 0.2 * k)
+			end
+		end
+		if passed(self, p.climb) then
+			hand:cue("sound", if p.still - p.climb > 1.5 then "forge.climb" else "forge.climbShort", 1)
+		end
+		if t >= p.climb and t < p.still then
+			hand:cue("shake", 0.2 + 0.5 * at(t, p.climb, p.still))
+			if self.win.order >= 4 and passed(self, p.still - 0.75) then
+				hand:cue("sound", "library.heart", 1.1)
+			end
+		end
+		if passed(self, p.still) then
+			-- not a sound. For a devil the music stays away until it tears itself free
+			hand:cue("hush", (p.over - p.still) + (if self.win.devil then 3 else 0))
+			w.burning = false
+		end
+		if t >= p.over then
+			return if self.win.devil then "dread" else "climb"
 		end
 	end
 	return nil
@@ -467,12 +694,27 @@ local function away(s: Shot, k: number): Shot
 	return { pos = s.look + (s.pos - s.look) * k, look = s.look, fov = s.fov, roll = s.roll }
 end
 
+-- closer and closer to the lid, from another side for every rank
+local STRAINS: { Shot } = {
+	{ pos = V3(-4.6, 5.8, -19), look = V3(0, 6.8, 0), fov = 46, roll = -3 },
+	{ pos = V3(6, 4.5, -17), look = V3(0, 7, 0), fov = 48, roll = 4 },
+	{ pos = V3(-4.2, 12.6, -17), look = V3(0, 5.8, 0), fov = 46, roll = -5 },
+	{ pos = V3(7.4, 3.6, -14), look = V3(0, 8, 0), fov = 58, roll = 6 },
+}
+-- The open forge: from above, so that the five bowls do not hide each other, with the ledge along the lower edge. It
+-- stands still, because the numbers of the screens stand over it.
+function Forge.open(aspect: number): Shot
+	local back = math.clamp(2.1 / aspect, 1, 1.65)
+	local look = V3(0, 3.4, -5.6)
+	return { pos = look + V3(0, 21.8, -22.3) * back, look = look, fov = 38, roll = 0 }
+end
+
 function Forge.view(self: any): (Shot, string, number)
 	local w: Work, phase, t, clock = self.work, self.phase, self.t, self.clock
 	local narrow = math.clamp(1.9 / self.aspect, 1, 1.45)
 	local soft = if self.calm then 0.4 else 0
 	if phase == "lay" then
-		return { pos = V3(sin(clock * 0.3) * 0.25, 21.5, -25.5 * narrow), look = V3(0, 4.6, -1.4), fov = 44, roll = 0 }, "lay", 0
+		return Forge.open(self.aspect), "lay", 0
 	elseif phase == "enter" then
 		local x = Ease.outCubic(at(t, 0, self.len.enter))
 		return { pos = V3(lerp(-15, -1, x), lerp(30, 13, x), lerp(-52, -24, x) * narrow), look = V3(0, lerp(9, 5, x), 0), fov = 52, roll = lerp(-6, 0, x) }, "enter", 0
@@ -489,6 +731,20 @@ function Forge.view(self: any): (Shot, string, number)
 		local shot = away(v, (1 - 0.13 * exp(-s * 10) + 0.012 * s) * narrow)
 		shot.fov = v.fov * (1 + 0.05 * exp(-s * 9))
 		return shot, "pump" .. n, soft
+	elseif phase == "press" then
+		local p = w.press :: Press
+		if t >= p.still then
+			-- far away and dark: one line of light, and not a sound
+			return { pos = V3(0, 9.5, -39 * narrow), look = V3(0, 9.6, 0), fov = 46, roll = 0 }, "still", 0
+		elseif t >= p.climb then
+			local x = at(t, p.climb, p.still)
+			local y = Ease.inQuad(x)
+			return { pos = V3(lerp(-4, 0.4, x), lerp(5.4, 6, x), lerp(-21, -11.4, y) * narrow), look = V3(0, lerp(7.4, 6, x), 0), fov = lerp(54, 40, y), roll = lerp(-4, 3, x) }, "climb", if self.calm then 0.4 else 0.1
+		end
+		local step, since = Forge.step(self)
+		local quick = p.still - p.climb < 1.5
+		local v = STRAINS[if quick then 1 else math.max(0, step - 1) % #STRAINS + 1]
+		return away(v, (1 - 0.1 * exp(-since * 11) - 0.03 * since - 0.022 * step) * narrow), if quick then "squeeze" else "squeeze" .. math.max(1, step), if step <= 1 then 0.12 else soft
 	end
 	-- a new place to stand for every blow. The cut comes while the hammer goes up again
 	local n = #w.struck
@@ -500,9 +756,6 @@ function Forge.view(self: any): (Shot, string, number)
 	-- it leans in while the ring closes, and is thrown back by the blow
 	local k = 1 - 0.07 * x + (if now == n then 0.06 * exp(-s * 7) - 0.07 else 0)
 	local shot = away(v, k * narrow)
-	if last then
-		shot.look += V3(0, 1.4 * Ease.smooth(at(s, 0.05, 0.5)), 0)
-	end
 	return shot, "blow" .. now, if n == 0 then 0.45 else soft
 end
 
@@ -518,8 +771,20 @@ function Forge.spot(shot: Shot, w: number, h: number, p: Vector3): (number, numb
 	return w / 2 + v:Dot(r2) * k, h / 2 - v:Dot(u2) * k, k
 end
 
+-- the other way round: the place at height y that lies behind a point of the paper
+function Forge.reach(shot: Shot, w: number, h: number, px: number, py: number, y: number): Vector3
+	local f = (shot.look - shot.pos).Unit
+	local r = f:Cross(V3(0, 1, 0)).Unit
+	local u = r:Cross(f)
+	local k = math.tan(math.rad(shot.fov) / 2) / (h / 2)
+	local dir = f + r * (px - w / 2) * k - u * (py - h / 2) * k
+	local far = if dir.Y < -0.05 then (y - shot.pos.Y) / dir.Y else 60
+	return shot.pos + dir * math.min(far, 60)
+end
+
 -- ───────────────────────── drawing ─────────────────────────
 type On = (d: Draw, layer: string) -> ()
+type Due = (d: Draw, layer: string, turn: number) -> boolean
 
 -- black, then the colour it leans to, then white hot. Rounded, so that the same colours come back
 local function inkAt(w: Work, x: number): Color3
@@ -542,15 +807,7 @@ end
 local function bowls(self: any, d: Draw)
 	local w: Work, clock, phase, t = self.work, self.clock, self.phase, self.t
 	for i = 1, 5 do
-		local thing: Bits.Loot? = nil
-		if w.lay then
-			thing = w.lay[i]
-			if not thing then
-				continue
-			end
-		elseif #w.things > 0 then
-			thing = w.things[(i - 1) % #w.things + 1]
-		end
+		local thing: Bits.Loot? = if #w.things > 0 then w.things[(i - 1) % #w.things + 1] else nil
 		local start = hop(w, i)
 		local x = if phase == "melt" then at(t, start, start + HOP) else 0
 		if x >= 1 then
@@ -559,14 +816,8 @@ local function bowls(self: any, d: Draw)
 		local shine = if thing then thing.light else PALE
 		local from = Set.bowl(i) + V3(0, 1.55 + 0.16 * sin(clock * 1.9 + i * 1.4), 0)
 		if x <= 0 then
-			-- it lands with a small bounce when it is laid in
-			local since = if w.laid[i] then clock - w.laid[i] else 9
-			local size = 0.86 * Ease.back(at(since, 0, 0.26))
-			emblem(d, thing, CF(from + V3(0, 2.6 * (1 - Ease.outCubic(at(since, 0, 0.2))), 0)) * ANG(0, clock * 0.7 + i * 1.3, 0), size, clock + i, 0.12)
-			Bits.glow(d, from, 2.4, shine, 0.22 + 0.5 * exp(-since * 5))
-			if since < 0.6 then
-				d:ring(CF(Set.bowl(i) + V3(0, 0.6, 0)), 1.3 + 2.6 * Ease.outCubic(at(since, 0, 0.5)), 0.3 * (1 - at(since, 0, 0.5)) + 0.03, shine, 1 - at(since, 0, 0.5))
-			end
+			emblem(d, thing, CF(from) * ANG(0, clock * 0.7 + i * 1.3, 0), 0.86, clock + i, 0.12)
+			Bits.glow(d, from, 2.4, shine, 0.22)
 		else
 			local to = V3(0, 4.4, 0)
 			local p = from:Lerp(to, x) + V3(0, 5.2 * bump(x), 0)
@@ -583,7 +834,7 @@ local function fire(self: any, d: Draw, heat: number, ebb: number)
 	local wind = gust(self)
 	local hit = exp(-Forge.since(self) * 5)
 	-- once it is hot, the fire in front ducks, so that one can see the ink
-	local duck = if self.phase == "strike" or self.phase == "hush" then 0.62 else 0.45 * Ease.smooth(at(heat, 0.55, 1)) * (1 - wind)
+	local duck = if self.phase == "strike" or self.phase == "press" then 0.62 else 0.45 * Ease.smooth(at(heat, 0.55, 1)) * (1 - wind)
 	local tall = (1.5 + 2.2 * heat + 2.9 * wind + 1.4 * hit) * ebb
 	if tall < 0.25 then
 		return
@@ -616,9 +867,8 @@ local function billet(self: any, d: Draw, heat: number, full: number, ebb: numbe
 	end
 	local w: Work, clock = self.work, self.clock
 	local n, since = #w.struck, Forge.since(self)
-	local done = n >= w.kind.strikes
-	local top = FLOOR + 1.12 * math.min(1.06, full) - (if done then 0.8 * at(since, 0.05, 0.3) else 0)
-	local hot = inkAt(w, if done then heat * (1 - 0.8 * at(since, 0.3, 0.8)) else heat)
+	local top = FLOOR + 1.12 * math.min(1.06, full)
+	local hot = inkAt(w, heat)
 	d:box(CF(0, (FLOOR + top) / 2, 0), V3(5.52, top - FLOOR, 5.52), hot, 1, "neon")
 	local tone = w.tone
 	Bits.glow(d, V3(0, top + 0.7, 0), 5 + 2.4 * heat, tone.glow, (0.12 + 0.36 * heat + 0.3 * gust(self)) * ebb)
@@ -636,7 +886,7 @@ local function billet(self: any, d: Draw, heat: number, full: number, ebb: numbe
 		end
 	else
 		-- every blow leaves its letter in it
-		local cool = Ease.smooth(at(since, 0.12, 0.55)) * (if done then 0 else 1)
+		local cool = Ease.smooth(at(since, 0.12, 0.55))
 		local again = math.clamp(Forge.ring(self) or 0, 0, 1)
 		d:box(CF(0, top + 0.03, 0), V3(5.3, 0.1, 5.3), CRUST, cool * (0.9 - 0.45 * again), "smooth")
 		if cool > 0.05 then
@@ -686,27 +936,99 @@ local function answer(self: any, d: Draw)
 	end
 end
 
--- The last blow pulls the ink up after the hammer: a column of light that hardens into the core.
-local function column(self: any, d: Draw)
-	local w: Work = self.work
-	if #w.struck < w.kind.strikes then
+-- The hammer lies on the mould like a lid, and something pushes from below.
+local STEAM = { 0.75, 0.6, 0.35, 0 }
+local MIST = { Theme.hex("F4EFE6") }
+local function jet(d: Draw, turn: number, s: number, size: number, hot: Color3)
+	if s < 0 or s > 0.5 then
 		return
 	end
-	local since = Forge.since(self)
-	local tone = w.tone
-	local up = Ease.back(at(since, 0.06, 0.36))
-	local gone = at(since, 0.4, 0.62)
-	if up > 0 and gone < 1 then
-		local h = 10.4 * up
-		d:ball(CF(0, FLOOR + 0.6 + h / 2, 0), V3(4.6 - 0.8 * bump(at(since, 0.06, 0.4)), h, 4.6), tone.light:Lerp(WHITE, 0.45), 1 - gone)
-		for k = 0, 3 do
-			local a = k * pi / 2 + since * 9
-			d:ring(CF(0, FLOOR + 2 + h * (k + 0.5) / 4.6, 0) * ANG(0.2 * sin(a), 0, 0.2 * cos(a)), 3 + 1.4 * bump(at(since, 0.06 + k * 0.04, 0.5 + k * 0.03)), 0.2, tone.light, 1 - gone)
+	-- it shoots out at once and hangs in the air a little longer
+	local x = at(s, 0, 0.5)
+	local dir = V3(sin(turn), 0.26 + 0.3 * rand(turn * 3), -cos(turn)).Unit
+	local foot = V3(sin(turn) * 3.7, 5, -cos(turn) * 3.7)
+	local long = (8 + 7 * size) * Ease.outQuint(at(s, 0, 0.2))
+	for k = 0, if d.low then 0 else 1 do
+		local lean = V3(0, 1.2 + 1.6 * k, 0) * x
+		d:lick(foot, foot + dir * long * 0.33, foot + dir * long * 0.68 + lean * 0.5, foot + dir * long * (1 - 0.2 * k) + lean, 0.7, (3.2 + 1.8 * k) * size * (0.6 + 0.6 * x), MIST, STEAM, (0.85 - 0.3 * k) * (1 - x * x), "soft")
+	end
+	if s < 0.12 then
+		d:emit("soot", Kit.Draw.along(foot + dir * 2, dir), V3(0.6, 1, 0.6), 0.6 * size, 16, Hearth.Steam)
+	end
+	-- a bolt or two come with it
+	d:sparks(foot, s, { n = if d.low then 3 else 6, seed = turn * 5, color = IRON, color2 = GOLD, speed = 22 * size, spread = 0.7, gravity = 40, size = 0.46, life = 0.5, kind = "box", mat = "metal" })
+	d:sparks(foot, s, { n = if d.low then 5 else 10, seed = turn * 9, color = SPARK, color2 = hot, speed = 30 * size, spread = 0.5, gravity = 26, size = 0.22, long = 7, life = 0.42 })
+end
+
+-- the stone gives way: light in its cracks, first in the hearth, then all over the desk
+local function cracks(self: any, d: Draw)
+	local push, clock = Forge.strain(self), self.clock
+	local step = Forge.step(self)
+	local tone = lightOf(if step > 0 then self.win.steps[step].color else self.work.tone.light)
+	Blaze.veins(d, V3(0, 2.73, 0), 9.3, 0.2 + 1.2 * push, { arms = if d.low then 5 else 8, steps = 4, seed = 8, wide = 0.06, heat = 0.55 + 0.45 * push, alpha = 1, t = clock, tone = tone, bare = true })
+	if push > 0.3 then
+		Blaze.veins(d, V3(0, 0.14, 0), 25, 1.25 * at(push, 0.3, 1), { arms = if d.low then 4 else 9, steps = if d.low then 4 else 5, seed = 13, wide = 0.05, heat = 0.8, alpha = 1, t = clock, tone = tone, bare = true })
+	end
+end
+
+local function pressure(self: any, d: Draw)
+	local w: Work, clock, t = self.work, self.clock, self.t
+	local p = w.press :: Press
+	local still, push = Forge.still(self), Forge.strain(self)
+	local color = tint(self)
+	local step, since = Forge.step(self)
+	local lift = Forge.lift(self)
+	local rim = Set.Forge.rim
+	local gap = math.max(0.16, lift - rim)
+	local bright = color:Lerp(WHITE, if still then 0.85 else 0.25 + 0.4 * push)
+	d:box(CF(0, rim + gap / 2, 0), V3(7, gap, 7), bright, 1)
+	if still then
+		-- all that is left of the light is one line
+		Bits.glow(d, V3(0, rim + 0.3, -3.6), 5, color, 0.5)
+		d:light(V3(0, 5.4, -7), color, 26, 0.7)
+		return
+	end
+	local kick = exp(-since * 7) * (if step > 0 then 1 else 0)
+	local mid = V3(0, rim + 0.35, 0)
+	Bits.glow(d, mid + V3(0, 0, -3.8), 5 + 4 * push + 3 * kick, color, 0.22 + 0.16 * push + 0.2 * kick)
+	d:light(V3(0, 5.6, -7.5), color, 40, 0.7 + 0.9 * push + 0.9 * kick)
+	-- light breaks out all around, never the same for long
+	local n = if d.low then 6 else 13
+	local flick = floor(clock * 16)
+	for i = 1, n do
+		local a = i / n * 2 * pi + 0.12 * sin(clock * 0.9 + i)
+		local dir = V3(sin(a), 0.1 + 0.2 * sin(i * 3.1 + clock * 2.3), -cos(a)).Unit
+		local long = (6 + 20 * push + 8 * kick) * (0.45 + 0.55 * rand(i * 3.3 + flick))
+		Bits.ray(d, mid + dir * 3.4, mid + dir * (3.4 + long), 0.3 + 0.2 * push, 1.2 + 1.3 * push, color:Lerp(WHITE, 0.35), 0.35 + 0.3 * push)
+	end
+	-- two chains hold the lid down, until they do not
+	for k, side in { -1, 1 } do
+		local foot, eye = V3(side * 8.8, 1.2, -4.4), V3(side * 3.5, lift + 2.6, -3.4)
+		local torn = t - p.snap[k]
+		if torn < 0 then
+			local x = Ease.outCubic(at(t, 0, 0.12))
+			Bits.chain(d, foot, foot:Lerp(eye, x), 0.25 * sin(clock * 61 + k) * push, IRON, 1.05)
+		elseif torn < 0.9 then
+			d:sparks(foot:Lerp(eye, 0.6), torn, { n = 14, seed = k * 7, color = IRON, color2 = GOLD, speed = 26, spread = 1, gravity = 46, size = 0.7, life = 0.9, kind = "box", mat = "metal" })
+			d:sparks(foot:Lerp(eye, 0.6), torn, { n = 16, seed = k * 11, color = SPARK, color2 = WHITE, speed = 34, spread = 1, gravity = 20, size = 0.24, long = 6, life = 0.5 })
 		end
 	end
-	if since > 0.34 and since < 0.46 then
-		d:emit("roll", CF(0, 9, 0), V3(5, 7, 5), 0.9, 1.1)
-		d:emit("burst", CF(0, 9.4, 0), V3(5, 8, 5), 1.5, 0.8, w.fire.pour)
+	for _, one in p.jets do
+		jet(d, one.turn, t - one.at, one.size, color)
+	end
+	for _, time in w.taps do
+		jet(d, time * 7.3, clock - time, 0.8, color)
+	end
+	-- every rank it climbs past goes through the hall as a wave
+	if step > 0 and since < 0.5 then
+		local x = at(since, 0, 0.36)
+		for k = 0, 1 do
+			d:ring(CF(0, if k == 0 then 0.34 else rim + 0.4, 0), 6 + (if k == 0 then 26 else 13) * Ease.outCubic(x), 1.5 * (1 - x) + 0.05, if k == 0 then color else color:Lerp(WHITE, 0.6), 1 - x)
+		end
+		d:sparks(mid, since, { n = if d.low then 12 else 18 + step * 3, seed = step * 5, color = color, color2 = WHITE, speed = 30 + 3 * step, spread = 0.75, gravity = 24, size = 0.3, long = 6, life = 0.5, from = 3.6 })
+		if since < 0.12 then
+			d:emit("roll", CF(0, 0.6, 0), V3(20, 0.3, 20), 1.2, 0.5)
+		end
 	end
 end
 
@@ -781,23 +1103,91 @@ function Forge.core(d: Draw, root: CFrame, glow: number, color: Color3, clock: n
 	end
 end
 
--- the forge while it stands on the desk. ebb = how much of its light is left, desk = where the desk is
-function Forge.draw(self: any, d: Draw, on: On)
-	local w: Work, phase, t = self.work, self.phase, self.t
-	local ebb = 1
-	if phase == "hush" then
-		ebb = 1 - 0.9 * Ease.smooth(at(t, 0, self.len.hush * 0.55))
+-- It bursts: a white heart, a pillar of light up to the roof, the stones of the forge in every direction. s = seconds since
+local WRECK = 1.7
+local STONE = Theme.hex("3B3634")
+local BEAM = { 1, 0.95, 0.8, 0.35 }
+function Forge.wreck(self: any, d: Draw, s: number, color: Color3)
+	if s > WRECK then
+		return
 	end
+	local order = self.win.order
+	local big = 0.85 + order * 0.09
+	local hot, soft = color:Lerp(WHITE, 0.6), if self.calm then 0.4 else 1
+	local mid = V3(0, 6.2, 0)
+	Blaze.blast(d, V3(0, 4.4, 0), s, 22 * big, lightOf(color))
+	-- the pillar: there at once, thin again half a second later
+	local x = at(s, 0, 0.62 + 0.05 * order)
+	if x < 1 then
+		local wide = (12 * big) * (1 - Ease.outQuad(x)) + 0.5
+		d:lick(V3(0, 0, 1.5), V3(0, 34, 1.5), V3(0, 68, 1.5), V3(0, 104, 1.5), wide * 2.2, wide * 2.8, Bits.run(hot, color), BEAM, 0.85 * soft * (1 - x * x), "soft")
+		d:post(CF(0, 52, 2), wide * 0.5, 104, hot:Lerp(WHITE, 0.6), (1 - x) * soft)
+	end
+	d:ball(mid, 13 * big * Ease.outQuint(at(s, 0, 0.1)), hot:Lerp(WHITE, 0.5), (1 - at(s, 0.03, 0.12)) * 0.9 * soft)
+	-- waves: two over the ground, one standing
+	for k = 0, 1 do
+		local y = at(s, k * 0.07, 0.42 + k * 0.12)
+		d:ring(CF(0, Set.BookTop + 0.3 + k * 0.5, 0), 4 + (46 - 14 * k) * Ease.outQuint(y) * big, 3.2 * (1 - y) + 0.05, if k == 0 then hot else WHITE, 1 - y)
+	end
+	local y = at(s, 0, 0.32)
+	d:ring(CF(mid) * ANG(pi / 2 - 0.2, 0, 0.3), 3 + 27 * Ease.outQuint(y) * big, 1.7 * (1 - y) + 0.05, WHITE, 1 - y)
+	-- blocks of the forge, their broken sides still glowing. They fly fast and fall heavy
+	local n = if d.low then 8 else 18
+	for i = 1, n do
+		-- none straight at the camera: there it would cover the beast
+		local a = 0.55 + (2 * pi - 1.1) * (i - rand(i * 3.1)) / n
+		local out = (26 + 22 * rand(i * 5.7)) * big
+		local up = 16 + 26 * rand(i * 7.3)
+		local p = V3(sin(a) * (3.4 + out * s), 4 + up * s - 38 * s * s, -cos(a) * (3.4 + out * s))
+		if p.Y > -14 then
+			local size = 1.1 + 1.9 * rand(i * 2.3)
+			local cf = CF(p) * ANG(s * (6 + 7 * rand(i)), i + s * 8, s * 4)
+			d:box(cf, V3(size * 1.3, size, size), STONE, 1, "stone")
+			if i % 2 == 0 and s < 1 then
+				d:box(cf * CF(0, -size * 0.42, 0), V3(size * 1.1, size * 0.24, size * 0.84), color, 1 - s)
+			end
+			if s < 0.4 and not d.low then
+				d:beam(p, p - V3(sin(a) * out, up - 76 * s, -cos(a) * out).Unit * 6 * (1 - s / 0.4), 0.7, hot, 0.5 * (1 - s / 0.4))
+			end
+		end
+	end
+	d:sparks(mid, s, { n = 34 + order * 6, seed = 7, color = color, color2 = WHITE, speed = 58 * big, gravity = 18, drag = 2.4, size = 0.5, long = 8, life = 0.8 })
+	d:sparks(mid, s, { n = 20, seed = 12, color = IRON, color2 = GOLD, speed = 40, gravity = 58, size = 0.9, life = 1.1, kind = "box", mat = "metal" })
+	d:sparks(mid, s, { n = 26, seed = 9, color = SPARK, color2 = hot, speed = 24, spread = 0.8, gravity = 30, size = 0.3, long = 4, life = 1.5 })
+	if s < 0.16 then
+		d:emit("embers", CF(mid), V3(5, 3, 5), 1.5, 2)
+		d:emit("dust", CF(0, Set.BookTop + 0.4, 0), V3(16, 0.3, 16), 1.6, 1)
+	end
+	d:light(V3(0, 7, -6), hot, 70, 6 * (1 - at(s, 0, 0.8)) * soft)
+end
+-- and where the hammer is then
+function Forge.thrown(s: number): CFrame?
+	return if s > 0.75 then nil else CF(3 * s, DOWN + 96 * s, 9 * s) * ANG(s * 3.1, s * 2, -s * 5)
+end
+
+-- The forge while it stands on the desk. on and due pick the layer (Show.luau): fire, cracks and stones in the air change
+-- in every second frame only on a weak phone
+function Forge.draw(self: any, d: Draw, on: On, due: Due)
+	local w: Work, phase, t = self.work, self.phase, self.t
+	local ebb = if Forge.still(self) then 0.06 else 1
 	local heat = Forge.heat(self)
 	on(d, "forge")
-	billet(self, d, heat, filled(self), ebb)
+	if phase ~= "press" then
+		billet(self, d, heat, filled(self), ebb)
+	end
 	pillars(self, d)
 	on(d, "bowls")
-	if phase == "lay" or phase == "enter" or phase == "melt" then
+	if phase == "lay" then
+		Hearth.draw(self, d)
+	elseif phase == "enter" or phase == "melt" then
 		bowls(self, d)
 	end
-	on(d, "flames")
-	fire(self, d, if phase == "lay" or phase == "enter" then 0.12 + 0.6 * w.low else 0.15 + 0.85 * heat, ebb)
+	if due(d, "flames", 1) then
+		fire(self, d, if phase == "lay" or phase == "enter" then 0.12 + 0.6 * w.low else 0.15 + 0.85 * heat, ebb)
+	end
+	if phase == "press" and ebb == 1 and due(d, "cracks", 0) then
+		cracks(self, d)
+	end
 	-- the chains it hangs on
 	on(d, "chains")
 	local lift, lug = Forge.lift(self), Set.Forge.lug
@@ -825,7 +1215,6 @@ function Forge.draw(self: any, d: Draw, on: On)
 		end
 	elseif phase == "strike" then
 		answer(self, d)
-		column(self, d)
 		-- the ring that closes, on the stones of the hearth
 		local x = Forge.ring(self)
 		if x then
@@ -834,9 +1223,10 @@ function Forge.draw(self: any, d: Draw, on: On)
 			d:ring(CF(0, 5.05, 0), r, 0.3 + 0.25 * math.clamp(x, 0, 1), w.tone.light:Lerp(WHITE, 0.3), alpha * 0.9)
 			d:ring(CF(0, 5.05, 0), 4.9, 0.16, PALE, 0.5 + 0.5 * math.clamp(x, 0, 1))
 		end
+	elseif phase == "press" then
+		pressure(self, d)
 	end
-	on(d, "omen")
-	if phase == "strike" or phase == "hush" then
+	if (phase == "strike" or phase == "press" and ebb == 1) and due(d, "omen", 0) then
 		omen(self, d, ebb)
 	end
 	on(d, "main")

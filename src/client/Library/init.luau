@@ -2,7 +2,9 @@
 -- The Endless Library on this phone: plays the show for everything the altar and the vessel give.
 --   Library.start()        once. Builds the set quietly in the background
 --   Library.play(result)   for every Reveal. Results that arrive while one plays wait their turn
---   Library.busy()         true while the show has the screen, the camera and the buttons
+--   Library.forge(ready)   opens the forge and leaves the buttons to the screens. Returns what they steer it with (Handle.luau)
+--   Library.busy()         true while a show has the screen, the camera and the buttons
+--   Library.holds()        true while the light and the camera belong to it, so also in the open forge
 --   Library.stop()         ends it at once and puts everything back
 -- What was won is already saved on the server before any of this starts. If the show ever breaks, the player
 -- gets the screen back and a plain message with the name.
@@ -17,10 +19,12 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Content = require(Shared.Content)
 local Sounds = require(Shared.Content.Sounds)
 local Try = require(Shared.Util.Try)
 local Card = require(script.Card)
 local Devil = require(script.Devil)
+local Handle = require(script.Handle)
 local Overlay = require(script.Overlay)
 local Pieces = require(script.Pieces)
 local Ranks = require(script.Ranks)
@@ -61,7 +65,11 @@ local queue: { Result } = {}
 local running = false
 local turn = 0 -- goes up whenever a show ends, so a stopped one never carries on
 local undo: { () -> () } = {}
-local held = false -- the show has the buttons, the camera and the light
+local held = false -- the camera, the light and Roblox's own buttons are ours
+local grip = false -- and all keys and taps, too
+local open: Handle.Handle? = nil -- the forge is open: the screens steer it
+local laying = false -- they have the keys and the taps, no show runs
+local shut = false -- the player has gone away from it
 local show: Show.Show? = nil
 local info: Card.Info? = nil
 local answer: string? = nil -- the button that was pressed: close again
@@ -181,14 +189,44 @@ local function still(): Enum.ContextActionResult
 	return Enum.ContextActionResult.Sink
 end
 
+-- Every key and tap belongs to the show now. The screens leave as well, or only their edges if they opened the forge
+local function grab(all: boolean)
+	if grip then
+		return
+	end
+	grip = true
+	if all then
+		tell(screens(), "close")
+	end
+	tell(screens(), "hud", false)
+	if overlay then
+		overlay:listen(true)
+	end
+	-- above Roblox's own controls, so the character stands still and no spell goes off
+	local above = Enum.ContextActionPriority.High.Value + 100
+	ContextActionService:BindActionAtPriority("LibraryKeys", key, false, above, table.unpack(KEYS :: { any }))
+	local actions = ContextActionService :: any -- the checker does not know that PlayerActions may be bound too
+	actions:BindActionAtPriority(
+		"LibraryStill", still, false, above,
+		Enum.PlayerActions.CharacterForward, Enum.PlayerActions.CharacterBackward, Enum.PlayerActions.CharacterLeft,
+		Enum.PlayerActions.CharacterRight, Enum.PlayerActions.CharacterJump, Enum.KeyCode.Thumbstick1, Enum.KeyCode.Thumbstick2
+	)
+end
+local function loose()
+	if overlay then
+		overlay:listen(false)
+	end
+	if grip then
+		grip = false
+		ContextActionService:UnbindAction("LibraryKeys")
+		ContextActionService:UnbindAction("LibraryStill")
+		tell(screens(), "hud", true)
+	end
+end
+
+-- Roblox's own things make room
 local function hold()
 	held = true
-	local UI = screens()
-	tell(UI, "close")
-	tell(UI, "hud", false)
-	table.insert(undo, function()
-		tell(UI, "hud", true)
-	end)
 	for _, kind in { Enum.CoreGuiType.PlayerList, Enum.CoreGuiType.Chat, Enum.CoreGuiType.Backpack, Enum.CoreGuiType.EmotesMenu, Enum.CoreGuiType.Health } do
 		pcall(function()
 			if StarterGui:GetCoreGuiEnabled(kind) then
@@ -205,19 +243,18 @@ local function hold()
 			GuiService.TouchControlsEnabled = true
 		end)
 	end
-	-- above Roblox's own controls, so the character stands still and no spell goes off
-	local above = Enum.ContextActionPriority.High.Value + 100
-	ContextActionService:BindActionAtPriority("LibraryKeys", key, false, above, table.unpack(KEYS :: { any }))
-	local actions = ContextActionService :: any -- the checker does not know that PlayerActions may be bound too
-	actions:BindActionAtPriority(
-		"LibraryStill", still, false, above,
-		Enum.PlayerActions.CharacterForward, Enum.PlayerActions.CharacterBackward, Enum.PlayerActions.CharacterLeft,
-		Enum.PlayerActions.CharacterRight, Enum.PlayerActions.CharacterJump, Enum.KeyCode.Thumbstick1, Enum.KeyCode.Thumbstick2
-	)
-	table.insert(undo, function()
-		ContextActionService:UnbindAction("LibraryKeys")
-		ContextActionService:UnbindAction("LibraryStill")
+	-- the open forge takes no keys, but nobody should walk away while they look at it
+	local scripts = Players.LocalPlayer:FindFirstChild("PlayerScripts")
+	local module = Try.load(scripts, "PlayerModule")
+	local ok, controls = pcall(function()
+		return module:GetControls()
 	end)
+	if ok and controls then
+		tell(controls, "Disable", controls)
+		table.insert(undo, function()
+			tell(controls, "Enable", controls)
+		end)
+	end
 end
 
 local function release()
@@ -235,6 +272,7 @@ local function leave()
 	if stage then
 		stage:close()
 	end
+	loose()
 	if held then
 		held = false
 		tell(part("Sound"), "music", nil)
@@ -266,11 +304,11 @@ local function uploaded(name: string): boolean
 	end
 	return there[file]
 end
-local function cue(kind: string, a: any, b: any)
+local function cue(kind: string, a: any, b: any, c: any)
 	if kind == "sound" then
 		local other = BORROW[a]
 		if not other or uploaded(a) then
-			tell(part("Sound"), "play", a, { pitch = b or 1 })
+			tell(part("Sound"), "play", a, { pitch = b or 1, volume = c })
 		elseif other[3] and show and not show.skipped then
 			local mine = show
 			task.delay(other[3], function()
@@ -285,6 +323,11 @@ local function cue(kind: string, a: any, b: any)
 		tell(part("Sound"), "play", a, { seconds = b })
 	elseif kind == "quiet" then
 		tell(part("Sound"), "stop", a)
+	elseif kind == "level" then
+		-- a sound that goes on follows the scene. Strained stone groans higher and higher
+		tell(part("Sound"), "level", a, b, if a == "forge.strain" then 0.8 + 0.5 * b else nil)
+	elseif kind == "hush" then
+		tell(part("Sound"), "hush", a)
 	elseif kind == "worked" then
 		-- the hammer has fallen for the last time. This only makes what came out stronger
 		if job then
@@ -335,7 +378,9 @@ local function frame(dt: number)
 		set:frame(now, dt)
 		lightUp(pen, set)
 		words.waiting = answer == "again"
-		Card.draw(pen :: any, now, words)
+		if now.phase ~= "lay" then
+			Card.draw(pen :: any, now, words)
+		end
 		slow = if dt > 0.045 then slow + dt else math.max(0, slow - dt * 2)
 		if slow > 1.5 and not set.canvas.low then
 			set.canvas.low, set.draw.low = true, true -- fewer sparks and pages from here on
@@ -361,6 +406,9 @@ end
 -- draws the curtain. Returns false if the show was stopped meanwhile
 local function curtain(to: number, time: number): boolean
 	local mine = turn
+	if veil.alpha == to then
+		return true
+	end
 	veil.from, veil.to, veil.t, veil.time = veil.alpha, to, 0, time
 	while turn == mine and veil.time > 0 do
 		task.wait()
@@ -369,7 +417,8 @@ local function curtain(to: number, time: number): boolean
 end
 
 -- ───────────────────────── one result ─────────────────────────
-local function perform(result: Result, set: Stage.Stage, pen: Overlay.Overlay)
+-- before = the show of the open forge, if this one goes on in the same picture
+local function perform(result: Result, set: Stage.Stage, pen: Overlay.Overlay, before: Show.Show?)
 	local win, gift, all = Wins.best(result.items)
 	local own = view()
 	local vessel = result.source == "vessel"
@@ -393,7 +442,7 @@ local function perform(result: Result, set: Stage.Stage, pen: Overlay.Overlay)
 	end
 	job = if work and result.work then result.work.id else nil
 	local mine = turn
-	show, answer = nil, nil -- the last winner leaves behind the curtain
+	show, answer = before, nil -- the last winner leaves behind the curtain. The open forge waits until the models are there
 	set:cast(win, gift)
 	if turn ~= mine then
 		return
@@ -414,11 +463,13 @@ local function perform(result: Result, set: Stage.Stage, pen: Overlay.Overlay)
 		luck = result.luck,
 		waiting = false,
 	}
-	veil.from, veil.to, veil.t, veil.time = 1, 0, 0, OPEN
+	if not before then
+		veil.from, veil.to, veil.t, veil.time = 1, 0, 0, OPEN
+	end
 	show = Show.new(set :: any, win, {
 		bright = result.aspect ~= "burning", short = not long, calm = set.calm, aspect = pen.w / pen.h, all = all :: any, gift = gift,
 		sure = if result.sure and win.letter then Ranks.find(Ranks.beast, result.sure) else nil, loot = Wins.loot(result.loot), luck = result.luck,
-		work = work,
+		work = work, after = before, start = if before then "heat" else nil,
 	})
 	local ended = 0
 	while true do
@@ -456,7 +507,7 @@ local function finish()
 	if overlay then
 		overlay:show(false)
 	end
-	running = false
+	running, laying, open = false, false, nil
 end
 
 -- Something broke: give everything back and at least say what was won.
@@ -481,46 +532,45 @@ function fail(why: string)
 	end
 end
 
-local function run()
-	local pen, set = overlay :: Overlay.Overlay, stage :: Stage.Stage
+-- closes the curtain and gets everything ready behind it. Returns false if it was stopped meanwhile
+local function enter(pen: Overlay.Overlay, set: Stage.Stage, all: boolean): boolean
 	veil.alpha, veil.time, slow = 0, 0, 0
 	set.calm = isCalm()
 	pen:show(true)
 	RunService:BindToRenderStep(STEP, Enum.RenderPriority.Camera.Value + 1, step)
 	hold()
+	if all then
+		grab(true)
+	else
+		pen:listen(false)
+	end
 	tell(part("Stage"), "release") -- the scene of an ultimate may still have the camera
 	if not curtain(1, CLOSE) then
-		return
+		return false
 	end
 	local mine, since = turn, os.clock()
 	while filming() and os.clock() - since < 1 do
 		task.wait()
 		if turn ~= mine then
-			return
+			return false
 		end
 	end
 	-- usually built long ago; if not, hurry
 	set.budget = 0.014
 	set:prepare()
 	if turn ~= mine then
-		return
+		return false
 	end
 	if isLow() then
 		set.canvas.low, set.draw.low = true, true -- the setting may have changed since the set was built
 	end
 	pen:measure()
 	set:begin()
-	local opening = true
-	while queue[1] do
-		if not opening and not curtain(1, CLOSE) then
-			return
-		end
-		opening = false
-		perform(table.remove(queue, 1) :: Result, set, pen)
-		if turn ~= mine then
-			return
-		end
-	end
+	return true
+end
+
+-- back to the game
+local function exit()
 	if curtain(1, CLOSE) then
 		show, info = nil, nil
 		leave()
@@ -533,9 +583,99 @@ local function run()
 	end
 end
 
+-- Everything in the queue, one after the other. before = the open forge, for the first one
+local function through(pen: Overlay.Overlay, set: Stage.Stage, before: Show.Show?, closed: boolean): boolean
+	local mine = turn
+	while queue[1] do
+		if not before and not closed and not curtain(1, CLOSE) then
+			return false
+		end
+		closed = false
+		perform(table.remove(queue, 1) :: Result, set, pen, before)
+		before = nil
+		if turn ~= mine then
+			return false
+		end
+	end
+	return true
+end
+
+local function run()
+	local pen, set = overlay :: Overlay.Overlay, stage :: Stage.Stage
+	if enter(pen, set, true) and through(pen, set, nil, true) then
+		exit()
+	end
+end
+
+-- ───────────────────────── the open forge ─────────────────────────
+-- Nothing is decided yet, so nobody is in there. The show only needs somebody to ask for
+local function empty(): Show.Show
+	local set = stage :: Stage.Stage
+	local w, h = Overlay.size()
+	local id = next(Content.beast) :: string
+	return Show.new(set :: any, Wins.read({ kind = "beast", id = id }), { bright = true, short = true, calm = isCalm(), aspect = w / h, work = { kind = "usual" }, start = "lay" })
+end
+
+local function layOut(ready: () -> ())
+	local pen, set = overlay :: Overlay.Overlay, stage :: Stage.Stage
+	local mine = turn
+	if not enter(pen, set, false) then
+		return
+	end
+	local ok, why = pcall(ready)
+	if not ok then
+		warn(`[Endless Library] the screens could not open the forge: {why}`)
+	end
+	while not shut do
+		if not curtain(0, OPEN) then
+			return
+		end
+		while not queue[1] and not shut do
+			task.wait()
+			if turn ~= mine then
+				return
+			end
+			local now = show
+			if now then
+				now.aspect = pen.w / pen.h
+			end
+		end
+		if shut then
+			break
+		end
+		-- a beast was forged: the fire is lit in the same picture. Anything else gets the curtain
+		laying = false
+		local result = queue[1]
+		grab(false)
+		local same = result.source == "forge" and result.items[1].kind ~= "book"
+		if not through(pen, set, if same then show else nil, false) or not curtain(1, CLOSE) then
+			return
+		end
+		if not shut then
+			show, info = empty(), { source = "forge" }
+			laying = true
+			loose()
+		end
+	end
+	exit()
+end
+
 -- ───────────────────────── for the rest of the game ─────────────────────────
 function Library.busy(): boolean
+	return running and not (laying and #queue == 0)
+end
+function Library.holds(): boolean
 	return running
+end
+
+local function begin(job_: () -> ())
+	running = true
+	task.spawn(function()
+		local ok, why = (xpcall :: any)(job_, trace)
+		if not ok then
+			fail(tostring(why))
+		end
+	end)
 end
 
 function Library.play(result: any?)
@@ -544,14 +684,33 @@ function Library.play(result: any?)
 	end
 	Library.start()
 	if not running and queue[1] then
-		running = true
-		task.spawn(function()
-			local ok, why = (xpcall :: any)(run, trace)
-			if not ok then
-				fail(tostring(why))
-			end
-		end)
+		begin(run)
 	end
+end
+
+-- Opens the forge. Strokes of ink cover the screen, ready() is called behind them, then both open together. What is told
+-- to the handle before that counts already. nil while a show has the screen.
+function Library.forge(ready: any): Handle.Handle?
+	if type(ready) ~= "function" or running and not laying then
+		return nil
+	end
+	Library.start()
+	if running then
+		finish() -- it was just being closed, or somebody asks twice
+	end
+	show, info, laying, shut = empty(), { source = "forge" }, true, false
+	local mine = turn
+	open = Handle.new(function()
+		return if turn == mine and laying and show and show.phase == "lay" then show else nil
+	end, Overlay.size, function()
+		if turn == mine then
+			shut = true
+		end
+	end)
+	begin(function()
+		layOut(ready)
+	end)
+	return open
 end
 
 function Library.stop()

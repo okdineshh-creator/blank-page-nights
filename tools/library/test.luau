@@ -140,6 +140,15 @@ local function phone(options)
 		end
 		return list
 	end
+	-- the strokes of ink between two pictures
+	function p.covered()
+		for _, thing in me.PlayerGui.LibraryShow:GetDescendants() do
+			if thing.Name == "Curtain" then
+				return thing.BackgroundTransparency < 0.98
+			end
+		end
+		error("there is no curtain")
+	end
 	function p.tap()
 		for _, thing in me.PlayerGui.LibraryShow:GetChildren() do
 			if thing.Name == "Tap" then
@@ -286,7 +295,7 @@ end
 -- Skip in every phase, for a knight and for a devil
 local SKIP = {
 	skip = { result = ALLY, name = "Ringer", button = "Continue", phases = { "enter", "fill", "hush", "split", "pull", "land", "crack", "climb" } },
-	skip2 = { result = DEVIL, name = "Infernal Overlord", button = "See its grimoire", phases = { "pull", "land", "dread", "tear", "climb", "gift" } },
+	skip2 = { result = DEVIL, name = "Infernal Overlord", button = "See its grimoire", phases = { "press", "dread", "tear", "climb", "gift" } },
 }
 for name, plan in SKIP do
 run(name, function()
@@ -519,7 +528,7 @@ run("hands", function()
 		end
 		return show.phase == "heat"
 	end
-	local ALL = "melt heat strike hush split pull land crack climb card"
+	local ALL = "melt heat strike press climb card"
 
 	local result = forged("A")
 	result.first = true
@@ -539,7 +548,7 @@ run("hands", function()
 	check("the later ones are shorter", #show.work.struck == 3 and #show.work.pumped == 3)
 	close()
 
-	for _, phase in { "enter", "melt", "heat", "strike", "hush" } do
+	for _, phase in { "enter", "melt", "heat", "strike", "press" } do
 		asked, box.show = {}, nil
 		p.reveal(forged("S"))
 		for _ = 1, 600 do
@@ -551,7 +560,7 @@ run("hands", function()
 		check("reached " .. phase, box.show and box.show.phase == phase)
 		check("Skip in " .. phase, p.press("skip"))
 		check("card after Skip in " .. phase, wait(p, "Continue", false, 4) < 4 and p.words()["Rank S"])
-		check("Skip in " .. phase .. " still counts once", #asked == 1 and asked[1][1] == "ForgeWork" and (phase == "hush" or asked[1][3] == 50), asked[1] and asked[1][3])
+		check("Skip in " .. phase .. " still counts once", #asked == 1 and asked[1][1] == "ForgeWork" and (phase == "press" or asked[1][3] == 50), asked[1] and asked[1][3])
 		close()
 	end
 
@@ -566,7 +575,7 @@ run("hands", function()
 		result.items[i] = { kind = "beast", id = "amberhorn", rank = "E", isNew = i == 2, star = 0, ultra = if i == 2 then nil else 1 }
 	end
 	order, seen, show = play(result, good, "See all 5")
-	check("several at once: one blow", #show.work.struck == 1 and #show.work.pumped == 0 and order == "enter melt strike hush split pull land crack climb card", order)
+	check("several at once: one blow", #show.work.struck == 1 and #show.work.pumped == 0 and order == "enter melt strike press climb card", order)
 	close()
 	check("the list knows the factor", wait(p, "5 beasts", false, 3) < 3 and p.words()["Forge factor x1.35"])
 	close()
@@ -579,6 +588,193 @@ run("hands", function()
 	p.sim.game:GetService("GuiService").ReducedMotionEnabled = false
 	check("free at the end", not p.Library.busy())
 	p.same("after working the forge", before)
+	errors(p)
+end)
+
+run("open", function()
+	-- the forge as the screens use it: everything a finger can do, then the fire is lit in the same picture, and back again
+	local p = phone()
+	p.sim:run(3)
+	local before = p.look()
+	local box = watch(p)
+	local Hearth = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Hearth")
+	local Set = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Set")
+	local Sound, heard = p.get("Sound"), {}
+	for _, name in { "play", "stop", "level", "hush" } do
+		local real = Sound[name]
+		Sound[name] = function(what, ...)
+			table.insert(heard, name .. " " .. tostring(what))
+			return real(what, ...)
+		end
+	end
+	local function count(what)
+		local n = 0
+		for _, one in heard do
+			n += if one == what then 1 else 0
+		end
+		return n
+	end
+	p.Actions.ask = function() end
+
+	check("nothing opens without a function to call", p.Library.forge() == nil and not p.Library.holds())
+	local ready = 0
+	local forge = p.Library.forge(function()
+		ready += 1
+	end)
+	check("there is a handle at once", forge ~= nil and p.Library.holds() and not p.Library.busy())
+	forge:shelf({ { id = "gem", n = 3 }, { id = "horn", n = 0 }, nil, { id = "gear", n = 9 }, { id = "scrap", n = 2 } })
+	p.sim:run(1.2)
+	check("ready is called once", ready == 1, ready)
+	check("the screens keep keys and taps", p.sim.actions.LibraryKeys == nil and p.sim.actions.LibraryStill == nil and not p.words().Skip)
+	check("the camera is mine", p.sim.camera.CameraType.Name == "Scriptable" and forge:alive())
+	local show = box.show
+	local o = show.work.open
+	check("what was told before counts", o.shelf[1] and o.shelf[2].n == 0 and not o.shelf[3] and o.shelf[5] and not o.shelf[6])
+
+	-- where things are: a small phone has to be able to hit them
+	local wide, high = p.sim.viewport.X, p.sim.viewport.Y
+	local last = nil
+	for i = 1, 5 do
+		local at = forge:spot(i)
+		check(`bowl {i} is in the middle half`, at.X > wide * 0.25 and at.X < wide * 0.75 and at.Y > high * 0.2 and at.Y < high * 0.7, at)
+		check(`bowl {i} can be told from the one before`, not last or (at - last).Magnitude > high * 0.14, last and (at - last).Magnitude)
+		last = at
+	end
+	for n = 1, 6 do
+		local at = forge:shelfSpot(n)
+		check(`place {n} on the ledge is free of the numbers`, at.X > wide * 0.27 and at.X < wide * 0.73 and at.Y > high * 0.78 and at.Y < high * 0.9, at)
+	end
+	local mould = forge:spot("mould")
+	check("the mould is in the middle", math.abs(mould.X - wide / 2) < 2 and mould.Y > high * 0.15 and mould.Y < high * 0.6, mould)
+
+	-- a finger
+	forge:lift(3) -- an empty place
+	check("nothing comes from an empty place", o.hand == nil)
+	forge:lift(1)
+	forge:move(forge:spot(2))
+	forge:near(2)
+	p.sim:run(0.3)
+	check("a piece hangs under the finger", o.hand and (o.hand.p - Set.bowl(2)).Magnitude < 5, o.hand and o.hand.p)
+	local time = forge:drop(2)
+	check("it falls hard", time > 0.05 and time < 0.2 and not o.bowls[2], time)
+	p.sim:run(time + 0.05)
+	check("and lies in its bowl", o.bowls[2] and o.bowls[2].thing.id == "gem" and count("play forge.sizzle") == 1)
+	forge:take(2)
+	p.sim:run(0.1)
+	time = forge:drop(nil)
+	check("it can go back", not o.bowls[2] and not o.hand and time > 0 and time < 0.4, time)
+	p.sim:run(0.5)
+
+	-- all five at once, without a finger
+	local most = 0
+	for i, id in { "gem", "horn", "gear", "scrap", "gem" } do
+		most = math.max(most, forge:lay(i, id))
+	end
+	check("one hit after the other", most > 0.4 and most < 0.8, most)
+	check("the same again changes nothing", forge:lay(1, "gem") >= 0)
+	p.sim:run(most + 0.1)
+	local full = 0
+	for i = 1, 5 do
+		full += if o.bowls[i] then 1 else 0
+	end
+	check("all five are there", full == 5, full)
+	forge:links({ true, false, true, false, true })
+	forge:lean("water")
+	forge:heat(0.8)
+	p.sim:run(0.5)
+	check("the fire follows", show.work.low > 0.6 and o.links[1] and not o.links[2] and o.links[5])
+	forge:lean(nil)
+	forge:strain(0.5)
+	p.sim:run(0.4)
+	check("some of it runs over", Hearth.gone(o, 1) == 1 and Hearth.gone(o, 5) < 0.5 and count("play forge.strain") == 1)
+	forge:strain(1)
+	p.sim:run(0.4)
+	check("all of it is in the mould", Hearth.full(o) > 0.99, Hearth.full(o))
+	forge:strain(0) -- the server said no
+	p.sim:run(0.8)
+	check("and back in the bowls", Hearth.full(o) == 0 and count("stop forge.strain") >= 1)
+	forge:strain(1)
+	p.sim:run(0.5)
+
+	-- the server says yes
+	local order = {}
+	local function play(result, button)
+		p.reveal(result)
+		order = {}
+		for _ = 1, 900 do
+			p.sim:run(1 / 20)
+			local now = box.show
+			if now and now ~= show and order[#order] ~= now.phase then
+				table.insert(order, now.phase)
+			end
+			if p.words()[button or "Continue"] then
+				return true
+			end
+		end
+		return false
+	end
+	p.reveal(forged("S"))
+	local covered = false
+	for _ = 1, 12 do
+		p.sim:run(0.025)
+		covered = covered or p.covered()
+	end
+	check("the fire is lit in the same picture", box.show ~= show and box.show.phase == "heat" and p.Library.busy() and not forge:alive())
+	check("no strokes of ink between them", not covered and p.words().Skip)
+	check("and the keys are mine", p.sim.actions.LibraryKeys ~= nil)
+	check("nobody else opens it now", p.Library.forge(function() end) == nil)
+	forge:lay(1, "gem")
+	forge:shelf({})
+	forge:strain(0.3)
+	forge:lift(1)
+	check("calls while it runs do nothing", forge:drop(1) == 0)
+	check("reaches the card", wait(p, "Continue", true, 40) < 40 and p.words()["Rank S"])
+	p.press("close")
+	p.sim:run(1.4)
+	check("back at the open forge", p.Library.holds() and not p.Library.busy() and forge:alive() and ready == 1)
+	show = box.show
+	o = show.work.open
+	check("with empty bowls", next(o.bowls) == nil and next(o.shelf) == nil and o.hold == 0 and p.sim.actions.LibraryKeys == nil)
+
+	-- something else comes in while it is open: behind the curtain, and back
+	check("a vessel can come between", play(ALLY) and p.words()["Ringer"] and order[1] == "enter", table.concat(order, " "))
+	p.press("close")
+	p.sim:run(1.4)
+	check("back again", forge:alive())
+	show = box.show
+
+	-- the player leaves while a beast comes out
+	for i = 1, 5 do
+		forge:lay(i, "scrap")
+	end
+	forge:strain(1)
+	p.sim:run(0.7)
+	p.reveal(forged("E"))
+	p.sim:run(0.4)
+	forge:close()
+	check("a beast is not cut off", p.Library.busy())
+	check("it still gets its card", wait(p, "Continue", true, 40) < 40 and p.words()["Rank E"])
+	p.press("close")
+	p.sim:run(1.5)
+	check("then the lobby is back", not p.Library.holds() and not p.Library.busy())
+	p.same("after the open forge", before)
+
+	-- open and close at once
+	forge = p.Library.forge(function()
+		ready += 1
+	end)
+	forge:close()
+	p.sim:run(1.5)
+	check("closed before it opened", not p.Library.holds(), ready)
+	forge = p.Library.forge(function()
+		error("made to fail")
+	end)
+	p.sim:run(1.2)
+	check("a mistake of the screens does not lock the player in", p.Library.holds() and forge:alive())
+	forge:close()
+	p.sim:run(1.5)
+	check("free at the end", not p.Library.holds() and not p.Library.busy())
+	p.same("after closing it", before)
 	errors(p)
 end)
 
@@ -609,7 +805,7 @@ run("devil", function()
 			break
 		end
 	end
-	check("every part in order", table.concat(order, " ") == "enter melt heat strike hush split pull land dread tear climb gift card", table.concat(order, " "))
+	check("every part in order", table.concat(order, " ") == "enter melt heat strike press dread tear climb gift card", table.concat(order, " "))
 	check("words of the devil", seen.heard and seen.with)
 	check("its card", p.words()["Infernal Overlord"] and p.words()["Devil"])
 	p.press("close")
@@ -768,6 +964,35 @@ for detail, kind in { "weak phone", "phone", "computer" } do
 			p.press("close")
 			p.sim:run(1.5)
 		end
+		-- and the open forge with everything on it, up to the burst
+		local ids = { "gem", "horn", "gear", "scrap", "gem", "shard" }
+		local forge = p.Library.forge(function() end)
+		p.sim:run(1.2)
+		local list = {}
+		for n, id in ids do
+			list[n] = { id = id, n = n }
+		end
+		forge:shelf(list)
+		forge:heat(1)
+		for i = 1, 5 do
+			forge:lay(i, ids[i])
+		end
+		p.sim:run(0.9)
+		forge:links({ true, true, true, true, true })
+		p.sim:run(0.5)
+		forge:lift(6)
+		p.sim:run(0.3)
+		forge:drop(3)
+		p.sim:run(0.3)
+		for x = 1, 10 do
+			forge:strain(x / 10)
+			p.sim:run(0.12)
+		end
+		p.reveal(forged("SS", "amberhorn"))
+		wait(p, "Continue", true, 60)
+		p.press("close")
+		forge:close()
+		p.sim:run(2)
 		Stage.frame = real
 		local parts = 0
 		for _, thing in set.folder:GetDescendants() do

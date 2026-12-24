@@ -446,6 +446,16 @@ local function anvil(pen: Pen, show: any, info: Info)
 			diamond(pen, w / 2 + (i - (many + 1) / 2) * 20, y + 12, 8 + 8 * fresh, if i <= #work.pumped then tone.light else C.night, a, C.gold)
 		end
 	end
+	if phase == "press" and not Forge.still(show) then
+		-- the whole way from F to SS, and the letter it has reached
+		local step, last = Forge.step(show)
+		ladder(pen, show.win.steps, step, last, at(t, 0, 0.12))
+		if step > 0 then
+			local now = show.win.steps[step]
+			local punch = 1 + 0.75 * math.exp(-last * 14) + 0.012 * math.sin(clock * 50) * Forge.strain(show)
+			pen:text(w / 2, h - 92, now.name, { size = (56 + step * 4) * punch, color = now.color:Lerp(C.white, math.exp(-last * 9)), font = "label", alpha = 1, line = C.ink, width = 4 })
+		end
+	end
 	if phase ~= "strike" then
 		return
 	end
@@ -523,8 +533,10 @@ function Card.draw(pen: Pen, show: any, info: Info)
 	local work: Forge.Work? = show.work
 	if phase == "melt" then
 		size = 24 * (1 - at(t, 0, 0.3))
-	elseif phase == "heat" or phase == "strike" or phase == "lay" then
+	elseif phase == "heat" or phase == "strike" then
 		size = 0
+	elseif phase == "press" then
+		size = 24 * Ease.outCubic(at(t, 0, 0.3)) + (if Forge.still(show :: any) then 30 else 0)
 	elseif phase == "enter" then
 		size = 24 * Ease.outCubic(at(t, 0, 0.5))
 	elseif phase == "fill" then

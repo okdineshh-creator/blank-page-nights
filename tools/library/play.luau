@@ -3,6 +3,9 @@
 --   lune run tools/library/play -- <plan.json> <scene.json>
 -- plan = { win = { kind, id, isNew, star, rank, devil } or items = { several of them }, loot = { "gem", "horn" }, luck, sure = "S", source, device, bright, short, calm, low, size = {w,h}, fps, taps = seconds between taps,
 --          forge = long usual quick, lean = element, factor = 1.1, errors = { seconds off for each blow }, pump = seconds between two breaths, still = nobody taps,
+--          calls = { { 0.4, "lift", 2 }, { 0.7, "move", 0.5, 0.4 }, ... } starts with the open forge: what the screens do to its handle (Handle.luau) and when,
+--                  places as shares of the screen. { 6, "reveal" } lights the fire; without it that happens 0.25 s after { t, "strain", 1 },
+--          sounds = a file for everything that is heard: mix.py lays it under the film,
 --          from, to, wipe = strokes of ink at both ends, hold = seconds on the last card, listAt = when the page turns: a devil's grimoire, then the list (film; fps must divide 60) or shots = { { at = seconds, label } } (stills) }
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -24,6 +27,7 @@ local Set = sim:need(Library .. "Set")
 local Show = sim:need(Library .. "Show")
 local Wins = sim:need(Library .. "Wins")
 local Forge = sim:need(Library .. "Forge")
+local Handle = sim:need(Library .. "Handle")
 local Card = sim:need(Library .. "Card")
 local Canvas = sim:need(Library .. "Canvas")
 local Pieces = sim:need(Library .. "Pieces")
@@ -254,6 +258,7 @@ group("bright", Set.bright())
 group("burning", Set.burning(), Set.BurnPaints)
 group("forge", Set.forge(), Set.ForgePaints)
 group("hammer", Set.hammer())
+group("ledge", Set.ledge())
 group("core", Set.core())
 group("tearup", Set.tear(true))
 group("teardown", Set.tear(false))
@@ -310,8 +315,8 @@ function hand:gift(root, colour, power)
 		extra.root, extra.colour, extra.power = root, colour, power
 	end
 end
-function hand:cue(kind, a, b)
-	table.insert(cues, { kind, a, b })
+function hand:cue(kind, a, b, c)
+	table.insert(cues, { kind, a, b, c, at = clock })
 	if kind == "clip" then
 		actor.clip = a
 	elseif kind == "giftclip" and extra then
@@ -349,7 +354,22 @@ if (plan.source == "forge" or win.letter) and win.kind ~= "book" and not plan.ve
 		most = if plan.uncounted then nil else 0.25, share = nil,
 	}
 end
-local show = Show.new(hand, win, { work = work, same = plan.same, bright = plan.bright ~= false, short = plan.short == true, calm = plan.calm == true, aspect = scene.size[1] / scene.size[2], all = all, gift = gift, luck = plan.luck, sure = if plan.sure then table.find({ "F", "E", "D", "C", "B", "A", "S", "SS" }, plan.sure) else nil, loot = loot })
+local function perform(after)
+	return Show.new(hand, win, { work = work, after = after, start = if after then "heat" else plan.start, bright = plan.bright ~= false, short = plan.short == true, calm = plan.calm == true, aspect = scene.size[1] / scene.size[2], all = all, gift = gift, luck = plan.luck, sure = if plan.sure then table.find({ "F", "E", "D", "C", "B", "A", "S", "SS" }, plan.sure) else nil, loot = loot })
+end
+-- the open forge comes first if the plan has calls for it
+local show, handle, calls
+if plan.calls then
+	show = Show.new(hand, win, { bright = true, short = true, calm = plan.calm == true, aspect = scene.size[1] / scene.size[2], work = { kind = "usual" }, start = "lay" })
+	handle = Handle.new(function()
+		return if show.phase == "lay" then show else nil
+	end, function()
+		return scene.size[1], scene.size[2]
+	end, function() end)
+	calls = table.clone(plan.calls)
+else
+	show = perform(nil)
+end
 local card = {
 	sure = if win.kind == "book" or win.letter then nil else { before = 7, after = 6, most = 10 }, again = win.kind ~= "book" and plan.again ~= false,
 	device = plan.device or "touch", source = plan.source or (if win.letter then "forge" elseif win.kind == "book" then "altar" else "vessel"), all = all, luck = plan.luck,
@@ -383,6 +403,20 @@ local quiet = 0 -- seconds since particles last moved
 local function advance()
 	frame = frame or {}
 	clock += dt
+	while calls and calls[1] and clock >= calls[1][1] do
+		local call = table.remove(calls, 1)
+		local name, a, b = call[2], call[3], call[4]
+		if name == "reveal" then
+			show, calls = perform(show), nil
+		elseif name == "move" then
+			handle:move(roblox.Vector2.new(a * scene.size[1], b * scene.size[2]))
+		else
+			local took = handle[name](handle, a, b)
+			if name == "strain" and a >= 1 and not (calls[1] and calls[1][2] == "reveal") then
+				table.insert(calls, 1, { clock + 0.25, "reveal" })
+			end
+		end
+	end
 	if plan.skipAt and clock >= plan.skipAt then
 		plan.skipAt = nil
 		show:skip()
@@ -508,7 +542,9 @@ local function capture()
 	local contrast, saturation = show:picture()
 	frame.env = { ambient = hex(m.ambient), sun = hex(m.sun), sunPower = round(m.sunPower), back = hex(m.back), near = Show.Near, far = round(m.far), bloom = round(m.bloom), contrast = round(contrast), saturation = round(saturation), tint = hex(m.tint) }
 	local p = pen()
-	Card.draw(p, show, card)
+	if show.phase ~= "lay" then
+		Card.draw(p, show, card)
+	end
 	if plan.wipe then
 		-- how the game opens and closes the show
 		Card.wipe(p, if ending then (clock - ending) / WIPE else 1 - clock / WIPE, not ending)
@@ -523,7 +559,7 @@ local function capture()
 	return out
 end
 
-local ORDER = { "enter", "fill", "melt", "heat", "strike", "hush", "split", "pull", "land", "crack", "dread", "tear", "climb", "gift", "card", "book", "list" }
+local ORDER = { "enter", "lay", "fill", "melt", "heat", "strike", "press", "hush", "split", "pull", "land", "crack", "dread", "tear", "climb", "gift", "card", "book", "list" }
 -- the phase, where the card of a devil's grimoire counts as one of its own
 local function now()
 	return if show.phase == "card" and gift and show.front == gift then "book" else show.phase
@@ -545,6 +581,21 @@ if plan.shots then
 				elseif want == "ring" then
 					-- { "ring", blow, how far it has closed }
 					if show.work and #show.work.struck == shot.at[2] - 1 and (Forge.ring(show) or 0) >= shot.at[3] or table.find(ORDER, now()) > table.find(ORDER, "strike") then
+						break
+					end
+				elseif want == "rank" or want == "squeeze" or want == "still" then
+					-- under pressure: { "rank", which, seconds later }, { "squeeze", seconds after it only goes up }, { "still", seconds after all stands still }
+					local press = show.work and show.work.press
+					if show.phase == "press" then
+						local step, since = Forge.step(show)
+						if want == "rank" then
+							if step >= shot.at[2] and since >= shot.at[3] or show.t >= press.climb then
+								break
+							end
+						elseif show.t >= press[if want == "still" then "still" else "climb"] + shot.at[2] then
+							break
+						end
+					elseif table.find(ORDER, now()) > table.find(ORDER, "press") then
 						break
 					end
 				elseif want == "pour" then
@@ -591,6 +642,32 @@ else
 	end
 end
 print(string.format("%d frames, %.1f s long, at most %d drawn pieces (at %.1f s)", #scene.frames, clock, most, mostAt))
+if plan.sounds then
+	-- the list for mix.py. A sound that goes on ends when it is told to; what a hush stops is known to the mixer
+	local lines = {}
+	for _, c in cues do
+		local kind, a, b = c[1], c[2], c[3]
+		local line
+		if kind == "sound" then
+			line = { a, string.format("%.2f", c[4] or 1), string.format("%.3f", b or 1) }
+		elseif kind == "loop" then
+			line = { a, "1", "1", string.format("%.3f", b or 99) }
+		elseif kind == "quiet" then
+			line = { "stop:" .. tostring(a) }
+		elseif kind == "level" then
+			line = { "level:" .. a, string.format("%.3f", b), if a == "forge.strain" then string.format("%.3f", 0.8 + 0.5 * b) else "1" }
+		elseif kind == "hush" or kind == "duck" then
+			line = { kind, string.format("%.3f", a or 1) }
+		elseif kind == "music" then
+			line = { "music:" .. tostring(a) }
+		end
+		if line then
+			table.insert(line, 1, string.format("%.3f", c.at - (plan.from or 0)))
+			table.insert(lines, table.concat(line, "\t"))
+		end
+	end
+	fs.writeFile(plan.sounds, table.concat(lines, "\n") .. "\n")
+end
 if plan.cues then
 	for _, c in cues do
 		print(c[1], tostring(c[2]), tostring(c[3]))

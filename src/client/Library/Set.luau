@@ -612,8 +612,8 @@ Set.Forge = {
 	rim = 4.7, -- its edge
 	half = 2.75, -- half the width of the ink in it
 	coals = 3.1, ring = 4.9, -- the fire around it: how high and how far from the middle
-	bowl = 7.7, high = 3.35, -- the bowls: how far and how high
-	turns = { -58, -29, 0, 29, 58 }, -- where they stand, from the left of the screen to the right
+	bowl = 8.2, high = 3.35, -- the bowls: how far and how high
+	turns = { -66, -33, 0, 33, 66 }, -- where they stand, from the left of the screen to the right
 	pillar = 10.2, beam = 25.6, pulley = 5.4,
 	lug = Vector3.new(3.5, 4.4, 0), -- where a chain holds the hammer, from the middle of its face
 }
@@ -621,6 +621,56 @@ Set.Forge = {
 function Set.bowl(i: number): Vector3
 	local a = math.rad(Set.Forge.turns[i])
 	return Vector3.new(-math.sin(a) * Set.Forge.bowl, Set.Forge.high, -math.cos(a) * Set.Forge.bowl)
+end
+
+-- the ledge along the front edge, with six dishes: place n, from the left of the screen to the right
+Set.Ledge = { z = -14.4, high = 2.5, gap = 3.2 }
+function Set.slot(n: number): Vector3
+	return Vector3.new((3.5 - n) * Set.Ledge.gap, Set.Ledge.high, Set.Ledge.z)
+end
+-- the groove in the stone from bowl i to the next one, round their fronts. The fifth runs from the last bowl to the first,
+-- behind the mould
+local grooves: { { Vector3 } } = {}
+function Set.groove(i: number): { Vector3 }
+	if not grooves[i] then
+		local turns = Set.Forge.turns
+		local from, to = turns[i], if i < 5 then turns[i + 1] else turns[1] + 360
+		local n = if i < 5 then 6 else 15
+		local points = {}
+		for k = 0, n do
+			local x = k / n
+			local a = math.rad(from + (to - from) * x)
+			local r = if i < 5 then 9.42 - 0.3 * math.sin(x * math.pi) else 9.42 - 1.1 * math.sin(x * math.pi)
+			points[k + 1] = Vector3.new(-math.sin(a) * r, 2.8, -math.cos(a) * r)
+		end
+		grooves[i] = points
+	end
+	return grooves[i]
+end
+
+function Set.ledge(): Sheet
+	local s = start("ledge")
+	s:palette({ stone = "6E6A64", stoneB = "4C4A49", base = "3E3C3C", trimStone = "8A8479", iron = "1D1E24", ironB = "2B2C34", gold = "9C7A3C", goldBright = "C9A24E", hole = "0C0A0E", glow = "FF8A2B" })
+	local m, l = Stones.new(s), Set.Ledge
+	m:on(21, 0.7, 4.2, 0, 0, l.z, "stoneB")
+	m:on(19.4, l.high - 1.3, 3.3, 0, 0.7, l.z, "base")
+	m:on(20.6, 0.62, 4, 0, l.high - 0.62, l.z, "stone")
+	m:on(20.8, 0.16, 4.2, 0, l.high - 0.8, l.z, "gold")
+	for n = 1, 6 do
+		local at = Set.slot(n)
+		m:post(2.9, 0.16, at.X, l.high - 0.06, at.Z, "iron")
+		m:post(2.45, 0.1, at.X, l.high + 0.06, at.Z, "hole")
+	end
+	for side = -1, 1, 2 do
+		m:on(1.5, l.high + 0.5, 4.6, side * 10.7, 0, l.z, "trimStone")
+		m:box(0.8, 0.8, 0.8, side * 10.7, l.high + 0.9, l.z, "gold", { 45, 45, 0 })
+	end
+	m:fine(2, function()
+		for k = 0, 6 do
+			m:letter(k * 2 + 1, (k - 3) * 2.9, l.high - 1.35, l.z - 1.72, 0.6, "goldBright")
+		end
+	end)
+	return finish(s)
 end
 
 function Set.forge(): Sheet
@@ -651,7 +701,7 @@ function Set.forge(): Sheet
 	end
 	-- a kerb around it, open where the bowls pour in
 	for k = 0, 11 do
-		local a = if k < 3 then 14.5 + k * 29 elseif k < 6 then -14.5 - (k - 3) * 29 else 101 + (k - 6) * 31.6
+		local a = if k < 3 then 16.5 + k * 33 elseif k < 6 then -16.5 - (k - 3) * 33 else 104 + (k - 6) * 30.4
 		local q = math.rad(a)
 		m:put(math.sin(q) * 6.5, 2.5, -math.cos(q) * 6.5, { 0, -a, 0 }, function()
 			m:on(if k < 6 then 2.1 else 3.2, 1.2 + 0.3 * rand(k * 2.9), 1.3, 0, 0, 0, if k % 2 == 0 then "stone" else "trimStone", { 0, (rand(k * 4.1) - 0.5) * 7, 0 })
@@ -686,7 +736,7 @@ function Set.forge(): Sheet
 						m:box(1.06, 0.4, 0.3, math.sin(q) * 1.26, 0.96, math.cos(q) * 1.26, if k % 2 == 0 then "gold" else "ironB", { 0, math.deg(q), 0 })
 					end
 				end)
-				m:bar(0, 0.9, 1.3, 0, 2.1, 4.6, 1, "ironB", 0.3)
+				m:bar(0, 0.9, 1.3, 0, 2.1, 5.1, 1, "ironB", 0.3)
 			end)
 		end)
 	end
