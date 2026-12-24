@@ -231,12 +231,12 @@ local function field(d: D, t: number, c: any)
 	end
 	local Realm = Kit.Realm
 	-- the moon stands exactly behind it
-	Realm.round(d, place, 0, 30, 24, hex("8CB8D4"), 0.9)
+	Realm.round(d, place, 0, 30, 24, hex("5F8CAA"), 0.9)
 	Realm.round(d, place, 0, 30, 21, hex("DDF1FA"), 1, 0.8)
 	Realm.round(d, place, 176, 26, 13, hex("9CC4DC"), 0.9)
 	-- hills of snow, and a wood that lost its leaves a hundred years ago
 	for i = 1, if d.low then 6 else 11 do
-		Realm.round(d, place, i / 11 * 360 + 12, -9 + 3 * (i % 3), 17 + 5 * (i % 2), hex(if i % 2 == 0 then "3E5870" else "4C6A84"), 1, 1 + 0.6 * (i % 3))
+		Realm.round(d, place, i / 11 * 360 + 12, -9 + 3 * (i % 3), 17 + 5 * (i % 2), hex(if i % 2 == 0 then "1A2C3E" else "223A50"), 1, 1 + 0.6 * (i % 3))
 	end
 	for i = 1, if d.low then 10 else 26 do
 		local seed = Ease.rand(i * 3.9)
@@ -259,7 +259,32 @@ Hollowstag["hollowstag.ultimate"] = {
 	length = OVER,
 	blows = { 0, CALL - HIT },
 	scene = {
-		realm = { sky = { "8FB4CC", "4A6E8C", "1E3148", "0A121E" }, floor = { "A9C6D8", "C8DEE9", "86A9C0" }, rim = "F2FDFF", things = field },
+		-- antlers grow over the page until they hold the moon
+		page = function(d: D, cf: CFrame, x: number, out: number, t: number)
+			local moon = Ease.outCubic(Ease.at(x, 0.2, 0.7))
+			G.spot(d, cf, 0, 0.62, (0.86 + 1.5 * out) * moon, (0.86 + 1.5 * out) * moon, PALE, 0.9, 0.05)
+			for side = -1, 1, 2 do
+				local function arm(points: { { number } }, from: number, wide: number)
+					local own: { { number } } = {}
+					for i, p in points do
+						own[i] = { p[1] * side, p[2], p[3] }
+					end
+					G.path(d, cf, own, Ease.at(x, from, from + 0.4), wide, GLOW, 1, 0.09)
+				end
+				arm({ { 0.1, -0.5 }, { 0.36, -0.16 }, { 0.66, 0.2 }, { 0.82, 0.68, 0.8 }, { 0.72, 1.2, 0.6 } }, 0.02, 0.1)
+				arm({ { 0.36, -0.16 }, { 0.74, -0.2 }, { 1.0, 0.04, 0.7 } }, 0.2, 0.08)
+				arm({ { 0.66, 0.2 }, { 0.92, 0.3 }, { 1.05, 0.62, 0.7 } }, 0.34, 0.07)
+				arm({ { 0.8, 0.62 }, { 0.5, 0.86 }, { 0.46, 1.16, 0.7 } }, 0.46, 0.07)
+			end
+			local skull = Ease.back(Ease.at(x, 0, 0.3))
+			G.spot(d, cf, 0, -0.66, 0.5 * skull, 0.56 * skull, Color3.fromHex("CFC6B0"), 1, 0.1, 0, "smooth")
+			G.spot(d, cf, 0, -1.02, 0.28 * skull, 0.62 * skull, Color3.fromHex("B9AE94"), 1, 0.11, 0, "smooth")
+			for side = -1, 1, 2 do
+				G.spot(d, cf, side * 0.13, -0.66, 0.15 * skull, 0.19 * skull, NIGHT, 1, 0.14, side * 14, "smooth")
+				G.spot(d, cf, side * 0.13, -0.66, 0.05 * skull, 0.06 * skull, GLOW, Ease.at(x, 0.7, 0.9), 0.17)
+			end
+		end,
+		realm = { sky = { "35566E", "1A3349", "0B1726", "04080E" }, floor = { "4C6A80", "68879C", "33495C" }, rim = "F2FDFF", things = field },
 		beast = function(t: number, c: any): (CFrame, number)
 			local rise = Ease.outCubic(Ease.at(t, 0, 0.26))
 			return Steps.stage(c) * CFrame.new(0, -12 * (1 - rise) - 22 * Ease.inCubic(Ease.at(t, 2.86, OVER)), BACK), BIG

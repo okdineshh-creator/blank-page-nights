@@ -43,14 +43,20 @@ local function column(d: D, c: any, at: Vector3, x: number, wide: number, high: 
 	local eye = S.eye(d, c).Position - at
 	local to = Vector3.new(eye.X, 0, eye.Z).Unit
 	-- a bundle of jets, none as high as its neighbour
-	local jets = if d.low then 5 else 10
+	local jets = if d.low then 7 else 20
 	for i = 1, jets do
 		local a = i * 2.4 + t * 0.8
-		local far = wide * 0.3 * math.sqrt((i - 1) / jets) * 1.4
-		local k = (1.08 - 0.5 * (i - 1) / jets) * (0.92 + 0.12 * math.sin(t * 17 + i * 2.7))
+		local far = wide * 0.44 * math.sqrt((i - 1) / jets)
+		local k = (1.12 - 0.62 * (i - 1) / jets) * (0.92 + 0.12 * math.sin(t * 17 + i * 2.7))
 		local lean = (UP + Vector3.new(math.cos(a), 0, math.sin(a)) * 0.05 * i / jets * 3).Unit
 		local front = to * (if i % 2 == 0 then 0.12 * wide else 0)
-		d:ball(Draw.along(at + Vector3.new(math.cos(a), 0, math.sin(a)) * far + front + lean * tall * k * 0.42, lean), Vector3.new(wide * 0.42, tall * k * 1.2, wide * 0.42), if i % 3 == 0 then GLOW elseif i % 3 == 1 then SEA else DEEP, 0.95)
+		d:ball(Draw.along(at + Vector3.new(math.cos(a), 0, math.sin(a)) * far + front + lean * tall * k * 0.42, lean), Vector3.new(wide * 0.22, tall * k * 1.24, wide * 0.22), if i % 3 == 0 then GLOW elseif i % 3 == 1 then SEA else DEEP, 0.95)
+	end
+	for i = 1, if d.low then 3 else 9 do
+		local a = i * 2.4 + t * 0.8
+		local out = Vector3.new(math.cos(a), 0, math.sin(a)) * wide * 0.07 * math.sqrt(i)
+		local long = tall * (1.02 - 0.07 * i) * (0.9 + 0.14 * math.sin(t * 23 + i * 3.1))
+		d:ball(CFrame.new(at + out + to * wide * 0.2 + UP * long * 0.44), Vector3.new(wide * 0.05, long * 1.1, wide * 0.05), FOAM, 0.95)
 	end
 	local n = if d.low then 6 else 13
 	for i = 1, n do
@@ -240,6 +246,23 @@ Drownlight["drownlight.ultimate"] = {
 	length = OVER,
 	blows = { 0, SLAM - HIT },
 	scene = {
+		-- a lamp comes down in the dark. Then you see the teeth
+		page = function(d: D, cf: CFrame, x: number, out: number, t: number)
+			local hang = Ease.outCubic(Ease.at(x, 0, 0.5))
+			local y = 0.95 - 0.8 * hang + 0.03 * math.sin(t * 9)
+			G.path(d, cf, { { -0.75, 1.42 }, { -0.35, 1.3 }, { -0.08, 1.02 }, { 0, y + 0.2 } }, hang, 0.07, Color3.fromHex("2F6FA8"), 1, 0.07)
+			for k, one in { { 1.0, 0.16 }, { 0.68, 0.32 }, { 0.36, 1 } } do
+				G.spot(d, cf, 0, y, one[1] * hang * (1 + 1.6 * out), one[1] * hang * (1 + 1.6 * out), Color3.fromHex(if k == 3 then "FFF2C8" else "FFC65A"), one[2], 0.06 + 0.02 * k)
+			end
+			local jaw = Ease.outCubic(Ease.at(x, 0.42, 0.85))
+			for i = -3, 3 do
+				local long = (0.62 - 0.06 * i * i + 0.1 * Ease.rand(i + 9)) * jaw
+				for side = -1, 1, 2 do
+					local edge = side * (1.48 - 0.05 * i * i - 0.42 * out)
+					G.spot(d, cf, i * 0.32 + 0.08 * side, edge - side * long * 0.45, 0.19, long * 1.25, Color3.fromHex(if side > 0 then "D9CBA4" else "F2E7C8"), jaw, 0.12, 0, "smooth")
+				end
+			end
+		end,
 		realm = { sky = { "35607C", "17344B", "0A1826", "04090F" }, floor = { "081420", "0B1E30", "0E2C46" }, rim = "4CC3FF", things = sea },
 		beast = function(t: number, c: any): (CFrame, number)
 			local f = Steps.stage(c)
@@ -337,8 +360,8 @@ Drownlight["drownlight.ultimate"] = {
 			at = Vector3.new(at.X, mid.Y, at.Z)
 			spray(d, at, z, 60, 27, 20, 1.2, 8)
 			local x = Ease.at(z, 0, 0.8)
-			d:wall(CFrame.new(at), 4 + 36 * Ease.outCubic(x), 9 * (1 - x), SEA, 0.8 * (1 - x))
-			d:wall(CFrame.new(at), 4.6 + 36 * Ease.outCubic(x), 3 * (1 - x), FOAM, 0.95 * (1 - x))
+			d:wall(CFrame.new(at), 4 + 36 * Ease.outCubic(x), 5 * (1 - x), SEA, 0.55 * (1 - x))
+			d:wall(CFrame.new(at), 4.6 + 36 * Ease.outCubic(x), 1.3 * (1 - x), FOAM, 0.9 * (1 - x))
 			for i = 1, 5 do
 				local a = i / 5 * 6.283 + 0.4
 				column(d, c, at + Vector3.new(math.cos(a), 0, math.sin(a)) * 13, Ease.at(z, 0.03 * i, 0.8), 4.6, 15, t + i)

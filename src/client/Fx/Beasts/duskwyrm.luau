@@ -144,11 +144,11 @@ local function rain(d: D, t: number, c: any)
 		end
 		d:light(mouth, GOLD, 26, 2 * call)
 	end
-	for i = 1, if c.hits then #c.hits else (c.attack.count or 1) do
+	for i = 1, c.attack.count or 1 do
 		if not (d.low and i % 2 == 0 and i > 4) then
-			local one = S.hit(c, i)
-			local at = S.ground(c, one.at, 0.08).Position
-			local h = t - one.t
+			local when, where = G.lands(c, i)
+			local at = S.ground(c, where, 0.08).Position
+			local h = t - when
 			local from = at + UP * 46 + Vector3.new(9 * math.sin(i * 2), 0, 9 * math.cos(i * 2))
 			if h > -FALL and h < 0 then
 				local x = 1 + h / FALL
@@ -194,7 +194,30 @@ Duskwyrm["duskwyrm.special"] = {
 -- ───── The First Night ─────
 -- 0.0 the last of the sun. 0.9 the moon goes in front of it. 1.5 it is up there somewhere. 2.2 breath. 2.7 the sky closes like a hand. 3.4 the sun comes down.
 local HIT, CLOSE, DOWN, OVER = 2.2, 2.7, 3.4, 4.2
-local BIG, BACK = 1.5, 31
+local BIG = 1.7
+-- how far behind the fight it can stand before it touches the painted sky, and how high it has to hang there instead
+local function perch(c: any): (number, number)
+	local place = c.realm
+	if not place then
+		return 24, 2
+	end
+	local f = Steps.stage(c)
+	local p: Vector3, w: Vector3 = place.at:PointToObjectSpace(f.Position), place.at:VectorToObjectSpace(-f.LookVector)
+	local b, k = p.X * w.X + p.Z * w.Z, p.X * p.X + p.Z * p.Z - 47 * 47
+	local back = math.clamp(-b + math.sqrt(math.max(0, b * b - k)) - 17, 13, 24)
+	return back, 2 + 0.45 * (24 - back)
+end
+-- the sun stands where the line from the camera through the wyrm meets the sky, wherever in the arena they fight
+local function behind(place: any, c: any): (number, number)
+	local f = Steps.stage(c)
+	local back, rise = perch(c)
+	local eye: Vector3 = place.at:PointToObjectSpace((f * CFrame.new(-1.6, 1.8, 5)).Position)
+	local way = place.at:PointToObjectSpace((f * CFrame.new(-0.4, 12 + rise, back + 2)).Position) - eye
+	local far = place.radius - 11
+	local a, b, k = way.X * way.X + way.Z * way.Z, eye.X * way.X + eye.Z * way.Z, eye.X * eye.X + eye.Z * eye.Z - far * far
+	local hit = eye + way * ((-b + math.sqrt(math.max(0, b * b - a * k))) / math.max(0.01, a))
+	return math.deg(math.atan2(hit.X, -hit.Z)), math.clamp(hit.Y, 15, 34)
+end
 local function field(d: D, t: number, c: any)
 	local place = c.realm
 	if not place then
@@ -203,21 +226,33 @@ local function field(d: D, t: number, c: any)
 	local Realm = Kit.Realm
 	local sky = place.sky
 	local slide = Ease.smooth(Ease.at(t, 0.9, 1.42))
+	local dir, high0 = behind(place, c)
 	-- evening goes out from the edges
 	d:wall(CFrame.new(place.at.Position), place.radius - 1.4, 62 * sky, NIGHT, 0.86 * Ease.at(t, 1.0, 1.5), 360, 0.3)
 	if t < DOWN - 0.36 then
-		Realm.round(d, place, 180, 23, 53, hex("F0934A"), 0.55 - 0.2 * slide)
-		Realm.round(d, place, 180, 23, 43, hex("FFC45C"), 1, 4.6)
-		Realm.round(d, place, 180, 23, 37, hex("FFE9B4"), 1, 6.8)
+		Realm.round(d, place, dir, high0, 53, hex("7A1E12"), 0.7 - 0.2 * slide)
+		Realm.round(d, place, dir, high0, 43, hex("9C2A10"), 1, 4.6)
+		local many = if d.low then 5 else 11
+		for k = 1, many do
+			local wide = 43 - 35 * k / many
+			local u = k / many
+			local color = if u < 0.5 then hex("9C2A10"):Lerp(hex("E4601C"), u * 2) else hex("E4601C"):Lerp(hex("FFC272"), u * 2 - 1)
+			Realm.round(d, place, dir, high0, wide, color, 1, 4.9 + 0.16 * k + math.sqrt(place.radius ^ 2 - wide * wide / 4) - math.sqrt(place.radius ^ 2 - 441))
+		end
+		if not d.low then
+			for k, one in { { -40, 9, 22 }, { 36, 7, 26 }, { 50, 30, 17 }, { -56, 27, 15 } } do
+				Realm.cloud(d, place, dir + one[1] + t * (2 + k), one[2], one[3], hex(if k % 2 == 0 then "2A0E26" else "431526"), 1 - 0.7 * slide, 7.6)
+			end
+		end
 		if t > 0.86 then
-			Realm.round(d, place, 180 - 46 * (1 - slide), 23 + 5 * (1 - slide), 40.4, INK, 1, 7)
+			Realm.round(d, place, dir - 46 * (1 - slide), high0 + 5 * (1 - slide), 44, INK, 1, 7.4)
 		end
 		if slide > 0.8 then
 			local on = Ease.at(slide, 0.8, 1)
-			local mid = Realm.edge(place, 180, 23, 11.6)
+			local mid = Realm.edge(place, dir, high0, 12.4)
 			for i = 1, if d.low then 14 else 34 do
 				local long = (2.5 + 13 * Ease.rand(i * 1.7) ^ 2 + 1.6 * math.sin(t * 6 + i)) * on
-				d:ball(mid * CFrame.Angles(0, 0, (i + 0.5 * Ease.rand(i * 5.1)) / 34 * 6.283) * CFrame.new(0, 19.6 + long * 0.4, 0), Vector3.new(0.7 + 0.7 * Ease.rand(i * 2.3), long * 1.5, 0.5), if i % 4 == 0 then WHITE elseif i % 4 == 2 then EMBER else GOLD, 1)
+				d:ball(mid * CFrame.Angles(0, 0, (i + 0.5 * Ease.rand(i * 5.1)) / 34 * 6.283) * CFrame.new(0, 21.4 + long * 0.4, 0), Vector3.new(0.7 + 0.7 * Ease.rand(i * 2.3), long * 1.5, 0.5), if i % 4 == 0 then WHITE elseif i % 4 == 2 then EMBER else GOLD, 1)
 			end
 		end
 	end
@@ -225,15 +260,15 @@ local function field(d: D, t: number, c: any)
 	for i = 1, if d.low then 12 else 24 do
 		local seed = Ease.rand(i * 3.7)
 		local angle = i / 24 * 360 + 7 * seed
-		if math.abs(angle - 180) > 24 then
+		if math.abs((angle - dir + 180) % 360 - 180) > 26 then
 			local high = (13 + 20 * seed) * sky
 			local cf = Realm.edge(place, angle, high * 0.5 - 2, 3.4 + 3 * Ease.rand(i * 1.3))
-			d:ball(cf, Vector3.new(4.4 + 2 * seed, high, 2.6), hex(if i % 2 == 0 then "2C1A48" else "3A2358"), 1, "smooth")
-			d:ball(cf * CFrame.new(0, high * 0.42, 0), Vector3.new(0.9, high * 0.42, 0.9), hex("2C1A48"), 1, "smooth")
+			d:ball(cf, Vector3.new(4.4 + 2 * seed, high, 2.6), hex(if i % 2 == 0 then "140A24" else "1C0F30"), 1, "smooth")
+			d:ball(cf * CFrame.new(0, high * 0.42, 0), Vector3.new(0.9, high * 0.42, 0.9), hex("140A24"), 1, "smooth")
 		end
 	end
 	for i = 1, if d.low then 4 else 8 do
-		Realm.cloud(d, place, i * 45 + 22 + t * 3, 9 + 5 * (i % 3), 18 + 5 * (i % 2), hex(if i % 2 == 0 then "8E4668" else "B65F62"), 1 - 0.8 * slide, 2.8)
+		Realm.cloud(d, place, i * 45 + 22 + t * 3, 9 + 5 * (i % 3), 18 + 5 * (i % 2), hex(if i % 2 == 0 then "3C1430" else "5A1E2C"), 1 - 0.8 * slide, 2.8)
 	end
 	-- stars, one after another
 	for i = 1, if d.low then 14 else 40 do
@@ -280,12 +315,26 @@ Duskwyrm["duskwyrm.ultimate"] = {
 	length = OVER,
 	blows = { 0, CLOSE - HIT, DOWN - HIT },
 	scene = {
-		realm = { sky = { "F2A65A", "A8485E", "4C2468", "1A1038" }, floor = { "4A3558", "5C4468", "2E2040" }, rim = "FFC24A", things = field },
+		-- a sun, and something black that slides in front of it
+		page = function(d: D, cf: CFrame, x: number, out: number, t: number)
+			local on = Ease.outCubic(Ease.at(x, 0, 0.3))
+			for i = 1, 20 do
+				local a = i / 20 * 6.283
+				local long = (0.18 + 0.34 * Ease.rand(i * 1.7)) * on
+				G.stroke(d, cf, math.sin(a) * 0.7, math.cos(a) * 0.7, math.sin(a) * (0.7 + long), math.cos(a) * (0.7 + long), 0.05, if i % 3 == 0 then LIGHT else GOLD, 1, 0.07)
+			end
+			G.spot(d, cf, 0, 0, 1.36 * on, 1.36 * on, EMBER, 1, 0.06)
+			G.spot(d, cf, 0, 0, 1.2 * on, 1.2 * on, GOLD, 1, 0.08)
+			local come = Ease.smooth(Ease.at(x, 0.2, 0.9))
+			G.spot(d, cf, 1.5 * (1 - come), 1.1 * (1 - come), 1.24 + 2.4 * out, 1.24 + 2.4 * out, INK, Ease.at(x, 0.12, 0.3), 0.13, 0, "smooth")
+		end,
+		realm = { sky = { "8E3418", "521632", "220E3E", "080518" }, floor = { "2A1E34", "382842", "1A1226" }, rim = "FFC24A", things = field },
 		beast = function(t: number, c: any): (CFrame, number)
 			local f = Steps.stage(c)
 			if t < 1.5 then
 				local up = Ease.smooth(Ease.at(t, 1.04, 1.6))
-				return f * CFrame.new(0, -24 * (1 - Ease.outCubic(Ease.at(t, 0, 0.28))) + 20 * up, BACK + 3 * up), BIG
+				local back, rise = perch(c)
+				return f * CFrame.new(0, -28 * (1 - Ease.outCubic(Ease.at(t, 0, 0.3))) + rise * Ease.outCubic(Ease.at(t, 0, 0.4)) + 18 * up, back) * CFrame.Angles(math.rad(42) * Ease.smooth(Ease.at(t, 0.12, 0.5)), 0, 0), BIG
 			elseif t < 2.1 then
 				local x = Ease.at(t, 1.5, 2.1)
 				local from, to = Vector3.new(-34, 19, 9), Vector3.new(27, 15, 15)
@@ -303,11 +352,16 @@ Duskwyrm["duskwyrm.ultimate"] = {
 			if t < 0.92 then
 				-- wings in front of the last sun
 				local x = Ease.smooth(Ease.at(t, 0, 0.92))
-				return at(-3 + 2.4 * x, 2 + 0.8 * x, 7.6 - 1.2 * x), at(0, 13.5 + 1.5 * x, BACK), 70 - 4 * x, math.rad(-3 + 3 * x)
+				local back, rise = perch(c)
+				return at(-3.6 + 2.4 * x, 1.4 + 0.3 * x, 5 - 2.4 * x), at(-0.4, 7.5 + 2 * x + rise, back), 80 - 4 * x, math.rad(-3 + 3 * x)
 			elseif t < 1.5 then
 				-- the moon goes in front of it, and the light goes
 				local x = Ease.smooth(Ease.at(t, 0.92, 1.5))
-				return at(-7 + 5 * x, 2.4 + 1.6 * x, 9 + 1 * x), at(0, 20 + 2 * x, 42), 72 - 6 * x, math.rad(5 - 5 * x)
+				local dir, up = 180, 23
+				if c.realm then
+					dir, up = behind(c.realm, c)
+				end
+				return at(-7 + 5 * x, 2.4 + 1.6 * x, 9 + 1 * x), if c.realm then Kit.Realm.edge(c.realm, dir, up, 8).Position else at(0, 20 + 2 * x, 42), 72 - 6 * x, math.rad(5 - 5 * x)
 			elseif t < 2.1 then
 				-- they look up
 				local x = Ease.at(t, 1.5, 2.1)
@@ -323,7 +377,7 @@ Duskwyrm["duskwyrm.ultimate"] = {
 			return 0.12 * Steps.span(t, 0, 0.3, 3.8, OVER) + 0.05 * Steps.span(t, 1.0, 1.5, 2.1, 2.3)
 		end,
 		tint = function(t: number): (Color3, number)
-			return if t < 1.1 then GOLD else VIOLET, 0.16 * Ease.at(t, 0.1, 0.4) * (1 - Ease.at(t, 3.6, OVER))
+			return if t < 1.1 then EMBER else VIOLET, 0.16 * Ease.at(t, 0.1, 0.4) * (1 - Ease.at(t, 3.6, OVER))
 		end,
 	},
 	draw = function(d: D, t: number, c: any)
@@ -334,7 +388,7 @@ Duskwyrm["duskwyrm.ultimate"] = {
 		for _, beat in { 0.6, 1.14, 3.4 } do
 			if t > beat and t < beat + 0.4 then
 				local x = Ease.at(t, beat, beat + 0.4)
-				S.wave(d, floor * CFrame.new(0, 0.6, BACK - 6), x, 5, 26, 1.6, LIGHT, 0.8, DEEP)
+				S.wave(d, floor * CFrame.new(0, 0.6, 18), x, 5, 26, 1.6, LIGHT, 0.8, DEEP)
 			end
 		end
 		local night = Ease.outCubic(Ease.at(t, 1.1, 1.8))

@@ -264,7 +264,31 @@ Gatewarden["gatewarden.ultimate"] = {
 	length = OVER,
 	blows = { 0, SKY - HIT, SHUT - HIT },
 	scene = {
-		realm = { sky = { "8E7CC4", "4E4488", "231D4C", "0B0918" }, floor = { "5C5E6C", "6E707E", "3E404C" }, rim = "B894FF", things = field },
+		-- a gate, and light in the gap. It opens for the camera
+		page = function(d: D, cf: CFrame, x: number, out: number, t: number)
+			local rise = Ease.outCubic(Ease.at(x, 0, 0.45))
+			local wall, wood, light = Color3.fromHex("9395A4"), Color3.fromHex("8C5B4A"), Color3.fromHex("B894FF")
+			d:box(cf * CFrame.new(0, -1.3 + 0.95 * rise, -0.05), Vector3.new(1.16, 1.9 * rise, 0.04), light, 1)
+			for side = -1, 1, 2 do
+				d:box(cf * CFrame.new(side * 0.86, -1.42 + 1.2 * rise, -0.13), Vector3.new(0.46, 2.4 * rise, 0.1), wall, 1, "smooth")
+				for k = -1, 1 do
+					d:box(cf * CFrame.new(side * 0.86 + k * 0.17, -1.42 + 2.5 * rise, -0.13), Vector3.new(0.12, 0.2, 0.1), wall, rise, "smooth")
+				end
+				local open = 0.31 + 0.5 * Ease.inCubic(out)
+				d:box(cf * CFrame.new(side * open, -1.34 + 0.9 * rise, -0.08), Vector3.new(0.52, 1.8 * rise, 0.06), wood, 1, "smooth")
+				for k = 0, 2 do
+					d:box(cf * CFrame.new(side * open, -1.1 + 0.62 * k * rise, -0.12), Vector3.new(0.56, 0.09, 0.04), Color3.fromHex("3A3440"), rise, "smooth")
+				end
+			end
+			for i = -3, 3 do
+				local a = i / 3 * 1.35
+				local own = Ease.back(Ease.at(x, 0.3 + 0.05 * math.abs(i), 0.55 + 0.05 * math.abs(i)))
+				if own > 0.05 then
+					d:box(cf * CFrame.new(-math.sin(a) * 0.62, 0.42 + math.cos(a) * 0.42, -0.14) * CFrame.Angles(0, 0, a), Vector3.new(0.3, 0.3 * own, 0.1), Color3.fromHex(if i % 2 == 0 then "B4B6C2" else "9395A4"), 1, "smooth")
+				end
+			end
+		end,
+		realm = { sky = { "4E3F86", "261E56", "110D2A", "050409" }, floor = { "3A3B48", "4A4C5A", "272833" }, rim = "B894FF", things = field },
 		beast = function(t: number, c: any): (CFrame, number)
 			return Steps.stage(c) * CFrame.new(0, -22 * (1 - Ease.outCubic(Ease.at(t, 0, 0.26))) - 26 * Ease.inCubic(Ease.at(t, 3.44, OVER)), BACK), BIG
 		end,

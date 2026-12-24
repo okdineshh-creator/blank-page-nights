@@ -186,7 +186,22 @@ Cairnhorn["cairnhorn.ultimate"] = {
 	length = OVER,
 	blows = { 0 },
 	scene = {
-		realm = { sky = { "C8AE78", "6E7359", "2C3634", "0E1416" }, floor = { "1C1F1C", "2A2F28", "3A4232" }, rim = "C6E85A", things = grove },
+		-- nine stones stand up in a ring, a line of light runs through them, and inside it is dark
+		page = function(d: D, cf: CFrame, x: number, out: number, t: number)
+			for i = 1, 9 do
+				local a, own = i / 9 * 6.283, Ease.back(Ease.at(x, i * 0.06, i * 0.06 + 0.3))
+				if own > 0.05 then
+					local at = cf * CFrame.new(-math.sin(a) * 0.84, math.cos(a) * 0.84, -0.07) * CFrame.Angles(0, 0, a)
+					d:box(at, Vector3.new(0.4, 0.6 * own, 0.08), Color3.fromHex(if i % 2 == 0 then "8C9084" else "767A70"), 1, "smooth")
+					d:box(at * CFrame.new(0.07, 0.02, -0.03), Vector3.new(0.12, 0.6 * own, 0.05), Color3.fromHex("A9AD9E"), 1, "smooth")
+					G.letter(d, at * CFrame.new(0, 0, -0.07), i, 0.36 * own, GLOW, 1, 0.03)
+				end
+			end
+			local ring = cf * CFrame.new(0, 0, -0.1) * CFrame.Angles(math.rad(90), 0, 0)
+			d:ring(ring, 0.46 + 0.5 * out, 0.05, PALE, 1, 360 * Ease.at(x, 0.35, 0.85))
+			G.spot(d, cf, 0, 0, 1.0 * out, 1.0 * out, Color3.fromHex("090D0E"), 1, 0.12, 0, "smooth")
+		end,
+		realm = { sky = { "7E6E3E", "3E442C", "18211C", "070B0B" }, floor = { "1C1F1C", "2A2F28", "3A4232" }, rim = "C6E85A", things = grove },
 		beast = function(t: number, c: any): (CFrame, number)
 			local rise = Ease.outCubic(Ease.at(t, 0, 0.3))
 			local gone = Ease.inCubic(Ease.at(t, 2.4, OVER))
@@ -264,13 +279,13 @@ Cairnhorn["cairnhorn.ultimate"] = {
 			for i = 1, NINE do
 				local a = i / NINE * 2 * math.pi
 				local dir = (f * CFrame.Angles(0, a, 0)):VectorToWorldSpace(Vector3.new(0, 0.34, 1)).Unit
-				d:beam(mid + UP * 3 + dir * 4, mid + UP * 3 + dir * (8 + 30 * Ease.outCubic(Ease.at(h, 0, 0.3))), 1.5 * thin * thin, if i % 2 == 0 then HOT else PALE, 0.9 * thin)
+				d:beam(mid + UP * 3 + dir * 4, mid + UP * 3 + dir * (8 + 26 * Ease.outCubic(Ease.at(h, 0, 0.3))), 0.8 * thin * thin, if i % 2 == 0 then PALE else GLOW, 0.8 * thin)
 			end
 			for k = 0, 2 do
 				S.wave(d, CFrame.new(mid + UP * (0.4 + k)), Ease.at(h, 0.07 * k, 0.6 + 0.1 * k), 4, 34 - 4 * k, 3.4 - k, if k == 0 then HOT else PALE, 1, if k == 0 then MOSS else DEEP)
 			end
-			G.rubble(d, mid + UP * 6, h, 26, 2.2, 30, 7, GLOW)
-			G.rubble(d, mid, h - 0.06, 18, 1.4, 38, 3, HOT)
+			G.rubble(d, mid + UP * 6, h, 26, 2.2, 30, 7, MOSS)
+			G.rubble(d, mid, h - 0.06, 18, 1.2, 30, 3, MOSS)
 			if h < 0.14 then
 				d:emit("roll", CFrame.new(mid + UP * 0.4), Vector3.new(12, 0.6, 12), 3, 3)
 				d:emit("dust", CFrame.new(mid + UP * 4), Vector3.new(8, 6, 8), 2.6, 3)

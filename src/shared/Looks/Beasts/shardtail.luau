@@ -5,7 +5,7 @@ local Kit = require(script.Parent.Parent.Parent.Kit)
 local Grim = require(script.Parent.Shared.Grim)
 local Ease, Legs = Kit.Ease, Kit.Legs
 
-local ROSE, VIOLET, AMBER, PALE = Color3.fromHex("FF5FA8"), Color3.fromHex("8E5CFF"), Color3.fromHex("FFB43C"), Color3.fromHex("FFE0F0")
+local ROSE, VIOLET, AMBER, PALE = Color3.fromHex("EE2C68"), Color3.fromHex("7746F0"), Color3.fromHex("E2902C"), Color3.fromHex("FFD3DF")
 
 return function(s: Kit.Builder)
 	s:palette({ shell = "3A3444", dark = "28232F", lead = "1D1922", rim = "5F5772", bone = "D6CBBE", old = "9A8D94", rose = "E0388A", violet = "7440E6", amber = "F09A2A", pale = "FFB8DA", hot = "FFE0F0", void = "0D0A0F" })

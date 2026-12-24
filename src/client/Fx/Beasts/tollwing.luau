@@ -9,7 +9,7 @@ local Ease, Draw = Kit.Ease, Kit.Draw
 type D = Kit.Draw
 
 local hex = Color3.fromHex
-local HOT, PALE, GOLD, DEEP, IRON = hex("FFFBEA"), hex("FFF0B3"), hex("F5C542"), hex("8A5A12"), hex("3B3531")
+local HOT, PALE, GOLD, DEEP, IRON = hex("FFF1D2"), hex("FFD08A"), hex("D8862A"), hex("4E2A10"), hex("3B3531")
 local TONE: G.Blow = { hot = HOT, light = PALE, main = GOLD, deep = DEEP }
 local UP = Vector3.new(0, 1, 0)
 
@@ -114,7 +114,7 @@ local function strokes(d: D, t: number, c: any)
 		d:light(rim, GOLD, 16, 1.8 * x)
 	end
 	for i = 1, n do
-		local h = t - S.hit(c, i).t
+		local h = t - G.lands(c, i)
 		if h >= 0 and h < 0.8 then
 			local big = if i == n then 1.35 else 0.86 + 0.1 * i
 			wall(d, floor * CFrame.Angles(0, math.rad((if i % 2 == 0 then 7 else -7) * (if i == n then 0 else 1)), 0), h, 0.52, range, angle, 4.6 * big, i * 2.3)
@@ -160,18 +160,18 @@ local function knell(d: D, c: any, mid: Vector3, h: number, r: number)
 		local x = Ease.at(h, 0.09 * k, 0.42 + 0.12 * k)
 		if x > 0 and x < 1 then
 			S.wave(d, floor * CFrame.new(0, 0.1 + 1.6 * k, 0), x, 2, r * (1.2 - 0.12 * k), 2.6 - 0.6 * k, if k == 0 then HOT else PALE, 1, if k == 0 then GOLD else DEEP)
-			d:wall(floor * CFrame.new(0, 0.2, 0), 2 + (r * 1.15 - 2) * Ease.outCubic(x), (5.5 - 1.2 * k) * (1 - x), GOLD, 0.7 * (1 - x))
+			d:wall(floor * CFrame.new(0, 0.2, 0), 2 + (r * 1.15 - 2) * Ease.outCubic(x), (1.6 - 0.4 * k) * (1 - x), GOLD, 0.5 * (1 - x))
 		end
 	end
-	local n = if d.low then 10 else 22
-	local x = Ease.at(h, 0, 0.5)
+	local n = if d.low then 16 else 44
+	local x = Ease.at(h, 0, 0.62)
 	for i = 1, n do
 		local a = i / n * 6.283
-		local tall = (2 + 7 * math.abs(math.sin(i * 2.1 + h * 26))) * (1 - x)
+		local tall = (2 + 11 * math.abs(math.sin(i * 0.857 + h * 26)) ^ 2) * (1 - x) ^ 0.8
 		local far = 2.4 + (r * 0.98 - 2.4) * Ease.outCubic(x)
-		d:box(floor * CFrame.Angles(0, a, 0) * CFrame.new(0, tall * 0.5, -far), Vector3.new(0.34, tall, 0.16), if i % 3 == 0 then HOT else GOLD, 1 - x)
+		d:box(floor * CFrame.Angles(0, a, 0) * CFrame.new(0, tall * 0.5, -far), Vector3.new(0.26, tall, 0.16), if i % 4 == 0 then HOT elseif i % 4 == 2 then PALE else GOLD, 1 - x)
 	end
-	G.blow(d, c, mid + UP * 2.4, UP, h, 9, TONE, 3)
+	G.blow(d, c, mid + UP * 2.4, UP, h, 7, TONE, 3)
 	if h < 0.14 then
 		d:emit("roll", floor, Vector3.new(r * 0.6, 0.3, r * 0.6), 1.1, 1.6)
 	end

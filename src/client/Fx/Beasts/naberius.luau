@@ -26,6 +26,11 @@ local TAIL, MIDDLE = { 1, 0.7, 0.3, 0 }, { 0, 1, 1, 0 }
 local SKY: Devil.Night = { pane = NIGHT, glow = GLASS, frame = PALE, star = WHITE, seed = 3, stars = 9, deep = 2.2, edge = 0.03 }
 local BARE: Devil.Night = { pane = NIGHT, glow = GLASS, frame = PALE, star = WHITE, seed = 5, stars = 6, deep = 2.2, bare = true }
 
+-- when and where blow i of an attack comes. (The game's own list of hits has one line for every enemy that is struck.)
+local function blow(c: any, i: number): { t: number, at: Vector3 }
+	return { t = c.hit + (i - 1) * (c.attack.gap or 0), at = c.spots and c.spots[i] or c.to }
+end
+
 local function flat(v: Vector3, spare: Vector3): Vector3
 	local f = Vector3.new(v.X, 0, v.Z)
 	return if f.Magnitude < 0.1 then spare else f.Unit
@@ -417,7 +422,7 @@ Naberius["naberius.rain"] = {
 	draw = function(d: D, t: number, c: any)
 		local eye = S.eye(d, c)
 		for i = 1, c.attack.count or 6 do
-			local one = S.hit(c, i)
+			local one = blow(c, i)
 			local h = t - one.t
 			if h > -0.62 and h < 0.95 then
 				local at: Vector3 = one.at
@@ -477,7 +482,7 @@ Naberius["naberius.rain"] = {
 -- ───── Shut the Box ─────
 -- a floor, four walls and a lid. He builds a room round them, and then there is less and less of it
 local function box(d: D, t: number, c: any)
-	local one, two = S.hit(c, 1).t, S.hit(c, 2).t
+	local one, two = blow(c, 1).t, blow(c, 2).t
 	local r = (c.attack.radius or 10) * 0.78
 	local at: Vector3 = c.to + UP * 0.16
 	local eye = S.eye(d, c)

@@ -12,6 +12,7 @@ local hex = Color3.fromHex
 local WHITE, HOT, FLAME, EMBER, SOOT, IRON, RUST = hex("FFF4D0"), hex("FFC24A"), hex("FF7A1A"), hex("A8320A"), hex("1C1410"), hex("3B3531"), hex("6B3A22")
 local TONE: G.Blow = { hot = WHITE, light = HOT, main = FLAME, deep = EMBER, points = 7 }
 local UP = Vector3.new(0, 1, 0)
+local HELL = Blaze.hellTone
 
 local Emberhound = {}
 Emberhound["emberhound.fight"] = { move = G.prowl({ beat = 0.62, near = 5, far = 11, bank = 24 }), clip = "run" }
@@ -110,7 +111,7 @@ local function barks(d: D, t: number, c: any)
 		d:light(mouth, FLAME, 14, 2.4 * x)
 	end
 	for i = 1, n do
-		local h = t - S.hit(c, i).t
+		local h = t - G.lands(c, i)
 		if h >= 0 then
 			local big = if i == n then 1.45 else 0.82 + 0.12 * i
 			bark(d, c, floor, h, t, range * (0.8 + 0.2 * i / n), angle, big, i * 1.7)
@@ -217,8 +218,15 @@ Emberhound["emberhound.ultimate"] = {
 		local h = t - HIT
 		if h >= 0 then
 			local dir = f.LookVector
-			G.blow(d, c, mid + UP * 2.4, UP, h, 9.5, TONE, 2)
-			Blaze.blast(d, mid, h, 7.5)
+			G.blow(d, c, mid + UP * 2.4, UP, h, 6, TONE, 2)
+			Blaze.blast(d, mid, h, 9, HELL)
+			-- the whole gateway burns once, from post to post
+			for i = -2, 2 do
+				local own = Ease.at(h, 0.03 * math.abs(i), 0.62 + 0.04 * math.abs(i))
+				if own > 0 and own < 1 and not (d.low and i % 2 ~= 0) then
+					Blaze.column(d, (place * CFrame.new(i * WIDE * 0.22, 0, 0)).Position, t + i, own, 2.7, 19 - 2.5 * math.abs(i), i * 3 + 9, false, HELL)
+				end
+			end
 			for k = 0, 1 do
 				S.wave(d, CFrame.new(mid + UP * (0.2 + 0.3 * k)), Ease.at(h, 0.08 * k, 0.5 + 0.1 * k), 2, 19 - 3 * k, 2.6 - k, if k == 0 then WHITE else HOT, 1, if k == 0 then FLAME else EMBER)
 			end
@@ -226,7 +234,7 @@ Emberhound["emberhound.ultimate"] = {
 			for i = 1, if d.low then 7 else 15 do
 				local x = (i - 0.5) / 15 * 2 - 1
 				local own = Ease.at(h, 0.05 * math.abs(x), 0.75)
-				G.flame(d, (place * CFrame.new(x * WIDE * 0.52, 0, 0.7 * (if i % 2 == 0 then 1 else -1))).Position, (7 + 4 * Ease.rand(i * 2.7)) * (1 - 0.7 * own), own, t, i, dir * (if i % 2 == 0 then -0.35 else 0.35))
+				G.flame(d, (place * CFrame.new(x * WIDE * 0.52, 0, 0.7 * (if i % 2 == 0 then 1 else -1))).Position, (9 + 5 * Ease.rand(i * 2.7)) * (1 - 0.7 * own), own, t, i, dir * (if i % 2 == 0 then -0.35 else 0.35), HELL)
 			end
 			G.rubble(d, mid, h, 14, 1.3, 20, 3, FLAME)
 			d:light(mid + UP * 5, HOT, 60, 3.4 * (1 - Ease.at(h, 0, 0.6)))
@@ -240,7 +248,7 @@ Emberhound["emberhound.ultimate"] = {
 		local long = if depth then depth.after else 3
 		local on = 1 - Ease.at(t, long - 0.7, long)
 		Blaze.char(d, mid, 8, on * Ease.at(t, 0, 0.15), 3)
-		Blaze.veins(d, mid + UP * 0.04, 10, 1.2 * Ease.at(t, 0, 0.25), { arms = if d.low then 6 else 9, seed = 5, heat = 1 - 0.7 * Ease.at(t, 0.6, long), alpha = on, t = t })
+		Blaze.veins(d, mid + UP * 0.04, 15, 1.2 * Ease.at(t, 0, 0.25), { arms = if d.low then 6 else 11, seed = 5, heat = 1 - 0.7 * Ease.at(t, 0.6, long), alpha = on, t = t })
 		-- it is gone before anybody walks here to pick things up, so its bars never fill the screen
 		if t > OVER - HIT and t < 1.7 then
 			gate(d, CFrame.new(mid) * f.Rotation * CFrame.new(0, -1.1 - 14 * Ease.inCubic(Ease.at(t, 0.9, 1.7)), 0), 1 - 0.8 * Ease.at(t, 0.6, 1.5), 1, t)

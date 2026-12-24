@@ -9,8 +9,8 @@ local Ease, Draw = Kit.Ease, Kit.Draw
 type D = Kit.Draw
 
 local hex = Color3.fromHex
-local HOT, PALE, ROSE, DEEP, VIOLET, AMBER, LEAD = hex("FFF4FA"), hex("FFC2DE"), hex("FF5FA8"), hex("8A1D6B"), hex("8E5CFF"), hex("FFB43C"), hex("1D1922")
-local PANES = { ROSE, VIOLET, AMBER, ROSE, PALE, VIOLET }
+local HOT, PALE, ROSE, DEEP, VIOLET, AMBER, LEAD = hex("FFE9F0"), hex("FF9DB8"), hex("E4205E"), hex("5C0D36"), hex("6A3BE8"), hex("D8841E"), hex("120E17")
+local PANES = { ROSE, VIOLET, DEEP, ROSE, VIOLET, AMBER, ROSE, VIOLET }
 local TONE: G.Blow = { hot = HOT, light = PALE, main = ROSE, deep = DEEP, points = 9, dust = false }
 local UP = Vector3.new(0, 1, 0)
 
@@ -21,8 +21,8 @@ end
 -- one long splinter that points along dir
 local function splinter(d: D, at: Vector3, dir: Vector3, long: number, color: Color3, alpha: number, turn: number?)
 	local cf = Draw.along(at, dir) * CFrame.Angles(0, turn or 0, 0)
-	d:ball(cf, Vector3.new(long * 0.2, long, long * 0.07), color, alpha)
-	d:ball(cf * CFrame.new(0, long * 0.08, 0), Vector3.new(long * 0.07, long * 0.8, long * 0.1), HOT, alpha)
+	d:ball(cf, Vector3.new(long * 0.12, long, long * 0.07), color, alpha)
+	d:ball(cf * CFrame.new(0, long * 0.08, 0), Vector3.new(long * 0.035, long * 0.86, long * 0.08), HOT, alpha)
 end
 
 -- glass breaks at a place: splinters fly along dir and up, tumble, and lie there
@@ -113,7 +113,7 @@ local function storm(d: D, t: number, c: any)
 		d:light(tip, ROSE, 18, 2.4 * x)
 	end
 	for k = 1, n do
-		local h = t - S.hit(c, k).t
+		local h = t - G.lands(c, k)
 		local last = k == n
 		if h >= -0.06 and h < 1.1 then
 			local own = math.max(0, h + 0.06)
@@ -161,29 +161,32 @@ local BIG, BACK = 2.2, 22
 local HANG, ROUND = 25, 13
 local function rose(d: D, cf: CFrame, r: number, t: number, alpha: number)
 	local flat = CFrame.Angles(math.pi / 2, 0, 0)
-	for i = 1, 12 do
-		local own = Ease.outCubic(Ease.at(t, 0.5 + 0.035 * i, 0.68 + 0.035 * i))
+	for i = 1, 20 do
+		local own = Ease.outCubic(Ease.at(t, 0.5 + 0.02 * i, 0.68 + 0.02 * i))
 		if own > 0.02 then
-			local spoke = cf * CFrame.Angles(0, 0, i / 12 * 2 * math.pi)
-			local at = spoke * CFrame.new(0, r * (0.36 + 0.28 * own), 0)
-			local size = Vector3.new(r * 0.27, r * 0.6 * own, 0.5)
+			local spoke = cf * CFrame.Angles(0, 0, i / 20 * 2 * math.pi)
+			local long = if i % 2 == 0 then 0.86 else 0.6
+			local at = spoke * CFrame.new(0, r * (0.14 + 0.5 * long * own), 0)
+			local size = Vector3.new(r * (if i % 2 == 0 then 0.1 else 0.13), r * long * own, 0.5)
 			d:ball(at, size + Vector3.new(0.7, 0.7, -0.24), LEAD, alpha, "smooth")
-			d:ball(at, size, if i % 3 == 0 then AMBER elseif i % 3 == 1 then ROSE else VIOLET, alpha * (0.72 + 0.12 * math.sin(t * 6 + i)))
+			d:ball(at, size, if i % 2 == 0 then ROSE else VIOLET, alpha * (0.72 + 0.12 * math.sin(t * 6 + i)))
+			d:ball(at * CFrame.new(0, 0, -0.1), Vector3.new(size.X * 0.16, size.Y * 0.86, 0.5), if i % 4 == 0 then HOT else PALE, alpha * 0.9)
 			if not d.low then
-				local tip = spoke * CFrame.Angles(0, 0, math.pi / 12) * CFrame.new(0, r * 0.88 * own, 0)
-				d:ball(tip, Vector3.new(r * 0.15, r * 0.15, 0.5), if i % 2 == 0 then AMBER else PALE, alpha * own)
+				if i % 2 == 1 then
+					d:box(spoke * CFrame.new(0, r * 0.88 * own, 0) * CFrame.Angles(0, 0, math.pi / 4), Vector3.new(r * 0.08, r * 0.08, 0.5), AMBER, alpha * own)
+				end
 			end
 		end
 	end
 	for i = 1, 6 do
 		local own = Ease.at(t, 0.48 + 0.04 * i, 0.6 + 0.04 * i)
-		d:ball(cf * CFrame.Angles(0, 0, i / 6 * 2 * math.pi) * CFrame.new(0, r * 0.2, 0), Vector3.new(r * 0.17, r * 0.26, 0.6) * math.max(0.05, own), if i % 2 == 0 then PALE else ROSE, alpha * own)
+		d:ball(cf * CFrame.Angles(0, 0, i / 6 * 2 * math.pi) * CFrame.new(0, r * 0.2, 0), Vector3.new(r * 0.07, r * 0.3, 0.6) * math.max(0.05, own), if i % 2 == 0 then PALE else ROSE, alpha * own)
 	end
 	local ring = Ease.at(t, 0.44, 0.9)
 	d:ring(cf * flat, r, 1.1, LEAD, alpha * ring, 360 * ring, "smooth")
 	d:ring(cf * flat, r * 1.05, 0.34, PALE, alpha * ring, 360 * ring)
 	d:ring(cf * flat, r * 0.33, 0.5, LEAD, alpha * ring, 360, "smooth")
-	d:ball(cf, Vector3.new(r * 0.15, r * 0.15, 0.8), HOT, alpha * Ease.at(t, 0.44, 0.56))
+	d:ball(cf, Vector3.new(r * 0.1, r * 0.1, 0.8), HOT, alpha * Ease.at(t, 0.44, 0.56))
 end
 -- the hall it came out of: tall windows between black pillars
 local function hall(d: D, t: number, c: any)
@@ -202,12 +205,12 @@ local function hall(d: D, t: number, c: any)
 		d:box(cf * CFrame.new(0, high * 0.5, 0) * CFrame.Angles(0, 0, math.pi / 4), Vector3.new(9.2, 9.2, 2.9), hex("241E2C"), 1, "slate")
 		if on > 0.05 then
 			for k = -1, 1, 2 do
-				d:box(cf * CFrame.new(k * 2.5, -high * 0.04, -1.7), Vector3.new(4, high * 0.78 * on, 0.4), if (i + k) % 3 == 0 then DEEP else hex("5A2FA8"), 0.95)
+				d:box(cf * CFrame.new(k * 2.5, -high * 0.04, -1.7), Vector3.new(4, high * 0.78 * on, 0.4), if (i + k) % 3 == 0 then DEEP else hex("33196E"), 0.95)
 				if not d.low then
-					d:box(cf * CFrame.new(k * 2.5, high * 0.12 * (if i % 2 == 0 then k else -k), -1.95), Vector3.new(3.2, high * 0.2, 0.3), if i % 2 == 0 then ROSE else AMBER, 0.9 * on)
+					d:box(cf * CFrame.new(k * 2.5, high * 0.12 * (if i % 2 == 0 then k else -k), -1.95), Vector3.new(3.2, high * 0.2, 0.3), if i % 2 == 0 then hex("A3123F") else hex("8A4E12"), 0.9 * on)
 				end
 			end
-			d:box(cf * CFrame.new(0, high * 0.45, -1.7) * CFrame.Angles(0, 0, math.pi / 4), Vector3.new(4.4, 4.4, 0.4), if i % 2 == 0 then AMBER else ROSE, 0.9 * on)
+			d:box(cf * CFrame.new(0, high * 0.45, -1.7) * CFrame.Angles(0, 0, math.pi / 4), Vector3.new(4.4, 4.4, 0.4), if i % 2 == 0 then hex("8A4E12") else hex("A3123F"), 0.9 * on)
 		end
 	end
 end
@@ -220,7 +223,37 @@ Shardtail["shardtail.ultimate"] = {
 	length = OVER,
 	blows = { 0 },
 	scene = {
-		realm = { sky = { "7A3560", "3C2350", "1A1428", "0B0911" }, floor = { "19151F", "261E30", "3A2742" }, rim = "FF5FA8", things = hall },
+		-- the tail curls over the page and stings it. The page cracks
+		page = function(d: D, cf: CFrame, x: number, out: number, t: number)
+			local tail = { { 0.3, -1.44 }, { 0.74, -1.1 }, { 0.98, -0.6 }, { 0.98, -0.06 }, { 0.76, 0.42 }, { 0.36, 0.7 }, { -0.08, 0.74 }, { -0.4, 0.52 } }
+			for i = 1, #tail - 1 do
+				local own = Ease.back(Ease.at(x, i * 0.07, i * 0.07 + 0.24))
+				if own > 0.05 then
+					local p, q = tail[i], tail[i + 1]
+					local wide = (0.6 - 0.05 * i) * own
+					local ax, ay = p[1] + (q[1] - p[1]) * 0.1, p[2] + (q[2] - p[2]) * 0.1
+					local bx, by = p[1] + (q[1] - p[1]) * 0.86, p[2] + (q[2] - p[2]) * 0.86
+					G.stroke(d, cf, ax, ay, bx, by, wide, if i % 2 == 0 then VIOLET else ROSE, 1, 0.07)
+					G.stroke(d, cf, ax, ay, bx, by, wide * 0.7, hex(if i % 2 == 0 then "24125E" else "5A0C2A"), 1, 0.09)
+					-- a spike on the back of every plate
+					local nx, ny = q[2] - p[2], p[1] - q[1]
+					local n = math.sqrt(nx * nx + ny * ny)
+					local mx, my = (ax + bx) / 2 + nx / n * wide * 0.6, (ay + by) / 2 + ny / n * wide * 0.6
+					G.spot(d, cf, mx, my, 0.1 * own, 0.36 * own, PALE, 1, 0.08, math.deg(math.atan2(nx, ny)))
+				end
+			end
+			local sting = Ease.back(Ease.at(x, 0.58, 0.9))
+			G.spot(d, cf, -0.46, 0.36, 0.34 * sting, 0.4 * sting, ROSE, 1, 0.1, 20)
+			G.spot(d, cf, -0.38, 0.02, 0.13 * sting, 0.62 * sting, HOT, 1, 0.12, -18)
+			for i = 1, 11 do
+				local a, long = i / 11 * 6.283 + 0.3, (0.7 + 0.9 * Ease.rand(i * 2.3)) * out
+				local bend = a + 0.5 * (Ease.rand(i * 5.1) - 0.5)
+				local mx, my = -0.22 + math.sin(a) * long * 0.5, -0.2 + math.cos(a) * long * 0.5
+				G.stroke(d, cf, -0.22, -0.2, mx, my, 0.07, HOT, 1, 0.12)
+				G.stroke(d, cf, mx, my, mx + math.sin(bend) * long * 0.6, my + math.cos(bend) * long * 0.6, 0.04, PALE, 1, 0.12)
+			end
+		end,
+		realm = { sky = { "4A1230", "260F3C", "100A1C", "060409" }, floor = { "120F18", "1C1624", "2A1A30" }, rim = "E4205E", things = hall },
 		beast = function(t: number, c: any): (CFrame, number)
 			local rise = Ease.outCubic(Ease.at(t, 0, 0.3))
 			return Steps.stage(c) * CFrame.new(0, -14 * (1 - rise) - 16 * Ease.inCubic(Ease.at(t, 2.4, OVER)), BACK), BIG
@@ -293,7 +326,7 @@ Shardtail["shardtail.ultimate"] = {
 			return
 		end
 		local h = t - HIT
-		S.split(d, c, 1.6 * (1 - Ease.at(h, 0, 0.3)), 0.8 * (1 - Ease.at(h, 0, 0.3)), function(off, color, alpha)
+		S.split(d, c, 0.45 * (1 - Ease.at(h, 0, 0.3)), 0.8 * (1 - Ease.at(h, 0, 0.3)), function(off, color, alpha)
 			S.star(d, c, sky.Position + off, 26 * Ease.outQuint(Ease.at(h, 0, 0.16)), color, alpha, 0.3, 12, 0.05)
 		end)
 		-- cracks run over nothing, then the whole sky comes down
@@ -330,9 +363,9 @@ Shardtail["shardtail.ultimate"] = {
 			end
 		end
 		for k = 0, 2 do
-			S.wave(d, CFrame.new(mid + UP * (0.3 + 0.6 * k)), Ease.at(h, 0.06 * k, 0.55 + 0.1 * k), 3, 32 - 5 * k, 2.8 - 0.7 * k, if k == 0 then HOT else PALE, 1, if k == 1 then VIOLET else ROSE)
+			S.wave(d, CFrame.new(mid + UP * (0.3 + 0.6 * k)), Ease.at(h, 0.06 * k, 0.55 + 0.1 * k), 3, 32 - 5 * k, 2.8 - 0.7 * k, if k == 0 then PALE elseif k == 1 then VIOLET else ROSE, 1, if k == 1 then LEAD else DEEP)
 		end
-		G.blow(d, c, mid + UP * 3, UP, h, 13, TONE, 4)
+		G.blow(d, c, mid + UP * 3, UP, h, 10, TONE, 4)
 		d:motes(CFrame.new(mid + UP * 2), t, { n = 26, radius = 17, height = 20, color = PALE, size = 0.34, period = 1.2, alpha = 1 - Ease.at(h, 0.6, 1.2) })
 		d:light(mid + UP * 10, PALE, 70, 3.2 * (1 - Ease.at(h, 0, 0.7)))
 	end,

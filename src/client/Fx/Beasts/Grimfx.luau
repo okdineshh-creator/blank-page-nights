@@ -72,6 +72,19 @@ function G.jaws(d: D, cf: CFrame, open: number, size: number, alpha: number, rim
 	end
 end
 
+-- When and where blow number i of an attack lands. The list c.hits can't be counted for that: it has one line for every enemy that is
+-- struck, so three enemies under the first blow would look like three blows at once
+function G.lands(c: any, i: number): (number, Vector3)
+	local a = c.attack
+	local at: Vector3? = c.spots and c.spots[i]
+	if not at and a.shape == "rain" and i > 1 then
+		-- somebody else's rain comes without its places, so it is spread around the middle
+		local far = (a.range or 20) * 0.32
+		at = c.to + Vector3.new(math.cos(i * 2.4) * far, 0, math.sin(i * 2.4) * far)
+	end
+	return c.hit + (i - 1) * (a.gap or 0), at or c.to
+end
+
 -- everything a hard blow throws up at once. h: seconds since the blow. tone: hot, light, main, deep
 export type Blow = { hot: Color3, light: Color3, main: Color3, deep: Color3, dust: boolean?, sparks: number?, points: number?, flat: boolean? }
 function G.blow(d: D, c: any, at: Vector3, dir: Vector3, h: number, size: number, tone: Blow, seed: number)
@@ -94,6 +107,30 @@ function G.blow(d: D, c: any, at: Vector3, dir: Vector3, h: number, size: number
 	end
 	d:sparks(at, h, { n = math.floor((tone.sparks or 12) * (if d.low then 0.5 else 1)), seed = seed * 7 + 1, color = tone.hot, color2 = tone.main, up = UP * 0.7 + dir * 0.6, speed = 12 + size * 2, spread = 0.5, gravity = 34, size = 0.05 * size, long = 4, life = 0.6 })
 	d:light(at + UP, tone.light, size * 3.4, 2.6 * (1 - Ease.at(h, 0, 0.42)))
+end
+
+-- pens for a page (scene.page). x to the right as the reader sees it, y up, z: how far it stands out of the paper
+function G.stroke(d: D, cf: CFrame, x0: number, y0: number, x1: number, y1: number, wide: number, color: Color3, alpha: number, z: number?, mat: any?)
+	local dx, dy = x1 - x0, y1 - y0
+	local long = math.sqrt(dx * dx + dy * dy)
+	if long > 0.01 and alpha > 0.02 then
+		d:box(cf * CFrame.new(-(x0 + x1) / 2, (y0 + y1) / 2, -(z or 0.07)) * CFrame.Angles(0, 0, math.atan2(dx, dy)), Vector3.new(wide, long + wide * 0.4, 0.04), color, alpha, mat)
+	end
+end
+function G.path(d: D, cf: CFrame, points: { { number } }, k: number, wide: number, color: Color3, alpha: number, z: number?, mat: any?)
+	local n = #points - 1
+	for i = 1, n do
+		local own = math.clamp(k * n - i + 1, 0, 1)
+		if own > 0 then
+			local a, b = points[i], points[i + 1]
+			G.stroke(d, cf, a[1], a[2], a[1] + (b[1] - a[1]) * own, a[2] + (b[2] - a[2]) * own, wide * (b[3] or 1), color, alpha, z, mat)
+		end
+	end
+end
+function G.spot(d: D, cf: CFrame, x: number, y: number, wide: number, high: number, color: Color3, alpha: number, z: number?, deg: number?, mat: any?)
+	if wide > 0.01 and high > 0.01 and alpha > 0.02 then
+		d:ball(cf * CFrame.new(-x, y, -(z or 0.07)) * CFrame.Angles(0, 0, math.rad(-(deg or 0))), Vector3.new(wide, high, 0.06), color, alpha, mat)
+	end
 end
 
 -- one letter of the ink script, standing at cf (its face looks along -z)
