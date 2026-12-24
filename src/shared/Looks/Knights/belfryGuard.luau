@@ -193,6 +193,7 @@ return function(s: Kit.Builder)
 		},
 		faces = { { 0, "happy" } }, cues = { { 0.34, "tap" }, { 0.84, "tap" } },
 	})
+	Moves.settle(s)
 
 	-- ───── aura: warm light leaks out of the keyhole, paper bats of sound circle the tower ─────
 	s:aura(function(d, t, c)

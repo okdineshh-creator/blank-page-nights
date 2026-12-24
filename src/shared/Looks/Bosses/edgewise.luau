@@ -316,6 +316,7 @@ return function(s: Kit.Builder)
 		},
 		faces = { { 0, "hurt" }, { 0.5, "open" }, { 0.9, "hurt" }, { 2.3, "blink" } }, cues = { { 0.02, "cut" }, { 0.55, "crumple" }, { 1.9, "flip" }, { 2.3, "land" } },
 	})
+	Moves.settle(s)
 
 	-- ───── aura: the air itself gets small cuts that open and close, and scraps snow down ─────
 	s:aura(function(d, t, c)

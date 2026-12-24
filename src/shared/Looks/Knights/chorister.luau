@@ -196,6 +196,7 @@ return function(s: Kit.Builder)
 		},
 		faces = { { 0, "angry" } }, cues = { { 0.4, "tap" }, { 1.2, "tap" } },
 	})
+	Moves.settle(s)
 
 	-- ───── aura: his one note, drawn as a line of music that wraps around him ─────
 	s:aura(function(d, t, c)

@@ -192,6 +192,7 @@ return function(s: Kit.Builder)
 		},
 		faces = { { 0, "happy" } }, cues = { { 0.3, "step" }, { 0.6, "step" }, { 0.9, "step" }, { 1.19, "step" } },
 	})
+	Moves.settle(s)
 
 	-- ───── aura: three finished planes keep circling, each with its thin line of air ─────
 	s:aura(function(d, t, c)

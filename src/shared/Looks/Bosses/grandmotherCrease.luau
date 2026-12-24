@@ -296,6 +296,7 @@ return function(s: Kit.Builder)
 		length = 3.4, hold = true, keys = tidy, faces = { { 0, "hurt" }, { 0.5, "open" }, { 2.3, "blink" } },
 		cues = { { 0.05, "crumple" }, { 1.14, "flip" }, { 1.31, "flip" }, { 1.48, "flip" }, { 1.65, "flip" }, { 1.82, "flip" }, { 1.99, "flip" }, { 2.16, "land" } },
 	})
+	Moves.settle(s)
 
 	-- ───── aura: three cranes fly around her, and folded petals turn on the floor ─────
 	s:aura(function(d, t, c)

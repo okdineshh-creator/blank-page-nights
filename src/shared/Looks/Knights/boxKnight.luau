@@ -240,6 +240,7 @@ return function(s: Kit.Builder)
 		waves = { { "FlapB", "rx", 30, 0.4 }, { "FlapL", "rz", 26, 0.4 }, { "FlapR", "rz", 26, 0.4, 0.5 }, { "FlapF", "rx", 24, 0.4, 0.25 } },
 		faces = { { 0, "happy" } }, cues = { { 0.4, "stomp" }, { 0.79, "stomp" } },
 	})
+	Moves.settle(s)
 
 	-- ───── aura: packing peanuts bob around him as if there were no floor ─────
 	s:aura(function(d, t, c)

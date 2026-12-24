@@ -168,6 +168,7 @@ return function(s: Kit.Builder)
 	cheer.ArmL = { { 0, 120, 0, -30 }, { 0.28, 160, 0, -40, e = "out" }, { 0.55, 110, 0, -24 } }
 	cheer.ArmR = Moves.flip(cheer.ArmL)
 	s:clip("cheer", { length = 0.7, loop = true, keys = cheer, waves = { { "Head", "rz", 6, 1.4 } }, faces = { { 0, "happy" } }, cues = { { 0.28, "snip" } } })
+	Moves.settle(s)
 
 	-- ───── aura: ribbons of cut paper curl around him and never touch the floor ─────
 	s:aura(function(d, t, c)

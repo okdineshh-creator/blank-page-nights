@@ -157,4 +157,17 @@ function Moves.hits(s: any, o: { low: number, heavy: boolean?, fall: string, sid
 	s:clip("fall", { length = 1.2, hold = true, fade = 0.05, faces = { { 0, "hurt" } }, keys = merge(keys, o.down), cues = { { if o.fall == "spin" then 0.55 else 0.95, "land" } } })
 end
 
+-- An idle habit (a wave, a sip, a shiver) must not carry on underneath an attack: every other clip holds those bones itself.
+-- Call it once, after the last clip.
+function Moves.settle(s: any)
+	for _, clip in s.clips do
+		for bone in if clip.loop then {} else s.clips.idle.keys do
+			if not clip.touched[bone] then
+				clip.keys[bone] = { { 0, 0, 0, 0 } }
+				clip.touched[bone] = true
+			end
+		end
+	end
+end
+
 return Moves
