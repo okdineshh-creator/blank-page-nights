@@ -159,10 +159,10 @@ local function phone(options)
 end
 
 local BEAST = { source = "vessel", aspect = "bright", before = 4, pity = 10, items = { { kind = "beast", id = "puddle", isNew = true, star = 0 } } }
--- the biggest result there is. Until the real one is drawn another beast of fire stands in for it
+-- the biggest result there is
 local DEVIL = {
-	source = "forge", aspect = "burning", luck = "ultra", sure = "S", loot = { { id = "gem", n = 20 } },
-	items = { { kind = "beast", id = "candlehorn", rank = "SS", devil = true, isNew = true, star = 0 }, { kind = "book", id = "matchbook", isNew = true, star = 0 } },
+	source = "forge", aspect = "burning", luck = "ultra", sure = "S", before = 4, pity = 15, loot = { { id = "gem", n = 20 } },
+	items = { { kind = "beast", id = "overlord", rank = "SS", devil = true, isNew = true, star = 0 }, { kind = "book", id = "cinderbound", isNew = true, star = 0 } },
 }
 local function forged(rank, id, more)
 	local item = { kind = "beast", id = id or "puddle", rank = rank, isNew = true, star = 0 }
@@ -240,13 +240,12 @@ run("whole", function()
 	check("busy with the first vessel", p.Library.busy())
 	time = wait(p, "Continue", true)
 	print(string.format("  first vessel, tapping: %.1f s", time))
-	check("the first vessel holds a beast", p.words()["Puddle"])
-	check("counter says so", p.words()["A beast answered"])
+	check("the first vessel holds an ally", p.words()["Ally knight"])
+	check("nothing counts down to a beast that never comes", not p.words()["Sure beast in"] and not p.words()["A beast answered"])
 	check("another one can be filled", p.press("again"))
 	time = wait(p, "Continue")
 	print(string.format("  second vessel, by itself: %.1f s", time))
 	check("the second one is short", time < 11)
-	check("counter goes on", p.words()["Sure beast in"] or p.words()["A beast answered"])
 	check("pages were paid", p.profile().torn == 25, p.profile().torn)
 	p.press("again")
 	time = wait(p, "Continue")
@@ -286,7 +285,7 @@ end
 -- Skip in every phase, for a knight and for a devil
 local SKIP = {
 	skip = { result = ALLY, name = "Ringer", button = "Continue", phases = { "enter", "fill", "hush", "split", "pull", "land", "crack", "climb" } },
-	skip2 = { result = DEVIL, name = "Candlehorn", button = "See its grimoire", phases = { "pull", "land", "dread", "tear", "climb", "gift" } },
+	skip2 = { result = DEVIL, name = "Infernal Overlord", button = "See its grimoire", phases = { "pull", "land", "dread", "tear", "climb", "gift" } },
 }
 for name, plan in SKIP do
 run(name, function()
@@ -308,7 +307,7 @@ run(name, function()
 		check("card after Skip in " .. phase, wait(p, plan.button, false, 4) < 4 and p.words()[plan.name])
 		p.press("close")
 		if plan.result == DEVIL then
-			check("then its grimoire, after Skip in " .. phase, wait(p, "Continue", false, 5) < 5 and p.words()["Matchbook"])
+			check("then its grimoire, after Skip in " .. phase, wait(p, "Continue", false, 5) < 5 and p.words()["Cinderbound"])
 			p.press("close")
 		end
 		p.sim:run(0.8)
@@ -319,6 +318,85 @@ run(name, function()
 end)
 end
 
+run("real", function()
+	-- the server itself forges: the first beast, the same again with the button, ten at once, Ultra Luck, and the devil that has to come
+	local p = phone()
+	p.sim:run(3)
+	local before = p.look()
+	local box = watch(p)
+	p.save({ book = "matchbook", books = { matchbook = { level = 1 } }, loot = { scrap = 900, horn = 900 }, ultra = 2, lucky = 1 })
+	local function forge(what, ...)
+		box.show = nil
+		p.Actions.ask("Forge", ...)
+		p.sim:run(0.5)
+		check(what .. ": the show starts", p.Library.busy() and box.show ~= nil)
+		return box.show
+	end
+	local function finish(what, card)
+		local time = wait(p, card, true, 60)
+		check(what .. ": reaches its card", time < 60)
+		return time
+	end
+	local have = p.profile().loot.scrap
+	local show = forge("the first forge", "beast.F", 1, "none")
+	if show then
+		print(string.format("  the first forge: %.1f s, %s, rank %s", finish("the first forge", "Continue"), show.win.name, show.win.letter))
+		check("the first forge is long", not show.short)
+		check("its promise was kept", show.win.step >= 3 and show.sure == 3)
+		check("the loot was paid", p.profile().loot.scrap < have, p.profile().loot.scrap)
+		check("the beast is saved", p.profile().beasts[show.win.id] ~= nil)
+		box.show = nil
+		check("the same can be forged again", p.press("again"))
+		p.sim:run(1.6)
+		check("and the server does it", box.show ~= nil and box.show.short)
+		finish("the same again", "Continue")
+		p.press("close")
+		p.sim:run(1)
+	end
+	show = forge("ten at once", "beast.F", 10, "none")
+	if show then
+		print(string.format("  ten at once: %.1f s, the best is %s, rank %s", finish("ten at once", "See all 10"), show.win.name, show.win.letter))
+		check("all ten are there", show.all and #show.all == 10, show.all and #show.all)
+		local best = 0
+		for _, other in show.all or {} do
+			best = math.max(best, other.step)
+		end
+		check("the best one gets the show", show.win.step == best)
+		p.press("close") -- turns to the list
+		p.sim:run(1)
+		check("the list counts them", p.words()["10 beasts"])
+		p.press("close")
+		p.sim:run(1)
+	end
+	-- closes a card, and the one behind it if it was a devil's
+	local function away(devil)
+		p.press("close")
+		if devil then
+			check("its grimoire has a card of its own", wait(p, "Continue", false, 6) < 6 and p.words()["Cinderbound"])
+			p.press("close")
+		end
+		p.sim:run(1)
+	end
+	show = forge("Ultra Luck", "beast.S", 1, "ultra")
+	if show then
+		finish("Ultra Luck", if show.win.devil then "See its grimoire" else "Continue")
+		check("Ultra Luck gives S or better", show.win.step >= 7, show.win.letter)
+		away(show.win.devil)
+	end
+	p.save({ ultraDry = 14 })
+	show = forge("the devil", "beast.S", 1, "ultra")
+	if show then
+		print(string.format("  the devil: %.1f s", finish("the devil", "See its grimoire")))
+		check("the devil has to come", show.win.devil and show.win.id == "overlord", show.win.id)
+		check("and brings its grimoire", show.gift and show.gift.id == "cinderbound")
+		check("Cinderbound is saved", p.profile().books.cinderbound ~= nil)
+		away(true)
+	end
+	check("free at the end", not p.Library.busy())
+	p.same("after real forges", before)
+	errors(p)
+end)
+
 run("forge", function()
 	-- one beast of every rank, a promised rank, a better double, points, and the button that forges again
 	local p = phone()
@@ -326,7 +404,7 @@ run("forge", function()
 	local before = p.look()
 	local box = watch(p)
 	local asked
-	p.Actions.forge = function(...)
+	p.Actions.ask = function(...)
 		asked = { ... }
 	end
 	local function card(result, name)
@@ -368,7 +446,7 @@ run("forge", function()
 	card(again, "a double")
 	check("says what it gave", p.words()["You have it already: +3 Ultra Luck"])
 	check("can be forged again", p.press("again"))
-	check("asks for the same forge", asked and asked[1] == "beast" and asked[2] == 1 and asked[3] == "lucky")
+	check("asks for the same forge", asked and asked[1] == "Forge" and asked[2] == "beast" and asked[3] == 1 and asked[4] == "lucky")
 	p.reveal(forged("E"))
 	check("the next one follows", wait(p, "Rank E", true, 20) < 20)
 	check("and cannot be forged again", not p.words()["Forge another"])
@@ -414,9 +492,9 @@ run("devil", function()
 	end
 	check("every part in order", table.concat(order, " ") == "enter fill hush split pull land dread tear climb gift card", table.concat(order, " "))
 	check("words of the devil", seen.heard and seen.with)
-	check("its card", p.words()["Candlehorn"] and p.words()["Devil"])
+	check("its card", p.words()["Infernal Overlord"] and p.words()["Devil"])
 	p.press("close")
-	check("then its grimoire", wait(p, "Continue", false, 5) < 5 and p.words()["Matchbook"])
+	check("then its grimoire", wait(p, "Continue", false, 5) < 5 and p.words()["Cinderbound"])
 	p.press("close")
 	p.sim:run(1)
 	check("free again", not p.Library.busy())
@@ -428,9 +506,9 @@ run("devil", function()
 		table.insert(ten.items, if i == 4 then 1 else #ten.items + 1, { kind = "beast", id = if i % 2 == 0 then "puddle" else "amberhorn", rank = rank, isNew = i % 2 == 0, star = 0, ultra = if i % 2 == 0 then nil else 2 })
 	end
 	p.reveal(ten)
-	check("the devil first", wait(p, "See its grimoire", true, 60) < 60 and p.words()["Candlehorn"])
+	check("the devil first", wait(p, "See its grimoire", true, 60) < 60 and p.words()["Infernal Overlord"])
 	p.press("close")
-	check("its grimoire next", wait(p, "See all 11", false, 5) < 5 and p.words()["Matchbook"])
+	check("its grimoire next", wait(p, "See all 11", false, 5) < 5 and p.words()["Cinderbound"])
 	p.press("close")
 	check("then all of them", wait(p, "Continue", false, 5) < 5 and p.words()["10 beasts and 1 grimoire"])
 	p.press("close")

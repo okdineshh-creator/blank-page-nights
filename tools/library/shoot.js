@@ -8,6 +8,7 @@ const pw = require("/opt/node-tools/node_modules/playwright");
   const browser = await pw.chromium.launch({ args: ["--use-angle=swiftshader", "--use-gl=angle", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--allow-file-access-from-files"] });
   const open = async () => {
     const page = await browser.newPage({ viewport: { width: scene.size[0], height: scene.size[1] } });
+    page.setDefaultTimeout(240000); // a long film is a big file, and the machine may be busy
     page.on("pageerror", (e) => { console.error("page error:", e.message); process.exitCode = 1; });
     page.on("console", (m) => { if (m.type() === "error") console.error("page:", m.text()); });
     await page.goto("file://" + path.join(__dirname, "page.html") + (process.env.LAMP ? "?lamp=" + process.env.LAMP : ""));

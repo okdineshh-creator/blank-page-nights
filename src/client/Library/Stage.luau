@@ -232,6 +232,7 @@ local function build(self: Stage)
 		self.rings[i] = rigid(self, "Shelves" .. i, Set.ring(i, far), Set.Paints, false)
 	end
 	self.pieces.desk = rigid(self, "Desk", Set.desk(), nil, true)
+	self.pieces.hall = rigid(self, "Hall", Set.hall(), nil, true)
 	self.pieces.book = rigid(self, "Book", Set.book(false), nil, true)
 	self.pieces.altar = rigid(self, "Altar", Set.book(true), Set.BookPaints, true)
 	self.pieces.bright = rigid(self, "Bright", Set.bright(), nil, false)
@@ -276,13 +277,14 @@ function Stage.prepare(self: Stage)
 	end
 end
 
-local function actor(self: Stage, name: string, win: Wins.Win): Actor
+local function actor(self: Stage, name: string, win: Wins.Win, detail: number): Actor
 	local sheet = Wins.sheet(win)
 	local zoom = Canvas.zoom(self.canvas)
 	zoom.k = win.scale
 	local pose = Kit.Pose.new(sheet)
 	pose:play("idle", { fade = 0 })
-	return { body = body(self, name, sheet, if self.low then 2 else 3, win.scale), pose = pose, kind = win.kind, zoom = zoom, near = Kit.Draw.new(zoom :: any), root = nil, colour = 0, power = 0, shade = nil }
+	Wins.clip(win.kind, "arrive", sheet) -- worked out now, so that nothing stutters at the big moment
+	return { body = body(self, name, sheet, detail, win.scale), pose = pose, kind = win.kind, zoom = zoom, near = Kit.Draw.new(zoom :: any), root = nil, colour = 0, power = 0, shade = nil }
 end
 local function dismiss(self: Stage)
 	for _, someone in { self.winner, self.extra } :: { any } do
@@ -296,8 +298,10 @@ function Stage.cast(self: Stage, win: Wins.Win, gift: Wins.Win?)
 	dismiss(self)
 	local keep = self.budget
 	self.budget = 0.006
-	self.winner = actor(self, "Winner", win)
-	self.extra = if gift then actor(self, "Gift", gift) else nil
+	-- a weak phone shows two at once without their smallest parts
+	local detail = if not self.low then 3 elseif gift then 1 else 2
+	self.winner = actor(self, "Winner", win, detail)
+	self.extra = if gift then actor(self, "Gift", gift, detail) else nil
 	self.budget = keep
 end
 
@@ -369,11 +373,15 @@ local function perform(someone: Actor?, moment: string)
 	if not someone then
 		return
 	end
-	local clip, from = Wins.clip(someone.kind, moment)
 	local pose = someone.pose
-	if moment == "climb" then
+	local clip, from = Wins.clip(someone.kind, moment, pose.sheet)
+	if not clip then
+		return
+	elseif moment == "climb" then
 		pose:play("idle", { fade = 0 })
 		pose:play(clip, { fade = 0 })
+	elseif moment == "joy" or moment == "calm" then
+		pose:play(clip, { fade = 0.2 })
 	else
 		pose:play("idle", { fade = 0.12 })
 		if not pose:play(clip, { fade = 0.12, from = from }) then
@@ -447,15 +455,15 @@ local function takeLight(self: Stage)
 					thing.Enabled = true
 				end)
 			elseif thing:IsA("Atmosphere") then
-				local density, haze, glare = thing.Density, thing.Haze, thing.Glare
-				thing.Density, thing.Haze, thing.Glare = 0, 0, 0
+				-- our own haze is plain fog, and Roblox draws none while an Atmosphere is about
+				thing.Parent = nil
 				table.insert(self.undo, function()
-					thing.Density, thing.Haze, thing.Glare = density, haze, glare
+					thing.Parent = place
 				end)
 			end
 		end
 	end
-	Lighting.FogStart, Lighting.FogEnd = 100000, 100000
+	Lighting.FogStart = Show.Near
 	Lighting.ExposureCompensation = 0
 	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0, 0.25
 	Lighting.ColorShift_Bottom = Color3.new()
@@ -481,6 +489,7 @@ local function light(self: Stage, mood: Show.Mood, contrast: number, saturation:
 	Lighting.OutdoorAmbient = mood.ambient
 	Lighting.Brightness = mood.sunPower * TUNE.sun
 	Lighting.ColorShift_Top = Color3.new():Lerp(mood.sun, 0.3)
+	Lighting.FogColor, Lighting.FogEnd = mood.back, mood.far
 	local grade, glow = self.grade, self.glow
 	if grade then
 		grade.Contrast = contrast

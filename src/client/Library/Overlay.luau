@@ -8,7 +8,7 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local Card = require(script.Parent.Card)
 
 type Words = { label: TextLabel, stroke: UIStroke?, scale: UIScale?, on: boolean, last: { [string]: any } }
-type Plate = { frame: Frame, stroke: UIStroke?, fade: UIGradient?, on: boolean, last: { [string]: any } }
+type Plate = { frame: Frame, stroke: UIStroke?, fade: UIGradient?, corner: UICorner?, on: boolean, last: { [string]: any } }
 
 local Overlay = {}
 Overlay.__index = Overlay
@@ -37,6 +37,14 @@ export type Overlay = typeof(setmetatable(
 
 local FADES: { [string]: { spin: number, both: boolean } } = {
 	left = { spin = 0, both = false }, right = { spin = 180, both = false }, up = { spin = 90, both = false }, down = { spin = 270, both = false }, both = { spin = 0, both = true },
+}
+-- Roblox measures a line of text from the top of the tallest letter to the bottom of the lowest one, everybody else
+-- (and the card) measures the letter itself. This is how much bigger the first is for each font.
+local FONTS: { [string]: { face: Font, line: number } } = {
+	title = { face = Font.new(Theme.Font.title.Family, Enum.FontWeight.SemiBold), line = 1.48 },
+	label = { face = Font.new(Theme.Font.label.Family, Enum.FontWeight.Medium), line = 1.482 },
+	number = { face = Font.new(Theme.Font.label.Family, Enum.FontWeight.SemiBold), line = 1.482 },
+	body = { face = Font.new(Theme.Font.body.Family, Enum.FontWeight.Medium), line = 1.2 },
 }
 local ONE = NumberSequence.new(1, 0)
 local TWO = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) })
@@ -154,8 +162,9 @@ function Overlay.text(self: Overlay, x: number, y: number, str: string, o: Card.
 		item.on = true
 		label.Visible = true
 	end
+	local font = FONTS[o.font or "label"] or FONTS.label
 	-- Roblox stops at size 100, so bigger words are scaled up
-	local size = o.size * k
+	local size = o.size * font.line * k
 	local up = math.max(1, size / 100)
 	if up > 1 or item.scale then
 		local scale = item.scale
@@ -168,10 +177,10 @@ function Overlay.text(self: Overlay, x: number, y: number, str: string, o: Card.
 	end
 	local align = o.align or 0
 	local wide = o.wrap or self.w * 1.5
-	local tall = if o.wrap then o.size * 3.4 else o.size * 1.6
+	local tall = o.size * font.line * (if o.wrap then 4 else 1.1)
 	local clear = 1 - near(o.alpha or 1)
 	set(label, last, "Text", str)
-	set(label, last, "FontFace", (Theme.Font :: any)[o.font or "label"] or Theme.Font.label)
+	set(label, last, "FontFace", font.face)
 	set(label, last, "TextSize", math.floor(size / up * 4 + 0.5) / 4)
 	set(label, last, "TextColor3", o.color)
 	set(label, last, "TextTransparency", clear)
@@ -210,7 +219,7 @@ function Overlay.box(self: Overlay, x: number, y: number, w: number, h: number, 
 		frame.BorderSizePixel = 0
 		frame.AnchorPoint = Vector2.new(0.5, 0.5)
 		frame.Parent = self.gui
-		local new: Plate = { frame = frame, stroke = nil, fade = nil, on = true, last = {} }
+		local new: Plate = { frame = frame, stroke = nil, fade = nil, corner = nil, on = true, last = {} }
 		self.plates[n] = new
 		item = new
 	end
@@ -227,6 +236,21 @@ function Overlay.box(self: Overlay, x: number, y: number, w: number, h: number, 
 	set(frame, last, "Rotation", style.rot or 0)
 	self.z += 1
 	set(frame, last, "ZIndex", self.z)
+	-- anything turned gets a corner of one pixel: Roblox leaves its edges jagged without it
+	local round = if style.round then math.max(1, math.floor(style.round * k + 0.5)) elseif (style.rot or 0) ~= 0 then 1 else 0
+	if round > 0 or item.corner then
+		local corner = item.corner
+		if not corner then
+			corner = Instance.new("UICorner")
+			corner.Parent = frame
+			item.corner = corner
+			last.CornerRadius = nil
+		end
+		if last.CornerRadius ~= round then
+			last.CornerRadius = round;
+			(corner :: UICorner).CornerRadius = UDim.new(0, round)
+		end
+	end
 	if style.line and (style.width or 1) > 0.05 then
 		local stroke = item.stroke
 		if not stroke then

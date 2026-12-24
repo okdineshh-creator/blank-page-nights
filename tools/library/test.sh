@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../.." || exit 1
 mkdir -p dist
 tools/bin/rojo build default.project.json -o dist/game.rbxl >/dev/null || exit 1
 OUT=$(mktemp -d); bad=0
-NAMES=("$@"); [ ${#NAMES[@]} = 0 ] && NAMES=(whole alone skip skip2 early ten forge devil broken speed1 speed2 speed3 scene samples samples2)
+NAMES=("$@"); [ ${#NAMES[@]} = 0 ] && NAMES=(whole alone skip skip2 early ten forge real devil broken speed1 speed2 speed3 scene samples samples2)
 for n in "${NAMES[@]}"; do tools/bin/lune run tools/library/test "$n" >"$OUT/$n" 2>&1 & done
 for n in "${NAMES[@]}"; do wait -n || bad=1; done
 for n in "${NAMES[@]}"; do grep -v "^  OK  \|^  LOOK\|^\[Blank\|^\[Endless Library\] Only" "$OUT/$n" | cut -c1-700; done

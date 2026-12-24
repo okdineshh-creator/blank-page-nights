@@ -4,38 +4,26 @@
 -- The pen's paper is at least 375 high and 667 wide, whatever the screen.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
+local Content = require(Shared.Content)
 local Kit = require(Shared.Kit)
 local Theme = require(Shared.Theme)
+local Pieces = require(script.Parent.Pieces)
+local Ranks = require(script.Parent.Ranks)
 
 local Ease = Kit.Ease
 local C = Theme.Color
 local STAMP = 0.42 -- when the letter of its rank slams down on the card
 local LIFT = 2.05 -- when a better rank takes the place of the old one
+local LEAN = 5 -- how far the edge of the card leans over, in degrees
 local at, lerp, bump = Ease.at, Ease.lerp, Ease.bump
+local diamond, plate, tag, wide = Pieces.diamond, Pieces.plate, Pieces.tag, Pieces.wide
 
-export type TextStyle = {
-	size: number,
-	color: Color3,
-	font: string?, -- title label body
-	alpha: number?,
-	align: number?, -- -1 starts at x, 0 centred on x, 1 ends at x
-	line: Color3?, -- outline
-	width: number?,
-	rot: number?,
-	wrap: number?, -- widest line before it breaks
-}
-export type BoxStyle = { rot: number?, line: Color3?, width: number?, lineAlpha: number?, fade: string? } -- fade: left right both up down
-export type Pen = {
-	w: number,
-	h: number,
-	edge: number?, -- how far to stay from the left and right because of a notch
-	held: string?, -- the place a finger rests on
-	text: (self: any, x: number, y: number, str: string, o: TextStyle) -> (),
-	box: (self: any, x: number, y: number, w: number, h: number, color: Color3, alpha: number, o: BoxStyle?) -> (), -- x, y = middle
-	zone: (self: any, name: string, x: number, y: number, w: number, h: number) -> (), -- a place that can be pressed
-}
+export type TextStyle = Pieces.TextStyle
+export type BoxStyle = Pieces.BoxStyle
+export type Pen = Pieces.Pen
+type Paint = Pieces.Paint
 export type Info = {
-	sure: { before: number, after: number }?, -- vessels left until a certain beast
+	sure: { before: number, after: number, most: number, devil: boolean }?, -- how many more until a certain beast, or a certain devil
 	again: boolean?, -- there are enough torn pages for another vessel
 	waiting: boolean?, -- another vessel was asked for and is on its way
 	device: string?, -- touch keys pad
@@ -46,67 +34,40 @@ export type Info = {
 
 local Card = {}
 
-local function diamond(pen: Pen, x: number, y: number, size: number, color: Color3, alpha: number, line: Color3?)
-	pen:box(x, y, size, size, color, alpha, { rot = 45, line = line, width = 1, lineAlpha = alpha })
-end
-
--- ink plate with a gold hairline and a small diamond on two corners
-local function plate(pen: Pen, x: number, y: number, w: number, h: number, alpha: number, face: Color3?)
-	pen:box(x, y, w, h, face or C.ink, alpha * (if face then 1 else 0.86))
-	pen:box(x, y, w - 8, h - 8, C.gold, 0, { line = if face then C.goldDeep else C.gold, width = 1.2, lineAlpha = alpha })
-	diamond(pen, x - w / 2 + 4, y - h / 2 + 4, 5, if face then C.goldDeep else C.gold, alpha)
-	diamond(pen, x + w / 2 - 4, y + h / 2 - 4, 5, if face then C.goldDeep else C.gold, alpha)
-end
-
--- The letter of a rank in a diamond of ink. A devil's has horns. hit = seconds since it slammed down
-local function stamp(pen: Pen, x: number, y: number, letter: string, color: Color3, size: number, hit: number, alpha: number)
-	if hit < 0 or alpha <= 0 then
-		return
-	end
-	local devil = #letter > 2
-	local k = size * lerp(2.7, 1, Ease.outCubic(at(hit, 0, 0.13)))
-	local a = alpha * at(hit, 0, 0.05)
-	local pale = color:Lerp(C.white, 0.55)
-	if devil then
-		for side = -1, 1, 2 do
-			for _, h in { { 0.5, -0.5, 0.3, 0.4, 48 }, { 0.74, -0.74, 0.24, 0.36, 34 }, { 0.88, -1.0, 0.17, 0.34, 14 }, { 0.9, -1.24, 0.1, 0.3, -8 }, { 0.85, -1.43, 0.05, 0.2, -20 } } do
-				pen:box(x + side * h[1] * k, y + h[2] * k, h[3] * k, h[4] * k, color, a, { rot = side * h[5] })
-			end
-		end
-	end
-	pen:box(x, y, k * 1.14, k * 1.14, C.ink, a * 0.92, { rot = 45 })
-	pen:box(x, y, k, k, color, a * 0.24, { rot = 45, line = color, width = 3, lineAlpha = a })
-	pen:box(x, y, k * 0.84, k * 0.84, color, 0, { rot = 45, line = pale, width = 1, lineAlpha = a * 0.8 })
-	pen:text(x, y - k * 0.02, letter, { size = k * (if devil then 0.52 elseif #letter > 1 then 0.86 else 1.02), color = pale, font = if devil then "title" else "label", alpha = a, line = C.ink, width = 3 })
-	-- the blow runs outward
-	local x2 = at(hit, 0.1, 0.45)
-	if x2 > 0 and x2 < 1 then
-		pen:box(x, y, k * (1.1 + 1.3 * Ease.outCubic(x2)), k * (1.1 + 1.3 * Ease.outCubic(x2)), color, 0, { rot = 45, line = color, width = 4 * (1 - x2), lineAlpha = alpha * (1 - x2) })
-	end
-end
+-- one gold button per screen, the other one in the red of the Book tab, and Skip stays quiet
+local GOLD: Paint = { main = C.gold, deep = C.goldDeep, sign = C.ink }
+local SECOND = Pieces.paint((Content :: any).element.paper.deep)
+local QUIET: Paint = { main = C.night:Lerp(C.white, 0.08), deep = C.night:Lerp(C.ink, 0.5), sign = C.textOnInk }
 
 local KEY: { [string]: { [string]: string } } = {
 	keys = { skip = "X", close = "E", again = "R" },
 	pad = { skip = "B", close = "A", again = "Y" },
 }
-local function button(pen: Pen, info: Info, name: string, x: number, y: number, w: number, h: number, label: string, main: boolean, alpha: number)
-	local down = pen.held == name
-	if down then
-		w, h, y = w * 0.95, h * 0.93, y + 1
-	end
-	plate(pen, x, y, w, h, alpha, if main then (if down then C.goldPale else C.gold) else nil)
+local function button(pen: Pen, info: Info, name: string, x: number, y: number, w: number, h: number, label: string, paint: Paint, alpha: number)
+	local mid = Pieces.slab(pen, x, y, w, h, paint, alpha, pen.held == name, paint == GOLD)
 	local key = KEY[info.device or ""]
-	local side = if key then 9 else 0
-	pen:text(x - side, y, label, { size = 19, color = if main then C.ink else C.textOnInk, alpha = alpha })
+	local size = Pieces.fit(label, if h < 42 then 17 else 20, w - (if key then 52 else 22))
 	if key then
-		pen:text(x + w / 2 - 15, y, key[name] or "", { size = 13, color = if main then C.goldDeep else C.textQuiet, alpha = alpha })
+		-- the key that does the same, on a small cap
+		local cap = 20
+		pen:box(x + w / 2 - 17, mid, cap, cap, if paint == GOLD then C.ink else C.white, alpha * (if paint == GOLD then 0.85 else 0.2), { round = 4 })
+		pen:text(x + w / 2 - 17, mid, key[name] or "", { size = 14, color = if paint == GOLD then C.goldPale else C.white, font = "number", alpha = alpha })
 	end
+	pen:text(x - (if key then 11 else 0), mid, label, { size = size, color = paint.sign, font = "number", alpha = alpha })
 	if alpha > 0.5 then
 		pen:zone(name, x, y, math.max(w, 64), math.max(h + 12, 56))
 	end
 end
 
--- Counts down to a certain beast: ten drops, one more filled with every vessel.
+-- a small bright label that says something is new
+local function sticker(pen: Pen, x: number, y: number, words: string, size: number, color: Color3, alpha: number, turn: number)
+	local w, h = wide(words, size) + size * 0.9, size * 1.45
+	pen:box(x, y, w + 4, h + 4, C.ink, alpha, { round = 5, rot = turn })
+	pen:box(x, y, w, h, color, alpha, { round = 3.4, rot = turn })
+	pen:text(x, y, words, { size = size, color = Pieces.over(color), font = "number", alpha = alpha, rot = turn })
+end
+
+-- Counts down to a certain beast, or with Ultra Luck to a certain devil: one more drop filled every time.
 -- Bottom left, because Roblox keeps its own buttons at the top left.
 local function counter(pen: Pen, show: any, info: Info, alpha: number)
 	local sure = info.sure
@@ -115,17 +76,19 @@ local function counter(pen: Pen, show: any, info: Info, alpha: number)
 	end
 	local shown = show.phase == "card" and show.t + show.cardFrom > 1.9
 	local n = if shown then sure.after else sure.before
-	local won = shown and show.win.kind == "beast"
+	local won = shown and (if sure.devil then show.win.devil else show.win.kind == "beast")
 	local x, y = 100 + (pen.edge or 0), pen.h - 36
 	plate(pen, x, y, 160, 46, alpha)
-	pen:text(x - 68, y - 8, if won then "A beast answered" else "Sure beast in", { size = 14, color = C.textOnInk, alpha = alpha, align = -1 })
+	local words = if sure.devil then (if won then "The devil answered" else "Sure devil in") elseif won then "A beast answered" else "Sure beast in"
+	pen:text(x - 68, y - 8, words, { size = 14, color = C.textOnInk, alpha = alpha, align = -1 })
 	if not won then
 		local pop = if shown then 1 + 0.5 * (1 - at(show.t + show.cardFrom, 1.9, 2.15)) else 1
 		pen:text(x + 66, y - 8, if n <= 1 then (if shown then "the next" else "this one") else tostring(n), { size = (if n <= 1 then 14 else 18) * pop, color = C.goldPale, alpha = alpha, align = 1 })
 	end
-	local filled = if won then 10 else 10 - n
-	for i = 1, 10 do
-		diamond(pen, x - 63 + (i - 1) * 14, y + 10, 6, if i <= filled then C.gold else C.night, alpha, C.goldDeep)
+	local most = sure.most
+	local filled = if won then most else most - n
+	for i = 1, most do
+		diamond(pen, x - 63 + (i - 1) / (most - 1) * 126, y + 10, math.min(6, 58 / most), if i > filled then C.night elseif sure.devil then Ranks.devil.color else C.gold, alpha, C.goldDeep)
 	end
 end
 
@@ -136,116 +99,167 @@ local function bars(pen: Pen, size: number)
 	end
 end
 
+-- the colours of one power, the same as on the buttons of a fight
+local function spellPaint(paint: string, tone: any): (Paint, Color3)
+	if paint == "gold" then
+		return GOLD, tone.deep
+	elseif paint == "deep" then
+		return { main = tone.deep:Lerp(tone.main, 0.22), deep = tone.deep:Lerp(C.ink, 0.45), sign = C.white }, tone.light
+	elseif paint == "light" then
+		return { main = tone.light, deep = tone.main, sign = tone.deep }, tone.main
+	end
+	return { main = tone.main, deep = tone.deep, sign = C.white }, tone.light
+end
+
+local SIGN: { [string]: string } = { beast = "beast", ally = "allies", book = "book" }
+-- drops of ink that jump off the edge of the card: how far down it, how big, how far out
+local DROPS = { { -158, 6, 10 }, { -132, 3, 17 }, { -92, 4, 11 }, { 22, 3.4, 13 }, { 58, 7, 8 }, { 84, 3.4, 18 }, { 139, 5, 10 }, { 160, 2.6, 16 } }
+
 local function winner(pen: Pen, show: any, info: Info)
 	local win = show.front
 	local t = show.t + show.cardFrom
 	local color: Color3 = win.color
 	local w, h = pen.w, pen.h
-	local left = w * 0.53
-	local wide = w - left - 26 - (pen.edge or 0)
-	local slide = 1 - Ease.outCubic(at(t, 0, 0.4))
-	local top = h * 0.5 - 128
+	local left = w * 0.55
+	local room = w - left - 22 - (pen.edge or 0)
+	local slide = 1 - Ease.outCubic(at(t, 0, 0.34))
+	local top = h * 0.5 - 140
 
-	-- an ink stroke behind the words, rough at its start
-	for i, s in { { -116, 34, 8 }, { -84, 32, 30 }, { -52, 34, 2 }, { -18, 36, 22 }, { 18, 38, -6 }, { 55, 38, 18 }, { 91, 36, 4 }, { 124, 32, 34 } } do
-		local from = left - 88 + s[3] + slide * (340 + i * 50)
-		local solid = w - from - 58 + 8
-		pen:box(from + 29, h * 0.5 + s[1], 58, s[2], C.ink, 0.86 * (1 - slide), { fade = "left" })
-		pen:box(from + 58 + solid / 2, h * 0.5 + s[1], solid, s[2], C.ink, 0.86 * (1 - slide))
+	-- a leaning panel of ink with a ribbon in the colour of the find along its edge
+	local cos, sin = math.cos(math.rad(LEAN)), math.sin(math.rad(LEAN))
+	local edge = left - 58 + slide * (w - left + 130)
+	local function strip(from: number, thick: number, paint: Color3, alpha: number, fade: string?)
+		local far = from + thick / 2
+		pen:box(edge + far * cos, h / 2 + far * sin, thick, h * 1.24, paint, alpha, { rot = LEAN, fade = fade })
 	end
-	pen:box(left + wide / 2 + slide * 400, top + 74, wide, 2, color, 1 - slide, { fade = "right" })
+	strip(-3, w - left + 190, C.ink:Lerp(color, 0.07), 0.95)
+	strip(0, 250, color, 0.26, "right")
+	strip(-14, 11, color, 1)
+	strip(1.6, 1.6, color:Lerp(C.white, 0.35), 0.9)
+	for i, drop in DROPS do
+		local pop = at(t, 0.26 + i * 0.02, 0.44 + i * 0.02)
+		if pop > 0 then
+			local out = -13 - drop[3] * Ease.outCubic(pop)
+			local size = drop[2] * 2 * math.min(1, pop * 2)
+			pen:box(edge + out * cos - drop[1] * sin, h / 2 + drop[1] * cos + out * sin, size, size, color, 1, { round = size / 2 })
+		end
+	end
+
+	-- what it is, with the sign of its magic
+	local a = at(t, 0.08, 0.24)
+	local tone = win.tone
+	Pieces.seal(pen, left + 14, top + 5, 29, { main = tone.main, deep = tone.deep, sign = C.white }, a)
+	Pieces.sign(pen, if win.element == "ink" then "inkMagic" else win.element, left + 14, top + 3.6, 16, C.white, tone.main, tone.light, a)
+	pen:text(left + 36, top + 4.5, win.what, { size = 18, color = tone.light:Lerp(C.white, 0.25), alpha = a, align = -1 })
 
 	-- name
-	local a = at(t, 0.08, 0.24)
 	local big = lerp(1.32, 1, Ease.outCubic(at(t, 0.08, 0.34)))
-	local size = if #win.name > 13 then 40 else 48
-	pen:text(left, top + 44, win.name, { size = size * big, color = C.textOnInk, font = "title", alpha = a, align = -1, line = C.ink, width = 3 })
+	pen:text(left, top + 49, win.name, { size = Pieces.fit(win.name, 58, room) * big, color = C.white, font = "title", alpha = a, align = -1, line = C.ink, width = 3 })
 
-	-- rank or rarity: the word, its colour and one gem for every step
-	local b = at(t, 0.38, 0.55)
+	-- rank or rarity as a word on its colour, and what it is worth
+	local b = at(t, 0.38, 0.52)
 	if b > 0 then
-		local y = top + 92
-		local n = if win.letter then #win.steps else win.step
-		local gap = if n > 6 then 14 else 17
-		for i = 1, n do
-			local pop = Ease.back(at(t, 0.38 + i * 0.05, 0.6 + i * 0.05))
-			local mine = i <= win.step
-			diamond(pen, left + 7 + (i - 1) * gap, y, (if n > 6 then 8 else 10) * pop, if not mine then C.night elseif win.letter and not win.devil then win.steps[i].color else color, b, if mine then C.white else C.textQuiet)
+		local y = top + 96
+		local long = wide(win.grade, 20) + 8
+		tag(pen, left + 15 + long / 2, y, long * Ease.outCubic(b), 30, color, b)
+		pen:text(left + 15 + long / 2, y, win.grade, { size = 20, color = Pieces.over(color), font = "number", alpha = b })
+		if win.worth then
+			local x = left + long + 52
+			Pieces.sign(pen, "up", x, y, 17, C.gold, C.ink, C.gold, b)
+			pen:text(x + 14, y, win.worth, { size = 20, color = C.goldPale, font = "number", alpha = b, align = -1 })
 		end
-		pen:text(left + 14 + n * gap, y, win.grade, { size = 21, color = color, alpha = b, align = -1, line = C.ink, width = 2 })
-		pen:text(left + wide, y, win.what, { size = 16, color = C.textOnInk, alpha = b, align = 1 })
 	end
-	if win.letter then
-		-- a double that made it better: the old letter first, then the new one on top of it
-		local from = win.from
-		local new = if from then t - LIFT else t - STAMP
-		if from and new < 0 then
-			local old = color
-			for _, step in win.steps do
-				if step.id == from then
-					old = step.color
-				end
-			end
-			stamp(pen, left - 50, top + 42, from, old, 46, t - STAMP, 1)
-		end
-		stamp(pen, left - 50, top + 42, win.letter, color, if win.devil then 58 else 46 + win.order * 2, new, 1)
-	end
-	local c = at(t, 0.62, 0.8)
-	pen:text(left, top + 119, win.line, { size = 15, color = C.oldPage, font = "body", alpha = c, align = -1, wrap = wide })
 
-	-- powers, one by one
+	-- its mark slams down on the ribbon. After a double that made it better, the new letter lands on top of the old one
+	local mark: Pieces.Mark = { letter = win.letter, sign = SIGN[win.kind], devil = win.devil }
+	if win.devil then
+		mark.letter = "SS"
+	end
+	local size = if win.devil then 60 else 48 + win.order * 2
+	local new = if win.from then t - LIFT else t - STAMP
+	if win.from and new < 0 then
+		local old = color
+		for _, step in win.steps do
+			if step.id == win.from then
+				old = step.color
+			end
+		end
+		Pieces.stamp(pen, left - 60, top + 47, { letter = win.from, sign = nil, devil = nil }, old, 48, t - STAMP, 1)
+	end
+	Pieces.stamp(pen, left - 60, top + 47, mark, color, size, new, 1)
+
+	pen:text(left, top + 130, win.line, { size = 15.5, color = C.oldPage, font = "body", alpha = at(t, 0.55, 0.72), align = -1, wrap = room })
+
+	-- powers one by one, two in a line
+	local column, y = 0, top + 173
 	for i, p in win.powers do
+		if p.wide and column == 1 then
+			column, y = 0, y + 45
+		end
 		local from = 0.62 + i * 0.26
-		local x = at(t, from, from + 0.22)
+		local x = at(t, from, from + 0.2)
 		if x > 0 then
-			local y = top + 124 + i * 27
-			local off = (1 - Ease.outCubic(x)) * 60
-			diamond(pen, left + 6 + off, y, if p.big then 9 else 6, if p.big then color else C.gold, x)
-			pen:text(left + 20 + off, y, p.label, { size = 14, color = C.textQuiet, alpha = x, align = -1 })
-			pen:text(left + 88 + off, y, p.text, { size = if #p.text > 26 then 15 elseif p.big then 21 else 18, color = if p.big then C.goldPale else C.textOnInk, alpha = x, align = -1 })
+			local px = left + column * (room / 2 + 5) + (1 - Ease.outCubic(x)) * 60
+			local own = (if p.wide then room else room / 2 - 5) - 47
+			local paint, second = spellPaint(p.paint, tone)
+			local punch = 1 + 0.3 * (1 - at(t, from, from + 0.3))
+			Pieces.seal(pen, px + 20, y, 40 * punch, paint, x)
+			Pieces.sign(pen, p.sign, px + 20, y - 1.5, 23 * punch, paint.sign, paint.main, second, x)
+			local letters = if p.big then 22 else 19
+			pen:text(px + 47, y - 8.5, p.text, { size = Pieces.fit(p.text, letters, own), color = if p.big then C.goldPale else C.white, font = "number", alpha = x, align = -1 })
+			pen:text(px + 47, y + 11, p.label, { size = 14.5, color = C.textQuiet, alpha = x, align = -1 })
+		end
+		if p.wide or column == 1 then
+			column, y = 0, y + 45
+		else
+			column = 1
 		end
 	end
 
 	-- new, one star more, or eaten by the book
 	local s = at(t, 1.9, 2.1)
 	if s > 0 then
-		local y = top + 9
 		if win.isNew then
 			local pop = Ease.back(s)
-			pen:box(left + 25, y, 50 * pop, 21 * pop, color, s)
-			pen:text(left + 25, y, "New", { size = 15 * pop, color = C.ink, alpha = s })
-		elseif win.from then
-			pen:text(left, y, `Better rank: {win.from} to {win.letter}`, { size = 16, color = C.goldPale, alpha = s, align = -1 })
-		elseif win.ultra then
-			pen:text(left, y, `You have it already: +{win.ultra} Ultra Luck`, { size = 15, color = C.goldPale, alpha = s, align = -1 })
-		elseif win.maxStar > 0 and not win.feed then
-			for i = 1, win.maxStar do
-				local mine = i <= win.star
-				local pop = if i == win.star then Ease.back(at(t, 2.0, 2.3)) else 1
-				diamond(pen, left + 8 + (i - 1) * 20, y, 11 * pop, if mine then C.goldPale else C.night, s, C.gold)
-			end
-			pen:text(left + 16 + win.maxStar * 20, y, if win.star >= win.maxStar then "Full power" else "Stronger", { size = 15, color = C.goldPale, alpha = s, align = -1 })
+			sticker(pen, left + wide(win.what, 18) + 64, top + 4, "New", 16 * math.max(0.1, pop), C.goldPale, s, 5)
 		else
-			local levels = win.levels or 0
-			pen:text(left, y, if levels > 0 then `Fed to your book: +{levels} {if levels == 1 then "level" else "levels"}` else "Fed to your book", { size = 15, color = C.goldPale, alpha = s, align = -1 })
+			local low = top + 250
+			local words, from = "", left
+			if win.from then
+				words = `Better rank: {win.from} to {win.letter}`
+			elseif win.ultra then
+				words = `You have it already: +{win.ultra} Ultra Luck`
+			elseif win.maxStar > 0 and not win.feed then
+				for i = 1, win.maxStar do
+					local pop = if i == win.star then math.max(0.1, Ease.back(at(t, 2.0, 2.3))) else 1
+					diamond(pen, left + 8 + (i - 1) * 21, low, 11.5 * pop, if i <= win.star then C.goldPale else C.night, s, if i <= win.star then C.goldDeep else C.textQuiet, 1.4)
+				end
+				from = left + 14 + win.maxStar * 21
+				words = if win.star >= win.maxStar then "Full power" else "Stronger"
+			else
+				local levels = win.levels or 0
+				words = if levels > 0 then `Fed to your book: +{levels} {if levels == 1 then "level" else "levels"}` else "Fed to your book"
+			end
+			pen:text(from, low, words, { size = 16.5, color = C.goldPale, font = "number", alpha = s, align = -1 })
 		end
 	end
 
 	-- buttons
 	local e = at(t, 2.25, 2.45)
 	if e > 0 then
-		local y = h - 38
+		local low = h - 36
 		local more = show:more()
 		local forge = info.source == "forge"
 		if info.waiting then
-			pen:text(left + 4, y, (if forge then "Forging another" else "Filling another vessel") .. string.rep(".", 1 + math.floor(show.clock * 3) % 3), { size = 19, color = C.goldPale, alpha = e, align = -1 })
+			pen:text(left + 4, low, (if forge then "Forging another" else "Filling another vessel") .. string.rep(".", 1 + math.floor(show.clock * 3) % 3), { size = 19, color = C.goldPale, font = "number", alpha = e, align = -1 })
 		elseif more then
-			button(pen, info, "close", left + 84, y, 168, 44, if more == "gift" then "See its grimoire" else "See all " .. #(info.all or {}), true, e)
+			button(pen, info, "close", left + 88, low, 176, 46, if more == "gift" then "See its grimoire" else "See all " .. #(info.all or {}), GOLD, e)
 		elseif info.again then
-			button(pen, info, "again", left + 68, y, 136, 44, if forge then "Forge another" else "Fill another", false, e)
-			button(pen, info, "close", left + 216, y, 136, 44, "Continue", true, e)
+			local each = math.min(154, (room - 8) / 2)
+			button(pen, info, "again", left + each / 2, low, each, 46, if forge then "Forge another" else "Fill another", SECOND, e)
+			button(pen, info, "close", left + each * 1.5 + 8, low, each, 46, "Continue", GOLD, e)
 		else
-			button(pen, info, "close", left + 74, y, 148, 44, "Continue", true, e)
+			button(pen, info, "close", left + 78, low, 156, 46, "Continue", GOLD, e)
 		end
 	end
 end
@@ -282,60 +296,66 @@ local function list(pen: Pen, show: any, info: Info)
 		end
 		return a.name < b.name
 	end)
-	local wide, rows = math.min(620, w - 40), math.ceil(#all / 2)
-	local cell = math.min(38, (h - 150) / rows)
-	local high = rows * cell + 66
+	local across, rows = math.min(640, w - 36), math.ceil(#all / 2)
+	local cell = math.min(40, (h - 146) / rows)
+	local high = rows * cell + 64
 	local x = Ease.outCubic(at(t, 0, 0.25))
-	local mid = h / 2 - 22 + (1 - x) * 30
+	local mid = h / 2 - 24 + (1 - x) * 30
 	pen:box(w / 2, h / 2, w + 4, h + 4, C.ink, 0.45 * x)
-	plate(pen, w / 2, mid, wide, high, x)
+	plate(pen, w / 2, mid, across, high, x)
 	local fed, levels = 0, 0
 	for _, win in all do
 		fed += win.feed or 0
 		levels += win.levels or 0
 	end
 	local top = mid - high / 2
-	pen:text(w / 2 - wide / 2 + 20, top + 26, count(all), { size = 26, color = C.goldPale, font = "title", alpha = x, align = -1 })
+	pen:text(w / 2 - across / 2 + 20, top + 25, count(all), { size = 25, color = C.goldPale, font = "title", alpha = x, align = -1 })
 	if fed > 0 then
-		pen:text(w / 2 + wide / 2 - 20, top + 26, if levels > 0 then `Doubles fed your book: +{levels} {if levels == 1 then "level" else "levels"}` else "Doubles fed your book", { size = 15, color = C.textOnInk, alpha = x, align = 1 })
+		pen:text(w / 2 + across / 2 - 20, top + 26, if levels > 0 then `Doubles fed your book: +{levels} {if levels == 1 then "level" else "levels"}` else "Doubles fed your book", { size = 15, color = C.textOnInk, alpha = x, align = 1 })
 	end
-	pen:box(w / 2, top + 44, wide - 36, 1.4, C.gold, x, { fade = "both" })
 	for i, win in all do
 		local a = at(t, 0.12 + i * 0.035, 0.27 + i * 0.035)
 		if a > 0 then
-			local left = w / 2 - wide / 2 + 20 + ((i - 1) % 2) * (wide / 2 - 4)
-			local y = top + 48 + (math.floor((i - 1) / 2) + 0.5) * cell + (1 - Ease.outCubic(a)) * 12
+			local long = (across - 38) / 2
+			local from = w / 2 - across / 2 + 16 + ((i - 1) % 2) * (long + 6)
+			local y = top + 46 + (math.floor((i - 1) / 2) + 0.5) * cell + (1 - Ease.outCubic(a)) * 12
 			local color: Color3 = win.color
-			local far = left + wide / 2 - 36
+			local far = from + long - 9
+			-- a card of its own, washed with its colour from the left
+			pen:box(from + long / 2, y, long, cell - 5, C.night, a, { round = 5 })
+			pen:box(from + long / 2, y, long, cell - 5, color, a * 0.5, { round = 5, fade = "right" })
+			local gem = math.min(20, cell * 0.56)
+			local pop = math.max(0.1, Ease.back(a))
+			if win.devil then
+				Pieces.horns(pen, from + 18, y, gem * 0.9, color, a)
+			end
+			diamond(pen, from + 18, y, (gem + 3) * pop, C.ink, a)
+			diamond(pen, from + 18, y, gem * pop, color, a)
 			if win.letter then
-				if win.devil then
-					for side = -1, 1, 2 do
-						pen:box(left + 9 + side * 8.5, y - 9.5, 4, 8, color, a, { rot = side * 34 })
-						pen:box(left + 9 + side * 9.8, y - 14, 2.4, 6, color, a, { rot = side * -8 })
-					end
-				end
 				local letter = if win.devil then "SS" else win.letter
-				pen:box(left + 9, y, 19, 19, C.ink, a, { rot = 45, line = color, width = 1.5, lineAlpha = a })
-				pen:text(left + 9, y, letter, { size = (if #letter > 1 then 14 else 17) * Ease.back(a), color = color, alpha = a })
-			else
-				diamond(pen, left + 8, y, 11 * Ease.back(a), color, a, C.white)
+				pen:text(from + 18, y, letter, { size = gem * (if #letter > 1 then 0.74 else 0.92) * pop, color = Pieces.over(color), font = "number", alpha = a })
 			end
-			pen:text(left + 29, y, win.name, { size = 19, color = if win.order >= 3 then color else C.textOnInk, alpha = a, align = -1 })
+			local tail, room = "", long - 48
 			if win.from then
-				pen:text(far, y, `{win.from} to {win.letter}`, { size = 15, color = C.goldPale, alpha = a, align = 1 })
+				tail = `{win.from} to {win.letter}`
 			elseif win.ultra then
-				pen:text(far, y, `+{win.ultra} Ultra Luck`, { size = 14, color = C.goldPale, alpha = a, align = 1 })
+				tail = `+{win.ultra} Ultra Luck`
 			elseif win.isNew then
-				pen:box(far - 18, y, 40, 18, color, a)
-				pen:text(far - 18, y, "New", { size = 13, color = C.ink, alpha = a })
+				sticker(pen, far - 15, y, "New", 12.5, color, a, 0)
+				room -= 44
 			else
-				pen:text(far, y, win.grade, { size = 14, color = C.textQuiet, alpha = a, align = 1 })
+				tail = win.grade
 			end
+			if tail ~= "" then
+				pen:text(far, y, tail, { size = 14.5, color = if win.from or win.ultra then C.goldPale else color:Lerp(C.white, 0.35), alpha = a, align = 1 })
+				room -= wide(tail, 14.5) + 10
+			end
+			pen:text(from + 38, y, win.name, { size = Pieces.fit(win.name, 18, room), color = C.white, font = "number", alpha = a, align = -1 })
 		end
 	end
 	local e = at(t, 0.5, 0.62)
 	if e > 0 then
-		button(pen, info, "close", w / 2, math.min(h - 30, mid + high / 2 + 32), 160, 44, "Continue", true, e)
+		button(pen, info, "close", w / 2, math.min(h - 30, mid + high / 2 + 33), 164, 46, "Continue", GOLD, e)
 	end
 end
 
@@ -364,18 +384,20 @@ function Card.wipe(pen: Pen, x: number, off: boolean)
 	end
 end
 
--- every rank in a row, lit as far as the vessel has come
+-- every rank in a row, painted as far as the vessel has come
 local function ladder(pen: Pen, steps: { any }, step: number, since: number, alpha: number)
 	local n = #steps
 	for i, s in steps do
-		local x = pen.w / 2 + (i - (n + 1) / 2) * 38
+		local x, y = pen.w / 2 + (i - (n + 1) / 2) * 39, pen.h - 34
 		local on = i <= step
 		local punch = if i == step then 1 + 0.7 * math.exp(-since * 11) else 1
-		pen:box(x, pen.h - 34, 24 * punch, 24 * punch, if on then C.ink else C.night, alpha * (if on then 0.95 else 0.7), { rot = 45, line = if on then s.color else C.textQuiet, width = if on then 2 else 1, lineAlpha = alpha * (if on then 1 else 0.6) })
-		pen:text(x, pen.h - 34, s.name, { size = (if #s.name > 1 then 15 else 18) * punch, color = if on then s.color:Lerp(C.white, 0.3) else C.textQuiet, alpha = alpha * (if on then 1 else 0.7) })
 		if i < n then
-			pen:box(x + 19, pen.h - 34, 6, 2, if i < step then s.color else C.textQuiet, alpha * (if i < step then 1 else 0.5))
+			pen:box(x + 19.5, y, 12, 5, C.ink, alpha)
+			pen:box(x + 19.5, y, 12, 2, if i < step then s.color else C.textQuiet, alpha * (if i < step then 1 else 0.5))
 		end
+		diamond(pen, x, y, 27 * punch, C.ink, alpha)
+		diamond(pen, x, y, 22.5 * punch, if on then s.color else C.night, alpha)
+		pen:text(x, y, s.name, { size = (if #s.name > 1 then 15 else 18) * punch, color = if on then Pieces.over(s.color) else C.textQuiet, font = "number", alpha = alpha })
 	end
 end
 
@@ -494,8 +516,8 @@ function Card.draw(pen: Pen, show: any, info: Info)
 	local quiet = phase ~= "enter" and phase ~= "fill" and phase ~= "hush" and phase ~= "card" and phase ~= "list"
 	counter(pen, show, info, if quiet then 0 elseif phase == "enter" then at(t, len.enter * 0.5, len.enter) else 1)
 	if phase ~= "card" and phase ~= "list" then
-		local wide = if KEY[info.device or ""] then 98 else 84
-		button(pen, info, "skip", w - wide / 2 - 14 - (pen.edge or 0), 34, wide, 40, "Skip", false, 0.92)
+		local across = if KEY[info.device or ""] then 98 else 80
+		button(pen, info, "skip", w - across / 2 - 14 - (pen.edge or 0), 34, across, 40, "Skip", QUIET, 1)
 	end
 end
 

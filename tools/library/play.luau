@@ -24,6 +24,12 @@ local Show = sim:need(Library .. "Show")
 local Wins = sim:need(Library .. "Wins")
 local Card = sim:need(Library .. "Card")
 local Canvas = sim:need(Library .. "Canvas")
+local Pieces = sim:need(Library .. "Pieces")
+do -- the ink drawings on the card are the ones of the game's own pages. They only want to know how big a unit is
+	local parts = sim.game:GetService("StarterPlayer"):FindFirstChild("Icon", true).Parent
+	sim.modules[parts:FindFirstChild("Fit")] = { value = { unit = 1, px = function(n) return n end } }
+	Pieces.signs = sim:need(parts:FindFirstChild("Icon")).marks
+end
 
 local function hex(c)
 	return "#" .. c:ToHex()
@@ -66,6 +72,121 @@ function Recorder:sheet(cf, width, height, colors, alpha, from, to)
 		local k = math.min(math.floor(x), math.max(#colors - 2, 0))
 		local color = colors[k + 1]:Lerp(colors[k + 2] or colors[k + 1], x - k)
 		self:shape("box", cf * CFrame.new(0, height * (f - 0.5), 0), Vector3.new(width, height * (to - from) / n, 0.1), color, alpha, "neon")
+	end
+end
+local function stops(colors)
+	local out = {}
+	for i, c in colors do
+		out[i] = { round((i - 1) / math.max(1, #colors - 1)), round(c.R), round(c.G), round(c.B) }
+	end
+	return out
+end
+function Recorder:ribbon(a, bend1, bend2, b, w0, w1, colors, fade, alpha, look)
+	local q, f = {}, {}
+	for i, v in { a, bend1, bend2, b } do
+		q[i] = { round(v.X), round(v.Y), round(v.Z) }
+	end
+	for i, v in fade do
+		f[i] = { round((i - 1) / (#fade - 1)), round(v * alpha) }
+	end
+	local light = look == "soft" or look == "hard"
+	table.insert(self.list, { k = "rib", q = q, w = { round(w0), round(w1) }, c = stops(colors), f = f, g = if light then 1 else 0, b = if light then 2 else 1, t = if look == "soft" or look == "dark" then "glow" else "flat" })
+end
+-- particles: every emitter keeps its cloud from one drawing to the next
+local Emits = sim:need("ReplicatedStorage/Shared/Kit/Emits")
+local pours = {} -- "name number" -> { list, carry, k, colors, big, at, size, rate }
+local seed = 11
+local function chance()
+	seed = (seed * 16807) % 2147483647
+	return seed / 2147483647
+end
+local function between(range)
+	return if range then range[1] + (range[2] - range[1]) * chance() else 0
+end
+local function along(list, x, luck)
+	for i = 1, #list - 1 do
+		local a, b = list[i], list[i + 1]
+		if x <= b[1] then
+			local f = if b[1] > a[1] then (x - a[1]) / (b[1] - a[1]) else 1
+			return (a[2] + (a[3] or 0) * luck) * (1 - f) + (b[2] + (b[3] or 0) * luck) * f
+		end
+	end
+	return list[#list][2]
+end
+function Recorder:emit(kind, at, size, scale, amount, colors)
+	local k = Emits[kind]
+	if not k then
+		return
+	end
+	local name, big = Canvas.title(kind, scale, colors or k.colors)
+	self.pours = self.pours or {}
+	local n = (self.pours[name] or 0) + 1
+	self.pours[name] = n
+	local key = name .. " " .. n
+	local p = pours[key]
+	if not p then
+		p = { list = {}, carry = chance(), k = k, colors = colors or k.colors, big = big }
+		pours[key] = p
+	end
+	p.at, p.size, p.rate = at, size, math.min(k.rate * amount * (if self.low then 0.5 else 1), 400)
+	self.open = self.open or {}
+	self.open[key] = true
+end
+-- time passes for all particles. rec = the drawing that was just made
+local function blow(rec, dt)
+	for key, p in pours do
+		local k, big = p.k, p.big
+		if rec.open and rec.open[key] then
+			p.carry += p.rate * dt
+			while p.carry >= 1 do
+				p.carry -= 1
+				local spin, tilt = chance() * 2 * math.pi, math.rad(k.spread) * math.sqrt(chance())
+				local dir = p.at:VectorToWorldSpace(Vector3.new(math.sin(tilt) * math.cos(spin), math.cos(tilt), math.sin(tilt) * math.sin(spin)))
+				local at = (p.at * CFrame.new((chance() - 0.5) * p.size.X, (chance() - 0.5) * p.size.Y, (chance() - 0.5) * p.size.Z)).Position
+				table.insert(p.list, { p = at, v = dir * between(k.speed) * big, age = chance() * dt, life = between(k.life), rot = between(k.turn), spin = between(k.spin), luck = chance() * 2 - 1 })
+			end
+		end
+		local slow, push = 2 ^ (-(k.drag or 0) * dt), (k.push or Vector3.zero) * big * dt
+		for i = #p.list, 1, -1 do
+			local q = p.list[i]
+			q.age += dt
+			if q.age >= q.life then
+				p.list[i] = p.list[#p.list]
+				p.list[#p.list] = nil
+			else
+				q.v = (q.v + push) * slow
+				q.p += q.v * dt
+				q.rot += q.spin * dt
+			end
+		end
+	end
+end
+local function puffs(list)
+	for _, p in pours do
+		local k, rows = p.k, {}
+		local fly = k.face == "fly"
+		for _, q in p.list do
+			local x = q.age / q.life
+			local a, w = along(k.fade, x, 0), along(k.size, x, q.luck) * p.big
+			if a > 0.01 and w > 0.01 then
+				local y = x * (#p.colors - 1)
+				local i = math.min(math.floor(y), math.max(0, #p.colors - 2))
+				local c = p.colors[i + 1]:Lerp(p.colors[i + 2] or p.colors[i + 1], y - i)
+				local row = { q.p.X, q.p.Y, q.p.Z, w, if k.tall then along(k.tall, x, 0) else 0, if fly then 0 else q.rot, c.R, c.G, c.B, a }
+				if fly then
+					local v = q.v.Unit
+					table.insert(row, v.X)
+					table.insert(row, v.Y)
+					table.insert(row, v.Z)
+				end
+				for _, n in row do
+					table.insert(rows, math.floor(n * 100 + 0.5) / 100)
+				end
+			end
+		end
+		if #rows > 0 then
+			table.insert(list, { k = "par", t = k.tex, g = k.glow, b = k.bright or 1, l = k.lit or 0, z = (k.near or 0) * p.big, fly = fly, q = rows })
+		end
 	end
 end
 function Recorder:light(at, color, range, power)
@@ -124,6 +245,7 @@ for i = 1, count do
 	group("ring" .. i, Set.ring(i, far), Set.Paints)
 end
 group("desk", Set.desk())
+group("hall", Set.hall())
 group("book", Set.book(false))
 group("altar", Set.book(true), Set.BookPaints)
 group("bright", Set.bright())
@@ -213,7 +335,7 @@ if plan.loot then
 end
 local show = Show.new(hand, win, { bright = plan.bright ~= false, short = plan.short == true, calm = plan.calm == true, aspect = scene.size[1] / scene.size[2], all = all, gift = gift, luck = plan.luck, sure = if plan.sure then table.find({ "F", "E", "D", "C", "B", "A", "S", "SS" }, plan.sure) else nil, loot = loot })
 local card = {
-	sure = if win.kind == "book" or win.letter then nil else { before = 7, after = 6 }, again = win.kind ~= "book" and plan.again ~= false,
+	sure = if win.kind == "book" or win.letter and plan.luck ~= "ultra" then nil elseif win.letter then { before = 12, after = if win.devil then 15 else 11, most = 15, devil = true } else { before = 7, after = 6, most = 10, devil = false }, again = win.kind ~= "book" and plan.again ~= false,
 	device = plan.device or "touch", source = plan.source or (if win.letter then "forge" elseif win.kind == "book" then "altar" else "vessel"), all = all, luck = plan.luck,
 }
 
@@ -229,7 +351,7 @@ function Pen:text(x, y, str, o)
 end
 function Pen:box(x, y, w, h, color, alpha, o)
 	o = o or {}
-	table.insert(self.list, { k = "box", x = round(x), y = round(y), w = round(w), h = round(h), c = hex(color), a = round(alpha), rot = o.rot or 0, line = o.line and hex(o.line), lw = o.width or 0, la = round(o.lineAlpha or 1), fade = o.fade })
+	table.insert(self.list, { k = "box", x = round(x), y = round(y), w = round(w), h = round(h), c = hex(color), a = round(alpha), rot = o.rot or 0, line = o.line and hex(o.line), lw = o.width or 0, la = round(o.lineAlpha or 1), fade = o.fade, r = o.round and round(o.round) })
 end
 function Pen:zone(name, x, y, w, h)
 	self.zones[name] = { x, y, w, h }
@@ -241,6 +363,7 @@ local ending -- when the closing strokes of ink began
 local nextTap = 0.9
 local flashLeft = 0
 local most, mostAt = 0, 0
+local quiet = 0 -- seconds since particles last moved
 local function advance()
 	frame = frame or {}
 	clock += dt
@@ -256,13 +379,29 @@ local function advance()
 	for _, who in { actor, extra } do
 		local pose = who.pose
 		if who.clip then
-			local clip, from = Wins.clip(who.win.kind, who.clip)
-			local fade = if who.clip == "climb" then 0 else 0.12
-			pose:play("idle", { fade = fade })
-			pose:play(clip, { fade = fade, from = from })
+			local clip, from = Wins.clip(who.win.kind, who.clip, pose.sheet)
+			if who.clip == "joy" or who.clip == "calm" then
+				if clip then
+					pose:play(clip, { fade = 0.2 })
+				end
+			else
+				local fade = if who.clip == "climb" then 0 else 0.12
+				pose:play("idle", { fade = fade })
+				pose:play(clip, { fade = fade, from = from })
+			end
 			who.clip = nil
 		end
 		pose:update(who.root or CFrame.new(), dt)
+	end
+	quiet += dt
+	if plan.shots and quiet > 0.065 then
+		-- stills: draw in between as well, so that fire and smoke are already in the air
+		local rec = Recorder.new(plan.low)
+		local d = Kit.Draw.new(rec)
+		d.eye = CFrame.lookAt(show.shot.pos, show.shot.look)
+		show:draw(d)
+		blow(rec, quiet)
+		quiet = 0
 	end
 end
 
@@ -270,6 +409,7 @@ local function capture()
 	frame = { m = {}, hide = {}, col = {}, g = {}, fx = nil }
 	local rec = Recorder.new(plan.low)
 	local d = Kit.Draw.new(rec)
+	d.eye = CFrame.lookAt(show.shot.pos, show.shot.look)
 	show:draw(d)
 	if #rec.list > most then
 		most, mostAt = #rec.list, clock
@@ -326,12 +466,15 @@ local function capture()
 		end
 	end
 	rec:finish()
+	blow(rec, quiet)
+	quiet = 0
+	puffs(rec.list)
 	frame.fx = rec.list
 	local s = show.shot
 	frame.cam = { p = { round(s.pos.X), round(s.pos.Y), round(s.pos.Z) }, l = { round(s.look.X), round(s.look.Y), round(s.look.Z) }, f = round(s.fov), roll = round(s.roll) }
 	local m = show.mood
 	local contrast, saturation = show:picture()
-	frame.env = { ambient = hex(m.ambient), sun = hex(m.sun), sunPower = round(m.sunPower), back = hex(m.back), bloom = round(m.bloom), contrast = round(contrast), saturation = round(saturation), tint = hex(m.tint) }
+	frame.env = { ambient = hex(m.ambient), sun = hex(m.sun), sunPower = round(m.sunPower), back = hex(m.back), near = Show.Near, far = round(m.far), bloom = round(m.bloom), contrast = round(contrast), saturation = round(saturation), tint = hex(m.tint) }
 	local p = pen()
 	Card.draw(p, show, card)
 	if plan.wipe then
@@ -378,6 +521,11 @@ if plan.shots then
 			advance()
 		end
 		table.insert(scene.frames, capture())
+		if shot.cam then
+			-- a look from anywhere: { x, y, z of the eye, x, y, z of what it looks at, view in degrees }
+			local c = shot.cam
+			scene.frames[#scene.frames].cam = { p = { c[1], c[2], c[3] }, l = { c[4], c[5], c[6] }, f = c[7] or 50, roll = 0 }
+		end
 		table.insert(scene.cells, { frame = #scene.frames - 1, label = if plan.labels == false then nil else shot.label or string.format("%s %.2f (%.1f s)", show.phase, show.t, clock) })
 	end
 else

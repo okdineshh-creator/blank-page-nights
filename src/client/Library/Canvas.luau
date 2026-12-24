@@ -1,7 +1,9 @@
 --!strict
 -- Shows what Kit.Draw asks for with real parts. Everything is kept and used again, so once the pools are
 -- full a frame creates nothing. begin(), draw, finish(): whatever was not asked for this time disappears.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+local Emits: { [string]: any } = require(ReplicatedStorage.Shared.Kit.Emits) :: any
 
 local ANG = CFrame.Angles
 local LIE = ANG(0, 0, math.pi / 2) -- cylinder parts lie along x, ours stand
@@ -13,6 +15,9 @@ local MATERIAL: { [string]: Enum.Material } = {
 	cloth = Enum.Material.Fabric, wood = Enum.Material.Wood, stone = Enum.Material.Slate, sand = Enum.Material.Sand, ice = Enum.Material.Ice,
 	glass = Enum.Material.SmoothPlastic, -- the Glass material hides see-through things behind it, and ours has glowing ink inside
 	field = Enum.Material.ForceField,
+	-- only for the big scenery (Set.luau)
+	limestone = Enum.Material.Limestone, slate = Enum.Material.Slate, cobble = Enum.Material.Cobblestone, granite = Enum.Material.Granite, marble = Enum.Material.Marble,
+	basalt = Enum.Material.Basalt, lava = Enum.Material.CrackedLava, planks = Enum.Material.WoodPlanks, leather = Enum.Material.Leather,
 }
 
 type Item = { part: BasePart, size: Vector3, color: Color3, clear: number }
@@ -20,9 +25,13 @@ type Pool = { list: { Item }, used: number, shown: number }
 type Flat = { thing: any, on: boolean, radius: number, more: number, arc: number, color: Color3, clear: number }
 type Flats = { class: string, list: { Flat }, used: number }
 type Paper = { part: BasePart, paint: Frame, run: UIGradient, size: Vector3, clear: number, colors: any, low: number, high: number }
+type Ribbon = { beam: Beam, a: Attachment, b: Attachment, on: boolean, w0: number, w1: number, colors: any, fade: any, step: number }
+type Ribbons = { [string]: { list: { Ribbon }, used: number } }
+type Pour = { part: BasePart, emitter: ParticleEmitter, fresh: boolean, rate: number, size: Vector3 }
+type Pours = { [string]: { list: { Pour }, used: number } }
 -- Pieces are handed out in the order they are drawn, and a part that changes its role needs a new size and colour.
 -- So what comes and goes is drawn on a layer of its own, and everything else keeps the parts it has.
-type Layer = { pools: { [string]: { [string]: Pool } }, cones: Flats, rings: Flats }
+type Layer = { pools: { [string]: { [string]: Pool } }, cones: Flats, rings: Flats, ribbons: Ribbons, pours: Pours }
 type Lamp = { light: PointLight, spot: Attachment, on: boolean, power: number }
 
 -- A lamp in Roblox does not fade with distance: it is at full strength out to 70% of its range and then drops to
@@ -107,7 +116,7 @@ end
 function Canvas.on(self: Canvas, name: string)
 	local layer = self.layers[name]
 	if not layer then
-		layer = { pools = {}, cones = { class = "ConeHandleAdornment", list = {}, used = 0 }, rings = { class = "CylinderHandleAdornment", list = {}, used = 0 } }
+		layer = { pools = {}, cones = { class = "ConeHandleAdornment", list = {}, used = 0 }, rings = { class = "CylinderHandleAdornment", list = {}, used = 0 }, ribbons = {}, pours = {} }
 		self.layers[name] = layer
 	end
 	self.layer = layer
@@ -121,6 +130,11 @@ function Canvas.begin(self: Canvas)
 			end
 		end
 		layer.cones.used, layer.rings.used = 0, 0
+		for _, kinds in { layer.ribbons :: any, layer.pours :: any } do
+			for _, pool in kinds do
+				pool.used = 0
+			end
+		end
 	end
 	self.lamp_, self.paper_, self.n, self.power = 0, 0, 0, 0
 	self:on("main")
@@ -153,6 +167,28 @@ function Canvas.finish(self: Canvas)
 				end
 				flat.on = false
 				flat.thing.Visible = false
+			end
+		end
+	end
+	for _, layer in self.layers do
+		for _, pool in layer.ribbons do
+			for i = pool.used + 1, #pool.list do
+				local item = pool.list[i]
+				if not item.on then
+					break
+				end
+				item.on = false
+				item.beam.Enabled = false
+			end
+		end
+		for _, pool in layer.pours do
+			for i = pool.used + 1, #pool.list do
+				local item = pool.list[i]
+				if item.fresh then
+					break
+				end
+				item.fresh = true
+				item.emitter.Enabled = false -- what is in the air lives on where it is
 			end
 		end
 	end
@@ -350,6 +386,209 @@ function Canvas.sheet(self: Canvas, cf: CFrame, width: number, height: number, c
 	move(self, item.part, cf * CFrame.new(0, height * ((low + high) / 2 - 0.5), 0))
 end
 
+-- ───────────────────────── soft light, fire and smoke ─────────────────────────
+-- The same pictures and rules as in Controllers/Painter, so that everything drawn with Kit.Blaze looks alike here.
+local PARTICLES = "rbxasset://textures/particles/"
+local PICTURE: { [string]: string } = {
+	fire = PARTICLES .. "fire_main.dds", smoke = PARTICLES .. "smoke_main.dds", spark = PARTICLES .. "sparkles_main.dds",
+	glow = PARTICLES .. "explosion01_implosion_main.dds", core = PARTICLES .. "explosion01_core_main.dds", ring = PARTICLES .. "explosion01_shockwave_main.dds",
+}
+local FACE: { [string]: Enum.ParticleOrientation } = {
+	camera = Enum.ParticleOrientation.FacingCamera, up = Enum.ParticleOrientation.FacingCameraWorldUp, fly = Enum.ParticleOrientation.VelocityParallel,
+}
+local STEPS = 16 -- how finely a ribbon fades
+local runs: { [any]: ColorSequence } = setmetatable({}, { __mode = "k" }) :: any
+local fades: { [any]: { NumberSequence } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function keys(list: { { number } }, scale: number): NumberSequence
+	local out = {}
+	for i, k in list do
+		out[i] = NumberSequenceKeypoint.new(k[1], k[2] * scale, (k[3] or 0) * scale)
+	end
+	return NumberSequence.new(out)
+end
+local function runOf(colors: { Color3 }): ColorSequence
+	local seq = runs[colors]
+	if not seq then
+		local out = {}
+		for i, c in colors do
+			out[i] = ColorSequenceKeypoint.new((i - 1) / math.max(1, #colors - 1), c)
+		end
+		seq = if #colors == 1 then ColorSequence.new(colors[1]) else ColorSequence.new(out)
+		runs[colors] = seq
+	end
+	return seq
+end
+local function fadesOf(fade: { number }): { NumberSequence }
+	local list = fades[fade]
+	if not list then
+		list = {}
+		for i = 1, STEPS do
+			local out = {}
+			for k, v in fade do
+				out[k] = NumberSequenceKeypoint.new((k - 1) / (#fade - 1), 1 - math.clamp(v * i / STEPS, 0, 1))
+			end
+			list[i] = NumberSequence.new(out)
+		end
+		fades[fade] = list
+	end
+	return list
+end
+
+-- a soft curved streak that always turns to the camera (Kit.Draw.lick)
+function Canvas.ribbon(self: Canvas, a: Vector3, bend1: Vector3, bend2: Vector3, b: Vector3, w0: number, w1: number, colors: { Color3 }, fade: { number }, alpha: number, look: string)
+	local step = math.ceil(alpha * STEPS)
+	if step < 1 then
+		return
+	end
+	local pool = self.layer.ribbons[look]
+	if not pool then
+		pool = { list = {}, used = 0 }
+		self.layer.ribbons[look] = pool
+	end
+	local n = pool.used + 1
+	pool.used = n
+	local item = pool.list[n]
+	if not item then
+		local beam = Instance.new("Beam")
+		local light = look == "soft" or look == "hard"
+		beam.FaceCamera, beam.LightInfluence, beam.Segments = true, 0, 10
+		beam.LightEmission, beam.Brightness = if light then 1 else 0, if light then 2 else 1
+		beam.Texture = if look == "soft" or look == "dark" then PICTURE.glow else ""
+		beam.TextureMode, beam.TextureLength, beam.TextureSpeed = Enum.TextureMode.Stretch, 1, 0
+		local from, to = Instance.new("Attachment"), Instance.new("Attachment")
+		from.Parent, to.Parent = self.base, self.base
+		beam.Attachment0, beam.Attachment1 = from, to
+		beam.Parent = self.folder
+		item = { beam = beam, a = from, b = to, on = true, w0 = -1, w1 = -1, colors = nil, fade = nil, step = -1 }
+		pool.list[n] = item
+	end
+	self.sets += 4
+	for i = 1, 2 do
+		local way = if i == 1 then bend1 - a else b - bend2
+		if way.Magnitude < 0.01 then
+			way = b - a
+		end
+		local x = way.Unit
+		local up = if math.abs(x.Y) > 0.95 then Vector3.new(0, 0, 1) else Vector3.new(0, 1, 0)
+		local z = x:Cross(up).Unit;
+		(if i == 1 then item.a else item.b).CFrame = CFrame.fromMatrix(if i == 1 then a else b, x, z:Cross(x), z)
+	end
+	local beam = item.beam
+	beam.CurveSize0, beam.CurveSize1 = (bend1 - a).Magnitude, (b - bend2).Magnitude
+	if math.abs(item.w0 - w0) + math.abs(item.w1 - w1) > 0.01 then
+		self.sets += 2
+		item.w0, item.w1 = w0, w1
+		beam.Width0, beam.Width1 = w0, w1
+	end
+	if item.colors ~= colors then
+		self.sets += 1
+		item.colors = colors
+		beam.Color = runOf(colors)
+	end
+	local list = fadesOf(fade)
+	if item.fade ~= list or item.step ~= step then
+		self.sets += 1
+		item.fade, item.step = list, step
+		beam.Transparency = list[step]
+	end
+	if not item.on then
+		self.sets += 1
+		item.on = true
+		beam.Enabled = true
+	end
+end
+
+-- fire, smoke, embers, mist (Kit.Draw.emit). The engine moves the particles itself
+local titles: { [string]: { [any]: string } } = {}
+local titles_ = 0
+function Canvas.title(kind: string, scale: number, colors: any): (string, number)
+	local grade = math.round(math.log(math.max(scale, 0.05)) / 0.2) -- the same kind in nearly the same size shares its emitters
+	local key = `{kind} {grade}`
+	local list = titles[key]
+	if not list then
+		list = setmetatable({}, { __mode = "k" }) :: any
+		titles[key] = list
+	end
+	local name = list[colors]
+	if not name then
+		titles_ += 1
+		name = `{key} {titles_}`
+		list[colors] = name
+	end
+	return name, math.exp(grade * 0.2)
+end
+
+function Canvas.emit(self: Canvas, kind: string, at: CFrame, size: Vector3, scale: number, amount: number, colors: { Color3 }?)
+	local k = Emits[kind]
+	if not k then
+		return
+	end
+	local tint = colors or k.colors
+	local name, big = Canvas.title(kind, scale, tint)
+	local pool = self.layer.pours[name]
+	if not pool then
+		pool = { list = {}, used = 0 }
+		self.layer.pours[name] = pool
+	end
+	local n = pool.used + 1
+	pool.used = n
+	local item = pool.list[n]
+	if not item then
+		local part = Canvas.part("box", "smooth")
+		part.Transparency = 1
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = PICTURE[k.tex]
+		e.LightEmission, e.LightInfluence, e.Brightness = k.glow, k.lit or 0, k.bright or 1
+		e.Lifetime, e.Speed = NumberRange.new(k.life[1], k.life[2]), NumberRange.new(k.speed[1] * big, k.speed[2] * big)
+		e.SpreadAngle = Vector2.new(k.spread, k.spread)
+		e.Acceleration, e.Drag = (k.push or Vector3.zero) * big, k.drag or 0
+		e.Size = keys(k.size, big)
+		if k.tall then
+			e.Squash = keys(k.tall, 1)
+		end
+		if k.turn then
+			e.Rotation = NumberRange.new(k.turn[1], k.turn[2])
+		end
+		if k.spin then
+			e.RotSpeed = NumberRange.new(k.spin[1], k.spin[2])
+		end
+		e.Orientation, e.EmissionDirection = FACE[k.face or "camera"], Enum.NormalId.Top
+		e.Color = runOf(tint)
+		local solid: { NumberSequenceKeypoint } = {}
+		for i, v in k.fade :: { { number } } do
+			solid[i] = NumberSequenceKeypoint.new(v[1], 1 - v[2])
+		end
+		e.Transparency, e.ZOffset = NumberSequence.new(solid), (k.near or 0) * big
+		e.Enabled = false
+		e.Parent = part
+		part.Parent = self.folder
+		item = { part = part, emitter = e, fresh = true, rate = -1, size = Vector3.zero }
+		pool.list[n] = item
+	end
+	local e = item.emitter
+	local rate = math.min(k.rate * amount * (if self.low then 0.5 else 1), 400)
+	if math.abs(rate - item.rate) > item.rate * 0.04 then
+		self.sets += 1
+		item.rate = rate
+		e.Rate = rate
+	end
+	size = Vector3.new(math.max(size.X, 0.05), math.max(size.Y, 0.05), math.max(size.Z, 0.05))
+	if (item.size - size).Magnitude > 0.05 then
+		self.sets += 1
+		item.size = size
+		item.part.Size = size
+	end
+	move(self, item.part, at)
+	-- it opens one frame after it was put there, so nothing comes out where it was before
+	if item.fresh then
+		item.fresh = false
+	elseif not e.Enabled then
+		self.sets += 1
+		e.Enabled = true
+	end
+end
+
 -- how much of its power each lamp really gets, when all of them together ask for this much
 function Canvas.level(power: number): number
 	return math.min(LAMP, MOST / math.max(power, 0.001))
@@ -415,6 +654,13 @@ end
 function Zoom.sheet(self: Zoom, cf: CFrame, width: number, height: number, colors: { Color3 }, alpha: number, low: number, high: number)
 	self.to:sheet(self:grow(cf), width * self.k, height * self.k, colors, alpha, low, high)
 end
+function Zoom.ribbon(self: Zoom, a: Vector3, bend1: Vector3, bend2: Vector3, b: Vector3, w0: number, w1: number, colors: { Color3 }, fade: { number }, alpha: number, look: string)
+	local at, k = self.at, self.k
+	self.to:ribbon(at + (a - at) * k, at + (bend1 - at) * k, at + (bend2 - at) * k, at + (b - at) * k, w0 * k, w1 * k, colors, fade, alpha, look)
+end
+function Zoom.emit(self: Zoom, kind: string, cf: CFrame, size: Vector3, scale: number, amount: number, colors: { Color3 }?)
+	self.to:emit(kind, self:grow(cf), size * self.k, scale * self.k, amount, colors)
+end
 function Zoom.light(self: Zoom, at: Vector3, color: Color3, range: number, power: number)
 	self.to:light(at + (at - self.at) * (self.k - 1), color, range * self.k, power)
 end
@@ -424,6 +670,11 @@ function Canvas.count(self: Canvas): number
 	local n = self.paper_
 	for _, layer in self.layers do
 		n += layer.cones.used + layer.rings.used
+		for _, kinds in { layer.ribbons :: any, layer.pours :: any } do
+			for _, pool in kinds do
+				n += pool.used
+			end
+		end
 		for _, mats in layer.pools do
 			for _, pool in mats do
 				n += pool.used

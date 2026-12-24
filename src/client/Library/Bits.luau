@@ -5,6 +5,7 @@ local Shared = ReplicatedStorage.Shared
 local Kit = require(Shared.Kit)
 local Theme = require(Shared.Theme)
 local Look = require(Shared.Looks.Loot)
+local Letters = require(Shared.Looks.Areas.Letters)
 
 local Ease = Kit.Ease
 type Draw = Kit.Draw
@@ -19,52 +20,75 @@ local bump = Ease.bump
 local WHITE, INK, PAGE, OLD = Theme.Color.white, Theme.Color.ink, Theme.Color.parchment, Theme.Color.oldPage
 local FIRE, HOT, LIGHT = Theme.hex("FF8A2B"), Theme.hex("FFC24D"), Theme.hex("FFF3CF")
 
--- one tongue of fire: a drop with a real point
-local function drop(d: Draw, foot: Vector3, tip: Vector3, width: number, color: Color3)
-	local up = tip - foot
-	local dir = up.Unit
-	d:ball(Kit.Draw.along(foot + dir * width * 0.55, up), V3(width, width * 1.3, width), color)
-	d:cone(Kit.Draw.along(foot + dir * width * 0.72, up), width * 0.47, up.Magnitude - width * 0.72, color)
+-- Colours of a soft streak, made once: the engine wants the same table again every frame. Colours that drift are rounded.
+local kept: { [string]: { Color3 } }, kept_ = {}, 0
+local function run(...: Color3): { Color3 }
+	local list, key = { ... }, ""
+	for i, c in list do
+		c = Color3.new(math.round(c.R * 32) / 32, math.round(c.G * 32) / 32, math.round(c.B * 32) / 32)
+		list[i] = c
+		key ..= c:ToHex()
+	end
+	local old = kept[key]
+	if old then
+		return old
+	end
+	kept_ += 1
+	if kept_ > 400 then
+		kept, kept_ = {}, 0
+	end
+	kept[key] = list
+	return list
+end
+Bits.run = run
+
+-- light without an edge around a place
+local EVEN = { 1, 1 }
+function Bits.glow(d: Draw, p: Vector3, radius: number, color: Color3, alpha: number)
+	local up = d.eye.UpVector * radius
+	d:lick(p - up, p - up * 0.33, p + up * 0.33, p + up, radius * 2, radius * 2, run(color), EVEN, alpha, "soft")
+end
+-- a shaft of light from a to b, without an edge. It gets weaker on its way
+local SHAFT = { 0.9, 1, 0.7, 0.25 }
+function Bits.ray(d: Draw, a: Vector3, b: Vector3, w0: number, w1: number, color: Color3, alpha: number)
+	d:lick(a, a:Lerp(b, 0.33), a:Lerp(b, 0.67), b, w0, w1, run(color), SHAFT, alpha, "soft")
 end
 
+-- the flame of a candle: a soft body that licks and bends, with a bright drop in it
+local FLAME = { 0.8, 1, 0.7, 0 }
 function Bits.flame(d: Draw, p: Vector3, size: number, t: number, seed: number, bend: Vector3, bright: number, tone: Tone?)
 	if size <= 0.03 then
 		return
 	end
 	local f = 1 + 0.12 * sin(t * 11 + seed * 3) + 0.08 * sin(t * 17 + seed)
-	local tip = V3(sin(t * 5 + seed) * 0.18, 0, cos(t * 4 + seed * 2) * 0.18) * size + bend
-	local h = 3.7 * size * f
+	local h = 4.4 * size * f
 	local outer, inner = if tone then tone.main else FIRE, if tone then tone.light else HOT
-	drop(d, p, p + V3(0, h, 0) + tip, 1.7 * size, outer)
-	drop(d, p + V3(0, 0.1 * size, -0.35 * size), p + V3(0, h * 0.72, -0.35 * size) + tip * 0.7, 1.1 * size, inner)
-	d:ball(p + V3(0, h * 0.2, -0.62 * size), V3(0.6 * size, h * 0.3, 0.6 * size), if tone then inner:Lerp(WHITE, 0.2) else WHITE, 1)
+	local sway = V3(sin(t * 5 + seed), 0, cos(t * 4 + seed * 2)) * 0.34 * size + bend
+	local tip = p + V3(0, h, 0) + sway
+	d:lick(p - V3(0, 0.9 * size, 0), p + V3(0, h * 0.3, 0) - sway * 0.3, p + V3(0, h * 0.68, 0) + sway * 0.3, tip + V3(0, 0.6 * size, 0), 3 * size, 0.8 * size, run(inner, outer, outer:Lerp(INK, 0.35)), FLAME, 1, "soft")
+	local up = V3(0, h * 0.7, 0) + sway * 0.6
+	d:ball(Kit.Draw.along(p + V3(0, 0.62 * size, 0), up), V3(0.86, 1.2, 0.86) * size, inner:Lerp(WHITE, 0.45))
+	d:cone(Kit.Draw.along(p + V3(0, 0.74 * size, 0), up), 0.4 * size, up.Magnitude - 0.74 * size, inner)
 	if bright > 0 then
-		d:ball(p + V3(0, h * 0.35, 0), 4.6 * size, inner, 0.09 * bright)
-	end
-	if bright > 0 and not d.low then
-		d:ball(p + V3(0, h * 0.35, 0), 6.6 * size, outer, 0.05 * bright)
+		Bits.glow(d, p + V3(0, h * 0.35, 0), 5 * size, outer, 0.2 * bright)
 	end
 end
 
--- a big tongue of fire that bends as it rises: soft lumps that shrink, then a point
-function Bits.tongue(d: Draw, foot: Vector3, side: Vector3, h: number, w: number, q: number, color: Color3, lumps: number)
-	if h < 1 then
+-- one letter of the ink script, the only magic writing there is in this world. It stands in the plane of cf, its top along +y
+function Bits.letter(d: Draw, cf: CFrame, i: number, size: number, color: Color3, alpha: number)
+	if size < 0.05 or alpha < 0.02 then
 		return
 	end
-	local tall = h * (1 + 0.08 * sin(q * 2.7))
-	local function spot(f: number): Vector3
-		return foot + V3(0, tall * f, 0) + side * (sin(q - f * 3.6) * w * 0.6 * f)
+	for _, mark in Letters[(i - 1) % #Letters + 1] do
+		local at3, a, b = cf * CF(-mark[2] * size, mark[3] * size, 0), mark[4] * size, (mark[5] or mark[4]) * size
+		if mark[1] == "drop" then
+			d:ball(at3, V3(a, a, 0.3 * size), color, alpha)
+		elseif mark[1] == "leaf" then
+			d:box(at3 * ANG(0, 0, pi / 4), V3(a * 0.8, a * 0.8, 0.2 * size), color, alpha)
+		else
+			d:box(at3, V3(a, b, 0.2 * size), color, alpha)
+		end
 	end
-	local last, top = foot, 0.62
-	for k = 1, lumps do
-		local f = top * k / lumps
-		local p = spot(f)
-		local wide = w * (1 - f * 0.72)
-		d:ball(Kit.Draw.along((last + p) / 2, p - last), V3(wide, (p - last).Magnitude * 1.5, wide), color)
-		last = p
-	end
-	local from = spot(top - 0.14)
-	d:cone(Kit.Draw.along(from, spot(1) - from), w * 0.3, (spot(1) - from).Magnitude, color)
 end
 
 -- a loose page with a torn corner and three lines of writing. glow 1 = made of light
@@ -122,7 +146,7 @@ function Bits.loot(d: Draw, cf: CFrame, size: number, loot: Loot, clock: number,
 	melt.to, melt.x, soft.low, soft.eye = d.to, glow * 0.8, d.low, d.eye
 	Look.draw(soft, loot.id, cf, clock, size * 2.2, 1)
 	if glow > 0.05 then
-		d:ball(cf, 3.6 * size, loot.light, 0.3 * glow)
+		Bits.glow(d, cf.Position, 3 * size, loot.light, 0.5 * glow)
 	end
 end
 

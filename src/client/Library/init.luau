@@ -11,14 +11,19 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Grind = require(Shared.Content.Grind)
 local Sounds = require(Shared.Content.Sounds)
 local Try = require(Shared.Util.Try)
 local Card = require(script.Card)
+local Devil = require(script.Devil)
 local Overlay = require(script.Overlay)
+local Pieces = require(script.Pieces)
 local Ranks = require(script.Ranks)
 local Show = require(script.Show)
 local Stage = require(script.Stage)
@@ -140,7 +145,7 @@ local function press(name: string)
 		if name == "again" then
 			asked = os.clock()
 			if more then
-				tell(part("Actions"), "forge", more.recipe, more.count, more.charm)
+				tell(part("Actions"), "ask", "Forge", more.recipe, more.count, more.charm or "none")
 			else
 				tell(part("Actions"), "openVessel")
 			end
@@ -236,16 +241,43 @@ local function leave()
 end
 
 -- ───────────────────────── every frame ─────────────────────────
--- Sounds that nobody has made yet borrow another one, at another pitch. As soon as the real one is in the list it plays.
+-- The devil's sounds came later than the others, in a file of their own. Until that file is uploaded they borrow an
+-- older sound, at another pitch, and the fanfare only its last chord (third value: seconds to wait).
 local BORROW: { [string]: { any } } = {
-	["library.heart"] = { "library.land", 0.6 }, ["library.eyes"] = { "library.colour", 0.55 }, ["library.crush"] = { "library.snap", 0.7 },
-	["library.tear"] = { "library.split", 0.7 }, ["library.grip"] = { "library.tug", 0.6 }, ["library.rip"] = { "library.crack", 0.6 },
-	["library.stamp"] = { "library.gate", 1.3 }, ["library.devil"] = { "library.mythic", 0.75 },
+	["library.dark"] = { "library.hush", 0.7 }, ["library.out"] = { "library.stopper", 0.8 }, ["library.heart"] = { "library.land", 0.6 },
+	["library.eyes"] = { "library.colour", 0.55 }, ["library.crush"] = { "library.snap", 0.7 }, ["library.tear"] = { "library.split", 0.7 },
+	["library.grip"] = { "library.tug", 0.6 }, ["library.rip"] = { "library.crack", 0.6 }, ["library.leap"] = { "library.up", 0.7 },
+	["library.slam"] = { "library.burst", 0.65 }, ["library.devil"] = { "library.mythic", 0.75, Devil.Chord }, ["library.drop"] = { "library.land", 0.8 },
+	["library.chain"] = { "library.tug", 1.2 }, ["library.stamp"] = { "library.gate", 1.3 },
 }
+local there: { [string]: boolean } = {}
+-- true if the file this sound is cut from can be played. In Studio a Sound with the file's name is enough
+local function uploaded(name: string): boolean
+	local entry = (Sounds.list :: any)[name]
+	if not entry then
+		return false
+	end
+	local file: string = entry.file
+	if there[file] == nil then
+		there[file] = (Sounds.files :: any)[file] ~= "" or SoundService:FindFirstChild(file, true) ~= nil or Workspace:FindFirstChild(file, true) ~= nil
+	end
+	return there[file]
+end
 local function cue(kind: string, a: any, b: any)
 	if kind == "sound" then
-		local other = if (Sounds.list :: any)[a] then nil else BORROW[a]
-		tell(part("Sound"), "play", if other then other[1] else a, { pitch = (b or 1) * (if other then other[2] else 1) })
+		local other = BORROW[a]
+		if not other or uploaded(a) then
+			tell(part("Sound"), "play", a, { pitch = b or 1 })
+		elseif other[3] and show and not show.skipped then
+			local mine = show
+			task.delay(other[3], function()
+				if show == mine and not mine.skipped then
+					tell(part("Sound"), "play", other[1], { pitch = other[2] })
+				end
+			end)
+		else
+			tell(part("Sound"), "play", other[1], { pitch = (b or 1) * other[2] })
+		end
 	elseif kind == "music" then
 		tell(part("Sound"), "music", a)
 	elseif kind == "duck" then
@@ -346,7 +378,10 @@ local function perform(result: Result, set: Stage.Stage, pen: Overlay.Overlay)
 	more = if result.source == "forge" and type(result.again) == "table" then result.again else nil
 	local again = more ~= nil or vessel and (own.torn or 0) >= Config.Vessel.pages
 	info = {
-		sure = if vessel and result.pity then { before = result.before or result.pity, after = result.pity } else nil,
+		-- how long until a certain beast, or a certain devil. Nothing is shown for a counter that does not move
+		sure = if result.pity and result.before and result.pity ~= result.before
+			then { before = result.before, after = result.pity, most = if vessel then Config.Vessel.beastSure else Grind.Beast.ultraSure, devil = not vessel }
+			else nil,
 		again = again,
 		device = device(),
 		source = result.source,
@@ -522,6 +557,9 @@ function Library.start()
 	pen.onTap = tap
 	pen.onPress = press
 	overlay = pen
+	local interface = script.Parent and script.Parent:FindFirstChild("UI")
+	local icons = Try.load(interface and interface:FindFirstChild("Parts"), "Icon")
+	Pieces.signs = if icons and icons.marks then icons.marks else Pieces.signs
 	local low = isLow()
 	local set = Stage.new(low, if low then 1 elseif device() == "touch" then 2 else 3)
 	set.onCue = cue

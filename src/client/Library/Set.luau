@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ranks = require(script.Parent.Ranks)
+local Stones = require(script.Parent.Stones)
 
 type Builder = Kit.Builder
 type Sheet = Kit.Sheet
@@ -30,15 +31,18 @@ end
 -- night: before anything happens. bright: the wing above. burning: the archive below.
 Set.Paints = {
 	night = paints({
-		case = "33264D", back1 = "0F0B18", back2 = "0F0B18", back3 = "120D1E", back4 = "0B0812", board = "46345F", trim = "9A7434", lamp = "*C98A3C", band = "B08A44",
-		b1 = "4A3778", b2 = "6E3560", b3 = "2C5375", b4 = "7C5637", b5 = "34604F", b6 = "8E3648", b7 = "A08B64",
+		stone = "6A665F", stoneB = "55524E", trimStone = "857F74", glass = "*D9822F", iron = "1C1D22",
+		case = "33261F", back1 = "120D0B", back2 = "120D0B", back3 = "17110E", back4 = "0C0908", board = "46352A", trim = "8C6C38", lamp = "*D9923F", band = "9A7A40",
+		b1 = "4A2226", b2 = "25344C", b3 = "2C4136", b4 = "574130", b5 = "3D3548", b6 = "6E5838", b7 = "857A62",
 	}),
 	bright = paints({
-		case = "FFF4E0", back1 = "DDAA58", back2 = "E6B866", back3 = "F2CD84", back4 = "D29C4C", board = "FFFAF0", trim = "F0AE34", lamp = "*FFE9A8", band = "DDA035",
-		b1 = "FFFFFF", b2 = "F8E6C2", b3 = "CFE2F6", b4 = "F0C468", b5 = "F4F1EA", b6 = "FADCD0", b7 = "EFE0C0",
+		stone = "DDD5C6", stoneB = "C6BCA9", trimStone = "F2EBDD", glass = "*F4DDA6", iron = "A87C2C",
+		case = "E6DCC8", back1 = "7E5A30", back2 = "8E6636", back3 = "A0753E", back4 = "6C4C28", board = "F0E8D8", trim = "DDA63A", lamp = "*FFE3A0", band = "D09A2E",
+		b1 = "9A5040", b2 = "C8A468", b3 = "557590", b4 = "AE7C40", b5 = "74855E", b6 = "8A4C52", b7 = "DCCBA4",
 	}),
 	burning = paints({
-		case = "170C12", back1 = "*7E1A06", back2 = "*C93A0A", back3 = "*FF7A1C", back4 = "1C0A0C", board = "2A1216", trim = "7A2B14", lamp = "*FF8A2B", band = "FF6A1E",
+		stone = "2A2024", stoneB = "1F171B", trimStone = "3C2A2A", glass = "*FF6A1E", iron = "120A0C",
+		case = "170C12", back1 = "*7E1A06", back2 = "*C93A0A", back3 = "*FF7A1C", back4 = "1C0A0C", board = "2A1216", trim = "7A2B14", lamp = "*FF8A2B", band = "C2481A",
 		b1 = "120A10", b2 = "2B0F14", b3 = "1B1016", b4 = "3A1412", b5 = "0E090D", b6 = "4A1610", b7 = "24141A",
 	}),
 } :: { [string]: Paint }
@@ -52,6 +56,7 @@ local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 local function light(wing: string, c: Color3): Paint
 	local paint: Paint = table.clone(Set.Paints[wing])
 	paint.lamp = coat(c:Lerp(WHITE, 0.45), true)
+	paint.glass = coat(c:Lerp(if wing == "burning" then BLACK else WHITE, 0.2), true)
 	paint.trim = coat(c:Lerp(WHITE, 0.15))
 	paint.band = coat(c)
 	if wing == "burning" then
@@ -74,9 +79,27 @@ end
 Set.Paints.devil = light("burning", Ranks.devil.color)
 -- every light is out
 Set.Paints.void = paints({
+	stone = "15111C", stoneB = "100D16", trimStone = "1B1624", glass = "0A0710", iron = "08060C",
 	case = "0D0914", back1 = "050308", back2 = "050308", back3 = "060409", back4 = "040206", board = "130E1C", trim = "1A1322", lamp = "1A0F18", band = "171020",
 	b1 = "110C1B", b2 = "150C16", b3 = "0B1018", b4 = "160F12", b5 = "0C1214", b6 = "170B11", b7 = "171420",
 })
+
+-- What the big scenery is made of, by the name of its colour, so that it looks like the world outside. The Kit itself
+-- knows only a few materials and gets those; Canvas knows them all.
+local REAL = {
+	stone = "limestone", stoneB = "slate", trimStone = "limestone", base = "cobble", slab = "granite", iron = "metal", gold = "metal", goldBright = "metal",
+	case = "wood", board = "wood", timber = "wood", cloth = "cloth", clothB = "cloth", clothTrim = "cloth", crust = "basalt", rock = "basalt", lava = "lava",
+	leather = "leather", leatherDark = "leather", cover = "leather", wine = "leather", teal = "leather", plum = "leather", moss = "leather",
+} :: { [string]: string }
+local POLISHED = { stone = "marble", stoneB = "marble", trimStone = "smooth", base = "marble" } :: { [string]: string } -- the bright wing
+local function finish(s: Builder, polished: boolean?): Sheet
+	for _, shape in s.shapes do
+		if shape.mat ~= "neon" then
+			shape.mat = (if polished then POLISHED[shape.color] else nil) or REAL[shape.color] or shape.mat
+		end
+	end
+	return s:finish()
+end
 
 local function start(id: string, paint: Paint?): Builder
 	local s = Kit.Sheet.new(id)
@@ -87,7 +110,11 @@ local function start(id: string, paint: Paint?): Builder
 end
 
 -- ───────────────────────── shelves ─────────────────────────
--- One ring of bookcases facing the middle. far = the cheap version for rings that are never seen up close.
+-- One ring of the tower: stone piers, dark wood between them and here and there a tall window with the evening behind it.
+-- far = the cheap version for rings that are never seen up close.
+function Set.isWindow(seed: number, bay: number): boolean
+	return (bay + seed * 3) % 7 == 0
+end
 function Set.ring(seed: number, far: boolean): Sheet
 	local s = start("ring", Set.Paints.night)
 	local n, radius, tall = Set.Bays, Set.Radius, Set.Tall
@@ -96,55 +123,106 @@ function Set.ring(seed: number, far: boolean): Sheet
 		local a = bay / n * 360
 		local r = math.rad(a)
 		local b = s:bone("Bay" .. bay, "Root", { math.sin(r) * radius, 0, -math.cos(r) * radius }, { 0, -a, 0 })
+		-- a ledge under every row and a pier between the cases
+		s:box(b, { wide + 2.6, 1.5, 9 }, { 0, 0.45, -2.5 }, "stone")
+		s:box(b, { 4.4, tall, 8.4 }, { wide / 2, tall / 2, -2.6 }, "stoneB")
+		if not far then
+			s:box(b, { wide + 3, 0.5, 10 }, { 0, 1.3, -2.4 }, "trimStone", { d = 2 })
+			s:cyl(b, 2.7, tall, { wide / 2, tall / 2, 1.9 }, "stone")
+			s:box(b, { 5.6, 1.5, 10.4 }, { wide / 2, tall - 1.1, -2.2 }, "trimStone", { d = 2 })
+			s:box(b, { 5.2, 1.2, 9.8 }, { wide / 2, 2, -2.2 }, "trimStone", { d = 3 })
+			-- an iron lantern on the pier
+			s:ball(b, { 1, 1.5, 1 }, { wide / 2, tall * 0.52, 4.2 }, "lamp", { mat = "neon" })
+			s:box(b, { 1.7, 0.3, 1.7 }, { wide / 2, tall * 0.52 + 1.1, 4.2 }, "iron", { d = 2 })
+			s:box(b, { 1.5, 0.26, 1.5 }, { wide / 2, tall * 0.52 - 1, 4.2 }, "iron", { d = 2 })
+			s:box(b, { 0.3, 0.3, 2.4 }, { wide / 2, tall * 0.52 + 1.4, 3.2 }, "iron", { d = 3 })
+		end
+		if Set.isWindow(seed, bay) then
+			-- glass, its pointed top, and the wall around it
+			s:box(b, { 11.4, 10, 0.6 }, { 0, 6.6, -5 }, "glass", { mat = "neon" })
+			s:box(b, { 8.06, 8.06, 0.6 }, { 0, 11.4, -5 }, "glass", { mat = "neon", rot = { 0, 0, 45 } })
+			for side = -1, 1, 2 do
+				s:box(b, { wide / 2 - 7, tall, 5.4 }, { side * (wide / 4 + 1.4), tall / 2, -4.2 }, "stoneB")
+				s:box(b, { 2, 10.4, 7 }, { side * 6.6, 6.4, -3.2 }, "trimStone")
+				s:box(b, { 2, 9.4, 7 }, { side * 3.6, 14.4, -3.2 }, "trimStone", { rot = { 0, 0, side * 45 } })
+				s:box(b, { 6, 5, 5.4 }, { side * 5.6, 16.6, -4.4 }, "stoneB")
+			end
+			if not far then
+				s:box(b, { 0.5, 15.4, 0.9 }, { 0, 9, -4.7 }, "iron")
+				for k = 0, 2 do
+					s:box(b, { 11, 0.4, 0.9 }, { 0, 4.4 + k * 3.4, -4.7 }, "iron", { d = 2 })
+				end
+				for side = -1, 1, 2 do
+					s:box(b, { 0.3, 12, 0.8 }, { side * 2.9, 7.4, -4.7 }, "iron", { d = 3 })
+				end
+			end
+			continue
+		end
 		-- what shines through behind the books: hot and dark patches wander around the ring, the lower shelf is always the hotter one
 		local heat = math.sin(bay * 0.9 + seed * 1.7) + 0.7 * math.sin(bay * 2.3 - seed * 0.8)
 		local low = if heat > 0.75 then 3 elseif heat > -0.15 then 2 elseif heat > -1 then 1 else 4
 		s:box(b, { wide + 3, tall, 1 }, { 0, tall / 2, -6.4 }, "back" .. low)
 		s:box(b, { wide + 3, tall / 2, 0.6 }, { 0, tall * 0.75, -6 }, "back" .. ({ 4, 1, 2, 4 })[low], { d = 2 })
-		s:box(b, { wide + 1.6, 1, 6.6 }, { 0, 0.5, -3.1 }, "board")
-		s:box(b, { 2.6, tall, 7.4 }, { wide / 2, tall / 2, -2.8 }, "case")
+		s:box(b, { wide - 3, 0.7, 5.4 }, { 0, 9.55, -3.3 }, "board")
 		if far then
 			for row = 0, 1 do
-				local x = -wide / 2 + 1.6
+				local x = -wide / 2 + 2.6
 				for k = 1, 3 do
 					local q = seed * 7 + bay * 31 + row * 11 + k * 3.7
-					local w = (wide - 3) / 3 - 0.5
-					local h = 5.2 + rand(q) * 2.4
-					s:box(b, { w, h, 4.4 }, { x + w / 2, 1 + row * 8.6 + h / 2, -3.6 }, "b" .. (1 + math.floor(rand(q + 0.4) * 7)))
-					x += w + 0.7
+					local w = (wide - 5.6) / 3
+					local h = 5 + rand(q) * 2.2
+					s:box(b, { w - 0.5, h, 4 }, { x + w / 2, 1.5 + row * 8.4 + h / 2, -3.6 }, "b" .. (1 + math.floor(rand(q + 0.4) * 7)), { mat = "wood" })
+					x += w
 				end
 			end
 			continue
 		end
-		s:box(b, { wide, 0.7, 5.8 }, { 0, 9.3, -3.1 }, "board")
-		s:box(b, { wide - 2, 0.34, 0.4 }, { 0, 0.62, 0.34 }, "trim", { mat = "metal", d = 2 })
-		s:box(b, { wide - 2, 0.26, 0.4 }, { 0, 9.3, -0.1 }, "trim", { mat = "metal", d = 3 })
-		s:box(b, { 3.5, 1.1, 8.4 }, { wide / 2, tall - 0.55, -2.6 }, "board", { d = 2 })
-		s:box(b, { 0.7, tall - 4, 0.4 }, { wide / 2, tall / 2, 1 }, "trim", { mat = "metal", d = 2 })
-		s:ball(b, { 1.1, 1.7, 1.1 }, { wide / 2, tall * 0.56, 1.7 }, "lamp", { mat = "neon" })
-		for row = 0, 1 do
-			local x, k = -wide / 2 + 1.7, 0
-			while x < wide / 2 - 2.6 do
-				k += 1
-				local q = seed * 13 + bay * 29 + row * 17 + k * 5.3
-				local w = 1.5 + rand(q) * 3.4
-				if x + w > wide / 2 - 1.5 then
-					w = wide / 2 - 1.5 - x
+		for _, x in { -wide / 2 + 2.7, 0, wide / 2 - 2.7 } do
+			s:box(b, { 0.9, tall - 2, 5.8 }, { x, tall / 2 + 0.4, -3.2 }, "case")
+		end
+		s:box(b, { wide - 4, 1.1, 6 }, { 0, tall - 0.9, -3.2 }, "case")
+		s:box(b, { wide - 5, 0.3, 0.4 }, { 0, 9.55, -0.5 }, "trim", { mat = "metal", d = 2 })
+		-- whole sets of thin volumes, single thick ones between them, some fallen over, some lying down
+		for half = 0, 1 do
+			for row = 0, 1 do
+				local from = -wide / 2 + 3.4 + half * (wide / 2 - 2.9)
+				local x, last, k = from, from + wide / 2 - 4, 0
+				local floor = if row == 0 then 1.55 else 9.9
+				while last - x > 1.1 do
+					k += 1
+					local q = seed * 13 + bay * 29 + row * 17 + half * 41 + k * 5.3
+					local kind = rand(q + 0.7)
+					local c = "b" .. (1 + math.floor(rand(q + 0.9) * 7))
+					local w = if kind < 0.55 then 3.6 + rand(q) * 3.4 else 1.2 + rand(q) * 1.3
+					if last - x - w < 1.3 then
+						w = last - x
+					end
+					local h = 4.6 + rand(q + 0.3) * 2
+					local z = -3 - rand(q + 0.2) * 0.9
+					if kind < 0.55 then
+						s:box(b, { w - 0.16, h, 4.2 }, { x + w / 2, floor + h / 2, z }, c, { mat = "wood" }) -- planks look just like a row of spines
+					elseif kind > 0.9 and w > 1.6 then
+						for j = 0, 2 do
+							s:box(b, { w - 0.2 - j * 0.24, 1.1, 4.4 }, { x + w / 2, floor + 0.55 + j * 1.12, z }, "b" .. (1 + math.floor(rand(q + j) * 7)), { rot = { 0, j * 5 - 4, 0 }, d = if j == 0 then 1 else 2 })
+						end
+					else
+						s:box(b, { w - 0.14, h + 0.6, 4.6 }, { x + w / 2, floor + h / 2 + 0.3, z }, c, { mat = "cloth", rot = { 0, 0, if kind > 0.84 then -8 else 0 } })
+						s:box(b, { w - 0.08, 0.36, 0.2 }, { x + w / 2, floor + h * 0.78, z + 2.3 }, "band", { d = 3 })
+						s:box(b, { w - 0.08, 0.36, 0.2 }, { x + w / 2, floor + h * 0.26, z + 2.3 }, "band", { d = 3 })
+					end
+					x += w + (if kind > 0.84 and kind <= 0.9 then 0.8 else 0)
 				end
-				local h = 4.8 + rand(q + 0.3) * 2.9
-				local lean = if rand(q + 0.6) > 0.86 then -9 else 0
-				local c = "b" .. (1 + math.floor(rand(q + 0.9) * 7))
-				local y = 1 + row * 8.65 + h / 2
-				local z = -2.9 - rand(q + 0.2) * 1.1
-				s:box(b, { w - 0.14, h, 4.6 }, { x + w / 2, y, z }, c, { rot = { 0, 0, lean }, d = if k % 2 == 0 then 1 else 2 })
-				if w > 2.2 and rand(q + 0.5) > 0.35 then
-					s:box(b, { w - 0.1, 0.34, 0.2 }, { x + w / 2, y + h * 0.26, z + 2.3 }, "band", { d = 3 })
-				end
-				x += w + (if lean ~= 0 then 0.9 else 0)
 			end
 		end
 	end
-	return s:finish()
+	local sheet = finish(s)
+	for _, shape in sheet.shapes do
+		-- the Kit has no planks and no leather; "wood" and "cloth" on a book mean those
+		if string.match(shape.color, "^b%d$") then
+			shape.mat = if shape.mat == "wood" then "planks" elseif shape.mat == "cloth" then "leather" else shape.mat
+		end
+	end
+	return sheet
 end
 
 -- The edge where the library tears like a page: white paper hanging from the upper half, burnt paper standing on the lower one.
@@ -162,7 +240,7 @@ function Set.tear(up: boolean): Sheet
 		s:box("Root", { size, size, 0.5 }, { x * radius, 0, z * radius }, if up then "paper" else "char", { rot = { 0, -a, tilt } })
 		s:box("Root", { size + 1.3, size + 1.3, 0.4 }, { x * (radius + 0.7), side * 0.9, z * (radius + 0.7) }, if up then "under" else "ember", { rot = { 0, -a, tilt + 9 }, mat = if up then "smooth" else "neon", d = 2 })
 	end
-	return s:finish()
+	return finish(s)
 end
 
 -- ───────────────────────── books lying about ─────────────────────────
@@ -182,69 +260,125 @@ local function closedBook(s: Builder, bone: string, w: number, h: number, l: num
 end
 
 -- ───────────────────────── the reading desk ─────────────────────────
--- Where the candles stand: angle from the front, distance, height, thickness.
+-- Where the candles stand: angle from the front, distance, height, thickness. The tall ones stand on iron.
 Set.Candles = {
-	{ a = -47, r = 21, h = 6.5, w = 3.0 },
-	{ a = 62, r = 22.5, h = 8.5, w = 3.4 },
-	{ a = -82, r = 22, h = 10.5, w = 3.2 },
-	{ a = 98, r = 23, h = 13, w = 3.6 },
-	{ a = -118, r = 21.5, h = 15, w = 3.8 },
-	{ a = 131, r = 20.5, h = 17.5, w = 3.4 },
-	{ a = -152, r = 20, h = 20, w = 4.0 },
-	{ a = 166, r = 21.5, h = 22.5, w = 3.8 },
+	{ a = -47, r = 21, h = 6.5, w = 2.2 },
+	{ a = 62, r = 22.5, h = 8.5, w = 2.3 },
+	{ a = -82, r = 22, h = 10.5, w = 2.1 },
+	{ a = 98, r = 23, h = 13, w = 2.2 },
+	{ a = -118, r = 21.5, h = 15, w = 2.3 },
+	{ a = 131, r = 20.5, h = 17.5, w = 2.1 },
+	{ a = -152, r = 20, h = 20, w = 2.3 },
+	{ a = 166, r = 21.5, h = 22.5, w = 2.2 },
 }
+local function around(a: number, r: number, y: number): Vector3
+	return Vector3.new(math.sin(math.rad(a)) * r, y, -math.cos(math.rad(a)) * r)
+end
 function Set.wick(i: number): Vector3
 	local c = Set.Candles[i]
-	local r = math.rad(c.a)
-	return Vector3.new(math.sin(r) * c.r, c.h + 1.5, -math.cos(r) * c.r)
+	return around(c.a, c.r, c.h + 1.5)
+end
+-- Little ones around them. Each is lit together with the big candle number `with`.
+Set.Small = {
+	{ a = -39, r = 22.4, h = 3.4, with = 1 }, { a = -52, r = 24.6, h = 2.4, with = 1 }, { a = 54, r = 25, h = 4.2, with = 2 }, { a = 71, r = 21.4, h = 2.8, with = 2 },
+	{ a = -92, r = 24.6, h = 5, with = 3 }, { a = 88, r = 25.4, h = 6, with = 4 }, { a = -128, r = 24.4, h = 7.6, with = 5 }, { a = 122, r = 24.2, h = 8.6, with = 6 },
+	{ a = -163, r = 23.4, h = 9.6, with = 7 }, { a = 178, r = 21, h = 6.4, with = 7 }, { a = 155, r = 23.6, h = 11, with = 8 },
+}
+function Set.littleWick(i: number): Vector3
+	local c = Set.Small[i]
+	return around(c.a, c.r, c.h + 1)
 end
 
 function Set.desk(): Sheet
 	local s = start("desk")
 	s:palette({
-		wood = "4B2C3C", woodPale = "6A4150", woodDark = "2E1A28", gold = "E2B04A", goldDeep = "9A6A1E", page = "F3E9D2", pageOld = "D9C7A0",
-		wax = "F6E7C8", waxShade = "E3CC9E", wine = "7A2440", teal = "1F5A66", plum = "4A3778", moss = "4C6A3A", ink = "14121A", feather = "FBF8F0", featherDeep = "C9B8E8", red = "C8324B", glass = "BFE3F2",
+		stone = "6E6A64", stoneB = "524F4C", base = "45423F", trimStone = "8A8479", slab = "2E2D35", iron = "24252C", gold = "9C7A3C", goldBright = "C9A24E",
+		page = "DCCDAA", pageOld = "BBA882", wax = "CDB78C", waxShade = "AE9468", wine = "54202A", teal = "24404A", plum = "38304E", moss = "3A4630", ink = "14121A", feather = "8E8B8A", featherDeep = "6A686C", red = "7E1E2C", glass = "BFE3F2",
 	})
-	-- top: nested discs, each a little higher, read as inlaid rings
-	s:cyl("Root", 66, 1.6, { 0, -0.95, 0 }, "gold", { mat = "metal" })
-	s:cyl("Root", 64.6, 1.8, { 0, -0.9, 0 }, "wood", { mat = "wood" })
-	s:cyl("Root", 54, 1.84, { 0, -0.9, 0 }, "gold", { mat = "metal", d = 2 })
-	s:cyl("Root", 53.2, 1.88, { 0, -0.9, 0 }, "woodPale", { mat = "wood" })
-	s:cyl("Root", 34.4, 1.92, { 0, -0.9, 0 }, "gold", { mat = "metal", d = 2 })
-	s:cyl("Root", 33.6, 1.96, { 0, -0.9, 0 }, "wood", { mat = "wood" })
-	for i = 1, 24 do
-		local a = i * 15
-		local r = math.rad(a)
-		s:box("Root", { 0.36, 0.1, 9 }, { math.sin(r) * 21.7, 0.08, -math.cos(r) * 21.7 }, "gold", { rot = { 0, -a, 0 }, mat = "metal", d = if i % 2 == 0 then 2 else 3 })
+	local m = Stones.new(s)
+	-- the top: a round slab of dark stone with the star of the Ink Knights in brass, as on the floor of the lobby
+	s:cyl("Root", 67, 2.4, { 0, -1.3, 0 }, "trimStone")
+	s:cyl("Root", 65.4, 2, { 0, -0.96, 0 }, "stoneB")
+	s:cyl("Root", 54.6, 2.02, { 0, -0.96, 0 }, "gold")
+	s:cyl("Root", 53.6, 2.04, { 0, -0.96, 0 }, "slab")
+	s:cyl("Root", 35, 2.06, { 0, -0.96, 0 }, "gold", { d = 2 })
+	s:cyl("Root", 34.2, 2.08, { 0, -0.96, 0 }, "slab")
+	for k = 0, 7 do
+		-- a ray is folded in the middle: one half catches the light, the other does not
+		local long = if k % 2 == 0 then 26 else 20.6
+		local r = math.rad(k * 45)
+		local tip, foot = { math.sin(r) * long, 0.12, math.cos(r) * long }, { math.sin(r) * 9, 0.12, math.cos(r) * 9 }
+		for side = -1, 1, 2 do
+			local q = r + side * 0.27
+			s:tri("Root", tip, foot, { math.sin(q) * 11.4, 0.12, math.cos(q) * 11.4 }, 0.1, if side < 0 then "goldBright" else "gold", { d = if k % 2 == 0 then 1 else 2 })
+		end
 	end
-	-- edge and the pillar it stands on
-	s:cyl("Root", 62, 2, { 0, -2.6, 0 }, "woodDark", { mat = "wood" })
-	s:cyl("Root", 58, 2.4, { 0, -4.6, 0 }, "wood", { mat = "wood" })
-	s:cyl("Root", 59, 0.6, { 0, -5.9, 0 }, "gold", { mat = "metal" })
-	s:cyl("Root", 46, 3, { 0, -7.6, 0 }, "woodDark", { mat = "wood" })
-	s:cyl("Root", 30, 5, { 0, -11.4, 0 }, "wood", { mat = "wood" })
-	s:cyl("Root", 32, 0.8, { 0, -14, 0 }, "gold", { mat = "metal" })
-	s:cyl("Root", 20, 60, { 0, -44, 0 }, "woodDark", { mat = "wood" })
+	m:fine(2, function()
+		for k = 1, 20 do
+			m:put(math.sin(math.rad(k * 18)) * 30, 0.06, -math.cos(math.rad(k * 18)) * 30, { 0, -k * 18, 0 }, function()
+				m:put(0, 0, 0, { 90, 0, 0 }, function()
+					m:letter(k * 3, 0, 0, 0, 2, "goldBright")
+				end)
+			end)
+		end
+	end)
+	-- the edge and the pillar it stands on
+	s:cyl("Root", 62, 2.4, { 0, -3.4, 0 }, "stoneB")
+	s:cyl("Root", 63, 0.7, { 0, -4.8, 0 }, "iron")
+	s:cyl("Root", 57, 3, { 0, -6.6, 0 }, "base")
+	s:cyl("Root", 44, 4, { 0, -10, 0 }, "stone")
+	s:cyl("Root", 46, 1, { 0, -12.4, 0 }, "trimStone")
+	s:cyl("Root", 25, 60, { 0, -42, 0 }, "stoneB")
 	for i = 1, 16 do
-		local r = math.rad(i * 22.5)
-		s:ball("Root", { 1.5, 1.5, 1.5 }, { math.sin(r) * 31.2, -2.6, -math.cos(r) * 31.2 }, "gold", { mat = "metal", d = if i % 2 == 0 then 1 else 2 })
+		local a = i * 22.5
+		m:put(math.sin(math.rad(a)) * 31.4, 0, -math.cos(math.rad(a)) * 31.4, { 0, -a, 0 }, function()
+			m:on(3.4, 3.4, 3, 0, -5.4, 0, "stone")
+			m:fine(3, function()
+				m:box(1.4, 1.4, 0.6, 0, -3.6, -1.5, "gold", { 0, 0, 45 })
+			end)
+		end)
+	end
+	for i = 1, 8 do
+		local a = i * 45
+		m:put(math.sin(math.rad(a)) * 13.4, 0, -math.cos(math.rad(a)) * 13.4, { 0, -a, 0 }, function()
+			m:on(4, 52, 5, 0, -66, 0, "stone")
+		end)
 	end
 
-	-- candles as tall as towers
 	for i, c in Set.Candles do
 		local p = Set.wick(i)
 		local x, z = p.X, p.Z
-		s:cyl("Root", c.w * 2.3, 0.5, { x, 0.3, z }, "gold", { mat = "metal" })
-		s:cyl("Root", c.w * 1.7, 0.7, { x, 0.75, z }, "goldDeep", { mat = "metal", d = 2 })
-		s:cyl("Root", c.w, c.h, { x, c.h / 2 + 0.6, z }, "wax")
+		local up = if c.h > 9 then c.h * 0.52 else 0.2
+		if c.h > 9 then
+			-- a stand of black iron
+			s:cyl("Root", c.w * 1.9, 0.5, { x, 0.3, z }, "iron")
+			s:cyl("Root", c.w * 1.3, 0.5, { x, 0.7, z }, "gold", { d = 2 })
+			s:cyl("Root", 0.8, up, { x, up / 2 + 0.2, z }, "iron")
+			s:ball("Root", { 1.6, 1.1, 1.6 }, { x, up * 0.5, z }, "gold", { d = 2 })
+			s:ball("Root", { 1.4, 1.6, 1.4 }, { x, up - 0.5, z }, "iron", { d = 2 })
+		end
+		s:cyl("Root", c.w * 1.9, 0.4, { x, up + 0.3, z }, "iron")
+		s:cyl("Root", c.w * 1.5, 0.5, { x, up + 0.5, z }, "gold", { d = 2 })
+		for k = 1, 6 do
+			local q = math.rad(k * 60 + i * 20)
+			s:box("Root", { 0.3, 1.1, 0.3 }, { x + math.sin(q) * c.w * 0.86, up + 0.9, z + math.cos(q) * c.w * 0.86 }, "iron", { rot = { 0, k * 60 + i * 20, 0 }, d = 3 })
+		end
+		local long = c.h + 0.6 - up
+		s:cyl("Root", c.w, long, { x, up + long / 2, z }, "wax")
 		s:ball("Root", { c.w * 1.1, 0.8, c.w * 1.1 }, { x, c.h + 0.5, z }, "wax")
 		for k = 1, 5 do
 			local q = i * 9.1 + k
 			local a = rand(q) * 6.28
-			local long = 1.4 + rand(q + 0.5) * c.h * 0.4
-			s:ball("Root", { 0.75, long, 0.75 }, { x + math.cos(a) * c.w * 0.47, c.h + 0.5 - long * 0.42, z + math.sin(a) * c.w * 0.47 }, if k % 2 == 0 then "wax" else "waxShade", { d = if k < 3 then 1 else 2 })
+			local run = math.min(1.4 + rand(q + 0.5) * long * 0.6, long * 0.9)
+			s:ball("Root", { 0.66, run, 0.66 }, { x + math.cos(a) * c.w * 0.47, c.h + 0.5 - run * 0.42, z + math.sin(a) * c.w * 0.47 }, if k % 2 == 0 then "wax" else "waxShade", { d = if k < 3 then 1 else 2 })
 		end
 		s:cyl("Root", 0.24, 1, { x, c.h + 1.1, z }, "ink")
+	end
+	for i, c in Set.Small do
+		local p = Set.littleWick(i)
+		s:cyl("Root", 2.4, 0.3, { p.X, 0.2, p.Z }, "iron", { d = 2 })
+		s:cyl("Root", 1.5, c.h, { p.X, c.h / 2 + 0.2, p.Z }, if i % 2 == 0 then "wax" else "waxShade")
+		s:ball("Root", { 1.7, 0.5, 1.7 }, { p.X, c.h + 0.2, p.Z }, "wax", { d = 2 })
 	end
 
 	-- piles of books
@@ -257,9 +391,9 @@ function Set.desk(): Sheet
 	closedBook(s, "Root", 8, 2.0, 10.6, { -18.5, 0.1, -20.5 }, 52, "wine")
 
 	-- a quill as tall as a mast, standing in its own pot
-	s:stack("Root", { { 6, 0.6 }, { 5, 0.6 }, { 5.6, 2.4 }, { 4.2, 0.7 }, { 3, 0.8 } }, { 18.6, 0.1, -19 }, "ink")
-	s:cyl("Root", 4.5, 0.36, { 18.6, 3.9, -19 }, "gold", { mat = "metal" })
-	s:cyl("Root", 5.9, 0.3, { 18.6, 1.4, -19 }, "gold", { mat = "metal", d = 2 })
+	s:stack("Root", { { 6, 0.6 }, { 5, 0.6 }, { 5.6, 2.4 }, { 4.2, 0.7 }, { 3, 0.8 } }, { 18.6, 0.1, -19 }, "iron")
+	s:cyl("Root", 4.5, 0.36, { 18.6, 3.9, -19 }, "gold")
+	s:cyl("Root", 5.9, 0.3, { 18.6, 1.4, -19 }, "gold", { d = 2 })
 	s:bone("Quill", "Root", { 18.6, 4.6, -19 }, { 8, 0, -17 })
 	s:tube("Quill", { { 0, -1, 0 }, { 0, 7, 0 }, { 0.3, 14, 0 }, { 1.1, 21, 0 } }, 0.42, 0.2, "pageOld")
 	for i = 1, 9 do
@@ -271,7 +405,7 @@ function Set.desk(): Sheet
 
 	-- reading glass, scroll and a stick of sealing wax
 	s:tube("Root", { { 9.5, 0.7, -22.5 }, { 14.6, 0.7, -27 } }, 1, 0.8, "wine")
-	s:cyl("Root", 6.6, 0.5, { 7, 0.6, -20.2 }, "gold", { mat = "metal" })
+	s:cyl("Root", 6.6, 0.5, { 7, 0.6, -20.2 }, "gold")
 	s:cyl("Root", 5.8, 0.56, { 7, 0.6, -20.2 }, "glass", { mat = "glass" })
 	s:cyl("Root", 2, 11, { -8.8, 1.2, -23.2 }, "page", { rot = { 90, 62, 0 } })
 	s:cyl("Root", 2.2, 1, { -8.8, 1.2, -23.2 }, "red", { rot = { 90, 62, 0 }, d = 2 })
@@ -279,10 +413,97 @@ function Set.desk(): Sheet
 	for i = 1, 7 do
 		local a = rand(i * 3.3) * 6.28
 		local r = 13 + rand(i * 5.1) * 14
-		s:box("Root", { 3.2, 0.05, 4.2 }, { math.cos(a) * r, 0.1 + i * 0.012, math.sin(a) * r }, if i % 2 == 0 then "page" else "pageOld", { rot = { 0, rand(i * 7.7) * 180, 0 }, d = 2 })
+		s:box("Root", { 3.2, 0.05, 4.2 }, { math.cos(a) * r, 0.2 + i * 0.012, math.sin(a) * r }, if i % 2 == 0 then "page" else "pageOld", { rot = { 0, rand(i * 7.7) * 180, 0 }, d = 2 })
 	end
-	return s:finish()
+	return finish(s)
 end
+
+-- ───────────────────────── the hall ─────────────────────────
+-- Four Wardens read around the desk. Behind it the great seal of the library hangs in a broken arch; Show lights it.
+Set.Wardens = { { a = 37, r = 58 }, { a = -37, r = 58 }, { a = 99, r = 58 }, { a = -99, r = 58 } } -- angle from the back, distance
+Set.WardenTall = 56
+Set.Seal = { y = 23, z = 47, r = 11.5 }
+function Set.warden(i: number): CFrame
+	local w = Set.Wardens[i]
+	local r = math.rad(w.a)
+	return CFrame.new(math.sin(r) * w.r, -21, math.cos(r) * w.r) * CFrame.Angles(0, r, 0)
+end
+function Set.hall(): Sheet
+	local s = start("hall")
+	s:palette({
+		stone = "9A958A", stoneB = "7F7A72", base = "5C5955", trimStone = "B5AD9C", hole = "0C0A0E", iron = "24252C", gold = "A98440", glow = "8A5A24", pages = "D8C8A2",
+		cloth = "5A1A24", clothB = "1F2B48", clothTrim = "9C7F42",
+	})
+	local m = Stones.new(s)
+	for i in Set.Wardens do
+		m.cf = Set.warden(i)
+		m:warden(Set.WardenTall, true)
+		-- what they stand on grows out of the wall
+		for k = 0, 3 do
+			m:on(26 - k * 5, 5, 26 - k * 4, 0, -5 - k * 5, 3 + k * 2.4, if k % 2 == 0 then "stoneB" else "stone")
+		end
+	end
+	m.cf = CFrame.new()
+	local seal = Set.Seal
+	m:put(0, 17, seal.z, nil, function()
+		m:arch(47, 23, 5, 6, 13, "stone", function(i)
+			return i == 5 or i == 10
+		end)
+		m:box(6, 7, 7.4, 0, 25.6, 0, "trimStone")
+		-- the two stones that fell out of it never landed
+		m:box(5, 6.4, 6, -11.6, 25, -2, "stone", { 12, 20, 34 })
+		m:box(5, 6.4, 6, 19.4, 19.6, -3, "stoneB", { -10, 14, -52 })
+	end)
+	m:put(0, seal.y, seal.z, nil, function()
+		for k = 1, 20 do
+			local a = k * 18
+			m:put(math.sin(math.rad(a)) * (seal.r + 1.1), math.cos(math.rad(a)) * (seal.r + 1.1), 0, { 0, 0, -a }, function()
+				m:box(4, 2.4, if k % 2 == 0 then 3 else 2.4, 0, 0, 0, if k % 2 == 0 then "trimStone" else "stone")
+			end)
+		end
+		-- the slab behind the light, with a star cut into it
+		for k = 0, 3 do
+			m:box(seal.r * 0.86, seal.r * 2, 0.8, 0, 0, 1 + k * 0.05, "hole", { 0, 0, k * 45 })
+		end
+		m:fine(2, function()
+			for side = -1, 1, 2 do
+				m:chain({ side * 7, seal.r + 1, 0 }, { side * 9, seal.r + 6, 0 }, 1.6, "iron")
+			end
+		end)
+	end)
+	-- banners between the Wardens and the seal, lanterns on long chains
+	for side = -1, 1, 2 do
+		m:put(side * 21, 15, seal.z - 3, nil, function()
+			local cloth = if side < 0 then "cloth" else "clothB"
+			m:box(8.6, 0.6, 0.6, 0, 0.3, 0, "iron")
+			m:box(7.6, 24, 0.3, 0, -12, 0, cloth)
+			m:ramp(0.3, 5, 3.8, -1.9, -29, 0, cloth, { 0, 90, 180 })
+			m:ramp(0.3, 5, 3.8, 1.9, -29, 0, cloth, { 0, -90, 180 })
+			m:fine(2, function()
+				for e = -1, 1, 2 do
+					m:box(0.5, 24, 0.4, e * 3.1, -12, 0, "clothTrim")
+				end
+				m:letter(if side < 0 then 3 else 9, 0, -9, -0.2, 3.4, "clothTrim")
+			end)
+		end)
+	end
+	for i, l in { { -27, 21, 21 }, { 30, 27, 14 }, { -15, 33, 33 }, { 17, 31, 36 } } do
+		m:put(l[1], l[2], l[3], nil, function()
+			m:chain({ 0, 2.6, 0 }, { 0, 34, 0 }, 3, "iron")
+			m:ramp(2.6, 1.2, 2.6, 0, 1.4, 0, "iron", { 0, i * 30, 0 })
+			m:box(2.6, 0.4, 2.6, 0, 1.4, 0, "iron", { 0, i * 30, 0 })
+			m:box(2.2, 0.4, 2.2, 0, -1.6, 0, "iron", { 0, i * 30, 0 })
+			for k = 0, 3 do
+				m:put(0, 0, 0, { 0, i * 30 + k * 90, 0 }, function()
+					m:box(0.24, 2.8, 0.24, 1, 0, 1, "iron")
+				end)
+			end
+		end)
+	end
+	return finish(s)
+end
+-- the lanterns of the hall, where Show puts their light
+Set.Lanterns = { Vector3.new(-27, 21, 21), Vector3.new(30, 27, 14), Vector3.new(-15, 33, 33), Vector3.new(17, 31, 36) }
 
 -- ───────────────────────── an open book ─────────────────────────
 Set.BookTop = 2.05 -- how high the open pages lie above the book's own foot
@@ -291,8 +512,8 @@ Set.BookTop = 2.05 -- how high the open pages lie above the book's own foot
 function Set.book(pillar: boolean): Sheet
 	local s = start("book")
 	s:palette({
-		cover = "5A2340", gold = "E2B04A", goldDeep = "9A6A1E", page = "F7EFDB", pageShade = "E4D3AE", pageEdge = "CDB68A", ink = "3A2F46", ribbon = "C8324B",
-		stone = "4B3A63", stoneDark = "2B2140", stoneTrim = "E2B04A",
+		cover = "3A1A22", gold = "C9A24E", goldDeep = "7E6028", page = "EBE0C6", pageShade = "D2C09A", pageEdge = "B39E70", ink = "2A2230", ribbon = "8E2230",
+		stone = "8A8479", stoneDark = "5C5852", stoneTrim = "C9A24E",
 	})
 	s:mirror(function(side)
 		s:box("Root", { 12.6, 0.5, 17.6 }, { side * 6.5, 0.3, 0 }, "cover")
@@ -318,23 +539,29 @@ function Set.book(pillar: boolean): Sheet
 	s:box("Root", { 0.9, 0.12, 6 }, { 1.4, 2.0, -6.4 }, "ribbon", { rot = { -3, 4, 0 } })
 	s:box("Root", { 0.9, 3.4, 0.12 }, { 1.62, 0.4, -9.4 }, "ribbon", { rot = { 6, 4, 4 } })
 	if pillar then
-		s:cyl("Root", 24, 1, { 0, -0.5, 0 }, "stoneTrim", { mat = "metal" })
-		s:cyl("Root", 22.6, 1.6, { 0, -1.7, 0 }, "stone", { mat = "stone" })
-		s:cyl("Root", 18.6, 2.2, { 0, -3.5, 0 }, "stoneDark", { mat = "stone" })
-		s:cyl("Root", 19.6, 0.5, { 0, -4.8, 0 }, "stoneTrim", { mat = "metal" })
-		s:cyl("Root", 15.4, 40, { 0, -25, 0 }, "stone", { mat = "stone" })
-		for i = 1, 10 do
-			local a = i * 36
+		-- a pillar of stone with a band of old letters
+		s:cyl("Root", 24.4, 1, { 0, -0.5, 0 }, "stoneTrim")
+		s:cyl("Root", 23, 2.4, { 0, -2.1, 0 }, "stone")
+		s:cyl("Root", 24, 0.7, { 0, -3.6, 0 }, "stoneTrim")
+		s:cyl("Root", 19.6, 2.6, { 0, -5.2, 0 }, "stoneDark")
+		s:cyl("Root", 15.4, 50, { 0, -31, 0 }, "stone")
+		local m = Stones.new(s)
+		for i = 1, 12 do
+			local a = i * 30
 			local r = math.rad(a)
-			s:box("Root", { 1.5, 36, 1 }, { math.sin(r) * 7.7, -23.4, -math.cos(r) * 7.7 }, "stoneDark", { rot = { 0, -a, 0 }, d = 2 })
-			s:ball("Root", { 1.3, 1.3, 1.3 }, { math.sin(r) * 11.4, -1.7, -math.cos(r) * 11.4 }, "stoneTrim", { mat = "metal", d = 2 })
+			s:box("Root", { 1.9, 44, 1.4 }, { math.sin(r) * 7.7, -28, -math.cos(r) * 7.7 }, "stoneDark", { rot = { 0, -a, 0 }, d = 2 })
+			m:fine(2, function()
+				m:put(math.sin(r) * 11.45, -2.1, -math.cos(r) * 11.45, { 0, -a, 0 }, function()
+					m:letter(i * 3 + 1, 0, 0, 0, 1.15, "stoneTrim")
+				end)
+			end)
 		end
 	end
-	return s:finish()
+	return finish(s)
 end
 Set.BookPaints = {
-	bright = paints({ stone = "FFF4DC", stoneDark = "F0D9A4", stoneTrim = "FFC23D", cover = "F3C766", ribbon = "FF7A8E" }),
-	burning = paints({ stone = "1D1017", stoneDark = "*7A1D08", stoneTrim = "8A3214", cover = "2A0F16", ribbon = "FF5A1E", page = "F0DDB8", pageShade = "C99A62", pageEdge = "8A3A1A" }),
+	bright = paints({ stone = "EADFC8", stoneDark = "CDBB98", stoneTrim = "D09A3A", cover = "8A6426", ribbon = "9E3A44", page = "F6EDD6" }),
+	burning = paints({ stone = "2A2024", stoneDark = "*8A2406", stoneTrim = "A23A12", cover = "1E0F14", ribbon = "C23A14", page = "E2CDA4", pageShade = "B08452", pageEdge = "7A341A" }),
 	devil = paints({ stone = "160A12", stoneDark = "*6E0716", stoneTrim = "7A1424", cover = "1A0A12", ribbon = "FF2A44", page = "D9BFA6", pageShade = "8E5A54", pageEdge = "4A1420", gold = "8A2A30", goldDeep = "4A1018", ink = "5A0A18" }),
 } :: { [string]: Paint }
 
@@ -345,15 +572,20 @@ Set.Ink = { low = 1.55, high = 8.75, width = 5.5 } -- where ink can be inside th
 function Set.vessel(): Sheet
 	local s = start("vessel")
 	s:palette({
-		gold = "E9B94F", goldPale = "FFE3A0", goldDeep = "9A6A1E", leather = "5B2350", leatherDark = "381530", glass = "CFE9FF", shine = "FFFFFF",
-		seal = "C8324B", sealDark = "8E1F36", strap = "2B1526", paper = "FBF3DE", cork = "3A2A4C", char = "221018", ember = "FF6A1E",
+		gold = "C9A24E", goldPale = "E8CF8E", goldDeep = "6E5220", leather = "3E1C24", leatherDark = "1F1318", glass = "CFE3F2", shine = "FFFFFF",
+		seal = "8E2230", sealDark = "5A141E", strap = "17110F", paper = "DCCDA8", cork = "2A2226", char = "17101A", ember = "FFB35A", copper = "B5501E", iron = "1E1F26",
 	})
 	-- foot
 	s:stack("Root", { { 7.6, 0.4 }, { 6.8, 0.5 }, { 6.2, 0.5 } }, { 0, 0, 0 }, "gold", { mat = "metal" })
 	s:cyl("Root", 7.9, 0.16, { 0, 0.08, 0 }, "goldDeep", { mat = "metal" })
 	for i = 1, 4 do
-		local r = math.rad(i * 90 - 45)
-		s:ball("Root", { 1.5, 1.2, 1.5 }, { math.sin(r) * 3.5, 0.5, -math.cos(r) * 3.5 }, "goldPale", { mat = "metal" })
+		-- four claws hold it, and four iron bars run up the glass
+		local a = i * 90 - 45
+		local r = math.rad(a)
+		s:box("Root", { 1.1, 2.6, 1.1 }, { math.sin(r) * 3.7, 1, -math.cos(r) * 3.7 }, "iron", { rot = { 0, -a, 0 } })
+		s:box("Root", { 0.9, 0.9, 0.9 }, { math.sin(r) * 3.7, 2.4, -math.cos(r) * 3.7 }, "goldPale", { mat = "metal", rot = { 45, -a, 45 } })
+		s:box("Root", { 0.34, 6.6, 0.34 }, { math.sin(r) * 3.22, 5.4, -math.cos(r) * 3.22 }, "iron", { rot = { 0, -a, 0 } })
+		s:box("Root", { 0.6, 0.6, 0.6 }, { math.sin(r) * 3.26, 6.6, -math.cos(r) * 3.26 }, "gold", { mat = "metal", rot = { 45, -a, 45 }, d = 2 })
 	end
 	-- glass
 	s:cyl("Root", 6.2, 7.7, { 0, 5.2, 0 }, "glass", { mat = "glass", a = 0.2, line = true })
@@ -382,7 +614,14 @@ function Set.vessel(): Sheet
 	for i = -1, 1 do
 		s:box("Stopper", { 0.13, 0.42, 0.16 }, { i * 0.5, 1.6, -1.06 }, "goldPale", { mat = "metal", rot = { 0, 0, i * 22 }, d = 2 })
 	end
-	s:ball("Stopper", { 0.6, 1.1, 0.6 }, { 0, 3.3, 0 }, "goldPale", { mat = "metal" })
+	-- a crown of four points and a spike
+	for i = 1, 4 do
+		local r = math.rad(i * 90 - 45)
+		s:box("Stopper", { 0.36, 1.5, 0.36 }, { math.sin(r) * 1.24, 1.2, -math.cos(r) * 1.24 }, "gold", { mat = "metal", rot = { 0, 45 - i * 90, 0 } })
+		s:box("Stopper", { 0.44, 0.44, 0.44 }, { math.sin(r) * 1.24, 2.1, -math.cos(r) * 1.24 }, "goldPale", { mat = "metal", rot = { 45, 0, 45 }, d = 2 })
+	end
+	s:box("Stopper", { 0.7, 0.7, 0.7 }, { 0, 3.1, 0 }, "gold", { mat = "metal", rot = { 45, 0, 45 } })
+	s:tri("Stopper", { -0.32, 3.2, 0 }, { 0.32, 3.2, 0 }, { 0, 5, 0 }, 0.3, "goldPale", { mat = "metal" })
 
 	-- spine and the two covers, hinged at the back
 	s:box("Root", { 3.4, 9.6, 0.6 }, { 0, 5.4, 4.1 }, "leatherDark", { mat = "cloth" })
@@ -406,21 +645,28 @@ function Set.vessel(): Sheet
 		for _, z in { -2.4, 2.6 } do
 			s:box(b, { 0.2, 6.8, 0.22 }, { side * 1.62, 0, mid + z + 0.3 }, "gold", { mat = "metal", d = 2 })
 		end
-		-- outside: an open eye above a book. Inside: a sun on the left page, a flame on the right one
-		s:ball(b, { 0.3, 2.4, 3.6 }, { side * 1.62, 0.4, mid + 0.4 }, "gold", { mat = "metal" })
-		s:ball(b, { 0.36, 1.7, 2.6 }, { side * 1.66, 0.4, mid + 0.4 }, "leatherDark")
-		s:ball(b, { 0.42, 1.1, 1.1 }, { side * 1.7, 0.4, mid + 0.4 }, "goldPale", { mat = "neon" })
+		-- outside: a slit eye in old gold. Inside: a sun on the left page, a flame on the right one
+		local function sign(x: number, list: { { number } }, color: string, mat: string)
+			for _, t in list do
+				s:tri(b, { x, t[1], mid + t[2] }, { x, t[3], mid + t[4] }, { x, t[5], mid + t[6] }, 0.14, color, { mat = mat })
+			end
+		end
+		sign(side * 1.6, { { 0.4, -1.9, 0.4, 2.7, 1.7, 0.4 }, { 0.4, -1.9, 0.4, 2.7, -0.9, 0.4 } }, "gold", "metal")
+		sign(side * 1.66, { { 0.4, -1.1, 0.4, 1.9, 1.2, 0.4 }, { 0.4, -1.1, 0.4, 1.9, -0.4, 0.4 } }, "leatherDark", "cloth")
+		s:ball(b, { 0.3, 1.3, 0.4 }, { side * 1.68, 0.4, mid + 0.4 }, "ember", { mat = "neon" })
 		if side < 0 then
-			s:cyl(b, 3.4, 0.2, { side * 0.82, 0, mid }, "gold", { mat = "metal", rot = { 0, 0, 90 } })
+			s:cyl(b, 3, 0.2, { side * 0.82, 0, mid }, "gold", { mat = "metal", rot = { 0, 0, 90 } })
+			s:cyl(b, 2.2, 0.26, { side * 0.82, 0, mid }, "goldDeep", { mat = "metal", rot = { 0, 0, 90 }, d = 2 })
 			for i = 1, 8 do
-				local a = i * 45
-				local r = math.rad(a)
-				s:ball(b, { 0.2, 1.7, 0.4 }, { side * 0.8, math.cos(r) * 2.9, mid + math.sin(r) * 2.9 }, "gold", { rot = { a, 0, 0 }, d = 2 })
+				local q = math.rad(i * 45)
+				local long = if i % 2 == 0 then 3.5 else 2.7
+				sign(side * 0.8, { { math.cos(q - 0.2) * 1.7, math.sin(q - 0.2) * 1.7, math.cos(q + 0.2) * 1.7, math.sin(q + 0.2) * 1.7, math.cos(q) * long, math.sin(q) * long } }, "gold", "metal")
 			end
 		else
-			for i, f in { { 0, 0, 5.4, 2.6 }, { -1.1, -0.8, 3.6, 1.7 }, { 1.2, -0.6, 4, 1.7 } } do
-				s:ball(b, { 0.24, f[3], f[4] }, { side * 0.82, f[2], mid + f[1] }, "ember", { mat = "neon", d = if i > 1 then 2 else 1 })
-			end
+			sign(side * 0.82, {
+				{ -2.6, 0, 0, -1.5, 0, 1.5 }, { 0, -1.5, 0, 1.5, 4.1, 0.5 }, { -0.8, -2.3, -1, -0.4, 2.4, -2.1 }, { -0.8, 2.2, -1, 0.5, 1.7, 2.3 }, { -2.6, 0, -0.8, -2.3, -1, -0.4 }, { -2.6, 0, -0.8, 2.2, -1, 0.5 },
+			}, "copper", "metal")
+			sign(side * 0.76, { { -1.9, 0, -0.3, -0.8, -0.3, 0.8 }, { -0.3, -0.8, -0.3, 0.8, 2, 0.2 } }, "ember", "neon")
 		end
 	end
 
@@ -444,77 +690,144 @@ function Set.vessel(): Sheet
 	for i = 1, 3 do
 		s:box("Tag", { 1, 0.13, 0.14 }, { 0, -2 - i * 0.42, 0 }, "strap", { d = 3 })
 	end
-	return s:finish()
+	return finish(s)
 end
 
 -- ───────────────────────── the two wings ─────────────────────────
--- Heaven of books: clouds, white pillars and arches around the open book.
+-- Heaven of books: a cathedral of pale stone above the mist. Two winged Wardens guard a great window full of sun.
 function Set.bright(): Sheet
 	local s = start("bright")
-	s:palette({ cloud = "FFFFFF", cloudShade = "FCE9C4", pillar = "FFF7E6", gold = "FFC23D", rose = "FFDCCB" })
-	for i = 1, 30 do
-		local a = rand(i * 2.3) * 6.28
-		local r = 17 + rand(i * 4.9) * 26
-		local w = 9 + rand(i * 6.1) * 12
-		local x, z = math.cos(a) * r, math.sin(a) * r
-		if z < -6 and math.abs(x) < 27 then
-			x += if x < 0 then -27 else 27 -- the camera flies in from the front
+	s:palette({
+		stone = "D6CCBA", stoneB = "B4A88F", base = "A69A80", trimStone = "F0E8D6", hole = "4A3420", iron = "A87C2C", gold = "E0A63E", glow = "FFE9A8", pages = "FFF6DC",
+		feather = "FFFDF6", featherB = "F0E9DA", featherC = "FFFFFF", sun = "FFE2A0",
+	})
+	local plumes = { stone = "feather", stoneB = "featherB", trimStone = "featherC" }
+	local m = Stones.new(s)
+	m.glowing = "neon"
+	for side = -1, 1, 2 do
+		local r = math.rad(side * 43)
+		m.cf = CFrame.new(math.sin(r) * 50, -33, math.cos(r) * 50) * CFrame.Angles(0, r, 0)
+		m:warden(68, false)
+		for e = -1, 1, 2 do
+			m:put(e * 7, 45, 8.6, { 0, e * -16, 0 }, function()
+				m.dye = plumes
+				m:wing(46, e, 3)
+				m.dye = nil
+			end)
 		end
-		s:ball("Root", { w, w * 0.55, w * 0.9 }, { x, -9 - rand(i * 8.3) * 7, z }, if i % 4 == 0 then "cloudShade" elseif i % 7 == 0 then "rose" else "cloud", { d = if i % 3 == 0 then 2 else 1, shadow = false })
-	end
-	for i, a in { -64, -38, 38, 64, 128, -128 } do
-		local r = math.rad(a)
-		local back = if math.abs(a) < 90 then 1 else -1
-		local x, z = math.sin(r) * 40, math.cos(r) * 40 * back
-		if back == -1 then
-			z = -math.abs(z)
-			x *= 1.3
-		end
-		s:cyl("Root", 4.4, 90, { x, 10, z }, "pillar")
-		s:cyl("Root", 6, 1.4, { x, 22, z }, "gold", { mat = "metal" })
-		s:cyl("Root", 5.6, 1.2, { x, 24, z }, "pillar", { d = 2 })
-		s:cyl("Root", 6.2, 1.6, { x, -3, z }, "gold", { mat = "metal", d = 2 })
-		for k = 1, 6 do
-			local q = math.rad(k * 60)
-			s:cyl("Root", 0.8, 80, { x + math.cos(q) * 2.2, 10, z + math.sin(q) * 2.2 }, "cloudShade", { d = 3 })
-		end
-		if i == 2 then
-			for k = 0, 12 do
-				local q = math.rad(k * 15)
-				s:box("Root", { 6.6, 2.6, 4 }, { math.cos(q) * 24.6, 25 + math.sin(q) * 15, z }, if k % 3 == 0 then "gold" else "pillar", { rot = { 0, 0, k * 15 + 90 }, mat = if k % 3 == 0 then "metal" else "smooth" })
-			end
+		for k = 0, 2 do
+			m:on(34 - k * 6, 12, 32 - k * 5, 0, -12 - k * 12, 0, if k % 2 == 0 then "stoneB" else "stone")
 		end
 	end
-	return s:finish()
+	-- the great window: sun behind a rose of stone
+	m.cf = CFrame.new(0, 27, 62)
+	local function round(r: number, w: number, deep: number, n: number, color: string)
+		for k = 1, n do
+			local a = k * 360 / n
+			m:box(2 * (r + w / 2) * math.tan(math.pi / n) + 0.1, w, deep, math.sin(math.rad(a)) * r, math.cos(math.rad(a)) * r, 0, color, { 0, 0, -a })
+		end
+	end
+	for k = 0, 3 do
+		s:box("Root", { 13.6, 32.8, 0.6 }, { 0, 27, 63 }, "sun", { mat = "neon", rot = { 0, 0, k * 45 } })
+	end
+	round(18.4, 4, 6, 20, "trimStone")
+	round(21, 2, 7.4, 20, "stoneB")
+	round(5.4, 1.5, 3, 12, "trimStone")
+	m:box(4.4, 4.4, 3.4, 0, 0, 0, "gold", { 0, 0, 45 })
+	for k = 1, 12 do
+		local a = math.rad(k * 30)
+		m:bar(math.sin(a) * 6, math.cos(a) * 6, 0, math.sin(a) * 17, math.cos(a) * 17, 0, 1, "trimStone", 2.4)
+		m:fine(2, function()
+			m:box(2.4, 2.4, 2, math.sin(a + 0.262) * 13.4, math.cos(a + 0.262) * 13.4, 0, "gold", { 0, 0, 45 - k * 30 - 15 })
+		end)
+	end
+	-- it stands on a wall with arches, two rows of them
+	m.cf = CFrame.new(0, -32, 62)
+	m:on(56, 4, 9, 0, 34, 0, "trimStone")
+	for k = -2, 2 do
+		m:put(k * 12, 0, 0, nil, function()
+			m:on(3.4, 34, 6, 6, 0, 0, "stone")
+			m:on(3.4, 34, 6, -6, 0, 0, "stone")
+			m:put(0, 24, 0, nil, function()
+				m:arch(9, 7, 2.4, 5, 7, "trimStone")
+			end)
+		end)
+	end
+	-- pillars left and right, some of them carry an arch
+	for _, p in { { -78, 58 }, { 78, 58 }, { -112, 56 }, { 112, 56 }, { -146, 54 }, { 146, 54 } } do
+		local r = math.rad(p[1])
+		m.cf = CFrame.new(math.sin(r) * p[2], -34, math.cos(r) * p[2]) * CFrame.Angles(0, r, 0)
+		m:column(7, 62, 1)
+		m:put(0, 70, 0, nil, function()
+			m:box(16, 3.4, 9, 0, 1, 0, "stoneB")
+			m:box(18, 1.2, 11, 0, 3.2, 0, "gold")
+		end)
+	end
+	-- a floor of light under the mist (Show draws that)
+	s:cyl("Root", 138, 1, { 0, -33, 0 }, "sun", { mat = "neon" })
+	return finish(s, true)
 end
 
--- Hell of books: charred beams, spikes and black shelves over the fire.
+-- Hell of books: what fire left of the same hall. Two black Wardens, broken pillars, crust on a lake of lava.
 function Set.burning(): Sheet
 	local s = start("burning")
-	s:palette({ char = "1A0D12", charPale = "3A1A1C", ember = "FF6A1E", emberDeep = "B32A08", ash = "4A3338" })
-	for i = 1, 26 do
-		local a = rand(i * 3.7) * 6.28
-		local r = 20 + rand(i * 5.3) * 26
-		local h = 14 + rand(i * 7.9) * 30
-		local tilt = (rand(i * 9.1) - 0.5) * 34
-		local x, z = math.cos(a) * r, math.sin(a) * r
-		if z < -8 and math.abs(x) < 24 then
-			x += if x < 0 then -26 else 26 -- keep the view from the front open
+	s:palette({
+		stone = "2C2125", stoneB = "20171B", base = "382A2C", trimStone = "46332F", hole = "FF7A1C", iron = "140C10", gold = "7A2B14", glow = "FF6A1E", pages = "4A2A20",
+		crust = "2A1C1E", lava = "5A2014", fire = "D9400C", fireDeep = "9A2406",
+	})
+	local m = Stones.new(s)
+	m.glowing, m.fire = "neon", true
+	-- the left one still stands. The right one has sunk to its belt and leans
+	m.cf = CFrame.new(-33, -30, 38) * CFrame.Angles(0, math.rad(-41), 0) * CFrame.Angles(0.03, 0, -0.05)
+	m:warden(64, false)
+	m:put(9, 40, 7, { -8, -20, 8 }, function()
+		m:wing(38, 1, 2)
+	end)
+	m.cf = CFrame.new(37, -47, 37) * CFrame.Angles(0, math.rad(45), 0) * CFrame.Angles(-0.08, 0, 0.2)
+	m:warden(70, false)
+	m:put(-9, 44, 7, { -10, 24, -14 }, function()
+		m:wing(34, -1, 2)
+	end)
+	-- what is left of the great window, hanging in the smoke
+	m.cf = CFrame.new(0, 29, 63) * CFrame.Angles(0.04, 0, 0.12)
+	for k = 1, 20 do
+		if k ~= 3 and k ~= 4 and k ~= 5 and k ~= 9 and k ~= 14 then
+			local a = k * 18
+			m:box(6.4, 4.4, 6, math.sin(math.rad(a)) * 18.4, math.cos(math.rad(a)) * 18.4, 0, if k % 3 == 0 then "stoneB" else "stone", { 0, rand(k) * 8, -a })
 		end
-		s:box("Root", { 2.6 + rand(i) * 2, h, 2.4 }, { x, -14 + h * 0.3, z }, if i % 3 == 0 then "charPale" else "char", { rot = { tilt * 0.6, i * 40, tilt }, d = if i % 3 == 0 then 2 else 1 })
-		s:wedge("Root", { 2.6, 5, 2.4 }, { x + math.sin(math.rad(-tilt)) * h * 0.52, -14 + h * 0.82, z + math.sin(math.rad(tilt * 0.6)) * h * 0.52 }, "char", { rot = { tilt * 0.6, i * 40, tilt }, d = 2 })
+	end
+	for _, k in { 2, 6, 7, 10, 11 } do
+		local a = math.rad(k * 30)
+		m:bar(math.sin(a) * 8, math.cos(a) * 8, 0, math.sin(a) * 17, math.cos(a) * 17, 0, 1.2, "trimStone", 2.4)
+	end
+	-- broken pillars
+	for i, p in { { -76, 54, 0.62 }, { 80, 52, 0.38 }, { -112, 56, 0.3 }, { 118, 56, 0.7 }, { -148, 52, 0.5 }, { 150, 50, 0.24 }, { 8, 56, 0.34 } } do
+		local r = math.rad(p[1])
+		m.cf = CFrame.new(math.sin(r) * p[2], -32, math.cos(r) * p[2]) * CFrame.Angles(rand(i) * 0.12 - 0.06, r, rand(i * 2.1) * 0.16 - 0.08)
+		m:column(8, 62, p[3])
+		m:fine(2, function()
+			m:on(3, 60 * p[3] * 0.5, 3, 2.6, 4, -3, "glow", { 0, 45, 0 })
+		end)
+	end
+	-- chains out of the dark
+	m.cf = CFrame.new()
+	for i, c in { { -24, 26, 30 }, { 21, 34, 34 }, { -46, 20, 4 }, { 47, 28, -2 } } do
+		m:chain({ c[1], c[2], c[3] }, { c[1] * 1.3, 74, c[3] * 1.2 }, 4.4, "iron")
+		m:box(5, 5, 3, c[1], c[2] - 2.4, c[3], "iron", { 0, i * 40, 45 })
+	end
+	-- crust on the lake
+	for i = 1, 20 do
+		local a = i / 20 * 6.28 + rand(i) * 0.4
+		local r = 17 + rand(i * 2.9) * 40
+		local w = 13 + rand(i * 4.1) * 13
+		s:cyl("Root", w, 2.6, { math.cos(a) * r, -23.4 + rand(i * 6.7) * 2, math.sin(a) * r }, if i % 3 == 0 then "lava" else "crust", { rot = { rand(i * 1.3) * 12 - 6, 0, rand(i * 1.9) * 12 - 6 }, d = if i % 4 == 0 then 2 else 1 })
 		if i % 2 == 0 then
-			s:box("Root", { 0.5, h * 0.5, 2.6 }, { x, -16 + h * 0.2, z }, "ember", { rot = { tilt * 0.6, i * 40, tilt }, mat = "neon", d = 2 })
+			local h = 9 + rand(i * 7.9) * 16
+			s:box("Root", { 4.4, h, 3.6 }, { math.cos(a) * r, -24 + h * 0.4, math.sin(a) * r }, "crust", { rot = { rand(i * 9.1) * 40 - 20, i * 50, rand(i * 3.3) * 40 - 20 }, d = if i % 4 == 0 then 2 else 1 })
 		end
 	end
-	-- floating crust over the fire
-	for i = 1, 16 do
-		local a = i / 16 * 6.28 + rand(i) * 0.4
-		local r = 15 + rand(i * 2.9) * 30
-		s:cyl("Root", 8 + rand(i * 4.1) * 9, 1.4, { math.cos(a) * r, -17 + rand(i * 6.7) * 3, math.sin(a) * r }, if i % 2 == 0 then "char" else "charPale", { rot = { rand(i * 1.3) * 10 - 5, 0, rand(i * 1.9) * 10 - 5 }, mat = "stone" })
-	end
-	s:cyl("Root", 124, 1, { 0, -19, 0 }, "emberDeep", { mat = "neon" })
-	return s:finish()
+	s:cyl("Root", 138, 1, { 0, -25, 0 }, "fire", { mat = "neon" })
+	return finish(s)
 end
 
 return Set

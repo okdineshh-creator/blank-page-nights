@@ -26,7 +26,9 @@ Devil.Black = BLACK
 Devil.Beats = { 1.5, 2.15, 2.7, 3.15 } -- heartbeats, in seconds of the dread. They come faster and faster
 Devil.Dark = 1.25 -- the last light has gone out, and the wing turns while nobody can see it
 Devil.Crush, Devil.Crack, Devil.Grip, Devil.Rip = 0.26, 0.36, 0.76, 1.02 -- in seconds of the tear
-Devil.Jump, Devil.Slam = 0.2, 1.0 -- in seconds of the climb
+Devil.Jump, Devil.Slam = 0.2, 1.05 -- in seconds of the climb
+Devil.Rear = 0.13 -- a beast with a roar in its entrance starts it this long before its colour comes: it rears up first, and comes down on the beat
+Devil.Chord = 1.74 -- how far into its fanfare the last chord comes. It has to fall on the roar
 Devil.Snaps = { 0.8, 1.12, 1.4, 1.62 } -- the four chains, in seconds of the gift
 Devil.Open = 1.8 -- its grimoire opens
 
@@ -290,10 +292,12 @@ function Devil.sun(d: Draw, mid: CFrame, r: number, clock: number, x: number, co
 			last = p
 		end
 	end
+	-- the devil is as black as coal, so its sun burns: white hot at the edge, dark behind that, and brightest right behind its back
+	local pulse = if d.low then 1 else 1 + 0.03 * sin(clock * 2.6)
 	d:disc(mid * CF(0, 0.6, 0), size * 1.04, HOT:Lerp(color, 0.35), x)
-	d:disc(mid * CF(0, 0.3, 0), size * 0.95, color:Lerp(BLACK, 0.3), x)
-	d:disc(mid * CF(0, 0, 0), size * 0.82, color:Lerp(BLACK, 0.55), x)
-	d:disc(mid * CF(0, -0.3, 0), size * 0.66, color:Lerp(BLACK, 0.78), x)
+	d:disc(mid * CF(0, 0.3, 0), size * 0.95, color:Lerp(BLACK, 0.62), x)
+	d:disc(mid * CF(0, 0, 0), size * 0.8 * pulse, color:Lerp(BLACK, 0.12), x)
+	d:disc(mid * CF(0, -0.3, 0), size * 0.62 * pulse, FLAME:Lerp(color, 0.35), x)
 	d:ring(mid * CF(0, -0.8, 0) * ANG(0, clock * 0.5, 0), size * 1.3, 0.24, color, x, 250)
 	d:ring(mid * CF(0, -0.8, 0) * ANG(0, -clock * 0.36, 0), size * 0.8, 0.2, color, x, 300)
 	-- long beams of dark light turn behind it
