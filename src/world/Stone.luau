@@ -221,14 +221,14 @@ function Stone.emblem(w: W, s: number, color: string, small: boolean?)
 	end
 	Stone.nib(w, s * 0.6, color)
 	w:cyl(s * 0.055, 0.2, 0, s * 0.04, 0, "hole", { r = { 90, 0, 0 }, shade = false })
-	for k = 0, 7 do
-		local a = rad(k * 45 + 22.5)
-		w:fineIf(k % 2 == 1, function()
+	w:fine(function()
+		for k = 0, 7 do
+			local a = rad(k * 45 + 22.5)
 			w:put(sin(a) * s * 0.345, cos(a) * s * 0.345, 0, 0, function()
 				Stone.drop(w, s * 0.065, color)
 			end, 0, -k * 45 - 22.5)
-		end)
-	end
+		end
+	end)
 	for k = 0, 15 do
 		w:fineIf(k % 2 == 1, function()
 			w:box(s * 0.17, s * 0.03, 0.14, sin(rad(k * 22.5)) * s * 0.48, cos(rad(k * 22.5)) * s * 0.48, 0, color, { r = { 0, 0, -k * 22.5 }, shade = false })
@@ -351,15 +351,16 @@ function Stone.column(w: W, d: number, h: number, left: number)
 end
 
 -- ───────────── towers ─────────────
-export type TowerLook = { wall: string?, trim: string?, base: string?, roof: string?, top: string?, windows: number?, glass: string?, moss: number? }
--- a square tower d wide, h high to the edge of its roof. top = "spire" (slate roof), "flat" (teeth) or "ruin"
+export type TowerLook = { wall: string?, trim: string?, base: string?, roof: string?, top: string?, windows: number?, glass: string?, blind: number? }
+-- a square tower d wide, h high to the edge of its roof. top = "spire" (slate roof), "flat" (teeth) or "ruin". blind = the
+-- side without windows because nobody can ever see it: 0 the front, 2 the back
 function Stone.tower(w: W, d: number, h: number, o: TowerLook?)
 	local look = (o or {}) :: TowerLook
 	local wall, trim, base, top = look.wall or "stone", look.trim or "trimStone", look.base or "base", look.top or "spire"
 	w:on(d + 5, h * 0.05 + 24, d + 5, 0, -24, 0, base)
 	w:on(d + 3, h * 0.07, d + 3, 0, h * 0.05, 0, base)
 	w:on(d + 1.8, h * 0.02, d + 1.8, 0, h * 0.12, 0, trim)
-	local rows = math.max(3, math.floor(h / 11))
+	local rows = math.max(3, math.floor(h / 16))
 	local step = h * 0.86 / rows
 	for i = 1, rows do
 		w:on(d - (i % 2) * 0.4, step + 0.05, d - (i % 2) * 0.4, 0, h * 0.14 + (i - 1) * step, 0, if i % 3 == 0 then "stoneB" else wall)
@@ -373,16 +374,18 @@ function Stone.tower(w: W, d: number, h: number, o: TowerLook?)
 	w:on(d + 1.4, h * 0.018, d + 1.4, 0, h * 0.74, 0, trim)
 	local n = look.windows or 1
 	for face = 0, 3 do
-		w:put(0, 0, 0, face * 90, function()
-			for k = 1, n do
-				local x = (k - (n + 1) / 2) * d * 0.34
-				Stone.window(w, x, h * 0.6, -d / 2, d * 0.12, h * 0.1, look.glass)
-			end
-			w:fine(function()
-				w:box(d * 0.05, h * 0.07, 0.5, 0, h * 0.3, -d / 2, "hole", { shade = false })
+		if face ~= look.blind then
+			w:put(0, 0, 0, face * 90, function()
+				for k = 1, n do
+					local x = (k - (n + 1) / 2) * d * 0.34
+					Stone.window(w, x, h * 0.6, -d / 2, d * 0.12, h * 0.1, look.glass)
+				end
+				w:fine(function()
+					w:box(d * 0.05, h * 0.07, 0.5, 0, h * 0.3, -d / 2, "hole", { shade = false })
+				end)
+				Stone.relief(w, d * 0.7, h * 0.7, h * 0.16, -d / 2 + 0.1, 3, "stoneB")
 			end)
-			Stone.relief(w, d * 0.7, h * 0.7, h * 0.16, -d / 2 + 0.1, 3, "stoneB")
-		end)
+		end
 	end
 	if top == "ruin" then
 		for k = 0, 7 do
@@ -485,8 +488,10 @@ function Stone.house(w: W, sx: number, sz: number, h: number, i: number, broken:
 		-- plaster and beams in the gable
 		w:put(side * (ux / 2 + 1.46), 0, 0, 0, function()
 			w:gable(0.2, rh - 2, uz + 0.6, 0, h + 0.3, 0, "plaster")
-			w:on(0.5, rh - 2, 0.8, 0, h + 0.3, 0, "timber")
-			w:on(0.5, 0.7, uz * 0.5, 0, h + rh * 0.36, 0, "timber")
+			for b = -1, 1, 2 do
+				w:on(0.5, rh * 0.36, 0.7, 0, h + 0.3, b * uz * 0.13, "timber")
+			end
+			w:on(0.5, 0.7, uz * 0.56, 0, h + rh * 0.36, 0, "timber")
 		end)
 	end
 	w:box(ux + 3.8, 0.9, 0.9, 0, h + rh + 0.3, 0, "ridge")

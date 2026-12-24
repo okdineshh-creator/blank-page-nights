@@ -290,6 +290,89 @@ local function army(w: W)
 	end
 end
 
+-- an arrow from its tail at x, y, z along dx, dy, dz, seven studs long
+local function arrow(w: W, x: number, y: number, z: number, dx: number, dy: number, dz: number)
+	w:bar(x, y, z, x + dx * 7, y + dy * 7, z + dz * 7, 0.34, "grip")
+	w:bar(x + dx * 6.6, y + dy * 6.6, z + dz * 6.6, x + dx * 8.4, y + dy * 8.4, z + dz * 8.4, 0.9, "steelEdge", { shade = false }, false, 0.4)
+	w:bar(x, y, z, x + dx * 1.7, y + dy * 1.7, z + dz * 1.7, 0.16, "clothA", { shade = false }, false, 1.5)
+end
+
+-- the Volley: a cloud of arrows that stopped in the air over the right court, points down
+local function volley(w: W)
+	w:object(115, 0, -60, 0, function()
+		w:colourLast()
+		for k = 1, 48 do
+			local along, across, up = w:rand(-52, 52), w:rand(-34, 34), w:rand(-9, 9)
+			w:fineIf(k % 2 == 0, function()
+				arrow(w, along * 0.62 - across * 0.78, 47 - along * 0.34 + up, along * 0.78 + across * 0.62, 0.52 + w:rand(-0.05, 0.05), -0.56 + w:rand(-0.05, 0.05), 0.64)
+			end)
+		end
+	end)
+end
+
+-- the captain who gave the order, in a block of clear ice. His eyes light up when somebody comes near
+local function captain(w: W)
+	w:post(17, 0.8, 0, -0.5, 0, "ringStoneB")
+	w:put(0, 0.2, 1, 0, function()
+		Relic.still(w, 10.5, 7)
+	end)
+	w:light(0, 9, -9, "sealPale", 24, 1.1)
+	-- one clear crystal around him, with bright ice at his back so that he stands out dark
+	w:put(0, 0, 0, 0, function()
+		w:box(9.6, 14, 9, 0, 6.6, 0, "mirrorIce", { a = 0.46, shade = false })
+		w:put(0, 13.6, 0, 0, function()
+			w:spire(9.6, 6.4, 9, 0, 0, 0, "mirrorIce", { a = 0.46, shade = false })
+		end)
+	end, 0, 3)
+	for k, t in { { 0, 17, 6.4 }, { -4.6, 12, 4.6 }, { 4.8, 14, 5 } } do
+		w:put(t[1], -0.6, 5.6, k * 24, function()
+			w:spire(t[3], t[2], 3.6, 0, 0, 0, if k == 1 then "frost" else "iceA", { shade = false })
+		end, 5, -t[1] * 2)
+	end
+	for k = -1, 1, 2 do
+		w:put(k * 5.8, -0.6, -4.4, k * 30, function()
+			w:spire(3, 5 + k, 2.4, 0, 0, 0, "iceC", { shade = false })
+		end, -10, -k * 12)
+	end
+end
+
+local function raven(w: W, wide: number?)
+	Wild.bird(w, 2.1, "crow", "crowWing", wide)
+end
+
+-- what is left on the field: arrows that did land, shields under the snow, dry grass and ravens
+local function field(w: W)
+	Realm.meadow(w, Plot, "Snow", 104, function(i)
+		if i % 6 == 0 then
+			for k = -1, 1 do
+				local lean = w:rand(-0.2, 0.2)
+				arrow(w, k * 1.9 - 1.5 - lean * 7, 5.4 + w:rand(-0.6, 0.6), w:rand(-1.5, 1.5) - 3, 0.24 + lean, -0.86, 0.42)
+			end
+		elseif i % 6 == 1 then
+			w:cyl(4.4, 0.5, 0, 0.7, 0, "stillPlate", { r = { w:rand(20, 60), 0, 0 } })
+			w:cyl(1.4, 0.9, 0, 0.8, 0, "bronze", { r = { w:rand(20, 60), 0, 0 }, shade = false })
+			w:box(5.4, 1.2, 4.4, 0.6, -0.1, 1.6, "frost", { r = { 6, 20, 0 }, shade = false })
+		elseif i % 12 == 2 then
+			w:put(0, 0.8, 0, 0, function()
+				raven(w)
+			end)
+		elseif i % 6 == 3 then
+			Relic.shards(w, 2.4, 3, w:rand(3, 6))
+		else
+			Wild.tuft(w, w:rand(2.2, 3.6), "dryGrass")
+		end
+	end)
+	for _, b in { { -58, 6.9, -18 }, { 57, 6.9, -84 }, { -30, 6.6, -117 } } do
+		w:object(b[1], b[2], b[3], b[3] * 7, function()
+			raven(w)
+		end)
+	end
+	w:object(-70, 74, -150, 0, function()
+		raven(w, 30)
+		raven(w, 42)
+	end)
+end
+
 -- ───────────── the held wave ─────────────
 local function wave(w: W)
 	w:object(0, -8, -470, 0, function()
@@ -486,7 +569,7 @@ return function(w: W)
 		pineA = "33483F leaf grass", pineB = "2A3C38 leaf grass", pineC = "8FA5B0 leaf snow", deadWood = "565563 wood wood", farWood = "4A5C66 sky2 grass",
 		fire = "3C9CF0 light neon", fireCore = "BFE9FF light neon", lamp = "8CCBFF light neon", campFire = "FF8A34 light neon", campCore = "FFD78A light neon",
 		clothA = "5E2A36 cloth fabric", clothB = "274A5E cloth fabric",
-		mirrorIce = "A9CBE8 path glass", crackIce = "EAF4FC path smooth", snowDrift = "E2EAF5 ground snow", deep1 = "D9B8A6 sky2 neon", deep2 = "BFB0B8 sky2 neon", deep3 = "9BA4C6 sky2 neon", deep4 = "728BBE sky2 neon", deep5 = "4C68A2 sky2 neon", deep6 = "2C427A sky2 neon", deepIce = "A9C8E0 sky2 neon", deepIceB = "7299C2 sky2 neon",
+		mirrorIce = "A9CBE8 path glass", crackIce = "EAF4FC path smooth", snowDrift = "E2EAF5 ground snow", dryGrass = "66645A leaf grass", deep1 = "D9B8A6 sky2 neon", deep2 = "BFB0B8 sky2 neon", deep3 = "9BA4C6 sky2 neon", deep4 = "728BBE sky2 neon", deep5 = "4C68A2 sky2 neon", deep6 = "2C427A sky2 neon", deepIce = "A9C8E0 sky2 neon", deepIceB = "7299C2 sky2 neon",
 		deepRock = "3E4860 rock slate", deepRockB = "2A3350 rock slate", deepStone = "7F8AA0 wall limestone", bone = "D9E7F3 wall ice", boneB = "B4CFE4 wall ice",
 		waveA = "2F5F8A rock glacier", waveB = "5E98C4 rock glacier", waveC = "A6D0EA rock ice", auroraA = "5CE8C0 light neon", auroraB = "8C7CFA light neon",
 		farPlain = "C6D2E4 sky2 snow", farRock = "66738E sky2 slate", farRockB = "7886A2 sky2 slate", farSnow = "DDE6F4 sky2 snow",
@@ -497,10 +580,17 @@ return function(w: W)
 	end)
 	pool(w)
 	courts(w)
+	field(w)
+	volley(w)
 	Realm.wayOn(w)
 	army(w)
 	wild(w)
 	wave(w)
+	w:object(37, 0, 55, Kit.facing(37, 55, 4, 68), function()
+		captain(w)
+	end)
+	Realm.plaque(w, 25, 58, 4, 68, "The Captain", { "He gave the order to charge.", "Watch his eyes as you pass." })
+	Realm.plaque(w, 64, -98, 104, -70, "The Volley", { "Nine hundred arrows.", "They are still on their way." })
 	Realm.plaque(w, 17, 38, 3, 66, "The Held Wave", { "The sea rose against the mountain.", "It never arrived." })
 	Realm.plaque(w, -17, 38, -3, 66, "The Still Army", { "It was charging.", "It is still charging." })
 	Realm.plaque(w, -27, 64, -6, 62, "The Mirror", { "It shows this gate before the war.", "Do not look for yourself in it." })

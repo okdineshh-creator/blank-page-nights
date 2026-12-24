@@ -520,8 +520,9 @@ function Realm.giant(w: W, s: number)
 	end
 end
 
-export type Sky = { high: number?, snow: number?, plain: number?, sea: boolean?, giant: boolean?, palace: boolean?, extra: (() -> ())? }
--- far mountains all around, standing on a wide dark plain. sea = true leaves the plain out where the land has its own water
+export type Sky = { high: number?, snow: number?, plain: number?, sea: boolean?, giant: boolean?, palace: boolean?, back: boolean?, extra: (() -> ())? }
+-- far mountains all around, standing on a wide dark plain. sea = true leaves the plain out where the land has its own water.
+-- back = false leaves out the mountain behind the arrival, where something else hides it
 function Realm.sky(w: W, o: Sky)
 	local high = o.high or 330
 	w:far(function()
@@ -542,9 +543,11 @@ function Realm.sky(w: W, o: Sky)
 			end
 		end)
 		for i, m in { { -640, -620, 520, 1 }, { -210, -900, 640, 1.1 }, { 300, -860, 560, 0.92 }, { 760, -560, 560, 1.06 }, { -900, -120, 560, 0.94 }, { -780, 380, 520, 0.8 }, { 900, 40, 560, 0.9 }, { 720, 520, 520, 0.76 }, { 0, 860, 620, 0.8 }, { -1100, -760, 800, 1.5 }, { 1100, -1000, 860, 1.42 } } do
-			w:object(m[1], o.plain or -92, m[2], Kit.facing(m[1], m[2], 0, 0), function()
-				Wild.mountain(w, m[3], high * m[4], (o.snow or 0.62) + (i % 3) * 0.05)
-			end)
+			if i ~= 9 or o.back ~= false then
+				w:object(m[1], o.plain or -92, m[2], Kit.facing(m[1], m[2], 0, 0), function()
+					Wild.mountain(w, m[3], high * m[4], (o.snow or 0.62) + (i % 3) * 0.05)
+				end)
+			end
 		end
 		if o.palace ~= false then
 			w:object(-430, 330, -760, 24, function()

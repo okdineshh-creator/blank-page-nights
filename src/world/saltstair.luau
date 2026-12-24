@@ -18,7 +18,7 @@ local SEA = Plot.water :: number -- how high the water stands
 -- falling water, wide and high studs, facing -z: a few strands, foam that runs down on them, and white water at the foot
 local function fall(w: W, wide: number, high: number)
 	for k, f in { { -0.36, 0.3, 0 }, { -0.1, 0.26, 0.4 }, { 0.14, 0.3, 0.15 }, { 0.38, 0.26, 0.5 } } do
-		w:on(wide * f[2], high, 0.7, wide * f[1], 0, -f[3], if k % 2 == 0 then "fallB" else "fallA", { a = if k % 2 == 0 then 1 else 0.78, shade = false })
+		w:on(wide * f[2], high, 0.7, wide * f[1], 0, -f[3], if k % 2 == 0 then "fallB" else "fallA", { shade = false })
 	end
 	for k = 0, 2 do
 		w:put((k - 1) * wide * 0.3, high, -0.9, 0, function()
@@ -358,24 +358,28 @@ end
 -- three kinds of old wood and stone around the rings
 local function pillar(w: W, i: number)
 	if i % 3 == 0 then
-		-- a mast without its ship
+		-- a mast without its ship: two yards with torn sail between them, a lookout, and the ropes that still hold it
 		w:on(4.6, 1.8, 4.6, 0, -0.5, 0, "base")
 		w:put(0, 0.6, 0, 0, function()
-			w:post(1.7, 18, 0, 0, 0, "hullB")
-			w:box(11, 0.8, 0.8, 0.6, 14, 0, "hullB", { r = { 0, 0, 9 } })
-			for k = 0, 1 do
-				w:post(2.1, 0.7, 0, 4 + k * 6, 0, "bronzeB")
+			w:post(1.7, 21, 0, 0, 0, "hullB")
+			w:box(13, 0.9, 0.9, 0.8, 8.6, 0, "hullB", { r = { 0, 0, 8 } })
+			w:box(9, 0.8, 0.8, -0.5, 15.6, 0, "hullB", { r = { 0, 0, -11 } })
+			w:post(4, 0.6, 0, 17.4, 0, "hull")
+			w:post(4.4, 0.4, 0, 19, 0, "bronzeB")
+			for side = -1, 1, 2 do
+				w:bar(side * 0.7, 17.4, 0, side * 5.4, -0.8, 2.6, 0.24, "rope", { shade = false })
+				w:bar(side * 0.7, 17.4, 0, side * 5.4, -0.8, -2.6, 0.24, "rope", { shade = false })
 			end
 			for k = -1, 1 do
-				w:put(k * 3.2 + 0.6, 13.6 + k * 0.5, -0.2, 0, function()
-					for s = 1, if k == 0 then 3 else 2 do
+				w:put(k * 2.8 - 0.5, 15.2 - k * 0.5, -0.2, 0, function()
+					for s = 1, if k == 1 then 1 else 2 do
 						w:moving("cloth", s, 4, function()
-							w:box(3.2, 3, 0.16, 0, -(s - 0.5) * 3, 0, "sail", { tint = -0.06 * s, shade = false })
+							w:box(2.9 + k * 0.2, 3.1, 0.16, 0, -(s - 0.5) * 3, 0, "sail", { tint = -0.06 * s, shade = false })
 						end, 3, 0.12 * k)
 					end
 				end)
 			end
-		end, 0, 5 - i % 5 * 2)
+		end, 0, 7 - i % 5 * 3)
 	elseif i % 3 == 1 then
 		Stone.column(w, 5, 17, 0.45 + (i % 4) * 0.16)
 		w:put(0, 6, -2.7, 0, function()
@@ -488,6 +492,82 @@ local function courts(w: W)
 	for _, r in { { 38, -20, 16 }, { -38, -98, 16 }, { 158, -96, 16 }, { -160, -28, 16 }, { -80, -108, 13 }, { 82, -14, 13 }, { 42, -206, 14 }, { -42, -142, 14 } } do
 		w:object(r[1], 0.06, r[2], w:rand(360), function()
 			Stone.ripples(w, r[3])
+		end)
+	end
+end
+
+-- a jelly of light, s studs wide, that swims through the air. Its arms follow late, like the tail of a kite
+local function jelly(w: W, s: number)
+	local wide, period, phase = w:rand(5, 9), w:rand(15, 24), w:tempo()
+	for k = 0, 4 do
+		w:moving("drift", wide, period, function()
+			if k == 0 then
+				w:ball(s, s, s, 0, 0, 0, "jelly", { a = 0.4, shade = false })
+				w:ball(s * 0.46, s * 0.46, s * 0.46, 0, s * 0.06, 0, "groove", { shade = false })
+				w:post(s * 1.04, s * 0.12, 0, -s * 0.2, 0, "jellyRim", { shade = false })
+			else
+				w:around(5, s * (0.36 - k * 0.04), function()
+					w:box(s * 0.09, s * 0.46, s * 0.05, 0, -s * (k * 0.42), 0, if k % 2 == 0 then "jellyRim" else "jelly", { shade = false })
+				end, k * 9, 360 + k * 9)
+			end
+		end, 1.6, phase - k * 0.011)
+	end
+end
+
+-- a crab as big as a shield, that walks its round between the stones
+local function crab(w: W, x: number, z: number, r: number)
+	w:path({ { x - r, 0.7, z }, { x, 0.7, z + r }, { x + r, 0.7, z }, { x, 0.7, z - r } }, 1.5, function()
+		w:box(1.3, 0.7, 1.9, 0, 0, 0, "coral", { shade = false })
+		w:box(0.9, 0.4, 1.3, 0, 0.4, 0, "coralB", { shade = false })
+		for side = -1, 1, 2 do
+			w:box(0.5, 0.5, 0.8, 0.9, 0.1, side * 1.1, "coralB", { r = { 0, side * 30, 0 }, shade = false })
+			for k = -1, 1 do
+				w:box(0.16, 0.7, 0.8, k * 0.5, -0.2, side * 1.2, "coral", { r = { side * 34, 0, 0 }, shade = false })
+			end
+		end
+	end)
+end
+
+-- a gull that sits here until somebody comes near
+local function sitting(w: W)
+	Wild.bird(w, 2, "gull", "gullTip")
+end
+
+-- what grows, lies and lives on the wet ground nobody fights on
+local function shore(w: W)
+	Realm.meadow(w, Plot, "LeafyGrass", 64, function(i)
+		Wild.tuft(w, w:rand(2.2, 3.8), if i % 3 == 0 then "reedDry" else "reed")
+	end)
+	Realm.meadow(w, Plot, "Limestone", 34, function(i)
+		if i % 5 == 0 then
+			w:put(0, 0.8, 0, 0, function()
+				sitting(w)
+			end)
+		elseif i % 5 == 1 then
+			-- driftwood
+			w:bar(-3, 0.3, 0, 2.4, 0.9, 0.7, 0.9, "deadWood", nil, true)
+			w:bar(0.4, 0.6, 0.2, 2, 2.2, -1.2, 0.5, "deadWood", nil, true)
+		elseif i % 5 == 2 then
+			-- a fan of shell
+			for k = -2, 2 do
+				w:box(0.7, 2.7, 0.3, k * 0.36, 0.9, 0, if k % 2 == 0 then "shell" else "shellB", { r = { 24, 0, -k * 17 }, shade = false })
+			end
+		else
+			Stone.rubble(w, 3, 3, 2.6, "stoneB")
+		end
+	end)
+	for _, c in { { 40, 62, 4 }, { -38, 34, 3 }, { -44, -16, 4 }, { 44, -98, 4 } } do
+		crab(w, c[1], c[2], c[3])
+	end
+	for _, b in { { -9, 9.8, 24.4 }, { 56, 6.8, -30 }, { -57, 6.8, -88 }, { 34, 6.6, -117 } } do
+		w:object(b[1], b[2], b[3], b[3] * 5, function()
+			sitting(w)
+		end)
+	end
+	for i, j in { { -64, 15, 34 }, { 70, 19, 18 }, { -78, 21, -128 }, { 74, 17, -150 }, { -66, 26, -186 }, { 186, 20, -30 }, { -188, 17, -84 } } do
+		w:object(j[1], j[2], j[3], 0, function()
+			w:colourLast()
+			jelly(w, 3.4 + i % 3 * 0.9)
 		end)
 	end
 end
@@ -912,7 +992,7 @@ return function(w: W)
 		bronze = "77664A rock metal", bronzeB = "557066 rock rust", bronzeEdge = "A08754 light metal", hull = "4E4038 wood planks", hullB = "3A312C wood planks", sail = "8F8876 cloth fabric",
 		bone = "D2C6AC wall sandstone", boneB = "B5A98F wall sandstone", tooth = "E6DCC4 wall limestone", finA = "24505A cloth fabric", finB = "346A6C cloth fabric", eyes = "56E2EE light neon", eyesCore = "D4FBFF light neon",
 		coral = "8C4A42 rock sandstone", coralB = "B07A62 rock sandstone", shell = "BFB09C wall limestone", shellB = "9A8C7E wall limestone", shellIn = "D9CBD0 light", pearl = "E9EEF0 light marble",
-		rope = "8A775A cloth fabric", gull = "E4E6E2 cloth", gullTip = "4C5558 cloth", beam = "FFE6B0 light neon",
+		rope = "8A775A cloth fabric", gull = "E4E6E2 cloth", gullTip = "4C5558 cloth", jelly = "9CE6E8 light smooth", jellyRim = "C9F6F2 light neon", reed = "4E6A48 leaf grass", reedDry = "8A8560 leaf grass", beam = "FFE6B0 light neon",
 		clothA = "23525C cloth fabric", clothB = "2A3A4C cloth fabric", deadWood = "57504A wood wood", pineDark = "24443C leaf leaf",
 		farPlain = "2C5D66 sky2", farRock = "54707A sky2 slate", farRockB = "6A8288 sky2 slate",
 	})
@@ -924,6 +1004,7 @@ return function(w: W)
 	end)
 	yard(w)
 	courts(w)
+	shore(w)
 	Realm.wayOn(w)
 	ribs(w)
 	town(w)

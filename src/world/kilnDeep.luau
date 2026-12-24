@@ -118,13 +118,16 @@ local function mould(w: W, h: number)
 		for side = -1, 1, 2 do
 			w:on(h * 0.035, h * 0.96, h * 0.16, side * h * 0.23, h * 0.03, 0, "scaleC")
 		end
-		w:put(0, h * 0.16, -h * 0.068, 0, function()
-			w:on(h * 0.072, h * 0.44, h * 0.02, 0, h * 0.06, 0, "groove", { shade = false })
-			w:box(h * 0.05, h * 0.05, h * 0.02, 0, h * 0.06, 0, "groove", { r = { 0, 0, 45 }, shade = false })
-			w:on(h * 0.26, h * 0.035, h * 0.02, 0, h * 0.5, 0, "groove", { shade = false })
-			w:on(h * 0.034, h * 0.17, h * 0.02, 0, h * 0.53, 0, "groove", { shade = false })
-			w:box(h * 0.07, h * 0.07, h * 0.02, 0, h * 0.72, 0, "groove", { r = { 0, 0, 45 }, shade = false })
-		end)
+		-- it leans and its guard is bent, so that nobody takes it for a cross
+		w:put(0, h * 0.5, -h * 0.068, 0, function()
+			w:on(h * 0.09, h * 0.42, h * 0.02, 0, -h * 0.27, 0, "groove", { shade = false })
+			w:box(h * 0.064, h * 0.064, h * 0.02, 0, -h * 0.27, 0, "groove", { r = { 0, 0, 45 }, shade = false })
+			for side = -1, 1, 2 do
+				w:box(h * 0.13, h * 0.036, h * 0.02, side * h * 0.07, h * 0.15, 0, "groove", { r = { 0, 0, side * -28 }, shade = false })
+			end
+			w:on(h * 0.034, h * 0.14, h * 0.02, 0, h * 0.19, 0, "groove", { shade = false })
+			w:box(h * 0.07, h * 0.07, h * 0.02, 0, h * 0.35, 0, "groove", { r = { 0, 0, 45 }, shade = false })
+		end, 0, 24)
 	end, -7)
 end
 
@@ -389,7 +392,9 @@ local function courts(w: W)
 			w:on(5.6, 0.8, 5.6, 0, 1.8, 0, "scaleC")
 			w:put(0, 2.6, 0, 0, function()
 				Stone.brazier(w, 5.8, true)
-				w:light(0, 7, 0, "lamp", 26, 0.9)
+				if i < 5 then
+					w:light(0, 7, 0, "lamp", 26, 0.9)
+				end
 			end)
 		else
 			mould(w, 17)
@@ -418,6 +423,150 @@ local function courts(w: W)
 			w:bar(-21, 22, -4, -19, 32, -11, 5.4, "scaleB", nil, false, 6)
 		end, -8, 7)
 	end)
+end
+
+-- ───────────── what the masters left ─────────────
+-- a stump of black columns that stands in the moat, wide studs across and level with the courts
+local function rock(w: W, wide: number)
+	for k = 0, 2 do
+		w:on(wide - k * 2, 30, wide * 0.72 - k * 2, 0, -30 - k * 0.6, 0, if k == 1 then "pipeB" else "pipeA", { r = { 0, k * 60, 0 } })
+	end
+	w:around(7, wide * 0.56, function(k)
+		w:on(5.4, 24 + (k * 5) % 7, 4.8, 0, -30, 0, if k % 2 == 0 then "pipeA" else "pipeB", { r = { 0, k * 30, 0 }, tint = w:rand(-0.1, 0.05) })
+	end)
+end
+
+-- the Last Breath: a vessel of glass as big as a house, held by an iron claw. The fire inside still rises and sinks
+local function breath(w: W)
+	w:object(76, 1, -138, Kit.facing(76, -138, 20, -70), function()
+		w:colourLast()
+		rock(w, 25)
+		w:on(20, 4, 20, 0, -1, 0, "base")
+		w:on(16, 2.4, 16, 0, 3, 0, "scaleC")
+		w:put(0, 3.8, -8.1, 0, function()
+			w:moving("wake", 0.1, 1, function()
+				for k = -1, 1 do
+					Stone.glyph(w, k * 4, 0.4, 0, 1.6, "glassGlow")
+				end
+			end, 90)
+		end)
+		for k = 0, 4 do
+			w:put(0, 0, 0, k * 72 + 36, function()
+				w:bar(0, 4, -5, 0, 12, -14.4, 2.4, "scaleA", nil, false, 2)
+				w:bar(0, 12, -14.4, 0, 23, -15, 2, "scaleB", nil, false, 1.7)
+				w:bar(0, 23, -15, 0, 31.4, -9, 1.4, "scaleA", nil, false, 1.2)
+			end)
+		end
+		w:ball(25, 25, 25, 0, 20, 0, "glassB", { a = 0.34 })
+		w:post(6.6, 8, 0, 31.4, 0, "glassB", { a = 0.5 })
+		w:post(9.6, 1.3, 0, 38.6, 0, "glassB")
+		-- the pipe it was blown with, broken off
+		w:bar(0, 39, 0, 7, 55, 3, 1.7, "bronzeEdge", nil, true)
+		w:bar(4.6, 49.5, 2, 5.2, 51, 2.2, 2.6, "scaleC", nil, true)
+		w:put(0, 19, 0, 0, function()
+			w:moving("bob", 2.6, 7, function()
+				w:moving("spin", 1, 11, function()
+					for k = 1, 12 do
+						local a, up = rad(k * 47), k * 1.35 - 9
+						local far = 7.4 * cos(rad((k - 5) * 13))
+						local size = 3.4 - abs(k - 5) * 0.22
+						w:box(size * 1.7, size * 0.6, size * 0.7, sin(a) * far, up, cos(a) * far, if k % 3 == 0 then "lavaCore" elseif k % 3 == 1 then "lava" else "hearth", { r = { 0, k * 47 + 90, 24 }, shade = false })
+					end
+				end)
+				-- a drop of white fire: wide and round below, a long point above
+				w:spire(5.4, 11, 5.4, 0, -1, 0, "lavaCore", { shade = false })
+				w:put(0, -0.9, 0, 0, function()
+					w:spire(5.4, 4, 5.4, 0, 0, 0, "lavaCore", { shade = false })
+				end, 180)
+			end)
+		end)
+		w:light(0, 22, -16, "glassGlow", 46, 1.4)
+	end)
+end
+
+-- the Split Anvil. One blow went through it, and the cut has never cooled
+local function anvil(w: W)
+	w:object(-76, 8, -138, Kit.facing(-76, -138, -20, -70), function()
+		w:colourLast()
+		rock(w, 33)
+		w:on(36, 3, 22, 0, -1.6, 0, "base")
+		for side = -1, 1, 2 do
+			w:put(side * 1.5, 1, 0, 0, function()
+				w:on(13, 4.4, 16, side * 7.4, 0, 0, "scaleA")
+				w:on(9, 6, 10, side * 5, 4.2, 0, "scaleB")
+				w:on(15, 7, 13, side * 8, 10, 0, "scaleA")
+				w:on(15.4, 1, 13.6, side * 8, 16.6, 0, "steelB")
+				-- the hot side of the cut
+				w:on(0.8, 16.8, 9.6, side * 0.3, 0.3, 0, "lavaCore", { shade = false })
+				w:on(0.8, 6.2, 12.4, side * 0.4, 10.4, 0, "lava", { shade = false })
+				if side < 0 then
+					-- the horn
+					w:put(-15.4, 13.6, 0, 0, function()
+						w:spire(6.4, 15, 11, 0, 0, 0, "scaleA")
+					end, 0, 90)
+				else
+					w:on(5, 4, 12.6, 17.6, 13, 0, "scaleB")
+					w:on(2.2, 0.3, 2.2, 12, 17.5, 0, "hole", { shade = false })
+				end
+				for k = -1, 1 do
+					Stone.glyph(w, side * 8 + k * 3.6, 12.6, -6.7, 1.5, "groove")
+				end
+			end, 0, side * -8)
+		end
+		-- the crack ran on through the ground, and the point of the sword is still in it
+		local x, z = 0, 8
+		for k = 1, 7 do
+			local nx, nz = (k % 2) * 3 - 1.5, 8 - k * 5
+			w:bar(x, 1.2 - k * 0.14, z, nx, 1 - k * 0.14, nz, 1.6 - k * 0.12, "lava", { shade = false }, false, 0.8)
+			x, z = nx, nz
+		end
+		w:put(0.6, -1, -17, 24, function()
+			w:on(4, 13, 0.9, 0, 0, 0, "steelEdge")
+			w:on(1, 13, 1.3, 0, 0, 0, "steelB")
+			w:wedge(0.9, 4, 4, 0, 13, 0, "steelEdge", { r = { 0, 90, 0 } })
+		end, 0, -13)
+		Stone.rubble(w, 21, 8, 5, "crust")
+		w:light(0, 12, -14, "fire", 44, 1.6)
+	end)
+end
+
+-- a bird with coals for wing tips
+local function cinderBird(w: W)
+	Wild.bird(w, 2.1, "crust", "hearth")
+end
+
+-- glass, coal and small cracks of fire on the ground nobody fights on
+local function ground(w: W)
+	Realm.meadow(w, Plot, "Basalt", 70, function(i)
+		if i % 4 == 0 then
+			for k = 1, 5 do
+				w:put(0, 0, 0, k * 137, function()
+					w:put(0, -0.4, -k * 0.34, 0, function()
+						w:spire(w:rand(0.7, 1.2), w:rand(2.4, 5.4), 0.6, 0, 0, 0, ({ "glassA", "glassB", "glassC" })[(i // 4 + k // 3) % 3 + 1], { shade = false })
+					end, -k * 8)
+				end)
+			end
+		elseif i % 4 == 1 then
+			w:put(0, 0, 0, 0, function()
+				w:bar(-3.4, 0.1, 0, -0.6, 0.1, 1.2, 0.5, "lava", { shade = false }, false, 0.3)
+				w:bar(-0.6, 0.1, 1.2, 1.2, 0.1, -0.6, 0.6, "lavaCore", { shade = false }, false, 0.3)
+				w:bar(1.2, 0.1, -0.6, 4, 0.1, 0.3, 0.4, "lava", { shade = false }, false, 0.3)
+				w:box(4, 0.7, 2.8, -1.4, 0, -1.6, "crust", { r = { 5, 12, 3 } })
+				w:box(3.2, 0.8, 3, 1.6, 0, 1.6, "crust", { r = { -6, 40, 4 } })
+			end)
+		elseif i % 12 == 2 then
+			w:put(0, 0.8, 0, 0, function()
+				cinderBird(w)
+			end)
+		else
+			Wild.pipes(w, w:rand(1.6, 2.6), 5, w:rand(2, 4.6))
+		end
+	end)
+	for _, b in { { -28, 4.4, 45 }, { 41, 1.4, -98 }, { -53, 1.2, -20 }, { 36, 18.4, 94 } } do
+		w:object(b[1], b[2], b[3], b[1] * 3, function()
+			cinderBird(w)
+		end)
+	end
 end
 
 -- ───────────── the soldier ─────────────
@@ -778,12 +927,17 @@ return function(w: W)
 	lava(w)
 	yard(w)
 	courts(w)
+	ground(w)
+	breath(w)
+	anvil(w)
 	Realm.wayOn(w)
 	mountain(w)
 	soldier(w)
 	Realm.plaque(w, 17, 34, 3, 66, "The Iron Soldier", { "It is as big as a hill.", "The heart in its chest still beats." })
 	Realm.plaque(w, -17, 34, -3, 66, "The Fire Drakes", { "They drink from the mountain", "and pour it out at this gate." })
 	Realm.plaque(w, 21, 84, 6, 64, "The Hammer", { "The lava drives it. It has not", "stopped for four hundred years." })
+	Realm.plaque(w, 42, -103, 0, -60, "The Last Breath", { "A master blew it and fell.", "The fire inside is still breathing." })
+	Realm.plaque(w, -42, -103, 0, -60, "The Split Anvil", { "One blow. The sword was lost,", "and the cut has never cooled." })
 	Realm.plaque(w, 169, -82, 115, -60, "The Iron Hand", { "There were two soldiers.", "The lava took this one." })
 	Realm.sky(w, { high = 320, snow = 1.2, plain = -60, palace = false, giant = false, extra = function()
 		volcano(w)

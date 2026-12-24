@@ -70,7 +70,7 @@ local function walls(w: W)
 			for k = -1, 1, 2 do
 				w:put(k * 5, 40, -11, 0, function()
 					Stone.banner(w, 4.6, 20, if side < 0 then "clothB" else "clothA", function()
-						Stone.emblem(w, 2.6, "clothTrim")
+						Stone.emblem(w, 2.6, "clothTrim", true)
 					end)
 				end)
 			end
@@ -232,7 +232,7 @@ local function altar(w: W)
 	w:put(0, 13, 0.4, 0, function()
 		w:moving("bob", 0.5, 4, function()
 			w:put(0, 0, 0, 0, function()
-				Stone.emblem(w, 3.6, "sealPale")
+				Stone.emblem(w, 3.6, "sealPale", true)
 			end)
 		end)
 	end)
@@ -241,8 +241,8 @@ local function altar(w: W)
 	w:mark("altar", 0, 5, -6, { 14, 10, 8 })
 end
 
--- the Rune Oak, where skills are learned: letters of light hang in an old tree
-local function runeOak(w: W)
+-- the Letter Oak, where skills are learned: letters of light hang in an old tree
+local function letterOak(w: W)
 	Wild.oak(w, 46, 1)
 	for k = 0, 8 do
 		local a, far = k * 40, 9 + (k % 3) * 3.4
@@ -446,11 +446,11 @@ local function gates(w: W)
 				-- chains across the ones that are still shut
 				w:named("Lock_" .. area.id, function()
 					w:on(8.4, 12, 0.5, 0, 0.4, 0.1, "hole", { shade = false })
-					for side = -1, 1, 2 do
-						w:fineIf(side > 0, function()
+					w:fine(function()
+						for side = -1, 1, 2 do
 							Stone.chain(w, { side * -4.6, 13, -0.8 }, { side * 4.6, 2.4, -0.8 }, 0.5, 1.7, "lockIron")
-						end)
-					end
+						end
+					end)
 					w:box(2.6, 2.6, 0.8, 0, 7.6, -1.4, "lockIron", { r = { 0, 0, 45 } })
 				end)
 				w:mark("gate_" .. area.id, 0, 5, -5, { 10, 10, 7 })
@@ -505,7 +505,7 @@ local function spring(w: W)
 				end)
 			end
 			-- in the pool the inks run together and turn to white light
-			w:bar(x, 1.62, -2.6, x * 0.24, 1.62, -8, 0.7, ink, { a = 0.6, shade = false }, false, 0.1)
+			w:bar(x, 1.62, -2.6, x * 0.24, 1.62, -8, 0.7, ink, { tint = -0.3, shade = false }, false, 0.1)
 		end
 		-- the pool
 		w:on(15, 1.5, 6, 0, -0.1, -3.4, "inkPool", { a = 0.9, shade = false })
@@ -575,11 +575,11 @@ local function keep(w: W)
 	end)
 	for side = -1, 1, 2 do
 		w:object(side * 46, 26, 212, 0, function()
-			Stone.tower(w, 22, 62, { windows = 2, glass = "lit", moss = 1 })
+			Stone.tower(w, 22, 62, { windows = 2, glass = "lit", blind = 2 })
 		end)
 	end
 	w:object(0, 34, 238, 0, function()
-		Stone.tower(w, 34, 96, { windows = 2, glass = "lit" })
+		Stone.tower(w, 34, 96, { windows = 2, glass = "lit", blind = 2 })
 		w:put(0, 62, -18, 0, function()
 			Stone.banner(w, 13, 40, "clothB", function()
 				Stone.emblem(w, 9, "clothTrim", true)
@@ -588,7 +588,7 @@ local function keep(w: W)
 	end)
 	for _, t in { { -24, 236, 14, 104 }, { 25, 242, 14, 92 } } do
 		w:object(t[1], 40, t[2], 0, function()
-			Stone.tower(w, t[3], t[4], { windows = 1, glass = "lit" })
+			Stone.tower(w, t[3], t[4], { windows = 1, glass = "lit", blind = 2 })
 		end)
 	end
 end
@@ -609,7 +609,9 @@ local function arena(w: W)
 		end
 		w:put(0, 20, 0, 0, function()
 			Stone.arch(w, 18, 8.4, 3, 6, 9, "stone")
-			Stone.arch(w, 24, 12, 1.2, 7, 9, "trimStone")
+			w:fine(function()
+				Stone.arch(w, 24, 12, 1.2, 7, 9, "trimStone")
+			end)
 		end)
 		w:sign(16, 3.4, 0, 33.4, -1.2, "Training Yard", "sealPale", "title")
 		w:box(20, 4.6, 1.4, 0, 33.4, 0, "timber")
@@ -618,7 +620,7 @@ local function arena(w: W)
 		w:cyl(122, 0.6, 0, -0.62, 0, "arenaSand", { shade = false })
 		w:ring(40, 59.4, 4.4, 0.7, -0.75, "ringStoneB", { shade = false })
 		w:fine(function()
-			w:ring(30, 40, 0.6, 0.6, -0.56, "groove", { shade = false })
+			w:ring(20, 40, 0.6, 0.6, -0.56, "groove", { shade = false })
 		end)
 		-- the sword Last Word, left standing by the first warden
 		w:cyl(26, 0.7, 0, -0.5, 0, "ringHeart", { shade = false })
@@ -666,7 +668,13 @@ local function arena(w: W)
 					end)
 				elseif k % 3 == 2 then
 					w:put(0, 12, 2.3, 180, function()
-						Stone.banner(w, 4.4, 9, if k % 2 == 0 then "clothB" else "clothA")
+						-- a plain cloth, light enough for a wall of them
+						w:moving("cloth", 1, 3, function()
+							w:box(4.6, 6, 0.16, 0, -3, 0, if k % 2 == 0 then "clothB" else "clothA")
+							for side = -1, 1, 2 do
+								w:wedge(0.16, 2.6, 2.3, side * 1.15, -8.6, 0, if k % 2 == 0 then "clothB" else "clothA", { r = { 180, side * -90, 0 }, tint = -0.12 })
+							end
+						end, 9, w:tempo())
 					end)
 				end
 			end
@@ -781,7 +789,8 @@ local function belfry(w: W)
 					for k = 0, 3 do
 						w:on(8, h * w:rand(0.03, 0.12), 8, (k % 2 - 0.5) * 10, 20 + h * 0.9, (k // 2 - 0.5) * 10, "stone", { r = { w:rand(-5, 5), w:rand(-9, 9), w:rand(-5, 5) } })
 					end
-					for face = 0, 3 do
+					-- nobody ever sees the back
+					for face = 1, 3 do
 						w:put(0, 0, 0, face * 90, function()
 							w:wedge(9, h * 0.3, 14, 0, 0, -18, "stone")
 							w:box(3.4, h * 0.13, 0.8, 0, 18 + h * 0.2, -13.6, "hole")
@@ -853,13 +862,16 @@ local function relics(w: W)
 			Relic.sword(w, 86, "groove")
 		end, -9, 13)
 	end)
-	for _, f in { { -186, 78, 38, 44, 60 }, { -268, 130, -40, 70, 80 }, { 168, 122, -178, 56, 50 }, { -128, 116, -214, 48, 60 }, { 74, 168, -262, 38, 40 } } do
+	for i, f in { { -186, 78, 38, 44, 60 }, { -268, 130, -40, 70, 80 }, { 168, 122, -178, 56, 50 }, { -128, 116, -214, 48, 60 }, { 74, 168, -262, 38, 40 } } do
 		w:object(f[1], f[2], f[3], w:rand(360), function()
 			w:far(function()
-				Relic.island(w, f[4], f[5], "sealLight", function()
-					w:on(f[4] * 0.34, f[4] * 0.26, f[4] * 0.05, 0, 0, 0, "stoneB", { r = { 0, 20, 0 } })
-					w:on(f[4] * 0.12, f[4] * 0.42, f[4] * 0.12, f[4] * 0.16, 0, f[4] * 0.05, "stone")
-					Wild.farPine(w, f[4] * 0.42)
+				-- weak phones see three of the five
+				w:fineIf(i == 2 or i == 5, function()
+					Relic.island(w, f[4], f[5], "sealLight", function()
+						w:on(f[4] * 0.34, f[4] * 0.26, f[4] * 0.05, 0, 0, 0, "stoneB", { r = { 0, 20, 0 } })
+						w:on(f[4] * 0.12, f[4] * 0.42, f[4] * 0.12, f[4] * 0.16, 0, f[4] * 0.05, "stone")
+						Wild.farPine(w, f[4] * 0.42)
+					end)
 				end)
 			end)
 		end)
@@ -887,7 +899,7 @@ local function courts(w: W)
 		end
 	end)
 	-- broken watchtowers on the cliffs
-	for i, h in { { 92, 20, 15, 44 }, { 172, -132, 17, 56 }, { -168, 8, 15, 40 } } do
+	for i, h in { { 92, 20, 15, 44 }, { -168, 8, 15, 40 } } do
 		w:object(h[1], under(h[1], h[2]) - 6, h[2], i * 13, function()
 			Stone.tower(w, h[3], h[4], { top = "ruin", glass = "hole" })
 		end)
@@ -899,12 +911,67 @@ local function courts(w: W)
 	end
 end
 
+-- what the last battle left between the courts, and who comes there now
+local function raven(w: W, wide: number?)
+	Wild.bird(w, 2.3, "crow", "crowWing", wide)
+end
+
+local function field(w: W)
+	Realm.meadow(w, Plot, "LeafyGrass", 50, function(i)
+		if i % 9 == 0 then
+			-- a spear that nobody pulled out. A strip of its flag still flies
+			local lean = w:rand(-2, 2)
+			w:fine(function()
+				w:bar(0, -1, 0, lean, 10, -1.2, 0.36, "timber")
+				w:put(lean * 0.98, 9.9, -1.2, 0, function()
+					w:moving("flag", 1, 2.4, function()
+						w:wedge(0.14, 2.4, 4, 2, -2.4, 0, if i % 2 == 0 then "clothB" else "clothA", { r = { 0, -90, 0 }, shade = false })
+					end, 4, w:tempo())
+				end)
+			end)
+		elseif i % 9 == 4 then
+			-- lamps that somebody lights for the fallen every evening
+			for k = 0, 2 do
+				local a = rad(k * 120 + i * 20)
+				w:put(sin(a) * 1.5, -0.1, cos(a) * 1.5, k * 50, function()
+					w:on(1, 1.1 + k * 0.4, 1, 0, 0, 0, "lamp", { shade = false })
+					w:on(1.3, 0.3, 1.3, 0, 1.1 + k * 0.4, 0, "iron", { shade = false })
+				end)
+			end
+		elseif i % 9 == 7 then
+			w:fine(function()
+				w:cyl(4.6, 0.5, 0, 0.8, 0, "bronzeB", { r = { w:rand(16, 50), 0, 0 }, shade = false })
+				w:cyl(1.5, 1, 0, 0.9, 0, "bronzeEdge", { r = { w:rand(16, 50), 0, 0 }, shade = false })
+			end)
+		elseif i % 18 == 2 then
+			w:put(0, 0.9, 0, 0, function()
+				w:fine(function()
+					raven(w)
+				end)
+			end)
+		else
+			Wild.tuft(w, w:rand(2.4, 4), if i % 3 == 0 then "heathDry" else "heath")
+		end
+	end)
+	for _, b in { { -58, 6.9, -18 }, { 57, 6.9, -84 }, { -30, 6.6, -117 }, { 31, 6.6, -117 } } do
+		w:object(b[1], b[2], b[3], Kit.facing(b[1], b[3], 0, -60) + 180, function()
+			raven(w)
+		end)
+	end
+	w:object(-74, 96, -150, 0, function()
+		w:fine(function()
+			raven(w, 26)
+			raven(w, 38)
+		end)
+	end)
+end
+
 -- ───────────── all of it ─────────────
 return function(w: W)
 	Realm.palette(w, "chimewick", "paperwood", {
 		wayPaper = "4FC98A light neon", wayFire = "FF7A34 light neon", wayWater = "3FC0C8 light neon", wayStorm = "8C9CFF light neon", wayFrost = "BFE8FF light neon", wayEarth = "8FBF62 light neon", wayLast = "A66BEA light neon",
 		wetRock = "3A3B42 wall slate", inkPool = "1B3442 water glass",
-		arenaSand = "8E7B5E path sand", doorGlow = "E9A44A light neon", leather = "5A3B28 cloth", goldText = "E8C67A keep",
+		arenaSand = "8E7B5E path sand", doorGlow = "E9A44A light neon", leather = "5A3B28 cloth", heath = "5C6136 leaf grass", heathDry = "7A6A44 leaf grass", goldText = "E8C67A keep",
 	})
 	Realm.marks(w, false)
 	w:mark("floor", 0, -2, 90, { 250, 4, 150 })
@@ -924,7 +991,7 @@ return function(w: W)
 			altar(w)
 		end)
 		w:object(-66, 0, 104, Kit.facing(-66, 104, 0, 78), function()
-			runeOak(w)
+			letterOak(w)
 		end)
 		w:object(-48, 0, 133, Kit.facing(-48, 133, 0, 80), function()
 			rebirth(w)
@@ -946,7 +1013,8 @@ return function(w: W)
 	forest(w)
 	belfry(w)
 	relics(w)
-	Realm.sky(w, {})
+	field(w)
+	Realm.sky(w, { back = false })
 	w:alwaysColour(function()
 		spring(w)
 	end)

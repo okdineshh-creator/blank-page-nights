@@ -55,7 +55,7 @@ function Pattern.leaves(seed: number, n: number): { Stroke }
 		local size = 0.035 + 0.08 * toss(seed * 13 + k)
 		for ring = 0, 4 do
 			local s = size * (1 - ring * 0.18)
-			table.insert(list, { x = 0.5 + math.sin(a) * far, y = 0.5 + math.cos(a) * far, long = s * 1.5, wide = s, turn = toss(seed + k * 5) * 180, a = 0.13 * (1 - far * 1.2) })
+			table.insert(list, { x = 0.5 + math.sin(a) * far, y = 0.5 + math.cos(a) * far, long = s * 1.5, wide = s, turn = toss(seed + k * 5) * 180, a = (0.05 + ring * 0.03) * (1 - far * 1.2) })
 		end
 	end
 	return list

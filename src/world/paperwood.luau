@@ -220,12 +220,14 @@ local function courts(w: W)
 	end)
 	Realm.around(w, function(kind, i)
 		if kind == 1 then
-			if i % 3 == 0 then
+			-- no quills where they would hide the great folded bird
+			local low = i == 6 or i == 15
+			if i % 3 == 0 and not low then
 				w:put(0, -1, 0, w:rand(-30, 30), function()
 					Relic.quill(w, 34, "quillB", "quillEdge", "groove")
 				end, w:rand(-12, 12), w:rand(-16, 16))
-			elseif i % 3 == 1 then
-				tomes(w, 4 + i % 4, 4.6)
+			elseif i % 3 == 1 or low then
+				tomes(w, if low then 3 else 4 + i % 4, 4.6)
 				w:fine(function()
 					w:bar(2.6, -1, 0, -1, 7, -2.8, 0.7, "barkOld")
 				end)
@@ -481,6 +483,158 @@ local function forest(w: W)
 	end)
 end
 
+-- ───────────── what the book let out ─────────────
+-- a great bird folded out of one page. It lifts its wings when somebody comes near
+local function fold(w: W)
+	w:post(15, 4, 0, -3.6, 0, "base")
+	w:put(0, -5, 0, 0, function()
+		Wild.boulders(w, 8, 5, 7)
+	end)
+	w:put(0, tomes(w, 5, 9.6), 0, 0, function()
+		-- the body: one point up, one point down
+		w:put(0, 5.4, 0, 0, function()
+			w:spire(6.4, 6, 14, 0, 0, 0, "paperShade")
+		end, 180)
+		w:spire(6.4, 4.8, 14, 0, 5.4, 0, "paper")
+		for side = -1, 1, 2 do
+			-- the neck in front, the tail behind
+			w:put(side * 0.5, 4.6, -4.4, -side * 9, function()
+				w:wedge(1, 19, 4.8, 0, 0, 0, if side == 1 then "paper" else "paperShade", { shade = side == 1 })
+			end, -27)
+			w:put(side * 0.5, 4.6, 4.4, 180 + side * 9, function()
+				w:wedge(1, 17, 4.4, 0, 0, 0, if side == 1 then "paperShade" else "paper", { shade = side == 1 })
+			end, -36)
+			w:put(side * 1.2, 6.4, 0, 0, function()
+				w:moving("door", side * 40, 1, function()
+					w:put(0, 0, 0, 0, function()
+						-- drawn standing up, then laid out to the side
+						w:put(0, 0, 0, 0, function()
+							for f = 0, 1 do
+								w:put(0, 0, 0, f * 180, function()
+									w:wedge(0.5, 21, 6.6, 0, 0, -3.3, if f == 0 then "paper" else "paperShade", { shade = f == 0 })
+								end)
+							end
+							w:box(0.7, 20, 0.3, 0, 10, 0, "goldGlow", { shade = false })
+							for k = 0, 3 do
+								w:put(side * 0.3, 3.4 + k * 3.4, 0, -side * 90, function()
+									Stone.glyph(w, (k % 2 - 0.5) * 1.6, 0, 0, 1.9 - k * 0.25, "groove")
+								end)
+							end
+						end, 0, -side * 78)
+					end, -90)
+				end, 52, 0)
+			end, 90)
+		end
+		-- the head looks down at the court
+		w:put(0, 20.6, -13, 0, function()
+			w:wedge(1.7, 6.4, 2.6, 0, 0, 0, "paper", { shade = false })
+			w:moving("wake", 0.25, 1, function()
+				w:box(1.9, 0.9, 0.4, 0, 1.7, 0.5, "groove", { shade = false })
+			end, 52)
+		end, -122)
+		-- small ones it has folded itself
+		w:put(0, 27, 0, 0, function()
+			for k = 1, 4 do
+				w:put(0, k * 2.4, 0, k * 90, function()
+					Wild.bird(w, 2.6, "paper", "paperShade", 11 + k * 2.4)
+				end)
+			end
+		end)
+	end)
+end
+
+-- an open book that still blows out its pages
+local function whirl(w: W)
+	w:post(15, 1.4, 0, -0.6, 0, "base")
+	w:post(12, 1.4, 0, 0.6, 0, "stoneB")
+	w:on(6, 5, 4.4, 0, 1.8, 0, "stone")
+	w:on(7, 0.8, 5.4, 0, 6.4, 0, "trimStone")
+	w:moving("wake", 0.2, 1, function()
+		for side = -1, 1, 2 do
+			Stone.glyph(w, side * 1.4, 4.2, -2.3, 1.9, "groove")
+		end
+	end, 52)
+	for side = -1, 1, 2 do
+		w:put(0, 7.4, 0, 0, function()
+			w:box(7.4, 0.5, 9.8, side * 3.7, 0, 0, "cover")
+			w:box(6.8, 1.3, 9, side * 3.4, 0.8, 0, "pages")
+			w:box(5.4, 0.2, 7.4, side * 3.5, 1.5, 0, "paper", { shade = false })
+		end, 0, side * 17)
+	end
+	w:box(1, 0.6, 8.4, 0, 8.7, 0, "groove", { shade = false })
+	w:light(0, 13, 0, "sealLight", 34, 0.9)
+	for ring = 0, 6 do
+		local n = 4 + ring // 2
+		w:moving("spin", 1, 3.6 + ring * 1.2, function()
+			for k = 1, n do
+				local a, far = rad(k * 360 / n + ring * 40), 2.4 + ring * 1.5
+				w:put(sin(a) * far, 11.5 + ring * 5.6 + w:rand(-2.2, 2.2), cos(a) * far, math.deg(a), function()
+					w:box(2.1, 0.16, 3, 0, 0, 0, if (k + ring) % 3 == 0 then "paperShade" else "paper", { shade = false })
+					if (k + ring) % 3 == 1 then
+						w:box(1.2, 0.2, 0.36, 0, 0, w:rand(-0.7, 0.7), "groove", { shade = false })
+					end
+				end, w:rand(-55, 55), w:rand(-40, 40))
+			end
+		end)
+	end
+end
+
+-- an owl that stares, until somebody is too close
+local function owlet(w: W)
+	local far, period, phase = w:rand(10, 15), w:rand(6, 8), w:rand()
+	w:moving("flee", far, period, function()
+		w:box(1.5, 2.1, 1.3, 0, 0.2, 0, "owlBrown", { shade = false })
+		w:box(1.9, 1.3, 1.5, 0, 1.6, 0.1, "owlBrown", { shade = false })
+		for side = -1, 1, 2 do
+			w:cyl(0.72, 0.16, side * 0.44, 1.65, 0.86, "goldGlow", { r = { 90, 0, 0 }, shade = false })
+			w:wedge(0.4, 0.8, 0.6, side * 0.7, 2.2, 0, "owlDark", { shade = false })
+		end
+	end, 0, phase)
+	for side = 1, 2 do
+		w:moving("flee", far, period, function()
+			local x = if side == 1 then -1 else 1
+			w:box(1.8, 0.2, 1.4, x * 1.2, 0.5, 0, "owlDark", { shade = false })
+			w:box(1.9, 0.16, 1, x * 2.9, 0.5, -0.3, "owlBrown", { r = { 0, x * -18, 0 }, shade = false })
+		end, side, phase)
+	end
+end
+
+local function ground(w: W)
+	local function grow(i: number, fern: string)
+		if i % 7 == 0 then
+			-- pages that came down long ago
+			for k = 1, 3 do
+				w:box(2.1, 0.14, 3, sin(k * 2.1) * 2.4, 0.3 + k * 0.1, cos(k * 2.1) * 2.4, if k == 2 then "paperShade" else "paper", { r = { w:rand(-14, 14), w:rand(360), w:rand(-14, 14) }, shade = false })
+			end
+		elseif i % 10 == 1 then
+			-- a fallen branch with shelves of pale fungus
+			w:cyl(1.9, 7, 0, 0.6, 0, "barkOld", { r = { 0, 0, 86 }, shade = false })
+			for k = -1, 1 do
+				w:cyl(2.2 - abs(k) * 0.5, 0.34, k * 2.1, 1 + (k + 1) * 0.35, -0.8, "fungus", { tint = -k * 0.08, shade = false })
+			end
+		elseif i % 11 == 2 then
+			w:on(3.4, 2.2, 3, 0, -0.5, 0, "stoneB", { r = { 0, i * 30, 5 }, shade = false })
+			w:put(0, 2.8, 0, 0, function()
+				owlet(w)
+			end)
+		else
+			Wild.tuft(w, w:rand(2.6, 4.2), fern)
+		end
+	end
+	Realm.meadow(w, Plot, "Grass", 74, function(i)
+		grow(i, "fern")
+	end)
+	Realm.meadow(w, Plot, "LeafyGrass", 40, function(i)
+		grow(i + 3, "fernDry")
+	end)
+	for _, b in { { -58, 6.9, -18 }, { 57, 6.9, -84 }, { -30, 6.6, -117 } } do
+		-- they stare at the first court
+		w:object(b[1], b[2], b[3], Kit.facing(b[1], b[3], 0, -60) + 180, function()
+			owlet(w)
+		end)
+	end
+end
+
 return function(w: W)
 	Realm.palette(w, "paperwood", "kilnDeep", {
 		stone = "8B8C78 wall limestone", stoneB = "74776A wall slate", base = "56594E wall cobble", trimStone = "A5A48C wall limestone", rubble = "6D7062 rock slate",
@@ -491,6 +645,7 @@ return function(w: W)
 		pineA = "2B4534 leaf grass", pineB = "22382C leaf grass", pineC = "385239 leaf grass", farWood = "37503E sky2 grass",
 		cover = "5A2019 roof leather", coverB = "2E1512 roof leather", goldGlow = "D9A640 light neon", coverStone = "867A66 wall limestone", leafEdge = "A8997A wall concrete", pages = "D3C6A4 wall concrete", wax = "D9CFB4 trim", hearth = "A85E26 light neon",
 		quillA = "24303A cloth fabric", quillB = "C9C0A6 cloth fabric", quillEdge = "6E5A34 cloth fabric", clothA = "2B4A3A cloth fabric", clothB = "5A3426 cloth fabric",
+		paper = "F0E7CE cloth fabric", paperShade = "B8AB8C cloth fabric", owlBrown = "5B4A3A wood fabric", owlDark = "382E26 wood fabric", fungus = "B9A582 leaf sand", fern = "3C5130 leaf grass", fernDry = "6A6236 leaf grass",
 		shaft = "FFE9A8 light neon", farPlain = "4C6048 sky2 grass", farRock = "6E8478 sky2 slate", farRockB = "7F9484 sky2 slate",
 	})
 	Realm.marks(w, true)
@@ -502,6 +657,15 @@ return function(w: W)
 	Realm.wayOn(w)
 	forest(w)
 	book(w)
+	w:object(71, under(71, -131), -131, Kit.facing(71, -131, 0, -60) + 70, function()
+		fold(w)
+	end)
+	w:object(-71, under(-71, -131), -131, Kit.facing(-71, -131, 0, -60), function()
+		whirl(w)
+	end)
+	ground(w)
+	Realm.plaque(w, 42, -103, 0, -60, "The First Fold", { "A child folded it before the war.", "It lifts its wings for a guest." })
+	Realm.plaque(w, -42, -103, 0, -60, "The Loose Pages", { "The beasts on them got out.", "The pages still search for them." })
 	Realm.plaque(w, 17, 34, 3, 66, "The Nailed Book", { "Every beast that ever lived is inside.", "Something still knocks." })
 	Realm.plaque(w, -17, 34, -3, 66, "The Three Owls", { "They guard the book. Two stand here.", "The third one fell in the war." })
 	Realm.plaque(w, 169, -82, 115, -60, "The Fallen Owl", { "Its eye still turns.", "Nobody knows what it looks for." })

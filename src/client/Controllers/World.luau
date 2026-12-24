@@ -319,11 +319,12 @@ local function setDark(on: boolean)
 	end
 end
 
--- the summon show has its own set, light and camera while it runs
+-- the forge and the summon show have their own set, light and camera while they are open
 local library: any = nil
 local function inShow(): boolean
 	library = library or require(script.Parent.Parent.Library)
-	return library.busy()
+	local open: () -> boolean = library.holds or library.busy
+	return open()
 end
 
 -- Puts the light of this place back, after a show or a cutscene changed it.
