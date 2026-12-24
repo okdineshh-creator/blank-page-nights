@@ -18,6 +18,7 @@ local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
 local Piece = require(Parts.Piece)
+local Secret = require(Parts.Secret)
 local Show = require(Parts.Show)
 
 local C = Theme.Color
@@ -54,7 +55,7 @@ local KINDS: { Kind } = {
 	{ id = "knights", word = "Knights", icon = "allies", look = "Knights", color = Content.element.storm.main, list = {} }, { id = "bosses", word = "Bosses", icon = "crown", look = "Bosses", color = Content.element.fire.main, list = {} },
 }
 for _, book in Content.books do
-	table.insert(KINDS[1].list, { id = book.id, name = book.name, line = book.about, where = "Somewhere in the altar", magic = Content.element[book.element], rarity = book.rarity })
+	table.insert(KINDS[1].list, { id = book.id, name = book.name, line = book.about, where = if (book :: any).withBeast then "Comes with a devil" else "Somewhere in the altar", magic = Content.element[book.element], rarity = book.rarity })
 end
 -- a beast you can own shows its rank, a devil its mask
 local mine: { [string]: boolean } = {}
@@ -128,14 +129,19 @@ function Collection.build(spread: any, clean: any, api: any)
 		local view = State.view
 		local page = inner:add(Make.box(spread.left, UDim2.fromScale(1, 1), nil, { Name = "One" }))
 		local tall = h - buttonH - (if roomy then 14 else 8)
-		local met = found(view, current, chosen.id)
-		local magic = chosen.magic
+		local dark = Secret.is(view, chosen.id)
+		local met = found(view, current, chosen.id) and not dark
+		local magic = if dark then Secret.magic else chosen.magic
 		local art = Make.box(page, UDim2.fromScale(1, 1), nil, { Name = "Art" })
 		local panel = Page.picture(art, roomy, w, tall, magic, if met then chosen.name else "Not found yet", if met then chosen.line else chosen.where)
-		local sign = Icon.draw(panel, Icon.ofElement(magic.id), tall * 0.8, magic.deep:Lerp(magic.main, 0.55), magic.deep, magic.deep:Lerp(magic.main, 0.28))
-		sign.AnchorPoint, sign.Position = MIDDLE, UDim2.fromScale(0.5, 0.42)
-		local model = Make.box(panel, at(0, math.min(tall, w) * 0.98, 0.86, 0), UDim2.fromScale(0.5, 0.45), { AnchorPoint = MIDDLE, Name = "Model" })
-		inner:add(Show.model(model, current.look, chosen.id, UDim2.fromScale(1, 1), UDim2.new(), { dark = not met, fade = 0.12 }))
+		if dark then
+			Secret.draw(panel, tall * 0.76, UDim2.fromScale(0.5, 0.4))
+		else
+			local sign = Icon.draw(panel, Icon.ofElement(magic.id), tall * 0.8, magic.deep:Lerp(magic.main, 0.55), magic.deep, magic.deep:Lerp(magic.main, 0.28))
+			sign.AnchorPoint, sign.Position = MIDDLE, UDim2.fromScale(0.5, 0.42)
+			local model = Make.box(panel, at(0, math.min(tall, w) * 0.98, 0.86, 0), UDim2.fromScale(0.5, 0.45), { AnchorPoint = MIDDLE, Name = "Model" })
+			inner:add(Show.model(model, current.look, chosen.id, UDim2.fromScale(1, 1), UDim2.new(), { dark = not met, fade = 0.12 }))
+		end
 		if chosen.rank then
 			local stone = if roomy then 66 else 44
 			Piece.rank(panel, chosen.rank, stone, at(1, -stone * 0.62, 0, stone * 0.62), { ZIndex = 4 })
@@ -193,9 +199,10 @@ function Collection.build(spread: any, clean: any, api: any)
 		local rows = math.ceil(#current.list / across)
 		local cw, ch = (w - gap * (across - 1)) / across, (h + pad - gridY - gap * (rows - 1)) / rows
 		for i, thing in current.list do
+			local dark = Secret.is(view, thing.id)
 			local card = Card.new(page, grid, {
-				kind = current.look, id = thing.id, x = pad + (i - 1) % across * (cw + gap), y = gridY + (i - 1) // across * (ch + gap), w = cw, h = ch,
-				magic = thing.magic, name = if cw > 62 then thing.name else nil, rarity = if thing.rank then nil else thing.rarity, rank = thing.rank, met = found(view, current, thing.id), wait = 0.08 + 0.03 * i, still = true,
+				secret = dark, kind = current.look, id = thing.id, x = pad + (i - 1) % across * (cw + gap), y = gridY + (i - 1) // across * (ch + gap), w = cw, h = ch,
+				magic = if dark then Secret.magic else thing.magic, name = if cw <= 62 then nil elseif dark then "Devil" else thing.name, rarity = if thing.rank then nil else thing.rarity, rank = thing.rank, met = found(view, current, thing.id), wait = 0.08 + 0.03 * i, still = true,
 			}, function()
 				if chosen ~= thing then
 					chosen = thing

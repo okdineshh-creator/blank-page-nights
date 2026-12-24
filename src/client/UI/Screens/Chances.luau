@@ -1,10 +1,11 @@
 --!strict
--- Every single thing that can come out of the altar, the vessel or the forge, each with its own chance.
--- Opened with their Details button. The numbers come from Rules/Odds, the same ones the server rolls with.
+-- Every single thing that can come out of the altar, the vessel or the forge, or turn up at a station, each with its own
+-- chance. Opened with their Details button. The numbers come from the rules, the same ones the server rolls with.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Odds = require(Shared:WaitForChild("Rules"):WaitForChild("Odds"))
+local Loot = require(Shared:WaitForChild("Rules"):WaitForChild("Loot"))
 local Mix = require(Shared:WaitForChild("Rules"):WaitForChild("Mix"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
@@ -16,6 +17,8 @@ local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Page = require(Parts.Page)
 local Plate = require(Parts.Plate)
+local Posts = require(Parts.Posts)
+local Secret = require(Parts.Secret)
 local Anvil = require(script.Parent.Forge)
 
 local C = Theme.Color
@@ -40,7 +43,7 @@ local function altar(view: any): List
 	for _, entry in Odds.altar(luck) do
 		local books = {}
 		for _, book in Content.books do
-			if book.rarity == entry.id then
+			if book.rarity == entry.id and not (book :: any).withBeast then
 				table.insert(books, book)
 			end
 		end
@@ -66,7 +69,7 @@ local function forge(view: any): List
 	local rows: { Row } = {}
 	for _, entry in Mix.odds(view, mix, charm) do
 		local rank = if entry.devil then Content.devil else Content.rank[entry.rank]
-		table.insert(rows, { name = Content.beast[entry.id].name, word = if entry.devil then rank.name else `Rank {rank.name}`, color = rank.color, order = rank.order, share = entry.units / Odds.Total })
+		table.insert(rows, { name = if Secret.is(view, entry.id) then "Unknown devil" else Content.beast[entry.id].name, word = if entry.devil then rank.name else `Rank {rank.name}`, color = rank.color, order = rank.order, share = entry.units / Odds.Total })
 	end
 	local n = 0
 	for _ in mix do
@@ -82,7 +85,20 @@ local function forge(view: any): List
 	return { title = "Every beast", line = `{table.concat(with, ", ")}, luck {math.floor(Mix.strength(view.luck or 1, mix, charm) * 100 + 0.5)}%`, rows = rows }
 end
 
-local LISTS: { [string]: (any) -> List } = { altar = altar, library = vessel, forge = forge }
+-- the emblems that turn up at a station of Power Level Grinding, one every minute
+local function station(view: any, id: string?): List
+	local post = Posts.get(view, id or "") or Posts.all(view)[1]
+	local rows: { Row } = {}
+	local list, level = Posts.finds(view, post)
+	for _, entry in list do
+		local rank = Content.rank[entry.rank]
+		local piece = Content.lootItem[Loot.piece(rank.order, level)]
+		table.insert(rows, { name = piece.name, word = `Rank {rank.name}`, color = rank.color, order = rank.order, share = entry.units / Odds.Total })
+	end
+	return { title = Posts.name(post), line = `One emblem of level {level} every minute`, rows = rows }
+end
+
+local LISTS: { [string]: (any, string?) -> List } = { altar = altar, library = vessel, forge = forge, station = station }
 
 -- written out in full, small numbers with more digits. The second answer is true when it had to be rounded
 local function percent(share: number): (string, boolean)
@@ -94,7 +110,9 @@ end
 
 function Chances.build(spread: any, clean: any, api: any, detail: any?)
 	local State = Link.State
-	local from: string = if type(detail) == "string" and LISTS[detail] then detail else "altar"
+	-- which list, and for a station which one: "station:L1P"
+	local parts = string.split(if type(detail) == "string" then detail else "", ":")
+	local from, which = if LISTS[parts[1]] then parts[1] else "altar", parts[2]
 	if not State or not State.view then
 		return
 	end
@@ -110,7 +128,7 @@ function Chances.build(spread: any, clean: any, api: any, detail: any?)
 
 	local function draw()
 		inner:clean()
-		local list = LISTS[from](State.view)
+		local list = LISTS[from](State.view, which)
 		table.sort(list.rows, function(a: Row, b: Row): boolean
 			if a.order ~= b.order then
 				return a.order > b.order
@@ -163,7 +181,11 @@ function Chances.build(spread: any, clean: any, api: any, detail: any?)
 		local arrow = buttonH * 1.1
 		local wide = if leaves > 1 then w - 2 * arrow - 60 else w
 		Button.color(page, "Back", at(0, wide, 0, buttonH), at(0, pad, 0, y), spread.color, function()
-			api.open(from)
+			if which then
+				api.open("train", which)
+			else
+				api.open(from)
+			end
 		end, { text = if roomy then 28 else 21, icon = "left" })
 		if leaves > 1 then
 			local x = pad + wide

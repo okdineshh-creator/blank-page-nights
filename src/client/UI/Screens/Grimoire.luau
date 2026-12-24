@@ -21,6 +21,7 @@ local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
 local Plate = require(Parts.Plate)
+local Secret = require(Parts.Secret)
 local Show = require(Parts.Show)
 local Spell = require(Parts.Spell)
 
@@ -190,17 +191,23 @@ function Grimoire.build(spread: any, clean: any, api: any, detail: any?)
 		end
 	end
 
-	-- every book there is
+	-- every book there is, except the one a devil brings, which nobody knows before
 	local listY = top + spellH + (if roomy then 18 else 8)
+	local books: { any } = {}
+	for _, book in Content.books :: { any } do
+		if not Secret.is(State.view, book.id) then
+			table.insert(books, book)
+		end
+	end
 	local count = 0
 	for _ in State.view.books do
 		count += 1
 	end
-	Page.label(right, `Your books, {count} of {#Content.books}`, pad + 1, listY, w, if roomy then { TextSize = Fit.px(20) } else nil)
+	Page.label(right, `Your books, {count} of {#books}`, pad + 1, listY, w, if roomy then { TextSize = Fit.px(20) } else nil)
 	local gridY = listY + (if roomy then 26 else 18)
 	local gap = if roomy then 9 else 6
-	local columns, cw, ch = Page.grid(#Content.books, w, h + pad - gridY, gap)
-	for i, book in Content.books do
+	local columns, cw, ch = Page.grid(#books, w, h + pad - gridY, gap)
+	for i, book in books do
 		local owned = State.view.books[book.id]
 		local card = Card.new(right, clean, {
 			kind = "Grimoires", id = book.id, x = pad + (i - 1) % columns * (cw + gap), y = gridY + (i - 1) // columns * (ch + gap), w = cw, h = ch,
