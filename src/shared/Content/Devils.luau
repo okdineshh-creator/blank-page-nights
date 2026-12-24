@@ -115,6 +115,24 @@ return {
 
 		-- ───────────────────────── devils ─────────────────────────
 		{
+			id = "naberius", name = "Naberius", title = "Keeps the smallest room", element = "frost", rarity = "mythic", rank = "DEVIL", area = "mirrorwinter", fromLoop = 3,
+			about = "Every window is his. He looks out of the one you just closed.",
+			basic = { id = "naberius.basic", name = "Long Reach", shape = "bolt", speed = 90, damage = 0.95, warn = 0.5, cooldown = 1.3 },
+			chain = {
+				{ id = "naberius.reach", fx = "naberius.basic", name = "Long Reach", shape = "bolt", speed = 90, damage = 0.95, warn = 0.5, cooldown = 1.3 },
+				{ id = "naberius.dominoes", name = "Falling Windows", shape = "line", range = 46, radius = 6, damage = 1.6, warn = 0.66, cooldown = 2.2, clip = "dominoes" },
+				{ id = "naberius.step", name = "One Step", shape = "burst", radius = 11, damage = 1.45, stun = 0.5, warn = 0.9, cooldown = 2.2, clip = "step" },
+				{ id = "naberius.rain", name = "Night Rain", shape = "rain", count = 6, gap = 0.14, range = 13, radius = 6, damage = 0.45, warn = 0.86, cooldown = 2.5, clip = "rain" },
+			},
+			special = { id = "naberius.special", name = "Shut the Box", shape = "burst", radius = 12, count = 2, gap = 0.82, damage = 2.6, stun = 1.2, warn = 0.62, cooldown = 11 },
+			ultimate = { id = "naberius.ultimate", name = "The Smallest Room", shape = "burst", radius = 60, damage = 45, cooldown = 75, clip = "ultimate" },
+			wild = { speed = 13, reach = 24, attacks = {
+				{ id = "naberius.wild1", name = "Shut the Box", shape = "burst", radius = 12, count = 2, gap = 0.82, damage = 0.18, warn = 1.1, cooldown = 6, clip = "special" },
+				{ id = "naberius.wild2", name = "Falling Windows", shape = "line", range = 40, radius = 6, damage = 0.22, warn = 1.0, cooldown = 5, clip = "dominoes" },
+				{ id = "naberius.wild3", name = "Night Rain", shape = "rain", count = 7, gap = 0.16, range = 30, radius = 7, damage = 0.24, warn = 1.2, cooldown = 13, clip = "rain", linger = { radius = 10, time = 8, gap = 0.75, damage = 0.05 } },
+			} },
+		},
+		{
 			id = "overlord", name = "Infernal Overlord", title = "Burnt the first library", element = "fire", rarity = "mythic", rank = "DEVIL", area = "kilnDeep", fromLoop = 3,
 			about = "They crowned it for the fire. The crown broke. The fire did not go out.",
 			basic = { id = "overlord.basic", name = "Black Claw", shape = "bolt", speed = 90, damage = 0.95, warn = 0.5, cooldown = 1.3 },
