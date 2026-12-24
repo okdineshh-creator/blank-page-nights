@@ -1,6 +1,6 @@
 # Blank Page Nights: text for the game page
 
-Everything here was checked against the game's code on 25 Dec, about 04:20 IST. No devil is named or hinted at.
+Everything here was checked against the game's code on 25 Dec, about 04:50 IST. No devil is named or hinted at.
 
 ## Title
 
@@ -18,7 +18,7 @@ Says the genre. Good if you want people who search for "RPG".
 
 > Blank Page Nights: Monsters F to SS
 
-For players who love ranks. Fits the picture with the letters best.
+For players who love ranks.
 
 > Blank Page Nights: Beast Forge RPG
 
@@ -39,7 +39,7 @@ Your first beast is yours within minutes. How strong it gets is up to you.
 
 🔥 FORGE: Drag emblems into the fire and strike by hand. More luck means better odds of a rare beast
 🐺 BOND: Fight side by side until your beast wears full armour and doubles its strength
-📖 GRIMOIRES: Start with fire, water, air or earth. 15 books and ten elements are out there
+📖 GRIMOIRES: Start with fire, water, air or earth. 16 books and ten elements are out there
 ⚔️ BOSSES: Break the barrier, clear the waves and face 12 bosses in six lands
 🦋 CLANS: Wear the cape of the Lantern Moths, Salt Herons, Penny Hares or Thorn Owls
 🌙 REBIRTH: Reset your power, keep your beasts and open new levels
@@ -57,11 +57,13 @@ The first paragraph is what phones show before somebody taps "more". It has 132 
 |---|---|---|
 | thumbnail-1-the-call.png | Player, grimoire and an SS beast. The main picture | A player with a flying grimoire stands before the Duskwyrm, a huge dragon with a skull face and an eclipse between its horns, at sunset |
 | thumbnail-2-the-boss.png | A boss fight | A player between Old Kilnjaw, a furnace boss with glowing teeth, and their own beast, the blue deep sea fish Drownlight |
-| thumbnail-3-the-ranks.png | Four beasts from F to SS | Four beasts side by side, each bigger than the last, with their ranks F, C, A and SS |
+| thumbnail-3-the-four.png | Four beasts, from rank F to rank SS | Four beasts side by side, each bigger than the last: Ember Hound, Shardtail, Hollow Stag and Duskwyrm |
 | thumbnail-4-the-leap.png | The first beast of a fire player | The Ember Hound leaps through fire at knights with bell heads while its player casts from a burning book |
 | thumbnail-5-the-aurora.png | An A beast in Mirrorwinter | The Hollow Stag rears up under green and purple northern lights, a player in a long cape beside it |
 | icon-1-ember-hound.png | My pick for the icon | |
-| icon-2-duskwyrm.png | The other icon | |
+| icon-2-duskwyrm.png | The other icon: the Duskwyrm roars | |
+
+All seven side by side, big and at phone size: overview-thumbnails.jpg and overview-icons.jpg.
 
 Later, once the game has been recorded in Studio or on a phone: Roblox also takes gameplay videos for the game page and Home. They must be real gameplay without voice-over, and there are three free uploads a month.
 
@@ -71,7 +73,8 @@ Later, once the game has been recorded in Studio or on a phone: Roblox also take
 - Thumbnails: 16:9, 1920 x 1080, under 3 MB each, up to 10. Roblox tests 2 to 5 of them on Home and shows each player the one that works best. Without a custom thumbnail a game is not recommended on Home at all.
 - Name: keep it, do not repeat words, one or two emojis at most.
 - Description: say what the game is in the first sentence, no list of buttons, no hashtags.
-- Everything must really be in the game.
+- Everything must really be in the game. Models, places and clips are the game's own. One difference: in the pictures the beasts are two to three times bigger than in a normal fight. The game shows them that big only with the Colossus power, from rebirth 15. Best fix: bigger beasts in fights.
+- Good to know: our project folder writes a hidden note into every picture file, saying that Claude provided it. It holds no name or other personal detail, and nobody sees it in the picture.
 
 Sources: [thumbnails](https://create.roblox.com/docs/production/publishing/thumbnails), [icons](https://create.roblox.com/docs/production/publishing/experience-icons), [name and description](https://create.roblox.com/docs/production/publishing/publish-games-and-places), [descriptions](https://create.roblox.com/docs/production/publishing/descriptions.md), [recommendations need a thumbnail](https://devforum.roblox.com/t/homepage-recommendation-eligibility-now-requires-a-custom-thumbnail/4945086).
 

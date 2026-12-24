@@ -60,6 +60,9 @@ S["i_hound"]["render"].update(points=[{"at":[-4.5,10.0,-2.0],"c":"#ff7a1e","powe
 c=S["call"]; c["things"][0].update(turn=30,watch=[-20,9,-10],at=[-3.6,-1.4,17],scale=1.86); c["things"][1]["wind"]=[-14,5,-8]; c["cam"].update(f=52)
 L=c["render"]["lamps"]; L[0].update(at=[26,22,8],to=[-2,14,17],power=42000); L[1].update(at=[-12,9,-10],to=[-9,18,12],power=500); L[2].update(at=[-24,14,-4],to=[-6,14,17],power=17000); L[3].update(power=600); c["render"]["points"][0]["power"]=60
 c["grade"]={"rays":[{"x":.70,"y":.17,"a":.42,"reach":.72,"core":.16,"from":.9}]}
+# the sun stands behind the wyrm's neck, so that at phone size a blue monster stands before a golden sky (tried five lights, 25 Dec 04:30 IST)
+S["ranks"]["grade"]={}  # no letters: "A" next to "SS" reads as a rude word, and a big "SS" beside a dark sun with rays can be taken for a hate symbol
+R=c["render"]; R["env"].update(top="#14124a",mid="#4a2f86",glow=3.0); R.update(sunAt=[-.30,.36,1],fog="#8a4a86",hazemost=.62); L[0].update(power=90000,c="#6f8cff"); L[1]["power"]=700; L.append({"at":[-24,18,36],"to":[-4,13,17],"c":"#ffc46a","power":30000,"size":6})
 b=S["boss"]["render"]; b["lamps"][2]["power"]=130; b["open"]=[[.2,0,.8,.45,40],[.08,0,.25,.32,26],[.76,0,.95,.33,26]]
 b["lamps"]+=[{"at":[24,20,16],"to":[12,14,6],"c":"#ff8a3a","power":16000,"size":6},{"at":[-24,22,16],"to":[-11,12,4],"c":"#7fa8ff","power":16000,"size":6}]
 l=S["leap"]; k=[t for t in l["things"] if t["kind"]=="Knights"][1]; k.update(at=[-9.6,7.6,1],scale=1.1)
@@ -73,5 +76,26 @@ h["sparks"]=[{**f,"at":[-3.4,9.3,-1.7],"to":[-8.2,11.2,-1.0],"n":26,"size":1.7,"
  {"t":"spark","at":[1,8,-1],"to":[-7,13,-4],"n":34,"size":.26,"spread":1.9,"c":["#ffb04a","#ffdf9a","#ff7a2a"],"a":1,"b":5}]
 w=S["i_wyrm"]; w["things"][0].update(turn=48,watch=[-30,14,-14]); w["cam"]={"on":{"thing":1,"bone":"Head","off":[-.6,1.5,0],"from":[1.0,-1.7,-8.6]},"p":[0,0,-20],"l":[0,5,0],"f":42}
 w["render"]["lamps"]=[{"at":[-6,20,-14],"to":[-2,16,-3],"c":"#ffe6d2","power":3000,"size":4},{"at":[10,16,4],"to":[0,16,0],"c":"#8f7bff","power":14000,"size":5}]
+# Third round, 25 Dec 04:46 IST: the wyrm roars, its open mouth reads at 72 pixels where the closed one did not
+w["things"][0].update(clip="ultimate",time=.6); w["cam"]["on"]["off"]=[.5,.75,0]; w["cam"]["f"]=37
+# Fourth round, 25 Dec 04:55 IST: every beast as tall as it really gets in a fight. It comes closer to the camera instead, so it fills the picture
+# as before: scaling a thing about the camera changes nothing in the picture except what stands in front of what.
+FIGHT={"F":8,"E":9.7,"D":11.4,"C":13.1,"B":14.9,"A":16.6,"S":18.3,"SS":20}  # studs, a player is 5.5
+TALL={"emberhound":(5.3,"F"),"shardtail":(7.48,"C"),"drownlight":(7.64,"B"),"hollowstag":(10.45,"A"),"duskwyrm":(17.64,"SS"),"kilnjaw":(15.6,15.6)}  # height at scale 1, and the rank; a boss has its own height
+def closer(s,i,lamps=(),fly=False,push=1.0):
+    t=s["things"][i]; cam=s["cam"]["p"]; tall,r=TALL[t["id"]]; new=(FIGHT[r] if r in FIGHT else r)/tall; k=new/t["scale"]*push
+    near=lambda q:[round(c+k*(x-c),3) for c,x in zip(cam,q)]
+    a=near(t["at"]); a[1]=a[1] if fly else round(k*t["at"][1],3); t.update(at=a,scale=round(new,3))
+    if t.get("watch"): t["watch"]=near(t["watch"])
+    for n in lamps:
+        o=s["render"]["lamps"][n]; o.update(at=near(o["at"]),to=near(o["to"]),power=round(o["power"]*k*k),size=round(o.get("size",4)*k,2))
+closer(S["call"],0,lamps=(0,1,2,4))
+closer(S["boss"],0,lamps=(1,3)); closer(S["boss"],1,lamps=(0,4),fly=True)
+closer(S["leap"],0,lamps=(0,1,2),fly=True)
+closer(S["frost"],0,lamps=(0,1,2))
+closer(S["ranks"],0); closer(S["ranks"],3)
+g=S["ranks"]["things"]; g[0].update(at=[14.3,0,-7.7]); g[1].update(at=[9.0,0,-1]); g[2].update(at=[2.6,0,4]); g[3].update(at=[-9.8,0,-4.6],turn=-14,watch=[-8,7,-31])  # the wyrm in front with both wings open, the stag beside its wing
+S["boss"]["render"]["lamps"][1]["power"]*=1.7; S["boss"]["render"]["lamps"][3]["power"]*=1.3  # Kilnjaw stands nearer now and would be too dark
+S["leap"]["render"]["lamps"][0]["power"]*=1.35; S["leap"]["render"]["lamps"][2]["power"]*=1.2
 if __name__=="__main__":
     for k in sys.argv[1:] or list(S): json.dump(S[k],open(f"specs/{k}.json","w"))
