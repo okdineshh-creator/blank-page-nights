@@ -25,6 +25,14 @@ local at = Fit.at
 local MIDDLE = Vector2.new(0.5, 0.5)
 local RIGHT = Enum.TextXAlignment.Right
 
+-- what the altar holds, the worst first. The grimoire of a devil only ever comes with it
+local BOOKS: { any } = {}
+for _, book in Content.books :: { any } do
+	if not book.withBeast then
+		table.insert(BOOKS, book)
+	end
+end
+
 local Altar = {}
 
 -- the three best books float over the stone, dark while you do not have them
@@ -35,7 +43,7 @@ local function scene(page: Frame, clean: any, x: number, y: number, w: number, h
 	Motion.turn(Plate.rays(panel, UDim2.fromScale(1.4, 1.8), UDim2.fromScale(-0.2, -0.56), C.gold, 0.34, 8), 80)
 	Burst.motes(panel, C.goldPale, 9)
 	for i, spot in { { 0.5, 0.36, 0.78 }, { 0.2, 0.42, 0.56 }, { 0.8, 0.42, 0.56 } } do
-		local book = Content.books[#Content.books + 1 - i]
+		local book = BOOKS[#BOOKS + 1 - i]
 		local size = h * spot[3]
 		local box = Make.box(panel, at(0, size, 0, size), UDim2.fromScale(spot[1], spot[2]), { AnchorPoint = MIDDLE, ZIndex = if i == 1 then 2 else 1 })
 		local owned = view.books[book.id] ~= nil
@@ -120,7 +128,7 @@ local function chances(page: Frame, spread: any, api: any, top: number)
 		local rarity = (Theme.Rarity :: any)[entry.id]
 		local y = top + (i - 1) * rowH
 		local total, found = 0, 0
-		for _, book in Content.books do
+		for _, book in BOOKS do
 			if book.rarity == entry.id then
 				total += 1
 				found += if view.books[book.id] then 1 else 0

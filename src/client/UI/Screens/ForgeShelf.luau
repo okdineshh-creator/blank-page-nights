@@ -81,7 +81,7 @@ function Shelf.new(layer: Instance, s: number, forge: any, hands: (string, numbe
 		for n, cell in cells do
 			local t = (tag :: (string) -> Tag)(cell.id)
 			local enough = t.many > 0
-			cell.count.Text = if enough then Fmt.number(t.many) else `{t.pieces}/{t.price}`
+			cell.count.Text = if enough or t.price == 1 then Fmt.number(t.many) else `{t.pieces}/{t.price}`
 			cell.count.TextColor3 = if enough then C.white else C.textQuiet
 			cell.worth.Text, cell.worth.TextTransparency = t.gain, if enough then 0 else 0.5
 			rows[n] = { id = cell.id, n = t.many }

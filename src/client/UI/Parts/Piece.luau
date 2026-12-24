@@ -3,6 +3,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
+local Loot = require(Shared:WaitForChild("Rules"):WaitForChild("Loot"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Button = require(script.Parent.Button)
 local Fit = require(script.Parent.Fit)
@@ -21,38 +22,36 @@ local Piece = {}
 -- what is in a bag: Content id and how many
 export type Heap = { id: string, n: number }
 
--- a bag as a list, the best first
+-- a bag as a list, the best first, and the highest level first among equals
 function Piece.heaps(bag: { [string]: number }): { Heap }
 	local list: { Heap } = {}
-	for id, n in bag do
-		if n > 0 and Content.lootItem[id] then
-			table.insert(list, { id = id, n = n })
+	for _, heap in Loot.rows(bag) do
+		if heap.n > 0 then
+			table.insert(list, heap)
 		end
 	end
-	return Piece.sort(list)
-end
-function Piece.sort(list: { Heap }): { Heap }
-	local function weight(h: Heap): number
-		local item = Content.lootItem[h.id]
-		return if item then Content.rank[item.rank].order + (if item.trophy then 0.5 else 0) else 0
-	end
-	table.sort(list, function(a: Heap, b: Heap)
-		local x, y = weight(a), weight(b)
-		return if x == y then a.id < b.id else x > y
-	end)
 	return list
 end
 
--- better pieces that stand in for ones you do not have, in words. nil when it takes just what it asks for
+-- better pieces that stand in for ones you do not have, in words. nil when it takes just what it asks for. From which
+-- level they are does not matter here
 function Piece.instead(cost: { [string]: number }?, needs: { [string]: number }): string?
-	local words = {}
-	for _, heap in Piece.heaps(cost or {}) do
+	local taken: { [string]: number }, words = {}, {}
+	for id, n in cost or {} do
+		Loot.add(taken, Content.lootItem[id].plain, n)
+	end
+	for _, heap in Piece.heaps(taken) do
 		local more = heap.n - (needs[heap.id] or 0)
 		if more > 0 then
 			table.insert(words, `{more} {Content.lootItem[heap.id].name}`)
 		end
 	end
 	return if #words == 0 then nil elseif #words > 2 then "Better loot fills the gaps" else "Takes " .. table.concat(words, " and ")
+end
+
+-- "Lv 3" for something from a higher level than the first, "" for everything else
+function Piece.level(level: number?): string
+	return if level and level > 1 then `Lv {level}` else ""
 end
 
 -- the letter of a rank on a stone in its colour, an eye for "devil". position = its middle, size = from tip to tip
@@ -113,6 +112,8 @@ function Piece.card(parent: Instance, id: string, n: number?, x: number, y: numb
 	})
 	local seal = math.clamp(math.min(w, h) * 0.36, 17, 34)
 	Piece.rank(panel, item.rank, seal, at(0, seal / 2 + 2, 0, seal / 2 + 2), { ZIndex = 4 })
+	local small = math.clamp(math.min(w, h) * 0.24, 14, 20)
+	Page.loud(panel, "number", small, Piece.level(item.level), C.goldPale, { Size = at(1, -7, 0, small + 2), Position = at(0, 3, 0, 3), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 4, Name = "Level" })
 	if wait then
 		Motion.arrive(b, wait)
 	end

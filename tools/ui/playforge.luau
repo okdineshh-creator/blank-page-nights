@@ -1,6 +1,7 @@
 --!nocheck
--- A player at the forge with the real server and the whole phone side running: fills the bowls, takes one emblem out, lets
--- go of the button too early, then holds it, sees the show to its end and stands at the forge again with a new beast.
+-- A player at the forge with the real server and the whole phone side running. The very first beast: four emblems by hand,
+-- the heat, the blows, the chains. Then a usual one: fills the bowls, takes one emblem out, lets go of the button too early,
+-- then holds it, sees the show to its end and stands at the forge again with a new beast.
 -- Fails on any error or warning from a script.
 --   tools/bin/rojo build -o dist/game.rbxl && tools/bin/lune run tools/ui/playforge
 local roblox = require("@lune/roblox")
@@ -76,9 +77,45 @@ end
 
 Actions.chooseElement("fire")
 sim:run(1)
+sim:need("ServerScriptService/Server/Systems/People").get(player).profile.loot = { scrap = 4 } -- as every new player has it
 Actions.chooseClan("lanternMoths")
 sim:run(1)
 Library.stop()
+sim:run(0.5)
+
+-- ───────────── the very first beast ─────────────
+
+UI.open("forge")
+sim:run(1.2)
+check("the first forge has four bowls", button("Socket4") ~= nil and button("Socket5") == nil)
+check("and no gold button before they are full", player.PlayerGui.Forge:FindFirstChild("Gold", true) == nil)
+for i = 1, 4 do
+	tap("Paper Scrap")
+	sim:run(0.7)
+	check(`emblem {i} lies in its bowl`, lying() == i, lying())
+end
+hold("Gold", 1.4)
+sim:run(0.5)
+check("the first beast is forged", State.view.forges == 1 and beasts() == 1, State.view.forges)
+check("it has the magic of the grimoire", State.view.beasts.emberhound ~= nil)
+local spent = 0
+while Library.busy() and spent < 90 do
+	local catch = button("Tap")
+	if catch then
+		Sim.signalOf(catch, "InputBegan"):Fire(TOUCH)
+		Sim.signalOf(catch, "Activated"):Fire()
+	end
+	sim:run(0.3)
+	spent += 0.3
+end
+print(string.format("  the first show took %.1f s", spent))
+check("its show ends", spent < 90)
+sim:run(1.5)
+check("the forge closes by itself", button("Socket1") == nil and not UI.isOpen())
+check("the lobby is back after the first beast", player.PlayerGui.Hud.Enabled == true)
+
+-- ───────────── every other one ─────────────
+
 Actions.cheat("loot")
 Actions.cheat("level", "8")
 sim:run(1.5)

@@ -6,6 +6,8 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
+local Grind = require(Shared:WaitForChild("Content"):WaitForChild("Grind"))
+local Loot = require(Shared:WaitForChild("Rules"):WaitForChild("Loot"))
 local Mix = require(Shared:WaitForChild("Rules"):WaitForChild("Mix"))
 local Luck = require(Shared:WaitForChild("Rules"):WaitForChild("Luck"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
@@ -19,15 +21,16 @@ local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Piece = require(Parts.Piece)
 local Dials = require(script.Parent.ForgeDials)
+local First = require(script.Parent.ForgeFirst)
 local Flasks = require(script.Parent.ForgeFlasks)
 local Hands = require(script.Parent.ForgeHands)
+local Level = require(script.Parent.ForgeLevel)
 local Links = require(script.Parent.ForgeLinks)
 local Shelf = require(script.Parent.ForgeShelf)
 
 local C = Theme.Color
 local at = Fit.at
 local MIDDLE, CENTRE = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
-local BOWLS = 5
 local HOLD = 1.2 -- seconds until the emblems have run into the mould
 local STROKES = 0.26 -- seconds until ink covers the screen on the way out
 local ANSWER = 4 -- seconds the server has to answer
@@ -39,6 +42,7 @@ local Forge = {}
 local mix: { [number]: string } = {}
 local charm: string? = nil
 local times = 1
+local level: number? = nil -- whose emblems lie on the ledge
 
 -- what can be done with the screen over the forge
 type Over = {
@@ -49,6 +53,9 @@ type Over = {
 local over: Over? = nil
 local place3D: any = nil -- the forge itself, from the Endless Library
 local asked = false -- the server has been asked for a beast, and its show is not over yet
+local novice = false -- and it was the very first one. Afterwards the way leads out to the first fight
+-- the first beast is certain, so there are no inks and no list of chances yet
+local QUIET = { refresh = function() end, slide = function() end, shut = function() end }
 
 -- what lies in the bowls, and the ink, for the long list of chances
 function Forge.now(): ({ [number]: string }, string?)
@@ -69,8 +76,14 @@ local function numbers(view: any, lying: { [number]: string }): Dials.Now
 		pairs += if on then 1 else 0
 	end
 	local own = view.luck or 1
+	local luck = Mix.strength(own, lying, charm)
+	-- where Roblox does not allow chances that Robux make better, a Devil Emblem is only a trophy
+	local rule, devils = Grind.Beast.rite, Mix.devils(lying)
+	local rite = if devils > 0 and view.paidLuck == true
+		then { emblems = devils, of = Grind.Forge.sockets, luck = rule.luck, lucky = luck >= rule.luck, ink = (view.devil or 0) > 0, chance = rule.chance }
+		else nil
 	return {
-		own = own, emblems = Mix.quality(lying), ink = Mix.strength(1, FULL, charm) / Mix.strength(1, FULL), luck = Mix.strength(own, lying, charm),
+		own = own, emblems = Mix.quality(lying), ink = Mix.strength(1, FULL, charm) / Mix.strength(1, FULL), luck = luck, rite = rite,
 		ranks = ranks, lean = Mix.lean(lying), toward = toward, share = share,
 		beast = if next(lying) then first.id else nil, units = first.units, factor = Mix.factor(lying), pairs = pairs,
 	}
@@ -107,14 +120,26 @@ local function build(api: any, forge: any): Over
 		shades[i + 1] = Make.box(layer, UDim2.fromScale(0.34, 1), UDim2.fromScale(0.66 * i, 0), { BackgroundColor3 = C.ink, ZIndex = 0, Name = "Shade" })
 		Make.fade(shades[i + 1], 180 * i, { 0, 0.8, 0.55, 0.55, 1, 0 })
 	end
-	local dials = Dials.new(layer, place)
+	-- the first beast takes four emblems and is certain. Everything later has five bowls and chances
+	local first, bowls = (State.view.forges or 0) == 0, Mix.sockets(State.view)
+	local dials: any = if first then First.new(layer, place) else Dials.new(layer, place)
 	local hands: any, shelf: any, flasks: any, links: any
+	level = Level.first(State.view, mix, level)
+	if first then
+		-- a stone lid closes the fifth bowl, and the fire takes the magic of the grimoire
+		local book = Content.book[State.view.book]
+		forge:first(if book then book.element else "fire")
+	end
 	local lit = true -- the emblems have run in, nothing can be moved
 	local finger: Frame? = nil -- shows new players how it works
 	local letGo: (() -> ())? = nil -- gives the controller back
 
 	-- ───────────── counting ─────────────
 
+	-- the emblems of the level that is open
+	local function ours(): { [string]: number }
+		return Loot.only(State.view.loot, level :: number)
+	end
 	local function price(id: string): number
 		return Mix.pieces(State.view, id)
 	end
@@ -122,11 +147,11 @@ local function build(api: any, forge: any): Over
 		return (State.view.loot[id] or 0) - (Mix.needs(State.view, mix)[id] or 0)
 	end
 	local function gain(id: string): string
-		return "+" .. Dials.whole(Mix.strength(State.view.luck or 1, { id }, charm))
+		return if first then "" else "+" .. Dials.whole(Mix.strength(State.view.luck or 1, { id }, charm))
 	end
 	-- the best emblem that still fills a bowl. What captains leave behind stays on the ledge
 	local function good(): string?
-		for _, heap in Piece.heaps(State.view.loot) do
+		for _, heap in Piece.heaps(ours()) do
 			if not Content.lootItem[heap.id].trophy and spare(heap.id) >= price(heap.id) then
 				return heap.id
 			end
@@ -134,7 +159,7 @@ local function build(api: any, forge: any): Over
 		return nil
 	end
 	local function took()
-		shelf:refresh(State.view.loot, function(id)
+		shelf:refresh(ours(), function(id)
 			local pieces, each = spare(id), price(id)
 			return { many = pieces // each, pieces = pieces, price = each, gain = gain(id) }
 		end)
@@ -146,12 +171,18 @@ local function build(api: any, forge: any): Over
 	-- loud = an emblem has just moved, so the numbers may jump
 	local function show(loud: boolean)
 		local lying, n = hands:landed()
-		local now = numbers(State.view, lying)
-		dials.show(now, loud)
-		links:show(Mix.links(lying), lying, loud, `Forge +{math.floor((Mix.factor(FULL) - 1) / BOWLS * 100 + 0.5)}%`)
-		forge:lean(now.toward)
-		-- luck is what makes it hot, and a full forge glows
-		forge:heat(math.min(1, 0.06 + 0.03 * n + 0.17 * math.log(1 + now.luck, 2) + (if n == BOWLS then 0.15 else 0)))
+		if first then
+			local beast = Mix.odds(State.view, lying)[1].id
+			dials.show({ beast = beast, count = n, of = bowls }, loud)
+			forge:heat(0.15 + 0.6 * n / bowls)
+		else
+			local now = numbers(State.view, lying)
+			dials.show(now, loud)
+			links:show(Mix.links(lying), lying, loud, `Forge +{math.floor((Mix.factor(FULL) - 1) / bowls * 100 + 0.5)}%`)
+			forge:lean(now.toward)
+			-- luck is what makes it hot, and a full forge glows
+			forge:heat(math.min(1, 0.06 + 0.03 * n + 0.17 * math.log(1 + now.luck, 2) + (if n == bowls then 0.15 else 0)))
+		end
 		took()
 		flasks:refresh(State.view, charm)
 		light()
@@ -163,7 +194,7 @@ local function build(api: any, forge: any): Over
 		end
 	end
 
-	hands = Hands.new(layer, s, forge, mix, {
+	hands = Hands.new(layer, s, forge, mix, bowls, {
 		enough = function(id)
 			return spare(id) >= price(id)
 		end,
@@ -180,15 +211,15 @@ local function build(api: any, forge: any): Over
 	shelf = Shelf.new(layer, s, forge, function(id, n)
 		return hands:on(id, n)
 	end)
-	flasks = Flasks.new(layer, place, api, mould, function(id)
+	flasks = if first then QUIET else Flasks.new(layer, place, api, mould, function(id)
 		charm = id
 		Link.sound(if id == "ultra" then "luck.ultra" elseif id then "luck.up" else "ui.take")
 		show(true)
 	end)
 
 	local function fill()
-		local best = if next(mix) then {} else Mix.best(State.view)
-		for i = 1, BOWLS do
+		local best = if next(mix) then {} else Mix.best(State.view, level)
+		for i = 1, bowls do
 			local id = if mix[i] then nil else best[i] or good()
 			if id then
 				hands:send(id, i)
@@ -197,8 +228,10 @@ local function build(api: any, forge: any): Over
 	end
 	-- lays in what the bowls should hold, and gives back what is not there any more after a forge or a sale
 	local function settle()
+		level = Level.first(State.view, {}, level)
 		hands:settle(function(id)
-			return spare(id) < 0
+			local item = Content.lootItem[id]
+			return spare(id) < 0 or not (item.devil or item.level == level)
 		end)
 		if charm and Luck.charms(State.view, charm, State.view.paidLuck == true) < 1 then
 			charm = nil
@@ -247,7 +280,7 @@ local function build(api: any, forge: any): Over
 			step(0)
 			return
 		end
-		asked = true
+		asked, novice = true, first
 		hold(false)
 		forge:strain(1)
 		clear(true)
@@ -261,14 +294,34 @@ local function build(api: any, forge: any): Over
 	end
 
 	-- one gold button that always knows the next step: fill the bowls, then light it. Above it how many at once
-	local wide, high = math.min(172 * s, side + right - 2), 62 * s
+	-- it begins where the ledge ends
+	local last, before = forge:shelfSpot(6), forge:shelfSpot(5)
+	local ledge = (last.X + (last.X - before.X) / 2) / Fit.unit
+	local wide, high = math.min(172 * s, w - right - 18 - ledge), 62 * s
+	-- above it the level of the emblems. Another level empties the bowls
+	local showLevel = if first
+		then function() end
+		else Level.new(corner, s, w - right - 12, h - 10 - high - 56 * s, function(to)
+			level = to
+			settle()
+		end)
 	light = function()
 		buttons:clean()
 		local view = State.view
+		showLevel(view, level :: number)
 		local _, n = hands:landed()
+		if first then
+			-- every emblem by hand, and then the ledge is empty and has room for the button
+			if n == bowls then
+				local b = buttons:add(Button.hold(corner, "Hold", at(0, 210 * s, 0, 62 * s), at(0, w / 2 - 105 * s, 0, h - 10 - 62 * s), HOLD, commit, { step = step, hum = "", loose = "forge.let", text = 34 * s }))
+				b.Name = "Gold"
+				Motion.pop(b, 0.5, "big")
+			end
+			return
+		end
 		local box = buttons:add(Make.box(corner, at(0, wide, 0, high), at(0, w - right - 10 - wide, 0, h - 10 - high), { Name = "Now" }))
 		local size, text = UDim2.fromScale(1, 1), math.min(25 * s, wide / 6.2)
-		if n == BOWLS then
+		if n == bowls then
 			local most = Mix.most(view, mix, charm, view.paidLuck == true)
 			times = math.clamp(times, 1, math.max(1, most))
 			local pieces = 0
@@ -310,12 +363,14 @@ local function build(api: any, forge: any): Over
 		end
 	end
 	add("Close", 8, 44, nil, "close", api.close, "ui.close")
-	add("Details", 58, 82, "Details", nil, function()
-		api.open("chances", "forge")
-	end, "ui.page")
-	add("Books", 146, 44, nil, "book", function()
-		api.open("pages")
-	end, "ui.page")
+	if not first then
+		add("Details", 58, 82, "Details", nil, function()
+			api.open("chances", "forge")
+		end, "ui.page")
+		add("Books", 146, 44, nil, "book", function()
+			api.open("pages")
+		end, "ui.page")
+	end
 
 	-- ───────────── what changes ─────────────
 
@@ -336,9 +391,9 @@ local function build(api: any, forge: any): Over
 			hold(true)
 			clear(false)
 			dials.slide(true)
-			local first = good()
-			if (State.view.forges or 0) == 0 and not next(mix) and first and not Motion.calm() then
-				finger = teach(layer, shelf:spot(first), hands:spots()[3], s)
+			local best = good()
+			if first and not next(mix) and best then
+				finger = teach(layer, shelf:spot(best), hands:spots()[3], s)
 			end
 		end,
 		aside = function(on)
@@ -400,10 +455,13 @@ function Forge.again(api: any)
 		mine.begin()
 	end
 end
--- a show is over, or the server said no: the player stands at the forge again
+-- a show is over, or the server said no: the player stands at the forge again. With the first beast the way leads on
 function Forge.back(api: any)
 	asked = false
-	if over then
+	if novice and (Link.State.view.forges or 0) > 0 then
+		novice = false
+		api.close()
+	elseif over then
 		place3D:strain(0)
 		Forge.again(api)
 	end

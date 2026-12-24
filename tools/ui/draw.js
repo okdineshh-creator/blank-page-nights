@@ -312,7 +312,8 @@ window.show = (scene, frame) => {
   const [W, H] = scene.size;
   const root = el("div", { position: "absolute", left: "0", top: "0", width: W + "px", height: H + "px", overflow: "hidden" }, document.body);
   root.className = "screen";
-  if (scene.world && window.world) window.world(root, scene.world, W, H);
+  const world = scene.backs ? { backdrop: scene.backs[frame || 0] } : scene.world; // backs = a picture of the real place for every frame
+  if (world && window.world) window.world(root, world, W, H);
   for (const g of scene.frames[frame || 0]) {
     g.s = 1; [g.x, g.y, g.w, g.h] = g.r;
     layout(g);

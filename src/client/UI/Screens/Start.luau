@@ -126,7 +126,7 @@ function Start.build(clean: any, hide: (boolean) -> (), wait: number?)
 		while alive do
 			local view = State.view
 			if view then
-				local needBook, needClan = view.book == "", view.book ~= "" and view.clan == ""
+				local needBook, needClan = view.book == "", view.book ~= "" and view.clan == "" and not view.opening
 				if needBook then
 					bookAt = os.clock()
 					if not shown then
@@ -140,7 +140,7 @@ function Start.build(clean: any, hide: (boolean) -> (), wait: number?)
 				elseif shown == "clan" and not needClan then
 					task.wait(0.7)
 					away()
-				elseif not needBook and not needClan then
+				elseif not needBook and view.clan ~= "" then
 					return
 				end
 			end

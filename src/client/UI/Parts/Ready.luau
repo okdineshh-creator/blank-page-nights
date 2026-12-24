@@ -48,6 +48,8 @@ function Ready.of(view: any): { [string]: boolean }
 	if view.loot then
 		ready.forge, ready.power = forge(view)
 	end
+	-- the next step for the beast at your side, or the next level of the grimoire
+	ready.enhance = ready.book or (view.beasts[view.beast] ~= nil and Forge.starCost(view, view.beast) ~= nil)
 	for slot in view.skills or {} do
 		ready.skills = ready.skills or view.ink >= Skills.price(view, slot)
 	end

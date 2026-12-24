@@ -32,7 +32,10 @@ export type Now = {
 	lean: { [string]: number }, toward: string?, share: number, -- how much of each magic, and the strongest one
 	beast: string?, units: number, -- who comes most likely, and how likely
 	factor: number, pairs: number, -- how many neighbours have the same magic, and what that makes
+	rite: Rite?, -- only while a Devil Emblem lies in a bowl
 }
+-- what the rite of a devil asks for, what of it is there, and the chance of one forge when it is all there, in percent
+export type Rite = { emblems: number, of: number, luck: number, lucky: boolean, ink: boolean, chance: number }
 type Show = (Now, boolean) -> () -- true = an emblem has just landed or left, so the numbers may jump
 
 -- 3.01 -> 301%
@@ -92,6 +95,8 @@ local function luck(holder: Frame, s: number): Show
 	local _, loot = part(2, "power", C.gold, false)
 	local inkCell, ink = part(3, "ink", Content.rank.E.color, false)
 
+	-- the fire burns right behind it, so it stands on a breath of darkness
+	Make.glow(holder, at(0.95, 0, 0, 104 * s), at(0.5, 0, 0, 46 * s), C.ink, 0.62, { ZIndex = 0, Name = "Dark" })
 	local line = Make.box(holder, at(1, 0, 0, 56 * s), at(0, 0, 0, 22 * s), { Name = "Luck" })
 	Make.list(line, true, 9 * s, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
 	local word = Make.word(line, "title", 34 * s, "Luck", C.goldPale, { LayoutOrder = 1 })
@@ -121,7 +126,7 @@ local function luck(holder: Frame, s: number): Show
 		if gain > 0 then
 			Burst.sparks(holder, at(0.5, 40 * s, 0, 50 * s), C.goldPale, { count = 14, reach = 120 * s, size = 10 * s })
 			Burst.ring(holder, at(0.5, 40 * s, 0, 50 * s), C.gold, 60 * s, 230 * s, 0.35)
-			Burst.rise(holder, at(0.5, 150 * s, 0, 56 * s), "+" .. whole(gain), C.easy, 24 * s)
+			Burst.rise(holder, at(0.5, 128 * s, 0, 66 * s), "+" .. whole(gain), C.easy, 22 * s)
 		end
 	end
 end
@@ -247,40 +252,68 @@ local function factor(holder: Frame, c: number): Show
 	end
 end
 
+-- ───────────── the rite of a devil ─────────────
+
+-- three things that have to come together, each with a tick once it is there. It promises nothing, and says so
+local function rite(holder: Frame, c: number): Show
+	local size = math.max(15, 18 * c)
+	Page.loud(holder, "title", 26 * c, "Devil rite", Content.devil.light, { Size = at(1, 0, 0, 26 * c), TextXAlignment = RIGHT })
+	local rows: { { box: Frame, words: TextLabel, on: boolean? } } = {}
+	for i = 1, 3 do
+		local y = (30 + (i - 1) * 24) * c
+		rows[i] = {
+			box = Make.box(holder, at(0, 20 * c, 0, 20 * c), at(1, -20 * c, 0, y), { Name = `Tick{i}` }),
+			words = Page.loud(holder, "label", size, "", C.parchment, { Size = at(1, -27 * c, 0, 20 * c), Position = at(0, 0, 0, y), TextXAlignment = RIGHT }),
+		}
+	end
+	local sum = Page.loud(holder, "label", size, "", C.goldPale, { Size = at(1, 0, 0, 20 * c), Position = at(0, 0, 0, 104 * c), TextXAlignment = RIGHT })
+	Page.loud(holder, "label", math.max(14, 15 * c), "Nothing is promised", C.textQuiet, { Size = at(1, 0, 0, 18 * c), Position = at(0, 0, 0, 124 * c), TextXAlignment = RIGHT })
+	return function(now, loud)
+		local it = now.rite
+		holder.Visible = it ~= nil
+		if not it then
+			return
+		end
+		local words = { `{it.emblems} of {it.of} Devil Emblems`, `{whole(it.luck)} luck`, "Devil Ink" }
+		for i, on in { it.emblems >= it.of, it.lucky, it.ink } do
+			local row = rows[i]
+			row.words.Text, row.words.TextColor3 = words[i], if on then C.white else C.textQuiet
+			if row.on ~= on then
+				row.box:ClearAllChildren()
+				local sign = Icon.draw(row.box, if on then "check" else "close", if on then 18 * c else 12 * c, if on then C.easy else C.textQuiet, C.ink)
+				sign.AnchorPoint, sign.Position = MIDDLE, CENTRE
+				if on and loud then
+					Motion.pop(row.box, 2, "quick")
+				end
+				row.on = on
+			end
+		end
+		sum.Text = `All three: {it.chance}% on this forge`
+	end
+end
+
 -- ───────────── all of them ─────────────
 
+export type Group = {
+	holder: (name: string, w: number, h: number, x: number, y: number, dx: number, dy: number) -> Frame,
+	slide: (boolean) -> (), strain: (number) -> (), swallow: (Vector2) -> (),
+}
 export type Dials = { show: Show, slide: (boolean) -> (), strain: (number) -> (), swallow: (Vector2) -> () }
 
-function Dials.new(layer: Instance, place: Place): Dials
-	local s = place.s
-	type Holder = { box: Frame, grow: UIScale, home: UDim2, away: UDim2 }
-	local holders: { Holder } = {}
-	-- one group of numbers, by its middle. It waits outside the screen until it slides in
-	local function holder(name: string, w: number, h: number, x: number, y: number, dx: number, dy: number): Frame
-		local home = at(0, x + w / 2, 0, y + h / 2)
-		local box = Make.box(layer, at(0, w, 0, h), home + at(0, dx, 0, dy), { AnchorPoint = MIDDLE, ZIndex = 4, Name = name })
-		table.insert(holders, { box = box, grow = Make.new("UIScale", box, { Name = "Pop" }), home = home, away = home + at(0, dx, 0, dy) })
-		return box
-	end
-	-- the words must not cover the forge, so they are as large as a quarter of the screen allows
-	local c = math.min(s, place.side / 168)
-	local from, to = Fit.top + 2, place.h - 62 * s
-	local edge = place.w - place.right - 12
-	local show = {
-		luck(holder("Luck", 360 * s, 80 * s, place.x - 180 * s, 0, 0, -110 * s), s),
-		ranks(holder("Ranks", place.side, to - from, place.left + 10, from, -place.side - 60, 0), s, to - from),
-		lean(holder("Lean", 230 * c, 82 * c, edge - 230 * c, 60, 260 * c, 0), c),
-		factor(holder("Factor", 230 * c, 50 * c, edge - 230 * c, 60 + 92 * c, 260 * c, 0), c),
-	}
+-- things that float around the forge together
+function Dials.group(layer: Instance): Group
+	local all: { { box: Frame, grow: UIScale, home: UDim2, away: UDim2 } } = {}
 	return {
-		show = function(now, loud)
-			for _, fn in show do
-				fn(now, loud)
-			end
+		-- one of them, by its corner. It waits outside the screen, dx and dy away, until it slides in
+		holder = function(name, w, h, x, y, dx, dy)
+			local home = at(0, x + w / 2, 0, y + h / 2)
+			local box = Make.box(layer, at(0, w, 0, h), home + at(0, dx, 0, dy), { AnchorPoint = MIDDLE, ZIndex = 4, Name = name })
+			table.insert(all, { box = box, grow = Make.new("UIScale", box, { Name = "Pop" }), home = home, away = home + at(0, dx, 0, dy) })
+			return box
 		end,
 		-- in from the edges, or out over them
 		slide = function(on)
-			for i, one in holders do
+			for i, one in all do
 				if on then
 					one.grow.Scale = 1
 					one.box.Position = one.away
@@ -290,20 +323,49 @@ function Dials.new(layer: Instance, place: Place): Dials
 				end
 			end
 		end,
-		-- the numbers tremble while the forge is under pressure, more and more
+		-- they tremble while the forge is under pressure, more and more
 		strain = function(share)
 			local far = if Motion.calm() then 0 else 5 * share * share
-			for _, one in holders do
+			for _, one in all do
 				one.box.Position = one.home + UDim2.fromOffset(px(far * (math.random() * 2 - 1)), px(far * (math.random() * 2 - 1)))
 			end
 		end,
 		-- and then the forge pulls them in
 		swallow = function(mould)
-			for _, one in holders do
+			for _, one in all do
 				Motion.over(one.box, 0.16, { Position = UDim2.fromOffset(mould.X, mould.Y) }, QUAD, IN)
 				Motion.over(one.grow, 0.16, { Scale = 0 }, QUAD, IN)
 			end
 		end,
+	}
+end
+
+function Dials.new(layer: Instance, place: Place): Dials
+	local s = place.s
+	local group = Dials.group(layer)
+	local holder = group.holder
+	-- the words must not cover the forge, so they are as large as a quarter of the screen allows
+	local c = math.min(s, place.side / 168)
+	local from, to = Fit.top + 2, place.h - 62 * s
+	local edge = place.w - place.right - 12
+	local kind = holder("Lean", 230 * c, 82 * c, edge - 230 * c, 60, 260 * c, 0)
+	local strength = holder("Factor", 230 * c, 50 * c, edge - 230 * c, 60 + 92 * c, 260 * c, 0)
+	local show = {
+		luck(holder("Luck", 360 * s, 80 * s, place.x - 180 * s, 0, 0, -110 * s), s),
+		ranks(holder("Ranks", place.side, to - from, place.left + 10, from, -place.side - 60, 0), s, to - from),
+		lean(kind, c),
+		factor(strength, c),
+		rite(holder("Rite", 230 * c, 144 * c, edge - 230 * c, 60, 260 * c, 0), c),
+	}
+	return {
+		show = function(now, loud)
+			-- a rite needs all the room on the right
+			kind.Visible, strength.Visible = now.rite == nil, now.rite == nil
+			for _, fn in show do
+				fn(now, loud)
+			end
+		end,
+		slide = group.slide, strain = group.strain, swallow = group.swallow,
 	}
 end
 

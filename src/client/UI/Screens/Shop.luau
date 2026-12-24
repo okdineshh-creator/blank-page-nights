@@ -1,7 +1,6 @@
 --!strict
 -- The shop. Right page: everything for sale in two groups. Left page: exactly what the chosen thing does, its live
 -- price and one button. Nothing blinks or runs out, and things that are not for sale are never shown.
-local MarketplaceService = game:GetService("MarketplaceService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
@@ -19,6 +18,7 @@ local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
 local Plate = require(Parts.Plate)
+local Price = require(Parts.Price)
 local Timers = require(Parts.Timers)
 local Words = require(Parts.Words)
 
@@ -26,7 +26,6 @@ local C = Theme.Color
 local at = Fit.at
 local CENTER = Enum.TextXAlignment.Center
 local MIDDLE = Vector2.new(0.5, 0.5)
-local ROBUX = utf8.char(0xE002) -- Roblox draws its own sign for this letter
 
 local Shop = {}
 
@@ -37,7 +36,7 @@ local LOOK: { [string]: { icon: string, magic: string } } = {
 	starter = { icon = "gift", magic = "earth" }, power30 = { icon = "power", magic = "fire" }, levels10 = { icon = "up", magic = "frost" },
 	levels30 = { icon = "up", magic = "water" }, catchUp = { icon = "map", magic = "air" }, party = { icon = "xp", magic = "sound" },
 	bigBag = { icon = "bag", magic = "earth" }, giantBag = { icon = "bag", magic = "fire" }, magnet = { icon = "reach", magic = "glass" }, doubleLoot = { icon = "chest", magic = "water" },
-	devilInk = { icon = "devil", magic = "fire" }, luckyInk = { icon = "luck", magic = "earth" }, ultraLuck = { icon = "luck", magic = "sound" }, ultraLuck5 = { icon = "luck", magic = "ink" },
+	keepPower = { icon = "rebirth", magic = "storm" }, devilInk = { icon = "devil", magic = "fire" }, luckyInk = { icon = "luck", magic = "earth" }, ultraLuck = { icon = "luck", magic = "sound" }, ultraLuck5 = { icon = "luck", magic = "ink" },
 }
 local function look(item: any): (string, any)
 	local l = LOOK[item.id]
@@ -48,38 +47,17 @@ local function owned(view: any, item: any): boolean
 	return item.kind == "pass" and view.owned ~= nil and view.owned[item.id] == true
 end
 
--- what this player can buy now or already has, in order. The server leaves out everything without a product id
+-- What this player can buy now or already has, in order. The server leaves out everything without a product id. The
+-- stations of Power Level Grinding are only sold where they stand
 local function onSale(view: any, group: string?): { any }
 	local out: { any } = {}
 	for _, item in Content.shop do
 		local mine = owned(view, item)
-		if (mine or (view.sale and view.sale[item.id])) and (group == nil or (item.kind == "pass") == (group == "pass")) then
+		if item.group ~= "yard" and (mine or (view.sale and view.sale[item.id])) and (group == nil or (item.kind == "pass") == (group == "pass")) then
 			table.insert(out, item)
 		end
 	end
 	return out
-end
-
--- ───────────── live prices ─────────────
-local KEEP = 300 -- seconds a price is trusted
-local prices: { [string]: { robux: number, at: number } } = {}
--- calls fn with our own price at once, then with the one Roblox reports for this player
-local function price(item: any, fn: (number) -> ())
-	local known = prices[item.id]
-	fn(if known then known.robux else item.price)
-	if item.productId == 0 or (known and os.clock() - known.at < KEEP) then
-		return
-	end
-	task.spawn(function()
-		local ok, info = pcall(function(): any
-			return MarketplaceService:GetProductInfoAsync(item.productId, if item.kind == "pass" then Enum.InfoType.GamePass else Enum.InfoType.Product)
-		end)
-		local robux = if ok and type(info) == "table" then info.PriceInRobux else nil
-		if type(robux) == "number" then
-			prices[item.id] = { robux = robux, at = os.clock() }
-			fn(robux)
-		end
-	end)
 end
 
 -- ───────────── left page: one thing ─────────────
@@ -175,18 +153,18 @@ local function one(page: Frame, spread: any, clean: any, item: any)
 	end, { text = if roomy then 34 else 25 })
 	local words = b:FindFirstChild("Words", true) :: TextLabel
 	local apart: TextLabel? = nil
-	price(item, function(robux)
+	Price.of(item, function(robux)
 		if not words.Parent then
 			return
 		end
-		words.Text = `Buy for {ROBUX} {Fmt.number(robux)}`
+		words.Text = `Buy for {Price.word(robux)}`
 		-- a pack says what its missing parts cost one by one, as long as Roblox shows this player our own prices
 		if apart then
 			apart:Destroy()
 			apart = nil
 		end
 		if item.gives and robux == item.price then
-			apart = Make.text(page, "label", small, `One by one {ROBUX} {Fmt.number(Rules.separate(view, item))}`, Page.quiet, { Size = at(0, w, 0, factsH), Position = at(0, pad, 0, y + textH), TextXAlignment = Enum.TextXAlignment.Right })
+			apart = Make.text(page, "label", small, `One by one {Price.word(Rules.separate(view, item))}`, Page.quiet, { Size = at(0, w, 0, factsH), Position = at(0, pad, 0, y + textH), TextXAlignment = Enum.TextXAlignment.Right })
 		end
 	end)
 end
@@ -219,9 +197,9 @@ local function tag(page: Frame, item: any, x: number, y: number, w: number, h: n
 		local done = Plate.gem(b, at(1, -4, 0, 4), 17, C.gold, { ZIndex = 4 })
 		Make.stroke(done, C.ink, 1.8)
 	else
-		price(item, function(robux)
+		Price.of(item, function(robux)
 			if note.Parent then
-				note.Text = `{ROBUX} {Fmt.number(robux)}`
+				note.Text = Price.word(robux)
 			end
 		end)
 	end

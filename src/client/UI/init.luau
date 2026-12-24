@@ -11,6 +11,7 @@ local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fit = require(script.Parts.Fit)
 local Keys = require(script.Parts.Keys)
 local Link = require(script.Parts.Link)
+local Posts = require(script.Parts.Posts)
 local Forge = require(script.Screens.Forge)
 local Guide = require(script.Screens.Guide)
 local Menu = require(script.Screens.Menu)
@@ -20,7 +21,7 @@ local Toast = require(script.Screens.Toast)
 
 local UI = {}
 
-local ALWAYS = { "Tags", "Bars", "Deck", "Hud", "Fight", "BossBar", "Gate", "RoundCard", "Moment", "RunEnd", "Chapters" }
+local ALWAYS = { "Places", "Tags", "Bars", "Deck", "Hud", "Fight", "BossBar", "Gate", "RoundCard", "Moment", "RunEnd", "Chapters", "Daily", "Company" }
 local clean = Clean.new()
 local layers: { ScreenGui } = {}
 local covered: { [string]: boolean } = {} -- who is hiding the health bars and buttons right now
@@ -81,13 +82,22 @@ function UI.enter(id: string)
 end
 -- a stall in the lobby can have a name of its own for a page
 local STALLS = { sell = "loot", bag = "loot" }
--- where: a page of the book, a stall, "area:<id>" or "fight" (your best area)
+-- to Power Level Grinding ("grind") or back to the town ("square")
+function UI.travel(where: string)
+	Menu.close()
+	Link.call(Link.Actions, "ask", "Travel", where)
+end
+-- where: a page of the book, a stall, "area:<id>", "station:<spot>", "grind", "square" or "fight" (your best area)
 function UI.visit(where: string)
 	where = (STALLS :: any)[where] or where
 	local view = Link.State and Link.State.view
-	local area = string.match(where, "^area:(.+)$")
+	local area, station = string.match(where, "^area:(.+)$"), string.match(where, "^station:(.+)$")
 	if area then
 		UI.enter(area)
+	elseif station then
+		Posts.use(UI, station)
+	elseif where == "grind" or where == "square" then
+		UI.travel(where)
 	elseif where == "fight" and view then
 		UI.fight()
 	elseif Menu.pages[where] then

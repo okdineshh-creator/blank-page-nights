@@ -186,7 +186,10 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 		end))
 	end
 	on("round", function(e)
-		if e.kind == "wave" then
+		local book = if e.opening and Link.State then Content.book[Link.State.view.book] else nil
+		if book then -- the first fight of the game introduces the new grimoire
+			say(book.name, Content.element[book.element].light, 1.8, "title", 58)
+		elseif e.kind == "wave" then
 			wave(e)
 		else
 			boss(e)

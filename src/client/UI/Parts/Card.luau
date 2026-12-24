@@ -10,6 +10,7 @@ local Motion = require(script.Parent.Motion)
 local Page = require(script.Parent.Page)
 local Piece = require(script.Parent.Piece)
 local Plate = require(script.Parent.Plate)
+local Secret = require(script.Parent.Secret)
 local Show = require(script.Parent.Show)
 
 local C = Theme.Color
@@ -27,8 +28,10 @@ export type Options = {
 	met: boolean, -- false = a dark shape on old paper
 	veil: boolean?, -- met, but not yours yet
 	star: number?, mostStars: number?,
+	level: number?, -- "Lv 3" in the other corner, from level 2 on
 	tier: number?, wait: number?,
 	still: boolean?, -- stands still: for pages with many cards
+	secret: boolean?, -- a devil that is not yours: only a shape in the dark
 }
 export type Card = { box: TextButton, on: (boolean) -> (), use: (boolean, Color3?) -> (), beat: () -> () }
 
@@ -36,7 +39,7 @@ function Card.new(parent: Instance, clean: any, o: Options, fn: (() -> ())?): Ca
 	local b = Button.bare(parent, at(0, o.w, 0, o.h), at(0, o.x, 0, o.y), fn or function() end, nil, "ui.tap")
 	b.Name = o.name or o.id
 	b.Active = fn ~= nil
-	local met = o.met
+	local met = o.met or o.secret == true
 	local panel = Plate.panel(b, UDim2.fromScale(1, 1), UDim2.new(), if met then o.magic.deep else C.oldPage, 2)
 	panel.ClipsDescendants = true
 	local edge = panel:FindFirstChildOfClass("UIStroke") :: UIStroke
@@ -47,12 +50,16 @@ function Card.new(parent: Instance, clean: any, o: Options, fn: (() -> ())?): Ca
 	else
 		Plate.hatch(panel, UDim2.fromScale(1, 1), UDim2.new(), C.goldDeep, 0.13, 6, 45)
 	end
-	local sign = Icon.draw(panel, Icon.ofElement(o.magic.id), math.min(o.w, o.h) * 0.66, tone, back, back:Lerp(tone, 0.5))
-	sign.AnchorPoint, sign.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.44)
 	local words = if o.name and met then math.clamp(o.h * 0.19, 15, 20) else 0
-	clean:add(Show.model(panel, o.kind, o.id, at(1, -4, 1, -4 - words * 0.7), at(0, 2, 0, 2), {
-		tier = o.tier, wait = o.wait, dark = not met, fade = 0.3, still = o.still,
-	}))
+	if o.secret then
+		Secret.draw(panel, math.min(o.w, o.h) * 0.72, UDim2.fromScale(0.5, 0.42))
+	else
+		local sign = Icon.draw(panel, Icon.ofElement(o.magic.id), math.min(o.w, o.h) * 0.66, tone, back, back:Lerp(tone, 0.5))
+		sign.AnchorPoint, sign.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.44)
+		clean:add(Show.model(panel, o.kind, o.id, at(1, -4, 1, -4 - words * 0.7), at(0, 2, 0, 2), {
+			tier = o.tier, wait = o.wait, dark = not met, fade = 0.3, still = o.still,
+		}))
+	end
 	if o.name and met then
 		local shade = Make.box(panel, UDim2.fromScale(1, 0.45), UDim2.fromScale(0, 0.55), { BackgroundColor3 = C.ink, ZIndex = 2 })
 		Make.fade(shade, 90, { 0, 0, 1, 0.85 })
@@ -75,6 +82,7 @@ function Card.new(parent: Instance, clean: any, o: Options, fn: (() -> ())?): Ca
 		local x, y = if o.rank then seal + 3 else 5, if o.rank then 9 elseif o.rarity then 25 else 10
 		Page.stars(panel, o.star, o.mostStars or o.star, at(0, x, 0, y), 8)
 	end
+	Page.loud(panel, "number", 15, Piece.level(o.level), C.goldPale, { Size = at(1, -6, 0, 17), Position = at(0, 0, 0, if o.star and o.star > 0 then 18 else 3), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 4, Name = "Level" })
 	if o.wait then
 		Motion.arrive(b, o.wait * 0.7)
 	end

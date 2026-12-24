@@ -23,9 +23,10 @@ async function film(scene, output) {
   await Promise.all([...Array(parts).keys()].map(async (k) => {
     const browser = await pw.chromium.launch({ args: ["--allow-file-access-from-files"] });
     try {
-      const page = await open(browser, { ...scene, frames: scene.frames.slice(k * each, (k + 1) * each) });
+      const mine = (list) => list && list.slice(k * each, (k + 1) * each);
+      const page = await open(browser, { ...scene, frames: mine(scene.frames), backs: mine(scene.backs) });
       for (let i = k * each; i < Math.min(count, (k + 1) * each); i++) {
-        await page.evaluate((n) => { window.show(window.scene, n); }, i - k * each);
+        await page.evaluate((n) => { window.show(window.scene, n); return Promise.all([...document.images].map((im) => im.decode().catch(() => 0))); }, i - k * each);
         shots[i] = await page.screenshot({ type: "jpeg", quality: 92 });
       }
     } finally { await browser.close(); }

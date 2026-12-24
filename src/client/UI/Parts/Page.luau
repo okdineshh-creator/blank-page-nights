@@ -18,10 +18,10 @@ local Page = {
 	pad = 18, -- space between the edge of a page and what is written on it
 	quiet = C.goldDeep:Lerp(C.ink, 0.4), -- small brown words on paper, dark enough to read on a phone
 	-- pages that share a tab
-	lootTabs = { { id = "loot", word = "Sell" }, { id = "forge", word = "Forge" }, { id = "pages", word = "Books" }, { id = "power", word = "Power" } },
-	bookTabs = { { id = "book", word = "Grimoire" }, { id = "skills", word = "Skills" }, { id = "altar", word = "Altar" }, { id = "library", word = "Vessel" } },
+	lootTabs = { { id = "loot", word = "Sell" }, { id = "enhance", word = "Enhance" }, { id = "power", word = "Skills" }, { id = "forge", word = "Forge" }, { id = "pages", word = "Books" } },
+	bookTabs = { { id = "book", word = "Grimoire" }, { id = "skills", word = "Spells" }, { id = "altar", word = "Altar" }, { id = "library", word = "Vessel" } },
 	bondSigns = { "marked", "halfArmour", "armour", "united" }, -- the sign of each step of the bond with a beast
-	teamTabs = { { id = "beasts", word = "Beasts" }, { id = "train", word = "Train" }, { id = "allies", word = "Knights" } },
+	teamTabs = { { id = "beasts", word = "Beasts" }, { id = "train", word = "Grind" }, { id = "allies", word = "Knights" } },
 	moreTabs = { { id = "boards", word = "Leaders" }, { id = "collection", word = "Found" }, { id = "settings", word = "Settings" } },
 }
 
@@ -104,18 +104,18 @@ export type Tab = { id: string, word: string }
 function Page.tabs(parent: Instance, list: { Tab }, current: string, width: number, color: Color3, fn: (string) -> ()): number
 	local each, size = width / #list, if width > 340 then 24 else 18
 	if #list > 3 then
-		size *= 0.94 -- four words have to fit
+		size *= if #list > 4 then 0.88 else 0.94 -- all of them have to fit
 	end
 	for i, tab in list do
 		local on = tab.id == current
-		local b = Button.bare(parent, at(0, each, 0, size + 22), at(0, Page.pad + (i - 1) * each, 0, if size > 20 then 10 else 7), function()
+		local b = Button.bare(parent, at(0, each, 0, math.max(40, size + 22)), at(0, Page.pad + (i - 1) * each, 0, if size > 20 then 10 else 6), function()
 			if not on then
 				fn(tab.id)
 			end
 		end, nil, "ui.page")
 		b.Name = tab.word
 		if on then
-			local ribbon = Plate.blade(b, each - size * (if #list > 3 then 1.35 else 1.7), size * 1.5, UDim2.fromScale(0.5, 0.5), C.ink, nil, color)
+			local ribbon = Plate.blade(b, each - size * (if #list > 4 then 0.8 elseif #list > 3 then 1.35 else 1.7), size * 1.5, UDim2.fromScale(0.5, 0.5), C.ink, nil, color)
 			Motion.pop(ribbon, 0.8)
 		end
 		Make.text(b, "number", size, tab.word, if on then Make.over(color) else Page.quiet, { TextXAlignment = CENTER, ZIndex = 3 })
@@ -142,6 +142,21 @@ end
 -- the name of a page
 function Page.title(parent: Instance, words: string, x: number, y: number, size: number, width: number): TextLabel
 	return Make.text(parent, "title", size, words, C.textOnPage, { Size = at(0, width, 0, size), Position = at(0, x, 0, y) })
+end
+
+-- "< Level 2 >": the name of what lies open, with an arrow to the one before and the one after. step(-1 or 1)
+function Page.turner(parent: Instance, words: string, x: number, y: number, width: number, size: number, color: Color3, back: boolean, on: boolean, step: (number) -> ())
+	for i, side in { "left", "right" } do
+		local b = Button.color(parent, "", at(0, size, 0, size), at(0, if i == 1 then x else x + width - size, 0, y), color, function()
+			step(if i == 1 then -1 else 1)
+		end, { sound = "ui.page" })
+		b.Name = side
+		local sign = Icon.draw(b:FindFirstChild("Paint", true) :: Frame, side, size * 0.42, Make.over(color), color)
+		sign.AnchorPoint, sign.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+		Button.enable(b, if i == 1 then back else on)
+	end
+	local text = math.min(size * 0.72, (width - 2 * size - 10) / (#words * 0.46))
+	Make.text(parent, "title", text, words, C.textOnPage, { Size = at(0, width, 0, size), Position = at(0, x, 0, y), TextXAlignment = CENTER })
 end
 
 -- a small quiet label above a number or a row

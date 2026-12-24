@@ -18,7 +18,7 @@ local Plate = require(Parts.Plate)
 local C = Theme.Color
 local at = Fit.at
 local MIDDLE, CENTRE = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
-local BOWLS = 5
+local REST, FLY = 0.08, 0.18 -- seconds the luck of an emblem stands over its bowl, and until it hits its number
 
 local Hands = {}
 
@@ -26,7 +26,7 @@ export type Mix = { [number]: string }
 -- what the scene around knows
 export type Help = {
 	enough: (string) -> boolean, -- is there one more emblem of this kind on the ledge
-	gain: (string) -> string, -- the luck one of them brings, in words
+	gain: (string) -> string, -- the luck one of them brings, in words. "" = no numbers yet
 	luck: Vector2, -- where that luck flies to
 	took: () -> (), -- the ledge has to count again
 	changed: (boolean) -> (), -- the numbers have to move. true = because an emblem landed or left
@@ -40,8 +40,9 @@ local function put(place: Vector2): UDim2
 	return UDim2.fromOffset(place.X, place.Y)
 end
 
--- mix = what is in which bowl, also what is still on its way there. It belongs to the scene and stays when this is gone
-function Hands.new(layer: ScreenGui, s: number, forge: any, mix: Mix, help: Help): any
+-- mix = what is in which bowl, also what is still on its way there. It belongs to the scene and stays when this is gone.
+-- bowls = how many can be filled, four for the first beast and five later
+function Hands.new(layer: ScreenGui, s: number, forge: any, mix: Mix, bowls: number, help: Help): any
 	local self: any = { shut = false } -- shut = nothing can be moved any more
 	local all: { Bowl } = {}
 	local carry: Carry? = nil
@@ -52,7 +53,7 @@ function Hands.new(layer: ScreenGui, s: number, forge: any, mix: Mix, help: Help
 	-- ───────────── what lies where ─────────────
 
 	function self:free(): number?
-		for i = 1, BOWLS do
+		for i = 1, bowls do
 			if not mix[i] then
 				return i
 			end
@@ -82,16 +83,17 @@ function Hands.new(layer: ScreenGui, s: number, forge: any, mix: Mix, help: Help
 
 	-- the luck it brings flies up, and the numbers jump when it arrives
 	local function rise(i: number, id: string)
-		if Motion.calm() then
+		local words = help.gain(id)
+		if Motion.calm() or words == "" then
 			help.changed(true)
 			return
 		end
-		local label = Make.word(layer, "number", 30 * s, help.gain(id), C.easy, { AnchorPoint = MIDDLE, Position = put(all[i].middle), ZIndex = 22, Name = "Gain" })
+		local label = Make.word(layer, "number", 30 * s, words, C.easy, { AnchorPoint = MIDDLE, Position = put(all[i].middle), ZIndex = 22, Name = "Gain" })
 		Make.outline(label, C.ink, 2.4)
 		Motion.pop(label, 0.4, "tap")
 		Link.sound("dial.fly")
-		Motion.over(label, 0.24, { Position = put(help.luck) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0.1)
-		task.delay(0.34, function()
+		Motion.over(label, FLY, { Position = put(help.luck) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, REST)
+		task.delay(REST + FLY, function()
 			label:Destroy()
 			if not gone then
 				help.changed(true)
@@ -142,7 +144,7 @@ function Hands.new(layer: ScreenGui, s: number, forge: any, mix: Mix, help: Help
 	end
 	-- lays in what the bowls should hold, and gives back what the player does not have any more
 	function self:settle(missing: (string) -> boolean)
-		for i = BOWLS, 1, -1 do
+		for i = bowls, 1, -1 do
 			local id = mix[i]
 			if id and missing(id) then
 				empty(i)
@@ -159,7 +161,8 @@ function Hands.new(layer: ScreenGui, s: number, forge: any, mix: Mix, help: Help
 	local function mark(near: number?)
 		forge:near(near)
 		for i, bowl in all do
-			Motion.to(bowl.grow, "quick", { Scale = if near == i then 1.5 elseif carry then 1.2 else 1 })
+			bowl.hint.Visible = not bowl.landed and near ~= i -- the forge itself lights up the nearest one
+			Motion.to(bowl.grow, "quick", { Scale = if carry then 1.25 else 1 })
 		end
 	end
 	local function lift(id: string, n: number?, from: number?, finger: Vector2): boolean
@@ -253,7 +256,7 @@ function Hands.new(layer: ScreenGui, s: number, forge: any, mix: Mix, help: Help
 					Link.sound("emblem.lift")
 					self:send(id, i)
 				else
-					help.say("All five bowls are full")
+					help.say("The bowls are full")
 				end
 			end,
 			lift = function(finger)
@@ -264,7 +267,7 @@ function Hands.new(layer: ScreenGui, s: number, forge: any, mix: Mix, help: Help
 	end
 
 	local size = 0
-	for i = 1, BOWLS do
+	for i = 1, bowls do
 		local middle: Vector2 = forge:spot(i)
 		if i == 1 then
 			size = math.clamp((forge:spot(2) - middle).Magnitude / Fit.unit, 44, 110)

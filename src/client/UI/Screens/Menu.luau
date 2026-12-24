@@ -19,7 +19,7 @@ local MAGIC = Content.element
 local TABS: { Spread.Tab } = {
 	{ id = "home", word = "You", icon = "power", color = MAGIC.storm.main },
 	{ id = "map", word = "Map", icon = "map", color = MAGIC.air.main },
-	{ id = "loot", word = "Loot", icon = "chest", color = MAGIC.fire.main },
+	{ id = "loot", word = "Market", icon = "chest", color = MAGIC.fire.main },
 	{ id = "book", word = "Book", icon = "book", color = MAGIC.paper.deep },
 	{ id = "team", word = "Team", icon = "beast", color = MAGIC.water.main },
 	{ id = "shop", word = "Shop", icon = "crown", color = MAGIC.glass.main },
@@ -29,7 +29,7 @@ local TABS: { Spread.Tab } = {
 local PAGES: { [string]: { file: string, tab: string } } = {
 	home = { file = "Home", tab = "home" }, rebirth = { file = "Rebirth", tab = "home" }, welcome = { file = "Welcome", tab = "home" },
 	map = { file = "Map", tab = "map" },
-	loot = { file = "Sell", tab = "loot" }, forge = { file = "", tab = "loot" }, pages = { file = "ForgeBook", tab = "loot" }, power = { file = "Upgrades", tab = "loot" },
+	loot = { file = "Sell", tab = "loot" }, enhance = { file = "Enhance", tab = "loot" }, forge = { file = "", tab = "loot" }, pages = { file = "ForgeBook", tab = "loot" }, power = { file = "Upgrades", tab = "loot" },
 	book = { file = "Grimoire", tab = "book" }, skills = { file = "Spells", tab = "book" }, altar = { file = "Altar", tab = "book" }, library = { file = "Vessel", tab = "book" },
 	chances = { file = "Chances", tab = "book" },
 	beasts = { file = "Beasts", tab = "team" }, train = { file = "Train", tab = "team" }, allies = { file = "Allies", tab = "team" },
@@ -37,7 +37,7 @@ local PAGES: { [string]: { file: string, tab: string } } = {
 	settings = { file = "Settings", tab = "more" }, boards = { file = "Boards", tab = "more" }, collection = { file = "Collection", tab = "more" },
 }
 local FIRST = { home = "home", map = "map", loot = "loot", book = "book", team = "beasts", shop = "shop", more = "boards" }
-local ORDER = { "home", "rebirth", "map", "loot", "forge", "pages", "power", "book", "skills", "altar", "library", "chances", "beasts", "train", "allies", "shop", "boards", "collection", "settings" }
+local ORDER = { "home", "rebirth", "map", "loot", "enhance", "power", "forge", "pages", "book", "skills", "altar", "library", "chances", "beasts", "train", "allies", "shop", "boards", "collection", "settings" }
 
 local spread: Spread.Spread? = nil
 local letGo: { () -> () } = {} -- gives the controller back when the book closes

@@ -87,11 +87,7 @@ local function left(page: Frame, spread: any, inner: any, api: any, recipe: any,
 	local book = Content.book[recipe.book]
 	local magic = Content.element[book.element]
 	local owned = view.books[book.id] ~= nil
-	local needs = {}
-	for id, n in recipe.needs do
-		table.insert(needs, { id = id, n = n })
-	end
-	Piece.sort(needs)
+	local needs = Piece.heaps(recipe.needs)
 	-- seven kinds fill two columns, one or two get a row each
 	local columns = if #needs > 3 then 2 else 1
 	local lines = math.ceil(#needs / columns)

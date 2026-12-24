@@ -151,7 +151,7 @@ end }
 -- later: a beast trains while its owner looks around
 Scenes.townMid = { play = function(stage)
 	stage.State.play("mid")
-	stage.State.set({ training = { target = "bell", beast = "drownlight", place = 3, since = 1.8e9, rate = 2640, earned = 48210, streak = 0 } })
+	stage.State.set({ training = { target = "L1S3", beast = "drownlight", since = 1.8e9, rate = 2640, earned = 48210, heat = 5, found = { n = 7, id = "gear" } } })
 	stage.UI.start()
 	return { settle = 1, world = { element = "sound", colour = 0.8 } }
 end }
@@ -393,6 +393,20 @@ Scenes.sell = page("loot", "mid")
 Scenes.sellNew = page("loot", "early")
 Scenes.forge = page("forge", "mid")
 Scenes.forgeNew = page("forge", "early")
+-- the very first forging: a new player with four scraps of paper
+local function newcomer(stage)
+	stage.State.set({ forges = 0, loot = { scrap = 4 }, beasts = {}, beast = "", ups = {}, lucky = 0, ultra = 0 })
+	stage.run(1)
+end
+Scenes.forgeFirst = page("forge", "early", newcomer)
+Scenes.forgeFirstFull = page("forge", "early", function(stage)
+	newcomer(stage)
+	for _ = 1, 4 do
+		press(stage, "Paper Scrap")
+		stage.run(0.5)
+	end
+	stage.run(1)
+end)
 -- a picture of the real forge, if tools/library has drawn one for this screen
 local function forgeBack(stage)
 	for name, size in { phone = 812, small = 667, tablet = 1024, desktop = 1920, studio = 1362 } do
@@ -416,6 +430,76 @@ Scenes.forgeFull = { play = function(stage)
 	end
 	return { settle = 0.7, world = { element = "sound", colour = 0.8, backdrop = forgeBack(stage) } }
 end }
+-- One forging from the first emblem to the fire, with a finger, for tools/ui/forgefilm.py. notes = every call to the forge
+-- and every sound with its second, so that the real forge can be filmed doing the same
+local function forging(begin, story, seconds)
+	return { play = function(stage)
+		local Library, Sound = stage.need("Library"), stage.need("Controllers/Sound")
+		local function find(name)
+			for _, item in stage.player:FindFirstChild("PlayerGui").Forge:GetDescendants() do
+				if item.Name == name and item:IsA("TextButton") then
+					return item
+				end
+			end
+			error("no button called " .. name)
+		end
+		local function carry(at, name, bowl)
+			stage.later(at, function()
+				stage.place()
+				local to = find("Socket" .. bowl)
+				stage.drag(find(name), to.AbsolutePosition + to.AbsoluteSize / 2, 0.5)
+			end)
+		end
+		local function touch(at, name, hold)
+			stage.later(at, function()
+				stage.drag(find(name), nil, hold or 0.15)
+				if not hold then
+					stage.tap(find(name))
+				end
+			end)
+		end
+		begin(stage)
+		stage.UI.start()
+		stage.run(0.5)
+		stage.UI.open("forge")
+		story(carry, touch)
+		return { film = seconds, notes = function(began)
+			local out = { calls = {}, sounds = {} }
+			for i, call in Library.calls do
+				out.calls[i] = { math.max(0, call[1] - began), call[2], call[3], call[4] }
+			end
+			for i, sound in Sound.log do
+				out.sounds[i] = { sound[1] - began, sound[2], sound[3], sound[4] }
+			end
+			return out
+		end }
+	end }
+end
+-- what the player of tools/loop.sh carries home, so that both films fit together
+Scenes.forgeFilm = forging(function(stage)
+	stage.State.play("mid")
+	stage.State.set({ loot = { shard = 8, bone = 9, feather = 14, horn = 3, gem = 5, frostTear = 1 }, ultra = 1, lucky = 1, ups = {}, kills = 0, forges = 9 })
+end, function(carry, touch)
+	carry(1, "Dawn Gem", 3)
+	carry(1.95, "Bright Feather", 1)
+	carry(2.95, "Bright Feather", 2)
+	touch(3.95, "Bright Feather")
+	touch(4.6, "Frost Tear")
+	touch(5.75, "Ultra Luck")
+	touch(6.95, "Gold", 1.35)
+end, 8.6)
+-- the very first one: four scraps of paper, and the beast is certain
+Scenes.firstFilm = forging(function(stage)
+	stage.State.play("early")
+	stage.State.set({ book = "matchbook", books = { matchbook = { n = 1 } } })
+	newcomer(stage)
+end, function(carry, touch)
+	carry(2.2, "Paper Scrap", 1)
+	carry(3.4, "Paper Scrap", 2)
+	touch(4.6, "Paper Scrap")
+	touch(5.3, "Paper Scrap")
+	touch(6.9, "Gold", 1.35)
+end, 8.5)
 Scenes.forgeLate = page("forge", "late")
 -- Devil Ink still covers seven forges
 Scenes.forgeDevil = page("forge", "mid", function(stage)
@@ -426,10 +510,70 @@ Scenes.forgeWish = page("forge", "early", function(stage)
 	press(stage, "Lucky Ink")
 	stage.run(1)
 end)
+-- emblems from three levels and three Devil Emblems, and a beast that was forged on level 3
+local MANY = { scrap = 182, shard = 96, gear = 44, ["scrap.2"] = 60, ["shard.2"] = 88, ["bone.2"] = 31, ["feather.2"] = 12, ["scale.3"] = 24, ["feather.3"] = 33, ["bone.3"] = 48, ["gem.3"] = 3, ["bellTongue.3"] = 4, devilEmblem = 3 }
+local function levels(stage)
+	local beasts = table.clone(stage.State.view.beasts)
+	beasts.drownlight = { star = 1, bond = 312, rank = "C", train = 5200, factor = 1.15, level = 3 }
+	stage.State.set({ loot = MANY, beasts = beasts, paidLuck = true })
+	stage.run(0.8)
+end
+Scenes.sellLevels = page("loot", "mid", levels)
+Scenes.enhanceLevels = page("enhance", "mid", levels)
+Scenes.beastsLevels = page("beasts", "mid", levels)
+Scenes.forgeLevels = page("forge", "mid", function(stage)
+	levels(stage)
+	press(stage, "Gold")
+	stage.run(1.8)
+end)
+Scenes.forgeRite = page("forge", "mid", function(stage)
+	levels(stage)
+	for _ = 1, 3 do
+		press(stage, "Devil Emblem")
+		stage.run(0.7)
+	end
+	press(stage, "Gold")
+	stage.run(1.5)
+end)
 Scenes.pages = page("pages", "mid")
 Scenes.upgrades = page("power", "mid")
+Scenes.upgradesMore = page("power", "mid", function(stage)
+	press(stage, "Leaf")
+	stage.run(0.6)
+end)
+Scenes.enhance = page("enhance", "mid")
+Scenes.enhanceNew = page("enhance", "early", function(stage)
+	stage.State.set({ beasts = {}, beast = "" })
+	stage.run(0.5)
+end)
 Scenes.skills = page("skills", "mid")
 Scenes.train = page("train", "mid")
+-- the grinding page with one station chosen, before the first rebirth
+local function grind(detail, patch)
+	return { play = function(stage)
+		stage.State.play("mid")
+		stage.State.set({ rebirths = 0 })
+		stage.State.set(patch or {})
+		stage.UI.start()
+		stage.run(0.3)
+		stage.UI.open("train", detail)
+		stage.run(1)
+		return { settle = 0.7, world = { element = "sound", colour = 0.8 } }
+	end }
+end
+Scenes.trainOn = grind(nil, { training = { target = "L1S3", beast = "drownlight", since = 1.8e9, rate = 2640, earned = 48210, heat = 5, found = { n = 7, id = "gear" } } })
+Scenes.chancesStation = { play = function(stage)
+	stage.State.play("mid")
+	stage.State.set({ rebirths = 0 })
+	stage.UI.start()
+	stage.run(0.3)
+	stage.UI.open("chances", "station:L2P")
+	stage.run(1)
+	return { settle = 0.7, world = { element = "sound", colour = 0.8 } }
+end }
+Scenes.trainBuy = grind("L2P")
+Scenes.trainShut = grind("L5S1", { level = 3 })
+Scenes.trainRebirth = grind("R2")
 Scenes.book = page("book", "mid")
 Scenes.bookEarly = page("book", "early", nil, "blankBook")
 Scenes.bookLate = page("book", "late", nil, "matchbook")
@@ -465,6 +609,7 @@ Scenes.beasts = page("beasts", "mid")
 Scenes.beastsNew = page("beasts", "early")
 Scenes.beastsOther = page("beasts", "mid", nil, "cairnhorn")
 Scenes.beastsLate = page("beasts", "late")
+Scenes.beastsDevil = page("beasts", "mid", nil, "overlord")
 Scenes.allies = page("allies", "mid")
 Scenes.alliesNew = page("allies", "early")
 Scenes.alliesFull = page("allies", "late", function(stage)
@@ -538,6 +683,60 @@ Scenes.signs = { play = function(stage)
 end }
 
 -- what floats above players
+-- the big signs in the world: every place of the town, and stations in every state
+Scenes.places = { play = function(stage)
+	local Fit, Make = stage.need("UI/Parts/Fit"), stage.need("UI/Parts/Make")
+	local Places = stage.need("UI/Screens/Places")
+	stage.State.play("mid")
+	stage.State.set({ rebirths = 0, training = { target = "L1S4", rate = 2640, earned = 48210, heat = 5 } })
+	local gui = Fit.layer("Signs", 1)
+	local V2 = stage.roblox.Vector2
+	local function cell(i, y, many, size)
+		local box = Make.box(gui, Fit.at(0, 230, 0, 124), Fit.at((i - 0.5) / many, 0, 0, y), { AnchorPoint = V2.new(0.5, 0) })
+		Make.new("UIScale", box, { Scale = size or 1 })
+		return box
+	end
+	local E, C = stage.shared("Content").element, stage.shared("Theme").Color
+	for i, p in { { "Sell", "sell", E.earth.main }, { "Enhance", "up", E.water.main }, { "Skills", "luck", E.storm.main }, { "Forge", "forge", C.gold }, { "Grimoires", "book", E.fire.main }, { "Leaders", "crown", C.goldPale } } do
+		Places.town(cell(i, 4, 6, if i > 3 then 0.8 else 1), p[1], p[2], p[3])
+	end
+	local Posts = stage.need("UI/Parts/Posts")
+	for i, id in { "L1S2", "L1S4", "L1R1", "L1R2", "L1P", "L5S1", "R2" } do
+		Places.station(cell(i, 176, 7), stage.State.view, Posts.get(stage.State.view, id))
+	end
+	return { world = "town", settle = 0.6 }
+end }
+
+-- the same signs where they really stand, over the first steps of the grinding hill. The picture behind comes from
+-- tools/world/look and shoot.js with the camera below
+local function hill(camera, name)
+	return { play = function(stage)
+		local Fit, Make = stage.need("UI/Parts/Fit"), stage.need("UI/Parts/Make")
+		local Places, Posts = stage.need("UI/Screens/Places"), stage.need("UI/Parts/Posts")
+		local V3, UDim2 = stage.roblox.Vector3, stage.roblox.UDim2
+		stage.State.play("mid")
+		stage.State.set({ rebirths = 0, waves = 40, training = { target = "L1S4", rate = 2640, earned = 48210, heat = 5 } })
+		local gui = Fit.layer("Signs", 1, true)
+		local cam = stage.roblox.CFrame.lookAt(V3.new(table.unpack(camera[1])), V3.new(table.unpack(camera[2])))
+		local zoom = stage.size.h / 2 / math.tan(math.rad(35))
+		local row = { 16, 30, 44, 58, -58, -44, -30, -16 } -- as in src/world/Grinding
+		for i = 1, 16 do
+			local post = Posts.at(stage.State.view, string.format("Station%02d", i))
+			local step = (i - 1) // 8
+			local p = cam:PointToObjectSpace(V3.new(121 + step * 22, 15 + step * 7, 84 - row[(i - 1) % 8 + 1]))
+			if post and p.Z < -8 and -p.Z < 120 then
+				local spot = UDim2.fromOffset(stage.size.w / 2 + p.X / -p.Z * zoom, stage.size.h / 2 - p.Y / -p.Z * zoom)
+				local box = Make.box(gui, Fit.at(0, 230, 0, 132), spot, { AnchorPoint = stage.roblox.Vector2.new(0.5, 0.5), ZIndex = 200 + math.floor(p.Z) })
+				Make.new("UIScale", box, { Scale = math.clamp(24 / p.Magnitude, 0.3, 1) })
+				Places.station(box, stage.State.view, post, step > 0)
+			end
+		end
+		return { settle = 0.6, world = { element = "sound", colour = 0.8, backdrop = `out/world/hill-{name}.jpg` } }
+	end }
+end
+Scenes.hillRow = hill({ { 99, 22, 82 }, { 128, 11, 86 } }, "row")
+Scenes.hillSide = hill({ { 104, 17, 74 }, { 126, 12, 100 } }, "side")
+
 Scenes.tags = { play = function(stage)
 	local out = Scenes.town.play(stage)
 	local Tags, Fit, Make = stage.need("UI/Screens/Tags"), stage.need("UI/Parts/Fit"), stage.need("UI/Parts/Make")
@@ -628,7 +827,7 @@ Scenes.filmSkills = filmed("skills", "mid", 2.8, { { 1.1, function(stage)
 	stage.State.set({ skills = { basic = 6, skill1 = 4, skill2 = 1, burst = 3 }, ink = 48010 })
 end } })
 Scenes.filmTrain = filmed("train", "mid", 3, {}, function(stage)
-	stage.State.set({ training = { target = "bell", beast = "drownlight", place = 3, since = 1.8e9, rate = 2640, earned = 48210, streak = 0 } })
+	stage.State.set({ training = { target = "L1S3", beast = "drownlight", since = 1.8e9, rate = 2640, earned = 48210, heat = 5, found = { n = 7, id = "gear" } } })
 end)
 Scenes.filmGate = { play = function(stage)
 	local out = Scenes.gate.play(stage)
@@ -648,4 +847,31 @@ Scenes.filmFell = { play = function(stage)
 	return { film = 3.4, world = out.world }
 end }
 
+-- the three tall boards of the Hall of Names, side by side: full, and on the first day
+local function hall(rows)
+	return { play = function(stage)
+		local Leaders = stage.need("Controllers/Leaders")
+		local Make, Fit = stage.need("UI/Parts/Make"), stage.need("UI/Parts/Fit")
+		local UDim2 = stage.roblox.UDim2
+		local back = Make.box(Fit.layer("Sheet", 1, true), UDim2.fromScale(1, 1), nil, { BackgroundColor3 = stage.roblox.Color3.fromHex("120E15") })
+		local boards = if rows then stage.State.boardsOf() else { time = { { rank = 1, id = 9, name = "PaperTiger04", value = 3900, feat = 1 } }, power = { { rank = 1, id = 9, name = "PaperTiger04", value = 6600, feat = 1 } }, robux = {}, mine = {} }
+		for i, kind in { "time", "power", "robux" } do
+			local place = Make.box(back, UDim2.fromOffset(608, 768), UDim2.fromOffset(24 + (i - 1) * 632, 150))
+			Leaders.fill(Leaders.draw(place), kind, boards[kind], boards.mine[kind], if rows then 1 else 9)
+			-- the pictures cannot fit words into a box by themselves
+			for _, label in place:GetDescendants() do
+				if label:IsA("TextLabel") then
+					local long, lines = 1, string.split(label.Text, "\n")
+					for _, line in lines do
+						long = math.max(long, #line)
+					end
+					label.TextSize = math.min(label:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize, label.Size.Y.Offset / #lines / 1.12, label.Size.X.Offset / long / 0.53)
+				end
+			end
+		end
+		return { bare = true }
+	end }
+end
+Scenes.hall = hall(true)
+Scenes.hallNew = hall(false)
 return Scenes

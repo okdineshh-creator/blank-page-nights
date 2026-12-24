@@ -1,6 +1,6 @@
 --!strict
--- The top right corner. In the town: your book, what you own, and below it the three things to do there: fight, forge and
--- train. In a run: the bag, go home, auto and the book, and the purse stays away until something lands in it.
+-- The top right corner. In the town: your book, what you own, and below it one tap to everything there: fight, forge, grind,
+-- sell, enhance, skills. In a run: the bag, go home, auto and the book, and the purse stays away until something lands in it.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
@@ -20,6 +20,7 @@ local Plate = require(Parts.Plate)
 local Ready = require(Parts.Ready)
 local Stamp = require(Parts.Stamp)
 local Timers = require(Parts.Timers)
+local Places = require(script.Parent.Places)
 local Satchel = require(script.Parent.Satchel)
 
 local C = Theme.Color
@@ -29,12 +30,16 @@ local PLAIN = { main = C.parchment, deep = C.oldPage, sign = C.ink }
 local GREEN = { main = C.easy, deep = E.earth.deep, sign = C.white }
 local RED = { main = C.danger, deep = C.danger:Lerp(C.ink, 0.5), sign = C.white }
 local BOOK = { main = E.paper.deep, deep = E.glass.deep, sign = C.pageWhite }
--- what there is to do in the town: page ("" = the next fight), word, sign and colours
+-- what there is to do in the town, three below each other: page ("" = the next fight), word, sign and colours
 local TOWN: { { page: string, word: string, icon: string, paint: Stamp.Paint } } = {
 	{ page = "", word = "Fight", icon = "burst", paint = { main = E.fire.main, deep = E.fire.deep, sign = C.white } },
 	{ page = "forge", word = "Forge", icon = "forge", paint = { main = C.gold, deep = C.goldDeep, sign = C.ink } },
-	{ page = "train", word = "Train", icon = "train", paint = { main = E.earth.main, deep = E.earth.deep, sign = C.white } },
+	{ page = "grind", word = "Grind", icon = "train", paint = { main = E.earth.main, deep = E.earth.deep, sign = C.white } },
+	{ page = "sell", word = "Sell", icon = "sell", paint = { main = E.sound.main, deep = E.sound.deep, sign = C.ink } },
+	{ page = "enhance", word = "Enhance", icon = "up", paint = { main = E.water.main, deep = E.water.deep, sign = C.white } },
+	{ page = "power", word = "Skills", icon = "luck", paint = { main = E.storm.main, deep = E.storm.deep, sign = C.white } },
 }
+local DOWN = 3 -- so many of them below each other
 local STAY = 2.8 -- seconds the purse stays after a change in a fight
 local ASK = 4 -- seconds a second press on Home counts
 local HIGH = 50 -- the buttons in the corner
@@ -158,11 +163,13 @@ local function town(gui: Instance, clean: any, api: any): (boolean) -> ()
 	local State = Link.State
 	local stamps: { { stamp: any, mark: Frame, rest: UDim2 } } = {}
 	for i, one in TOWN do
-		local rest = at(1, -64, 0, under() + (i - 1) * (HIGH + 9))
+		local rest = at(1, -64 - (i - 1) // DOWN * 67, 0, under() + (i - 1) % DOWN * (HIGH + 9))
 		local stamp = Stamp.square(gui, 58, HIGH, rest, one.icon, one.word, one.paint, function()
 			local view = State and State.view
-			if one.page ~= "" then
-				api.open(one.page)
+			if one.page == "grind" and Places.grinding() then
+				api.visit("square")
+			elseif one.page ~= "" then
+				api.visit(one.page)
 			elseif view and Power.word(view.power, Levels.get(Levels.top(view)).base) == "Hard" then
 				api.open("map") -- nobody walks into a level that is too hard by accident: the map says what each one asks for
 			else
@@ -172,10 +179,11 @@ local function town(gui: Instance, clean: any, api: any): (boolean) -> ()
 		stamp.button.Name, stamp.button.Visible = "Town" .. one.word, false
 		stamps[i] = { stamp = stamp, mark = markOn(stamp.button), rest = stamp.button.Position }
 	end
-	local hub, shown = false, false
+	local hub, shown, away = false, false, false
 	local sway: Tween? = nil
 	local function update(view: any)
-		local on = hub and view ~= nil and view.book ~= "" and view.settings.tutorial ~= "new"
+		-- after the first beast everything is there, even while the tutorial still goes on
+		local on = hub and view ~= nil and view.book ~= "" and (view.settings.tutorial ~= "new" or (view.forges or 0) > 0)
 		if on and not shown then
 			for i, one in stamps do
 				one.stamp.button.Position = one.rest + at(0, 90, 0, 0)
@@ -192,10 +200,12 @@ local function town(gui: Instance, clean: any, api: any): (boolean) -> ()
 		local ready = Ready.of(view)
 		stamps[2].mark.Visible = ready.forge == true
 		stamps[3].mark.Visible = not view.training and next(view.beasts) ~= nil
-		-- while a beast trains, the button says what it brings in a minute
+		stamps[5].mark.Visible = ready.enhance == true
+		stamps[6].mark.Visible = ready.power == true
+		-- while you grind, the button says what it brings in a minute. Among the stations it leads back to the town
 		local train = stamps[3].stamp
 		local label = train.face:FindFirstChildOfClass("TextLabel") :: TextLabel
-		label.Text = if view.training then "+" .. Fmt.number(view.training.rate or 0) else "Train"
+		label.Text = if away then "Town" elseif view.training then "+" .. Fmt.number(view.training.rate or 0) else "Grind"
 		if (view.training ~= nil) ~= (sway ~= nil) then
 			if sway then
 				sway:Cancel()
@@ -208,6 +218,18 @@ local function town(gui: Instance, clean: any, api: any): (boolean) -> ()
 	if State then
 		clean:add(State.on("*", update))
 	end
+	local wait = 0
+	clean:add(Motion.each(gui, function(dt)
+		wait -= dt
+		if wait <= 0 then
+			wait = 0.5
+			if away ~= Places.grinding() and State then
+				away = not away
+				stamps[3].stamp.paint(TOWN[3].paint, if away then "leave" else nil)
+				update(State.view)
+			end
+		end
+	end))
 	return function(on: boolean)
 		hub = on
 		if State then

@@ -157,7 +157,7 @@ function BossBar.build(clean: any, _: any): ScreenGui
 		local round = Run.round
 		if mode == "wave" and round and not Run.gate then
 			wave.title.Text = `Wave {round.index}`
-			wave.left.Text = if alive > 0 then `{alive} left` else ""
+			wave.left.Text = if alive == 0 then "" elseif Run.inside then `{alive} left` else "Go in"
 			if wave.left.Visible and alive < shownAlive and alive > 0 then
 				Motion.beat(wave.left, 1.4)
 			end
@@ -180,6 +180,9 @@ function BossBar.build(clean: any, _: any): ScreenGui
 	local function round(e: any)
 		local area = Content.area[Run.area]
 		if not area or not e then
+			return
+		elseif e.opening then
+			show("none")
 			return
 		end
 		if e.kind == "wave" then
@@ -221,6 +224,7 @@ function BossBar.build(clean: any, _: any): ScreenGui
 	on("round", round)
 	on("gate", gate)
 	on("spawn", count)
+	on("inside", count)
 	on("hit", hurt)
 	on("die", function(e)
 		hurt({ id = e.id, foe = e.foe, hp = 0 })

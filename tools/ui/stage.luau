@@ -15,6 +15,7 @@ local SIZES = {
 	tablet = { w = 1024, h = 768, touch = true, left = 0, right = 0, bottom = 0, top = 58 },
 	desktop = { w = 1920, h = 1080, touch = false, left = 0, right = 0, bottom = 0, top = 58 },
 	studio = { w = 1362, h = 460, touch = false, left = 0, right = 0, bottom = 0, top = 58 }, -- the low window of Studio's play test
+	film = { w = 1280, h = 720, touch = false, left = 0, right = 0, bottom = 0, top = 58 },
 }
 
 -- The simulator, with three stand-ins swapped: tweens that really move, screen sizes with safe areas, text sizes.
@@ -311,7 +312,7 @@ end
 
 -- ───────────── run ─────────────
 local sceneName, sizeName, outPath, film = process.args[1], process.args[2], process.args[3], process.args[4]
-size = assert(SIZES[sizeName], "sizes: phone small tablet desktop studio")
+size = assert(SIZES[sizeName], "sizes: phone small tablet desktop studio film")
 local scenes = luau.load(fs.readFile("tools/ui/scenes.luau"), { debugName = "scenes" })()
 local scene = assert(scenes[sceneName], "no such scene: " .. tostring(sceneName))
 
@@ -445,6 +446,7 @@ end
 stage.run = run
 stage.UI = need("UI")
 local info = scene.play(stage) or {}
+local began = sim.now -- the first picture of a film
 if film then
 	run(info.film or 3, true)
 else
@@ -452,7 +454,7 @@ else
 	frames = { snapshot(player:FindFirstChild("PlayerGui")) }
 end
 fs.writeFile(outPath, serde.encode("json", {
-	size = { size.w, size.h }, touch = size.touch, frames = frames, world = info.world, fps = 30,
+	size = { size.w, size.h }, touch = size.touch, frames = frames, world = info.world, fps = 30, notes = info.notes and info.notes(began),
 	device = if info.bare then nil else { left = size.left, bottom = size.bottom, noChat = Sim.noChat },
 }))
 for _, e in sim.errors do
