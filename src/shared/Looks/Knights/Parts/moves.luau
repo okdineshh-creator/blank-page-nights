@@ -49,6 +49,17 @@ function Moves.with(pose: any, change: any): any
 	return out
 end
 
+-- several part poses (arms, legs, body) put together to one
+function Moves.join(...: any): any
+	local out = {}
+	for _, pose in { ... } do
+		for name, value in pose do
+			out[name] = value
+		end
+	end
+	return out
+end
+
 local function merge(into: any, more: any): any
 	for name, keys in more or {} do
 		into[name] = keys
