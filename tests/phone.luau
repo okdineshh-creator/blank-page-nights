@@ -128,10 +128,36 @@ for _, beast in { "puddle", "overlord", "emberhound" } do
 end
 sim:run(1)
 pages("rich player")
+-- what the VIP pass shows
+Actions.cheat("own", "vip")
+sim:run(1.5)
+check("the server says who is VIP", player:GetAttribute("Vip") == true)
+local said = Harness.chatTag({ TextSource = { UserId = 101 }, PrefixText = "Tester:" })
+check("VIP in front of the name in the chat", said ~= nil and string.find(said.PrefixText, "VIP") ~= nil)
+-- the shortcuts of the TEST tab in Studio
+for _, step in { { "loot" }, { "visit", "6" }, { "ready" }, { "win" }, { "stronger", "10" }, { "level", "6" } } do
+	Actions.cheat(step[1], step[2])
+	sim:run(1.5)
+end
+check("a jump to level 6", Run.phase ~= "hub", Run.phase)
 print("steps: " .. table.concat(steps, " "))
 for _, name in { "walk", "barrier", "wave", "choice" } do
 	check(`tutorial step {name}`, table.find(steps, name) ~= nil)
 end
+table.clear(steps)
+Actions.cheat("fresh")
+sim:run(2)
+check("starting over asks for a grimoire", State.view.book == "" and State.view.cleared == 0 and Run.phase == "hub", State.view.book)
+Actions.chooseElement("water")
+sim:run(1)
+Actions.chooseClan("lanternMoths")
+sim:run(1)
+Library.stop()
+check("starting over brings the first wave", play(40, function()
+	return Run.phase == "fight"
+end))
+sim:run(1)
+check("the tutorial starts over too", table.find(steps, "walk") ~= nil and table.find(steps, "wave") ~= nil, table.concat(steps, " "))
 for i, text in sim.errors do
 	if i <= 6 then
 		print("  " .. tostring(text))

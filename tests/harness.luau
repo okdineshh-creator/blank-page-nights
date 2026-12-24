@@ -41,6 +41,11 @@ local function install()
 	end, function(_, fn)
 		market.receipt = fn
 	end)
+	roblox.implementProperty("TextChatService", "OnIncomingMessage", function()
+		return Harness.chatTag
+	end, function(_, fn)
+		Harness.chatTag = fn
+	end)
 	for _, name in { "PromptProductPurchase", "PromptGamePassPurchase" } do
 		roblox.implementMethod("MarketplaceService", name, function(_, player, number)
 			table.insert(market.prompts, { player = player, number = number, kind = name })

@@ -2,12 +2,16 @@
 -- A pretend player for tests. It only knows what a phone knows: it listens to the server's messages, walks its
 -- character and sends the same requests. Two kinds: "hand" reacts after a quarter second, gets out of most
 -- warnings and spends its ink at home; "auto" switches auto-farm on as soon as it can and mostly watches.
+-- Both fetch the loot between two rounds and take it to the forge.
+local Looter = require("./looter")
 local Sim = require("../tools/lune/sim")
 
 local Bot = {}
 Bot.__index = Bot
 
 local SPEED, REACT = 20, 0.25
+local FETCH = 14 -- seconds at a wall it spends on picking up loot at the most
+local STROLL, WATCH = 8, 4 -- seconds from the gate to the forge, and to look at what came out of it
 
 -- options: kind = "hand" | "auto", dodge = share of warnings it gets out of, element, clan, seed
 function Bot.new(sim, name, id, options)
@@ -23,7 +27,9 @@ function Bot.new(sim, name, id, options)
 		Skills = sim:need("ReplicatedStorage/Shared/Rules/Skills"), Levels = sim:need("ReplicatedStorage/Shared/Rules/Levels"),
 		view = {}, foes = {}, warns = {}, run = nil, phase = "hub", ready = {}, log = {}, times = {}, reveals = {}, toasts = {},
 		nextThink = 0, homeAt = 0, dash = nil, down = false, falls = 0, homes = 0, rounds = {}, state = (options.seed or id) % 2147483646 + 1,
+		pieces = {}, forged = {},
 	}, Bot)
+	self.looter = Looter.new(sim, self.view)
 	table.insert(sim.taps, function(player, message, ...)
 		if player == self.player then
 			self:hear(message, ...)
@@ -79,10 +85,15 @@ function Bot:hear(name, a, b)
 			end
 		end
 	elseif name == "Reveal" then
+		self.nextThink = self.sim.now + WATCH
 		table.insert(self.reveals, a)
 		for _, item in a.items do
 			if item.kind == "beast" then
 				self:mark("firstBeast")
+				if item.rank then
+					self:mark("beast rank " .. item.rank)
+					self.forged[item.rank] = (self.forged[item.rank] or 0) + 1
+				end
 			end
 		end
 	elseif name == "Toast" then
@@ -100,7 +111,7 @@ function Bot:on_leave()
 	self.homeAt = self.sim.now
 end
 function Bot:on_over(e)
-	self.over = e
+	self.over, self.pieces = e, {}
 	self[if e.how == "fell" then "falls" else "homes"] += 1
 end
 function Bot:on_gate(e)
@@ -150,6 +161,20 @@ function Bot:on_clear(e)
 		self:mark("firstMid")
 	end
 end
+function Bot:on_drop(e)
+	for _, piece in e.list do
+		self.pieces[piece.id] = piece
+	end
+end
+function Bot:on_lootGone(e)
+	for _, id in e.ids do
+		self.pieces[id] = nil
+	end
+end
+function Bot:on_take(e)
+	self:on_lootGone(e)
+	self.looter.pieces += #e.ids
+end
 function Bot:on_captain(e)
 	self:mark("firstCaptain")
 	self:mark("captain " .. e.boss)
@@ -197,14 +222,41 @@ function Bot:way(x, z, tx, tz)
 	return nx + o.x, nz + o.z
 end
 
+-- The nearest piece of loot that fits into the bag.
+function Bot:piece(x, z)
+	local best, far = nil, math.huge
+	for _, piece in self.pieces do
+		local d = near(x, z, piece.x, piece.z)
+		if d < far and self.looter.Loot.fits(self.view.bag, self.view.bagRoom, piece.item) then
+			best, far = piece, d
+		end
+	end
+	return best
+end
+
+-- Time to bring the loot home: the bag is full, or it holds enough for the first beast.
+function Bot:loaded()
+	local v, Loot = self.view, self.looter.Loot
+	if v.forges == 0 then
+		local all = table.clone(v.loot)
+		for id, n in v.bag do
+			Loot.add(all, id, n)
+		end
+		return Loot.has(all, self.looter.Forge.needs(v, "beast.F"))
+	end
+	return Loot.count(v.bag) >= v.bagRoom
+end
+
 -- Where to stand: out of every warning, inside the circle, at casting distance. Between rounds in front of the wall.
 function Bot:choose(x, z)
 	local run, now = self.run, self:clock()
 	if not run then
 		return if self.setsOut then 0 else x, if self.setsOut then 40 else z
 	elseif self.phase == "gate" then
-		local gate = self.gate
-		if not gate or gate.shut then
+		local gate, piece = self.gate, self:piece(x, z)
+		if gate and piece and self.sim.now < self.gateAt + FETCH then
+			return self:way(x, z, piece.x, piece.z)
+		elseif not gate or gate.shut then
 			return x, z
 		end
 		local dx, dz = self.Shapes.dir(gate.face)
@@ -295,22 +347,26 @@ function Bot:press()
 	end
 end
 
--- At a wall: a look at the loot, then on if the next round looks fair. Else wait for the same enemies a few times,
--- or go home and spend.
+-- At a wall: first the loot, then on if the next round looks fair and there is room in the bag. Else home, to spend.
 function Bot:decide()
 	local gate, power = self.gate, self.view.power
 	if not gate or self.sim.now < self.gateAt + 2.5 then
 		return
 	end
+	local _, x, z = self:where()
+	if self:piece(x, z) and self.sim.now < self.gateAt + FETCH then
+		return
+	end
 	local fair = power >= gate.recommended * (if gate.kind == "wave" then 0.75 else 0.95)
-	if fair and not gate.shut then
+	if fair and not gate.shut and not self:loaded() then
 		self:ask("BreakWall")
 	elseif self.run and self.sim.now > self.gateAt + 4 then
 		self:ask("Leave")
 	end
 end
 
--- At home: spends ink on the cheapest useful thing, opens vessels, is reborn, and sets out again.
+-- At home: takes the loot to the forge, spends ink on the cheapest useful thing, opens vessels, is reborn, and sets
+-- out again. One thing a second.
 function Bot:shop()
 	local v = self.view
 	if v.offline then
@@ -325,11 +381,26 @@ function Bot:shop()
 	if v.torn >= self.Config.Vessel.pages then
 		self:ask("OpenVessel")
 	end
+	if next(v.loot) and self.sim.now < self.homeAt + STROLL then
+		return true
+	end
+	local recipe, count, charm = self.looter:plan()
+	if recipe then
+		self:ask("Forge", recipe, count, charm or "none")
+		return true
+	end
 	local skill, cost = nil, math.huge
 	for _, slot in self.Skills.slots do
 		local price = self.Skills.price(v, slot)
 		if price < cost then
 			skill, cost = slot, price
+		end
+	end
+	for _, id in { "power.luck", "power.bag" } do
+		local price = self.looter.Forge.ink(v, id)
+		if price <= math.min(v.ink, cost, v.bookPrice) then
+			self:ask("Forge", id, 1, "none")
+			return true
 		end
 	end
 	if v.ink >= cost and cost <= v.bookPrice then
@@ -345,6 +416,13 @@ function Bot:shop()
 	return false
 end
 
+function Bot:auto(on)
+	if (self.autoOn or false) ~= on then
+		self.autoOn = on
+		self:ask("SetAuto", on)
+	end
+end
+
 function Bot:think()
 	local v = self.view
 	if v.book == nil then
@@ -355,22 +433,14 @@ function Bot:think()
 		self:ask("ChooseClan", self.clan)
 	elseif self.phase == "hub" then
 		self.setsOut = false
-		if self.kind == "auto" and not self.autoOn and (v.stats.captains or 0) >= 1 then
-			self.autoOn = true
-			self:ask("SetAuto", true)
-		end
-		local n = self.Farm.level(v, v.power * 1.1, 1)
 		if self:shop() then
-			return
-		elseif self.autoOn then
-			if n > v.place then
-				self:ask("EnterLevel", n) -- looks at the map now and then
-			end
+			self:auto(false) -- else it would set out in the middle of it
 		elseif self.sim.now > self.homeAt + 3 then
+			self:auto(self.kind == "auto" and (v.stats.captains or 0) >= 1)
 			if v.cleared == 0 then
 				self.setsOut = true -- the first time on foot
 			else
-				self:ask("EnterLevel", n)
+				self:ask("EnterLevel", self.Farm.level(v, v.power * 1.1, 1))
 			end
 		end
 	elseif self.phase == "gate" and not self.autoOn then

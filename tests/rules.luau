@@ -243,5 +243,66 @@ check("snap", #snap.list == 8 and math.abs(snap.list[3].x - list[3].x) < 0.03 an
 check("numbers", Fmt.number(940) == "940" and Fmt.number(9400) == "9,400" and Fmt.number(12400) == "12.4K" and Fmt.number(1.5e6) == "1.5M" and Fmt.number(999999) == "999K" and Fmt.number(2.5e33) == "2.5Dc" and Fmt.number(1.26e66) == "1.2e66")
 check("skills cost more each time", Skills.price(p, "basic") < Skills.price({ skills = { basic = 2 } }, "basic"))
 check("percent", Fmt.percent(0.0412) == "4.12%" and Fmt.percent(0.4) == "40%")
+-- the bond with a beast
+do
+	local Bond = need("Rules/Bond")
+	local B, most = Config.Bond, Config.Beast.maxStar
+	check("one need for each stage", #B.need == most and #B.names == most and #B.strength == most and B.strength[0] == 1)
+	local pet: any = { star = 0 }
+	local have, need = Bond.progress(pet)
+	check("a new beast starts at nothing", have == 0 and need == B.need[1] and Bond.name(0) == nil)
+	check("no stage before its time", Bond.grow(pet, B.need[1] - 1) == nil and pet.star == 0)
+	check("the first stage", Bond.grow(pet, 1) == 1 and pet.star == 1 and pet.bond == 0 and Bond.name(1) == B.names[1])
+	for stage = 2, most do
+		check("next stage", Bond.grow(pet, B.need[stage]) == stage and Bond.strength(stage) > Bond.strength(stage - 1))
+	end
+	check("nothing after the last", Bond.grow(pet, 1e9) == nil and pet.star == most and Bond.progress(pet) == nil)
+	local q = Blank.new(1)
+	q.beasts = { puddle = { star = 9, bond = 0 / 0, aspect = "bright" }, amberhorn = { star = 1, bond = 12, aspect = "bright" } } :: any
+	q = Blank.repair(q, 1)
+	check("broken bonds are mended", q.beasts.puddle.star == most and q.beasts.puddle.bond == 0 and q.beasts.amberhorn.bond == 12)
+
+	-- the day the new beasts open: every animal in a save becomes one, with its stage and its training
+	local animals, byId = Content.beasts, Content.beast
+	local function beast(id: string, rank: string, was: { string }?): any
+		return { id = id, name = id, rank = rank, was = was, rarity = "rare", element = "fire" }
+	end
+	local list = { beast("emberhound", "F"), beast("titivillus", "E", { "amberhorn" }), beast("andras", "C"), beast("cerberus", "SS"), beast("lilith", "DEVIL") }
+	Content.beasts, Content.beast = list :: any, table.clone(byId)
+	for _, one in list do
+		Content.beast[one.id] = one
+	end
+	q.beast = "puddle"
+	q.beasts = {
+		puddle = { star = 3, bond = 40, rank = "C", waves = 77 }, amberhorn = { star = 1, rank = "S" }, emberhound = { star = 2, rank = "F" }, candlehorn = { star = 1, rank = "SS" }, smokestack = { star = 4, rank = "C" },
+	} :: any
+	Bond.repair(q)
+	local all: any = q.beasts
+	check("animals became the new beasts", all.puddle == nil and all.amberhorn == nil and all.candlehorn == nil and all.smokestack == nil and all.emberhound.star == 2)
+	check("the named heir counts more than the rank", all.titivillus.star == 1 and all.titivillus.rank == "E")
+	check("same rank, the best of two stays, and nobody becomes a devil", all.andras.star == 4 and all.andras.rank == "C" and all.cerberus.star == 1 and all.lilith == nil)
+	check("the one you wear changes with it", q.beast == "andras")
+	Bond.repair(q)
+	check("a second time changes nothing", all.andras.star == 4 and q.beast == "andras")
+	Content.beasts, Content.beast = animals, byId
+end
+
+-- animals among the knights
+do
+	local seen = 0
+	for level = 1, 12 do
+		for index = 1, Rounds.count(level) do
+			local info = Rounds.get(level, index)
+			for id, count in info.beasts or {} do
+				local beast: any = Content.beast[id]
+				check("an animal that can fight", info.kind == "wave" and beast ~= nil and beast.wild ~= nil and count >= 1 and count <= 2)
+				check("none before the first mid boss", level > 1 or index >= 4)
+				seen += 1
+			end
+		end
+	end
+	check("animals in every level", seen >= 12 * 3, tostring(seen))
+end
+
 print(`rules: {passed} checks passed`)
 print(string.format("altar over 200,000 rolls: common %.1f%% uncommon %.1f%% rare %.1f%% epic %.1f%% legendary %.2f%% mythic %.2f%%", got[1] / 2000, got[2] / 2000, got[3] / 2000, got[4] / 2000, got[5] / 2000, (got[6] or 0) / 2000))

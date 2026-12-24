@@ -1,11 +1,13 @@
 --!nocheck
 -- A pretend player for the long pace tests: picks up what enemies leave, goes home when the bag is full, and spends
 -- the loot the way most people would: 40% on power-ups, the rest on beasts, Ultra Luck as soon as there is one.
--- Only the game's own rules are used, no server. tests/grind uses it, and tests/weeks can.
+-- Only the game's own rules are used, no server. tests/grind uses it, and tests/weeks can. The bot in tests/bot asks
+-- it what to make next and lets the server do it.
 --   local looter = Looter.new(sim, profile, rng)
 --   looter:round(level, row, bonus)     after every won round. row = one entry of area.rounds. true = the bag is full
 --   looter:home(ink)                    back in the lobby. ink = the share of the player's ink it may spend, 0 to 1
 --   looter.said = function(what)        "beast", "ultra", "devil" or a rank, each time it happens
+--   looter:plan()                       the next thing it would make: recipe id, how many, "ultra" "lucky" or nil
 local Looter = {}
 Looter.__index = Looter
 
@@ -120,8 +122,8 @@ function Looter:beast(rank)
 	self.said(name)
 end
 
--- The power-up with the lowest level, as long as loot for power-ups is left.
-function Looter:powerUp()
+-- The power-up with the lowest level, as long as loot for power-ups is left. Counts it as spent.
+function Looter:power()
 	local p, low = self.p, nil
 	for _, row in self.Content.recipes do
 		if row.kind == "power" and not row.price and (not low or self.Loot.level(p, row.id) < self.Loot.level(p, low)) then
@@ -130,12 +132,27 @@ function Looter:powerUp()
 	end
 	local cost = self.Forge.cost(p, low)
 	if not cost or p.forges == 0 or self.spent + self.Loot.count(cost) > self.pieces * FOR_POWER then
-		return false
+		return nil
 	end
 	self.spent += self.Loot.count(cost)
-	self:pay(cost)
-	p.ups[low] = self.Loot.level(p, low) + 1
-	return true
+	return low
+end
+
+function Looter:plan()
+	local p = self.p
+	local power = self:power()
+	if power then
+		return power, 1
+	end
+	local charm = if p.ultra > 0 then "ultra" elseif p.lucky > 0 then "lucky" else nil
+	for i = #self.Content.ranks, 1, -1 do
+		local id = "beast." .. self.Content.ranks[i].id
+		local n = self.Forge.most(p, id, charm)
+		if n > 0 then
+			return id, n, charm
+		end
+	end
+	return nil
 end
 
 function Looter:home(ink)
@@ -150,8 +167,13 @@ function Looter:home(ink)
 			p.ups[id] = self.Loot.level(p, id) + 1
 		end
 	end
-	while self:powerUp() do
-	end
+	repeat
+		local power = self:power()
+		if power then
+			self:pay(self.Forge.cost(p, power))
+			p.ups[power] = self.Loot.level(p, power) + 1
+		end
+	until not power
 	for i = #self.Content.ranks, 1, -1 do
 		local rank = self.Content.ranks[i].id
 		while self.Forge.can(p, "beast." .. rank) do
