@@ -13,9 +13,10 @@ local Run = require(Controllers.RunView)
 local Screen = require(Controllers.Screen)
 local Sound = require(Controllers.Sound)
 local State = require(Controllers.State)
+local Heard = require(script.Parent.Heard)
 
 local CROWD = 5 -- this many hits at once are drawn in full, the next ones small, after twice as many only the number
-local STRIDE = 3.4 -- studs between footprints
+local STRIDE = 5.4 -- studs between footsteps
 
 local Feel = {}
 local me = Players.LocalPlayer
@@ -270,7 +271,7 @@ end
 local lastPrint, side = Vector3.zero, 1
 local dodged = 0
 
--- Coloured footprints while you run, and the streaks of a dodge.
+-- Footsteps and coloured footprints while you run, and the streaks of a dodge.
 local function follow()
 	local dodge = Run.cool.dodge
 	if dodge and dodge.ready ~= dodged then
@@ -291,7 +292,7 @@ local function follow()
 		end
 	end
 	local at = feet()
-	if not at or Screen.low() then
+	if not at then
 		return
 	end
 	local gone = at - lastPrint
@@ -299,7 +300,10 @@ local function follow()
 		lastPrint = at
 	elseif gone.Magnitude > STRIDE and math.abs(gone.Y) < 0.6 then
 		lastPrint, side = at, -side
-		play("step", at + gone.Unit:Cross(Vector3.yAxis) * 0.5 * side, Pose.color(me, "book"))
+		Heard.step(at)
+		if not Screen.low() then
+			play("step", at + gone.Unit:Cross(Vector3.yAxis) * 0.5 * side, Pose.color(me, "book"))
+		end
 	end
 end
 
@@ -336,6 +340,7 @@ function Feel.start()
 		level, rank = view.level, view.rank
 	end)
 	RunService.Heartbeat:Connect(follow)
+	Heard.start(Fx)
 end
 
 return Feel
