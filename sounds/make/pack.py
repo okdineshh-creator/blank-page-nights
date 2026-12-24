@@ -1,0 +1,157 @@
+"""Writes src/shared/Content/Sounds.luau: every sound, and where it is in the uploaded files.
+uploaded.json holds the timings of the files that are already online. They must never change, so those files are not
+packed again. Sounds that are not in there go into one new file.   render.py first, then pack.py <project folder>"""
+import glob
+import json
+import os
+import subprocess
+import sys
+import zlib
+
+import numpy as np
+
+import render
+from dsp import SR, count, fit, level
+from parts import bar
+from words import WORDS
+
+GAP = 0.14  # silence between two pieces
+LONGEST = 415  # seconds in one file
+HEAD = 1.0  # the file starts with one clean tock at 0.5 s: the Studio check uses it to measure the timing
+
+
+DONE = json.load(open("uploaded.json"))
+NEW = "bpn-effects-3"
+
+
+def pack(names):
+    """All takes of these sounds behind each other in the new file, and where each one is."""
+    parts = [np.zeros(count(0.5)), fit(level(bar(np.random.default_rng(1), 1318.5, 0.3, 0.3, 0.6), -16), HEAD - 0.5)]
+    at = HEAD
+    cuts = {}
+    for name in names:
+        cuts[name] = []
+        for i in range(render.names()[name]["takes"]):
+            x = np.load(f"out/takes/{name}.{i}.npy")
+            parts += [x, np.zeros(count(GAP))]
+            cuts[name].append((round(at, 3), round(at + len(x) / SR + 0.02, 3)))
+            at += (len(x) + count(GAP)) / SR
+    assert at < LONGEST, f"{NEW} has {at:.0f} s: Roblox takes 7 minutes at most"
+    print(f"{NEW}: {at:.0f} s, {save(np.concatenate(parts), NEW):.1f} MB, {len(cuts)} sounds")
+    return cuts
+
+
+def save(x, name):
+    """x: samples or samples x 2. Vorbis keeps the timing to the sample, MP3 would shift it."""
+    os.makedirs("upload", exist_ok=True)
+    two = 1 if x.ndim == 1 else 2
+    raw = (np.clip(x, -1, 1) * 32767).astype("<i2").tobytes()
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", str(two), "-i", "-", "-c:a", "libvorbis", "-q:a", "7", "-map_metadata", "-1", f"upload/{name}.ogg"],
+        input=raw, check=True,
+    )
+    return os.path.getsize(f"upload/{name}.ogg") / 1e6
+
+
+def sec4(a):
+    return f"{a:.4f}".rstrip("0").rstrip(".")
+
+
+def lua(value):
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return f"{value:g}" if isinstance(value, (int, float)) else f'"{value}"'
+
+
+KEYWORDS = "and break do else elseif end false for function if in local nil not or repeat return then true until while".split()
+
+
+def key(name):
+    return name if name.isidentifier() and name not in KEYWORDS else f'["{name}"]'
+
+
+def main(project):
+    cuts, home = {}, {}
+    for file, some in DONE["effects"].items():
+        cuts |= some
+        home |= {name: file for name in some}
+    new = [name for name in render.names() if name not in cuts]
+    if new:
+        cuts |= pack(new)
+        home |= {name: NEW for name in new}
+    tracks, places = DONE["music"], DONE["places"]
+    files = sorted(set(home.values())) + ["bpn-places"] + sorted({t["file"] for t in tracks.values()})
+    rows = []
+    for name, e in render.names().items():
+        list_ = ", ".join(f"{{ {a:g}, {b:g} }}" for a, b in cuts[name])
+        extra = "".join(f", {k} = {lua(v)}" for k, v in e["play"].items())
+        rows.append(f"\t\t{key(name)} = {{ file = \"{home[name]}\", cuts = {{ {list_} }}{extra} }},")
+    words = [f"\t\t{key(w)} = \"{name}\"," for name, line in WORDS.items() for w in line.split()]
+    known = set(cuts)
+    assert not [n for n in WORDS if n not in known], [n for n in WORDS if n not in known]
+    assert len(words) == len({w.split()[0] for w in words}), "a word stands twice"
+    songs = []
+    for name, t in tracks.items():
+        layers = ", ".join(f"{k} = {{ {sec4(a)}, {sec4(b)} }}" for k, (a, b) in t["layers"].items())
+        songs.append(f"\t\t{key(name)} = {{ file = \"{t['file']}\", volume = {t['volume']:g}, place = {lua(t['place'])}, layers = {{ {layers} }} }},")
+    air = [f"\t\t{key(name)} = {{ {a:g}, {b:g} }}," for name, (a, b) in places.items()]
+    text = f"""--!strict
+-- Every sound and song by name. All of them are our own, made in code by sounds/*.py, which also writes this file:
+-- change the recipes there, not the numbers here. How to upload the files: sounds/HOW_TO_UPLOAD.md.
+
+export type Entry = {{
+	file: string,
+	cuts: {{ {{ number }} }}, -- where it is in the file, from and to in seconds. More than one = pick any
+	volume: number?,
+	most: number?, -- this many at the same time, usually 4
+	weight: number?, -- important sounds push out light ones when it gets crowded, usually 1
+	gap: number?, -- not again within this many seconds, usually 0.03
+	climb: boolean?, -- fast repeats walk up the scale
+	tune: boolean?, -- a clean note, so its pitch does not wander
+}}
+export type Track = {{
+	file: string, volume: number,
+	place: boolean, -- the music of a place. Anything else is a show, and the place's music comes back after it
+	layers: {{ [string]: {{ number }} }}, -- calm, fight and boss: same length, they play on top of each other
+}}
+
+return {{
+	-- The asset id of each uploaded file, like "rbxassetid://123". While one is empty the game looks for a Sound with
+	-- that name in Workspace or SoundService.
+	files = {{
+{chr(10).join(f'		["{f}"] = "",' for f in files)}
+	}} :: {{ [string]: string }},
+
+	list = {{
+{chr(10).join(rows)}
+	}} :: {{ [string]: Entry }},
+
+	-- Creatures may call a sound "<their id>.<word>", their animations just "<word>". These are the words.
+	-- Each creature gets its own pitch.
+	words = {{
+{chr(10).join(words)}
+	}} :: {{ [string]: string }},
+
+	music = {{
+{chr(10).join(songs)}
+	}} :: {{ [string]: Track }},
+
+	-- The life in the background of each place: birds, wind, water, far bells. From and to in "bpn-places".
+	air = {{
+{chr(10).join(air)}
+	}} :: {{ [string]: {{ number }} }},
+}}
+"""
+    path = os.path.join(project, "src/shared/Content/Sounds.luau")
+    old = open(path).read() if os.path.exists(path) else ""
+    for f in files:  # ids that were already filled in stay
+        marker = f'["{f}"] = "'
+        if marker in old:
+            keep = old.split(marker)[1].split('"')[0]
+            text = text.replace(f'["{f}"] = ""', f'["{f}"] = "{keep}"')
+    open(path, "w").write(text)
+    print("wrote", path, len(text), "bytes")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

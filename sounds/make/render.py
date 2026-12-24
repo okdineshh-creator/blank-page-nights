@@ -1,0 +1,53 @@
+"""Makes every effect, in parallel, and keeps each take as a numpy file."""
+import os
+import sys
+import time
+import zlib
+from concurrent.futures import ProcessPoolExecutor
+
+import numpy as np
+
+import dsp
+
+
+def names():
+    import creatures  # noqa: F401
+    import effects
+    import extra  # noqa: F401
+    import life  # noqa: F401
+
+    return effects.LIST
+
+
+def one(job):
+    name, i = job
+    e = names()[name]
+    r = np.random.default_rng(zlib.crc32(f"{name}/{i}".encode()))
+    x = dsp.fit(np.asarray(e["make"](r, i), float), e["sec"])
+    if not np.all(np.isfinite(x)) or np.max(np.abs(x)) < 1e-6:
+        return name, i, None
+    if e["loud"] >= -12.5 and e["sec"] > 1.5:  # big sounds hit first and then get out of the way
+        x = x * dsp.curve([(0, 1), (0.2, 0.95), (0.8, 0.5, 1), (e["sec"], 0.12)], e["sec"])
+    x = dsp.edges(dsp.level(dsp.carry(x), e["loud"]), 0.0006, min(0.03, e["sec"] * 0.12))
+    os.makedirs("out/takes", exist_ok=True)
+    np.save(f"out/takes/{name}.{i}.npy", x.astype(np.float32))
+    return name, i, (dsp.loudness(x), float(np.max(np.abs(x))), dsp.loudness(dsp.phone(x)), len(x) / dsp.SR)
+
+
+def main(only):
+    start = time.time()
+    jobs = [(n, i) for n, e in names().items() for i in range(e["takes"]) if not only or any(n.startswith(o) for o in only)]
+    with ProcessPoolExecutor(4) as pool:
+        rows = list(pool.map(one, jobs, chunksize=2))
+    bad = [r[:2] for r in rows if r[2] is None]
+    total = sum(r[2][3] for r in rows if r[2])
+    print(f"{len(rows)} takes of {len({r[0] for r in rows})} sounds, {total:.0f} s of audio, made in {time.time() - start:.0f} s, failed: {bad}")
+    for name, i, m in rows:
+        if m:
+            off = m[0] - names()[name]["loud"]
+            if abs(off) > 1 or m[2] < m[0] - 9:
+                print(f"  {name}.{i}: loud {m[0]:.1f} (wanted {names()[name]['loud']}), peak {m[1]:.2f}, on a phone {m[2]:.1f}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
