@@ -44,7 +44,9 @@ else
 	Plain.wall(RunView)
 end
 start(Fx, "Fx")
-start(Try.load(Common, "Feel"), "Feel")
+if Fx then
+	start(Try.load(Common, "Feel"), "Feel")
+end
 start(Library, "Library")
 if UI then
 	start(UI, "UI")

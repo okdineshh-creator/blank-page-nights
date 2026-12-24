@@ -61,8 +61,9 @@ local function clock(): number
 end
 
 local function low(): boolean
+	local slow: boolean = if Screen then Screen.low() else false -- true when this phone cannot keep up
 	local view = State.view
-	return view ~= nil and view.settings.effects == "light"
+	return slow or (view ~= nil and view.settings.effects == "light")
 end
 
 local function calm(): boolean
