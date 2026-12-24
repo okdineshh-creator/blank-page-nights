@@ -7,6 +7,7 @@ local Theme = require(Shared:WaitForChild("Theme"))
 local Parts = script.Parent.Parent.Parts
 local Burst = require(Parts.Burst)
 local Fit = require(Parts.Fit)
+local Icon = require(Parts.Icon)
 local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
@@ -32,6 +33,11 @@ function Satchel.count(view: any): (number, number)
 		n += many
 	end
 	return n, math.max(1, view.bagRoom or 1)
+end
+
+function Satchel.full(view: any): boolean
+	local n, room = Satchel.count(view)
+	return n >= room
 end
 
 -- "Star Gem" on a ribbon in the colours of its rank, one above the other
@@ -63,6 +69,11 @@ function Satchel.build(gui: Instance, clean: any, top: number, high: number, ope
 	local label = stamp.face:FindFirstChildOfClass("TextLabel") :: TextLabel
 	Make.outline(label, C.ink, 1.6)
 	Link.spots.bag = stamp.button
+	-- a full bag wears a plus: a tap leads to more room
+	local more = Plate.gem(stamp.button, at(1, -4, 0, 4), 22, C.gold, { ZIndex = 9, Visible = false, Name = "More" })
+	Make.stroke(more, C.ink, 2)
+	local plus = Icon.draw(more, "plus", 13, C.ink, C.gold)
+	plus.AnchorPoint, plus.Position, plus.Rotation = MIDDLE, UDim2.fromScale(0.5, 0.5), -more.Rotation
 
 	local last, wasFull = -1, false
 	local function update(view: any)
@@ -74,7 +85,9 @@ function Satchel.build(gui: Instance, clean: any, top: number, high: number, ope
 		if full ~= wasFull then
 			wasFull = full
 			stamp.paint(if full then FULL else EMPTY)
+			more.Visible = full
 			if full then
+				Motion.pop(more, 1.6)
 				Motion.shake(stamp.button, px(5), 0.5)
 				Link.sound("ui.no")
 			end

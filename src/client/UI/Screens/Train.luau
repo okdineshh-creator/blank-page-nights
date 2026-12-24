@@ -242,7 +242,7 @@ function Train.build(spread: any, clean: any, api: any, detail: any?)
 		local x, y = pad + cw + gap, top + 3 * (ch + gap)
 		local mark = Page.sign(page, "allies", size * 1.7, spread.color, at(0, x + (if roomy then 14 else 6), 0, y + ch / 2 - size * 0.85))
 		mark.Name = "Together"
-		Make.text(page, "label", size, `Each player here adds {Fmt.percent(Yard.friend)}`, Page.quiet, { Size = at(0, cw - size * 2.9, 0, ch), Position = at(0, x + size * 2.7, 0, y), TextWrapped = true })
+		Make.text(page, "label", size, `+{Fmt.percent(Yard.friend)} for every\nplayer in the yard`, Page.quiet, { Size = at(0, cw - size * 2.9, 0, ch), Position = at(0, x + size * 2.7, 0, y), TextWrapped = true })
 		first = false
 	end
 	draw()

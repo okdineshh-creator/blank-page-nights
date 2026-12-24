@@ -137,7 +137,7 @@ State.players = {
 		p.kills, p.forges, p.lucky, p.ultra, p.ultraBar = 1840, 12, 3, 1, 64
 		p.book = "tideAtlas"
 		p.books = { raindropReader = { n = 3 }, bellHymnal = { n = 1 }, matchbook = { n = 6 }, hearthbook = { n = 2 }, thousandFolds = { n = 1 }, tideAtlas = { n = 1 } }
-		p.beast, p.beasts = "puddle", { puddle = { star = 1, bond = 312, aspect = "bright", rank = "C", train = 5200 }, amberhorn = { star = 1, aspect = "burning", rank = "D", train = 900 }, emberhound = { star = 0, rank = "F" } }
+		p.beast, p.beasts = "drownlight", { drownlight = { star = 1, bond = 312, aspect = "bright", rank = "C", train = 5200, factor = 1.15 }, cairnhorn = { star = 1, aspect = "burning", rank = "D", train = 900, factor = 1.2 }, emberhound = { star = 0, rank = "F" } }
 		p.allies = { ringer = { star = 3 }, chorister = { star = 1 }, belfryGuard = { star = 0 }, snipper = { star = 2 }, boxKnight = { star = 0 }, bottler = { star = 1 } }
 		p.squad = { "belfryGuard", "chorister" }
 		p.wild = { amberhorn = 3, smokestack = 2, puddle = 1, candlehorn = 1 }
@@ -148,7 +148,7 @@ State.players = {
 		}
 		p.area, p.waves, p.powerBest = "kilnDeep", 214, 9000
 		p.seen = {}
-		for _, id in { "ringer", "chorister", "belfryGuard", "snipper", "planeThrower", "boxKnight", "stoker", "bottler", "dob", "crackbell", "edgewise", "grandmotherCrease", "puffCullet", "amberhorn", "smokestack", "candlehorn", "puddle", "raindropReader", "bellHymnal", "matchbook", "hearthbook", "thousandFolds", "tideAtlas" } do
+		for _, id in { "ringer", "chorister", "belfryGuard", "snipper", "planeThrower", "boxKnight", "stoker", "bottler", "dob", "crackbell", "edgewise", "grandmotherCrease", "puffCullet", "emberhound", "tollwing", "cairnhorn", "drownlight", "raindropReader", "bellHymnal", "matchbook", "hearthbook", "thousandFolds", "tideAtlas" } do
 			p.seen[id] = true
 		end
 		return p

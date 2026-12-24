@@ -11,6 +11,7 @@ local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fit = require(script.Parts.Fit)
 local Keys = require(script.Parts.Keys)
 local Link = require(script.Parts.Link)
+local Forge = require(script.Screens.Forge)
 local Guide = require(script.Screens.Guide)
 local Menu = require(script.Screens.Menu)
 local Prompts = require(script.Screens.Prompts)
@@ -24,6 +25,8 @@ local clean = Clean.new()
 local layers: { ScreenGui } = {}
 local covered: { [string]: boolean } = {} -- who is hiding the health bars and buttons right now
 local tutorial: ScreenGui? = nil
+local AGAIN: { [string]: boolean } = { altar = true, library = true, pages = true }
+local back: string? = nil -- the page to open again after a show
 local started = false
 
 -- names: home map book altar library beasts allies rebirth shop boards collection settings welcome
@@ -98,14 +101,32 @@ function UI.cover(who: string, on: boolean)
 	for _, gui in layers do
 		gui.Enabled = next(covered) == nil
 	end
-	-- the tutorial stays in front of the book, but not in front of a show
+	-- the tutorial stays in front of the book, but not in front of a show or the forge, where a finger shows how it works
 	if tutorial then
-		tutorial.Enabled = not (covered.show or covered.start or covered.reborn)
+		tutorial.Enabled = not (covered.show or covered.start or covered.reborn or Forge.isOpen())
 	end
 end
--- the same for the library and the cutscenes
+-- The same for the library and the cutscenes. After a grimoire or a knight the page it came from is open again, for one
+-- more, and after a beast the player stands at the forge again
 function UI.hud(visible: boolean)
+	if visible then
+		Forge.back(UI)
+	else
+		if Forge.isOpen() then
+			Menu.away()
+		end
+		back = if AGAIN[Menu.last or ""] and os.clock() - Menu.lastAt < 0.5 then Menu.last else nil
+	end
 	UI.cover("show", not visible)
+	local page = back
+	if visible and page then
+		back = nil
+		task.delay(0.35, function()
+			if not Menu.current() and not covered.show and (Forge.isOpen() or next(covered) == nil) then
+				UI.open(page)
+			end
+		end)
+	end
 end
 -- the chat window sits where the open book begins, so it waits until the book is closed
 local function chat(on: boolean)
@@ -138,6 +159,18 @@ local function build()
 	end)
 end
 
+-- what was earned while the player was away is shown once, as soon as they stand in the town with nothing in front of them
+local function greet()
+	repeat
+		task.wait(0.5)
+		local view, Run = Link.State and Link.State.view, Link.Run
+		if view and view.offline and next(covered) == nil and not (Run and Run.area) and not Link.showing() then
+			UI.open("welcome")
+			return
+		end
+	until view and not view.offline
+end
+
 function UI.start()
 	if started then
 		return
@@ -167,6 +200,7 @@ function UI.start()
 		end
 	end)
 	build()
+	task.spawn(greet)
 end
 
 return UI

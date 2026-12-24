@@ -42,7 +42,9 @@ end
 
 -- short sounds for the screens. Silent when there is no sound yet
 function Link.sound(name: string, options: any?)
-	task.spawn(Link.call, Link.Sound, "play", name, options)
+	if name ~= "" then
+		task.spawn(Link.call, Link.Sound, "play", name, options)
+	end
 end
 
 -- ends a sound that is still playing
@@ -72,9 +74,9 @@ end
 function Link.showing(): boolean
 	return Link.call(library(), "busy") == true
 end
--- its forge in 3D, to stand behind the dials: lay, lean, heat, spot and close. nil when it cannot be shown right now
-function Link.forge(): any
-	return Link.call(library(), "forge")
+-- its forge in 3D, with everything that can be laid on it. ready() is called when it is in sight. nil while a show runs
+function Link.forge(ready: () -> ()): any
+	return Link.call(library(), "forge", ready)
 end
 
 function Link.setting(name: string, default: string): string

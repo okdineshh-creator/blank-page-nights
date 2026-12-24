@@ -84,10 +84,11 @@ end
 
 local LISTS: { [string]: (any) -> List } = { altar = altar, library = vessel, forge = forge }
 
--- as exact as it gets in six digits. The second answer is true when it had to be rounded
+-- written out in full, small numbers with more digits. The second answer is true when it had to be rounded
 local function percent(share: number): (string, boolean)
 	local whole = share * 100
-	local text = string.format("%.6g", whole)
+	local text = string.format(if whole > 0.01 then "%.6f" else "%.9f", whole)
+	text = string.gsub(string.gsub(text, "0+$", ""), "%.$", "")
 	return text .. "%", math.abs((tonumber(text) :: number) - whole) > 1e-9
 end
 

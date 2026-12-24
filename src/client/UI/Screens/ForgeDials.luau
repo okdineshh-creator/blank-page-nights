@@ -1,6 +1,6 @@
 --!strict
--- The four dials of the forge. On top the luck and how it is made, on the left the chance of every rank, on the right the
--- kind of beast it bends to, and below that how strong the forge makes it. They only show numbers, Rules/Mix makes them.
+-- The numbers that float around the forge. On top the luck and how it is made, on the left the chance of every rank, on
+-- the right the magic it bends to and how strong the forge makes the beast. Rules/Mix makes the numbers, this shows them.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
@@ -14,21 +14,18 @@ local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
 local Piece = require(Parts.Piece)
-local Plate = require(Parts.Plate)
-local Show = require(Parts.Show)
 
 local C = Theme.Color
 local at, px = Fit.at, Fit.px
 local MIDDLE, CENTRE = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
-local CENTER, RIGHT, LEFT = Enum.TextXAlignment.Center, Enum.TextXAlignment.Right, Enum.TextXAlignment.Left
-local WHEEL = { "fire", "sound", "earth", "air", "frost", "water", "storm", "ink", "glass", "paper" } -- neighbours look alike
+local RIGHT = Enum.TextXAlignment.Right
+local QUINT, QUAD, IN = Enum.EasingStyle.Quint, Enum.EasingStyle.Quad, Enum.EasingDirection.In
 
 local Dials = {}
 
--- where the scene lies on the screen, in units. s and k = how large the words on top and the dials at the sides are,
--- ledge = where the shelf begins
-export type Place = { w: number, h: number, left: number, right: number, s: number, f: number, k: number, x: number, y: number, ledge: number }
--- everything the dials show at once
+-- where the scene lies on the screen, in units: s = how large words are, side = how wide a quarter beside the forge is
+export type Place = { w: number, h: number, left: number, right: number, s: number, side: number, x: number }
+-- everything the numbers say at once
 export type Now = {
 	own: number, emblems: number, ink: number, luck: number, -- own luck x emblems x ink = luck. 1 = 100%
 	ranks: { [string]: number }, -- units of every rank, and of "devil"
@@ -36,6 +33,7 @@ export type Now = {
 	beast: string?, units: number, -- who comes most likely, and how likely
 	factor: number, pairs: number, -- how many neighbours have the same magic, and what that makes
 }
+type Show = (Now, boolean) -> () -- true = an emblem has just landed or left, so the numbers may jump
 
 -- 3.01 -> 301%
 function Dials.whole(luck: number): string
@@ -48,13 +46,15 @@ function Dials.whole(luck: number): string
 end
 local whole = Dials.whole
 
--- short enough for a dial. The long list behind Details has every digit
+-- short enough to float. The long list behind Details has every digit
 local function percent(units: number): string
 	local p = units / 1000
 	if p >= 10 then
 		return string.format("%.1f%%", p)
 	elseif p >= 1 then
 		return string.format("%.2f%%", p)
+	elseif p > 0 and p < 0.0005 then
+		return "<0.001%"
 	end
 	local s = string.gsub(string.format("%.3f", p), "0+$", "")
 	return string.gsub(s, "%.$", "") .. "%"
@@ -62,64 +62,79 @@ end
 
 -- ───────────── luck ─────────────
 
-local function luck(holder: Frame, s: number): (Now, boolean) -> ()
+-- the more luck, the hotter the number: from this luck on it is drawn in these two colours, above and below
+local HEAT: { { any } } = {
+	{ 0, C.parchment, C.goldPale },
+	{ 1.5, C.goldPale, C.gold },
+	{ 4, Color3.fromHex("FFE9A8"), Color3.fromHex("FFA02E") },
+	{ 12, Color3.fromHex("FFF6D6"), Color3.fromHex("FF8A1C") },
+}
+
+local function luck(holder: Frame, s: number): Show
 	-- how it is made: you, times the emblems, times the ink
-	local row = Make.box(holder, at(1, 0, 0, 19 * s), at(0, 0, 0, 6 * s), { Name = "Made" })
+	local row = Make.box(holder, at(1, 0, 0, 19 * s), at(0, 0, 0, 5 * s), { Name = "Made" })
 	Make.list(row, true, 5 * s, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
 	local size = math.max(15, 16 * s)
 	local function part(order: number, icon: string, color: Color3, first: boolean): (Frame, TextLabel)
 		local cell = Make.box(row, at(0, 0, 0, size), nil, { AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = order, Name = icon })
 		Make.list(cell, true, 4 * s)
 		if not first then
-			Make.word(cell, "label", size * 0.9, "x", C.textQuiet, { LayoutOrder = 1 })
+			Make.outline(Make.word(cell, "label", size * 0.9, "x", C.textQuiet, { LayoutOrder = 1 }), C.ink, 1.4)
 		end
 		local box = Make.box(cell, at(0, size * 1.1, 0, size * 1.1), nil, { LayoutOrder = 2 })
 		local sign = Icon.draw(box, icon, size * 1.1, color, C.ink, C.white)
 		sign.AnchorPoint, sign.Position = MIDDLE, CENTRE
 		local word = Make.word(cell, "number", size, "", C.parchment, { LayoutOrder = 3 })
-		Make.outline(word, C.ink, 1.4)
+		Make.outline(word, C.ink, 1.6)
 		return cell, word
 	end
 	local _, you = part(1, "allies", C.parchment, true)
 	local _, loot = part(2, "power", C.gold, false)
 	local inkCell, ink = part(3, "ink", Content.rank.E.color, false)
 
-	local line = Make.box(holder, at(1, 0, 0, 52 * s), at(0, 0, 0, 24 * s), { Name = "Luck" })
-	Make.list(line, true, 8 * s, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
+	local line = Make.box(holder, at(1, 0, 0, 56 * s), at(0, 0, 0, 22 * s), { Name = "Luck" })
+	Make.list(line, true, 9 * s, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
 	local word = Make.word(line, "title", 34 * s, "Luck", C.goldPale, { LayoutOrder = 1 })
-	Make.outline(word, C.ink, 2 * s)
-	local big = Make.word(line, "number", 52 * s, "", C.gold, { LayoutOrder = 2, Name = "Number" })
-	Make.outline(big, C.ink, 2.6 * s)
+	Make.outline(word, C.ink, 2.4 * s)
+	local big = Make.word(line, "number", 58 * s, "", C.white, { LayoutOrder = 2, Name = "Number" })
+	Make.outline(big, C.ink, 3 * s)
+	local heat = Make.blend(big, 90, C.goldPale, C.gold)
 
 	local before: number? = nil
 	return function(now, loud)
 		you.Text, loot.Text = whole(now.own), whole(now.emblems)
 		inkCell.Visible, ink.Text = now.ink > 1, tostring(now.ink)
-		Motion.roll(big, now.luck, whole, 0.55)
+		Motion.roll(big, now.luck, whole, 0.4)
+		for _, step in HEAT do
+			if now.luck >= step[1] then
+				heat.Color = ColorSequence.new(step[2], step[3])
+			end
+		end
 		local gain = now.luck - (before or now.luck)
 		before = now.luck
-		if loud and math.abs(gain) > 0.004 then
-			Link.sound(if gain > 0 then "dial.up" else "dial.down")
-			Motion.beat(big, if gain > 0 then 1.32 else 0.86)
-			Motion.beat(loot, 1.3)
-			big.TextColor3 = if gain > 0 then C.white else C.danger
-			Motion.over(big, 0.6, { TextColor3 = C.gold })
-			if gain > 0 then
-				Burst.sparks(holder, at(0.5, 30 * s, 0, 50 * s), C.goldPale, { count = 10, reach = 90 * s, size = 9 * s })
-				Burst.rise(holder, at(0.5, 128 * s, 0, 58 * s), "+" .. whole(gain), C.easy, 24 * s)
-			end
+		if not loud or math.abs(gain) <= 0.004 then
+			return
+		end
+		Link.sound(if gain > 0 then "dial.up" else "dial.down")
+		Motion.beat(big, if gain > 0 then 1.42 else 0.84)
+		Motion.beat(loot, 1.3)
+		if gain > 0 then
+			Burst.sparks(holder, at(0.5, 40 * s, 0, 50 * s), C.goldPale, { count = 14, reach = 120 * s, size = 10 * s })
+			Burst.ring(holder, at(0.5, 40 * s, 0, 50 * s), C.gold, 60 * s, 230 * s, 0.35)
+			Burst.rise(holder, at(0.5, 150 * s, 0, 56 * s), "+" .. whole(gain), C.easy, 24 * s)
 		end
 	end
 end
 
 -- ───────────── the chance of every rank ─────────────
 
--- one blade for every rank, the best on top. Together they look like a flame, and luck pushes it upward
-local function ranks(holder: Frame, k: number): (Now, boolean) -> ()
-	type Row = { id: string, blade: Frame, high: number, words: TextLabel }
+local STEP = 21 -- units of a row at size 1
+local BEND = 26 -- the ladder leans around the forge: how far its ends come in
+
+-- one line for every rank, the best on top. The likelier a rank the larger it stands there, so luck visibly climbs up
+local function ranks(holder: Frame, s: number, high: number): Show
+	type Row = { id: string, box: Frame, grow: UIScale, words: TextLabel, light: Frame, before: number? }
 	local rows: { Row } = {}
-	local spine, most = 68 * k, 112 * k
-	local y = 0
 	local order = { "devil" }
 	for i = #Content.ranks, 1, -1 do
 		table.insert(order, Content.ranks[i].id)
@@ -127,132 +142,106 @@ local function ranks(holder: Frame, k: number): (Now, boolean) -> ()
 	for _, id in order do
 		local devil = id == "devil"
 		local rank = if devil then Content.devil else Content.rank[id]
-		local high = if devil then 31 * k else 21 * k
-		local mid = y + high / 2
-		local blade = Plate.blade(holder, 4, high * 0.76, at(0, spine, 0, mid), rank.light, { Name = "Share" }, rank.color)
-		Piece.rank(holder, id, high * (if devil then 1.08 else 1), at(0, spine, 0, mid), { ZIndex = 3 })
+		local box = Make.box(holder, at(0, 150, 0, STEP), nil, { AnchorPoint = Vector2.new(0, 0.5), Name = `Rank{id}` })
+		local light = Make.glow(box, at(0, 170, 0, 52), at(0, 34, 0.5, 0), rank.color, 0.45, { Visible = false, ZIndex = 0, Name = "Light" })
+		Piece.rank(box, id, if devil then 25 else 20, at(0, 12, 0.5, 0), { ZIndex = 3 })
+		local words = Page.loud(box, "number", 18, "", C.parchment, { Size = at(1, -26, 1, 0), Position = at(0, if devil then 29 else 26, 0, 0), ZIndex = 4, Name = `Chance{id}` })
 		if devil then
-			Page.loud(holder, "title", 22 * k, "Devil", rank.light, { Size = at(0, spine - 27 * k, 0, high), Position = at(0, 0, 0, y), TextXAlignment = RIGHT, ZIndex = 3 })
+			Page.loud(box, "title", 20, "Devil", rank.light, { Size = at(1, -72, 1, 0), Position = at(0, 72, 0, 0), ZIndex = 3 })
 		end
-		local size = math.max(15, 17 * k)
-		local words = Page.loud(holder, "number", size, "", C.parchment, { Size = at(0, 60 * k, 0, high), Position = at(1, -60 * k, 0, y), TextXAlignment = RIGHT, ZIndex = 4, Name = `Chance{id}` })
-		table.insert(rows, { id = id, blade = blade, high = high * 0.76, words = words })
-		y += high + (if devil then 3 * k else 1.6 * k)
+		table.insert(rows, { id = id, box = box, grow = Make.new("UIScale", box, { Name = "Pop" }), words = words, light = light })
 	end
-	local before: { [string]: number } = {}
 	return function(now, loud)
-		local top = 1
+		local top, sum = 1, 0
 		for _, rank in Content.ranks do
 			top = math.max(top, now.ranks[rank.id] or 0)
 		end
+		local sizes = {}
 		for i, row in rows do
 			local units = now.ranks[row.id] or 0
-			local share = if row.id == "devil" then 0.2 elseif units > 0 then (units / top) ^ 0.62 else 0
-			-- it runs upward like a flame: the lowest rank moves first
-			Motion.over(row.blade, 0.42, { Size = UDim2.fromOffset(px(share * most), px(row.high)) }, Enum.EasingStyle.Back, nil, (#rows - i) * 0.022)
-			Motion.roll(row.words, units, percent, 0.5)
-			row.words.TextTransparency = if units > 0 then 0 else 0.6
-			if loud and before[row.id] and units > before[row.id] then
-				row.words.TextColor3 = C.easy
-				Motion.over(row.words, 0.9, { TextColor3 = C.parchment })
+			sizes[i] = if row.id == "devil" then 1 elseif units > 0 then 0.84 + 0.72 * (units / top) ^ 0.6 else 0.8
+			sum += sizes[i]
+		end
+		local fit = math.min(1.3 * s, high / (STEP * sum))
+		local y = (high - STEP * sum * fit) / 2
+		for i, row in rows do
+			local units, tall = now.ranks[row.id] or 0, STEP * sizes[i] * fit
+			local t = 2 * (y + tall / 2) / high - 1
+			local seconds = if loud then 0.26 else 0.01
+			-- the lowest rank moves first, so it runs up the ladder
+			Motion.over(row.grow, seconds, { Scale = sizes[i] * fit }, Enum.EasingStyle.Back, nil, if loud then (#rows - i) * 0.018 else 0)
+			Motion.over(row.box, seconds, { Position = at(0, BEND * s * t * t, 0, y + tall / 2) }, QUINT, nil, if loud then (#rows - i) * 0.018 else 0)
+			Motion.roll(row.words, units, percent, 0.4)
+			row.words.TextTransparency = if units > 0 then 0 else 0.55
+			row.light.Visible = units == top
+			local was = row.before or units
+			if loud and units ~= was then
+				row.words.TextColor3 = if units > was then C.easy else C.textQuiet
+				Motion.over(row.words, 0.8, { TextColor3 = if units == top then C.white else C.parchment })
+			elseif not loud then
+				row.words.TextColor3 = if units == top then C.white else C.parchment
 			end
-			before[row.id] = units
+			row.before = units
+			y += tall
 		end
 	end
 end
 
 -- ───────────── what it bends to ─────────────
 
-local function wheel(holder: Frame, c: number): (Now, boolean) -> ()
-	local size = 126 * c
-	local face = Make.box(holder, at(0, size, 0, size), at(0.5, 0, 0, size / 2), { AnchorPoint = MIDDLE, Name = "Wheel" })
-	local function disc(share: number, color: Color3, z: number): Frame
-		local d = Make.box(face, UDim2.fromScale(share, share), CENTRE, { AnchorPoint = MIDDLE, BackgroundColor3 = color, ZIndex = z })
-		Make.round(d)
-		return d
+-- the magic of the emblems in signs and shares, and the beast that comes most likely
+local function lean(holder: Frame, c: number): Show
+	local name = Page.loud(holder, "title", 28 * c, "", C.white, { Size = at(1, 0, 0, 28 * c), TextXAlignment = RIGHT, Name = "Toward" })
+	local row = Make.box(holder, at(1, 0, 0, 26 * c), at(0, 0, 0, 31 * c), { Name = "Signs" })
+	Make.list(row, true, 9 * c, { HorizontalAlignment = Enum.HorizontalAlignment.Right })
+	local who = Page.loud(holder, "label", math.max(16, 18 * c), "", C.parchment, { Size = at(1, 0, 0, 20 * c), Position = at(0, 0, 0, 60 * c), TextXAlignment = RIGHT, Name = "Beast" })
+	local cells: { [string]: { box: Frame, words: TextLabel } } = {}
+	for id, magic in Content.element do
+		local box = Make.box(row, at(0, 0, 0, 26 * c), nil, { AutomaticSize = Enum.AutomaticSize.X, Visible = false, Name = magic.name })
+		Make.list(box, true, 3 * c)
+		local face = Make.box(box, at(0, 24 * c, 0, 24 * c), nil, { BackgroundColor3 = magic.main, LayoutOrder = 1 })
+		Make.round(face)
+		Make.stroke(face, C.ink, 1.6 * c)
+		local sign = Icon.draw(face, id, 17 * c, Make.over(magic.main), magic.main, magic.light)
+		sign.AnchorPoint, sign.Position = MIDDLE, CENTRE
+		local words = Make.word(box, "number", math.max(15, 16 * c), "", C.white, { LayoutOrder = 2 })
+		Make.outline(words, C.ink, 1.6)
+		cells[id] = { box = box, words = words }
 	end
-	Make.stroke(disc(1, C.ink, 1), C.gold, 2 * c)
-	-- a beam from the middle to the magic it bends to
-	local beam = disc(0.99, C.gold, 2)
-	beam.BackgroundTransparency = 1
-	local light = Make.fade(beam, -90, { 0, 0.95, 0.07, 0.6, 0.15, 0, 0.85, 0, 0.93, 0.6, 1, 0.95 }, { Type = Enum.GradientType.Conical })
-	local signs: { [string]: { spot: Frame, quiet: Frame, lit: Frame, turn: number } } = {}
-	for i, id in WHEEL do
-		local a = math.rad((i - 1) * 36 - 90)
-		local magic = Content.element[id]
-		local spot = Make.box(face, UDim2.fromScale(0.17, 0.17), UDim2.fromScale(0.5 + math.cos(a) * 0.4, 0.5 + math.sin(a) * 0.4), { AnchorPoint = MIDDLE, BackgroundColor3 = C.night, ZIndex = 3, Name = magic.name })
-		Make.round(spot)
-		local quiet = Icon.draw(spot, id, size * 0.112, magic.main:Lerp(C.ink, 0.35), C.night, magic.deep)
-		local lit = Icon.draw(spot, id, size * 0.124, Make.over(magic.main), magic.main, magic.light)
-		for _, sign in { quiet, lit } do
-			sign.AnchorPoint, sign.Position = MIDDLE, CENTRE
-		end
-		signs[id] = { spot = spot, quiet = quiet, lit = lit, turn = (i - 1) * 36 - 90 }
-	end
-	local middle = disc(0.62, C.night, 3)
-	Make.stroke(middle, C.goldDeep, 1.6 * c)
-	local tint = Make.glow(middle, UDim2.fromScale(1, 1), CENTRE, C.goldDeep, 0.9)
-
-	local name = Page.loud(holder, "title", 25 * c, "", C.white, { Size = at(1, 0, 0, 25 * c), Position = at(0, 0, 0, size + 4 * c), TextXAlignment = CENTER, Name = "Toward" })
-	local who = Page.loud(holder, "label", math.max(15, 16 * c), "", C.parchment, { Size = at(1, 0, 0, 18 * c), Position = at(0, 0, 0, size + 28 * c), TextXAlignment = CENTER, Name = "Beast" })
-
-	local shown: string? = nil
-	local remove: (() -> ())? = nil
 	return function(now, loud)
-		local magic = if now.toward then Content.element[now.toward] else nil
-		for id, sign in signs do
+		for id, cell in cells do
 			local share = now.lean[id] or 0
-			sign.lit.Visible, sign.quiet.Visible = share > 0, share == 0
-			Motion.to(sign.spot, "quick", {
-				BackgroundColor3 = if share > 0 then Content.element[id].main else C.night,
-				Size = UDim2.fromScale(0.17 + 0.09 * share, 0.17 + 0.09 * share),
-			})
+			local new = share > 0 and not cell.box.Visible
+			cell.box.Visible, cell.box.LayoutOrder = share > 0, math.floor((1 - share) * 100)
+			cell.words.Text = whole(share)
+			if new and loud then
+				Motion.pop(cell.box, 1.9, "quick")
+			end
 		end
-		Motion.over(beam, 0.4, { BackgroundTransparency = if magic then 0.85 - 0.75 * now.share else 1, BackgroundColor3 = if magic then magic.main else C.gold })
-		Motion.over(tint, 0.4, { BackgroundColor3 = if magic then magic.main else C.goldDeep })
-		if magic then
-			-- the short way round, and a little too far before it settles
-			local turn = signs[now.toward :: string].turn
-			local way = (turn - light.Rotation + 180) % 360 - 180
-			Motion.over(light, if loud then 0.6 else 0.01, { Rotation = light.Rotation + way }, Enum.EasingStyle.Back)
-			name.Text, name.TextColor3 = `Bends to {string.lower(magic.name)}`, magic.light
-		else
-			name.Text, name.TextColor3 = "Any kind of beast", C.parchment
+		local magic = if now.toward then Content.element[now.toward] else nil
+		local words = if magic then `Bends to {string.lower(magic.name)}` else "Any kind of beast"
+		if words ~= name.Text and loud then
+			Motion.beat(name, 1.22)
 		end
+		name.Text, name.TextColor3 = words, if magic then magic.light else C.parchment
 		local beast = if now.beast then Content.beast[now.beast] else nil
 		who.Text = if beast then `{beast.name} {percent(now.units)}` else ""
-		if now.beast ~= shown then
-			shown = now.beast
-			if remove then
-				remove()
-				remove = nil
-			end
-			if beast then
-				remove = Show.model(middle, "beast", beast.id, UDim2.fromScale(1.04, 1.04), UDim2.fromScale(-0.02, -0.04), { z = 3 })
-				if loud then
-					Motion.beat(middle, 1.16)
-				end
-			end
-		end
 	end
 end
 
 -- ───────────── forge factor ─────────────
 
-local function factor(holder: Frame, c: number): (Now, boolean) -> ()
-	local size = math.max(15, 15 * c)
-	local sign = Icon.draw(holder, "forge", 34 * c, C.parchment, C.ink, C.gold)
-	sign.AnchorPoint, sign.Position = Vector2.new(1, 0.5), at(0.5, -34 * c, 0, 23 * c)
-	local number = Page.loud(holder, "number", 28 * c, "", C.gold, { Size = at(0.5, 30 * c, 0, 28 * c), Position = at(0.5, -28 * c, 0, 0), TextXAlignment = LEFT, Name = "Factor" })
-	local why = Page.loud(holder, "label", size, "", C.parchment, { Size = at(0.5, 30 * c, 0, 17 * c), Position = at(0.5, -28 * c, 0, 28 * c), TextXAlignment = LEFT, Name = "Why" })
+local function factor(holder: Frame, c: number): Show
+	local number = Page.loud(holder, "number", 31 * c, "", C.gold, { Size = at(1, 0, 0, 31 * c), TextXAlignment = RIGHT, Name = "Factor" })
+	local why = Page.loud(holder, "label", math.max(15, 16 * c), "", C.parchment, { Size = at(1, 0, 0, 18 * c), Position = at(0, 0, 0, 31 * c), TextXAlignment = RIGHT, Name = "Why" })
 	local before = 1
 	return function(now, loud)
 		number.Text = `Forge x{string.format("%.2f", now.factor)}`
 		why.Text = if now.pairs == 5 then "The ring is closed" elseif now.pairs == 0 then "Match neighbours" elseif now.pairs == 1 then "1 pair matches" else `{now.pairs} pairs match`
 		if loud and now.factor > before + 0.001 then
-			Motion.beat(number, 1.25)
+			Motion.beat(number, 1.35)
 			number.TextColor3 = C.white
-			Motion.over(number, 0.6, { TextColor3 = C.gold })
+			Motion.over(number, 0.5, { TextColor3 = C.gold })
 		end
 		before = now.factor
 	end
@@ -260,30 +249,29 @@ end
 
 -- ───────────── all of them ─────────────
 
-export type Dials = { show: (Now, boolean) -> (), slide: (boolean, number?) -> () }
+export type Dials = { show: Show, slide: (boolean) -> (), strain: (number) -> (), swallow: (Vector2) -> () }
 
 function Dials.new(layer: Instance, place: Place): Dials
 	local s = place.s
-	local holders: { { box: Frame, home: UDim2, away: UDim2 } } = {}
-	-- waits outside the screen until it slides in
-	local function holder(name: string, size: UDim2, home: UDim2, away: UDim2): Frame
-		local box = Make.box(layer, size, away, { ZIndex = 4, Name = name })
-		table.insert(holders, { box = box, home = home, away = away })
+	type Holder = { box: Frame, grow: UIScale, home: UDim2, away: UDim2 }
+	local holders: { Holder } = {}
+	-- one group of numbers, by its middle. It waits outside the screen until it slides in
+	local function holder(name: string, w: number, h: number, x: number, y: number, dx: number, dy: number): Frame
+		local home = at(0, x + w / 2, 0, y + h / 2)
+		local box = Make.box(layer, at(0, w, 0, h), home + at(0, dx, 0, dy), { AnchorPoint = MIDDLE, ZIndex = 4, Name = name })
+		table.insert(holders, { box = box, grow = Make.new("UIScale", box, { Name = "Pop" }), home = home, away = home + at(0, dx, 0, dy) })
 		return box
 	end
-
-	local top = holder("Luck", at(0, 330 * s, 0, 76 * s), at(0, place.x - 165 * s, 0, 0), at(0, place.x - 165 * s, 0, -110 * s))
-	-- the flame of ranks below Roblox's own buttons, the wheel below ours
-	local from = Fit.top + 4
-	local k = place.k
-	local y = from + (place.ledge - from - 216 * k) / 2
-	local tower = holder("Ranks", at(0, 172 * k, 0, 212 * k), at(0, place.left + 8 * s, 0, y), at(0, -190 * k, 0, y))
-	local c = math.min(k, (place.ledge - 56) / 224)
-	local right, low = place.w - place.right - 190 * c, 54 + (place.ledge - 54 - 222 * c) / 2
-	local kind = holder("Kind", at(0, 190 * c, 0, 174 * c), at(0, right, 0, low), at(0, place.w + 20, 0, low))
-	local forge = holder("Factor", at(0, 190 * c, 0, 48 * c), at(0, right, 0, low + 176 * c), at(0, place.w + 20, 0, low + 176 * c))
-
-	local show = { luck(top, s), ranks(tower, k), wheel(kind, c), factor(forge, c) }
+	-- the words must not cover the forge, so they are as large as a quarter of the screen allows
+	local c = math.min(s, place.side / 168)
+	local from, to = Fit.top + 2, place.h - 62 * s
+	local edge = place.w - place.right - 12
+	local show = {
+		luck(holder("Luck", 360 * s, 80 * s, place.x - 180 * s, 0, 0, -110 * s), s),
+		ranks(holder("Ranks", place.side, to - from, place.left + 10, from, -place.side - 60, 0), s, to - from),
+		lean(holder("Lean", 230 * c, 82 * c, edge - 230 * c, 60, 260 * c, 0), c),
+		factor(holder("Factor", 230 * c, 50 * c, edge - 230 * c, 60 + 92 * c, 260 * c, 0), c),
+	}
 	return {
 		show = function(now, loud)
 			for _, fn in show do
@@ -291,13 +279,29 @@ function Dials.new(layer: Instance, place: Place): Dials
 			end
 		end,
 		-- in from the edges, or out over them
-		slide = function(on, seconds)
+		slide = function(on)
 			for i, one in holders do
 				if on then
-					Motion.over(one.box, seconds or 0.5, { Position = one.home }, Enum.EasingStyle.Back, nil, (i - 1) * 0.05)
+					one.grow.Scale = 1
+					one.box.Position = one.away
+					Motion.over(one.box, 0.3, { Position = one.home }, QUINT, nil, (i - 1) * 0.035)
 				else
-					Motion.over(one.box, seconds or 0.2, { Position = one.away }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+					Motion.over(one.box, 0.14, { Position = one.away }, QUAD, IN)
 				end
+			end
+		end,
+		-- the numbers tremble while the forge is under pressure, more and more
+		strain = function(share)
+			local far = if Motion.calm() then 0 else 5 * share * share
+			for _, one in holders do
+				one.box.Position = one.home + UDim2.fromOffset(px(far * (math.random() * 2 - 1)), px(far * (math.random() * 2 - 1)))
+			end
+		end,
+		-- and then the forge pulls them in
+		swallow = function(mould)
+			for _, one in holders do
+				Motion.over(one.box, 0.16, { Position = UDim2.fromOffset(mould.X, mould.Y) }, QUAD, IN)
+				Motion.over(one.grow, 0.16, { Scale = 0 }, QUAD, IN)
 			end
 		end,
 	}

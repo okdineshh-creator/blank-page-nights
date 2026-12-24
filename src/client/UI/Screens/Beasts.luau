@@ -98,6 +98,11 @@ local function bond(page: Frame, roomy: boolean, y: number, w: number, h: number
 	end
 end
 
+-- a share of power with one digit behind the point, "56.9%"
+local function part(share: number): string
+	return Fmt.percent(math.floor(share * 1000 + 0.5) / 1000)
+end
+
 -- how far it is trained, as a button that leads to the training yard
 local function trained(page: Frame, roomy: boolean, y: number, w: number, h: number, own: any, color: Color3, fn: () -> ())
 	local b = Button.bare(page, at(0, w, 0, h), at(0, Page.pad, 0, y), fn, nil, "ui.page")
@@ -142,8 +147,8 @@ local function enhance(page: Frame, roomy: boolean, size: UDim2, spot: UDim2, id
 			Make.word(row, "number", small, if cost then Fmt.number(heap.n) else `{Fmt.number(there[heap.id])}/{Fmt.number(heap.n)}`, ink, { LayoutOrder = i * 2 + 1 })
 		end
 	end
-	local more = Loot.beastShare(id, { rank = own.rank, star = own.star + 1 }) - Loot.beastShare(id, own)
-	Make.word(row, "label", small, `{if roomy then "for " else ""}+{Fmt.percent(more)}`, ink, { LayoutOrder = 9 })
+	local more = Loot.beastShare(id, { rank = own.rank, star = own.star + 1, factor = own.factor }) - Loot.beastShare(id, own)
+	Make.word(row, "label", small, `{if roomy then "for " else ""}+{part(more)}`, ink, { LayoutOrder = 9 })
 end
 
 -- the left page. Returns the picture, for the light when a star is added
@@ -169,10 +174,16 @@ local function one(page: Frame, spread: any, clean: any, api: any, id: string): 
 		local stone = if roomy then 66 else 44
 		local mark = Piece.rank(panel, seal(id, own), stone, at(1, -stone * 0.62, 0, stone * 0.62), { ZIndex = 4 })
 		Motion.pop(mark, 1.25)
-		if Loot.isDevil(id) then
-			Page.chip(panel, "Devil", Content.devil.color, at(1, -stone * 1.24 - text * 1.7, 0, stone * 0.62), text, text * 2.6, { ZIndex = 4 })
+		-- what it is, and how well it was forged
+		local devil, left = Loot.isDevil(id), stone * 1.24
+		if devil then
+			Page.chip(panel, "Devil", Content.devil.color, at(1, -left - text * 1.7, 0, stone * 0.62), text, text * 2.6, { ZIndex = 4 })
+			left += text * 3.8
 		end
-		Page.worth(panel, roomy, 0, 0, `+{Fmt.percent(Loot.beastShare(id, own))}`, "power", true, stone * 1.18)
+		if (own.factor or 1) > 1.004 and (roomy or not devil) then
+			Page.chip(panel, `Forge x{string.format("%.2f", own.factor)}`, C.gold, at(1, -left - text * 2.9, 0, stone * 0.62), text, text * 5, { ZIndex = 4, Name = "Forged" })
+		end
+		Page.worth(panel, roomy, 0, 0, `+{part(Loot.beastShare(id, own))}`, "power", true, stone * 1.18)
 	else
 		-- the ranks it can be born with
 		local stone = if roomy then 40 else 27

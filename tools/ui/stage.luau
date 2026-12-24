@@ -352,6 +352,11 @@ for _, name in { "State", "Actions", "RunView", "Input", "Sound", "Screen", "Rig
 	m.Source = fs.readFile(`tools/ui/fake/{name}.luau`)
 	m.Parent = controllers
 end
+do -- and the place of the forge, without its stone and fire. It asks the real one where everything stands
+	client:FindFirstChild("Library").Name = "Real"
+	local m = roblox.Instance.new("ModuleScript")
+	m.Name, m.Source, m.Parent = "Library", fs.readFile("tools/ui/fake/Library.luau"), client
+end
 local function need(path)
 	return sim:need("StarterPlayer/StarterPlayerScripts/Client/" .. path)
 end

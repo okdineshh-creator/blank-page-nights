@@ -149,7 +149,8 @@ local function row(page: Frame, x: number, y: number, w: number, h: number, stat
 	}
 end
 
-function Upgrades.build(spread: any, clean: any, api: any)
+-- wanted = the power-up to point at, such as "bag"
+function Upgrades.build(spread: any, clean: any, api: any, wanted: string?)
 	local State = Link.State
 	if not State or not State.view then
 		return
@@ -203,6 +204,13 @@ function Upgrades.build(spread: any, clean: any, api: any)
 		Make.text(two, "label", small, if words ~= "" then words else "Beat enemies and raise Luck", Page.quiet, { Size = at(0, w - noteH * 0.9, 0, small + 2), Position = at(0, textX, 0, y + noteH / 2 + 1), TextTruncate = Enum.TextTruncate.AtEnd })
 	end
 	draw()
+	if wanted then
+		task.delay(0.45, function()
+			if spread.right.Parent and rows[wanted] then
+				rows[wanted].flash()
+			end
+		end)
+	end
 	clean:add(State.on("*", function(_, old)
 		if old.ups ~= nil or old.loot ~= nil or old.ink ~= nil or old.luck ~= nil then
 			local before, raised = old.ups, nil :: string?

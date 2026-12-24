@@ -16,7 +16,6 @@ local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
 local Plate = require(Parts.Plate)
-local Words = require(Parts.Words)
 
 local C = Theme.Color
 local at = Fit.at
@@ -25,15 +24,15 @@ local CENTER = Enum.TextXAlignment.Center
 
 local Flasks = {}
 
--- charm = what the forge calls it, item = its name in the shop, side = where it stands, in steps from the fire
-type Ink = { id: string, charm: string?, item: string, name: string, line: string, colors: any, sign: string?, word: string?, side: number }
+-- charm = what the forge calls it, item = its name in the shop
+type Ink = { id: string, charm: string?, item: string, name: string, line: string, colors: any, sign: string?, word: string? }
 local INKS: { Ink } = {
-	{ id = "lucky", charm = "lucky", item = "luckyInk", name = "Lucky Ink", line = "Luck x2 for one forge", colors = Content.rank.E, sign = "luck", side = -143 },
-	{ id = "ultra", charm = "ultra", item = "ultraLuck", name = "Ultra Luck", line = "Rank S or SS for sure, one forge", colors = Content.rank.S, word = "SS", side = -99 },
-	{ id = "devil", item = "devilInk", name = "Devil Ink", line = "", colors = Content.devil, sign = "devil", side = 121 },
+	{ id = "lucky", charm = "lucky", item = "luckyInk", name = "Lucky Ink", line = "Luck x2 for one forge", colors = Content.rank.E, sign = "luck" },
+	{ id = "ultra", charm = "ultra", item = "ultraLuck", name = "Ultra Luck", line = "Rank S or SS for sure, one forge", colors = Content.rank.S, word = "SS" },
+	{ id = "devil", item = "devilInk", name = "Devil Ink", line = "", colors = Content.devil, sign = "devil" },
 }
 
-export type Place = { x: number, y: number, s: number, f: number, ledge: number }
+export type Place = { h: number, left: number, s: number }
 
 -- how many can be used now
 local function held(view: any, id: string): number
@@ -76,10 +75,11 @@ local function flask(layer: Instance, ink: Ink, size: number, place: UDim2, fn: 
 	return { box = b, ring = ring, glow = glow, liquid = liquid, count = count, stone = stone }
 end
 
--- choose(charm or nil) pours one in or takes it back
-function Flasks.new(layer: ScreenGui, place: Place, api: any, choose: (string?) -> ()): any
+-- choose(charm or nil) pours one in or takes it back. mould = where the ink goes, in pixels of the screen
+function Flasks.new(layer: ScreenGui, place: Place, api: any, mould: Vector2, choose: (string?) -> ()): any
 	local self: any = {}
-	local s, size = place.s, math.max(38, 38 * place.f)
+	local s = place.s
+	local size = math.max(38, 40 * s)
 	local all: { [string]: Flask } = {}
 	local card: Frame? = nil
 	local poured: string? = nil
@@ -97,7 +97,7 @@ function Flasks.new(layer: ScreenGui, place: Place, api: any, choose: (string?) 
 		shut()
 		local view = Link.State.view
 		local w, h, text = 330 * s, 104 * s, 18 * s
-		local plate, inside = Plate.ink(layer, at(0, w, 0, h), at(0, place.x - w / 2, 0, place.ledge - h - 8 * s), { alpha = 0.97 })
+		local plate, inside = Plate.ink(layer, at(0, w, 0, h), at(0, place.left + 10, 0, place.h - 62 * s - h), { alpha = 0.97 })
 		plate.ZIndex, plate.Active, plate.Name = 14, true, "Offer"
 		card = plate
 		Motion.pop(plate, 0.8)
@@ -143,15 +143,15 @@ function Flasks.new(layer: ScreenGui, place: Place, api: any, choose: (string?) 
 			shut()
 			local one = all[ink.id]
 			Motion.beat(one.box, 1.25)
-			Burst.fly(layer, Burst.placeOf(layer, one.box), at(0, place.x, 0, place.y), nil, ink.colors.color, 9)
+			Burst.fly(layer, Burst.placeOf(layer, one.box), UDim2.fromOffset(mould.X, mould.Y), nil, ink.colors.color, 9)
 			choose(ink.charm)
 		else
 			offer(ink)
 		end
 	end
 
-	for _, ink in INKS do
-		all[ink.id] = flask(layer, ink, size, at(0, place.x + ink.side * place.f, 0, place.y + 50 * place.f), function()
+	for i, ink in INKS do
+		all[ink.id] = flask(layer, ink, size, at(0, place.left + 10 + size / 2 + (i - 1) * size * 1.3, 0, place.h - 10 - size / 2), function()
 			touch(ink)
 		end)
 	end
@@ -182,11 +182,6 @@ function Flasks.new(layer: ScreenGui, place: Place, api: any, choose: (string?) 
 		end
 	end
 	return self
-end
-
--- what a devil costs in chances, for the line under Devil Ink in the long list
-function Flasks.devil(view: any): (string, string)
-	return Words.devil((view.devil or 0) > 0)
 end
 
 return Flasks

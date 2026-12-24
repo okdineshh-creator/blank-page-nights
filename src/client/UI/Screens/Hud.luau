@@ -1,10 +1,13 @@
 --!strict
--- The top right corner. In the town: your book and what you own. In a run: the bag, go home, auto and the book, and
--- the purse stays away until something lands in it.
+-- The top right corner. In the town: your book, what you own, and below it the three things to do there: fight, forge and
+-- train. In a run: the bag, go home, auto and the book, and the purse stays away until something lands in it.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
-local Loot = require(Shared:WaitForChild("Rules"):WaitForChild("Loot"))
+local Rules = Shared:WaitForChild("Rules")
+local Levels = require(Rules:WaitForChild("Levels"))
+local Loot = require(Rules:WaitForChild("Loot"))
+local Power = require(Rules:WaitForChild("Power"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
 local Fit = require(Parts.Fit)
@@ -26,6 +29,12 @@ local PLAIN = { main = C.parchment, deep = C.oldPage, sign = C.ink }
 local GREEN = { main = C.easy, deep = E.earth.deep, sign = C.white }
 local RED = { main = C.danger, deep = C.danger:Lerp(C.ink, 0.5), sign = C.white }
 local BOOK = { main = E.paper.deep, deep = E.glass.deep, sign = C.pageWhite }
+-- what there is to do in the town: page ("" = the next fight), word, sign and colours
+local TOWN: { { page: string, word: string, icon: string, paint: Stamp.Paint } } = {
+	{ page = "", word = "Fight", icon = "burst", paint = { main = E.fire.main, deep = E.fire.deep, sign = C.white } },
+	{ page = "forge", word = "Forge", icon = "forge", paint = { main = C.gold, deep = C.goldDeep, sign = C.ink } },
+	{ page = "train", word = "Train", icon = "train", paint = { main = E.earth.main, deep = E.earth.deep, sign = C.white } },
+}
 local STAY = 2.8 -- seconds the purse stays after a change in a fight
 local ASK = 4 -- seconds a second press on Home counts
 local HIGH = 50 -- the buttons in the corner
@@ -136,13 +145,92 @@ local function boosts(gui: Instance, clean: any)
 	clean:add(row)
 end
 
+-- a small golden stone on the corner of a button: there is something new to do
+local function markOn(b: TextButton): Frame
+	local mark = Plate.gem(b, at(1, -4, 0, 4), 18, C.gold, { ZIndex = 9, Visible = false, Name = "Mark" })
+	Make.stroke(mark, C.ink, 2)
+	return mark
+end
+
+-- ───────────── the town ─────────────
+-- one tap to each thing to do. They come in one after the other, and stay away while the tutorial leads the way
+local function town(gui: Instance, clean: any, api: any): (boolean) -> ()
+	local State = Link.State
+	local stamps: { { stamp: any, mark: Frame, rest: UDim2 } } = {}
+	for i, one in TOWN do
+		local rest = at(1, -64, 0, under() + (i - 1) * (HIGH + 9))
+		local stamp = Stamp.square(gui, 58, HIGH, rest, one.icon, one.word, one.paint, function()
+			local view = State and State.view
+			if one.page ~= "" then
+				api.open(one.page)
+			elseif view and Power.word(view.power, Levels.get(Levels.top(view)).base) == "Hard" then
+				api.open("map") -- nobody walks into a level that is too hard by accident: the map says what each one asks for
+			else
+				api.fight()
+			end
+		end)
+		stamp.button.Name, stamp.button.Visible = "Town" .. one.word, false
+		stamps[i] = { stamp = stamp, mark = markOn(stamp.button), rest = stamp.button.Position }
+	end
+	local hub, shown = false, false
+	local sway: Tween? = nil
+	local function update(view: any)
+		local on = hub and view ~= nil and view.book ~= "" and view.settings.tutorial ~= "new"
+		if on and not shown then
+			for i, one in stamps do
+				one.stamp.button.Position = one.rest + at(0, 90, 0, 0)
+				Motion.over(one.stamp.button, 0.3, { Position = one.rest }, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0.07 * i)
+			end
+		end
+		shown = on
+		for _, one in stamps do
+			one.stamp.button.Visible = on
+		end
+		if not on then
+			return
+		end
+		local ready = Ready.of(view)
+		stamps[2].mark.Visible = ready.forge == true
+		stamps[3].mark.Visible = not view.training and next(view.beasts) ~= nil
+		-- while a beast trains, the button says what it brings in a minute
+		local train = stamps[3].stamp
+		local label = train.face:FindFirstChildOfClass("TextLabel") :: TextLabel
+		label.Text = if view.training then "+" .. Fmt.number(view.training.rate or 0) else "Train"
+		if (view.training ~= nil) ~= (sway ~= nil) then
+			if sway then
+				sway:Cancel()
+				sway = nil
+			else
+				sway = Motion.sway(train.sign, 0.6, { Rotation = 8 })
+			end
+		end
+	end
+	if State then
+		clean:add(State.on("*", update))
+	end
+	return function(on: boolean)
+		hub = on
+		if State then
+			update(State.view)
+		end
+	end
+end
+
 -- ───────────── the corner ─────────────
 local function corner(gui: Instance, clean: any, api: any): (boolean) -> ()
 	local row = Make.box(gui, at(0, 260, 0, HIGH), at(1, -6, 0, math.max(4, (Fit.top - HIGH) / 2)), { AnchorPoint = Vector2.new(1, 0), Name = "Buttons" })
 	Make.list(row, true, 7, { HorizontalAlignment = Enum.HorizontalAlignment.Right })
 	local State, Run, Actions = Link.State, Link.Run, Link.Actions
 	local bag = Satchel.build(gui, clean, under(), HIGH, function()
-		api.open("loot")
+		local view = State and State.view
+		local sale = view and view.sale or {}
+		if not view or not Satchel.full(view) then
+			api.open("loot")
+		elseif sale.bigBag or sale.giantBag then
+			api.open("shop", if sale.bigBag then "bigBag" else "giantBag")
+		else
+			api.open("power", "bag")
+		end
 	end)
 	local sure = 0 -- until when a second press counts
 	local leave: Stamp.Stamp
@@ -171,8 +259,7 @@ local function corner(gui: Instance, clean: any, api: any): (boolean) -> ()
 		api.open("home")
 	end)
 	Keys.sign(book.button, "book", 21, at(0, 5, 0, 9), { AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 9 })
-	local mark = Plate.gem(book.button, at(1, -4, 0, 4), 18, C.gold, { ZIndex = 9 })
-	Make.stroke(mark, C.ink, 2)
+	local mark = markOn(book.button)
 	Link.spots.book, Link.spots.auto, Link.spots.leave = book.button, auto.button, leave.button
 
 	local on: boolean? = nil
@@ -225,13 +312,14 @@ end
 
 function Hud.build(clean: any, api: any): ScreenGui
 	local gui = clean:add(Fit.layer("Hud", Theme.Layer.hud))
-	local own, buttons = purse(gui, clean), corner(gui, clean, api)
+	local own, buttons, todo = purse(gui, clean), corner(gui, clean, api), town(gui, clean, api)
 	boosts(gui, clean)
 	local Run = Link.Run
 	local function place()
 		local hub = not (Run ~= nil and Run.area ~= nil)
 		own(hub)
 		buttons(hub)
+		todo(hub)
 	end
 	if Run then
 		for _, event in { "enter", "leave" } do

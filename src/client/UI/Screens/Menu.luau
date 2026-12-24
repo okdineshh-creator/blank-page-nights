@@ -121,6 +121,7 @@ end
 -- puts the book away without telling anybody. True when it was open
 local function shut(): boolean
 	local s = spread
+	Menu.last, Menu.lastAt = current, os.clock()
 	spread, current, detail = nil, nil, nil
 	release()
 	clean:clean()
@@ -130,11 +131,24 @@ local function shut(): boolean
 	return s ~= nil
 end
 
+-- a show begins: no page stays in front of it
+function Menu.away()
+	shut()
+	Forge.aside(true)
+end
+
 function Menu.close()
-	local place = Forge.isOpen()
-	Forge.close()
-	if shut() or place then
+	local open = shut()
+	if open and Forge.isOpen() then
+		Forge.aside(false) -- it waited below the book
+	elseif open then
 		Menu.changed:fire(false)
+	else
+		Forge.close(function()
+			if not Menu.isOpen() then
+				Menu.changed:fire(false)
+			end
+		end)
 	end
 end
 
@@ -148,17 +162,17 @@ function Menu.open(api: any, name: string, more: any?)
 		return
 	end
 	if name == "forge" then
-		if not Forge.isOpen() then
-			local open = shut()
+		local open = shut()
+		if Forge.isOpen() then
+			Forge.aside(false)
+		else
 			Forge.open(api)
-			if not open and Forge.isOpen() then
-				Menu.changed:fire(true)
+			if Forge.isOpen() ~= open then
+				Menu.changed:fire(not open)
 			end
 		end
 		return
 	end
-	local place = Forge.isOpen()
-	Forge.close()
 	detail = more
 	local before = current
 	current = name
@@ -173,7 +187,9 @@ function Menu.open(api: any, name: string, more: any?)
 				step(api, by)
 			end, Menu.close),
 		}
-		if not place then
+		if Forge.isOpen() then
+			Forge.aside(true)
+		else
 			Menu.changed:fire(true)
 		end
 	elseif before ~= name then
@@ -188,10 +204,8 @@ end
 -- the screen changed size: build the same page again
 function Menu.again(api: any)
 	local name, more = current, detail
-	if Forge.isOpen() then
-		Forge.close()
-		Forge.open(api)
-	elseif name and spread then
+	Forge.again(api)
+	if name and spread then
 		clean:clean()
 		release()
 		spread:close()

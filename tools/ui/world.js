@@ -1,5 +1,7 @@
 // A stand-in for the game world behind the screens: a village at dusk, partly drained of colour, with the real models in it.
 window.world = (root, w, W, H) => {
+  // w.backdrop = a picture of the real place, drawn by another tool. Its path starts at the project
+  if (w.backdrop) { const im = document.createElement("img"); im.src = "../../" + w.backdrop; im.onerror = () => im.remove(); Object.assign(im.style, { position: "absolute", left: 0, top: 0, width: W + "px", height: H + "px", objectFit: "cover" }); root.appendChild(im); return; }
   const c = document.createElement("canvas"); c.width = W * 2; c.height = H * 2; c.style.width = W + "px"; c.style.height = H + "px"; root.appendChild(c);
   const x = c.getContext("2d"); x.scale(2, 2);
   const hz = H * 0.4, col = w.colour === undefined ? 0.6 : w.colour;

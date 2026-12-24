@@ -139,12 +139,19 @@ Scenes.boss = { play = function(stage)
 	Run.cool.skill2 = { ready = stage.sim.now + 6.2, length = 10 }
 	Run.cool.special = { ready = stage.sim.now + 2.1, length = 12 }
 	Run.boss.hp = 57300
-	Run.fire("hit", { id = 1, n = 4100, hp = 57300, big = true, attack = "puddle.special", foe = Run.boss })
+	Run.fire("hit", { id = 1, n = 4100, hp = 57300, big = true, attack = "drownlight.special", foe = Run.boss })
 	return { settle = 0.22, world = { element = "glass", colour = 0.64, foes = drawn } }
 end }
 -- just standing in the town
 Scenes.town = { play = function(stage)
 	stage.State.play("early")
+	stage.UI.start()
+	return { settle = 1, world = { element = "sound", colour = 0.8 } }
+end }
+-- later: a beast trains while its owner looks around
+Scenes.townMid = { play = function(stage)
+	stage.State.play("mid")
+	stage.State.set({ training = { target = "bell", beast = "drownlight", place = 3, since = 1.8e9, rate = 2640, earned = 48210, streak = 0 } })
 	stage.UI.start()
 	return { settle = 1, world = { element = "sound", colour = 0.8 } }
 end }
@@ -172,8 +179,8 @@ Scenes.level = during(1.1, function(stage)
 end)
 -- the beast at your side comes one step closer
 Scenes.bond = during(1.1, function(stage)
-	stage.State.set({ beast = "puddle", beasts = { puddle = { star = 1, rank = "C" } } })
-	stage.State.set({ beasts = { puddle = { star = 2, rank = "C" } } })
+	stage.State.set({ beast = "drownlight", beasts = { drownlight = { star = 1, rank = "C" } } })
+	stage.State.set({ beasts = { drownlight = { star = 2, rank = "C" } } })
 end)
 Scenes.reborn = during(1.6, function(stage)
 	stage.State.set({ rebirths = 3 })
@@ -235,6 +242,11 @@ Scenes.take = wall("mid", "kilnDeep", 9, { id = 1, level = 9, index = 5, count =
 	stage.State.set({ bag = { scrap = 8, shard = 12, gear = 8, bone = 3, feather = 2, glassFang = 1 } })
 	stage.Run.fire("take", { list = { { item = "scrap", n = 2 }, { item = "shard", n = 1 }, { item = "gear", n = 1 }, { item = "feather", n = 1 } }, count = 34, room = 55 })
 	stage.run(-0.3)
+end)
+-- a full bag wears a plus, and a tap on it leads to more room
+Scenes.bagFull = wall("mid", "kilnDeep", 9, { id = 1, level = 9, index = 5, count = 9, kind = "wave", recommended = 91000, back = 14, bonus = 0.2 }, function(stage)
+	stage.State.set({ bag = { scrap = 30, shard = 22, gear = 18 } })
+	stage.run(0.6)
 end)
 -- the end of a run
 local function over(player, e, settle, seconds)
@@ -299,6 +311,12 @@ local function press(stage, name)
 	end
 	error("no button called " .. name)
 end
+Scenes.bagMore = wall("mid", "kilnDeep", 9, { id = 1, level = 9, index = 5, count = 9, kind = "wave", recommended = 91000, back = 14, bonus = 0.2 }, function(stage)
+	stage.State.set({ bag = { scrap = 30, shard = 22, gear = 18 } })
+	stage.run(0.6)
+	press(stage, "Bag")
+	stage.run(0.9)
+end)
 
 -- ───────────── menus ─────────────
 -- opens a page of the book for a made-up player. more = what else to do before the picture
@@ -375,6 +393,15 @@ Scenes.sell = page("loot", "mid")
 Scenes.sellNew = page("loot", "early")
 Scenes.forge = page("forge", "mid")
 Scenes.forgeNew = page("forge", "early")
+-- a picture of the real forge, if tools/library has drawn one for this screen
+local function forgeBack(stage)
+	for name, size in { phone = 812, small = 667, tablet = 1024, desktop = 1920, studio = 1362 } do
+		if stage.size.w == size then
+			return `out/ui/back-{name}.jpg` -- tools/ui/backs.py draws them
+		end
+	end
+	return nil
+end
 -- five emblems lie in it, two pairs of neighbours match
 Scenes.forgeFull = { play = function(stage)
 	stage.State.play("mid")
@@ -387,7 +414,7 @@ Scenes.forgeFull = { play = function(stage)
 		press(stage, name)
 		stage.run(0.8)
 	end
-	return { settle = 0.7, world = { element = "sound", colour = 0.8 } }
+	return { settle = 0.7, world = { element = "sound", colour = 0.8, backdrop = forgeBack(stage) } }
 end }
 Scenes.forgeLate = page("forge", "late")
 -- Devil Ink still covers seven forges
@@ -436,7 +463,7 @@ Scenes.vesselEarly = page("library", "early")
 Scenes.vesselFull = page("library", "late")
 Scenes.beasts = page("beasts", "mid")
 Scenes.beastsNew = page("beasts", "early")
-Scenes.beastsOther = page("beasts", "mid", nil, "smokestack")
+Scenes.beastsOther = page("beasts", "mid", nil, "cairnhorn")
 Scenes.beastsLate = page("beasts", "late")
 Scenes.allies = page("allies", "mid")
 Scenes.alliesNew = page("allies", "early")
@@ -601,7 +628,7 @@ Scenes.filmSkills = filmed("skills", "mid", 2.8, { { 1.1, function(stage)
 	stage.State.set({ skills = { basic = 6, skill1 = 4, skill2 = 1, burst = 3 }, ink = 48010 })
 end } })
 Scenes.filmTrain = filmed("train", "mid", 3, {}, function(stage)
-	stage.State.set({ training = { target = "bell", beast = "puddle", place = 3, since = 1.8e9, rate = 2640, earned = 48210, streak = 0 } })
+	stage.State.set({ training = { target = "bell", beast = "drownlight", place = 3, since = 1.8e9, rate = 2640, earned = 48210, streak = 0 } })
 end)
 Scenes.filmGate = { play = function(stage)
 	local out = Scenes.gate.play(stage)
