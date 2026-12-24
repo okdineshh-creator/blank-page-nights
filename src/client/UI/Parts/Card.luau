@@ -4,6 +4,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Theme = require(Shared:WaitForChild("Theme"))
 local Fit = require(script.Parent.Fit)
 local Button = require(script.Parent.Button)
+local Icon = require(script.Parent.Icon)
 local Make = require(script.Parent.Make)
 local Motion = require(script.Parent.Motion)
 local Page = require(script.Parent.Page)
@@ -36,14 +37,18 @@ function Card.new(parent: Instance, clean: any, o: Options, fn: (() -> ())?): Ca
 	local panel = Plate.panel(b, UDim2.fromScale(1, 1), UDim2.new(), if met then o.magic.deep else C.oldPage, 2)
 	panel.ClipsDescendants = true
 	local edge = panel:FindFirstChildOfClass("UIStroke") :: UIStroke
+	-- the sign of its magic stands behind it, pale while you have not met it
+	local back, tone = if met then o.magic.deep else C.oldPage, if met then o.magic.deep:Lerp(o.magic.main, 0.6) else C.oldPage:Lerp(C.goldDeep, 0.22)
 	if met then
 		Plate.rays(panel, UDim2.fromScale(1.4, 1.4), UDim2.fromScale(-0.2, -0.2), o.magic.main, 0.35, 7)
 	else
-		Plate.hatch(panel, UDim2.fromScale(1, 1), UDim2.new(), C.goldDeep, 0.2, 6, 45)
+		Plate.hatch(panel, UDim2.fromScale(1, 1), UDim2.new(), C.goldDeep, 0.13, 6, 45)
 	end
+	local sign = Icon.draw(panel, Icon.ofElement(o.magic.id), math.min(o.w, o.h) * 0.66, tone, back, back:Lerp(tone, 0.5))
+	sign.AnchorPoint, sign.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.44)
 	local words = if o.name then math.clamp(o.h * 0.17, 13, 19) else 0
 	clean:add(Show.model(panel, o.kind, o.id, at(1, -4, 1, -4 - words * 0.7), at(0, 2, 0, 2), {
-		tier = o.tier, wait = o.wait, dark = not met, fade = 0.35, still = o.still,
+		tier = o.tier, wait = o.wait, dark = not met, fade = 0.3, still = o.still,
 	}))
 	if o.name then
 		local shade = Make.box(panel, UDim2.fromScale(1, 0.45), UDim2.fromScale(0, 0.55), { BackgroundColor3 = C.ink, ZIndex = 2 })

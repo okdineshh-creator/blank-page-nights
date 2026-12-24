@@ -11,7 +11,13 @@ local C = Theme.Color
 local at, px = Fit.at, Fit.px
 local CENTER = Enum.TextXAlignment.Center
 
-local Page = { pad = 18 } -- space between the edge of a page and what is written on it
+local Page = {
+	pad = 18, -- space between the edge of a page and what is written on it
+	-- pages that share a tab
+	bookTabs = { { id = "book", word = "Grimoire" }, { id = "altar", word = "Altar" }, { id = "library", word = "Vessel" } },
+	teamTabs = { { id = "beasts", word = "Beasts" }, { id = "allies", word = "Knights" } },
+	moreTabs = { { id = "boards", word = "Best" }, { id = "collection", word = "Found" }, { id = "settings", word = "Settings" } },
+}
 
 type Props = { [string]: any }
 
