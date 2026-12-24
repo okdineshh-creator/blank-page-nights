@@ -6,6 +6,7 @@ local Content = require(script.Parent.Parent.Content)
 local Types = require(script.Parent.Parent.Types)
 local Boosts = require(script.Parent.Boosts)
 local Economy = require(script.Parent.Economy)
+local Levels = require(script.Parent.Levels)
 local Power = require(script.Parent.Power)
 
 type Item = Types.ShopItem
@@ -17,18 +18,25 @@ function Shop.clock(item: Item): string
 	return if item.group == "server" then "party" else "power"
 end
 
-local function wanted(profile: any): number
-	local short = Economy.bestArea(profile).base * Config.Shop.catchUp / math.max(1, Power.steady(profile))
-	local more = math.ceil(math.log(short) / math.log(Config.Power.perLevel))
-	return math.clamp(profile.level + more, profile.level, math.max(profile.level, Config.Level.rebirth - 1))
+-- Power an item adds right away. minutes = as much as so many minutes of fighting; Catch Up lifts to the best level.
+function Shop.adds(profile: any, item: Item): number
+	local boosts = Boosts.of(profile)
+	if item.id == "catchUp" then
+		local goal = Levels.get(Levels.top(profile)).base * Config.Shop.catchUp
+		return math.max(0, goal - Power.steady(profile, boosts))
+	end
+	local minutes: number? = (item :: any).minutes
+	return if minutes then Economy.trained(profile, boosts, minutes * 60 * Economy.pace) else 0
 end
 
--- The level this player would have after buying it.
-function Shop.level(profile: any, item: Item): number
-	if item.id == "catchUp" then
-		return wanted(profile)
-	end
-	return math.min(Config.Level.max, profile.level + (item.levels or 0))
+-- The power this player would have after buying it.
+function Shop.power(profile: any, item: Item): number
+	return math.floor(Power.steady(profile) + Shop.adds(profile, item) + 0.5)
+end
+
+-- For the old shop screen, goes when the new one is in.
+function Shop.level(profile: any, _item: Item): number
+	return Levels.top(profile)
 end
 
 -- What the parts of a pack that this player does not own yet cost one by one.
@@ -53,10 +61,7 @@ function Shop.useful(profile: any, item: Item): boolean
 	if item.seconds and (profile.timers[Shop.clock(item)] or 0) + item.seconds > Config.Shop.longest then
 		return false
 	end
-	if item.id == "catchUp" then
-		return wanted(profile) - profile.level >= Config.Shop.catchUpLeast
-	end
-	return item.levels == nil or profile.level + item.levels <= Config.Level.max
+	return item.id ~= "catchUp" or Shop.power(profile, item) >= Power.steady(profile) * Config.Shop.catchUpLeast
 end
 
 -- Changes the save. The server calls this once for every payment.
@@ -68,7 +73,7 @@ function Shop.give(profile: any, item: Item)
 		end
 		return
 	end
-	profile.level = Shop.level(profile, item)
+	Economy.learn(profile, Boosts.of(profile), Shop.adds(profile, item))
 	if item.seconds then
 		local clock = Shop.clock(item)
 		profile.timers[clock] = (profile.timers[clock] or 0) + item.seconds

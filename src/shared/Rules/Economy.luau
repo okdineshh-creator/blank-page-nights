@@ -1,57 +1,69 @@
 --!strict
--- XP, ink, prices, book levels, offline pay and rebirth. Pure sums, no Roblox calls.
+-- Pay, prices, book levels, time away and rebirth. Pure sums, no Roblox calls, so the screens show what the server does.
 local Config = require(script.Parent.Parent.Config)
-local Content = require(script.Parent.Parent.Content)
 local Boosts = require(script.Parent.Boosts)
+local Levels = require(script.Parent.Levels)
+local Power = require(script.Parent.Power)
 local Rounds = require(script.Parent.Rounds)
 
 local Economy = {}
+Economy.pace = Config.Pay.pace -- waves worth of pay a fighting player wins per second
 
-function Economy.xpNeed(level: number, rebirths: number): number
-	local L = Config.Level
-	return math.floor(L.xpFirst * L.xpGrowth ^ (level - 1) * (1 + rebirths / L.rebirthEase) ^ L.rebirthClimb + 0.5)
+-- ───────────────────────── power ─────────────────────────
+
+-- Everything that makes power grow faster, for fights and training alike.
+function Economy.gain(profile: any, boosts: Boosts.Boosts): number
+	return (1 + boosts.gain) * boosts.timesGain * (1 + profile.rebirths) ^ Config.Pay.born
 end
 
--- Adds XP and returns how many levels were gained.
-function Economy.addXp(profile: any, amount: number): number
-	profile.xp += amount
-	local gained = 0
-	while profile.level < Config.Level.max do
-		local need = Economy.xpNeed(profile.level, profile.rebirths)
-		if profile.xp < need then
-			break
-		end
-		profile.xp -= need
-		profile.level += 1
-		gained += 1
+-- The power a won round is worth. bonus = the run bonus, 0 to 1
+function Economy.roundPower(profile: any, boosts: Boosts.Boosts, info: Rounds.RoundInfo, bonus: number): number
+	return Config.Pay.power * info.recommended * Rounds.worth(info) * Economy.gain(profile, boosts) * (1 + bonus)
+end
+
+-- The power so many won waves would give in the best place for this player: never more than their own strength allows.
+function Economy.trained(profile: any, boosts: Boosts.Boosts, waves: number): number
+	local best = Levels.get(Levels.top(profile)).base
+	return Config.Pay.power * math.min(Power.steady(profile, boosts), best) * waves * Economy.gain(profile, boosts)
+end
+
+-- Adds power to the save: the trained part grows by what is left after all multipliers. Returns what the player
+-- sees added, not rounded.
+function Economy.learn(profile: any, boosts: Boosts.Boosts, power: number): number
+	local times = Power.times(profile, boosts)
+	if times <= 0 then
+		return 0
 	end
-	return gained
+	profile.might = math.min(1e290, profile.might + power / times)
+	return power * boosts.timesPower
 end
+
+-- ───────────────────────── ink ─────────────────────────
 
 function Economy.inkMultiplier(profile: any, boosts: Boosts.Boosts): number
 	return (1 + profile.rebirths * Config.Rebirth.inkPer) * (1 + boosts.ink) * boosts.timesInk
 end
 
-function Economy.xpMultiplier(boosts: Boosts.Boosts): number
-	return (1 + boosts.xp) * boosts.timesXp
+-- Ink of one plain wave on a level, before boosts and rebirths.
+function Economy.inkOn(n: number): number
+	return Config.Pay.ink * Levels.get(n).base / Config.Level.base
 end
 
-function Economy.bestArea(profile: any): any
-	local best = Content.areas[1]
-	for _, area in Content.openAreas do
-		local save = profile.areas[area.id]
-		if save and save.open then
-			best = area
-		end
-	end
-	return best
+-- The same for the best open level. Prices are set in these, so they always cost the same effort.
+function Economy.waveInk(profile: any): number
+	return Economy.inkOn(Levels.top(profile))
 end
 
--- One altar roll always costs the same effort: a few waves in your best area.
+function Economy.roundInk(profile: any, boosts: Boosts.Boosts, info: Rounds.RoundInfo, bonus: number): number
+	return Economy.inkOn(info.level) * Rounds.worth(info) * Economy.inkMultiplier(profile, boosts) * (1 + bonus)
+end
+
+-- One altar roll: a few waves in your best level.
 function Economy.rollPrice(profile: any): number
-	local _, ink = Rounds.wavePay(Economy.bestArea(profile))
-	return math.floor(Config.Altar.waves * ink * (1 + profile.rebirths * Config.Rebirth.inkPer) + 0.5)
+	return math.floor(Config.Altar.waves * Economy.waveInk(profile) * (1 + profile.rebirths * Config.Rebirth.inkPer) + 0.5)
 end
+
+-- ───────────────────────── book levels ─────────────────────────
 
 function Economy.bookPrice(level: number): number
 	return math.floor(Config.Book.price * Config.Book.priceGrowth ^ (level - 1) + 0.5)
@@ -74,26 +86,40 @@ function Economy.feedBook(profile: any, rarity: string): number
 	return gained
 end
 
-function Economy.canRebirth(profile: any): boolean
-	return profile.level >= Config.Level.rebirth
+-- ───────────────────────── rebirth and time away ─────────────────────────
+
+-- The level at which the next rebirth waits: 6, 12, 18...
+function Economy.rebirthAt(profile: any): number
+	return Levels.cap(profile.rebirths)
 end
 
+function Economy.canRebirth(profile: any): boolean
+	return Levels.top(profile) >= Economy.rebirthAt(profile)
+end
+
+-- Only the power level starts over. Levels, beasts, books, loot and ink stay.
 function Economy.rebirth(profile: any)
 	profile.rebirths += 1
-	profile.level = if Boosts.perk(profile, "headStart") then Config.Rebirth.headStart else 1
-	profile.xp = 0
-	profile.ink = 0
+	profile.might = Config.Power.base * (if Boosts.perk(profile, "headStart") then Config.Rebirth.headStart else 1)
 end
 
--- seconds away -> ink and XP. farm holds the pay per second measured while playing.
-function Economy.offline(profile: any, seconds: number): (number, number, number)
+-- seconds away -> ink, power, counted seconds. farm holds the pay per second measured while playing. Power never
+-- jumps further than the end of the best open level, or half of what you have if you are beyond it.
+function Economy.offline(profile: any, boosts: Boosts.Boosts, seconds: number): (number, number, number)
 	local hours = if Boosts.perk(profile, "longSleep") then Config.Offline.longHours else Config.Offline.hours
 	local share = Config.Offline.share * (if Boosts.perk(profile, "deepSleep") then 2 else 1)
 	local counted = math.clamp(seconds, 0, hours * 3600)
 	if seconds < Config.Offline.minSeconds then
 		return 0, 0, 0
 	end
-	return math.floor(profile.farm.ink * counted * share), math.floor(profile.farm.xp * counted * share), counted
+	local steady, top = Power.steady(profile, boosts), Levels.top(profile)
+	local room = math.max(steady * 0.5, Rounds.get(top, Rounds.count(top)).recommended - steady)
+	return math.floor(profile.farm.ink * counted * share), math.floor(math.min(profile.farm.power * counted * share, room)), counted
+end
+
+-- For the old screens, goes when the new ones are in.
+function Economy.bestArea(profile: any): any
+	return Levels.get(Levels.top(profile)).area
 end
 
 function Economy.rank(rebirths: number): string

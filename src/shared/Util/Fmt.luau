@@ -2,11 +2,15 @@
 -- Numbers and times as players read them.
 local Fmt = {}
 
-local SUFFIX = { "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No" }
+local SUFFIX = { "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc", "Ud", "Dd", "Td", "Qad", "Qid", "Sxd", "Spd", "Ocd", "Nod", "Vg" }
 
--- 940 -> "940", 9400 -> "9,400", 12400 -> "12.4K"
+-- 940 -> "940", 9400 -> "9,400", 12400 -> "12.4K", and past the last word 1.2e66
 function Fmt.number(n: number): string
 	n = math.floor(n + 0.5)
+	if n >= 1e66 then
+		local zeros = math.floor(math.log10(n))
+		return string.format("%.1fe%d", math.floor(n / 10 ^ zeros * 10) / 10, zeros)
+	end
 	if n < 10000 then
 		local s = tostring(n)
 		return if n >= 1000 then string.sub(s, 1, -4) .. "," .. string.sub(s, -3) else s

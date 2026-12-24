@@ -1,61 +1,47 @@
 --!strict
--- The one line that says what to do next. Five words at most.
--- go: what tapping it does: "clan", "bind", "area:<id>", "rebirth", "library", "book", "fight"
-local Config = require(script.Parent.Parent.Config)
-local Content = require(script.Parent.Parent.Content)
+-- Where the gold line in the lobby leads: the next useful place. No tasks and no texts, the player decides.
+-- go: "bind" "clan" (first choices), "rebirth", "forge", "skills", "seller", or "wall", the door to a run
 local Economy = require(script.Parent.Economy)
-local Power = require(script.Parent.Power)
+local Forge = require(script.Parent.Forge)
+local Skills = require(script.Parent.Skills)
 
 local Goals = {}
 
 export type Goal = { text: string, share: number, go: string }
 
-function Goals.next(profile: any): Goal
+local function place(profile: any): string
 	if profile.book == "" then
-		return { text = "Touch the blank page", share = 0, go = "bind" }
+		return "bind"
+	elseif profile.clan == "" then
+		return "clan"
+	elseif Economy.canRebirth(profile) then
+		return "rebirth"
+	elseif profile.forges == 0 and Forge.can(profile, "beast.F") then
+		return "forge" -- the first beast
 	end
-	if profile.clan == "" then
-		return { text = "Choose your clan", share = 0, go = "clan" }
-	end
-	if Economy.canRebirth(profile) then
-		return { text = "Rebirth is ready", share = 1, go = "rebirth" }
-	end
-	if profile.torn >= Config.Vessel.pages and #Goals.wildBeaten(profile) > 0 then
-		return { text = "Fill the vessel", share = 1, go = "library" }
-	end
-	local power = Power.of(profile)
-	for _, area in Content.openAreas do
-		local save = profile.areas[area.id]
-		if not save or not save.open then
-			if power >= area.base * 0.6 then
-				return { text = `Break into {area.name}`, share = math.min(1, power / area.base), go = "area:" .. area.id }
-			end
-			return { text = `Reach power {Goals.short(area.base * 0.6)}`, share = math.min(1, power / (area.base * 0.6)), go = "fight" }
-		elseif save.captain == 0 then
-			local captain = ""
-			for _, round in area.rounds do
-				if round.kind == "captain" then
-					captain = Content.boss[round.boss :: string].name
-				end
-			end
-			return { text = `Beat {captain}`, share = save.colour / 100, go = "area:" .. area.id }
+	for _, slot in { "skill1", "skill2" } do
+		if Skills.rank(profile, slot) == 0 and profile.ink >= Skills.price(profile, slot) then
+			return "skills"
 		end
 	end
-	return { text = `Reach level {Config.Level.rebirth}`, share = profile.level / Config.Level.rebirth, go = "fight" }
+	return if next(profile.loot or {}) then "seller" else "wall"
 end
 
-function Goals.wildBeaten(profile: any): { string }
-	local out = {}
-	for id, n in profile.wild do
-		if n > 0 then
-			table.insert(out, id)
+-- Enough in the bag and in the chest for the very first beast?
+function Goals.firstBeast(profile: any): boolean
+	if profile.forges ~= 0 then
+		return false
+	end
+	for id, n in Forge.needs(profile, "beast.F") do
+		if (profile.bag[id] or 0) + (profile.loot[id] or 0) < n then
+			return false
 		end
 	end
-	return out
+	return true
 end
 
-function Goals.short(n: number): string
-	return require(script.Parent.Parent.Util.Fmt).number(n)
+function Goals.next(profile: any): Goal
+	return { text = "", share = 0, go = place(profile) }
 end
 
 return Goals

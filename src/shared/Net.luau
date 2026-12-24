@@ -13,8 +13,9 @@ Net.Requests = {
 	Ready = { args = {}, rate = 0.5, burst = 3 },
 	ChooseElement = { args = { "id" }, rate = 1, burst = 2 }, -- starter book: fire water air earth
 	ChooseClan = { args = { "id" }, rate = 1, burst = 2 },
-	EnterArea = { args = { "id" }, rate = 1, burst = 3 },
-	Leave = { args = {}, rate = 1, burst = 3 }, -- back to the hub square
+	EnterLevel = { args = { "int:1:100000" }, rate = 1, burst = 3 }, -- starts a run
+	Leave = { args = {}, rate = 1, burst = 3 }, -- ends it and goes home. Safe at a wall, giving up during a fight
+	BreakWall = { args = {}, rate = 2, burst = 3 }, -- the book turns to the wall and breaks it
 	Cast = { args = { "id", "int:0:65535?" }, rate = 12, burst = 14 }, -- slot, enemy id tapped (or nothing)
 	Dodge = { args = {}, rate = 2, burst = 3 },
 	SetAuto = { args = { "bool" }, rate = 2, burst = 4 },
@@ -23,6 +24,7 @@ Net.Requests = {
 	EquipBeast = { args = { "id" }, rate = 3, burst = 5 },
 	EquipAlly = { args = { "int:1:5", "id?" }, rate = 3, burst = 5 }, -- slot, knight id or nothing to clear
 	UpgradeBook = { args = {}, rate = 6, burst = 8 },
+	Skill = { args = { "id" }, rate = 6, burst = 8 }, -- learns a spell or raises its rank: basic skill1 skill2 burst
 	RollBook = { args = { "int:1:10" }, rate = 2, burst = 3 }, -- 1 or 10
 	OpenVessel = { args = {}, rate = 1, burst = 2 },
 	Rebirth = { args = {}, rate = 0.5, burst = 1 },
@@ -39,10 +41,10 @@ Net.Events = {
 	"Run", -- (list of { name, fields }) everything that happens in a fight, in order. See docs/INTERFACES.md
 	"Reveal", -- (result) what the altar or vessel gave. Play the show, the result is already saved
 	"Toast", -- (text, tone) small message. tone: good bad plain
-	"Boards", -- ({ power = rows, ink = rows, waves = rows }), a row is { rank, id, name, value }
+	"Boards", -- ({ power = rows, ink = rows, waves = rows, mine = { [kind] = { rank?, value, beyond } } }), a row is { rank, id, name, value }
 }
--- What others wear are attributes on the Player: Book, BookLevel, Beast, BeastStar, Aspect, Second, Clan, Rank, Power, Area, Vip.
--- An XP Party is on while Workspace has the attribute PartyBy (a name); PartyEnds is the server time it stops.
+-- What others wear are attributes on the Player: Book, BookLevel, Beast, BeastStar, Aspect, Second, Clan, Rank, Power, Area, Level, Vip.
+-- A Power Party is on while Workspace has the attribute PartyBy (a name); PartyEnds is the server time it stops.
 Net.Unreliable = {
 	"Snap", -- (buffer) enemy positions, ten times a second
 	"Seen", -- (userId, attackId, x, z, face) another player's cast, for looks only
@@ -56,8 +58,20 @@ Net.Settings = { -- allowed values
 	sound = { "0", "25", "50", "75", "100" },
 	buzz = { "on", "off" },
 	guide = { "on", "off" }, -- the gold line on the ground
-	tutorial = { "new", "done" }, -- the steps of the first minute
+	tutorial = { "new", "done" }, -- the steps of the first run
+	bookAuto = { "on", "off" }, -- the grimoire fights by itself
+	beastAuto = { "on", "off" }, -- and so does the beast
+	robe = { "on", "off" }, -- the robe and cape over your own clothes
 }
+
+-- Other parts of the game bring their own requests: every file in Shared/Requests is a list like the one above.
+local more = script.Parent:FindFirstChild("Requests")
+for _, module in if more then more:GetChildren() else {} do
+	for name, spec in (require :: any)(module) do
+		assert(not (Net.Requests :: any)[name], `two requests share the name {name}`);
+		(Net.Requests :: any)[name] = spec
+	end
+end
 
 -- What an enemy is doing, as one byte in the snapshot.
 Net.State = { idle = 0, walk = 1, windup = 2, strike = 3, stun = 4, spawn = 5, roar = 6 }

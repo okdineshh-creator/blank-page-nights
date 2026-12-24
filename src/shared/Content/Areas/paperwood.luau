@@ -3,7 +3,7 @@
 return {
 	area = {
 		id = "paperwood", order = 2, name = "Paperwood", line = "The trees forgot their folds", element = "paper", open = true,
-		base = 340, wild = { "amberhorn" },
+		base = 340, wild = { "emberhound", "amberhorn" },
 		rounds = {
 			{ kind = "wave", knights = { snipper = 6 } },
 			{ kind = "wave", knights = { snipper = 4, planeThrower = 3 } },
@@ -24,7 +24,7 @@ return {
 			id = "planeThrower", name = "Plane Thrower", role = "caster", rarity = "uncommon", about = "Never misses a deadline",
 			health = 0.7, speed = 11, reach = 34,
 			attack = { id = "planeThrower.attack", name = "Paper Planes", shape = "rain", count = 3, gap = 0.35, range = 7, radius = 4, damage = 0.08, warn = 1.0, cooldown = 4.4 },
-			ally = { stat = "xp", amount = 0.06, text = "+6% XP" },
+			ally = { stat = "gain", amount = 0.06, text = "+6% power gain" },
 		},
 		{
 			id = "boxKnight", name = "Box Knight", role = "heavy", rarity = "rare", about = "Fragile. This side up",

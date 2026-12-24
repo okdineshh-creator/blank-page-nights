@@ -33,7 +33,7 @@ return {
 			id = "millGuard", name = "Mill Guard", role = "heavy", rarity = "rare", about = "Stand back, he turns",
 			health = 2.2, speed = 9, reach = 12,
 			attack = { id = "millGuard.attack", name = "Mill Arms", shape = "orbit", radius = 11, time = 1.8, gap = 0.6, damage = 0.09, warn = 1.0, cooldown = 6, push = 8 },
-			ally = { stat = "xp", amount = 0.15, text = "+15% XP" },
+			ally = { stat = "gain", amount = 0.15, text = "+15% power gain" },
 		},
 	},
 	bosses = {

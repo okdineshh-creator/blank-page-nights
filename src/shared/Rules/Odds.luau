@@ -4,6 +4,7 @@
 -- rng is a function that returns 0 up to (not including) 1.
 local Config = require(script.Parent.Parent.Config)
 local Content = require(script.Parent.Parent.Content)
+local Parts = require(script.Parent.Parts)
 
 local Odds = {}
 Odds.Total = 100000
@@ -49,10 +50,11 @@ function Odds.pick(entries: { Entry }, roll: number): string
 	return entries[1].id
 end
 
+-- The altar never gives a book that only comes with a beast.
 local function booksOf(rarity: string): { string }
 	local out = {}
 	for _, book in Content.books do
-		if book.rarity == rarity then
+		if book.rarity == rarity and not (book :: any).withBeast then
 			table.insert(out, book.id)
 		end
 	end
@@ -82,9 +84,13 @@ function Odds.rollBook(counters: { [string]: number }, luck: number, rng: () -> 
 	return pool[math.floor(rng() * #pool) + 1]
 end
 
--- Beasts you have beaten in the wild. Only these can climb out of a vessel.
+-- Beasts you have beaten in the wild. Only these can climb out of a vessel. Once there is a forge, beasts are forged
+-- and vessels only hold allies.
 function Odds.beastPool(profile: any): { string }
 	local out = {}
+	if Parts.fn("Forge", "odds") then
+		return out
+	end
 	for _, beast in Content.beasts do
 		if (profile.wild[beast.id] or 0) > 0 then
 			table.insert(out, beast.id)
@@ -140,6 +146,11 @@ end
 
 function Odds.beastSure(profile: any): number
 	return math.max(1, Config.Vessel.beastSure - profile.beastPity)
+end
+
+-- Is there anybody who could climb out?
+function Odds.canOpen(profile: any): boolean
+	return #Odds.beastPool(profile) > 0 or #Odds.allies(profile) > 0
 end
 
 -- Opens one vessel. Changes only the counters; the server grants the result.

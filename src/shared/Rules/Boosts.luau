@@ -1,9 +1,10 @@
 --!strict
 -- Adds up every boost a player has. One place, so the number on screen is the number used.
--- damage, ink, xp and the like are shares that add up (0.1 = 10% more). timesInk, timesXp and timesPower come from
--- the shop and multiply everything (2 = double).
+-- Shares add up (0.1 = 10% more): damage ink gain health speed luck torn ultimate, and for single spells basic skill1
+-- skill2 burst special beastUltimate. bag = extra places. Factors multiply (2 = double): might life timesInk timesGain timesPower.
 local Config = require(script.Parent.Parent.Config)
 local Content = require(script.Parent.Parent.Content)
+local Parts = require(script.Parent.Parts)
 
 local Boosts = {}
 
@@ -31,13 +32,13 @@ function Boosts.allySlots(profile: any): number
 	return Config.Ally.slots + (if Boosts.perk(profile, "fourthAlly") then 1 else 0) + (if Boosts.owns(profile, "extraAlly") then 1 else 0)
 end
 
+local TIMES = { ink = "timesInk", gain = "timesGain", power = "timesPower" } :: { [string]: string }
+
 -- What the shop multiplies: passes, the player's own clock, and a party somebody started in this server.
 local function bought(profile: any, party: boolean, b: Boosts)
-	b.timesInk, b.timesXp, b.timesPower = 1, 1, 1
 	local function use(id: string)
 		for stat, by in Content.shopItem[id].times or {} do
-			local name = "times" .. string.upper(string.sub(stat, 1, 1)) .. string.sub(stat, 2)
-			b[name] *= by
+			b[TIMES[stat]] *= by
 		end
 	end
 	for id in profile.owned or {} do
@@ -53,9 +54,17 @@ local function bought(profile: any, party: boolean, b: Boosts)
 	end
 end
 
--- friends = how many friends are in the same server right now, party = an XP Party is on
+local function blank(): Boosts
+	return {
+		damage = 0, ink = 0, gain = 0, health = 0, speed = 0, luck = 0, torn = 0, ultimate = 0, bag = 0,
+		basic = 0, skill1 = 0, skill2 = 0, burst = 0, special = 0, beastUltimate = 0,
+		might = 1, life = 1, timesInk = 1, timesGain = 1, timesPower = 1,
+	}
+end
+
+-- friends = how many friends are in the same server right now, party = a Power Party is on
 function Boosts.of(profile: any, friends: number?, party: boolean?): Boosts
-	local b: Boosts = { damage = 0, ink = 0, xp = 0, health = 0, speed = 0, luck = 0, torn = 0, ultimate = 0 }
+	local b = blank()
 	bought(profile, party == true, b)
 	local clan = Content.clan[profile.clan]
 	if clan then
@@ -82,8 +91,9 @@ function Boosts.of(profile: any, friends: number?, party: boolean?): Boosts
 		b.torn += 1
 	end
 	if Boosts.perk(profile, "quickStudy") then
-		b.xp += Config.Rebirth.quickStudy
+		b.gain += Config.Rebirth.quickStudy
 	end
+	Parts.each("boost", profile, b)
 	b.speed = math.min(b.speed, 0.4) -- waits never drop by more than 40%
 	b.ultimate = math.min(b.ultimate, 0.3) + (if Boosts.perk(profile, "calling") then Config.Rebirth.calling else 0)
 	return b

@@ -3,7 +3,7 @@
 return {
 	area = {
 		id = "kilnDeep", order = 3, name = "Kiln Deep", line = "The fires were told to stop", element = "glass", open = true,
-		base = 1400, wild = { "smokestack", "candlehorn" },
+		base = 1400, wild = { "smokestack", "candlehorn", "overlord" },
 		rounds = {
 			{ kind = "wave", knights = { stoker = 6 } },
 			{ kind = "wave", knights = { stoker = 4, bottler = 3 } },
