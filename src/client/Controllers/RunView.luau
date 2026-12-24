@@ -1,5 +1,5 @@
 --!strict
--- The fight this player is in, as their phone sees it: enemies, health, cooldowns, and every event in order.
+-- The run this player is in, as their phone sees it: enemies, walls, health, cooldowns, and every event in order.
 -- Moves the enemy models and starts every attack's effect. Others read the fields and listen with Run.on.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,12 +8,15 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Content = require(Shared.Content)
+local Depth = require(Shared.Kit.Depth)
 local Ease = require(Shared.Kit.Ease)
 local Feel = require(Shared.Kit.Feel)
 local Net = require(Shared.Net)
+local Path = require(Shared.Rules.Path)
 local Shapes = require(Shared.Rules.Shapes)
 local Try = require(Shared.Util.Try)
 local Types = require(Shared.Types)
+local Blaze = require(script.Parent.Blaze)
 local Plain = require(script.Parent.Plain)
 local Pose = require(script.Parent.Pose)
 local State = require(script.Parent.State)
@@ -25,6 +28,7 @@ export type Foe = {
 	hp: number, max: number, boss: boolean, rig: any, state: number,
 	track: { Sample }, hang: { at: number, time: number, height: number }?, color: Types.Element,
 	act: Pose.Act?, -- a wild beast's own move during an attack
+	fires: { () -> () }?, -- puts out the ground it set on fire
 }
 
 local BEHIND = 0.14 -- seconds the picture runs behind the server, so movement is smooth
@@ -33,12 +37,16 @@ local GONE = 1.2 -- seconds a fallen enemy stays
 local me = Players.LocalPlayer
 
 local Run = {
-	area = nil :: string?, phase = "none", -- none barrier fight rest down
+	area = nil :: string?, phase = "hub", -- hub gate fight down
+	level = 1, tier = 1, index = 1, count = 1, bonus = 0, -- only during a run
+	gate = nil :: any, -- the last "gate" event while its wall stands
+	barrier = nil :: any, -- that wall: { id, hp, max, crack, pos }
 	round = nil :: any, me = { hp = 1, max = 1 },
-	enemies = {} :: { [number]: Foe }, boss = nil :: Foe?, barrier = nil :: any, -- { hp, max, crack, pos }
+	enemies = {} :: { [number]: Foe }, boss = nil :: Foe?,
 	cool = {} :: { [string]: { ready: number, length: number } }, auto = false,
-	centre = nil :: Vector3?, radius = 48,
+	centre = nil :: Vector3?, radius = 48, -- the circle that is fought in
 }
+local origin = Vector3.zero -- enemy places arrive relative to this
 
 local listeners: { [string]: { (any) -> () } } = {}
 local Rigs: any, Fx: any, Stage: any, Screen: any = nil, nil, nil, nil
@@ -54,6 +62,27 @@ function Run.on(event: string, fn: (any) -> ()): () -> ()
 			table.remove(listeners[event], i)
 		end
 	end
+end
+
+-- Where to walk next to get somewhere in this level: between two circles the way leads through the gap of their wall.
+function Run.way(at: Vector3, to: Vector3): Vector3
+	local area = if Run.area then Content.area[Run.area] else nil
+	if not area then
+		return to
+	end
+	local o = area.origin
+	local x, z = Path.next(at.X - o.x, at.Z - o.z, to.X - o.x, to.Z - o.z)
+	return Vector3.new(o.x + x, 0, o.z + z)
+end
+
+-- The spot in front of the wall that stands now, or nil if there is no way on.
+function Run.front(): Vector3?
+	local gate = Run.gate
+	if not gate or gate.shut then
+		return nil
+	end
+	local dx, dz = Shapes.dir(gate.face)
+	return Vector3.new(gate.x - dx * 11, 0, gate.z - dz * 11)
 end
 
 local function clock(): number
@@ -115,6 +144,9 @@ local function removeFoe(foe: Foe, fell: boolean)
 	if Run.boss == foe then
 		Run.boss = nil
 	end
+	for _, stop in foe.fires or {} do
+		stop()
+	end
 	local rig = foe.rig
 	if fell then
 		rig:colour(1)
@@ -135,11 +167,10 @@ local function clearFoes()
 end
 
 local function readSnap(b: buffer)
-	local centre = Run.centre
-	if not centre then
+	if not Run.area then
 		return
 	end
-	local snap = Net.unpack(b, centre.X, centre.Z)
+	local snap = Net.unpack(b, origin.X, origin.Z)
 	local now = clock()
 	local t = now - ((now * 1000 - snap.time * 1000) % 4294967296) / 1000
 	for _, s in snap.list do
@@ -236,10 +267,16 @@ local function describe(attack: Types.Attack, e: any, color: Types.Element, o: a
 	})
 end
 
+-- A beast's ultimate or a book's burst: the attacks that come as a scene, in layers.
+local function grand(id: string): boolean
+	return string.find(id, "%.ultimate$") ~= nil or string.find(id, "%.burst$") ~= nil
+end
+
 -- When and where an attack of ours will land on somebody, for sparks that must sit on enemies.
 local function guessHits(attack: Types.Attack, e: any, c: any)
 	local start = clock()
 	local big = attack.damage >= 1 or c.step == 3
+	local blows = if grand(attack.id) then Depth.of(attack.id, c.short).blows else { { at = 0, share = 1 } }
 	if attack.shape == "bolt" or attack.shape == "chain" then
 		local gap = if attack.shape == "chain" then 0.07 else attack.gap or 0.08
 		for i, at in c.spots or { c.to } do
@@ -254,7 +291,9 @@ local function guessHits(attack: Types.Attack, e: any, c: any)
 			for step = 0, if p.till > p.at then 8 else 0 do
 				local at = p.at + (p.till - p.at) * step / 8
 				if Shapes.touches(p, at, foe.pos.X, foe.pos.Z, body) then
-					table.insert(c.hits, { t = math.max(0, at - start), at = foe.pos, big = big })
+					for _, blow in blows do
+						table.insert(c.hits, { t = math.max(0, at - start) + blow.at, at = foe.pos, big = big and blow.share > 0.2 })
+					end
 					break
 				end
 			end
@@ -278,11 +317,11 @@ end
 
 -- Ultimates go to Stage first: it shows the big beast, and moves the camera when the ultimate is ours.
 local function staged(attack: Types.Attack, c: any, caster: Player, source: string): boolean
-	if not Stage or not (string.find(attack.id, "%.ultimate$") or string.find(attack.id, "%.burst$")) then
+	if not Stage or not grand(attack.id) then
 		return false
 	end
 	local info = Pose.info(caster)
-	info.hold = if source == "beast" then 4 else 1.9
+	info.hold = Depth.of(attack.id, c.short).hold
 	local ok, took = pcall(Stage.ultimate, c, info)
 	return ok and took == true
 end
@@ -384,24 +423,53 @@ local function clearAll()
 	end
 end
 
+-- A level begins, as a new run or in the middle of one.
 function handle.enter(e)
 	clearAll()
-	Run.area, Run.phase, Run.round, Run.barrier = e.area, "rest", nil, nil
-	Run.centre, Run.radius = flat(e.x, e.z), e.radius
+	if not Run.area then
+		table.clear(Run.cool)
+	end
+	origin = flat(e.x, e.z)
+	Run.area, Run.level, Run.tier, Run.phase = e.area, e.level, e.tier, "gate"
+	Run.index, Run.count, Run.bonus = 1, #Content.area[e.area].rounds, e.bonus
+	Run.round, Run.gate, Run.barrier = nil, nil, nil
+	Run.centre, Run.radius = origin, e.radius
 	Run.me = { hp = e.hp, max = e.max }
-	table.clear(Run.cool)
+end
+-- The run is over. "leave" follows when the player is back in the lobby, after a fall three seconds later.
+function handle.over(e)
+	Run.gate, Run.barrier = nil, nil
+	if e.how == "fell" then
+		Run.phase = "down"
+	end
+	if Stage then
+		Stage.clear()
+	end
 end
 function handle.leave(_)
+	if Run.phase == "down" then
+		Pose.fall(me, false)
+	end
 	clearAll()
-	Run.area, Run.phase, Run.round, Run.centre, Run.barrier = nil, "none", nil, nil, nil
+	Run.area, Run.phase, Run.round, Run.centre, Run.gate, Run.barrier = nil, "hub", nil, nil, nil, nil
+end
+function handle.gate(e)
+	Run.phase, Run.gate, Run.bonus = "gate", e, e.bonus
+	if not e.next then
+		Run.index, Run.count = e.index, e.count
+	end
 end
 function handle.barrier(e)
-	Run.barrier = { hp = e.hp, max = e.max, crack = e.crack, pos = flat(e.x, e.z) }
-	Run.phase = if e.hp > 0 then "barrier" else "rest"
+	Run.barrier = { id = e.id, hp = e.hp, max = e.max, crack = e.crack, pos = flat(e.x, e.z) }
+	if e.hp <= 0 then
+		Run.gate = nil
+	end
 end
 function handle.round(e)
 	clearFoes()
-	Run.round, Run.phase = e, "fight"
+	Run.round, Run.phase, Run.gate, Run.barrier = e, "fight", nil, nil
+	Run.index, Run.count, Run.bonus = e.index, e.count, e.bonus
+	Run.centre, Run.radius = flat(e.x, e.z), e.radius
 end
 function handle.spawn(e)
 	for _, one in e do
@@ -450,6 +518,9 @@ function handle.hit(e)
 	local attack = Content.attack[e.attack]
 	local caster = Players:GetPlayerByUserId(e.by)
 	foe.rig:flash(if caster then Pose.color(caster, e.source or "book").light else Color3.new(1, 1, 1))
+	if e.burn then
+		return -- burning ground moves nobody
+	end
 	local from = Pose.where(caster) or foe.pos
 	local away = Vector3.new(foe.pos.X - from.X, 0, foe.pos.Z - from.Z)
 	answer(foe, e, if away.Magnitude > 0.1 then away.Unit else Vector3.new(0, 0, -1))
@@ -457,6 +528,37 @@ function handle.hit(e)
 		foe.hang = { at = os.clock(), time = e.stun, height = attack.lift }
 	end
 end
+-- Ground starts to burn, ours or a wild beast's. The beast's own effect draws it, else a plain one.
+function handle.burn(e)
+	local foe, caster = Run.enemies[e.id or 0], Players:GetPlayerByUserId(e.by or 0)
+	local color = if foe then foe.color elseif caster then Pose.color(caster, "beast") else nil
+	if not color then
+		return
+	end
+	local id = (string.match(e.attack, "^%w+") or "") .. ".linger"
+	local at = flat(e.x, e.z)
+	local stop: () -> ()
+	if Fx and Fx.entry(id) then
+		stop = Fx.play(id, {
+			attack = { id = id, damage = 0 }, color = color, root = CFrame.new(at), from = CFrame.new(at), to = at, hit = 0, hits = {}, radius = e.radius, time = e.time,
+			seed = math.floor(e.x * 7 + e.z) % 1000, power = 0.5, enemy = foe ~= nil, mine = caster == me, low = low(), calm = calm(), arena = Run.radius,
+			socket = function()
+				return CFrame.new(at)
+			end,
+			target = function()
+				return at
+			end,
+		})
+	else
+		stop = Blaze.start(at, e.radius, e.time, color, foe ~= nil)
+	end
+	if foe then
+		local fires: { () -> () } = foe.fires or {}
+		table.insert(fires, stop)
+		foe.fires = fires
+	end
+end
+
 -- An enemy that was strolling has seen the player: it hops, and a mark pops up over it.
 function handle.notice(e)
 	local foe = e.foe
@@ -501,11 +603,10 @@ function handle.down(_)
 end
 function handle.up(e)
 	Run.me.hp = e.hp
-	Run.phase = "rest"
 	Pose.fall(me, false)
 end
 function handle.clear(_)
-	Run.phase = "rest"
+	Run.phase = "gate"
 end
 function handle.auto(e)
 	Run.auto = e.on

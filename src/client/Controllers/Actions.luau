@@ -1,7 +1,9 @@
 --!strict
 -- Everything a player can ask for. The server checks each request again, so nothing here is trusted.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Net = require(ReplicatedStorage:WaitForChild("Shared").Net)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Levels = require(Shared.Rules.Levels)
+local Net = require(Shared.Net)
 local State = require(script.Parent.State)
 
 local Actions = {}
@@ -26,9 +28,22 @@ end
 function Actions.chooseClan(id: string)
 	ask("ChooseClan", id)
 end
-function Actions.enterArea(id: string)
-	ask("EnterArea", id)
+-- starts a run in a level, 1 to view.level
+function Actions.enterLevel(n: number)
+	ask("EnterLevel", n)
 end
+-- the highest open level in this area
+function Actions.enterArea(id: string)
+	local n = if State.view then Levels.of(State.view, id) else nil
+	if n then
+		ask("EnterLevel", n)
+	end
+end
+-- the book turns to the wall and breaks it, from anywhere in the level
+function Actions.breakWall()
+	ask("BreakWall")
+end
+-- ends the run and goes home. The bag is safe at a wall and lost in the middle of a fight
 function Actions.leave()
 	ask("Leave")
 end
@@ -53,6 +68,10 @@ function Actions.equipAlly(slot: number, id: string?)
 end
 function Actions.upgradeBook()
 	ask("UpgradeBook")
+end
+-- learns a spell or raises its rank: basic skill1 skill2 burst
+function Actions.skill(slot: string)
+	ask("Skill", slot)
 end
 function Actions.rollBook(times: number)
 	ask("RollBook", times)
@@ -82,6 +101,9 @@ function Actions.setting(name: string, value: string)
 	end
 	ask("SetSetting", name, value)
 end
+-- for requests of other parts of the game, see Shared/Requests
+Actions.ask = ask
+
 -- The skip button of the tutorial. Guide puts in what happens.
 Actions.onSkip = nil :: (() -> ())?
 function Actions.skipGuide()

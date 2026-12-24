@@ -35,14 +35,8 @@ Pose.start()
 RunView.start()
 Input.start()
 Camera.start()
-for _, name in { "Rigs", "Stage", "Screen", "Sound" } do
+for _, name in { "Rigs", "Robes", "Stage", "Screen", "Sound", "World", "Gate", "Drops", "Yard", "Signs", "Chapters" } do
 	start(Try.load(Controllers, name), name)
-end
-local World: any = Try.load(Controllers, "World")
-if World then
-	start(World, "World")
-else
-	Plain.wall(RunView)
 end
 start(Fx, "Fx")
 if Fx then

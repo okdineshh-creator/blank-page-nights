@@ -25,7 +25,7 @@ type Body = {
 
 local FAR = 160 -- studs beyond which others are not dressed
 -- The open book floats at chest height, a little in front and beside the arm: small, below the enemies, pages to the reader.
-local BOOK = { scale = 0.5, at = Vector3.new(-2.7, 0.45, -1.9), tip = 22, reach = 1.4 }
+local BOOK = { scale = 0.5, at = Vector3.new(-3.2, 1.05, -1.9), tip = 22, reach = 1.4 }
 -- Beasts trot behind, one on each side, about half as tall as the player. Among the enemies they grow.
 local PET = { tall = 2.7, big = 0.85, at = Vector3.new(4.6, 0, 2.6) }
 
@@ -43,6 +43,15 @@ local bodies: { [Player]: Body } = {}
 local Rigs: any, Fx: any = nil, nil
 local me = Players.LocalPlayer
 Pose.nearest = nil :: ((Vector3) -> Vector3?)? -- RunView tells where the nearest enemy is
+Pose.times = {} :: { [Player]: number } -- a giant beast: how many times its usual size
+Pose.onCast = nil :: ((Player, string) -> ())? -- a spell leaves the hands: who, and which of the styles above
+
+local function swing(b: Body, style: string, to: Vector3?)
+	b.style, b.castAt, b.castTo = STYLE[style], os.clock(), to
+	if Pose.onCast then
+		Pose.onCast(b.player, style)
+	end
+end
 
 -- a word written on the Player by the server, "" if there is none
 local function word(player: Player, name: string): string
@@ -194,8 +203,7 @@ function Pose.cast(player: Player, source: string, attack: Types.Attack, c: any)
 	local ultimate = clip == "burst" or string.find(attack.id, "%.ultimate$") ~= nil
 	if source == "book" then
 		local step = c.step or 1
-		b.style = if ultimate then STYLE.call elseif clip ~= "basic" then STYLE.skill elseif step == 3 then STYLE.heavy elseif step == 2 then STYLE.quick2 else STYLE.quick1
-		b.castAt, b.castTo = os.clock(), c.to
+		swing(b, if ultimate then "call" elseif clip ~= "basic" then "skill" elseif step == 3 then "heavy" elseif step == 2 then "quick2" else "quick1", c.to)
 		if b.book then
 			b.book:play(clip, { hit = c.hit, mirror = step == 2, power = if step == 3 then 1.5 else 1 })
 		end
@@ -206,7 +214,7 @@ function Pose.cast(player: Player, source: string, attack: Types.Attack, c: any)
 			pet.act = { fx = attack.fx or attack.id, at = os.clock(), c = c }
 		end
 		if ultimate then
-			b.style, b.castAt, b.castTo = STYLE.call, os.clock(), c.to
+			swing(b, "call", c.to)
 		end
 	end
 end
@@ -297,7 +305,9 @@ end
 
 -- Walks a beast to its place beside the player.
 local function heel(b: Body, pet: Pet, i: number, frame: CFrame, dt: number, now: number): (CFrame, boolean)
-	local spot = frame * Vector3.new(if i == 1 then PET.at.X else -PET.at.X, 0, PET.at.Z)
+	local far = if i == 1 then 1 + ((Pose.times[b.player] or 1) - 1) * 0.8 else 1
+	local side = Vector3.new(if i == 1 then PET.at.X * far else -PET.at.X, 0, if far > 1 then -5 else PET.at.Z) -- a giant walks ahead, not in the camera
+	local spot = frame * side
 	local goal = Vector3.new(spot.X, frame.Position.Y - 3, spot.Z)
 	local gap = goal - pet.at.Position
 	local speed = math.min(gap.Magnitude * 5, 46)
@@ -310,9 +320,9 @@ local function heel(b: Body, pet: Pet, i: number, frame: CFrame, dt: number, now
 end
 
 -- Small beside the player, bigger while it circles among the enemies, biggest while it strikes.
-local function swell(pet: Pet, dt: number)
+local function swell(pet: Pet, dt: number, times: number)
 	local k = if pet.act then 1 else Ease.smooth(pet.fight) * 0.6
-	local goal = pet.small + (math.max(PET.big, pet.small) - pet.small) * k
+	local goal = (pet.small + (math.max(PET.big, pet.small) - pet.small) * k) * times
 	pet.size += (goal - pet.size) * (1 - math.exp(-9 * dt))
 	if math.abs(pet.size - goal) < 0.01 then
 		pet.size = goal
@@ -359,7 +369,7 @@ local function carryPet(b: Body, pet: Pet, i: number, frame: CFrame, dt: number,
 		pet.clip = clip
 		pet.rig:play(clip)
 	end
-	swell(pet, dt)
+	swell(pet, dt, if i == 1 then Pose.times[b.player] or 1 else 1)
 	pet.rig:move(at)
 end
 

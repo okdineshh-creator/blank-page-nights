@@ -287,22 +287,10 @@ end
 local function menu(gui: Instance, Run: any)
 	local left = list(gui, "Menu", UDim2.new(0, 12, 0, 96), Vector2.zero)
 	local go = button(left, "", function()
-		local view = State.view
-		local goal = view and view.goal.go or ""
-		if string.sub(goal, 1, 5) == "area:" then
-			Actions.enterArea(string.sub(goal, 6))
-		elseif goal == "rebirth" then
-			Actions.rebirth()
-		elseif goal == "library" then
-			Actions.openVessel()
-		elseif view then
-			local best = "chimewick"
-			for _, area in Content.openAreas do
-				if view.areas[area.id] and view.areas[area.id].open and view.power >= area.base * 0.75 then
-					best = area.id
-				end
-			end
-			Actions.enterArea(best)
+		if Run.phase == "gate" then
+			Actions.breakWall()
+		elseif State.view then
+			Actions.enterLevel(math.min(State.view.place, State.view.level))
 		end
 	end)
 	go.Size = UDim2.fromOffset(210, 34)
@@ -314,12 +302,12 @@ local function menu(gui: Instance, Run: any)
 	local auto = button(left, "", function()
 		Actions.setAuto(not Run.auto)
 	end)
-	local back = button(left, "Back to town", Actions.leave)
+	local back = button(left, "Go home", Actions.leave)
 	local function draw(view: any)
 		if not view then
 			return
 		end
-		go.Text = view.goal.text
+		go.Text = if Run.phase == "gate" then "Break the wall" else `Go to Level {math.min(view.place, view.level)}`
 		up.Text = `Book level {view.bookLevel}: {Fmt.number(view.bookPrice)} ink`
 		roll.Text = `Roll a book: {Fmt.number(view.rollPrice)} ink`
 		vessel.Text = `Vessel: {view.torn}/{Config.Vessel.pages} pages`
@@ -331,15 +319,11 @@ local function menu(gui: Instance, Run: any)
 		end
 	end
 	State.on("*", draw)
-	Run.on("auto", function()
-		draw(State.view)
-	end)
-	Run.on("enter", function()
-		draw(State.view)
-	end)
-	Run.on("leave", function()
-		draw(State.view)
-	end)
+	for _, event in { "auto", "enter", "gate", "round", "leave" } do
+		Run.on(event, function()
+			draw(State.view)
+		end)
+	end
 end
 
 local SLOT_NAME = { basic = "Cast", skill1 = "1", skill2 = "2", special = "Beast", ultimate = "ULT", dodge = "Dodge" }
@@ -380,11 +364,11 @@ local function fightBars(gui: Instance, Run: any)
 	local small: { [number]: BillboardGui } = {}
 	RunService.RenderStepped:Connect(function()
 		local boss, wall = Run.boss, Run.barrier
-		local target = boss or (Run.phase == "barrier" and wall) or nil
+		local target = boss or wall or nil
 		bossBack.Visible = target ~= nil
 		if target then
 			bossFill.Size = UDim2.fromScale(math.clamp(target.hp / target.max, 0, 1), 1)
-			title.Text = if boss then boss.name else "Break the barrier"
+			title.Text = if boss then boss.name else "Break the wall"
 		else
 			local round = Run.round
 			local view = State.view
@@ -412,27 +396,6 @@ local function fightBars(gui: Instance, Run: any)
 	end)
 end
 
--- The barrier as one plain block, while the real places are missing.
-function Plain.wall(Run: any)
-	local part: Part? = nil
-	RunService.Heartbeat:Connect(function()
-		local wall = if Run.phase == "barrier" and Run.area then Run.barrier else nil
-		if not wall then
-			if part then
-				part:Destroy()
-				part = nil
-			end
-			return
-		end
-		local spot = Content.area[Run.area].barrier
-		local p = part or block(Vector3.new(spot.width, spot.height, 3), C.night)
-		part = p
-		p.CanCollide = true
-		p.Transparency = 0.1 + 0.6 * (1 - wall.hp / wall.max)
-		p.CFrame = CFrame.new(wall.pos + Vector3.new(0, spot.height / 2, 0)) * CFrame.Angles(0, math.rad(spot.face), 0)
-	end)
-end
-
 -- A bare screen: numbers, choices, menu and fight buttons.
 function Plain.start(Run: any, Input: any)
 	local player = Players.LocalPlayer
@@ -442,7 +405,7 @@ function Plain.start(Run: any, Input: any)
 	local text = label(gui, "", UDim2.fromOffset(420, 20), UDim2.fromOffset(12, 66), 14)
 	State.on("*", function(view)
 		power.Text = `Power {Fmt.number(view.power)}`
-		info.Text = `Level {view.level}   {Fmt.number(view.ink)} ink   {view.rank}`
+		info.Text = `Levels open: {view.level}   {Fmt.number(view.ink)} ink   {view.rank}`
 	end)
 	firstMinute(gui)
 	menu(gui, Run)

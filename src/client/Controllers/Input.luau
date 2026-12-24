@@ -21,10 +21,11 @@ local KEYS: { [Enum.KeyCode]: string } = {
 	[Enum.KeyCode.G] = "ultimate", [Enum.KeyCode.Space] = "dodge", [Enum.KeyCode.LeftShift] = "dodge",
 	[Enum.KeyCode.ButtonR2] = "basic", [Enum.KeyCode.ButtonX] = "skill1", [Enum.KeyCode.ButtonY] = "skill2",
 	[Enum.KeyCode.ButtonR1] = "special", [Enum.KeyCode.ButtonL1] = "ultimate", [Enum.KeyCode.ButtonA] = "dodge", [Enum.KeyCode.ButtonB] = "dodge",
+	[Enum.KeyCode.B] = "wall", [Enum.KeyCode.DPadUp] = "wall",
 }
 local LABEL = {
-	keys = { basic = "Click", skill1 = "Q", skill2 = "E", special = "R", ultimate = "G", dodge = "Space" },
-	pad = { basic = "RT", skill1 = "X", skill2 = "Y", special = "RB", ultimate = "LB", dodge = "A" },
+	keys = { basic = "Click", skill1 = "Q", skill2 = "E", special = "R", ultimate = "G", dodge = "Space", wall = "B" },
+	pad = { basic = "RT", skill1 = "X", skill2 = "Y", special = "RB", ultimate = "LB", dodge = "A", wall = "Up" },
 }
 local TAP = 60 -- pixels around an enemy that still count as tapping it
 
@@ -61,7 +62,7 @@ function Input.label(slot: string): string
 end
 
 local function fighting(): boolean
-	return (Run.phase == "fight" or Run.phase == "barrier") and not (Library and Library.busy()) and not (Stage and Stage.busy())
+	return (Run.phase == "fight" or Run.phase == "gate") and not (Library and Library.busy()) and not (Stage and Stage.busy())
 end
 
 local function target(): number?
@@ -95,6 +96,8 @@ function Input.press(slot: string)
 	held[slot] = true
 	if slot == "dodge" then
 		dodge()
+	elseif slot == "wall" then
+		Actions.breakWall()
 	elseif slot ~= "basic" and fighting() then
 		Actions.cast(slot, target())
 	end

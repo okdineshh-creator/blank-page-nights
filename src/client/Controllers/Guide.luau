@@ -1,12 +1,14 @@
 --!strict
--- The gold line on the ground, from the player's feet to where the next goal is, and the steps of the first minute.
+-- The gold line on the ground, from the player's feet to the next useful place, and the steps of the first run.
 -- What each step says and which button it points at belongs to the screens: UI.guide(id) shows a step, UI.guide() ends it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Content = require(Shared.Content)
+local Goals = require(Shared.Rules.Goals)
 local Theme = require(Shared.Theme)
+local Try = require(Shared.Util.Try)
 local Actions = require(script.Parent.Actions)
 local Painter = require(script.Parent.Painter)
 local Run = require(script.Parent.RunView)
@@ -14,7 +16,7 @@ local State = require(script.Parent.State)
 
 local C = Theme.Color
 local HUB = Content.areas[1]
-local STEPS = { "walk", "barrier", "wave", "dodge", "burst", "book", "done" }
+local STEPS = { "walk", "barrier", "wave", "dodge", "burst", "loot", "choice", "forgeHome", "forge", "done" }
 
 local GAP = 3.6 -- studs between two arrows
 local FLOW = 8 -- studs a second they run
@@ -22,16 +24,16 @@ local SEEN = 58 -- studs of the line that are drawn
 local WIDE, SLIM = 3.6, 2.2 -- half the width of an arrow, at the player's feet and further on
 local CLOSE = 7 -- nearer than this the goal is reached
 local FAR = 420 -- a goal further away is in another area
-local NEWS = 25 -- seconds the line stays for a new goal
+local NEWS = 25 -- seconds the line stays when it leads somewhere new
 local STILL = 7 -- standing around this long brings it back
 
 local Guide = {}
-local UI: any, Library: any = nil, nil
+local UI: any, Library: any, Drops: any = nil, nil, nil
 local me = Players.LocalPlayer
 local layer: Painter.Layer
 local strength = 0 -- 0 hidden, 1 fully there
 local target: Vector3? = nil
-local goalText, showUntil = "", 0
+local goalPlace, showUntil = "", 0
 local lastPlace, movedAt = Vector3.zero, 0
 
 -- ───────────────────────── where to go ─────────────────────────
@@ -49,14 +51,16 @@ local function apart(a: Vector3, b: Vector3): number
 	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
 end
 
--- The altar, the library, the rebirth spot and the gates: places with a sign that opens something. The world keeps
--- them in parts that carry a prompt, and they never move.
+-- The forge, the seller, the skills, the rebirth spot: places in the lobby. The world marks them with parts in a
+-- folder called Spots, or with a sign that opens something. They never move.
 local signs: { [string]: Vector3 } = {}
 local function note(thing: Instance)
 	local at = thing.Parent
 	local go = if thing:IsA("ProximityPrompt") then thing:GetAttribute("Go") else nil
 	if type(go) == "string" and at and at:IsA("BasePart") then
 		signs[go] = at.CFrame.Position
+	elseif at and at.Name == "Spots" and thing:IsA("BasePart") and at.Parent and at.Parent.Name == HUB.id then
+		signs[thing.Name] = signs[thing.Name] or thing.CFrame.Position
 	end
 end
 
@@ -64,38 +68,17 @@ local function wall(): Vector3
 	return Vector3.new(HUB.origin.x + HUB.barrier.x, 0, HUB.origin.z + HUB.barrier.z + 9)
 end
 
--- The best area that is already open, for goals that only ask for more strength.
-local function farm(view: any): string
-	local best = HUB.id
-	for _, area in Content.openAreas do
-		if view.areas[area.id] and view.areas[area.id].open then
-			best = area.id
-		end
-	end
-	return best
-end
-
-local function placeOfGoal(view: any): Vector3?
-	local go: string = view.goal.go
-	local id = string.match(go, "^area:(.+)$") or (if go == "fight" then farm(view) else nil)
-	if id == HUB.id then
-		return wall()
-	end
-	return signs[if id then `area:{id}` else go]
-end
-
--- Where the line leads right now. The second result: it is part of a fight and always shown.
+-- Where the line leads right now. The second result: it belongs to a run and is always shown.
 local function aim(at: Vector3, view: any): (Vector3?, boolean)
-	if Run.phase == "barrier" and Run.barrier then
-		local b: Vector3 = Run.barrier.pos
-		return b + Vector3.new(0, 0, if at.Z > b.Z then 6 else -6), true
-	end
 	local centre = Run.centre
-	if Run.area and centre then
-		-- outside the circle: back into it
-		return if apart(at, centre) > Run.radius - 2 then centre else nil, true
+	if Run.phase == "gate" then
+		return Run.front(), true
+	elseif Run.phase == "fight" and centre then
+		return if apart(at, centre) > Run.radius - 2 then centre else nil, true -- outside the circle: back into it
+	elseif Run.phase == "hub" then
+		return signs[view.goal.go] or wall(), false
 	end
-	return placeOfGoal(view), false
+	return nil, true
 end
 
 -- ───────────────────────── the line ─────────────────────────
@@ -153,16 +136,21 @@ local function beacon(d: any, to: Vector3, from: Vector3, now: number, alpha: nu
 	d:cone(CFrame.new(at + Vector3.new(0, 6 + 1.6 * size + hop, 0)) * CFrame.Angles(math.pi, 0, 0), 0.9 * size, 1.8 * size, C.gold, alpha)
 end
 
--- ───────────────────────── the first minute ─────────────────────────
+-- ───────────────────────── the first run ─────────────────────────
 
 local step: string? = nil
 local stepAt = 0
 local did: { [string]: boolean } = {}
 local waves, dodges = 0, 0
 
+-- From the first step until the first beast is forged, or until the player clearly knows the way without it.
+local function learned(view: any): boolean
+	return view.cleared >= 3 or (view.cleared >= 1 and view.forges > 0)
+end
+
 local function learning(): boolean
 	local v = State.view
-	return v ~= nil and v.settings.tutorial == "new" and v.bookLevel <= 1 and (v.stats.captains or 0) == 0
+	return v ~= nil and v.settings.tutorial == "new" and not learned(v)
 end
 
 local function say(id: string?)
@@ -185,27 +173,47 @@ local function ready(slot: string): boolean
 	return not cool or cool.ready <= os.clock()
 end
 
--- Which step fits what is happening. nil = say nothing.
-local function lesson(view: any): string?
-	if view.book == "" or view.clan == "" or (Library and Library.busy()) or (UI and UI.isOpen() and step ~= "book") then
-		return if step == "book" then step else nil
-	elseif view.bookLevel > 1 then
-		return "done"
-	elseif Run.area == nil then
-		return "walk"
-	elseif Run.phase == "barrier" then
+-- True for the first `seconds` of a step that has already begun, false for one that has not.
+local function fresh(id: string, seconds: number): boolean
+	return step == id and os.clock() - stepAt < seconds
+end
+
+local function atWall(view: any): string?
+	if waves == 0 then
 		return "barrier"
-	elseif step == "dodge" and os.clock() - stepAt < 5 and not did.dodge then
+	elseif not did.loot and Drops and Drops.count() > 0 then
+		did.loot = true
+		return "loot"
+	elseif fresh("loot", 5) then
+		return "loot"
+	elseif Goals.firstBeast(view) then
+		return "forgeHome"
+	end
+	return if waves <= 3 then "choice" else nil
+end
+
+local function inFight(): string?
+	if fresh("dodge", 5) and not did.dodge then
 		return "dodge"
-	elseif step == "burst" and os.clock() - stepAt < 12 and not did.burst then
+	elseif fresh("burst", 12) and not did.burst then
 		return "burst"
-	elseif view.ink >= view.bookPrice and Run.phase ~= "fight" then
-		return "book"
-	elseif waves >= 1 and Run.phase == "fight" and not did.burst and ready("ultimate") then
-		did.burst = os.clock() - stepAt > 12 and step == "burst"
+	elseif waves >= 1 and not did.burst and ready("ultimate") then
+		did.burst = step == "burst" -- shown long enough
 		return "burst"
 	end
-	return "wave"
+	return if waves < 2 then "wave" else nil
+end
+
+-- Which step fits what is happening. nil = say nothing.
+local function lesson(view: any): string?
+	if view.book == "" or view.clan == "" or (Library and Library.busy()) or (UI and UI.isOpen()) then
+		return nil
+	elseif Run.phase == "hub" then
+		return if view.goal.go == "forge" then "forge" elseif view.forges > 0 then "done" else "walk"
+	elseif Run.phase == "gate" then
+		return atWall(view)
+	end
+	return if Run.phase == "fight" then inFight() else nil
 end
 
 local function teach()
@@ -214,8 +222,10 @@ local function teach()
 		if os.clock() - stepAt > 3.5 then
 			finish()
 		end
-	elseif view and (learning() or step) then
+	elseif view and learning() then
 		say(lesson(view))
+	elseif step and not (UI and UI.isOpen()) and not (Library and Library.busy()) then
+		say("done") -- learned
 	end
 end
 
@@ -226,8 +236,8 @@ local function watch(at: Vector3, now: number)
 		lastPlace, movedAt = at, now
 	end
 	local view = State.view
-	if view.goal.text ~= goalText then
-		goalText, showUntil = view.goal.text, now + NEWS
+	if view.goal.go ~= goalPlace then
+		goalPlace, showUntil = view.goal.go, now + NEWS
 	elseif now - movedAt > STILL then
 		showUntil = math.max(showUntil, now + 4)
 	end
@@ -244,7 +254,7 @@ local function frame(dt: number)
 		if to and apart(at, to) > CLOSE and apart(at, to) < FAR and not (Library and Library.busy()) then
 			want = always or step ~= nil or now < showUntil
 			if want then
-				target = to
+				target = if Run.area then Run.way(at, to) else to
 			end
 		end
 	end
@@ -271,7 +281,7 @@ function Guide.skip()
 end
 
 function Guide.start(ui: any, library: any)
-	UI, Library = ui, library
+	UI, Library, Drops = ui, library, Try.load(script.Parent, "Drops")
 	layer = Painter.layer()
 	sight.FilterType = Enum.RaycastFilterType.Include
 	sight.RespectCanCollide = true
@@ -282,10 +292,8 @@ function Guide.start(ui: any, library: any)
 	end
 	home.DescendantAdded:Connect(note)
 	Actions.onSkip = Guide.skip
-	Run.on("clear", function(e: any)
-		if e.kind == "wave" or e.kind == "mid" then
-			waves += 1
-		end
+	Run.on("clear", function()
+		waves += 1
 	end)
 	Run.on("warn", function()
 		if step == "wave" and learning() and not did.dodge and dodges < 2 then

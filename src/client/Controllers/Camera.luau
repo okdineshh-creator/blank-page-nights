@@ -1,6 +1,6 @@
 --!strict
 -- The camera keeps Roblox's own feel, set back far enough to see a whole fight. Also walks the player's
--- character toward the enemies while auto-farm is on, unless they steer themselves.
+-- character while auto-farm is on, unless they steer themselves: to the enemies, the loot and the next wall.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,6 +14,7 @@ local KEEP = 22 -- studs auto-farm stays away from an enemy
 local Camera = {}
 local me = Players.LocalPlayer
 local controls: any = nil
+local Drops: any = nil
 
 -- Roblox's own movement code, to see whether the player steers.
 local function steering(): boolean
@@ -27,9 +28,19 @@ local function steering(): boolean
 	return controls ~= nil and controls:GetMoveVector().Magnitude > 0.1
 end
 
+-- Between two rounds: pick up what lies there, then wait in front of the wall.
+local function between(at: Vector3): Vector3?
+	local near = if Drops then Drops.near else nil
+	local loot: Vector3? = if near then near(at) else nil
+	local front = loot or Run.front()
+	return if front and (front - at).Magnitude > 4 then Run.way(at, front) else nil
+end
+
 local function goal(at: Vector3): Vector3?
 	local centre = Run.centre
-	if not centre then
+	if Run.phase == "gate" then
+		return between(at)
+	elseif not centre then
 		return nil
 	end
 	local best: Vector3?, bestFar = nil, math.huge
@@ -41,7 +52,7 @@ local function goal(at: Vector3): Vector3?
 	end
 	local out = Vector3.new(at.X - centre.X, 0, at.Z - centre.Z)
 	if out.Magnitude > Run.radius - 6 then
-		return centre
+		return Run.way(at, centre)
 	elseif best and bestFar > KEEP + 8 then
 		return best
 	elseif best and bestFar < KEEP - 8 then
@@ -55,11 +66,11 @@ local function walk()
 	local character = me.Character
 	local human = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not Run.auto or not human or not (root and root:IsA("BasePart")) or Run.phase == "down" or Run.phase == "none" or steering() then
+	if not Run.auto or not human or not (root and root:IsA("BasePart")) or Run.phase == "down" or Run.phase == "hub" or steering() then
 		return
 	end
 	local at = Vector3.new(root.CFrame.Position.X, 0, root.CFrame.Position.Z)
-	local to = if Run.phase == "barrier" then nil else goal(at)
+	local to = goal(at)
 	if to then
 		local way = Vector3.new(to.X - at.X, 0, to.Z - at.Z)
 		if way.Magnitude > 1 then
@@ -78,6 +89,7 @@ local function back()
 end
 
 function Camera.start()
+	Drops = Try.load(script.Parent, "Drops")
 	local camera = Workspace.CurrentCamera
 	if camera then
 		camera.FieldOfView = 70
