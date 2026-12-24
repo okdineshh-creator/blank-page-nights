@@ -26,7 +26,7 @@ end
 swap('method("TweenService", "Create", function(_, instance, info, goals)', 'method("TweenService", "Create", function(_, i, f, g) return Sim.tween(i, f, g) end)\n\tlocal _ = (function(_, instance, info, goals)')
 swap('return if self:IsA("LayerCollector") then active.viewport else V2.new(100, 100)', "return Sim.areaOf(self)[2]")
 swap('valueOn("GuiBase2d", "AbsolutePosition", V2.new(0, 0))', 'valueOn("GuiBase2d", "AbsolutePosition", function(self) return Sim.areaOf(self)[1] end)')
-swap('eventOn("GuiButton", "Activated"', 'eventOn("ProximityPromptService", "PromptShown", "PromptTriggered")\n\teventOn("GuiButton", "Activated"')
+swap('eventOn("GuiButton", "Activated"', 'eventOn("ProximityPromptService", "PromptShown", "PromptTriggered")\n\tmethod("MarketplaceService", "GetProductInfoAsync", function(_, id) return { PriceInRobux = ({ 199, 249, 149, 399, 499, 49, 79, 249, 199, 299 })[id - 1000], IsForSale = true } end)\n\teventOn("GuiButton", "Activated"')
 local Sim = luau.load(source, { debugName = "sim", environment = setmetatable({ require = function(name)
 	return ({ ["@lune/fs"] = fs, ["@lune/luau"] = luau, ["@lune/roblox"] = roblox, ["@lune/serde"] = serde, ["@lune/stdio"] = require("@lune/stdio") })[name]
 end }, { __index = getfenv and getfenv() or _G }) })()

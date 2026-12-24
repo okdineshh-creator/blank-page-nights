@@ -43,7 +43,7 @@ function textOf(n) {
   if (n.c === "TextBox" && t === "") t = String(get(n, "PlaceholderText", ""));
   const m = get(n, "MaxVisibleGraphemes", -1);
   if (m >= 0) t = [...t].slice(0, m).join("");
-  return t;
+  return t.replace(/\uE002/g, "\u2B22"); // Roblox's own Robux sign, shown here as a hexagon
 }
 const measured = new Map();
 function measure(n, width) {

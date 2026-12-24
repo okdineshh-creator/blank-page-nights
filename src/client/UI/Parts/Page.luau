@@ -29,22 +29,24 @@ function Page.chip(parent: Instance, word: string, color: Color3, position: UDim
 	return blade, Make.text(blade, "number", size, word, color, { TextXAlignment = CENTER, ZIndex = 3 })
 end
 
-export type Sister = { page: string, word: string }
--- links between the pages that share a tab, across the top of a page. Returns the height they take
-function Page.sisters(parent: Instance, api: any, list: { Sister }, current: string, width: number): number
-	local high, each = 28, width / #list
-	for i, item in list do
-		local on = item.page == current
-		local b = Button.bare(parent, at(0, each, 0, 40), at(0, Page.pad + (i - 1) * each, 0, 5), function()
-			api.open(item.page)
+export type Tab = { id: string, word: string }
+-- a row of words across the top of a page, the chosen one on an ink blade. Returns where the space below starts
+function Page.tabs(parent: Instance, list: { Tab }, current: string, width: number, fn: (string) -> ()): number
+	local each, size = width / #list, if width > 340 then 24 else 18
+	for i, tab in list do
+		local on = tab.id == current
+		local b = Button.bare(parent, at(0, each, 0, size + 22), at(0, Page.pad + (i - 1) * each, 0, if size > 20 then 10 else 7), function()
+			if not on then
+				fn(tab.id)
+			end
 		end, nil, "ui.page")
-		b.Name = item.word
+		b.Name = tab.word
 		if on then
-			Plate.blade(b, each - high, high - 3, UDim2.fromScale(0.5, 0.5), C.gold)
+			Plate.blade(b, each - size * 1.7, size * 1.44, UDim2.fromScale(0.5, 0.5), C.gold)
 		end
-		Make.text(b, "number", 17, item.word, if on then C.parchment else C.goldDeep, { TextXAlignment = CENTER, ZIndex = 3 })
+		Make.text(b, "number", size, tab.word, if on then C.parchment else C.goldDeep, { TextXAlignment = CENTER, ZIndex = 3 })
 	end
-	return 48
+	return if size > 20 then 66 else 50
 end
 
 -- the name of a page
