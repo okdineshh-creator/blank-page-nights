@@ -108,7 +108,7 @@ Devils are a rank of their own, above SS. Nobody messes with them.
 - Devil Ink costs Robux and is never given away. All 10 forges together bring a devil in about 1% of cases. The shop says so before you pay, and the forge shows the chance that counts right now.
 - In countries that forbid paid random items it is hidden, and everybody there keeps the normal chance.
 - A devil adds 25 times your own power straight from the forge, a beast of rank SS once. It needs no upgrade: even at the last stage of its bond an SS beast adds 2 times.
-- So far: Naberius, Infernal Overlord with the grimoire Cinderbound. You never get one twice until you have them all.
+- So far: Naberius with the grimoire Black Window, Infernal Overlord with the grimoire Cinderbound. You never get one twice until you have them all.
 
 ### Grimoires
 These always work, no luck needed.
@@ -138,14 +138,14 @@ You buy them with ink at the Skills stall in the lobby. They never end and a reb
 
 | Skill | Each level | First price |
 |---|---|---|
-| **Bigger Bag** | Carry more loot home: 5 more | 40 ink |
-| **Luck** | Better beasts from the forge: 5% more | 60 ink |
+| **Bigger Bag** | Carry more loot home: 5 more | 4 waves of ink |
+| **Luck** | Better beasts from the forge: 5% more | 5 waves of ink |
 | **Strength** | You and your beast hit harder: 10% more, on top of all levels before | 2 waves of ink |
-| **More Drops** | Every enemy leaves more loot: 5% more | 50 ink |
+| **More Drops** | Every enemy leaves more loot: 5% more | 4 waves of ink |
 | **Life** | More health: 10% more, on top of all levels before | 2 waves of ink |
 | **Rich Ink** | More ink from every fight: 8% more, on top of all levels before | 2 waves of ink |
 | **Quick Mind** | More power from fights and training: 8% more, on top of all levels before | 2 waves of ink |
-| **Long Arms** | Pick up loot from farther away: 1 more | 50 ink |
+| **Long Arms** | Pick up loot from farther away: 1 more | 4 waves of ink |
 
 ### What the training stations find
 Somebody who trains by hand finds an emblem about every 60 seconds, always one of the level the station stands on. Robux stations find better ones. The page of a station shows both lists before you pay, and players in countries that forbid paid random items always get the chances of the free ones.
@@ -184,6 +184,7 @@ Your luck starts at 1. It grows with the Luck skill (5% each), with every enemy 
 | **Frost Psalter** | Legendary | Frost | Breathe on it to read |
 | **The Blank Book** | Mythic | Ink | It is waiting for you to finish |
 | **Cinderbound** | Mythic | Fire | Everything it burned is still inside |
+| **Black Window** | Mythic | Frost | Do not lean out of it |
 
 Rarity multiplies your power: common 1, uncommon 1.2, rare 1.6, epic 2.3, legendary 3.5, mythic 6. Ink raises the book level, and that level belongs to you, so a new book is never weaker. The cover changes at book level 5, 10, 15, 20.
 
@@ -233,28 +234,30 @@ One beast walks at your side and fights by itself. Its special and its ultimate 
 | Legendary | 2.8 s | 3 | 8 s | Yes | Yes | Yes |
 | Mythic | 3 s | 3 | 10 s | Yes | Yes | Yes |
 
-## Training in the lobby
-Your beast can attack a target in the lobby for as long as you like, even while you are away from the keyboard. Training pays less than fighting, so going out is always worth it.
+## Power Level Grinding
+A hill beside the square with stations where your beast attacks a target for power. Every level has eight stations of its own, and every rebirth has one. The hill shows six levels at a time.
 
-| Target |  | Power, compared with the first | Opens at |
+| Station | Number on level 1 | On level 2 | Opens |
 |---|---|---|---|
-| **War Post** | Steady hits, all day long | x1 | The start |
-| **Watch Bell** | Every eighth hit rings out | x1.15 | Level 3 |
-| **Paper Flock** | Catches ink as well as power | x1.3 | Level 5 |
-| **Stone Golem** | Break it open for a burst | x1.45 | Rebirth 1 |
-| **Falling Stars** | Your beast learns twice as fast | x1.6 | Rebirth 3 |
-| **Giant's Foot** | Few hits, each one huge | x1.8 | Rebirth 6 |
-| **Broken Quill** | It writes, your beast tears | x1.95 | Rebirth 10 |
+| **War Post** | 5x | 25x | The start |
+| **Watch Bell** | 10x | 30x | Win wave 2 |
+| **Paper Flock** | 15x | 35x | Win wave 4 |
+| **Stone Golem** | 20x | 40x | Win wave 6 |
+| **Iron Heart** | 40x | 80x | 10 Robux, for this level, forever |
+| **Silver Heart** | 60x | 120x | 20 Robux, for this level, forever |
+| **Ruby Heart** | 80x | 160x | 30 Robux, for this level, forever |
+| **Golden Heart** | 100x | 200x | 59 Robux, for this level, forever |
 
+- A ring closes around the target. A strike when it meets the stone warms the training up, to 3 times the power. Alone the beast trains on slowly.
+- One emblem turns up every 60 seconds, twice as often when the training is hot. Stations for Robux find better ones, with the exact chances on their page. Where paid chances are not allowed, they find what a free station finds.
 - The beast itself gets better too: 3% stronger for each training level, for good.
-- Tap the golden mark when it shows for a bonus. Three in a row pay the most.
-- Others who train beside you help: 3% more for each, up to 10.
+- Others who train at the same time help: 3% more for each, up to 10.
 
 ## Levels
 Levels go on without end. Levels 1 to 6 are the areas below; after that they start again, stronger each time. Beating a captain opens the next level. Every rebirth opens 6 more.
 
 ### Level 1: Chimewick
-*Every bell went quiet.* Sound magic. Power asked: 800 to 1,600.
+*Every bell went quiet.* Sound magic. Power asked: 800 to 2,050.
 
 | Who |  | Fights with | As your ally |
 |---|---|---|---|
@@ -265,7 +268,7 @@ Levels go on without end. Levels 1 to 6 are the areas below; after that they sta
 | **Crackbell** | Captain. Wears the bell he broke | Bell Drop, Long Toll, Broken Note, Rope Swing | Forge its trophies into Bell Hymnal |
 
 ### Level 2: Paperwood
-*The trees forgot their folds.* Paper magic. Power asked: 2,160 to 4,320.
+*The trees forgot their folds.* Paper magic. Power asked: 2,160 to 5,535.
 
 | Who |  | Fights with | As your ally |
 |---|---|---|---|
@@ -278,7 +281,7 @@ Levels go on without end. Levels 1 to 6 are the areas below; after that they sta
 Wild beasts here: Ember Hound, Amberhorn.
 
 ### Level 3: Kiln Deep
-*The fires were told to stop.* Glass magic. Power asked: 7,290 to 18.2K.
+*The fires were told to stop.* Glass magic. Power asked: 5,832 to 14.9K.
 
 | Who |  | Fights with | As your ally |
 |---|---|---|---|
@@ -288,10 +291,10 @@ Wild beasts here: Ember Hound, Amberhorn.
 | **Puff Cullet** | Boss. All cheeks, no mercy | Slow Bubbles, Big Breath, Cheek Pop |  |
 | **Old Kilnjaw** | Captain. He never cooled down | Glass River, Kiln Bite, Furnace Roar, Shatter Floor | Forge its trophies into Molten Ledger |
 
-Wild beasts here: Smokestack, Candlehorn, Infernal Overlord.
+Wild beasts here: Smokestack, Candlehorn.
 
 ### Level 4: Saltstair Harbor
-*The tide left and never wrote.* Water magic. Power asked: 19.6K to 49.2K.
+*The tide left and never wrote.* Water magic. Power asked: 15.7K to 40.3K.
 
 | Who |  | Fights with | As your ally |
 |---|---|---|---|
@@ -304,7 +307,7 @@ Wild beasts here: Smokestack, Candlehorn, Infernal Overlord.
 Wild beasts here: Puddle, Porthole.
 
 ### Level 5: Kite Reach
-*Someone cut every string.* Storm magic. Power asked: 53.1K to 132K.
+*Someone cut every string.* Storm magic. Power asked: 42.5K to 108K.
 
 | Who |  | Fights with | As your ally |
 |---|---|---|---|
@@ -317,7 +320,7 @@ Wild beasts here: Puddle, Porthole.
 Wild beasts here: Ribbonray, Stormtrunk.
 
 ### Level 6: Mirrorwinter
-*Even the cold went pale.* Frost magic. Power asked: 143K to 358K.
+*Even the cold went pale.* Frost magic. Power asked: 114K to 294K.
 
 | Who |  | Fights with | As your ally |
 |---|---|---|---|
@@ -375,7 +378,7 @@ Every 5 rebirths a Lost Chapter opens. Each one adds a new way to play and multi
 | **Thorn Owls** | Luckier finds | +15% luck on books, +15% torn pages |
 
 ## The Endless Library
-Captains and wild beasts leave torn pages. 20 of them fill a vessel in the Endless Library, and somebody climbs out of it: mostly an **ally knight**, and 12% of the time a beast you have beaten in the wild, always by the 10th vessel. Your very first vessel always holds a beast.
+Captains and wild beasts leave torn pages. 20 of them fill a vessel in the Endless Library, and an **ally knight** climbs out of it. Beasts never come from a vessel, they are forged.
 
 Allies stand in your squad and give the boosts from the tables above, 3 at a time. A double gives a star, up to 5.
 
@@ -385,7 +388,7 @@ Allies stand in your squad and give the boosts from the tables above, 3 at a tim
 - **Offline pay** is 25% of your farm speed for up to 8 hours. Roblox disconnects idle players after 20 minutes, so this takes over from there.
 
 ## Leaderboards and ranks
-Three boards stand in the lobby: power, ink earned and waves cleared.
+Three big boards stand in the lobby: most time played, most power and most Robux spent. Each shows the best eight with face, name, title and greatest deed, and statues of the first three stand in front.
 
 Your title grows with your rebirths: Rookie, Squire (1), Knight (3), High Knight (6), Star Knight (10), Crown Knight (20), Dawn Knight (30), Night Sovereign (45), Living Legend (60), Endless (80). The ten strongest are called First Quill.
 

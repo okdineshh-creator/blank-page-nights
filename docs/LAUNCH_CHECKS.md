@@ -67,7 +67,7 @@ Limits for one area, chosen so that a phone with 2 GB of memory can play. Weighe
 
 - Roblox advises at most 500,000 triangles and 500 draw calls on the screen, so triangles are far below. No lamp casts shadows. Areas are 1,500 studs apart and loading reaches 1,024, so only one of them is in memory.
 - Slightly over and left as it is: Chimewick by 1 to 3 %, a few emitters, and about 2,150 glowing pieces, because those letters and rings are what makes the look. Weak phones drop small pieces, lamps and emitters by themselves.
-- Twenty players in one place, each with robe, book and devil: 4,712 parts moved per picture before, now 1,904 on a normal device that struggles and 1,548 on a weak phone. Everybody's own figure and the nearest ones stay complete, far ones lose detail first.
+- Twenty players in one place, each with robe, bond armour, book and devil, measured again at 04:22 IST with the new cape: 3,093 parts move in a picture on a normal device, 1,863 on a weak phone. A device that struggles goes down by itself: far figures lose detail first, everybody's own figure and the nearest ones stay complete. The tool: `tools/bin/lune run tools/lune/load 20` or `20 low`.
 - The busiest picture of a whole fight with the Overlord, ultimate and boss included, had about 5,500 moving pieces.
 - Not known until section 10 is done: frames per second on a real phone.
 

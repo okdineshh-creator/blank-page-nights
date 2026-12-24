@@ -1,6 +1,6 @@
 # The run: how the core loop works now
 
-*Owner: core. Last changed 24 Dec, 20:45 UTC, version 0.7.0. Follows the owner's message of 18:53 UTC and wins over older pages. Everything here is in the game.*
+*Owner: core. Last changed 24 Dec, 22:25 UTC, version 0.11.0. Follows the owner's messages of 18:53, 21:50, 21:58 and 22:08 UTC and wins over older pages. Everything here is in the game.*
 
 ## Words
 | Word | Meaning |
@@ -11,6 +11,14 @@
 
 There is **no XP and no character level** any more. Until the screens are changed, `view.xp / view.xpNeed` is filled with "power / power the next level asks for", so the old bar shows something true.
 
+## The start of a new player
+1. Choose a grimoire. **At once ten seconds of fighting with it** (`Config.Opening`): seven weak enemies, no wall, no loot, nothing to lose, all spells ready. It is no wave and counts for nothing. `view.opening` is true until it is over, `Run.phase` is `"fight"`, the event `round` carries `opening = true`, then `opened`.
+2. Choose a clan.
+3. **The first beast.** Four common emblems lie in the chest of every new player (`Loot.starter`). The gold line leads to the forge, and the first gate stays closed (`stand` in `Systems/Runs`, `Goals.beastFirst`). Whoever skips the tutorial can go in without a beast.
+4. The first barrier.
+
+`tests/first` plays this like a person and prints when the first spell, the first beast and the first broken barrier come. The switch for steps 1 and 3 is `Config.Flags.opening`; tests run without them unless they ask (`Harness.server({ opening = true })`).
+
 ## A run
 1. You arrive in front of a **wall**. One or two spells break it, then the enemies come.
 2. Grimoire and beast **fight by themselves**. Any button you press goes first, and for a moment after it that side leaves the fight to you. Two switches turn it off: settings `bookAuto` and `beastAuto` (`"on"`, `"off"`).
@@ -18,13 +26,18 @@ There is **no XP and no character level** any more. Until the screens are change
    - Break the wall: next wave.
    - Go home: the run ends, the bag is safe.
    - Do nothing: the same enemies come back when the clock ends. Farm as long as you like.
-4. After every second wave a boss. After the captain the wall leads into **the next level, in the same run, with the same bag**.
+4. **Three waves, then a boss, three waves, then the main boss of the level** (eight rounds, `Content/Areas`, `Config.Steps`). In every second tier a wild beast takes the place of the first boss. After the main boss the wall leads into **the next level, in the same run, with the same bag**.
 5. **Fall: the run is over. The bag is lost, and so are the place in the level and the run bonus.** Power, beasts, books, ink and opened levels stay. Three seconds later you stand in the lobby.
 6. **Run bonus:** every new wave in a run adds 4% power gain, ink and loot luck, up to 100%. It is gone when the run ends. That is the reason to push on instead of going home after every wave.
 
+## Enemies follow the player
+`Rules/Adapt.times(recommended, power, book, falls)` multiplies the strength of a round. Far ahead of the asked power the enemies get a little tougher (never as much as the player is ahead, a beast counts less than the book, so devils stay far ahead), and every fall in the same round makes it easier until it is won. The asked power on the wall does not change.
+
+Whoever walks back out through the first gate before any fight is simply in the lobby again.
+
 ## Levels and rebirth
 - Beating the captain of level n opens level n + 1, but never more than 6 for each rebirth: 6, then 12, then 18.
-- Rebirth is ready as soon as level 6 (12, 18 ...) is open. It sets `might` back to its start and nothing else. Ink, books, beasts, allies, loot and levels stay.
+- Rebirth is ready as soon as level 6 (12, 18 ...) is open. It sets `might` back to its start and nothing else. Ink, books, beasts, allies, loot and levels stay. Owners of the pass `keepPower` keep the power too.
 - `Levels.get(n)` in `Rules/Levels.luau` gives `{ n, area, tier, place, base }`; `Levels.top(profile)` the highest open one; `Levels.name(n)` "Kiln Deep II".
 
 ## Events on the phone (RunView)
@@ -35,6 +48,7 @@ There is **no XP and no character level** any more. Until the screens are change
 | `barrier` | as before: `id, hp, max, crack`, also for these walls |
 | `round` | as before, plus `level, again` (true: they came back by the clock) |
 | `clear` | `kind, index, level, ink, power` (gained), `colour, bonus, x, z` |
+| `opened` | The opening fight is over |
 | `over` | The run has ended: `how ("home" "fell"), level, index, power, ink, seconds, things = { { id, n } }` (kept or lost). `Runs.onOver` may return that list |
 
 `Run.phase` is `"hub" "gate" "fight" "down"`. `Run.gate` holds the last `gate` event while the wall stands, else nil. `Run.level, Run.index, Run.count, Run.bonus` are always there in a run.
@@ -55,7 +69,7 @@ Put your files in these places and nobody has to edit the other's. The core look
 | Server | `src/server/Systems/<Name>.luau` with `Name.start()` | Started after all core systems |
 | Phone | `src/client/Controllers/<Name>.luau` with `Name.start()` | Started after the core controllers |
 
-Names the core looks for: rules `Loot`, `Forge`, `Yard`; server `Loot`, `Forge`, `Yard`; phone `Drops`, `Yard`. Tell core if you need another one.
+Names the core looks for: rules `Loot`, `Forge`, `Yard`, `Chapters`, `Bond`, `Daily`; server `Loot`, `Forge`, `Yard`, `Chapters`, `Bond`, `Forms`, `Daily`; phone `Drops`, `Yard`, `Signs`, `Chapters`, `Halos` and a few more, see `init.client.luau`. Tell core if you need another one.
 
 Server calls (`script.Parent.<X>`), all to be registered in your `start()`:
 - `Runs.onKill(fn(person, foe, run))` for every enemy. `foe = { kind ("knight" "boss" "beast"), content, role, boss, captain, x, z, last }`, `run = { level, tier, area, index, kind, recommended, bonus, auto }`.
