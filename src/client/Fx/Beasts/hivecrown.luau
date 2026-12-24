@@ -1,7 +1,7 @@
 --!strict
--- Beelzebub: whatever he does is done by many small mouths. He is never where you just looked, he empties himself over a whole
--- row of enemies, throws an egg, sows a garden, and twice comes down with his sting first. What he leaves behind has six sides.
--- The ultimate is Only One Fly.
+-- Hivecrown: whatever it does is done by many small mouths. It is never where you just looked, and twice it comes down with its
+-- sting first. In the wild it also empties itself over a whole row, throws an egg and sows a garden. What it leaves behind has
+-- six sides. The ultimate is Only One Fly.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Devil = require(ReplicatedStorage.Shared.Looks.Devil)
@@ -147,8 +147,14 @@ local function pool(d: D, cf: CFrame, r: number, on: number, t: number, seed: nu
 		return
 	end
 	local wide = r * on
-	Devil.comb(d, cf, wide * 1.14, 0.16, BLACK, 1, "smooth")
-	Devil.comb(d, cf * CFrame.new(0, 0.05, 0), wide * 0.94, 0.16, POOL, 1)
+	local small = d.low or r < 5.2
+	if small then -- one round plate under the six sides is enough
+		d:post(cf, wide * 2.02, 0.16, BLACK, 1, "smooth")
+		d:post(cf * CFrame.new(0, 0.05, 0), wide * 1.76, 0.16, POOL, 1)
+	else
+		Devil.comb(d, cf, wide * 1.14, 0.16, BLACK, 1, "smooth")
+		Devil.comb(d, cf * CFrame.new(0, 0.05, 0), wide * 0.94, 0.16, POOL, 1)
+	end
 	Devil.comb6(d, cf * CFrame.new(0, 0.14, 0), wide * 0.98, 0.08 + r * 0.016, 0.12, ACID, math.min(1, on))
 	local n = if d.low then math.ceil(plates / 2) else plates
 	for i = 1, n do
@@ -157,7 +163,7 @@ local function pool(d: D, cf: CFrame, r: number, on: number, t: number, seed: nu
 		local own = cf * CFrame.Angles(0, (i + 0.4 * a) / n * TAU, 0) * CFrame.new(0, r * (0.08 + 0.08 * b) * on, -wide * 1.1) * CFrame.Angles(math.rad((24 + 26 * b) * on), (a - 0.5) * 0.7, (b - 0.5) * 0.3)
 		d:box(own, Vector3.new(size, r * 0.11, size * 0.8), SHELL, 1, "slate")
 	end
-	for i = 1, if d.low then 1 else 3 do
+	for i = 1, if small then 1 else 3 do
 		local x = (t * (0.7 + 0.4 * Ease.rand(seed + i)) + Ease.rand(seed + i * 9)) % 1
 		local swell = r * (0.2 + 0.12 * Ease.rand(seed + i * 5)) * Ease.outQuad(math.min(1, x / 0.8)) * (if x > 0.8 then 0 else 1) * on
 		if swell > 0.08 then
@@ -216,7 +222,7 @@ local function stalk(t: number, c: any): CFrame
 	local turn = Ease.lerp(PLACES[(k - 1) % #PLACES + 1], PLACES[k % #PLACES + 1], x)
 	return Steps.facing(Steps.beyond(c, turn, 12.5 + 1.6 * math.sin(k * 2.1)), c.target(), c.home)
 end
-Swarm["beelzebub.fight"] = { length = 1e9, clip = "walk", move = stalk }
+Swarm["hivecrown.fight"] = { length = 1e9, clip = "walk", move = stalk }
 
 -- ───── Here, There ─────
 -- three times he is somewhere else before you have turned your head. Where he was, a shape of flies still stands for a moment
@@ -256,7 +262,7 @@ for i = 1, 20 do
 	local a, b = Ease.rand(i * 3.7), Ease.rand(i * 8.3)
 	GHOST[i] = if i <= 4 then Vector3.new((a - 0.5) * 1.8, 7.4 + b, -0.6) elseif i <= 11 then Vector3.new((a - 0.5) * 2.4, 3 + 4 * b, 0) else Vector3.new((if i % 2 == 0 then 1 else -1) * (1.4 + 3.6 * a), 3.6 + 4.6 * b * a, 1.2 * b)
 end
-Swarm["beelzebub.basic"] = {
+Swarm["hivecrown.basic"] = {
 	length = 1.2,
 	move = darts,
 	draw = function(d: D, t: number, c: any)
@@ -324,7 +330,7 @@ Swarm["beelzebub.basic"] = {
 
 -- ───── Black Breath ─────
 -- a river of flies comes out of him and does not stop for anybody
-Swarm["beelzebub.breath"] = {
+Swarm["hivecrown.breath"] = {
 	length = 1.9,
 	move = Steps.behind(26, 64, 17, 0.8),
 	draw = function(d: D, t: number, c: any)
@@ -472,7 +478,7 @@ local function hatch(d: D, t: number, c: any)
 	d:light(ground + UP * 3, ACID, 40, 1.2 * (1 - Ease.at(h, 0, 0.8)))
 	local _ = eye
 end
-Swarm["beelzebub.egg"] = {
+Swarm["hivecrown.egg"] = {
 	length = 2.0,
 	move = Steps.behind(12, 58, 13.5, 0.7),
 	draw = hatch,
@@ -530,7 +536,7 @@ local function sow(d: D, t: number, c: any)
 		end
 	end
 end
-Swarm["beelzebub.garden"] = {
+Swarm["hivecrown.garden"] = {
 	length = function(c: any): number
 		return S.last(c) + 1.1
 	end,
@@ -582,7 +588,7 @@ local function sting(t: number, c: any): CFrame?
 	local down = Ease.inCubic(Ease.at(t, two - 0.24, two))
 	return Steps.facing(over + UP * 26 * up * (1 - down), own.Position + (over - own.Position) * 2, own)
 end
-Swarm["beelzebub.special"] = {
+Swarm["hivecrown.special"] = {
 	length = function(c: any): number
 		return S.last(c) + 1.4
 	end,
@@ -676,7 +682,7 @@ Swarm["beelzebub.special"] = {
 -- 2.20 they close, and burst. 2.70 the comb comes up through the ground. 3.40 he claps, and two jaws shut.
 -- 4.10 he takes hold of his own hive and tears it open
 local BIG, BACK, SINK = 4.1, 29, -8
-local FREE, LAND, SPLIT, HIT, GROW, JAWS, TEAR, OVER = 0.5, 1.22, 1.58, 2.2, 2.7, 3.4, 4.1, 4.8
+local FREE, LAND, SPLIT, HIT, GROW, JAWS, TEAR, OVER = 0.5, 1.22, 1.58, 2.2, 2.7, 3.4, 3.8, 4.2
 local CELL = 9
 local DOWN = -11 -- where the one fly lands, in front of all of them
 local LAMPS = { hex("B8801E"), hex("98891E"), hex("6F9226"), hex("437D2A") } -- what shines in the cells, from the lowest row up
@@ -689,7 +695,7 @@ local function cellAt(c: any, row: number, col: number, t: number): (CFrame, num
 	local loose = Ease.at(t, TEAR + 0.1, OVER)
 	local s = row * 7 + col * 3
 	local up = 5 + (row - 1) * CELL * 2 * SIDE + (if col % 2 == 0 then 0 else CELL * SIDE)
-	local strain = 1.2 * Ease.at(t, 3.9, TEAR) * math.sin(t * 90 + s)
+	local strain = 1.2 * Ease.at(t, JAWS + 0.1, TEAR) * math.sin(t * 90 + s)
 	local cf = Kit.Realm.edge(place, 180 + x + side * tear * (17 + 9 * loose) + strain * 0.2, up - 30 * loose * loose * Ease.rand(s), 4.5 + 5 * tear * Ease.rand(s + 2))
 	return cf * CFrame.Angles(side * loose * (Ease.rand(s + 4) - 0.3) * 1.6, side * tear * 0.35, loose * (Ease.rand(s + 6) - 0.5) * 2) * CFrame.Angles(HALF, 0, 0), side
 end
@@ -716,9 +722,9 @@ local function hive(d: D, t: number, c: any)
 		end
 	end
 	-- the wall of cells behind him. Until 1.60 nobody lives in it
-	local shade = 1 - Ease.at(t, 4.58, 4.74)
+	local shade = 1 - Ease.at(t, OVER - 0.18, OVER - 0.05)
 	for row = 1, if d.low then 3 else 4 do
-		for col = -5, 5 do
+		for col = if d.low then -4 else -5, if d.low then 4 else 5 do
 			local lit = Ease.back(Ease.at(t, SPLIT + 0.1 * (row - 1) + 0.014 * math.abs(col), SPLIT + 0.1 * (row - 1) + 0.014 * math.abs(col) + 0.09))
 			local cf = cellAt(c, row, col, t)
 			local on = place.sky * shade
@@ -727,8 +733,11 @@ local function hive(d: D, t: number, c: any)
 			end
 			if lit > 0.03 then
 				local beat = 0.86 + 0.14 * math.sin(t * 7 + row * 2 + col)
-				Devil.comb(d, cf * CFrame.new(0, 1.4, 0), CELL * (0.55 + 0.42 * math.min(1, lit)), 0.4, LAMPS[row]:Lerp(BLACK, 0.2 * (1 - beat) + 0.05 * math.abs(col)), on)
-				if not d.low then
+				local lamp, wide = LAMPS[row]:Lerp(BLACK, 0.2 * (1 - beat) + 0.05 * math.abs(col)), CELL * (0.55 + 0.42 * math.min(1, lit))
+				if d.low then
+					d:post(cf * CFrame.new(0, 1.4, 0), wide * 1.8, 0.4, lamp, on)
+				else
+					Devil.comb(d, cf * CFrame.new(0, 1.4, 0), wide, 0.4, lamp, on)
 					-- something in it opens an eye, and looks at them
 					d:ball(cf * CFrame.new(0, 0.6, 0.6), Vector3.new(6.2, 1.4, 6.2 * lit), BLACK, on, "smooth")
 					d:ball(cf * CFrame.new(-col * 0.16, -0.1, 1.2 + 0.2 * row), Vector3.new(2.4, 0.8, 2.4 * lit), LIME, on)
@@ -1029,7 +1038,7 @@ local function onlyOne(d: D, t: number, c: any)
 		end
 		d:light(gate + f.LookVector * -14, ACID, 60, 1.1 * (1 - Ease.at(e, 0.2, 0.6)))
 		-- he is not there any more. He was never only one
-		local apart = Ease.at(t, 4.42, 4.72)
+		local apart = Ease.at(t, OVER - 0.3, OVER - 0.06)
 		if apart > 0 and apart < 1 then
 			local body = (f * CFrame.new(0, 22, BACK)).Position
 			whirl(d, body, Ease.lerp(8, 34, apart), t, 60, 2.4 * (1 - apart), 71, 5, 1.6)
@@ -1038,10 +1047,10 @@ local function onlyOne(d: D, t: number, c: any)
 	local _ = eye
 end
 
-Swarm["beelzebub.ultimate"] = {
+Swarm["hivecrown.ultimate"] = {
 	hit = HIT,
 	length = OVER,
-	blows = { 0, GROW - HIT, JAWS - HIT, TEAR - HIT },
+	blows = { 0, GROW - HIT, JAWS - HIT },
 	scene = {
 		realm = {
 			sky = { "2A3816", "15200F", "0C130C", "060A08" },
@@ -1051,7 +1060,7 @@ Swarm["beelzebub.ultimate"] = {
 		},
 		beast = function(t: number, c: any): (CFrame, number)
 			-- he does not come. He has been there all the time
-			local small = Ease.inCubic(Ease.at(t, 4.44, 4.66))
+			local small = Ease.inCubic(Ease.at(t, OVER - 0.28, OVER - 0.1))
 			return Steps.stage(c) * CFrame.new(0, SINK + 26 * small, BACK), BIG * (1 - 0.98 * small)
 		end,
 		camera = function(t: number, c: any): (Vector3, Vector3, number, number?)
@@ -1100,24 +1109,24 @@ Swarm["beelzebub.ultimate"] = {
 			return 0.3 * Ease.at(t, 0, 0.2) * (1 - Ease.at(t, 1.6, 2.1))
 		end,
 		tint = function(t: number): (Color3, number)
-			return hex("7FA83A"), 0.06 * Ease.at(t, 1.6, 2.1) * (1 - Ease.at(t, 4.1, OVER))
+			return hex("7FA83A"), 0.06 * Ease.at(t, 1.6, 2.1) * (1 - Ease.at(t, TEAR, OVER))
 		end,
 	},
 	draw = onlyOne,
-	stay = 12,
+	stay = 10,
 	-- a field of cells that does not dry up. The one fly is still there
 	after = function(d: D, t: number, c: any, depth: any)
 		local f = Steps.stage(c)
 		local mid = f.Position
-		local long = if depth then depth.after else 12
-		local r = if depth then depth.radius else 26
+		local long = if depth then depth.after else 10
+		local r = if depth then depth.radius else 22
 		local on = Ease.back(Ease.at(t, 0.5, 0.9)) * (1 - Ease.inCubic(Ease.at(t, long - 0.7, long)))
 		if on <= 0.02 then
 			return
 		end
 		local yaw = CFrame.new(mid + UP * 0.12) * f.Rotation
 		pool(d, yaw, r * 0.27, on, t, 3, 12)
-		for i = 1, if d.low then 6 else 12 do
+		for i = 1, if d.low then 5 else 12 do
 			local first = i <= 6
 			local a = (if first then i / 6 else (i + 0.5) / 6) * TAU + 0.52
 			local far = r * (if first then 0.55 else 0.84) * (1 + 0.06 * (Ease.rand(i) - 0.5))
@@ -1131,7 +1140,7 @@ Swarm["beelzebub.ultimate"] = {
 				Devil.comb(d, p * CFrame.new(0, high - 0.35, 0), 1.2, 0.2, MOSS, 1)
 			end
 		end
-		Devil.flies(d, CFrame.new(mid), t, { n = 44, near = r * 0.2, far = r * 0.95, low = 1.4, high = 9, size = 0.7, dark = BLACK, glow = ACID, seed = 12, speed = 1.2, rise = on })
+		Devil.flies(d, CFrame.new(mid), t, { n = if d.low then 24 else 40, near = r * 0.2, far = r * 0.95, low = 1.4, high = 9, size = 0.7, dark = BLACK, glow = ACID, seed = 12, speed = 1.2, rise = on })
 		local back = Ease.at(t, 1.2, 1.7) * on
 		if back > 0.05 then
 			-- it sits on the edge of the largest cell and washes its hands
@@ -1148,13 +1157,13 @@ Swarm["beelzebub.ultimate"] = {
 		{ "hit", "sound", "library.slam" }, { "hit", "sound", "any.boom.big" }, { "hit", "sound", "beelzebub.burst" }, { "hit", "impact", 0.06 }, { "hit", "stop", 0.08 }, { "hit", "shake", 1 }, { "hit", "split", 0.8 }, { "hit", "haze", 0.4 },
 		{ GROW, "sound", "any.dig" }, { GROW, "sound", "beelzebub.rot" }, { GROW, "shake", 0.9 }, { GROW + 0.08, "sound", "hit.land.big" }, { GROW + 0.16, "shake", 0.8 }, { GROW, "split", 0.5 },
 		{ 3.0, "sound", "any.heave" }, { 3.02, "shake", 0.5 }, { JAWS, "sound", "library.crush" }, { JAWS, "sound", "any.clang" }, { JAWS, "impact", 0.06 }, { JAWS, "stop", 0.1 }, { JAWS, "shake", 1 }, { JAWS, "split", 0.8 },
-		{ 3.72, "sound", "any.tighten" }, { TEAR - 0.42, "sound", "hush.long" }, { TEAR, "sound", "burst.S" }, { TEAR, "sound", "beelzebub.swarm" }, { TEAR, "sound", "beelzebub.roar" },
+		{ JAWS + 0.1, "sound", "any.tighten" }, { TEAR, "sound", "burst.S" }, { TEAR, "sound", "beelzebub.swarm" }, { TEAR, "sound", "beelzebub.roar" },
 		{ TEAR, "impact", 0.05 }, { TEAR, "stop", 0.1 }, { TEAR, "shake", 1 }, { TEAR, "split", 1 }, { TEAR, "haze", 0.6 },
 	},
 }
 
 -- what stays where he sowed. c.to, c.radius, c.time; c.enemy = it hurts players
-Swarm["beelzebub.linger"] = {
+Swarm["hivecrown.linger"] = {
 	length = function(c: any): number
 		return (c.time or 8) + 0.4
 	end,
@@ -1176,8 +1185,8 @@ Swarm["beelzebub.linger"] = {
 }
 
 -- ───── when you have to fight him ─────
-Swarm["beelzebub.wild1"] = { length = 2.4, draw = hatch, cues = { { 0.1, "sound", "beelzebub.swarm" }, { "hit", "sound", "any.boom" }, { "hit", "sound", "beelzebub.burst" }, { "hit", "shake", 0.8 }, { "hit", "split", 0.5 } } }
-Swarm["beelzebub.wild2"] = { length = 2.4, draw = Swarm["beelzebub.breath"].draw, cues = { { 0.1, "sound", "beelzebub.swarm" }, { "hit", "sound", "beelzebub.roar" }, { "hit", "sound", "beelzebub.rot" }, { "hit", "shake", 0.7 } } }
-Swarm["beelzebub.wild3"] = { length = Swarm["beelzebub.garden"].length, draw = sow, cues = { { 0.1, "sound", "beelzebub.rot" }, { "each", "sound", "beelzebub.burst" }, { "each", "shake", 0.35 } } }
+Swarm["hivecrown.wild1"] = { length = 2.4, draw = hatch, cues = { { 0.1, "sound", "beelzebub.swarm" }, { "hit", "sound", "any.boom" }, { "hit", "sound", "beelzebub.burst" }, { "hit", "shake", 0.8 }, { "hit", "split", 0.5 } } }
+Swarm["hivecrown.wild2"] = { length = 2.4, draw = Swarm["hivecrown.breath"].draw, cues = { { 0.1, "sound", "beelzebub.swarm" }, { "hit", "sound", "beelzebub.roar" }, { "hit", "sound", "beelzebub.rot" }, { "hit", "shake", 0.7 } } }
+Swarm["hivecrown.wild3"] = { length = Swarm["hivecrown.garden"].length, draw = sow, cues = { { 0.1, "sound", "beelzebub.rot" }, { "each", "sound", "beelzebub.burst" }, { "each", "shake", 0.35 } } }
 
 return Swarm

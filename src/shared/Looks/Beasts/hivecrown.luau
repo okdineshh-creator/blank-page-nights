@@ -1,8 +1,7 @@
 --!strict
--- Beelzebub, the Adult: the lord of everything with wings. Black shell with a green sheen, eyes made of many small lights, four arms,
--- and four wings of smoked glass with light in their veins. He never walks: he is here, and in the next moment he is there.
--- The small one that follows you is another model: Looks/Kids/beelzebub.
--- Habit: his two lower hands rub each other, always. When a fly sits down on his finger, everything about him stops.
+-- Hivecrown, rank SS: a swarm that learned to stand upright. Black shell with a green sheen, eyes made of many small lights,
+-- four arms, and four wings of smoked glass with light in their veins. It never walks: it is here, and in the next moment it is there.
+-- Habit: its two lower hands rub each other, always. When a fly sits down on its finger, everything about it stops.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Devil = require(script.Parent.Parent.Devil)
 local Ease = Kit.Ease
@@ -28,7 +27,7 @@ return function(s: Kit.Builder, tier: number?)
 		eye = "0F1810", fuzz = "2B2822", tuft = "5D5442", pane = "3C6358", vein = "77AE30",
 	})
 	s:grain({ plate = "metal" })
-	s.info.side = 0.71
+	s.info.side = 0.52
 	s.info.wild = 1.05
 	s.info.floats = true
 	s.info.line = "CDEB9A"
@@ -452,7 +451,18 @@ return function(s: Kit.Builder, tier: number?)
 		local rows = one["Low" .. (half[1] :: string)]
 		rows[3][1] = 1.98
 	end
-	s:clip("ultimate", { length = 4.6, hit = 2.2, hold = true, keys = stand(one), waves = hum(2.4, 6, 0.4), faces = { { 0, "blink" }, { 0.3, "open" }, { 1.6, "angry" }, { 2.6, "open" }, { 3.1, "angry" } } })
+	-- the scene of an SS beast is shorter: what comes after the third blow at 3.4 is over sooner
+	local quick: { [string]: any } = {}
+	for name, list in stand(one) :: { [string]: { any } } do
+		local out = {}
+		for i, key in list do
+			local copy = table.clone(key)
+			copy[1] = if key[1] > 3.4 then 3.4 + (key[1] - 3.4) * 0.57 else key[1]
+			out[i] = copy
+		end
+		quick[name] = out
+	end
+	s:clip("ultimate", { length = 4.2, hit = 2.2, hold = true, keys = quick, waves = hum(2.4, 6, 0.4), faces = { { 0, "blink" }, { 0.3, "open" }, { 1.6, "angry" }, { 2.6, "open" }, { 3.1, "angry" } } })
 
 	s:clip("hurt", {
 		length = 0.5, waves = hum(1.2, 10, 0),
