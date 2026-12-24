@@ -1,6 +1,8 @@
 --!strict
 -- Everything sold for Robux. A pass is bought once and kept forever, a product can be bought again and again.
--- Never sell ink, torn pages, vessels, rolls or luck: Roblox treats those as paid random items.
+-- random = true: it touches chances (rolls, luck, or money that buys them). Roblox treats that as a paid random item, so
+-- the shop hides it where the law forbids it, its text must give the exact numbers, and the forge shows all chances first.
+-- Never sell ink, torn pages or loot.
 -- price = what we set in Creator Hub. The screens show the price Roblox reports and use this one until it has answered.
 local Types = require(script.Parent.Parent.Types)
 local Ids = require(script.Parent.ShopIds)
@@ -33,6 +35,16 @@ local list: { any } = {
 		id = "vip", kind = "pass", group = "forever", price = 149, icon = "crown",
 		name = "VIP", line = "Gold aura, title and chat name",
 		detail = "Gold light around you, VIP above your head and in front of your name in the chat. For looks only, it adds no power.",
+	},
+	{
+		id = "bigBag", kind = "pass", group = "forever", price = 99, icon = "bag",
+		name = "Big Bag", line = "50 more places in your bag",
+		detail = "Your bag holds 50 more pieces of loot, forever. Places you buy with ink come on top.",
+	},
+	{
+		id = "giantBag", kind = "pass", group = "forever", price = 249, icon = "bag",
+		name = "Giant Bag", line = "150 more places in your bag",
+		detail = "Your bag holds 150 more pieces of loot, forever. Adds up with the Big Bag and with places you buy with ink.",
 	},
 	{
 		id = "everything", kind = "pass", group = "forever", price = 799, icon = "gift",
@@ -69,6 +81,21 @@ local list: { any } = {
 		id = "catchUp", kind = "product", group = "levels", price = 149, icon = "page",
 		name = "Catch Up", line = "Strong enough for your best area again",
 		detail = "Lifts you to the level your best open area asks for, up to level 49. Good right after a rebirth.",
+	},
+	{
+		id = "luckyInk", kind = "product", group = "luck", price = 99, icon = "luck", random = true,
+		name = "10 Lucky Ink", line = "Twice the luck for 10 beast forges",
+		detail = "One Lucky Ink doubles your luck for one beast. The forge shows the exact chance of every beast, with and without it, before you use it. You also win Lucky Ink from wild beasts.",
+	},
+	{
+		id = "ultraLuck", kind = "product", group = "luck", price = 149, icon = "luck", random = true,
+		name = "Ultra Luck", line = "One beast of rank S or SS, for sure",
+		detail = "Your next beast is rank S or SS for sure. 5% to 10% is the chance of a devil beast, which brings its own grimoire, and 20% to 32% of another SS: the more luck you have, the higher. The rest is S. The forge shows your exact chances first. If 14 Ultra Lucks bring no devil, the 15th does. You also earn Ultra Luck by forging.",
+	},
+	{
+		id = "ultraLuck5", kind = "product", group = "luck", price = 599, icon = "luck", random = true,
+		name = "5 Ultra Luck", line = "Five beasts of rank S or SS, for sure",
+		detail = "Five times Ultra Luck. Each one gives a beast of rank S or SS for sure, 5% to 10% of them a devil beast with its own grimoire. The forge shows your exact chances first. If 14 Ultra Lucks bring no devil, the 15th does.",
 	},
 	{
 		id = "party", kind = "product", group = "server", price = 129, icon = "allies",

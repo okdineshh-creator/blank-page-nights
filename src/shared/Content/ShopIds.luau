@@ -8,6 +8,8 @@ return {
 	extraAlly = 0,
 	secondBeast = 0,
 	vip = 0,
+	bigBag = 0,
+	giantBag = 0,
 	everything = 0,
 	-- developer products
 	starter = 0,
@@ -16,4 +18,7 @@ return {
 	levels30 = 0,
 	catchUp = 0,
 	party = 0,
+	luckyInk = 0,
+	ultraLuck = 0,
+	ultraLuck5 = 0,
 } :: { [string]: number }

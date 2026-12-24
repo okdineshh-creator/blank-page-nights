@@ -1,12 +1,19 @@
 --!strict
 -- Everything the game contains, by id. Reads its children; never edit this file to add content.
 --   Content.area.chimewick, Content.areas (in order), Content.knight, Content.boss, Content.beast,
---   Content.book, Content.spells, Content.element, Content.clan, Content.shop (in order), Content.shopItem
+--   Content.book, Content.spells, Content.element, Content.clan, Content.shop (in order), Content.shopItem,
+--   Content.rank, Content.ranks, Content.devil, Content.loot (in order), Content.lootItem, Content.recipes, Content.recipe,
+--   Content.grind (the numbers of loot, forge and luck)
 -- Looks (models and animation) live in Shared/Looks and are only loaded by clients and tools.
 
 local Types = require(script.Parent.Types)
+local Grind = require(script.Grind)
+local Loot = require(script.Loot)
+local Ranks = require(script.Ranks)
+local Recipes = require(script.Recipes)
 
 local Content = {
+	grind = Grind, -- every number of loot, bag, forge and luck
 	element = require(script.Elements) :: { [string]: Types.Element },
 	clan = require(script.Clans) :: { [string]: Types.Clan },
 	spells = require(script.Spells) :: { [string]: Types.SpellSet },
@@ -23,6 +30,13 @@ local Content = {
 	attack = {} :: { [string]: Types.Attack },
 	shop = require(script.Shop) :: { Types.ShopItem },
 	shopItem = {} :: { [string]: Types.ShopItem },
+	ranks = Ranks.list,
+	rank = Ranks.byId,
+	devil = Ranks.devil,
+	loot = Loot,
+	lootItem = {} :: { [string]: Loot.Item },
+	recipes = Recipes,
+	recipe = {} :: { [string]: Recipes.Recipe },
 }
 
 -- The fight ground is the same shape everywhere so any area can be tested before it is decorated.
@@ -97,6 +111,18 @@ end
 
 for _, item in Content.shop do
 	Content.shopItem[item.id] = item
+end
+
+for _, item in Content.loot do
+	Content.lootItem[item.id] = item
+end
+
+for _, recipe in Content.recipes do
+	Content.recipe[recipe.id] = recipe
+	local book = Content.book[recipe.book or ""]
+	if book then
+		recipe.name = book.name
+	end
 end
 
 for _, clan in Content.clan do

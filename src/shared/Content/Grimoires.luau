@@ -16,4 +16,6 @@ return {
 	{ id = "kiteAlmanac", name = "Kite Almanac", element = "storm", rarity = "legendary", area = "kiteReach", about = "Hold the string, not the book" },
 	{ id = "frostPsalter", name = "Frost Psalter", element = "frost", rarity = "legendary", area = "mirrorwinter", about = "Breathe on it to read" },
 	{ id = "blankBook", name = "The Blank Book", element = "ink", rarity = "mythic", about = "It is waiting for you to finish" },
+	-- only ever comes with the Infernal Overlord, see Rules/Forge
+	{ id = "cinderbound", name = "Cinderbound", element = "fire", rarity = "mythic", withBeast = "overlord", about = "Everything it burned is still inside" },
 }
