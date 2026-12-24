@@ -30,7 +30,9 @@ function Stone.window(w: W, x: number, y: number, z: number, wide: number, high:
 	w:box(wide, high, 0.4, x, y, z, pane, { shade = false })
 	w:box(wide * 0.7, wide * 0.7, 0.4, x, y + high / 2, z, pane, { r = { 0, 0, 45 }, shade = false })
 	for side = -1, 1, 2 do
-		w:box(wide * 0.22, high + wide * 0.2, 1.1, x + side * wide * 0.6, y - wide * 0.08, z - 0.4, edge)
+		w:fineIf(wide < 2.8, function()
+			w:box(wide * 0.22, high + wide * 0.2, 1.1, x + side * wide * 0.6, y - wide * 0.08, z - 0.4, edge)
+		end)
 		w:fine(function()
 			w:box(wide * 0.22, wide * 0.98, 1.1, x + side * wide * 0.33, y + high / 2 + wide * 0.3, z - 0.4, edge, { r = { 0, 0, side * 44 } })
 		end)
@@ -117,18 +119,22 @@ function Stone.chain(w: W, a: { number }, b: { number }, sag: number, link: numb
 	end
 end
 
--- one letter of the ink script on the plane z, about s wide and 1.6 s high
+-- one letter of the ink script on the plane z, about s wide and 1.6 s high. Weak phones see every second letter
 function Stone.glyph(w: W, x: number, y: number, z: number, s: number, color: string)
-	for _, m in w:pick(Letters) do
-		local mx, my = x + m[2] * s, y + m[3] * s
-		if m[1] == "drop" then
-			w:cyl(m[4] * s, 0.2 * s, mx, my, z, color, { r = { 90, 0, 0 }, shade = false })
-		elseif m[1] == "leaf" then
-			w:box(m[4] * s, m[4] * s, 0.2 * s, mx, my, z, color, { r = { 0, 0, 45 }, shade = false })
-		else
-			w:box(m[4] * s, m[5] * s, 0.2 * s, mx, my, z, color, { shade = false })
+	local letter = w:pick(Letters)
+	w.letters += 1
+	w:fineIf(w.letters % 2 == 0, function()
+		for _, m in letter do
+			local mx, my = x + m[2] * s, y + m[3] * s
+			if m[1] == "drop" then
+				w:cyl(m[4] * s, 0.2 * s, mx, my, z, color, { r = { 90, 0, 0 }, shade = false })
+			elseif m[1] == "leaf" then
+				w:box(m[4] * s, m[4] * s, 0.2 * s, mx, my, z, color, { r = { 0, 0, 45 }, shade = false })
+			else
+				w:box(m[4] * s, m[5] * s, 0.2 * s, mx, my, z, color, { shade = false })
+			end
 		end
-	end
+	end)
 end
 
 -- an iron bowl with a fire in it, s studs high
@@ -180,16 +186,20 @@ end
 function Stone.emblem(w: W, s: number, color: string, small: boolean?)
 	for k = 0, 7, if small then 2 else 1 do
 		local long = if k % 2 == 0 then s * 0.5 else s * 0.33
-		w:put(0, 0, 0, 0, function()
-			for side = -1, 1, 2 do
-				-- two thin triangles make a ray
-				w:wedge(0.14, long, s * 0.045, side * s * 0.0225, 0, 0, color, { r = { 0, -side * 90, 0 }, shade = false })
-			end
-		end, 0, -k * 45)
+		w:fineIf(k % 2 == 1, function()
+			w:put(0, 0, 0, 0, function()
+				for side = -1, 1, 2 do
+					-- two thin triangles make a ray
+					w:wedge(0.14, long, s * 0.045, side * s * 0.0225, 0, 0, color, { r = { 0, -side * 90, 0 }, shade = false })
+				end
+			end, 0, -k * 45)
+		end)
 	end
 	if not small then
 		for k = 0, 15 do
-			w:box(s * 0.17, s * 0.035, 0.14, sin(rad(k * 22.5)) * s * 0.43, cos(rad(k * 22.5)) * s * 0.43, 0, color, { r = { 0, 0, -k * 22.5 }, shade = false })
+			w:fineIf(k % 2 == 1, function()
+				w:box(s * 0.17, s * 0.035, 0.14, sin(rad(k * 22.5)) * s * 0.43, cos(rad(k * 22.5)) * s * 0.43, 0, color, { r = { 0, 0, -k * 22.5 }, shade = false })
+			end)
 		end
 	end
 end
@@ -507,8 +517,8 @@ function Stone.seal(w: W, r: number, color: string, pale: string)
 	end
 	turning(46, 0, function()
 		band(24, r, 0.5, pale, 1.02)
-		band(18, r * 0.8, 0.3, color, 1.02)
 		w:fine(function()
+			band(18, r * 0.8, 0.3, color, 1.02)
 			for k = 1, 10 do
 				w:put(sin(rad(k * 36)) * r * 0.9, cos(rad(k * 36)) * r * 0.9, 0, 0, function()
 					Stone.glyph(w, 0, 0, 0, r * 0.074, color)
@@ -523,7 +533,9 @@ function Stone.seal(w: W, r: number, color: string, pale: string)
 			local a, b = rad(k * 45), rad((k + 3) * 45)
 			w:bar(sin(a) * r * 0.74, cos(a) * r * 0.74, 0, sin(b) * r * 0.74, cos(b) * r * 0.74, 0, 0.32, color, { shade = false }, false, 0.2)
 		end
-		band(12, r * 0.34, 0.4, pale, 1.02)
+		w:fine(function()
+			band(12, r * 0.34, 0.4, pale, 1.02)
+		end)
 	end)
 	Stone.emblem(w, r * 0.42, pale, true)
 end

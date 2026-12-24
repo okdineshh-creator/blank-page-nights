@@ -15,7 +15,9 @@ local palette: { [string]: string } = {
 	islandRock = "68666A rock slate", islandRockB = "57565C rock slate", islandTop = "55663A leaf grass",
 	hull = "4A392E wood planks", hullB = "38302B wood planks", sail = "8E8672 cloth fabric",
 	stillBody = "4A566A rock slate", stillPlate = "66758C rock metal", frost = "DCE7F3 rock snow", iceA = "7FB2D6 rock glacier", iceB = "A9D2EA rock ice", iceC = "5C8FB8 rock glacier",
+	scaleA = "3E3F46 rock metal", scaleB = "2F3037 rock metal", scaleC = "57504C rock rust", lava = "FF6420 water neon", lavaCore = "FFB347 light neon", lavaDeep = "D23E10 water neon", crust = "2C2829 rock basalt",
 	bone = "C9BFA8 wall sandstone", boneB = "B3A68D wall sandstone",
+	sea = "1F5D68 water smooth", fallA = "8CC6C8 water glass", fallB = "6FB0B6 water glass", foam = "E4F1EC light",
 }
 Relic.palette = palette
 
@@ -37,8 +39,26 @@ function Relic.shell(w: W, n: number, profile: { { number } }, thick: number, co
 	end
 end
 
+-- a bell of the size people ring by hand
+local function smallBell(w: W, d: number, glow: string)
+	local r = d / 2
+	Relic.shell(w, 8, { { r, -d }, { r * 0.76, -d * 0.74 }, { r * 0.62, -d * 0.3 }, { r * 0.24, -d * 0.04 } }, d * 0.05, function(i, k)
+		return if (i + k) % 3 == 0 then "bronzeB" else "bronze"
+	end)
+	w:around(8, r * 1.02, function()
+		w:box(d * 0.45, d * 0.06, d * 0.07, 0, -d * 0.98, 0, "bronzeEdge")
+	end)
+	w:cyl(d * 0.56, d * 0.5, 0, -d * 0.62, 0, glow, { shade = false })
+	w:post(d * 0.3, d * 0.08, 0, -d * 0.04, 0, "bronzeEdge")
+	w:ball(d * 0.16, d * 0.16, d * 0.16, 0, -d * 1.04, 0, "steelB")
+end
+
 -- Old Dolour, the war bell: d wide at its mouth, hanging from y = 0 downward. It was rung once, and split
 function Relic.bell(w: W, d: number, glow: string)
+	if d < 12 then
+		smallBell(w, d, glow)
+		return
+	end
 	local r = d / 2
 	local profile = { { r, -d * 1.02 }, { r * 0.86, -d * 0.88 }, { r * 0.74, -d * 0.7 }, { r * 0.66, -d * 0.5 }, { r * 0.6, -d * 0.3 }, { r * 0.48, -d * 0.14 }, { r * 0.24, -d * 0.04 } }
 	-- one bite is missing from the rim on the side that faces -z, and the crack runs up from there
@@ -94,6 +114,13 @@ function Relic.sword(w: W, h: number, glow: string)
 	w:put(0, h * 0.06, 0, 0, function()
 		w:spire(wide, h * 0.13, thick, 0, 0, 0, "steelEdge")
 	end, 180)
+	if h < 30 then
+		-- one that a person can lift
+		w:box(h * 0.24, h * 0.034, thick * 1.7, 0, h * 0.72, 0, "bronzeEdge")
+		w:post(h * 0.03, h * 0.17, 0, h * 0.74, 0, "grip")
+		w:box(h * 0.05, h * 0.05, thick * 1.4, 0, h * 0.93, 0, "bronze", { r = { 0, 0, 45 } })
+		return
+	end
 	w:on(wide * 0.12, long * 0.96, thick * 1.06, 0, h * 0.08, 0, "steelB")
 	for k = 1, 9 do
 		for face = -1, 1, 2 do
@@ -369,9 +396,11 @@ function Relic.shards(w: W, r: number, n: number, high: number)
 	for i = 1, n do
 		local a, far = i * 137.5, r * math.sqrt((i - 1) / n)
 		local h = high * (1 - 0.55 * far / r) * w:rand(0.62, 1.05)
-		w:put(sin(rad(a)) * far, -h * 0.08, cos(rad(a)) * far, a, function()
-			w:spire(h * w:rand(0.2, 0.28), h * 1.08, h * w:rand(0.16, 0.24), 0, 0, 0, w:pick({ "iceA", "iceB", "iceC" }), { tint = w:rand(-0.05, 0.1) })
-		end, w:rand(8, 16) + 22 * far / r)
+		w:fineIf(far > r * 0.6 and i % 2 == 0, function()
+			w:put(sin(rad(a)) * far, -h * 0.08, cos(rad(a)) * far, a, function()
+				w:spire(h * w:rand(0.2, 0.28), h * 1.08, h * w:rand(0.16, 0.24), 0, 0, 0, w:pick({ "iceA", "iceB", "iceC" }), { tint = w:rand(-0.05, 0.1) })
+			end, w:rand(8, 16) + 22 * far / r)
+		end)
 	end
 end
 
@@ -388,7 +417,9 @@ function Relic.still(w: W, h: number, i: number)
 			w:wedge(h * 0.3, h * 0.52, h * 0.24, 0, -h * 0.2, h * 0.2, "stillBody", { r = { 0, 180, 0 } })
 			for side = -1, 1, 2 do
 				w:box(h * 0.12, h * 0.08, h * 0.17, side * h * 0.17, h * 0.33, 0, "stillPlate", { r = { 0, 0, -side * 16 } })
-				w:box(h * 0.12, h * 0.024, h * 0.16, side * h * 0.17, h * 0.378, 0, "frost", { r = { 0, 0, -side * 16 }, shade = false })
+				w:fine(function()
+					w:box(h * 0.12, h * 0.024, h * 0.16, side * h * 0.17, h * 0.378, 0, "frost", { r = { 0, 0, -side * 16 }, shade = false })
+				end)
 			end
 			w:on(h * 0.13, h * 0.16, h * 0.15, 0, h * 0.35, -h * 0.01, "stillPlate")
 			w:box(h * 0.1, h * 0.022, h * 0.02, 0, h * 0.44, -h * 0.086, "hole", { shade = false })
@@ -477,7 +508,9 @@ function Relic.quill(w: W, h: number, vane: string, edge: string, glow: string)
 				local a = 38 + f * 22 + w:rand(-4, 4)
 				w:put(x, y, 0, 0, function()
 					w:box(h * 0.054, long, h * 0.01, 0, long / 2, side * h * 0.003, vane, { tint = w:rand(-0.1, 0.06) })
-					w:box(h * 0.03, long * 0.34, h * 0.012, h * 0.006 * side, long * 0.86, side * h * 0.003, edge)
+					w:fine(function()
+						w:box(h * 0.03, long * 0.34, h * 0.012, h * 0.006 * side, long * 0.86, side * h * 0.003, edge)
+					end)
 				end, 0, -side * a)
 			end
 		end
@@ -588,6 +621,198 @@ function Relic.stag(w: W, h: number, side: number, glow: string)
 				end
 			end
 		end, -16)
+	end)
+end
+
+-- a fire drake of black iron, h studs to its brow, on the same foot as the other guardians. The fire of the mountain pours
+-- out of its mouth
+function Relic.drake(w: W, h: number, glow: string)
+	w:on(h * 0.56, h * 0.09, h * 0.5, 0, 0, h * 0.05, "base")
+	w:on(h * 0.48, h * 0.12, h * 0.42, 0, h * 0.09, h * 0.06, "stoneB")
+	for k = -2, 2 do
+		Stone.glyph(w, k * h * 0.085, h * 0.15, -h * 0.158, h * 0.042, glow)
+	end
+	-- the neck: fire inside, heavy rings of iron around it
+	local neck = { { 0.14, 0.12 }, { 0.32, 0.19 }, { 0.52, 0.16 }, { 0.69, 0.05 }, { 0.79, -0.05 } }
+	for i = 1, #neck - 1 do
+		local ay, az, by, bz = neck[i][1] * h, neck[i][2] * h, neck[i + 1][1] * h, neck[i + 1][2] * h
+		local wide = h * (0.31 - i * 0.022)
+		w:bar(0, ay, az, 0, by, bz, wide * 0.8, "lava", { shade = false })
+		for half = 0, 1 do
+			local f, g = half * 0.5 + 0.05, half * 0.5 + 0.44
+			local y0, z0, y1, z1 = ay + (by - ay) * f, az + (bz - az) * f, ay + (by - ay) * g, az + (bz - az) * g
+			w:bar(0, y0, z0, 0, y1, z1, wide, if half == 0 then "scaleA" else "scaleB", nil, false, wide * 1.04)
+			w:bar(0, y0, z0 - wide * 0.1, 0, y1, z1 - wide * 0.1, wide * 0.62, "scaleC", nil, false, wide * 0.96)
+			-- a blade on the back
+			w:bar(0, (y0 + y1) / 2, (z0 + z1) / 2 + wide * 0.4, 0, (y0 + y1) / 2 + h * 0.07, (z0 + z1) / 2 + wide * 0.86, h * 0.022, "bronzeB", nil, false, h * 0.07)
+		end
+	end
+	w:put(0, h * 0.82, -h * 0.06, 0, function()
+		-- the skull and the muzzle
+		w:box(h * 0.25, h * 0.17, h * 0.24, 0, h * 0.03, 0, "scaleA")
+		w:box(h * 0.31, h * 0.1, h * 0.17, 0, -h * 0.02, h * 0.02, "scaleB")
+		w:box(h * 0.18, h * 0.08, h * 0.32, 0, 0, -h * 0.24, "scaleB")
+		w:wedge(h * 0.14, h * 0.07, h * 0.34, 0, h * 0.04, -h * 0.23, "scaleA")
+		w:box(h * 0.2, h * 0.1, h * 0.07, 0, h * 0.01, -h * 0.385, "scaleA")
+		w:box(h * 0.05, h * 0.03, h * 0.42, 0, h * 0.105, -h * 0.13, "bronzeB", { r = { -14, 0, 0 } })
+		for side = -1, 1, 2 do
+			w:box(h * 0.034, h * 0.03, h * 0.02, side * h * 0.055, h * 0.03, -h * 0.418, "hole", { shade = false })
+			w:box(h * 0.05, h * 0.05, h * 0.3, side * h * 0.09, -h * 0.02, -h * 0.24, "scaleC", { r = { 0, 0, side * 20 } })
+			-- the eye under its brow
+			w:box(h * 0.03, h * 0.054, h * 0.1, side * h * 0.122, h * 0.05, -h * 0.085, "lavaCore", { r = { -14, 0, side * 10 }, shade = false })
+			w:box(h * 0.034, h * 0.056, h * 0.016, side * h * 0.123, h * 0.05, -h * 0.085, "hole", { r = { -14, 0, side * 10 }, shade = false })
+			w:bar(side * h * 0.07, h * 0.055, -h * 0.19, side * h * 0.165, h * 0.14, h * 0.05, h * 0.05, "bronzeB")
+			-- teeth of the upper jaw
+			for k = 0, 5 do
+				w:put(side * h * (0.088 - k * 0.002), -h * 0.035, -h * (0.13 + k * 0.05), 0, function()
+					w:spire(h * 0.034, h * (if k == 5 then 0.1 elseif k % 2 == 0 then 0.075 else 0.05), h * 0.034, 0, 0, 0, "bone")
+				end, 180)
+			end
+			-- horns that sweep back and up
+			local horn = { { 0.1, 0.1, 0.06 }, { 0.2, 0.19, 0.19 }, { 0.29, 0.31, 0.22 }, { 0.32, 0.44, 0.15 }, { 0.28, 0.54, 0.05 } }
+			for i = 1, #horn - 1 do
+				local a, b = horn[i], horn[i + 1]
+				w:bar(side * a[1] * h, a[2] * h, a[3] * h, side * b[1] * h, b[2] * h, b[3] * h, h * (0.078 - i * 0.012), if i % 2 == 0 then "boneB" else "bone")
+			end
+			for k = 0, 2 do
+				w:bar(side * h * 0.13, h * (0.02 - k * 0.04), h * 0.06, side * h * (0.25 - k * 0.02), h * (0.06 - k * 0.07), h * (0.2 - k * 0.02), h * 0.036, "scaleC")
+			end
+		end
+		for k = 0, 2 do
+			w:put(0, h * 0.1, h * (0.1 - k * 0.09), 0, function()
+				w:spire(h * 0.03, h * (0.16 - k * 0.035), h * 0.08, 0, 0, 0, "bronzeB")
+			end, 34)
+		end
+		-- the lower jaw hangs open, full of fire
+		w:box(h * 0.15, h * 0.09, h * 0.14, 0, -h * 0.06, -h * 0.1, "lavaCore", { shade = false })
+		w:put(0, -h * 0.07, -h * 0.02, 0, function()
+			w:box(h * 0.17, h * 0.045, h * 0.36, 0, -h * 0.025, -h * 0.17, "scaleB")
+			w:box(h * 0.1, h * 0.05, h * 0.3, 0, -h * 0.05, -h * 0.15, "scaleC")
+			w:box(h * 0.11, h * 0.03, h * 0.39, 0, h * 0.008, -h * 0.18, "lava", { shade = false })
+			for side = -1, 1, 2 do
+				w:box(h * 0.03, h * 0.05, h * 0.35, side * h * 0.078, h * 0.004, -h * 0.17, "scaleA")
+				for k = 0, 4 do
+					w:put(side * h * 0.076, h * 0.02, -h * (0.11 + k * 0.05), 0, function()
+						w:spire(h * 0.03, h * (if k == 4 then 0.085 else 0.055), h * 0.03, 0, 0, 0, "bone")
+					end)
+				end
+			end
+		end, -27)
+		w:light(0, -h * 0.1, -h * 0.34, "fire", 46, 1.6)
+	end)
+	-- the fall, from the jaw to the basin at its feet
+	w:put(0, 0, -h * 0.425, 0, function()
+		for k, f in { { -0.044, 0.026, 0.57, 0.03 }, { -0.016, 0.036, 0.6, 0.04 }, { 0.018, 0.036, 0.59, 0.034 }, { 0.046, 0.024, 0.56, 0.028 }, { -0.006, 0.013, 0.6, 0.05 } } do
+			w:on(h * f[2], h * f[3], h * f[4], h * f[1], 0, 0, if k == 5 then "lavaCore" elseif k == 1 or k == 4 then "lavaDeep" else "lava", { shade = false })
+		end
+		for k = 0, 3 do
+			w:put((k % 2 - 0.5) * h * 0.06, h * 0.58, -h * 0.022, 0, function()
+				w:moving("pour", h * 0.55, 1.5, function()
+					w:box(h * 0.022, h * 0.09, h * 0.012, 0, 0, 0, if k % 2 == 0 then "crust" else "lavaCore", { shade = false })
+				end, 0, k / 4)
+			end)
+		end
+		w:around(9, h * 0.13, function(k)
+			w:box(h * 0.09, h * (0.07 + (k % 3) * 0.02), h * 0.07, 0, h * 0.02, 0, if k % 2 == 0 then "base" else "stoneB", { r = { w:rand(-8, 8), w:rand(-14, 14), 0 } })
+		end)
+		w:cyl(h * 0.24, h * 0.03, 0, h * 0.022, 0, "lava", { shade = false })
+		w:cyl(h * 0.13, h * 0.03, 0, h * 0.026, 0, "lavaCore", { shade = false })
+		w:light(0, h * 0.24, -h * 0.08, "fire", 36, 1.1)
+		w:motes(h * 0.16, h * 0.2, h * 0.16, 0, h * 0.14, 0, 4)
+	end)
+end
+
+-- a stone heron with its wings up, h studs to its shoulders and half as much again to its feathers. It bows to whoever
+-- walks in, and the sea runs out of its beak. The wing on the out side (-1 or 1) opens wide, the other stays near the gate
+function Relic.heron(w: W, h: number, out: number, glow: string)
+	w:on(h * 0.56, h * 0.09, h * 0.54, 0, 0, 0, "base")
+	w:on(h * 0.5, h * 0.1, h * 0.48, 0, h * 0.09, 0, "stoneB")
+	w:on(h * 0.53, h * 0.025, h * 0.51, 0, h * 0.19, 0, "moss")
+	for k = -2, 2 do
+		Stone.glyph(w, k * h * 0.09, h * 0.14, -h * 0.242, h * 0.042, glow)
+	end
+	w:put(0, h * 0.21, h * 0.07, 0, function()
+		-- the legs, and the reeds that hold the weight of the stone
+		for side = -1, 1, 2 do
+			w:bar(side * h * 0.062, 0, -h * 0.03, side * h * 0.066, h * 0.17, h * 0.035, h * 0.032, "bronzeB")
+			w:bar(side * h * 0.066, h * 0.17, h * 0.035, side * h * 0.07, h * 0.34, 0, h * 0.05, "trimStone")
+			w:box(h * 0.05, h * 0.045, h * 0.05, side * h * 0.066, h * 0.17, h * 0.035, "bronze", { r = { 45, 0, 0 } })
+			for k = -1, 1 do
+				w:bar(side * h * 0.062, h * 0.012, -h * 0.03, side * h * 0.062 + k * h * 0.045, h * 0.006, -h * 0.13, h * 0.02, "bronzeB")
+			end
+		end
+		for k = 0, 6 do
+			w:on(h * 0.034, h * w:rand(0.2, 0.34), h * 0.026, (k - 3) * h * 0.04, 0, h * (0.1 + (k % 2) * 0.03), if k % 2 == 0 then "stoneB" else "base", { r = { w:rand(-4, 4), 0, w:rand(-6, 6) } })
+		end
+		-- the body leans back, the chest is full of long feathers
+		w:box(h * 0.2, h * 0.17, h * 0.34, 0, h * 0.4, h * 0.05, "trimStone", { r = { 24, 0, 0 } })
+		w:box(h * 0.16, h * 0.16, h * 0.36, 0, h * 0.4, h * 0.05, "stone", { r = { 24, 0, 45 } })
+		w:box(h * 0.17, h * 0.2, h * 0.13, 0, h * 0.49, -h * 0.07, "trimStone", { r = { 20, 0, 0 } })
+		for k = -1, 1 do
+			w:box(h * 0.06, h * 0.03, h * 0.24, k * h * 0.055, h * 0.28 - math.abs(k) * h * 0.012, h * 0.24, "stoneB", { r = { 30, k * -9, 0 } })
+		end
+		for k = -2, 2 do
+			w:put(k * h * 0.034, h * 0.5, -h * 0.14, 0, function()
+				w:spire(h * 0.034, h * (0.24 - math.abs(k) * 0.035), h * 0.024, 0, 0, 0, if k % 2 == 0 then "trimStone" else "stone")
+			end, 176, k * 4)
+		end
+		-- the neck goes up, over and down again
+		local neck = { { 0.52, -0.09, 0.115 }, { 0.62, -0.15, 0.1 }, { 0.73, -0.155, 0.088 }, { 0.825, -0.2, 0.078 }, { 0.85, -0.285, 0.07 }, { 0.8, -0.355, 0.064 } }
+		for k = 1, #neck - 1 do
+			local a, b = neck[k], neck[k + 1]
+			w:bar(0, a[1] * h, a[2] * h, 0, b[1] * h, b[2] * h, a[3] * h, if k % 2 == 0 then "stone" else "trimStone", nil, false, a[3] * h * 1.1)
+			w:box(b[3] * h * 1.08, b[3] * h * 1.02, b[3] * h * 1.08, 0, b[1] * h, b[2] * h, "trimStone", { r = { k * 30, 0, 0 } })
+		end
+		w:put(0, h * 0.775, -h * 0.385, 0, function()
+			w:box(h * 0.08, h * 0.072, h * 0.15, 0, 0, 0, "trimStone")
+			w:box(h * 0.056, h * 0.056, h * 0.17, 0, h * 0.01, 0, "stone", { r = { 0, 0, 45 } })
+			for side = -1, 1, 2 do
+				w:box(h * 0.02, h * 0.026, h * 0.036, side * h * 0.037, h * 0.012, -h * 0.03, glow, { r = { 0, 0, side * 14 }, shade = false })
+				w:box(h * 0.024, h * 0.016, h * 0.1, side * h * 0.036, h * 0.034, -h * 0.02, "stoneB", { r = { 0, 0, side * 18 } })
+				-- two long feathers behind the brow
+				w:bar(side * h * 0.02, h * 0.03, h * 0.05, side * h * 0.05, h * 0.11, h * 0.14, h * 0.022, "stoneB")
+				w:bar(side * h * 0.05, h * 0.11, h * 0.14, side * h * 0.075, h * 0.13, h * 0.28, h * 0.015, "trimStone")
+			end
+			-- the beak, open a little
+			w:bar(0, h * 0.004, -h * 0.06, 0, -h * 0.03, -h * 0.2, h * 0.048, "bronze", nil, false, h * 0.036)
+			w:bar(0, -h * 0.03, -h * 0.2, 0, -h * 0.08, -h * 0.33, h * 0.03, "bronzeEdge", nil, false, h * 0.024)
+			w:bar(0, -h * 0.028, -h * 0.05, 0, -h * 0.085, -h * 0.25, h * 0.034, "bronzeB", nil, false, h * 0.022)
+		end, -44)
+		-- the wings: three rows of dark feathers with worn pale tips, from one shoulder
+		for side = -1, 1, 2 do
+			local wide = side == out
+			w:put(side * h * 0.1, h * 0.46, h * 0.05, 0, function()
+				w:box(h * 0.09, h * 0.2, h * 0.2, 0, 0, 0, "stone", { r = { 20, 0, -side * 18 } })
+				for row, r in { { 8, 0.6, 0.058, 0.07 }, { 6, 0.4, 0.062, 0.03 }, { 4, 0.23, 0.07, -0.01 } } do
+					for k = 0, r[1] - 1 do
+						local t = k / (r[1] - 1)
+						local long = h * r[2] * (1 - 0.36 * t * t) * w:rand(0.94, 1.03)
+						w:put(0, 0, h * (r[4] + (k % 2) * 0.012), 0, function()
+							w:on(h * r[3], long, h * 0.026, 0, 0, 0, if (k + row) % 2 == 0 then "stoneB" else "stone", { tint = -0.12 })
+							w:box(h * r[3] * 0.71, h * r[3] * 0.71, h * 0.03, 0, long, 0, "trimStone", { r = { 0, 0, 45 } })
+						end, 0, -side * (if wide then 8 + 76 * t else -8 + 22 * t))
+					end
+				end
+			end)
+		end
+	end)
+	-- the water, and the bowl it falls into. It leaves the beak thin and breaks up on the way
+	w:put(0, 0, -h * 0.5, 0, function()
+		w:post(h * 0.25, h * 0.05, 0, 0, 0, "base")
+		w:post(h * 0.22, h * 0.045, 0, h * 0.03, 0, "trimStone")
+		w:post(h * 0.19, h * 0.05, 0, h * 0.03, 0, "sea", { shade = false })
+		w:on(h * 0.013, h * 0.3, h * 0.008, 0, h * 0.44, 0, "fallA", { a = 0.6, shade = false })
+		w:on(h * 0.024, h * 0.2, h * 0.008, h * 0.002, h * 0.25, 0, "fallA", { a = 0.34, shade = false })
+		w:on(h * 0.04, h * 0.19, h * 0.008, -h * 0.002, h * 0.06, 0, "fallA", { a = 0.2, shade = false })
+		for k = 0, 4 do
+			w:put(0, h * 0.72, -h * 0.008, 0, function()
+				w:moving("pour", h * 0.64, 1.3, function()
+					w:box(h * w:rand(0.004, 0.009), h * w:rand(0.05, 0.11), h * 0.006, h * w:rand(-0.014, 0.014), 0, 0, "foam", { a = 0.6, shade = false })
+				end, 0, k / 5)
+			end)
+		end
+		w:post(h * 0.085, h * 0.01, 0, h * 0.078, 0, "foam", { a = 0.7, shade = false })
+		w:mist(h * 0.2, h * 0.2, 0, h * 0.12, 0, 0.4)
 	end)
 end
 

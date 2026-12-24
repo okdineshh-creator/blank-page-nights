@@ -126,6 +126,8 @@ local function hidden(mover)
 	return crack >= 4 and (m.name == "Piece" or m.name == "Seal" or m.name == "Glow")
 end
 
+-- PHONE=1 draws what weak phones see
+local phone = process.env.PHONE == "1"
 local shapes, count = {}, { all = 0, fine = 0, clear = 0, neon = 0, moving = 0, ovals = 0, far = 0 }
 local most = {}
 for _, s in w.shapes do
@@ -133,7 +135,7 @@ for _, s in w.shapes do
 	local mat = if s.slot == "pane" and lit and done then "neon" elseif s.mat == "neon" and not done and s.slot ~= "keep" then "smooth" else s.mat
 	local row = { KIND[s.kind], mat, if w.movers[s.mover] and w.movers[s.mover].kind == "wake" then 0.6 else s.a, hex(painted(s.thing, s.slot, s.color)), if s.shade then 1 else 0, r3(s.size.X), r3(s.size.Y), r3(s.size.Z) }
 	table.move(round4(placeOf(s, start, me)), 1, 12, 9, row)
-	if not hidden(s.mover) then
+	if not hidden(s.mover) and not (phone and s.fine) then
 		table.insert(shapes, row)
 		if movers[s.mover] then
 			home[#shapes] = s
@@ -224,7 +226,7 @@ if fs.isFile("src/world/Lands/" .. id .. ".luau") then
 			place[name] = #pal - 1
 		end
 	end
-	local names = { cobblestone = "cobble", leafygrass = "leaf", crackedlava = "lava", pavement = "pavement", woodplanks = "planks" }
+	local names = { cobblestone = "cobble", leafygrass = "leaf", crackedlava = "lava", pavement = "pavement", woodplanks = "planks", salt = "sand" }
 	for _, p in pal do
 		p[1] = names[p[1]] or p[1]
 	end
@@ -285,7 +287,7 @@ local cams = {}
 for _, c in look.preview.cams do
 	table.insert(cams, c)
 end
-fs.writeFile(out, serde.encode("json", { name = id .. (if percent < 100 then "-" .. percent else "") .. (if light then "-" .. light else ""), size = look.preview.size or { 1280, 720 }, env = env, shapes = shapes, lights = some(lights), signs = some(signs), cams = cams, frames = frames, rate = rate, land = land, mists = some(mists) }))
+fs.writeFile(out, serde.encode("json", { name = id .. (if phone then "-phone" else "") .. (if percent < 100 then "-" .. percent else "") .. (if light then "-" .. light else ""), size = look.preview.size or { 1280, 720 }, env = env, shapes = shapes, lights = some(lights), signs = some(signs), cams = cams, frames = frames, rate = rate, land = land, mists = some(mists) }))
 print(`{id}: {count.all} parts ({count.all - count.fine} on weak phones, {count.far} skyline), {count.ovals} ovals, {count.clear} see-through, {count.neon} glowing, {count.moving} moving, {#w.lights} lights, {#w.signs} signs, {#w.things} objects, {#w.movers} movers, {#folk} people`)
 -- where weak phones spend the most parts
 local heavy = {}

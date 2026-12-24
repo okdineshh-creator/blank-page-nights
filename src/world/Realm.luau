@@ -91,8 +91,10 @@ function Realm.ring(w: W, i: number, emblem: (() -> ())?)
 				w:box(6.9, 0.6, 7.6, 0, -0.42 + w:rand(-0.03, 0.03), 0, if k % 3 == 0 then "ringStoneB" else "ringStone", { shade = false, tint = w:rand(-0.16, 0.04), r = { 0, w:rand(-1.6, 1.6), 0 } })
 			end
 		end)
-		w:around(26, 38.5, function()
-			w:box(9.4, 0.6, 0.5, 0, -0.4, 0, "groove", { shade = false })
+		w:around(26, 38.5, function(k)
+			w:fineIf(k % 2 == 0, function()
+				w:box(9.4, 0.6, 0.5, 0, -0.4, 0, "groove", { shade = false })
+			end)
 		end)
 		for row, r in { { 26, 34, 7.2 }, { 22, 26.4, 7 } } do
 			w:around(r[1], r[2], function(k)
@@ -425,12 +427,7 @@ function Realm.scatter(w: W, plot: Land.Plot, box: { number }, n: number, pick: 
 		local draw = pick(x, z, h, Realm.outside(x, z), steep)
 		if draw then
 			w:object(x, h - 0.8, z, w:rand(360), function()
-				-- weak phones get every second one
-				if k % 2 == 0 then
-					w:fine(draw)
-				else
-					draw()
-				end
+				w:fineIf(k % 2 == 0, draw)
 			end)
 		end
 	end
@@ -483,14 +480,22 @@ function Realm.giant(w: W, s: number)
 	end
 end
 
-export type Sky = { high: number?, snow: number?, plain: number?, giant: boolean?, palace: boolean?, extra: (() -> ())? }
--- far mountains all around, standing on a wide dark plain
+export type Sky = { high: number?, snow: number?, plain: number?, sea: boolean?, giant: boolean?, palace: boolean?, extra: (() -> ())? }
+-- far mountains all around, standing on a wide dark plain. sea = true leaves the plain out where the land has its own water
 function Realm.sky(w: W, o: Sky)
 	local high = o.high or 330
 	w:far(function()
 		w:object(0, (o.plain or -92) - 10, -100, 0, function()
 			w:colourFirst()
-			w:box(2000, 20, 2000, 0, 0, 0, "farPlain", { shade = false })
+			if o.sea then
+				w:box(2000, 20, 600, 0, 0, -700, "farPlain", { shade = false })
+				w:box(2000, 20, 640, 0, 0, 680, "farPlain", { shade = false })
+				for side = -1, 1, 2 do
+					w:box(596, 20, 760, side * 702, 0, -20, "farPlain", { shade = false })
+				end
+			else
+				w:box(2000, 20, 2000, 0, 0, 0, "farPlain", { shade = false })
+			end
 			w:box(2000, 20, 2000, 0, 0, -1990, "farPlain", { shade = false })
 			for side = -1, 1, 2 do
 				w:box(2000, 20, 2000, side * 1990, 0, 0, "farPlain", { shade = false })

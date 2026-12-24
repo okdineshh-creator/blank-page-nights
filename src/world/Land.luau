@@ -8,6 +8,7 @@ export type Plot = {
 	at: (number, number) -> (number, string, string), -- height, what lies on top, what a steep side shows
 	water: number?, -- how high still water stands
 	steep: number?, -- how much two places 8 studs apart may differ before the ground is bare rock. 5.6 without it
+	spots: { { number } }?, -- places that the land makes room for and the area file builds on
 }
 
 local STEP = 4 -- studs, the size Roblox stores terrain in

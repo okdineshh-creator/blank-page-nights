@@ -39,7 +39,7 @@ export type Kit = typeof(setmetatable(
 	{} :: {
 		shapes: { Shape }, lights: { Light }, sparks: { Spark }, signs: { Sign }, marks: { Mark }, movers: { Mover }, things: { Thing },
 		colors: { [string]: { color: Color3, slot: string, mat: string } },
-		cf: CFrame, isFine: boolean, isFar: boolean, thing: number, mover: number, seed: number, hub: boolean, sealNow: number,
+		cf: CFrame, isFine: boolean, isFar: boolean, thing: number, mover: number, seed: number, hub: boolean, sealNow: number, letters: number,
 	},
 	Kit
 ))
@@ -50,7 +50,7 @@ function Kit.new(seed: number?): Kit
 	return setmetatable({
 		shapes = {}, lights = {}, sparks = {}, signs = {}, marks = {}, movers = {},
 		things = { { at = Vector3.zero, hub = false, last = false, first = true } },
-		colors = {}, cf = CFrame.new(), isFine = false, isFar = false, thing = 1, mover = 0, seed = seed or 1, hub = false, sealNow = 1,
+		colors = {}, cf = CFrame.new(), isFine = false, isFar = false, thing = 1, mover = 0, seed = seed or 1, hub = false, sealNow = 1, letters = 0,
 	}, Kit) :: any
 end
 
@@ -132,6 +132,14 @@ function Kit.fine(self: Kit, fn: () -> ())
 	fn()
 	self.isFine = keep
 end
+-- the same, but only where small is true: a thing far too little to miss, or every second one of a row
+function Kit.fineIf(self: Kit, small: boolean, fn: () -> ())
+	if small then
+		self:fine(fn)
+	else
+		fn()
+	end
+end
 
 -- the skyline: never touched, no shadows, and only there while the player is in this area
 function Kit.far(self: Kit, fn: () -> ())
@@ -150,6 +158,9 @@ end
 --   cloth  strip number amount of a hanging banner, extra high      flag  the same, flying toward +x, extra long
 --   kite   rides in the wind (amount = 0 the kite, 1 and up the pieces of its tail, extra = how wide it rides)
 --   blink  lightning: there for a moment, then gone until the next period
+--   pour   lava and water: runs down its own -y by amount, then starts again at the top (period = how long)
+--   beat   a heart: pushes out along its own -z by amount, twice, then rests
+--   strike a trip hammer: turns up around z by amount degrees and comes down hard at the start of each period
 --   travel crosses the whole sky (amount = how far, period = how long)
 --   page   turns over like a page around z (amount degrees)         door  opens when somebody is within extra studs
 --   press  a plank 20 wide that sinks by amount underfoot, extra = half its depth, period = the pitch of its note

@@ -1,47 +1,49 @@
 --!strict
--- Kiln Deep: black rock and molten glass under a violet evening sky. Most of the light comes from the ground.
+-- Kiln Deep: a red dusk inside a burning mountain. Cold violet shadows, and warm light from below, where the lava is.
 return {
 	seed = 31,
 	light = {
-		base = "sunset", brightness = 1.9, ambient = "523A60", outdoor = "6A5080", top = "4E2610", bottom = "5C2814",
-		air = { density = 0.35, haze = 2.2, glare = 0.3, color = "B0708A", decay = "FF7E42" },
-		tone = { saturation = 0.18, tint = "FFF0E6" },
-		bloom = { intensity = 0.34, size = 22, threshold = 1.8 },
-		clouds = { cover = 0.55, density = 0.4, color = "C98CA0" },
+		base = "evening", brightness = 2.1, ambient = "6A5C72", outdoor = "8C7A90", top = "5A3014", bottom = "5A240E",
+		air = { density = 0.4, offset = 0.05, haze = 2.4, glare = 0.5, color = "A06C62", decay = "6A2E30" },
+		tone = { contrast = 0.12, saturation = 0.05, tint = "FFF4EC" },
+		rays = { intensity = 0.12, spread = 1 },
+		clouds = { cover = 0.7, density = 0.6, color = "8C5E5C" },
+	},
+	land = {
+		page = { Basalt = "4C484E rock", Slate = "6B666C rock", Ground = "7C6C62 path", CrackedLava = "6A3A24 water" },
+		grass = 0,
 	},
 	-- embers rise
 	life = {
-		scraps = { count = 20, colors = { "FF8A2E", "FFC74E", "F2542A" }, size = { 0.16, 0.16, 0.16 }, fall = -2.2, drift = 1.6, wind = 0.4, neon = true },
-		motes = { rate = 6, colors = { "FFC74E", "FF6A2E" }, size = 0.22, rise = 0.6, wind = 0.1, glow = 1 },
+		scraps = { count = 24, colors = { "FF8A2E", "FFC74E", "F2542A" }, size = { 0.16, 0.16, 0.16 }, fall = -2.2, drift = 1.8, wind = 0.5, neon = true },
+		motes = { rate = 6, colors = { "FFC74E", "FF6A2E" }, size = 0.22, rise = 0.8, wind = 0.15, glow = 1 },
+		mist = "7E5A54",
 	},
-	talk = { "Warm enough for you?", "Do not touch the orange bits.", "Stay cool, knight!", "Glass remembers every hand.", "My street! And it is hot again!" },
+	talk = { "Do not step where it glows.", "It beats faster at night.", "My grandfather hung those chains.", "Glass remembers every hand.", "If it opens its eyes, run." },
 	people = {
-		-- the arrival yard
-		{ job = "hammer", at = { -23.6, 47.5 }, face = { -26, 46 }, coat = "8A4A3A", trim = "FFC74E", hat = "cap", hatColor = "3B3348", hold = "hammer", size = 1.1, say = { "Hot, hot, hot!", "One more hit." } },
-		{ job = "blow", at = { -16, 70 }, face = { -4, 62 }, coat = "C98A5A", trim = "3B3348", hat = "hood", hatColor = "3B3348", hold = "pipe", say = { "Slowly... slowly...", "This one is a bird. I think." } },
-		{ job = "sell", at = { 31.6, 59.8 }, face = { 0, 62 }, coat = "6B4C8A", trim = "FFC74E", hat = "bun", say = { "Glass eggs! Still warm!", "You drop it, you buy it." } },
-		{ job = "guard", at = { 13, 24 }, face = { 0, 60 }, coat = "3B3348", trim = "FF8A2E", hat = "tall", hatColor = "FF8A2E", size = 1.12, say = { "Behind this rock: more hot rock.", "Break it and run!" } },
-		{ route = { { -16, 40 }, { -20, 66 }, { -8, 84 }, { 12, 84 }, { 21, 66 }, { 14, 40 } }, coat = "D9775A", trim = "FFF3D6", hat = "wide", hold = "tray", say = { "Toast! Made on a rock!" } },
-		{ job = "sit", at = { 14, 82, -0.6 }, face = { 0, 62 }, coat = "4A6DB4", hat = "bun", size = 0.72, say = { "I am not allowed closer." } },
-		{ cat = true, at = { -21, 52 }, face = { -26, 46 }, coat = "3B3348", trim = "FF8A2E" },
-		-- home again
-		{ from = 25, job = "hammer", at = { 29.4, -5.6 }, face = { 31, -3 }, coat = "8A4A3A", hat = "cap", hold = "hammer" },
-		{ from = 25, job = "blow", at = { -29.4, -8 }, face = { -20, -20 }, coat = "C98A5A", hat = "hood", hatColor = "6B4C8A", hold = "pipe" },
-		{ from = 50, job = "hammer", at = { 61, -121 }, face = { 64, -122 }, coat = "6B4C8A", hat = "wide", hold = "hammer" },
-		{ from = 50, job = "talk", at = { -30, -119 }, face = { -33, -121 }, coat = "D9775A", hat = "bun" },
-		{ from = 50, job = "talk", at = { -33, -121 }, face = { -30, -119 }, coat = "3F8E88", hat = "tall" },
-		{ from = 75, route = { { -52, -146, 0, 1 }, { -56, -170 }, { -53, -200, 0, 2 }, { -56, -170 } }, coat = "FFF3D6", trim = "FF8A2E", hat = "cap", hold = "books" },
-		{ from = 100, job = "dance", at = { 53, -196 }, face = { 0, -175 }, coat = "FF8A2E", trim = "3B3348", hat = "bun" },
-		{ from = 100, job = "music", at = { 54, -204 }, face = { 0, -175 }, coat = "6B4C8A", hat = "cap", hold = "drum" },
+		{ job = "hammer", at = { -24, 47 }, face = { -28, 45 }, wear = "smith", hat = "bare", beard = true, coat = "4A2E24", hold = "hammer", size = 1.1, say = { "Iron listens, if you hit it often enough.", "One more blade. Always one more." } },
+		{ job = "blow", at = { -33, 58 }, face = { -20, 60 }, wear = "smith", hat = "tied", coat = "5A3A2C", hold = "pipe", say = { "Slowly. Glass hates a hurry.", "The big shards fell here in the war. We only sweep." } },
+		{ job = "guard", at = { -14, 26 }, face = { 0, 62 }, wear = "armour", hat = "helm", coat = "6A2A1E", hatColor = "3A2C2A", size = 1.08, say = { "The drakes only spit fire. The things behind them bite." } },
+		{ job = "guard", at = { 14, 26 }, face = { 0, 62 }, wear = "armour", hat = "helm", coat = "3E3634", hatColor = "6A2A1E", size = 1.08, say = { "Stay on the stone and you stay a knight." } },
+		{ job = "talk", at = { 27, 66 }, face = { 34, 74 }, wear = "smith", hat = "bare", beard = true, coat = "3E3230", size = 1.06, say = { "The lava turns the wheel, the wheel lifts the hammer.", "It has not stopped for four hundred years." } },
+		{ route = { { -30, 34, 0, 4 }, { -20, 64, 0, 3 }, { -8, 96, 0, 4 }, { 18, 94, 0, 3 }, { -8, 96 }, { -20, 64 } }, wear = "cloak", hat = "hood", coat = "3A3038", hold = "lantern", speed = 4, say = { "I count its heartbeats. Somebody has to." } },
+		{ cat = true, at = { -21, 52 }, face = { -28, 45 }, coat = "2A2624", trim = "C9703A" },
+		{ from = 25, job = "hammer", at = { 38, -7 }, face = { 41, -4 }, wear = "smith", hat = "tied", coat = "4A2E24", hold = "hammer" },
+		{ from = 50, job = "read", at = { -46, -112 }, face = { -20, -100 }, wear = "robe", hat = "hood", coat = "4A2A2A", hold = "open", say = { "It says: never wake him." } },
+		{ from = 75, route = { { 50, -140, 0, 3 }, { 56, -176, 0, 3 }, { 50, -206, 0, 3 }, { 56, -176 } }, wear = "cloak", hat = "hood", coat = "3A3038", hold = "lantern", say = { "He is only iron. He is only iron." } },
+		{ from = 100, job = "talk", at = { -30, -220 }, face = { 0, -190 }, wear = "armour", hat = "bare", beard = true, coat = "6A2A1E", say = { "Behind that door is the sea. Breathe while you can." } },
 	},
 	-- only for tools/world/look.luau
 	preview = {
+		size = { 1280, 720 },
 		light = "kiln",
 		cams = {
-			{ name = "arrive", p = { 0, 12, 97 }, l = { 0, 12, 40 }, f = 70, focus = { 0, 0, 20 } },
-			{ name = "fight", p = { 0, 14, -8 }, l = { 4, 16, -90 }, f = 70, focus = { 0, 0, -90 } },
-			{ name = "last", p = { 0, 15, -112 }, l = { 0, 30, -230 }, f = 72, focus = { 0, 0, -180 } },
-			{ name = "above", p = { -170, 150, 150 }, l = { 10, 0, -90 }, f = 60, focus = { 0, 0, -70 }, shadow = 330 },
+			{ name = "arrive", p = { 0, 11.5, 97 }, l = { 0, 14, 40 }, f = 70, focus = { 0, 0, 20 } },
+			{ name = "fight", p = { 0, 14, -8 }, l = { 0, 21, -90 }, f = 70, focus = { 0, 0, -90 } },
+			{ name = "side", p = { 76, 13, -40 }, l = { 150, 15, -74 }, f = 70, focus = { 110, 0, -60 } },
+			{ name = "last", p = { 0, 14, -126 }, l = { 0, 28, -230 }, f = 70, focus = { 0, 0, -190 } },
+			{ name = "above", p = { -90, 330, 210 }, l = { 10, 0, -130 }, f = 60, focus = { 0, 0, -90 }, shadow = 360 },
+			{ name = "right", p = { 2, 11, 60 }, l = { 41, 10, 80 }, f = 70, focus = { 30, 0, 70 } },
 		},
 	},
 }

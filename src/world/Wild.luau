@@ -25,13 +25,17 @@ function Wild.crag(w: W, wide: number, high: number, n: number?)
 		local f = if i == 1 then 1 else w:rand(0.4, 0.82)
 		local a, far = i * 137 + w:rand(-20, 20), if i == 1 then 0 else wide * w:rand(0.2, 0.36)
 		local d = wide * (if i == 1 then 0.86 else w:rand(0.42, 0.66))
-		w:put(sin(rad(a)) * far, -high * 0.06, cos(rad(a)) * far, w:rand(360), function()
-			w:spire(d, high * f * 1.06, d * w:rand(0.6, 0.85), 0, 0, 0, w:pick({ "cragA", "cragB", "cragC" }), { tint = w:rand(-0.1, 0.05) })
-		end, w:rand(-9, 9), w:rand(-9, 9))
+		w:fineIf(i > 3, function()
+			w:put(sin(rad(a)) * far, -high * 0.06, cos(rad(a)) * far, w:rand(360), function()
+				w:spire(d, high * f * 1.06, d * w:rand(0.6, 0.85), 0, 0, 0, w:pick({ "cragA", "cragB", "cragC" }), { tint = w:rand(-0.1, 0.05) })
+			end, w:rand(-9, 9), w:rand(-9, 9))
+		end)
 	end
 	-- slabs that broke off
-	for _ = 1, 3 do
-		w:box(wide * w:rand(0.2, 0.4), high * w:rand(0.12, 0.26), wide * w:rand(0.16, 0.3), w:rand(-0.42, 0.42) * wide, high * 0.07, w:rand(-0.42, 0.42) * wide, "cragB", { r = { w:rand(-22, 22), w:rand(360), w:rand(-22, 22) } })
+	for i = 1, 3 do
+		w:fineIf(i > 1, function()
+			w:box(wide * w:rand(0.2, 0.4), high * w:rand(0.12, 0.26), wide * w:rand(0.16, 0.3), w:rand(-0.42, 0.42) * wide, high * 0.07, w:rand(-0.42, 0.42) * wide, "cragB", { r = { w:rand(-22, 22), w:rand(360), w:rand(-22, 22) } })
+		end)
 	end
 end
 
@@ -101,7 +105,9 @@ end
 -- one of thousands, for far slopes
 function Wild.farPine(w: W, h: number)
 	w:spire(h * 0.36, h * 0.72, h * 0.36, 0, 0, 0, "farWood")
-	w:spire(h * 0.24, h * 0.6, h * 0.24, 0, h * 0.4, 0, "farWood", { tint = 0.07 })
+	w:fine(function()
+		w:spire(h * 0.24, h * 0.6, h * 0.24, 0, h * 0.4, 0, "farWood", { tint = 0.07 })
+	end)
 end
 
 -- branches from the current place: each one ends at x, y, z

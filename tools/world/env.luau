@@ -37,25 +37,15 @@ return {
 		stars = 0, cloud = "#A9B4CC", shade = "#3A4664", cover = 0.8, ambient = "#93A5D4", bounce = "#6E7890", ambientPower = 1.16, light = "#FFDDA8", sunPower = 3.1,
 		lightDir = { -0.7, 0.52, 0.49 }, fog = { "#93A1BC", 0.00135 }, bloom = 0.3, sat = 1, con = 1.1, tint = "#F8FAFF", corners = 0.8,
 	},
-	paper = {
-		top = "#2F86E0", mid = "#7CC0F2", low = "#FBEBD2", under = "#E9C98E", sunDir = { -0.5, 0.62, 0.6 }, sun = "#FFF2CC", sunSize = 0.03, glow = 0.35,
-		stars = 0, cloud = "#FFFFFF", cover = 0.5, ambient = "#B4AEE4", bounce = "#E0BE92", ambientPower = 1.08, light = "#FFE0AC", sunPower = 2.4,
-		lightDir = { -0.5, 0.72, 0.48 }, fog = { "#FBE3C8", 0.0007 }, bloom = 0.14, sat = 1.12, con = 1.03,
-	},
 	kiln = {
-		top = "#2E2566", mid = "#8A4C86", low = "#FFA262", under = "#463F5C", sunDir = { -0.62, 0.24, -0.72 }, sun = "#FFB060", sunSize = 0.05, glow = 0.8,
-		stars = 0.35, cloud = "#D58CA0", cover = 0.5, ambient = "#8C78CC", bounce = "#E8703A", ambientPower = 1.25, light = "#FFB07A", sunPower = 1.9,
-		lightDir = { -0.72, 0.4, 0.56 }, fog = { "#A8688C", 0.0009 }, bloom = 0.5, sat = 1.12, con = 1.05,
+		top = "#2B2340", mid = "#72495A", low = "#F0904E", under = "#4A3638", sunDir = { -0.72, 0.5, 0.48 }, sun = "#FFB466", sunSize = 0.045, glow = 1, rays = 0.5,
+		stars = 0, cloud = "#C27E62", shade = "#40304A", cover = 0.7, ambient = "#9C92C4", bounce = "#C86A40", ambientPower = 1.34, light = "#FFBE86", sunPower = 2.9,
+		lightDir = { -0.72, 0.5, 0.48 }, fog = { "#8E5C58", 0.0013 }, bloom = 0.4, sat = 1.03, con = 1.1, tint = "#FFF8F0", corners = 0.8,
 	},
 	harbor = {
-		top = "#2A86DA", mid = "#66BFEE", low = "#D6F4F0", under = "#7CC4CC", sunDir = { -0.5, 0.62, 0.6 }, sun = "#FFF2CC", sunSize = 0.03, glow = 0.35,
-		stars = 0, cloud = "#FFFFFF", cover = 0.5, ambient = "#A4C4EC", bounce = "#8CC8C8", ambientPower = 1.1, light = "#FFE6B8", sunPower = 2.4,
-		lightDir = { -0.5, 0.72, 0.48 }, fog = { "#BFE6E8", 0.0009 }, bloom = 0.14, sat = 1.1, con = 1.03,
-	},
-	reach = {
-		top = "#1E6BE4", mid = "#58A6FA", low = "#DCEBFF", under = "#DCE8FF", sunDir = { -0.5, 0.62, 0.6 }, sun = "#FFF2CC", sunSize = 0.03, glow = 0.3,
-		stars = 0, cloud = "#FFFFFF", cover = 0.6, ambient = "#A8BAF4", bounce = "#BCD0A8", ambientPower = 1.1, light = "#FFE8BE", sunPower = 2.4,
-		lightDir = { -0.5, 0.72, 0.48 }, fog = { "#CBDDFC", 0.0006 }, bloom = 0.14, sat = 1.1, con = 1.03,
+		top = "#1F3D55", mid = "#5D8C92", low = "#F3C490", under = "#456A70", sunDir = { -0.72, 0.5, 0.48 }, sun = "#FFD79E", sunSize = 0.04, glow = 0.95, rays = 0.5,
+		stars = 0, cloud = "#D6CDBA", shade = "#48646E", cover = 0.64, ambient = "#8FB4C6", bounce = "#648E8C", ambientPower = 1.14, light = "#FFD09A", sunPower = 3.2,
+		lightDir = { -0.72, 0.5, 0.48 }, fog = { "#9DB9B4", 0.0013 }, bloom = 0.3, sat = 1.02, con = 1.1, tint = "#F8FFFB", corners = 0.82,
 	},
 	wiped = {
 		top = "#E9E1D2", mid = "#F2EBDD", low = "#F8F3E8", under = "#E6DECE", sunDir = { -0.62, 0.3, 0.7 }, sun = "#FFFFFF", sunSize = 0, glow = 0,

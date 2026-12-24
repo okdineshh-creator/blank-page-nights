@@ -152,6 +152,22 @@ local POSE: { [string]: (Mover, number, number, Vector3) -> CFrame } = {
 	tether = function(m, _, t)
 		return CFrame.lookAt(m.cf.Position, (m.path :: { Vector3 })[1] + ride(t, m.extra))
 	end,
+	-- lava and water: runs down its own -y, then starts again at the top
+	pour = function(m, now)
+		return m.cf * CFrame.new(0, -((now / m.period + m.phase / TURN) % 1) * m.amount, 0)
+	end,
+	-- a heart: pushes out along its own -z, twice, then rests
+	beat = function(m, now)
+		local x = (now / m.period + m.phase / TURN) % 1
+		local a, b = max(0, 1 - math.abs(x - 0.1) / 0.1), max(0, 1 - math.abs(x - 0.32) / 0.1)
+		return m.cf * CFrame.new(0, 0, -m.amount * (smooth(a) + 0.6 * smooth(b)))
+	end,
+	-- a trip hammer: goes up slowly and comes down at once. It hits at the start of its period
+	strike = function(m, now)
+		local x = (now / m.period + m.phase / TURN) % 1
+		local up = if x < 0.14 then 0 elseif x < 0.88 then smooth((x - 0.14) / 0.74) else 1 - ((x - 0.88) / 0.12) ^ 2
+		return m.cf * CFrame.Angles(0, 0, rad(m.amount) * up)
+	end,
 	-- lightning: there for a moment, twice, then gone
 	blink = function(m, now)
 		local x = (now / m.period + m.phase / TURN) % 1 * m.period
@@ -231,7 +247,8 @@ function Motion.answer(m: Mover, now: number, dt: number, me: Vector3, speed: nu
 	elseif kind == "wake" then
 		local awake = far < m.extra
 		if awake and m.stir == 0 then
-			call("windchime", m.cf.Position, 0.8)
+			-- something as big as a hill does not chime
+			call(if m.extra > 200 then "dolour" else "windchime", m.cf.Position, if m.extra > 200 then 0.6 else 0.8)
 		end
 		local stir = math.clamp(m.stir + (if awake then dt * 1.6 else -dt * 0.5), 0, 1)
 		if stir ~= m.stir or m.since < 0 then
@@ -269,11 +286,11 @@ function Motion.answer(m: Mover, now: number, dt: number, me: Vector3, speed: nu
 				call("wings", m.cf.Position, 1)
 			end
 		end
-	elseif kind == "toll" then
+	elseif kind == "toll" or kind == "strike" then
 		local round = math.floor(now / m.period + m.phase / TURN)
 		if round ~= m.since then
 			if m.since > -1000 then
-				call("dolour", m.cf.Position, 1)
+				call(if kind == "toll" then "dolour" else "hammer", m.cf.Position, if kind == "toll" then 1 else 0.5)
 			end
 			m.since = round
 		end

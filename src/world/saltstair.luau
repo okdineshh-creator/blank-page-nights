@@ -1,590 +1,952 @@
 --!strict
--- Area 4. A harbour on a sea so salty that it holds you up: tall merchant houses, moored boats, a white stair of salt with a
--- lighthouse on top, and a fleet that hangs from the sky on chains.
+-- Saltstair Harbor: a town that drowned in one night. The warden of the sea called a leviathan out of the deep, and the sea
+-- came with it. One harpoon stopped the beast. The water never went back, so the people live on the roofs, and the duel
+-- rings stand on its spine.
 local Kit = require(script.Parent.Kit)
-local Props = require(script.Parent.Props)
-local Stage = require(script.Parent.Stage)
+local Plot = require(script.Parent.Lands.saltstair)
+local Realm = require(script.Parent.Realm)
+local Relic = require(script.Parent.Relic)
+local Stone = require(script.Parent.Stone)
+local Wild = require(script.Parent.Wild)
 type W = Kit.Kit
 
-local sin, cos = math.sin, math.cos
+local sin, cos, rad, abs, min, max = math.sin, math.cos, math.rad, math.abs, math.min, math.max
 
-local function colours(w: W)
-	w:palette(Props.palette)
-	w:palette(Stage.palette)
-	w:palette({
-		sea = "2FA0B4 ground", seaDeep = "1F7C98 ground", wave = "8FE0DE path", foam = "F2FFFB path", waveLine = "1D6F8C water",
-		deckA = "D8AE78 path", deckB = "B98856 path", deckLight = "EBCB98 path", deckLine = "7A4E34 path", bark = "7A4E34 wood", rope = "E9D6A6 cloth",
-		salt = "FBF8F4 rock", saltWarm = "F6E4DA rock", saltShade = "D6DCEB rock", quay = "D3C3A4 rock", quayTop = "EADFC4 rock",
-		panA = "5FD0C8 path", panB = "F2A9A0 path", panC = "8FDCE8 path", fall = "9FE6EC path",
-		wallCream = "FFF1D8 wall", wallApricot = "F7BE96 wall", wallFoam = "BFE3DC wall", wallSun = "F6D27A wall", wallRose = "F2A79C wall",
-		roofSea = "2A6C92 roof", roofCoral = "D7553F roof", roofTeal = "1E8C86 roof", roofGold = "E2A33C roof",
-		hullRed = "A84B38 roof", hullBlue = "2B5C84 roof", hullTeal = "207A78 roof", hullCream = "EADBB8 roof",
-		sail = "FFF6E2 cloth", sailRed = "E4573F cloth", sailBlue = "2D7FA6 cloth", sailGold = "F4B942 cloth",
-		chain = "5B5670 trim", pine = "4E9A62 leaf", pineLight = "76BD72 leaf", fishA = "FF8A5C leaf", fishB = "FFD25C leaf", gull = "FFFFFF leaf", gullWing = "D9E4F0 leaf",
-		beam = "FFF0B8 light neon",
-		cutMid = "9CCBD8 sky2", cutFar = "C6E2EA sky2", snow = "FFFFFF sky2", cloudEdge = "A9CFDD trim", ribbon = "D2453F cloth",
-	})
-end
+local SEA = Plot.water :: number -- how high the water stands
 
-local WALLS = { "wallCream", "wallApricot", "wallFoam", "wallSun", "wallRose" }
-local ROOFS = { "roofSea", "roofCoral", "roofTeal", "roofGold" }
-local HULLS = { "hullRed", "hullBlue", "hullTeal", "hullCream" }
-local SAILS = { "sail", "sailRed", "sailGold", "sailBlue" }
-
--- ───────────── ships ─────────────
--- a fat merchant ship, long studs from end to end, bow toward -z. masts 1 or 2
-local function ship(w: W, long: number, hull: string, sail: string, masts: number)
-	local s = long / 20
-	w:box(6 * s, 3.4 * s, 10 * s, 0, 1.7 * s, 0, hull)
-	w:wedge(6 * s, 3.4 * s, 5 * s, 0, 0, -7.5 * s, hull, { r = { 0, 0, 180 } })
-	w:box(6 * s, 5.6 * s, 4.4 * s, 0, 2.8 * s, 7 * s, hull)
-	w:box(6.4 * s, 0.6 * s, 19.6 * s, 0, 3.4 * s, -0.4 * s, "gold")
-	w:box(5.2 * s, 0.4 * s, 14 * s, 0, 3.6 * s, -2.6 * s, "deckA", { shade = false })
-	w:box(6.3 * s, 0.9 * s, 10.4 * s, 0, 1.9 * s, 0, "hullCream", { shade = false })
-	w:box(6.6 * s, 0.6 * s, 4.8 * s, 0, 5.8 * s, 7 * s, "gold")
-	w:box(4.4 * s, 1.3 * s, 0.4 * s, 0, 4.2 * s, 9.2 * s, "glow")
-	w:bar(0, 3.6 * s, -9 * s, 0, 6.4 * s, -14 * s, 0.5 * s, "bark", nil, true)
-	for i = 1, masts do
-		local z, high = if masts == 1 then -1 * s else (i * 6.4 - 10.4) * s, (15 - i * 1.6) * s
-		w:post(0.6 * s, high, 0, 3.4 * s, z, "bark")
-		w:ball(0.9 * s, 0.9 * s, 0.9 * s, 0, 3.4 * s + high, z, "gold")
-		w:put(0, 2.4 * s + high, z - 0.5 * s, 0, function()
-			w:box(8.4 * s, 0.4 * s, 0.4 * s, 0, 0, 0, "bark")
-			for k = 1, 2 do
-				w:moving("cloth", k, 3.6, function()
-					w:box((7 + k * 0.7) * s, 4.4 * s, 0.24 * s, 0, (2 - k * 4.4) * s, 0, sail)
-					if k == 1 then
-						w:box(2.6 * s, 2.6 * s, 0.3 * s, 0, -3.8 * s, -0.04 * s, "gold", { r = { 0, 0, 45 }, shade = false })
-					end
-				end, 4.4 * s, w:tempo())
-			end
-		end)
+-- ───────────── water ─────────────
+-- falling water, wide and high studs, facing -z: a few strands, foam that runs down on them, and white water at the foot
+local function fall(w: W, wide: number, high: number)
+	for k, f in { { -0.36, 0.3, 0 }, { -0.1, 0.26, 0.4 }, { 0.14, 0.3, 0.15 }, { 0.38, 0.26, 0.5 } } do
+		w:on(wide * f[2], high, 0.7, wide * f[1], 0, -f[3], if k % 2 == 0 then "fallB" else "fallA", { a = 0.78, shade = false })
 	end
-end
-
--- a small boat at its mooring
-local function moored(w: W, long: number, i: number)
-	w:moving("bob", 0.35, 3.4, function()
-		local s = long / 10
-		local hull = HULLS[i % 4 + 1]
-		w:box(3.4 * s, 1.5 * s, 5.4 * s, 0, 0.4 * s, 0, hull)
-		w:wedge(3.4 * s, 1.5 * s, 2.6 * s, 0, -0.35 * s, -4 * s, hull, { r = { 0, 0, 180 } })
-		w:box(3.7 * s, 0.4 * s, 8.2 * s, 0, 1.2 * s, -1.2 * s, "gold")
-		w:box(2.8 * s, 0.3 * s, 7 * s, 0, 1.4 * s, -0.8 * s, "deckLight", { shade = false })
-		w:post(0.4 * s, 9 * s, 0, 1 * s, -0.8 * s, "bark")
-		-- a three cornered sail
-		w:wedge(0.2 * s, 7 * s, 3.8 * s, 0, 2.2 * s, -2.8 * s, SAILS[i % 4 + 1])
-		w:wedge(0.2 * s, 5.6 * s, 2.8 * s, 0, 2.2 * s, 0.8 * s, "sail", { r = { 0, 180, 0 } })
-		w:box(1.8 * s, 0.6 * s, 0.1 * s, 0.9 * s, 9.6 * s, -0.8 * s, "sailRed", { shade = false })
-	end)
-end
-
--- ───────────── small things of the harbour ─────────────
--- a gull that sits until somebody comes near
-local function gull(w: W, x: number, y: number, z: number, s: number)
-	w:object(x, y, z, w:rand(360), function()
-		w:moving("flee", 15, 8, function()
-			w:box(0.9 * s, 0.9 * s, 1.9 * s, 0, 0.8 * s, 0, "gull")
-			w:ball(0.9 * s, 0.9 * s, 0.9 * s, 0, 1.6 * s, -0.9 * s, "gull")
-			w:box(0.24 * s, 0.24 * s, 0.7 * s, 0, 1.5 * s, -1.5 * s, "roofGold")
-		end, 0, 0)
-		for i = 1, 2 do
-			w:moving("flee", 15, 8, function()
-				local side = if i == 1 then -1 else 1
-				w:box(2.1 * s, 0.16 * s, 1.1 * s, side * 1.3 * s, 1.1 * s, 0.1 * s, "gullWing", { r = { 0, 0, side * -14 } })
-			end, i, 0)
-		end
-	end)
-end
-
--- a fish that leaps out of the water, dives, and comes round again
-local function leaper(w: W, x: number, z: number, turn: number, s: number, color: string)
-	w:object(x, 0, z, turn, function()
-		local lap: { { number } } = {}
-		for i = 0, 6 do
-			local a = math.pi * i / 6
-			lap[i + 1] = { 0, sin(a) * 6 * s - 1.4, cos(a) * 5 * s }
-		end
-		lap[8], lap[9] = { 0, -8, -9 * s }, { 0, -8, 9 * s }
-		w:path(lap, 15, function()
-			w:box(0.9 * s, 1.2 * s, 2.2 * s, 0, 0, 0, color)
-			w:wedge(0.88 * s, 1.18 * s, 1 * s, 0, -0.59 * s, -1.6 * s, color)
-			w:wedge(0.3 * s, 1.5 * s, 1.2 * s, 0, -0.75 * s, 1.6 * s, "gold")
-			w:box(1 * s, 0.4 * s, 1.6 * s, 0, -0.45 * s, 0, "sail", { shade = false })
-		end, 0)
-	end)
-end
-
-local function barrel(w: W, x: number, z: number, h: number)
-	w:post(h * 0.78, h, x, 0, z, "deckB")
-	w:post(h * 0.84, h * 0.14, x, h * 0.2, z, "chain")
-	w:post(h * 0.84, h * 0.14, x, h * 0.66, z, "chain")
-end
-
--- white and red poles to tie boats to, with a lantern
-local function poles(w: W, h: number)
-	for i = 0, 2 do
-		local x, z, tall = sin(i * 2.1) * h * 0.12, cos(i * 2.1) * h * 0.12, h * (0.62 - i * 0.09)
-		w:post(h * 0.045, tall, x, -1, z, "salt")
-		w:fine(function()
-			for k = 1, 3 do
-				w:post(h * 0.05, tall * 0.13, x, tall * (k * 0.26 - 0.1), z, if i == 1 then "sailBlue" else "sailRed", { shade = false })
-			end
-		end)
-		w:ball(h * 0.075, h * 0.075, h * 0.075, x, tall - 1, z, "gold")
-	end
-	w:put(0, h * 0.5, h * 0.12, 0, function()
-		w:bar(0, 0, 0, 0, 0, h * 0.13, 0.24, "bark")
-		w:put(0, 0, h * 0.13, 0, function()
-			w:moving("sway", 8, 2.8, function()
-				Props.lantern(w, 1.8)
-			end)
-		end)
-	end)
-end
-
-local function rocks(w: W, h: number)
-	w:on(h * 0.34, h * 0.5, h * 0.3, 0, -1, 0, "salt", { r = { 4, 20, -5 } })
-	w:on(h * 0.26, h * 0.34, h * 0.28, h * 0.2, -1, h * 0.05, "saltWarm", { r = { -6, 50, 4 } })
-	w:on(h * 0.24, h * 0.22, h * 0.22, -h * 0.19, -1, -h * 0.08, "saltShade", { r = { 5, 75, 6 } })
-	w:post(h * 0.8, 0.4, 0, -0.62, 0, "foam", { shade = false })
-end
-
--- a pine as wide as an umbrella
-local function pine(w: W, h: number)
-	w:post(h * 0.5, 1.6, 0, -1, 0, "quay")
-	w:bar(0, 0, 0, h * 0.07, h * 0.64, 0, h * 0.055, "bark", nil, true)
-	w:put(h * 0.07, h * 0.56, 0, 0, function()
-		w:moving("leaf", 2.8, 4.2, function()
-			w:cyl(h * 0.68, h * 0.13, 0, h * 0.12, 0, "pine")
-			w:cyl(h * 0.48, h * 0.12, h * 0.03, h * 0.23, 0, "pineLight")
-			w:cyl(h * 0.32, h * 0.1, -h * 0.24, h * 0.02, h * 0.08, "pine", { tint = -0.08 })
-		end, 0, w:tempo())
-	end)
-end
-
-local function lighthouse(w: W, h: number, beam: number?)
-	w:post(h * 0.36, h * 0.07, 0, 0, 0, "quay")
-	for i = 0, 5 do
-		w:post(h * (0.26 - i * 0.022), h * 0.115, 0, h * (0.07 + i * 0.115), 0, if i % 2 == 0 then "salt" else "roofCoral")
-	end
-	w:post(h * 0.22, h * 0.025, 0, h * 0.76, 0, "gold")
-	w:post(h * 0.1, h * 0.1, 0, h * 0.785, 0, "beam")
-	w:post(h * 0.17, h * 0.02, 0, h * 0.885, 0, "gold")
-	w:spire(h * 0.17, h * 0.11, h * 0.17, 0, h * 0.9, 0, "roofCoral")
-	if beam then
-		w:put(0, h * 0.835, 0, 0, function()
-			w:moving("spin", 1, 11, function()
-				for side = -1, 1, 2 do
-					w:box(beam, h * 0.03, h * 0.05, side * (beam / 2 + h * 0.05), 0, 0, "beam", { a = 0.42, shade = false })
-				end
-			end, 0, 0)
-		end)
-	end
-end
-
--- ───────────── ground ─────────────
--- an eight pointed star, one half of every point light and one dark
-local function compass(w: W, r: number, y: number)
-	for k = 0, 7 do
-		w:put(0, y + (if k % 2 == 0 then 0.03 else 0), 0, k * 45, function()
-			local long, half = if k % 2 == 0 then r else r * 0.66, r * 0.17
-			for side = -1, 1, 2 do
-				w:wedge(0.3, half, long, side * half / 2, -half / 2, -long / 2, if side < 0 then "ribbonEdge" else (if k % 2 == 0 then "roofCoral" else "roofSea"), { r = { 0, 0, -90 * side }, shade = false })
-			end
-		end)
-	end
-	w:cyl(r * 0.3, 0.3, 0, y + 0.06, 0, "gold", { shade = false })
-end
-
-local function ground(w: W)
-	Stage.ground(w, "sea", "seaDeep", function(i)
-		w:box(w:rand(12, 22), 0.4, 0.5, w:rand(-14, 14), -0.73, w:rand(-22, 22), "waveLine", { r = { 0, w:rand(-8, 8), 0 }, shade = false })
-		w:fine(function()
-			for k = 1, 3 do
-				local x, z = w:rand(-20, 20), w:rand(-20, 20)
-				w:box(w:rand(7, 14), 0.4, 0.7, x, -0.72, z, if k == 1 then "foam" else "wave", { r = { 0, w:rand(-10, 10), 0 }, shade = false })
-			end
-		end)
-	end, 0.24)
-	Stage.road(w, "deckB")
-	Stage.circles(w, { line = "deckLine", rim = "deckB", floor = "deckA", inner = "deckLight", disc = "roofTeal", discEdge = "ribbonEdge", spokes = 18 }, function(i)
-		w:post(1.6, 3.4, 0, -0.4, 0, "bark")
-		w:post(2, 0.5, 0, 1.5, 0, "rope")
-		if i % 2 == 0 then
-			w:ball(1.7, 1.7, 1.7, 0, 3.7, 0, "lamp")
-		else
-			w:post(2, 0.5, 0, 3, 0, "gold")
-		end
-	end, function()
-		compass(w, 10.4, 0.02)
-	end)
-	-- the arrival deck
-	w:alwaysColour(function()
-		w:object(0, 0, 62, 0, function()
-			w:cyl(76, 0.6, 0, -0.42, 0, "deckLine", { shade = false })
-			w:cyl(74, 0.6, 0, -0.37, 0, "deckB", { shade = false })
-			w:cyl(56, 0.6, 0, -0.33, 0, "deckLine", { shade = false })
-			w:cyl(54.6, 0.6, 0, -0.29, 0, "deckA", { shade = false })
-			w:around(24, 27, function()
-				w:box(0.5, 0.5, 20, 0, -0.2, 0, "deckLine", { shade = false })
-			end)
-			w:cyl(31, 0.5, 0, -0.16, 0, "ribbonEdge", { shade = false })
-			w:cyl(29.6, 0.5, 0, -0.12, 0, "roofTeal", { shade = false })
-			compass(w, 14, 0.06)
-			w:around(12, 36, function(i)
-				w:post(1.4, 3, 0, -0.4, 0, "bark")
-				w:post(1.8, 0.5, 0, 1.4, 0, "rope")
-				w:post(1.8, 0.4, 0, 2.6, 0, if i % 2 == 0 then "gold" else "roofCoral")
-			end, 15, 375)
-		end)
-	end)
-	-- foam that comes and goes
-	for i, f in { { 62, -22 }, { -62, -40 }, { 58, -90 }, { -58, -92 }, { 84, -128 }, { -86, -126 }, { 62, -152 }, { -64, -200 }, { 150, -110 }, { -150, -112 }, { 172, -40 }, { -170, -30 }, { 30, 112 }, { -30, 108 }, { 52, 44 }, { -52, 60 } } do
-		w:object(f[1], -0.32, f[2], w:rand(-12, 12), function()
-			w:fine(function()
-				w:moving("drift", 4, 9 + i % 5, function()
-					w:box(9, 0.3, 1, 0, 0, 0, "foam", { shade = false })
-					w:box(5, 0.3, 0.8, 3, 0, 2, "foam", { shade = false })
-				end, 0.05)
-			end)
-		end)
-	end
-end
-
--- ───────────── houses ─────────────
--- a tall house with steps on its gable, a striped awning and a crate that goes up and down
-local function merchant(w: W, h: number, i: number)
-	local wall, roof = WALLS[i % #WALLS + 1], w:pick(ROOFS)
-	local sx, sz, tall = w:rand(9.6, 11.6), 10, h + 5
-	w:on(sx + 5, 1.8, sz + 7, 0, -1.2, -0.6, "quay")
-	w:on(sx + 5.6, 0.5, sz + 7.6, 0, 0.4, -0.6, "quayTop")
-	w:put(0, 0.9, 0, 0, function()
-		w:on(sx, tall, sz, 0, 0, 0, wall)
-		w:put(0, tall, 0, 90, function()
-			w:gable(sz - 0.4, sx * 0.7, sx + 1.2, 0, 0, 0, roof)
-		end)
-		for k = 0, 3 do
-			w:on((sx + 1.6) * (1 - k * 0.24), sx * 0.21, 1.2, 0, tall - 0.2 + k * sx * 0.21, -sz / 2 + 0.3, if k % 2 == 0 then "quayTop" else wall)
-		end
-		w:ball(1.4, 1.4, 1.4, 0, tall + sx * 0.84 + 0.4, -sz / 2 + 0.3, "gold")
-		local rows = if h > 13 then 3 else 2
-		for r = 1, rows do
-			Props.window(w, 0, 6.4 + (r - 0.5) * (tall - 6.4) / rows, -sz / 2, 1.9, math.min(3.2, (tall - 6.4) / rows * 0.55), if r == rows then 2 else 3)
-			w:on(sx + 0.5, 0.5, sz + 0.5, 0, 6 + (r - 1) * (tall - 6.4) / rows, 0, "quayTop")
-		end
-		-- the first four are seen from behind when somebody arrives
-		if i <= 4 then
-			w:put(0, 0, 0, 180, function()
-				for r = 1, 2 do
-					Props.window(w, 0, 5 + r * tall * 0.27, -sz / 2, 1.9, 2.8, 3)
-				end
-			end)
-		end
-		w:on(3, 4.6, 0.4, -sx * 0.22, 0, -sz / 2, "timber")
-		w:on(2.2, 4.1, 0.5, -sx * 0.22, 0, -sz / 2 - 0.05, roof)
-		-- the awning
-		w:put(sx * 0.2, 5.4, -sz / 2, 0, function()
-			w:box(4.8, 0.2, 3.4, 0, -0.6, -1.5, "sailRed", { r = { 20, 0, 0 } })
-			w:fine(function()
-				w:box(1.6, 0.24, 3.44, 0, -0.6, -1.5, "sail", { r = { 20, 0, 0 } })
-				w:put(0, -1.2, -3.1, 0, function()
-					w:moving("cloth", 1, 1.8, function()
-						w:box(4.8, 0.8, 0.12, 0, -0.35, 0, "sailRed", { shade = false })
-					end, 1, w:tempo())
+	for k = 0, 2 do
+		w:put((k - 1) * wide * 0.3, high, -0.9, 0, function()
+			w:moving("pour", high - 1, high / 17, function()
+				w:box(wide * w:rand(0.07, 0.15), high * w:rand(0.14, 0.3), 0.3, 0, 0, 0, "foam", { a = 0.85, shade = false })
+				w:fine(function()
+					w:box(wide * 0.05, high * 0.2, 0.3, wide * w:rand(0.1, 0.16), high * w:rand(-0.4, 0.4), 0, "foam", { a = 0.7, shade = false })
 				end)
+			end, 0, k / 3)
+		end)
+	end
+	w:box(wide * 1.06, 0.6, 2.6, 0, 0.2, -1.3, "foam", { a = 0.8, shade = false })
+end
+
+-- a stair of salt, as wide as a street, with the sea running down over it: n steps, 12 up and 13 back. It faces -z
+local function stair(w: W, wide: number, n: number)
+	for k = 1, n do
+		w:put(0, (k - 1) * 12, (k - 1) * 13, 0, function()
+			local long = wide * (1.07 - k * 0.07)
+			for c = -1, 1 do
+				w:on(long * 0.37, 16.4, 21, c * long * 0.32, -4, 9 + (if c == 0 then 0 else w:rand(-2.6, 1.4)), if (k + c) % 2 == 0 then "salt" else "saltB", { r = { 0, c * -4, 0 }, tint = w:rand(-0.08, 0.02) })
+				w:on(long * 0.39, 1.5, 6, c * long * 0.32, 11.2, if c == 0 then 0.4 else w:rand(-2, 0.6), "salt", { r = { 0, c * -4, 0 } })
+			end
+			w:on(long * 0.62, 0.5, 9, 0, 12.3, 7, "sea", { shade = false })
+			w:put(((k * 7) % 5 - 2) * long * 0.09, 0, -2.6, 0, function()
+				fall(w, long * w:rand(0.24, 0.36), 12.6)
+			end)
+			-- salt that dripped for four hundred years
+			w:fine(function()
+				for c = -2, 2 do
+					w:put(c * long * 0.22 + w:rand(-2, 2), 11.6, -2, 0, function()
+						w:wedge(2.4, w:rand(4, 9), 2.6, 0, 0, 0, "saltB")
+					end, 180)
+				end
 			end)
 		end)
-		if i % 2 == 0 then
-			-- the hoist
-			w:bar(0, tall + 0.6, -sz / 2, 0, tall + 0.6, -sz / 2 - 4, 0.6, "timber")
-			w:put(0, tall * 0.56, -sz / 2 - 3.6, 0, function()
-				w:moving("bob", tall * 0.24, 9, function()
-					w:post(0.16, tall * 0.42, 0, 1, 0, "rope", { shade = false })
-					w:box(2, 1.8, 2, 0, 0, 0, "deckA")
-					w:box(2.1, 0.3, 2.1, 0, 0, 0, "chain")
-				end, 0, w:tempo())
-			end)
-		else
-			w:put(sx * 0.5 - 0.4, tall * 0.8, -sz / 2 - 0.4, 0, function()
-				Props.banner(w, 2.2, 6.4, w:pick(SAILS), "gold")
-			end)
-		end
-	end)
+	end
+	w:mist(wide, 8, 0, 2, -9, 0.7)
+end
+
+-- light that the water throws on stone: a net of thin pale lines that drifts. Lies flat, wide studs across
+local function ripples(w: W, wide: number)
 	w:fine(function()
-		barrel(w, sx * 0.5 + 1.2, -sz / 2 - 1.2, 2.2)
-		w:on(2, 2, 2, sx * 0.5 + 1, 0.9, 1.6, "deckA", { r = { 0, 16, 0 } })
-	end)
-end
-
--- a crane worked by somebody who walks in a wheel
-local function crane(w: W, side: number)
-	w:object(side * 58, 0, -117, side * -90, function()
-		w:post(9, 1.6, 0, -0.8, 0, "quay")
-		w:on(5, 13, 5, 0, 0.6, 0, "deckB")
-		w:on(6, 0.8, 6, 0, 13.4, 0, "gold")
-		w:spire(6.4, 5, 6.4, 0, 14.2, 0, "roofSea")
-		w:bar(0, 12, 0, 0, 24, -12, 1.1, "bark")
-		w:bar(0, 15, 1, 0, 24, -12, 0.3, "rope")
-		w:put(3.4, 6.6, 0, 0, function()
-			w:put(0, 0, 0, 0, function()
-				w:moving("spin", 1, 10, function()
-					w:put(0, 0, 0, 0, function()
-						w:ring(10, 4.4, 0.5, 2, -1, "bark", { shade = false })
-						for k = 0, 2 do
-							w:box(0.4, 0.5, 9, 0, 0, 0, "rope", { r = { 0, k * 60, 0 }, shade = false })
-						end
-					end)
-				end, 0, 0.3)
-			end, 0, 90)
-		end)
-		w:put(0, 13, -12, 0, function()
-			w:moving("bob", 4.6, 11, function()
-				w:post(0.2, 9, 0, 1, 0, "rope")
-				w:box(3, 2.6, 3, 0, 0, 0, "deckA")
-				w:box(3.1, 0.4, 3.1, 0, 0.5, 0, "chain")
-				w:box(3.1, 0.4, 3.1, 0, -0.6, 0, "chain")
-			end, 0, 0.1)
-		end)
-	end)
-end
-
-local function town(w: W)
-	Stage.houses(w, function(h, i)
-		merchant(w, h, i)
-	end)
-	crane(w, 1)
-	crane(w, -1)
-	for i, p in { { 34, -7, 20 }, { -34, -7, 20 }, { 62, -160, 24 }, { -58, -150, 24 }, { 106, -120, 26 }, { -106, -120, 26 } } do
-		w:object(p[1], 0, p[2], 0, function()
-			w:post(3, 1.4, 0, -0.8, 0, "quay")
-			Props.pennant(w, p[3], 11, SAILS[i % 4 + 1], if i % 4 == 0 then "sailRed" else "sail")
-		end)
-	end
-	-- flags of all colours over the road
-	for _, z in { -7, -118 } do
-		w:object(0, 0, z, 0, function()
-			for side = -1, 1, 2 do
-				w:post(1, 24, side * 25, -1, 0, "bark")
-				w:ball(1.8, 1.8, 1.8, side * 25, 23.4, 0, "gold")
-			end
-			Props.flags(w, -25, 22.5, 0, 25, 22.5, 0, 3.4, 13, { "sailRed", "sail", "sailGold", "sailBlue", "roofTeal" })
-		end)
-	end
-end
-
--- ───────────── the sea around ─────────────
--- a cliff of salt with water that never stops falling
-local function cliff(w: W, h: number, i: number)
-	local wide = h * 0.62
-	for k = 0, 4 do
-		w:on(wide * (1 - k * 0.15), h * 0.24, wide * (0.8 - k * 0.12), (k % 2 - 0.5) * wide * 0.1, k * h * 0.2 - 2, k * wide * 0.05, ({ "salt", "saltWarm", "saltShade" })[(k + i) % 3 + 1], { r = { 0, (k * 37 + i * 11) % 9 - 4, 0 }, shade = k < 3 })
-	end
-	if i % 2 == 1 then
-		local z = -wide * 0.42
-		w:box(h * 0.11, h * 0.92, 0.8, h * 0.06, h * 0.45, z, "fall", { r = { -4, 0, 0 } })
-		w:path({ { h * 0.06, h * 0.9, z + 2.2 }, { h * 0.06, 0, z - 1 }, { h * 0.06, -2, z + 12 }, { h * 0.06, h * 0.9, z + 12 } }, 22, function()
-			w:box(h * 0.07, 0.8, h * 0.09, 0, 0, 0, "foam", { shade = false })
-			w:box(h * 0.04, 0.8, h * 0.07, h * 0.02, 0, h * 0.16, "foam", { shade = false })
-		end, 0)
-		w:post(h * 0.26, 0.8, h * 0.06, -0.7, z - 2, "foam", { shade = false })
-	else
-		for k = 1, 2 do
-			w:put((k - 1.5) * wide * 0.5, h * (0.2 * k + 0.02), -wide * 0.3, 0, function()
-				Props.farHouse(w, h * 0.1, h * 0.11, h * 0.1, w:pick(WALLS), w:pick(ROOFS))
-			end)
-		end
-	end
-end
-
-local function sea(w: W)
-	Stage.trees(w, function(h, i)
-		local kind = i % 5
-		if kind == 0 or kind == 3 then
-			moored(w, h * 0.55, i)
-		elseif kind == 1 then
-			poles(w, h * 0.9)
-		elseif kind == 2 then
-			rocks(w, h * 0.6)
-		else
-			pine(w, h)
-		end
-	end)
-	Stage.giants(w, function(h, i)
-		cliff(w, h, i)
-	end)
-	Stage.yard(w, function(h, i)
-		if i % 3 == 0 then
-			pine(w, h * 0.8)
-		elseif i % 3 == 1 then
-			moored(w, h * 0.5, i)
-		else
-			rocks(w, h * 0.8)
-		end
-	end)
-	for i, g in { { 26, 3.4, -12 }, { -40, 2, -112 }, { 62, 3, -36 }, { -61, 2.6, -74 }, { 88, 2.5, -112 }, { 57, 2.6, -190 }, { -57, 2.6, -190 }, { 170, 2.5, -70 }, { -160, 2.5, -110 } } do
-		w:object(g[1], 0, g[3], 0, function()
-			w:post(1.8, g[2], 0, -0.4, 0, "bark")
-			w:post(2.1, 0.4, 0, g[2] - 0.7, 0, "rope")
-		end)
-		gull(w, g[1], g[2] - 0.4, g[3], 1 + i % 3 * 0.12)
-	end
-	for i, f in { { 60, -28, 20 }, { -60, -56, 200 }, { 70, -140, 110 }, { -74, -152, 60 }, { 150, -118, 90 }, { -140, -114, 270 }, { 60, -214, 10 }, { 172, -20, 170 } } do
-		leaper(w, f[1], f[2], f[3], 0.9 + i % 3 * 0.25, if i % 2 == 0 then "fishA" else "fishB")
-	end
-	w:alwaysColour(function()
-		leaper(w, 47, 64, 0, 1.1, "fishA")
-		leaper(w, -46, 74, 180, 0.9, "fishB")
-		gull(w, 24, 2.4, 35, 1)
-		gull(w, -33, 2.4, 47, 1.1)
-		w:object(27, 0, 62, Kit.facing(27, 62, 0, 62), function()
-			Props.stall(w, "roofSea", "sail", { "fishA", "fishB", "saltShade" })
-		end)
-		for _, b in { { -29, 80 }, { -31.4, 78 }, { 20, 90 } } do
-			w:object(b[1], 0, b[2], 0, function()
-				barrel(w, 0, 0, 2.4)
-			end)
-		end
-		for i, p in { { -30, 28 }, { 31, 27 } } do
-			w:object(p[1], 0, p[2], 0, function()
-				w:post(3, 1.4, 0, -0.8, 0, "quay")
-				Props.pennant(w, 22, 11, if i == 1 then "sailRed" else "sailBlue", "sail")
-			end)
-		end
-	end)
-	-- the joke: the one ship that is not on its chain
-	w:object(-30, 0, -118, 24, function()
-		w:post(6, 1.2, 0, -0.6, 0, "quay")
-		w:put(0, 90, 0, 0, function()
-			w:moving("swing", 0.9, 5, function()
-				for k = 0, 9 do
-					w:box(if k % 2 == 0 then 1.5 else 0.6, 6, if k % 2 == 0 then 0.6 else 1.5, 0, -4 - k * 8, 0, "chain")
+		for layer = 1, 2 do
+			w:moving("drift", 0.9, 6 + layer * 2.4, function()
+				for k = 1, 11 do
+					local a = k * 137 + layer * 40
+					local r = wide * 0.5 * math.sqrt(k / 11)
+					local x, z = sin(rad(a)) * r, cos(rad(a)) * r
+					for i = 1, 3 do
+						local t = a + i * 120 + w:rand(-24, 24)
+						local long = wide * w:rand(0.12, 0.2)
+						w:box(w:rand(0.12, 0.34), 0.06, long, x + sin(rad(t)) * long / 2, 0, z + cos(rad(t)) * long / 2, "ripple", { r = { 0, t, 0 }, a = 0.15, shade = false })
+					end
 				end
-				w:box(2.6, 0.7, 0.9, 0, -82.6, 0, "gold")
-				w:box(0.7, 2.4, 0.9, 1.2, -81.6, 0, "gold")
-			end)
-		end)
-		w:post(0.5, 4.4, 4.4, 0, 0, "bark")
-		w:box(6.4, 2.2, 0.4, 4.4, 4.2, 0, "deckLight")
-		w:sign(6, 1.9, 4.4, 4.2, -0.3, "Gone fishing", "ink", "label")
-	end)
-end
-
--- ───────────── the Salt Stair and the Hanging Fleet ─────────────
-local function saltStair(w: W)
-	w:object(0, 0, -300, 180, function()
-		w:colourLast()
-		local steps = 9
-		for k = 1, steps do
-			local wide, front = 262 - k * 20, -58 + k * 13
-			local deep = 150 - k * 13
-			local y = (k - 1) * 10 - 2
-			w:on(wide, 10, deep, 0, y, front + deep / 2, ({ "salt", "saltWarm", "saltShade" })[k % 3 + 1], { shade = false })
-			w:on(wide + 2, 1.2, 3, 0, y + 9, front, "salt", { shade = false })
-			-- the ribbon climbs too
-			w:on(20, 10.2, 2, 0, y, front - 0.8, "ribbonEdge", { shade = false })
-			w:on(16, 10.4, 2, 0, y, front - 1.2, "ribbon", { shade = false })
-			w:on(16, 0.5, 13, 0, y + 10, front + 6.5, "ribbon", { shade = false })
-			for side = -1, 1, 2 do
-				-- pools of drying salt, each its own colour, one spills into the next
-				local x = side * (wide * 0.2 + k % 3 * 7)
-				w:on(wide * 0.17, 0.6, 9, x, y + 10, front + 6.4, ({ "panA", "panB", "panC" })[(k + (side + 1) // 2) % 3 + 1], { shade = false })
-				if k % 2 == 1 then
-					w:box(5, 11, 0.8, x, y + 5, front - 0.9, "fall", { shade = false })
-				end
-				w:put(side * (wide * 0.4 - k % 2 * 6), y + 10, front + 7, side * 6, function()
-					Props.farHouse(w, 9 + k % 3, 8 + k % 4 * 2, 9, WALLS[(k + side) % #WALLS + 1], ROOFS[(k * 2 + side) % #ROOFS + 1])
-				end)
-			end
+			end, 0)
 		end
-		w:put(0, 88, 62, 0, function()
-			lighthouse(w, 84, 120)
-		end)
 	end)
 end
 
-local FLEET = { { -128, 74, -206, 46, 38 }, { 134, 88, -232, 52, -30 }, { -66, 118, -330, 60, 60 }, { 84, 134, -372, 64, -52 }, { 226, 82, -120, 50, 20 }, { -232, 96, -96, 56, -16 } }
-local function fleet(w: W)
-	for i, f in FLEET do
-		w:object(f[1], f[2], f[3], f[5], function()
-			w:colourLast()
-			-- it hangs from far above, so it swings very slowly
-			w:put(0, 170, 0, 0, function()
-				w:moving("swing", 0.9 + i % 3 * 0.3, 9 + i, function()
-					w:put(0, -170, 0, 0, function()
-						ship(w, f[4], HULLS[i % 4 + 1], SAILS[i % 4 + 1], 2)
-						for side = -1, 1, 2 do
-							w:bar(0, f[4] * 0.2, side * f[4] * 0.34, 0, f[4] * 0.95, 0, 1.2, "chain")
-						end
-						for k = 0, 8 do
-							w:box(if k % 2 == 0 then 3.4 else 1.4, 13, if k % 2 == 0 then 1.4 else 3.4, 0, f[4] * 0.95 + 6 + k * 15, 0, "chain")
-						end
-						w:box(1.4, 220, 1.4, 0, f[4] * 0.95 + 240, 0, "chain")
-					end)
+-- a gull, s studs long, that circles wide studs around this place
+local function gull(w: W, s: number, wide: number, period: number)
+	local phase = w:rand()
+	w:moving("fly", wide, period, function()
+		w:box(0.5 * s, 0.4 * s, 1.8 * s, 0, 0, 0, "gull", { shade = false })
+		w:box(0.2 * s, 0.2 * s, 0.5 * s, 0, 0.04 * s, 1.1 * s, "bronzeEdge", { shade = false })
+	end, 0, phase)
+	for side = 1, 2 do
+		w:moving("fly", wide, period, function()
+			local x = if side == 1 then -1 else 1
+			w:box(1.3 * s, 0.1 * s, 0.62 * s, x * 0.8 * s, 0.1 * s, 0, "gull", { shade = false })
+			w:box(1.3 * s, 0.09 * s, 0.4 * s, x * 1.9 * s, 0.1 * s, -0.24 * s, "gullTip", { r = { 0, x * -22, 0 }, shade = false })
+		end, side, phase)
+	end
+end
+
+-- weed that hangs from an edge and moves: n strips up to long studs over wide studs
+local function weed(w: W, wide: number, n: number, long: number)
+	for k = 1, n do
+		w:put(((k - 0.5) / n - 0.5) * wide, 0, 0, 0, function()
+			w:moving("sway", 3, w:rand(4, 7), function()
+				local l = long * w:rand(0.5, 1)
+				w:fineIf(k % 2 == 0, function()
+					w:box(w:rand(0.7, 1.5), l, 0.24, 0, -l / 2, 0, if k % 2 == 0 then "ivy" else "moss", { shade = false })
 				end)
 			end)
 		end)
 	end
 end
 
--- ───────────── the barrier ─────────────
-local function gate(w: W)
-	Stage.gate(w, "Saltstair Harbor", function(side)
-		lighthouse(w, 44)
-		for face = 0, 1 do
-			w:put(0, 28, 0, face * 180, function()
-				w:put(0, 0, -5.4, 0, function()
-					Props.banner(w, 3.6, 11, if side < 0 then "sailRed" else "sailBlue", "gold", function()
-						w:cyl(1.9, 0.4, 0, 0, -0.1, "gold", { r = { 90, 0, 0 } })
-						w:box(0.5, 3.4, 0.5, 0, -1, -0.1, "gold")
-					end)
-				end)
-			end)
-		end
-		w:light(0, 10, 8, "lamp", 30, 1)
-	end, "bark", "gold", "ink")
-	Stage.barrier(w, 4, 5, "beam", function(pw, ph, i)
-		-- planks from old ships
-		w:box(pw - 0.2, ph - 0.4, 1.8, 0, 0, w:rand(-0.3, 0.3), HULLS[(i * 3) % 4 + 1], { r = { 0, 0, w:rand(-1.2, 1.2) }, solid = true })
-		w:box(pw - 1, ph * 0.3, 0.5, 0, ph * 0.16, -1, "deckB", { r = { 0, 0, w:rand(-1.5, 1.5) } })
-		for side = -1, 1, 2 do
-			w:box(0.9, ph - 0.7, 0.6, side * (pw / 2 - 1.2), 0, -1.1, "bark")
-			w:cyl(0.8, 0.5, side * (pw / 2 - 1.2), 0, -1.5, "gold", { r = { 90, 0, 0 } })
-		end
-	end, function()
-		-- a ship's wheel, chained
-		for _, a in { 32, 148 } do
-			for k = -5, 5 do
-				w:box(if k % 2 == 0 then 1.9 else 0.8, 4.4, 0.8, cos(math.rad(a)) * k * 3.8, sin(math.rad(a)) * k * 3.8, 0.4, "chain", { r = { 0, 0, a - 90 } })
-			end
-		end
-		w:put(0, 0, -0.6, 0, function()
-			w:put(0, 0, 0, 0, function()
-				w:ring(12, 7.4, 1.7, 1.4, -0.7, "deckA")
-				w:ring(12, 6.6, 0.5, 1.7, -0.85, "gold")
-			end, 90)
+-- a ship's lantern on a chain, long studs down
+local function lantern(w: W, long: number)
+	w:moving("sway", 5, 3.4 + w:rand(0, 1.4), function()
+		w:box(0.16, long, 0.16, 0, -long / 2, 0, "iron", { shade = false })
+		w:put(0, -long - 1.2, 0, 0, function()
+			w:box(1.5, 2, 1.5, 0, 0, 0, "lamp", { shade = false })
+			w:box(2.1, 0.4, 2.1, 0, -1.2, 0, "iron")
+			w:spire(2.4, 1.2, 2.4, 0, 1, 0, "iron")
 			for k = 0, 3 do
-				w:box(0.9, 21, 0.9, 0, 0, 0, "bark", { r = { 0, 0, k * 45 } })
+				w:put(0, 0, 0, k * 90, function()
+					w:box(0.24, 2.2, 0.24, 0.8, 0, 0.8, "iron", { shade = false })
+				end)
 			end
-			w:cyl(5, 1.8, 0, 0, -0.2, "gold", { r = { 90, 0, 0 } })
-			w:cyl(3, 1.9, 0, 0, -0.4, "roofCoral", { r = { 90, 0, 0 } })
+		end)
+	end)
+end
+
+-- ───────────── the quay in front of the gate ─────────────
+-- the Tide Wheel: two rings of old bronze around a drop of light. The town still reads the hour of the flood from it
+local function tideWheel(w: W)
+	w:post(20, 1.2, 0, -0.6, 0, "base", { solid = true })
+	w:post(17, 0.9, 0, 0.4, 0, "trimStone")
+	w:post(14.6, 0.5, 0, 0.95, 0, "sea", { shade = false })
+	for side = -1, 1, 2 do
+		w:on(3.4, 9, 4, side * 9.4, 0, 0, "stone")
+		w:on(4.2, 1.2, 4.8, side * 9.4, 8.6, 0, "trimStone")
+		w:on(2.4, 5, 3, side * 9.4, 9.8, 0, "stoneB")
+		Stone.glyph(w, side * 9.4, 5, -2.1, 1.7, "groove")
+	end
+	w:put(0, 12, 0, 0, function()
+		w:put(0, 0, 0, 0, function()
+			w:moving("spin", 0, 26, function()
+				w:put(0, 0, 0, 0, function()
+					for k = 0, 15 do
+						w:put(0, 0, 0, 0, function()
+							w:box(3.5, 1.5, 1.4, 0, 8.6, 0, if k % 4 == 0 then "bronze" else "bronzeB")
+							if k % 2 == 0 then
+								w:box(1.1, 1.8, 1.8, 0, 9.4, 0, if k % 4 == 0 then "groove" else "bronzeEdge", { r = { 0, 0, 45 }, shade = false })
+							end
+						end, 0, k * 22.5)
+					end
+				end, 90)
+			end, 0, 0)
+		end, -90)
+		w:moving("spin", 0, 11, function()
+			for k = 0, 11 do
+				w:put(0, 0, 0, 0, function()
+					w:box(3.4, 1, 1, 0, 6.1, 0, if k % 3 == 0 then "bronzeEdge" else "bronze")
+				end, 0, k * 30)
+			end
+			w:box(0.7, 12.4, 0.7, 0, 0, 0, "bronzeEdge")
+		end, 0, 0)
+		-- the drop
+		w:moving("bob", 0.5, 4, function()
+			w:ball(4.4, 4.4, 4.4, 0, -0.4, 0, "fallB", { a = 0.55, shade = false })
+			w:spire(3, 3.8, 3, 0, 1, 0, "fallB", { a = 0.55, shade = false })
+			w:ball(2, 2, 2, 0, -0.6, 0, "groove", { shade = false })
+			w:spire(1.2, 2.2, 1.2, 0, 0, 0, "groove", { shade = false })
+		end)
+	end)
+	-- water that runs from the wheel into the bowl
+	for side = -1, 1, 2 do
+		w:put(side * 6, 1.3, -1, 0, function()
+			w:on(1.1, 8.4, 0.6, 0, 0, 0, "fallA", { a = 0.8, shade = false })
+			for k = 0, 1 do
+				w:put(0, 8, -0.3, 0, function()
+					w:moving("pour", 7.4, 0.9, function()
+						w:box(0.4, 1.9, 0.2, k * 0.4 - 0.2, 0, 0, "foam", { a = 0.7, shade = false })
+					end, 0, k / 2)
+				end)
+			end
+		end)
+	end
+	w:light(0, 12, -5, "groove", 26, 1)
+	w:motes(12, 6, 8, 0, 6, 0, 2)
+end
+
+-- the Pearl of Low Tide. The shell opens when somebody comes close
+local function pearl(w: W)
+	w:on(24, 1.6, 19, 0, -0.8, 0, "base", { solid = true })
+	w:on(20, 1.2, 15, 0, 0.8, 0, "stoneB")
+	-- one half of the shell: ribs that fan out from the hinge and curl over at the rim. up = 1 the lid, -1 the bowl
+	local function half(up: number)
+		for k = -4, 4 do
+			local s = 1 - abs(k) * 0.05
+			w:put(0, 0, 0, k * 18, function()
+				local bend = { { 0, 0 }, { 3.4, 3.3 }, { 7.4, 4.5 }, { 10.6, 3.6 }, { 12.2, 1.4 } }
+				for i = 1, 4 do
+					local p, q = bend[i], bend[i + 1]
+					local wide = 1.2 + i * 0.95
+					local lift = if k % 2 == 0 then 0.35 else 0
+					w:bar(0, up * (p[2] + lift) * s, -p[1] * s, 0, up * (q[2] + lift) * s, -q[1] * s, wide, if (i + k) % 2 == 0 then "shell" else "shellB", nil, false, 0.9)
+					w:bar(0, up * (p[2] - 0.6) * s, -p[1] * s, 0, up * (q[2] - 0.6) * s, -q[1] * s, wide * 0.94, "shellIn", { shade = false }, false, 0.4)
+				end
+			end)
+		end
+		w:box(7, 1.8, 2.4, 0, up * 0.5, 0.8, "shellB")
+	end
+	w:put(0, 6, 5.4, 0, function()
+		half(-1)
+		-- the hinge lies flat, so the door that opens here is a lid
+		w:put(0, 0, 0, 0, function()
+			w:moving("door", -40, 1, function()
+				w:put(0, 0, 0, 0, function()
+					w:put(0, 0.4, 0, 0, function()
+						half(1)
+					end, 24)
+				end, 0, 90)
+			end, 26, 0)
+		end, 0, -90)
+		w:moving("bob", 0.2, 5, function()
+			w:ball(5, 5, 5, 0, -0.6, -6.6, "pearl", { shade = false })
+			w:ball(5.8, 5.8, 5.8, 0, -0.6, -6.6, "groove", { a = 0.1, shade = false })
+		end)
+	end)
+	w:put(0, 0, -7, 0, function()
+		for k = -2, 2 do
+			Stone.glyph(w, k * 2.8, 1.4, -0.6, 1.1, "groove")
+		end
+	end)
+	for k, s in { { -9.4, -4, 3 }, { 9.6, 1, 4 }, { -8.6, 5, 5 }, { 8, 6.4, 3.4 } } do
+		w:put(s[1], 0, s[2], k * 80, function()
+			for i = 0, 3 do
+				w:bar(0, 0.4, 0, sin(i * 1.7) * s[3] * 0.5, s[3] * (0.8 + (i % 2) * 0.4), cos(i * 1.7) * s[3] * 0.5, 0.7, if i % 2 == 0 then "coral" else "coralB")
+			end
+		end)
+	end
+	w:light(0, 7, -5, "pearl", 26, 1)
+	w:motes(10, 6, 8, 0, 6, -2, 2)
+end
+
+-- where nets are dried and mended: poles, a net like a curtain, crates, a row of catch
+local function nets(w: W)
+	for side = -1, 1, 2 do
+		w:on(1.1, 14, 1.1, side * 8, -0.4, 0, "timber")
+		w:bar(side * 8, 10, 0, side * 8, 0, 4, 0.8, "timber")
+	end
+	w:box(19, 0.8, 0.8, 0, 13, 0, "timber")
+	for k = -3, 3 do
+		w:put(k * 2.3, 12.6, 0, 0, function()
+			for i = 1, 3 do
+				w:moving("cloth", i, 5, function()
+					for c = -1, 1 do
+						w:fineIf(c ~= 0, function()
+							w:box(0.14, 3.2, 0.14, c * 0.76, -(i - 0.5) * 3.2, 0, "rope", { r = { 0, 0, c * 5 }, shade = false })
+							w:box(2.3, 0.12, 0.12, 0, -(i - 0.5) * 3.2 + c * 1.05, 0, "rope", { r = { 0, 0, k * 2 }, shade = false })
+						end)
+					end
+				end, 3.2, 0.1 * k)
+			end
+		end)
+	end
+	for k, b in { { -5, 3, 2.6 }, { -2, 3.6, 2 }, { 5.6, 3, 2.8 }, { -4.4, 3.2, 1.8 } } do
+		w:on(b[3] * 1.3, b[3], b[3], b[1], if k == 4 then 2.4 else -0.2, b[2], if k % 2 == 0 then "plank" else "timber", { r = { 0, k * 23, 0 } })
+	end
+	w:put(8, 12.8, -0.6, 0, function()
+		lantern(w, 1.6)
+	end)
+	w:light(8, 9.4, -2, "lamp", 22, 0.9)
+end
+
+-- a warship of the harbour guard that still floats, tied to the quay. Bow toward -z
+local function moored(w: W)
+	Relic.ship(w, 66)
+	for k, z in { -10, 2, 14, 24 } do
+		w:put(-9.4 + (if k == 1 then 1 else 0), 8.6, z, 0, function()
+			w:post(4, 0.7, 0, 0, 0, "bronze", { r = { 0, 0, 78 } })
+			w:post(1.8, 0.9, 0, 0, 0, "groove", { r = { 0, 0, 78 }, shade = false })
+		end)
+	end
+	w:put(0, 16.4, 30, 0, function()
+		lantern(w, 0.4)
+		w:light(0, -2, 0, "lamp", 26, 0.9)
+	end)
+	for _, z in { -11, 25 } do
+		w:rope(-9, 9, z, -17, 4, z - 4, 1.4, 0.5, "rope", 4)
+	end
+	w:box(10, 0.5, 3, -13, 6.6, 6, "plank", { r = { 0, 0, 12 } })
+end
+
+local function yard(w: W)
+	w:object(0, 0, 60, 0, function()
+		w:colourFirst()
+		for k = 0, 12 do
+			w:box(w:rand(8, 10), 0.7, w:rand(4.6, 6.1), w:rand(-1, 1), -0.3, 38 - k * 6.2, if k % 3 == 0 then "pavingB" else "paving", { r = { 0, w:rand(-7, 7), 0 }, tint = w:rand(-0.1, 0.04), shade = false })
+		end
+		w:cyl(25, 0.7, 0, -0.32, 4, "ringDark", { shade = false })
+		w:cyl(20, 0.7, 0, -0.27, 4, "ringStone", { shade = false })
+		w:put(0, 0.12, 4, 0, function()
+			w:ring(24, 11.2, 0.6, 0.12, 0, "groove", { shade = false })
+			w:put(0, 0, 0, 0, function()
+				Stone.emblem(w, 15, "inlay")
+			end, -90)
+		end)
+		-- two gutters bring the sea to the gate
+		for side = -1, 1, 2 do
+			for k = 0, 5 do
+				if k ~= 2 then
+					local z = 34 - k * 13.6
+					w:box(1.7, 0.5, 12.6, side * 8.4, -0.24, z, "sea", { shade = false })
+					w:box(0.9, 0.7, 13, side * 7.2, -0.2, z, "trimStone", { r = { 0, w:rand(-1, 1), 0 }, tint = -0.1, shade = false })
+					w:box(0.9, 0.7, 13, side * 9.6, -0.2, z, "stoneB", { r = { 0, w:rand(-1, 1), 0 }, shade = false })
+					w:fine(function()
+						w:put(side * 8.4, 0.06, z + 6, 0, function()
+							w:moving("pour", 11, 3, function()
+								w:box(0.3, 2.6, 0.06, w:rand(-0.5, 0.5), 0, 0, "foam", { a = 0.45, shade = false })
+							end, 0, k * 0.21)
+						end, 90)
+					end)
+				end
+			end
+		end
+	end)
+	w:object(35, 0, 95, Kit.facing(35, 95, 2, 62), function()
+		pearl(w)
+	end)
+	Realm.home(w, -35, 82)
+	w:object(47, 0, 60, Kit.facing(47, 60, 0, 58), function()
+		tideWheel(w)
+	end)
+	w:object(-45, 0, 57, Kit.facing(-45, 57, 0, 60), function()
+		nets(w)
+	end)
+	-- a rib for the next ship, on trestles
+	w:object(-28, 0, 45, 30, function()
+		for side = -1, 1, 2 do
+			w:bar(side * 2.4, 0, -1, side * 2.4, 2.6, 0, 0.5, "timber")
+			w:bar(side * 2.4, 0, 1, side * 2.4, 2.6, 0, 0.5, "timber")
+		end
+		for k = -3, 2 do
+			w:bar(k * 1.5, 2.9 + k * k * 0.16, 0, (k + 1) * 1.5, 2.9 + (k + 1) * (k + 1) * 0.16, 0, 0.9, "plank")
+		end
+	end)
+	w:object(72, SEA, 62, 4, function()
+		moored(w)
+	end)
+	for _, r in { { -20, 40, 12 }, { 22, 86, 13 }, { 24, 38, 12 } } do
+		w:object(r[1], 0.1, r[2], w:rand(360), function()
+			ripples(w, r[3])
+		end)
+	end
+end
+
+-- ───────────── the courts ─────────────
+-- the mark of the harbour: an anchor
+local function mark(w: W)
+	w:box(1.7, 23, 0.14, 0, -0.6, 0, "inlay", { shade = false })
+	w:box(11, 1.6, 0.15, 0, 7.4, 0, "inlay", { shade = false })
+	for side = -1, 1, 2 do
+		w:box(2, 2, 0.15, side * 5.8, 7.4, 0, "inlay", { r = { 0, 0, 45 }, shade = false })
+		local x, y = 0, -11.4
+		for k = 1, 5 do
+			local a = rad(k * 15)
+			local nx, ny = side * sin(a) * 11.4, 0 - cos(a) * 11.4
+			w:bar(x, y, 0, nx, ny, 0, 0.14, "inlay", { shade = false }, false, 1.9 - k * 0.1)
+			x, y = nx, ny
+		end
+		w:box(3.4, 3.4, 0.15, x, y, 0, "inlay", { r = { 0, 0, 45 + side * 14 }, shade = false })
+	end
+	for k = 0, 7 do
+		w:box(2.1, 0.9, 0.14, sin(rad(k * 45)) * 2.3, 13.2 + cos(rad(k * 45)) * 2.3, 0, "groove", { r = { 0, 0, -k * 45 }, shade = false })
+	end
+end
+
+-- three kinds of old wood and stone around the rings
+local function pillar(w: W, i: number)
+	if i % 3 == 0 then
+		-- a mast without its ship
+		w:on(4.6, 1.8, 4.6, 0, -0.5, 0, "base")
+		w:put(0, 0.6, 0, 0, function()
+			w:post(1.7, 18, 0, 0, 0, "hullB")
+			w:box(11, 0.8, 0.8, 0.6, 14, 0, "hullB", { r = { 0, 0, 9 } })
+			for k = 0, 1 do
+				w:post(2.1, 0.7, 0, 4 + k * 6, 0, "bronzeB")
+			end
+			for k = -1, 1 do
+				w:put(k * 3.2 + 0.6, 13.6 + k * 0.5, -0.2, 0, function()
+					for s = 1, if k == 0 then 3 else 2 do
+						w:moving("cloth", s, 4, function()
+							w:box(3.2, 3, 0.16, 0, -(s - 0.5) * 3, 0, "sail", { tint = -0.06 * s, shade = false })
+						end, 3, 0.12 * k)
+					end
+				end)
+			end
+		end, 0, 5 - i % 5 * 2)
+	elseif i % 3 == 1 then
+		Stone.column(w, 5, 17, 0.45 + (i % 4) * 0.16)
+		w:put(0, 6, -2.7, 0, function()
+			weed(w, 4, 3, 4)
+		end)
+	else
+		-- coral that grew on a fallen stone
+		w:on(6, 2.4, 5, 0, -0.6, 0, "stoneB", { r = { 5, 14, -4 } })
+		for k = 0, 5 do
+			local a, h = k * 60 + w:rand(-16, 16), w:rand(6, 13) * (if k == 0 then 1.2 else 1)
+			local x, z = sin(rad(a)) * 1.3, cos(rad(a)) * 1.3
+			local mx, mz = x * 2.2, z * 2.2
+			local color = if k % 2 == 0 then "coral" else "coralB"
+			w:bar(x, 0, z, mx, h * 0.5, mz, 1.5, color)
+			w:bar(mx, h * 0.48, mz, mx * 1.2, h, mz * 1.1, 1.1, color)
+			w:bar(mx, h * 0.5, mz, mx * 2, h * 0.86, mz * 1.8, 0.9, color)
+		end
+	end
+end
+
+-- the bow of a ship that did not come home, set up like a gravestone
+local function keel(w: W, h: number)
+	w:on(h * 0.5, 1.6, h * 0.42, 0, -0.6, 0, "base")
+	w:put(0, 0.6, 0, 0, function()
+		for side = -1, 1, 2 do
+			w:put(0, 0, -h * 0.1, side * -34, function()
+				w:on(h * 0.05, h * 0.92, h * 0.34, 0, 0, h * 0.15, "hull", { r = { 0, 0, 0 } })
+				for k = 0, 3 do
+					w:box(h * 0.066, h * 0.026, h * 0.35, 0, h * (0.16 + k * 0.2), h * 0.15, "bronzeB")
+				end
+			end)
+		end
+		w:on(h * 0.08, h * 1.04, h * 0.1, 0, 0, -h * 0.11, "hullB")
+		w:spire(h * 0.12, h * 0.14, h * 0.14, 0, h * 1.03, -h * 0.11, "bronze")
+		w:on(h * 0.3, h * 0.24, h * 0.04, 0, h * 0.34, -h * 0.17, "bronzeB")
+		for k = -1, 1 do
+			Stone.glyph(w, k * h * 0.09, h * 0.46, -h * 0.2, h * 0.075, "groove")
+		end
+	end, -5)
+	for k = -1, 1 do
+		w:on(0.8, 1.2 + (k + 1) * 0.3, 0.8, k * 2.2, 1, -h * 0.27, "lamp", { shade = false })
+	end
+	w:light(0, 4, -h * 0.4, "lamp", 16, 0.6)
+end
+
+-- big quay stones along the edge of the water, from angle a to b around a ring, with a mooring post here and there
+local function kerb(w: W, x: number, z: number, r: number, a: number, b: number)
+	local n = math.round((b - a) / 360 * 2 * math.pi * r / 11.6)
+	w:object(x, 0, z, 0, function()
+		w:around(n, r, function(k)
+			if w:rand() > 0.13 then
+				w:on(11.2, 6.4, 5.4, 0, -6 + w:rand(-0.4, 0.3), 0, if k % 3 == 0 then "stoneB" else "stone", { r = { w:rand(-3, 1), w:rand(-3, 3), w:rand(-1.5, 1.5) }, tint = w:rand(-0.1, 0.06) })
+				if k % 4 == 1 then
+					w:on(2.2, 3.4, 2.2, 0, 0.2, 0, "stoneB")
+					w:on(3, 0.9, 3, 0, 3.4, 0, "bronzeB")
+				elseif k % 4 == 3 then
+					w:put(0, 0.2, -2.8, 0, function()
+						weed(w, 9, 3, 3.4)
+					end)
+				end
+			end
+		end, a, b)
+	end)
+end
+
+local function courts(w: W)
+	for i = 1, 4 do
+		Realm.ring(w, i, function()
+			mark(w)
+		end)
+	end
+	Realm.walls(w, 5.6)
+	Realm.innerSeals(w, function(side)
+		-- a mooring post as thick as a mast, with a lamp in an iron cage
+		w:on(5.6, 1.8, 6, 0, -0.4, 0, "base")
+		w:on(3.6, 12, 3.8, 0, 1.2, 0, "stone")
+		w:on(4.4, 1, 4.6, 0, 12.6, 0, "bronzeB")
+		for k = 0, 2 do
+			w:post(5.6 - (k % 2) * 0.3, 0.9, 0, 5 + k * 0.95, 0, "rope")
+		end
+		w:on(2, 2.8, 2, 0, 13.8, 0, "lamp", { shade = false })
+		for k = 0, 3 do
+			w:put(0, 0, 0, k * 90, function()
+				w:on(0.4, 3, 0.4, 1.4, 13.6, 1.4, "iron")
+			end)
+		end
+		w:spire(4.4, 2.6, 4.4, 0, 16.4, 0, "bronze")
+		for face = -1, 1, 2 do
+			Stone.glyph(w, 0, 9.6, face * 2, 1.7, "groove")
+		end
+		w:box(0.8, 0.8, 1.8, side * 2.4, 3.4, 0, "bronze", { r = { 0, 0, 45 } })
+	end)
+	Realm.around(w, function(kind, i)
+		if kind == 1 then
+			pillar(w, i)
+		elseif kind == 2 then
+			w:on(5, 2.4, 5, 0, -0.6, 0, "stoneB")
+			w:on(5.6, 0.8, 5.6, 0, 1.8, 0, "bronzeB")
+			w:put(0, 2.6, 0, 0, function()
+				Stone.brazier(w, 5.8)
+			end)
+		else
+			keel(w, 15)
+		end
+	end)
+	kerb(w, 115, -60, 67, -54, 234)
+	kerb(w, -115, -60, 67, 126, 414)
+	kerb(w, 0, -175, 67, 26, 140)
+	kerb(w, 0, -175, 67, 220, 334)
+	for _, r in { { 38, -20, 16 }, { -38, -98, 16 }, { 158, -96, 16 }, { -160, -28, 16 }, { -80, -108, 13 }, { 82, -14, 13 }, { 42, -206, 14 }, { -42, -142, 14 } } do
+		w:object(r[1], 0.06, r[2], w:rand(360), function()
+			ripples(w, r[3])
+		end)
+	end
+end
+
+-- ───────────── the drowned town ─────────────
+-- the ribs of the beast stand up out of the water on both sides of the last ring
+local function ribs(w: W)
+	for k, z in { -134, -160, -187, -214 } do
+		for side = -1, 1, 2 do
+			w:object(side * 82, SEA - 6, z, if side == 1 then 0 else 180, function()
+				local s = (1.06 - abs(k - 2.4) * 0.07) * w:rand(0.95, 1.05)
+				local bend = { { 0, 0 }, { 10, 26 }, { 9, 52 }, { -4, 75 }, { -22, 90 }, { -38, 96 } }
+				local last = if (k + side) % 3 == 0 then 4 else 5
+				for i = 1, last do
+					local p, q = bend[i], bend[i + 1]
+					w:bar(p[1] * s, p[2] * s, (i % 2) * 0.6, q[1] * s, q[2] * s, ((i + 1) % 2) * 0.6, (10.4 - i * 1.4) * s, if i % 2 == 0 then "boneB" else "bone", nil, false, (8.6 - i * 1.1) * s)
+				end
+				-- what grew on it below the high water line
+				w:box(11 * s, 3, 9.6 * s, 2.4 * s, 6.4, 0, "moss", { r = { 0, 0, -21 }, shade = false })
+				w:put(4 * s, 14, -4.6 * s, 0, function()
+					weed(w, 6, 3, 7)
+				end)
+				if k % 2 == 0 then
+					w:put(-14 * s, 82 * s, 0, 0, function()
+						lantern(w, 16)
+						w:light(0, -20, 0, "lamp", 40, 0.9)
+					end)
+				end
+			end)
+		end
+	end
+	-- its back, where it comes out of the water beside the way on
+	for k = 0, 3 do
+		w:object((k % 2 * 2 - 1) * 60, SEA - 5, -238 - k * 9, k * 40, function()
+			w:box(17, 13, 13, 0, 3, 0, "boneB", { r = { 0, 0, 12 } })
+			w:spire(8, 17, 6, 0, 8, 0, "bone")
+			for side = -1, 1, 2 do
+				w:bar(side * 6, 5, 0, side * 17, 9, 3, 5, "bone")
+			end
+		end)
+	end
+end
+
+-- houses and towers in the water, people on the roofs
+local function town(w: W)
+	for i, h in { { -96, 30, 16, 13, 24, 5 }, { -120, 52, 15, 14, 26, -7 }, { 122, 46, 17, 14, 25, 6 }, { 98, 28, 14, 12, 22, -4 }, { -186, 6, 17, 14, 26, 9 }, { -172, -142, 16, 14, 24, -8 }, { 204, 4, 16, 14, 27, -6 }, { 196, -126, 17, 13, 24, 10 } } do
+		w:object(h[1], SEA - 9, h[2], Kit.facing(h[1], h[2], (h[1] > 0 and 1 or -1) * 40, h[2] - 20), function()
+			Stone.house(w, h[3], h[4], h[5], i, i % 3 == 0)
+			-- the water stands in the windows
+			w:put(0, 9.6, -h[4] / 2 - 1.2, 0, function()
+				weed(w, h[3], 5, 3)
+			end)
+		end, h[6], h[6] * 0.5)
+	end
+	for i, t in { { -218, 24, 17, 76, 7, -9 }, { 214, -92, 16, 68, -6, 11 }, { -186, -168, 15, 62, -8, -7 }, { 168, 38, 15, 58, 9, 5 }, { -84, -262, 17, 72, 8, 9 }, { 112, 62, 13, 52, -5, -8 } } do
+		w:object(t[1], SEA - 12, t[2], Kit.facing(t[1], t[2], 0, -60), function()
+			Stone.tower(w, t[3], t[4], { top = if i % 2 == 0 then "ruin" else "spire", glass = if i % 3 == 0 then "hole" else "lit", base = "moss" })
+		end, t[5], t[6])
+	end
+	-- planks and ropes from roof to roof
+	for _, r in { { -96, 34, -120, 49, 15 }, { 98, 32, 122, 44, 15 } } do
+		w:object(0, 0, 0, 0, function()
+			w:rope(r[1], r[5] + 3, r[2], r[3], r[5] + 4, r[4], 2, 0.5, "rope", 5)
+			for k = 1, 9 do
+				local f = k / 10
+				w:box(4, 0.4, 1.8, r[1] + (r[3] - r[1]) * f, r[5] - 6 * f * (1 - f), r[2] + (r[4] - r[2]) * f, "plank", { r = { 0, Kit.facing(r[1], r[2], r[3], r[4]) + w:rand(-6, 6), w:rand(-5, 5) } })
+			end
+		end)
+	end
+end
+
+local function wrecks(w: W)
+	-- a warship that the flood left on the reef beside the left court
+	w:object(-214, SEA + 1, -64, -22, function()
+		Relic.ship(w, 104)
+		w:put(14, 7, 6, -90, function()
+			weed(w, 60, 8, 9)
+		end)
+	end, -8, -20)
+	w:object(-96, SEA - 7, -276, -52, function()
+		Relic.ship(w, 104)
+	end, 16, -21)
+	w:object(104, SEA - 10, -282, 126, function()
+		Relic.ship(w, 92)
+	end, 24, 12)
+	-- the anchor that was meant to hold the beast, and what is left of its chain
+	w:object(196, SEA - 10, -64, Kit.facing(196, -64, 115, -60), function()
+		Relic.anchor(w, 82, "groove")
+	end, -9, 12)
+	w:object(0, 0, 0, 0, function()
+		Stone.chain(w, { 206, 66, -62 }, { 262, 82, -90 }, 12, 9, "rustIron")
+	end)
+	-- boats of the people on the roofs
+	for i, path in {
+		{ { -70, 94 }, { -86, 72 }, { -78, 44 }, { -68, 30 }, { -66, 62 } },
+		{ { 98, 74 }, { 84, 96 }, { 66, 112 }, { 84, 118 }, { 104, 96 } },
+		{ { -196, -70 }, { -190, -118 }, { -150, -142 }, { -112, -148 }, { -152, -152 }, { -200, -128 } },
+		{ { 96, -196 }, { 92, -232 }, { 62, -262 }, { 10, -270 }, { 58, -276 }, { 104, -240 } },
+	} do
+		local points = {}
+		for k, p in path do
+			points[k] = { p[1], SEA, p[2] }
+		end
+		w:object(0, 0, 0, 0, function()
+			w:path(points, 4, function()
+				w:box(3, 0.5, 9, 0, -0.1, 0, "hullB")
+				for side = -1, 1, 2 do
+					w:box(0.4, 1.7, 9, side * 1.8, 0.7, 0, "hull", { r = { 0, 0, -side * 16 } })
+				end
+				w:box(3.6, 1.8, 0.5, 0, 0.8, 4.4, "hull")
+				w:wedge(3.4, 1.8, 2.4, 0, -0.1, -5.4, "hull", { r = { 0, 180, 0 } })
+				w:box(3.4, 0.3, 1.2, 0, 1, 1, "plank")
+				w:bar(0, 0, -4, 0, 4.6, -4.6, 0.3, "timber")
+				w:box(1.1, 1.4, 1.1, 0, 4, -4.8, "lamp", { shade = false })
+				-- somebody in a hood, with an oar
+				w:on(1.7, 2.4, 1.4, 0, 1.1, 1.4, if i % 2 == 0 then "clothB" else "clothOld", { r = { -8, 0, 0 } })
+				w:box(1.2, 1.2, 1.2, 0, 4, 1.2, "clothOld", { r = { -8, 0, 0 } })
+				w:bar(0.8, 2.8, 0.8, 4, -0.4, 2.4, 0.26, "timber")
+			end, 0.05)
+		end)
+	end
+end
+
+local function cliffs(w: W)
+	for _, s in Plot.spots :: { { number } } do
+		w:object(s[1], SEA - 1, s[2], Kit.facing(s[1], s[2], s[3], s[4]), function()
+			stair(w, s[5], s[6])
+		end)
+	end
+	Realm.scatter(w, Plot, { -350, 350, -330, 230 }, 210, function(x, z, h, out, steep)
+		if out < 9 or steep > 1.5 or (abs(x) < 60 and z > 4 and z < 114) then
+			return nil
+		end
+		for _, s in Plot.spots :: { { number } } do
+			if (x - s[1]) ^ 2 + (z - s[2]) ^ 2 < 1100 then
+				return nil
+			end
+		end
+		local i = math.floor(x - z)
+		return function()
+			if h < -8 then
+				-- sea stacks, only where they do not stand in front of the courts
+				if out > 26 and i % 3 == 0 then
+					w:put(0, -4, 0, 0, function()
+						Wild.crag(w, w:rand(10, 18), w:rand(22, 40), 3)
+					end)
+				end
+			elseif out > 120 then
+				w:far(function()
+					Wild.farPine(w, w:rand(22, 40))
+				end)
+			elseif i % 4 == 0 then
+				Wild.dead(w, w:rand(14, 22), i)
+			elseif i % 4 == 1 then
+				Wild.boulders(w, 6, 3, 5)
+			elseif i % 4 == 2 then
+				Wild.pine(w, w:rand(22, 36), i)
+			else
+				Wild.crag(w, w:rand(9, 15), w:rand(12, 24), 3)
+			end
+		end
+	end)
+	for _, m in { { 0, -258, 190, 50 }, { 190, -40, 50, 70 }, { -196, -70, 50, 90 } } do
+		w:object(m[1], SEA, m[2], 0, function()
+			w:mist(m[3], m[4], 0, 3, 0, 0.8)
+		end)
+	end
+	for k, g in { { -30, 50, 40 }, { 60, 66, -20 }, { 40, 58, -190 }, { -120, 64, -90 }, { 130, 70, -100 }, { -60, 74, -220 } } do
+		w:object(g[1], g[2], g[3], 0, function()
+			gull(w, 2.2 + k % 2 * 0.6, 16 + k * 3, 13 + k * 1.7)
+			w:fine(function()
+				gull(w, 2, 26 + k * 2, 17 + k)
+			end)
+		end)
+	end
+end
+
+-- ───────────── the leviathan ─────────────
+-- the harpoon that ended it, from the tip at 0, 0, 0 up along +y, long studs
+local function harpoon(w: W, long: number)
+	w:put(0, 0, 0, 0, function()
+		w:spire(26, 34, 7, 0, 0, 0, "steel")
+	end, 180)
+	w:post(8.6, long, 0, -4, 0, "steelB")
+	for k = 0, 4 do
+		w:post(11.6, 5, 0, 14 + k * long * 0.2, 0, if k % 2 == 0 then "bronze" else "rustIron")
+		Stone.glyph(w, 0, 28 + k * long * 0.2, -4.6, 7, "groove")
+	end
+	for side = -1, 1, 2 do
+		w:box(24, 7, 5, side * 11, long * 0.16, 0, "steel", { r = { 0, 0, side * 38 } })
+		w:box(30, 5, 4, side * 13, long * 0.9, 0, "bronzeB", { r = { 0, 0, side * -24 } })
+	end
+	for k = 0, 9 do
+		w:box(7.4, 4, 4, sin(rad(k * 36)) * 10, long + 5 + cos(rad(k * 36)) * 10, 0, "rustIron", { r = { 0, 0, -k * 36 } })
+	end
+end
+
+-- one bone of its back between two places, s = how big. Its spike grows on the outside of the bend
+local function vertebra(w: W, a: { number }, b: { number }, s: number, rib: boolean)
+	local dx, dy, dz = b[1] - a[1], b[2] - a[2], b[3] - a[3]
+	w:bar(a[1], a[2], a[3], a[1] + dx * 0.74, a[2] + dy * 0.74, a[3] + dz * 0.74, 26 * s, "bone", nil, false, 24 * s)
+	w:bar(a[1] + dx * 0.7, a[2] + dy * 0.7, a[3] + dz * 0.7, b[1], b[2], b[3], 18 * s, "boneB", nil, false, 17 * s)
+	local long = math.sqrt(dx * dx + dy * dy)
+	local nx, ny = -dy / long, dx / long
+	if ny < 0 or (abs(ny) < 0.2 and nx * a[1] < 0) then
+		nx, ny = -nx, -ny
+	end
+	local mx, my, z = a[1] + dx * 0.4, a[2] + dy * 0.4, a[3]
+	w:bar(mx + nx * 10 * s, my + ny * 10 * s, z, mx + nx * 34 * s + dx * 0.4, my + ny * 34 * s + dy * 0.4, z, 6 * s, "boneB", nil, false, 15 * s)
+	w:bar(mx + nx * 32 * s + dx * 0.36, my + ny * 32 * s + dy * 0.36, z, mx + nx * 52 * s + dx * 0.8, my + ny * 52 * s + dy * 0.8, z, 4 * s, "bone", nil, false, 8 * s)
+	if rib then
+		for side = -1, 1, 2 do
+			w:bar(mx, my, z + side * 9 * s, mx - nx * 34 * s, my - ny * 34 * s, z + side * 30 * s, 8 * s, "bone")
+			w:bar(mx - nx * 33 * s, my - ny * 33 * s, z + side * 30 * s, mx - nx * 82 * s, my - ny * 82 * s, z + side * 18 * s, 6 * s, "boneB")
+		end
+	end
+end
+
+-- a row of them along a line of corners
+local function spine(w: W, line: { { number } }, n: number, s0: number, s1: number, rib: boolean)
+	local function on(f: number): { number }
+		local t = f * (#line - 1)
+		local i = min(#line - 1, math.floor(t) + 1)
+		local p, q, m = line[i], line[i + 1], t - (i - 1)
+		-- a soft curve through the corners
+		local o, r = line[max(1, i - 1)], line[min(#line, i + 2)]
+		local at = {}
+		for c = 1, 3 do
+			at[c] = 0.5 * (2 * p[c] + (q[c] - o[c]) * m + (2 * o[c] - 5 * p[c] + 4 * q[c] - r[c]) * m * m + (3 * p[c] - o[c] - 3 * q[c] + r[c]) * m * m * m)
+		end
+		return at
+	end
+	for k = 0, n - 1 do
+		vertebra(w, on(k / n), on((k + 1) / n), s0 + (s1 - s0) * k / n, rib and k % 2 == 0)
+	end
+end
+
+-- everything is measured from the middle of the brain case, and the face looks along -z
+local function skull(w: W)
+	w:box(72, 46, 66, 0, 6, 20, "bone")
+	w:box(54, 54, 62, 0, 6, 20, "boneB", { r = { 0, 0, 45 } })
+	w:box(56, 22, 46, 0, 24, 2, "bone", { r = { -14, 0, 0 } })
+	-- the snout: slanted plates that meet in a ridge
+	w:bar(0, 34, 6, 0, 22, -44, 11, "boneB", nil, false, 14)
+	w:bar(0, 24, -38, 0, 2, -124, 8, "bone", nil, false, 14)
+	w:put(0, -9, -116, 0, function()
+		w:spire(36, 32, 26, 0, 0, 0, "bone")
+	end, -80)
+	w:box(48, 4, 112, 0, -24, -60, "hole", { shade = false })
+	for side = -1, 1, 2 do
+		local function b(p: { number }, q: { number }, wide: number, tall: number, color: string)
+			w:bar(side * p[1], p[2], p[3], side * q[1], q[2], q[3], wide, color, nil, false, tall)
+		end
+		w:put(side * 16, 14, -12, side * 7, function()
+			w:box(34, 11, 56, 0, -2, -28, "bone", { r = { -7, 0, side * -26 } })
+			w:box(26, 10, 60, side * -2, -12, -80, "boneB", { r = { -11, 0, side * -28 } })
+		end)
+		b({ 37, -8, -8 }, { 26, -12, -70 }, 12, 28, "boneB")
+		b({ 27, -11, -64 }, { 14, -13, -122 }, 12, 22, "bone")
+		w:box(5, 6, 18, side * 9, 1, -120, "hole", { r = { -10, 0, side * 26 }, shade = false })
+		-- the eyes: deep holes under a heavy brow. Something in them still answers
+		w:put(side * 31, 13, -27, side * -30, function()
+			w:box(32, 18, 14, 0, 0, 0, "hole", { shade = false })
+			w:moving("wake", 0, 1, function()
+				w:box(21, 5.6, 5, side * -1, -1, -6, "eyes", { shade = false })
+				w:box(9, 4, 6, side * -4, -1, -6, "eyesCore", { shade = false })
+			end, 385)
+			w:box(48, 12, 20, side * 2, 13, -1, "bone")
+			w:box(38, 9, 15, 0, -13, 0, "boneB")
+			for k = 0, 2 do
+				w:put(side * (6 + k * 9), 17, 1, 0, function()
+					w:spire(9, 15 + k * 6, 11, 0, 0, 0, "boneB")
+				end, 26, side * -(12 + k * 14))
+			end
+		end, -10, side * 22)
+		-- cheeks, the hinge of the jaw, and spikes behind it
+		b({ 45, 4, -8 }, { 60, -16, 20 }, 15, 17, "bone")
+		b({ 60, -13, 18 }, { 47, -50, 30 }, 16, 19, "boneB")
+		w:box(20, 28, 26, side * 45, -48, 28, "bone", { r = { 16, 0, 0 } })
+		for k = 0, 2 do
+			w:put(side * (56 - k * 3), -8 - k * 15, 24 + k * 3, 0, function()
+				w:spire(13, 42 - k * 7, 10, 0, 0, 0, if k % 2 == 0 then "bone" else "boneB")
+			end, 34, side * -(66 + k * 16))
+		end
+		-- teeth
+		for k = 0, 7 do
+			local f = k / 7
+			w:put(side * (37 - 24 * f), -20 - 3 * f, -10 - 112 * f, 0, function()
+				w:spire(if k == 6 then 12 else 9, if k == 6 then 44 else w:rand(14, 24), 9, 0, 0, 0, "tooth")
+			end, 176, side * -6)
+		end
+		-- the lower jaw hangs open
+		w:put(0, -48, 30, 0, function()
+			b({ 44, 0, 4 }, { 38, -2, -54 }, 13, 26, "boneB")
+			b({ 38, -1, -48 }, { 15, -3, -128 }, 13, 21, "bone")
+			for k = 0, 6 do
+				local f = k / 6
+				w:put(side * (39 - 24 * f), 6 - 2 * f, -34 - 94 * f, 0, function()
+					w:spire(if k == 5 then 11 else 8.4, if k == 5 then 38 else w:rand(12, 20), 8.4, 0, 0, 0, "tooth")
+				end, 4, side * -7)
+			end
+			w:put(side * 11, -10, -128, 0, function()
+				w:spire(9, 30, 9, 0, 0, 0, "boneB")
+			end, 160, side * -14)
+		end, -24)
+		-- horns: a great pair, one of them broken, and a small pair under it
+		local horn = { { 28, 26, 28 }, { 58, 58, 52 }, { 94, 78, 50 }, { 122, 108, 26 }, { 128, 146, -6 } }
+		for k = 1, if side == 1 then 4 else 3 do
+			b(horn[k], horn[k + 1], 23 - k * 4, 23 - k * 4, if k % 2 == 0 then "bone" else "boneB")
+		end
+		b({ 40, 8, 46 }, { 82, 20, 76 }, 14, 14, "bone")
+		b({ 80, 19, 74 }, { 112, 48, 84 }, 9, 9, "boneB")
+	end
+	w:box(36, 18, 22, 0, -100, -87, "bone", { r = { -24, 0, 0 } })
+	-- the dark of the throat, and the light at the end of it
+	w:box(84, 60, 4, 0, -46, 34, "hole", { r = { -20, 0, 0 }, shade = false })
+	w:box(22, 22, 3, 0, -40, 31, "eyes", { r = { -20, 0, 45 }, a = 0.6, shade = false })
+	-- the crest: spines with old skin between them
+	for k = -4, 4 do
+		local long = 108 - abs(k) * 9
+		w:put(0, 22, 48, 0, function()
+			w:bar(0, 8, 0, 0, long * 0.62, 6, 8, if k % 2 == 0 then "bone" else "boneB")
+			w:bar(0, long * 0.6, 6, 0, long, 24, 5, "bone")
+			if k < 4 then
+				w:put(0, 0, 4, 0, function()
+					for i, f in { 0.62, 0.84 } do
+						w:box(long * 0.17 * i, long * (f + w:rand(-0.12, 0.1)) * 0.5, 1.4, (if i == 1 then -0.4 else 0) * long * 0.1, long * (0.2 + i * 0.22), i, if (k + i) % 2 == 0 then "finA" else "finB", { shade = false })
+					end
+				end, 0, -9.5)
+			end
+		end, 0, -k * 19)
+	end
+	-- weed that hangs from the lip
+	for k = -3, 3 do
+		w:put(k * 8, -22, -108 + abs(k) * 20, 0, function()
+			w:put(0, 0, 0, 0, function()
+				for i = 1, 3 do
+					w:moving("cloth", i, 7, function()
+						w:box(5 - i, 17, 1, 0, -(i - 0.5) * 17, 0, if k % 2 == 0 then "ivy" else "moss", { shade = false })
+					end, 17, 0.1 * k)
+				end
+			end, 36)
+		end)
+	end
+end
+
+-- a lighthouse, h studs to its lamp, with a hole in its side. Its beam still goes around
+local function lighthouse(w: W, h: number)
+	w:put(0, -14, 0, 0, function()
+		Wild.crag(w, 74, 46, 6)
+	end)
+	Relic.shell(w, 10, { { h * 0.13, 0 }, { h * 0.112, h * 0.2 }, { h * 0.095, h * 0.45 }, { h * 0.083, h * 0.7 }, { h * 0.076, h * 0.9 } }, 3, function(i, k)
+		return if i == 2 or i == 4 then "stoneB" elseif k % 4 == 0 then "trimStone" else "stone"
+	end, function(i, k)
+		return not (i == 3 and (k == 9 or k == 10))
+	end)
+	w:post(h * 0.24, h * 0.03, 0, h * 0.89, 0, "trimStone")
+	w:post(h * 0.1, h * 0.14, 0, h * 0.92, 0, "lamp", { shade = false })
+	for k = 0, 5 do
+		w:put(0, h * 0.92, 0, k * 60, function()
+			w:on(h * 0.014, h * 0.14, h * 0.014, 0, 0, -h * 0.074, "iron")
+			w:on(h * 0.13, h * 0.012, h * 0.012, 0, h * 0.04, -h * 0.112, "iron")
+		end)
+	end
+	w:spire(h * 0.2, h * 0.14, h * 0.2, 0, h * 1.06, 0, "slateRoof")
+	w:put(0, h * 0.99, 0, 0, function()
+		w:moving("spin", 1, 15, function()
+			for side = 0, 1 do
+				w:put(0, 0, 0, side * 180, function()
+					w:box(6, 5, 90, 0, 0, -48, "beam", { a = 0.09, shade = false })
+					w:box(11, 8, 150, 0, 0, -160, "beam", { a = 0.045, shade = false })
+				end)
+			end
+		end, 0, 0)
+	end)
+	w:light(0, h, 0, "lamp", 60, 2)
+end
+
+local function leviathan(w: W)
+	w:object(0, SEA, -430, 180, function()
+		w:colourLast()
+		w:far(function()
+			w:put(0, 226, 34, 0, function()
+				skull(w)
+			end, -36, 2)
+			w:light(0, 150, -20, "eyes", 60, 1.6)
+			-- the sea still runs out of its mouth
+			w:put(0, 0, 8, 0, function()
+				fall(w, 30, 118)
+			end)
+			-- its back leaves the water twice, and the end of its tail once
+			spine(w, { { 0, 256, 92 }, { -52, 290, 120 }, { -118, 298, 138 }, { -184, 266, 144 }, { -238, 196, 140 }, { -268, 104, 134 }, { -280, -10, 126 } }, 13, 1.16, 1, true)
+			spine(w, { { 120, -14, 116 }, { 156, 84, 124 }, { 212, 128, 128 }, { 268, 112, 124 }, { 306, 50, 116 }, { 322, -14, 108 } }, 10, 0.92, 0.74, true)
+			spine(w, { { 356, -10, 90 }, { 372, 54, 84 }, { 402, 96, 78 }, { 444, 112, 70 } }, 7, 0.56, 0.34, false)
+			-- the harpoon went in over the left eye
+			w:put(-24, 246, 12, 0, function()
+				harpoon(w, 150)
+			end, -30, 40)
+			-- the rocks it died on
+			for _, r in { { 0, 96, 130, 168 }, { -66, 70, 84, 104 }, { 70, 76, 80, 90 }, { -34, 26, 50, 52 }, { 40, 30, 46, 44 }, { -262, 120, 70, 46 }, { 132, 110, 60, 40 }, { 318, 110, 56, 36 } } do
+				w:put(r[1], -8, r[2], w:rand(360), function()
+					Wild.crag(w, r[3], r[4], 5)
+				end)
+			end
+			w:mist(170, 60, 0, 6, -70, 1.4)
+		end)
+	end)
+	w:object(166, SEA, -344, 20, function()
+		w:far(function()
+			lighthouse(w, 128)
 		end)
 	end)
 end
 
 return function(w: W)
-	colours(w)
-	ground(w)
-	town(w)
-	sea(w)
-	saltStair(w)
-	gate(w)
-	Stage.home(w, 30, 84)
-	Stage.sky(w, {
-		base = "seaDeep", hills = false, extra = function()
-			fleet(w)
-		end,
+	Realm.palette(w, "saltstair", "kiteReach", {
+		stone = "7F8984 wall limestone", stoneB = "667072 wall slate", base = "4B5656 wall cobble", trimStone = "A5A393 wall limestone", rubble = "68736F rock slate",
+		slateRoof = "35515E roof shingle", slateRoofB = "46585C roof shingle", ridge = "2B373D trim metal", plaster = "A39F8C wall plaster", timber = "46382F wood wood", plank = "6B594A wood planks",
+		cragA = "56625F rock slate", cragB = "465253 rock slate", cragC = "68736E rock limestone", salt = "D3C4B6 wall sandstone", saltB = "B9ABA0 wall sandstone",
+		ringDark = "33403F path slate", ringStone = "98A098 path limestone", ringStoneB = "7C8984 path slate", ringHeart = "63716F path granite", inlay = "BE9A54 trim metal", groove = "2FD0D8 trim neon",
+		paving = "87908A path limestone", pavingB = "717C79 path slate", moss = "41604A leaf grass", ivy = "2F5142 leaf leaf",
+		bronze = "77664A rock metal", bronzeB = "557066 rock rust", bronzeEdge = "A08754 light metal", hull = "4E4038 wood planks", hullB = "3A312C wood planks", sail = "8F8876 cloth fabric",
+		bone = "D2C6AC wall sandstone", boneB = "B5A98F wall sandstone", tooth = "E6DCC4 wall limestone", finA = "24505A cloth fabric", finB = "346A6C cloth fabric", eyes = "56E2EE light neon", eyesCore = "D4FBFF light neon",
+		coral = "8C4A42 rock sandstone", coralB = "B07A62 rock sandstone", shell = "BFB09C wall limestone", shellB = "9A8C7E wall limestone", shellIn = "D9CBD0 light", pearl = "E9EEF0 light marble",
+		rope = "8A775A cloth fabric", gull = "E4E6E2 cloth", gullTip = "4C5558 cloth", ripple = "A8EEE8 light neon", beam = "FFE6B0 light neon",
+		clothA = "23525C cloth fabric", clothB = "2A3A4C cloth fabric", deadWood = "57504A wood wood", pineDark = "24443C leaf leaf",
+		farPlain = "2C5D66 sky2", farRock = "54707A sky2 slate", farRockB = "6A8288 sky2 slate",
 	})
-	Stage.birds(w, "gull")
-	Stage.marks(w)
+	Realm.marks(w, true)
+	Realm.gate(w, function(side)
+		w:put(0, 0, 0, side * 14, function()
+			Relic.heron(w, 50, -side, "sealLight")
+		end)
+	end)
+	yard(w)
+	courts(w)
+	Realm.wayOn(w)
+	ribs(w)
+	town(w)
+	wrecks(w)
+	cliffs(w)
+	leviathan(w)
+	Realm.sky(w, { high = 300, snow = 1.2, plain = SEA - 0.2, sea = true })
 end
