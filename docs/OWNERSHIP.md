@@ -13,7 +13,7 @@ tools/put.sh ui                                                  # copies back o
 
 | Thread | Name for put.sh | Owns |
 |---|---|---|
-| Foundation (kit and samples) | `kit` | `src/shared/Kit/**`, `src/shared/Types.luau`, `src/shared/Theme.luau`, `docs/**`, `tools/**` (not `tools/ui`, `tools/world`), `Looks/Beasts/puddle`, `client/Fx/Beasts/puddle`, `client/Fx/Spells/water`, `client/Controllers/{Rigs,Painter,Stage}`, `client/Fx/init.luau` |
+| Foundation (kit and samples) | `kit` | `src/shared/Kit/**`, `src/shared/Types.luau`, `src/shared/Theme.luau`, `docs/**`, `tools/**` (not `tools/ui`, `tools/world`), `Looks/Beasts/puddle`, `client/Fx/Beasts/puddle`, `client/Fx/Spells/water`, `client/Controllers/{Rigs,Painter,Stage}`, `client/Fx/init.luau`, `tests/{forms,hostile,shutdown}` |
 | Core loop | `core` | `src/server/**`, `src/client/init.client.luau`, `src/client/Controllers/{State,Actions,RunView,Input,Camera,Pose}`, `src/shared/{Net,Config}.luau`, `src/shared/Rules/**`, `src/shared/Util/**`, `src/shared/Content/**` (all numbers, not `Sounds`), `tests/**` |
 | UI | `ui` | `src/client/UI/**`, `tools/ui/**` |
 | Bosses and enemies | `foes` | `Looks/Knights/**` (since 25 Dec with ringer), `Looks/Bosses/**`, `client/Fx/Knights/**`, `client/Fx/Bosses/**` |

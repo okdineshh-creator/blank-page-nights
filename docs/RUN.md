@@ -30,7 +30,7 @@ There is **no XP and no character level** any more. Until the screens are change
 ## Events on the phone (RunView)
 | Event | Fields |
 |---|---|
-| `enter` | `level, area, tier, x, z, radius, hp, max` |
+| `enter` | `level, area, tier, x, z, radius, hp, max, auto` |
 | `gate` | A wall stands: `id, x, z, level, index, count, kind ("wave" "mid" "captain" "wild"), boss, beast, recommended, back` (server time at which the last enemies return, nil at the first wall of a run), `bonus, next` (true: it leads to the next level), `shut` (the text why there is no way on, for example "Rebirth to open Level 7") |
 | `barrier` | as before: `id, hp, max, crack`, also for these walls |
 | `round` | as before, plus `level, again` (true: they came back by the clock) |
