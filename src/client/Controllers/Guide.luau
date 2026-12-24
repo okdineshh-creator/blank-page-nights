@@ -218,6 +218,10 @@ end
 
 local function teach()
 	local view = State.view
+	if view and view.book == "" then -- nothing done yet, or started over in Studio
+		waves, dodges = 0, 0
+		table.clear(did)
+	end
 	if step == "done" then
 		if os.clock() - stepAt > 3.5 then
 			finish()

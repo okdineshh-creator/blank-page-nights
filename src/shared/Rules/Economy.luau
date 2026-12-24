@@ -117,11 +117,6 @@ function Economy.offline(profile: any, boosts: Boosts.Boosts, seconds: number): 
 	return math.floor(profile.farm.ink * counted * share), math.floor(math.min(profile.farm.power * counted * share, room)), counted
 end
 
--- For the old screens, goes when the new ones are in.
-function Economy.bestArea(profile: any): any
-	return Levels.get(Levels.top(profile)).area
-end
-
 function Economy.rank(rebirths: number): string
 	local name = Config.Ranks[1].name
 	for _, rank in Config.Ranks do

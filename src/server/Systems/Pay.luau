@@ -15,6 +15,7 @@ type Person = People.Person
 
 local Pay = {}
 Pay.rng = math.random :: () -> number -- tests put their own dice here
+Pay.onTrain = nil :: ((person: Person, waves: number) -> ())? -- the bond grows with training, see Systems/Bond
 
 function Pay.area(profile: Types.Profile, id: string): Types.AreaSave
 	local save = profile.areas[id]
@@ -45,6 +46,9 @@ end
 -- The power so many won waves would give in the best open level. Returns what the player sees added, not rounded.
 function Pay.train(person: Person, waves: number): number
 	local profile, boosts = person.profile, person.boosts
+	if Pay.onTrain then
+		Pay.onTrain(person, waves)
+	end
 	return Economy.learn(profile, boosts, Economy.trained(profile, boosts, waves))
 end
 
@@ -104,7 +108,7 @@ local function measure(person: Person, ink: number, power: number, now: number)
 end
 
 export type Won = {
-	ink: number, power: number, torn: number?, colour: number, counted: boolean,
+	ink: number, power: number, torn: number?, colour: number,
 	first: boolean, book: { [string]: any }?,
 }
 
@@ -146,13 +150,10 @@ function Pay.round(person: Person, info: Rounds.RoundInfo, bonus: number, now: n
 	local ink = Pay.ink(profile, Economy.roundInk(profile, boosts, info, bonus))
 	local won: Won = {
 		ink = ink, power = math.floor(Economy.learn(profile, boosts, power) + 0.5), torn = nil,
-		colour = 0, counted = false, first = false, book = nil,
+		colour = 0, first = false, book = nil,
 	}
 	measure(person, ink, power, now)
-	if info.recommended >= person.steady * Config.Pay.countShare then
-		profile.waves += 1
-		won.counted = true
-	end
+	profile.waves += 1
 	if info.kind ~= "wild" and level.tier == 1 then
 		save.colour = math.max(save.colour, math.floor(info.index / info.count * 100 + 0.5))
 	end

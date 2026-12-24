@@ -52,6 +52,7 @@ local listeners: { [string]: { (any) -> () } } = {}
 local Rigs: any, Fx: any, Stage: any, Screen: any = nil, nil, nil, nil
 local late = 0 -- seconds the picture has fallen behind in a hit-stop
 local KIND = { knight = "Knights", boss = "Bosses", beast = "Beasts" }
+local ANIMAL = 1.25 -- size of an animal that runs with the knights
 
 function Run.on(event: string, fn: (any) -> ()): () -> ()
 	listeners[event] = listeners[event] or {}
@@ -113,7 +114,8 @@ end
 local function spawnRig(foe: Foe, at: CFrame): any
 	local rig: any = nil
 	if Rigs then
-		local ok, made = pcall(Rigs.spawn, KIND[foe.kind], foe.content, { at = at, detail = if low() then 1 elseif foe.boss then 3 else 2, colour = 0 })
+		local size = if foe.kind == "beast" and not foe.boss then ANIMAL else nil
+		local ok, made = pcall(Rigs.spawn, KIND[foe.kind], foe.content, { at = at, detail = if low() then 1 elseif foe.boss then 3 else 2, colour = 0, scale = size })
 		rig = if ok then made else nil
 	end
 	return rig or Plain.rig(foe.kind, foe.content, at)
@@ -129,7 +131,7 @@ local function addFoe(e: any)
 	local name, color = facts(e.kind, e.content)
 	local foe: Foe = {
 		id = e.id, kind = e.kind, content = e.content, name = name, pos = flat(e.x, e.z), face = e.face, hp = e.hp, max = e.max,
-		boss = e.kind ~= "knight", rig = nil, state = Net.State.spawn, track = {}, hang = nil, color = color, act = nil,
+		boss = e.kind ~= "knight" and not e.small, rig = nil, state = Net.State.spawn, track = {}, hang = nil, color = color, act = nil,
 	}
 	foe.rig = spawnRig(foe, stand(foe.pos, foe.face))
 	foe.rig:play(if foe.boss then "intro" else "spawn")

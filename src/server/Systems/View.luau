@@ -67,7 +67,6 @@ function View.build(person: Person): { [string]: any }
 	out.level = Levels.top(p) -- the highest one they may enter
 	out.powerNext = Levels.get(out.level + 1).base * Config.Steps.first -- what the first wave after it asks for
 	out.rebirthAt = Economy.rebirthAt(p)
-	out.xp, out.xpNeed = person.steady, out.powerNext -- for the old screens, goes when the new ones are in
 	out.rank = if person.topRank then Config.TopRank else Economy.rank(p.rebirths)
 	out.bookPrice = Economy.bookPrice(p.bookLevel)
 	out.rollPrice = Economy.rollPrice(p)

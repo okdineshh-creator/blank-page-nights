@@ -259,7 +259,7 @@ local function begin(run: Run, info: Info, now: number, again: boolean)
 	run.info, run.phase, run.at, run.back, run.awaySince = info, "fight", now, nil, nil
 	run.index, run.kind, run.recommended, run.auto = info.index, info.kind, info.recommended, run.person.auto
 	push(run, "round", {
-		level = info.level, index = info.index, number = info.index, count = info.count, kind = info.kind, recommended = info.recommended * times,
+		level = info.level, index = info.index, count = info.count, kind = info.kind, recommended = info.recommended * times,
 		word = Rounds.word(info), boss = info.boss, beast = info.beast, enraged = info.enraged, x = x, z = z, radius = run.area.ringRadius, bonus = run.bonus, again = again,
 	})
 	run.fight:move(x, z)
@@ -463,6 +463,13 @@ function Runs.cast(person: Person, slot: string, target: number?)
 	local run = person.run :: Run?
 	if run and (run.phase == "fight" or run.phase == "gate") then
 		run.fight:cast(person.player.UserId, slot, target)
+	end
+end
+
+function Runs.holdBeast(person: Person, seconds: number)
+	local run = person.run :: Run?
+	if run then
+		run.fight:holdBeast(person.player.UserId, seconds)
 	end
 end
 

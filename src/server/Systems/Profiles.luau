@@ -31,9 +31,24 @@ function Profiles.beforeSave(fn: (Player, Types.Profile) -> ())
 	table.insert(before, fn)
 end
 
--- Returns the profile, or nil and why: "left", "busy" (open on another server) or "down".
+-- Somebody who leaves and comes straight back to this server gets the save it still holds, whether or not it has reached
+-- the store by now.
+local function takeBack(player: Player): Entry?
+	for other, entry in entries do
+		if other ~= player and other.UserId == player.UserId and not entry.lost then
+			entries[other] = nil
+			entries[player] = entry
+			entry.wantAt = os.clock() + 1 -- the last save may have opened the lock
+			return entry
+		end
+	end
+	return nil
+end
+
+-- Returns the profile, or nil and why: "left", "busy" (open on another server), "old" (this server runs an older version
+-- of the game than the one that wrote the save) or "down".
 function Profiles.load(player: Player): (Types.Profile?, string?)
-	local entry = entries[player]
+	local entry = entries[player] or takeBack(player)
 	if entry then
 		return entry.profile, nil
 	end
@@ -48,11 +63,15 @@ function Profiles.load(player: Player): (Types.Profile?, string?)
 		if player.Parent ~= Players then
 			return nil, "left"
 		end
-		local locked = false
+		local locked, newer = false, false
 		local ok, result = pcall(function()
 			return store:UpdateAsync(keyOf(player), function(old: any)
-				locked = false
+				locked, newer = false, false
 				local now = os.time()
+				if old and type(old.data) == "table" and (tonumber(old.data.version) or 0) > Blank.Version then
+					newer = true
+					return nil
+				end
 				local lock = old and old.lock
 				if lock and lock.id ~= lockId and now - lock.at < Config.Save.lockStale then
 					locked = true
@@ -63,7 +82,9 @@ function Profiles.load(player: Player): (Types.Profile?, string?)
 				return value, { player.UserId }
 			end)
 		end)
-		if ok and result and not locked then
+		if newer then
+			return nil, "old"
+		elseif ok and result and not locked then
 			local now = os.time()
 			local profile = if result.data ~= nil then Blank.repair(result.data, now) else Blank.new(now)
 			entries[player] = { profile = profile, wantAt = math.huge, lastSave = os.clock(), saving = false, lost = false }
@@ -78,10 +99,23 @@ function Profiles.load(player: Player): (Types.Profile?, string?)
 	return nil, why
 end
 
+-- A single number that is none, or has no end, would make the store refuse every save from then on.
+local function mend(list: any)
+	for key, value in list do
+		if type(value) == "table" then
+			mend(value)
+		elseif value ~= value or value == math.huge or value == -math.huge then
+			warn(`[Blank Page Nights] a save held the number {value} in {key}`)
+			list[key] = if value == math.huge then 1e300 else 0
+		end
+	end
+end
+
 local function write(player: Player, entry: Entry, release: boolean): boolean
 	for _, fn in before do
 		fn(player, entry.profile)
 	end
+	mend(entry.profile)
 	entry.profile.lastSeen = os.time()
 	if Profiles.mode == "memory" then
 		entry.lastSave, entry.wantAt = os.clock(), math.huge
@@ -155,13 +189,15 @@ function Profiles.release(player: Player)
 	if not entry then
 		return
 	end
-	for try = 1, 4 do
-		if entry.lost or write(player, entry, true) then
+	for try = 1, 10 do -- a good minute, if the store is down
+		if entry.lost or write(player, entry, true) or entries[player] ~= entry then
 			break
 		end
-		task.wait(try)
+		task.wait(math.min(try * 2, 10))
 	end
-	entries[player] = nil
+	if entries[player] == entry then
+		entries[player] = nil
+	end
 end
 
 function Profiles.start()

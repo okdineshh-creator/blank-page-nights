@@ -14,7 +14,7 @@ local Plain = require(script.Parent.Plain)
 
 -- An attack that carries the beast with it: where it is comes from the effect's own `move`.
 export type Act = { fx: string, at: number, c: any, last: CFrame?, left: number? }
-type Pet = { id: string, rig: any, at: CFrame, clip: string, act: Act?, fight: number, c: any, small: number, size: number }
+type Pet = { id: string, bond: number, side: Vector3, rig: any, at: CFrame, clip: string, act: Act?, fight: number, c: any, small: number, size: number }
 type Joints = { right: Motor6D?, left: Motor6D?, waist: Motor6D? }
 type Style = { right: number, left: number, out: number, turn: number, lean: number, time: number, push: number }
 type Body = {
@@ -24,10 +24,12 @@ type Body = {
 }
 
 local FAR = 160 -- studs beyond which others are not dressed
+local LOST = 80 -- a beast this far behind, after a jump to another place, is set down beside its player at once
 -- The open book floats at chest height, a little in front and beside the arm: small, below the enemies, pages to the reader.
 local BOOK = { scale = 0.5, at = Vector3.new(-3.2, 1.05, -1.9), tip = 22, reach = 1.4 }
 -- Beasts trot behind, one on each side, about half as tall as the player. Among the enemies they grow.
 local PET = { tall = 2.7, big = 0.85, at = Vector3.new(4.6, 0, 2.6) }
+local DEVIL = Vector3.new(5.5, 0, 3.5) -- devils are taller than the player and look over the shoulder
 
 -- What the caster's body does: degrees each arm lifts and opens, the turn and lean of the chest, seconds, and how far the book darts.
 local STYLE: { [string]: Style } = {
@@ -40,7 +42,7 @@ local STYLE: { [string]: Style } = {
 
 local Pose = {}
 local bodies: { [Player]: Body } = {}
-local Rigs: any, Fx: any = nil, nil
+local Rigs: any, Fx: any, Bond: any, Forms: any = nil, nil, nil, nil
 local me = Players.LocalPlayer
 Pose.nearest = nil :: ((Vector3) -> Vector3?)? -- RunView tells where the nearest enemy is
 Pose.times = {} :: { [Player]: number } -- a giant beast: how many times its usual size
@@ -68,8 +70,11 @@ local function tierOf(bookLevel: number): number
 	return math.clamp(bookLevel // 5, 0, 4)
 end
 
+-- A devil has two bodies, one for peace and one for the fight. Controllers/Forms has both behind one rig.
 local function spawn(kind: string, id: string, options: any): any
-	if Rigs then
+	if kind == "Beasts" and Forms and Forms.has(id) then
+		return Forms.rig(options.player, id, options)
+	elseif Rigs then
 		local ok, rig = pcall(Rigs.spawn, kind, id, options)
 		if ok and rig then
 			return rig
@@ -255,6 +260,13 @@ local function petScale(id: string): number
 	return if ok and sheet then sheet.info.side or math.min(1, PET.tall / sheet.height) else 0.5
 end
 
+-- The moment a bond reaches its next stage. The effect files may have a scene for it.
+local function bonded(player: Player, id: string, stage: number)
+	if Bond and type(Bond.play) == "function" then
+		task.spawn(Bond.play, player, id, stage)
+	end
+end
+
 local function dress(b: Body, near: boolean)
 	local player, root = b.player, b.root :: BasePart
 	local want = if near then word(player, "Book") else ""
@@ -272,17 +284,24 @@ local function dress(b: Body, near: boolean)
 	end
 	for i = 1, 2 do
 		local id = if near then word(player, if i == 1 then "Beast" else "Second") else ""
+		local bond = if i == 1 then level(player, "Bond") else 0
 		local pet = b.pets[i]
-		if (if pet then pet.id else "") ~= id then
+		if (if pet then pet.id else "") ~= id or (pet and pet.bond ~= bond) then
+			local grown = pet ~= nil and pet.id == id and bond > pet.bond
 			if pet then
 				pet.rig:Destroy()
 				b.pets[i] = nil
 			end
-			if Content.beast[id] then
-				local at = root.CFrame * CFrame.new(if i == 1 then 5 else -5, -3, 4)
+			local beast: any = Content.beast[id]
+			if beast then
+				local side = if beast.rank then DEVIL else PET.at
+				local at = if grown and pet then pet.at else root.CFrame * CFrame.new(if i == 1 then side.X else -side.X, -3, side.Z)
 				local small = petScale(id)
-				local rig = spawn("Beasts", id, { at = at, detail = if player == me then 2 else 1, colour = 1, scale = small })
-				b.pets[i] = { id = id, at = at, clip = "idle", act = nil, fight = 0, c = nil, rig = rig, small = small, size = small }
+				local rig = spawn("Beasts", id, { at = at, detail = if player == me then 2 else 1, colour = 1, scale = small, tier = bond, player = player })
+				b.pets[i] = { id = id, bond = bond, side = side, at = at, clip = "idle", act = nil, fight = 0, c = nil, rig = rig, small = small, size = small }
+				if grown then
+					bonded(player, id, bond)
+				end
 			end
 		end
 	end
@@ -306,10 +325,18 @@ end
 -- Walks a beast to its place beside the player.
 local function heel(b: Body, pet: Pet, i: number, frame: CFrame, dt: number, now: number): (CFrame, boolean)
 	local far = if i == 1 then 1 + ((Pose.times[b.player] or 1) - 1) * 0.8 else 1
-	local side = Vector3.new(if i == 1 then PET.at.X * far else -PET.at.X, 0, if far > 1 then -5 else PET.at.Z) -- a giant walks ahead, not in the camera
+	local rig: any = pet.rig
+	local side = Vector3.new(if i == 1 then pet.side.X * far else -pet.side.X, 0, if far > 1 then -5 else pet.side.Z) -- a giant walks ahead, not in the camera
+	local spotOf = rig.spot :: any
+	if spotOf then
+		side = (spotOf :: any)(rig) -- one with two forms says itself where it stands
+	end
 	local spot = frame * side
 	local goal = Vector3.new(spot.X, frame.Position.Y - 3, spot.Z)
 	local gap = goal - pet.at.Position
+	if gap.Magnitude > LOST then
+		return frame.Rotation + goal, false
+	end
 	local speed = math.min(gap.Magnitude * 5, 46)
 	local step = if gap.Magnitude > 0.6 then gap.Unit * math.min(speed * dt, gap.Magnitude) else Vector3.zero
 	local pos = pet.at.Position + step
@@ -453,6 +480,8 @@ end
 
 function Pose.start()
 	Rigs, Fx = Try.load(script.Parent, "Rigs"), Try.load(script.Parent.Parent, "Fx")
+	Bond = Try.load(script.Parent.Parent:FindFirstChild("Fx"), "Bond")
+	Forms = Try.load(script.Parent, "Forms")
 	RunService.RenderStepped:Connect(frameStep)
 	RunService.Stepped:Connect(castStep)
 	Players.PlayerRemoving:Connect(forget)

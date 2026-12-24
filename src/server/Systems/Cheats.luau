@@ -1,11 +1,15 @@
 --!strict
 -- Shortcuts for testing in Studio only. The remote does not exist in the live game.
--- Chat-free: call Actions.cheat("level", "7") from the client command bar.
+-- The TEST tab on the left edge of the screen has the useful ones (Controllers/Tester). All of them work from the
+-- client command bar too: Actions.cheat("level", "7").
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Content = require(Shared.Content)
 local Levels = require(Shared.Rules.Levels)
+local Loot = require(Shared.Rules.Loot)
 local Parts = require(Shared.Rules.Parts)
+local Shop = require(Shared.Rules.Shop)
+local Blank = require(script.Parent.Blank)
 local Library = require(script.Parent.Library)
 local Pay = require(script.Parent.Pay)
 local People = require(script.Parent.People)
@@ -26,6 +30,10 @@ local function openTo(person: Person, n: number)
 	profile.stats.captains = math.max(1, profile.stats.captains or 0)
 end
 
+local function setPower(person: Person, power: number)
+	person.profile.might = math.max(1, power * person.profile.might / math.max(1, person.steady))
+end
+
 local DO: { [string]: (Person, string) -> () } = {
 	-- opens every level up to this one, with the rebirths that takes
 	level = function(person, value)
@@ -33,8 +41,10 @@ local DO: { [string]: (Person, string) -> () } = {
 	end,
 	-- sets the power level
 	power = function(person, value)
-		local profile = person.profile
-		profile.might = math.max(1, (tonumber(value) or 1000) * profile.might / math.max(1, person.steady))
+		setPower(person, tonumber(value) or 1000)
+	end,
+	stronger = function(person, value)
+		setPower(person, person.steady * (tonumber(value) or 10))
 	end,
 	skills = function(person, value)
 		for slot in person.profile.skills do
@@ -72,6 +82,13 @@ local DO: { [string]: (Person, string) -> () } = {
 			Library.giveAlly(person, id)
 		end
 	end,
+	-- gives a pass or a pack from the shop, as if it had been bought
+	own = function(person, id)
+		local item = Content.shopItem[id]
+		if item then
+			Shop.give(person.profile, item)
+		end
+	end,
 	-- opens every area up to and including this one and goes there
 	area = function(person, id)
 		for n, area in Content.openAreas do
@@ -85,6 +102,36 @@ local DO: { [string]: (Person, string) -> () } = {
 		local n = math.max(1, math.floor(tonumber(value) or 1))
 		openTo(person, n)
 		Runs.enter(person, n)
+	end,
+	-- goes to a level with the strength that suits it
+	visit = function(person, value)
+		local n = math.max(1, math.floor(tonumber(value) or 1))
+		openTo(person, n)
+		People.changed(person)
+		setPower(person, Levels.get(n).base * 1.6)
+		Runs.enter(person, n)
+	end,
+	-- every spell can be used again at once
+	ready = function(person)
+		local run = person.run :: Runs.Run?
+		for _, fighter in if run then run.fight.fighters else {} :: any do
+			table.clear(fighter.ready)
+		end
+	end,
+	-- ten of everything that enemies drop
+	loot = function(person)
+		for _, item in Content.loot do
+			Loot.add((person.profile :: any).loot, item.id, 10)
+		end
+	end,
+	-- a new save: the first choices, the tutorial, everything from the start
+	fresh = function(person)
+		Runs.leave(person)
+		local profile = person.profile :: any
+		table.clear(profile)
+		for key, value in Blank.new(os.time()) :: any do
+			profile[key] = value
+		end
 	end,
 	win = function(person)
 		local run = person.run :: Runs.Run?

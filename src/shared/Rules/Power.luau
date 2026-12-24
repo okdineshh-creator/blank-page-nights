@@ -4,6 +4,7 @@
 -- Might is the trained part of the save: it starts at 1,000, every fight adds to it and a rebirth sets it back.
 local Config = require(script.Parent.Parent.Config)
 local Content = require(script.Parent.Parent.Content)
+local Bond = require(script.Parent.Bond)
 local Boosts = require(script.Parent.Boosts)
 local Parts = require(script.Parent.Parts)
 local Skills = require(script.Parent.Skills)
@@ -34,7 +35,7 @@ end
 local function shareOf(id: string, owned: any): number
 	local beast = Content.beast[id]
 	local rule, trained = Parts.fn("Loot", "beastShare"), Parts.fn("Yard", "beastTimes")
-	local share: number = if rule then rule(id, owned) else P.beast[beast.rarity] * (1 + P.beastStar * owned.star)
+	local share: number = if rule then rule(id, owned) else P.beast[beast.rarity] * Bond.strength(owned.star)
 	return share * (if trained then trained(owned) else 1)
 end
 

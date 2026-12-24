@@ -34,11 +34,6 @@ function Shop.power(profile: any, item: Item): number
 	return math.floor(Power.steady(profile) + Shop.adds(profile, item) + 0.5)
 end
 
--- For the old shop screen, goes when the new one is in.
-function Shop.level(profile: any, _item: Item): number
-	return Levels.top(profile)
-end
-
 -- What the parts of a pack that this player does not own yet cost one by one.
 function Shop.separate(profile: any, item: Item): number
 	local sum = 0

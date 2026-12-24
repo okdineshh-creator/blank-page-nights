@@ -35,7 +35,7 @@ Pose.start()
 RunView.start()
 Input.start()
 Camera.start()
-for _, name in { "Rigs", "Robes", "Stage", "Screen", "Sound", "World", "Gate", "Drops", "Yard", "Signs", "Chapters" } do
+for _, name in { "Rigs", "Robes", "Marks", "Stage", "Screen", "Sound", "World", "Gate", "Drops", "Yard", "Signs", "Chapters", "Vip", "Tester" } do
 	start(Try.load(Controllers, name), name)
 end
 start(Fx, "Fx")

@@ -13,6 +13,7 @@ export type RoundInfo = {
 	count: number,
 	kind: string, -- wave mid captain wild
 	knights: { [string]: number }?,
+	beasts: { [string]: number }?, -- animals that run with them
 	boss: string?,
 	beast: string?,
 	enraged: boolean?, -- the mid boss on its second visit
@@ -28,8 +29,7 @@ local function stepsFor(area: any): { number }
 	return if short(area) then Config.Steps.short else Config.Steps.long
 end
 
-function Rounds.count(n: any): number
-	n = if type(n) == "table" then n.order else n -- the old map screen
+function Rounds.count(n: number): number
 	return #Levels.get(n).area.rounds
 end
 
@@ -59,8 +59,17 @@ local function beastInstead(area: any, tier: number, index: number): string?
 	return list[tier % #list + 1]
 end
 
-function Rounds.get(n: any, index: number): RoundInfo
-	n = if type(n) == "table" then n.order else n -- the old map screen
+-- The animals that run with the knights: one from the second wave on, two in the later ones. New players meet the first
+-- one after their first mid boss.
+local function animals(area: any, level: number, index: number): { [string]: number }?
+	local list = Config.Animals[area.id]
+	if not list or index < (if level == 1 then 4 else 2) then
+		return nil
+	end
+	return { [list[(index + level) % #list + 1]] = if index > 4 then 2 else 1 }
+end
+
+function Rounds.get(n: number, index: number): RoundInfo
 	local level = Levels.get(n)
 	local area = level.area
 	index = math.clamp(math.floor(index), 1, #area.rounds)
@@ -70,7 +79,9 @@ function Rounds.get(n: any, index: number): RoundInfo
 		recommended = math.floor(level.base * stepsFor(area)[index] + 0.5),
 		circle = (if short(area) then Config.Path.short else Config.Path.long)[index],
 	}
-	if round.kind == "mid" then
+	if round.kind == "wave" then
+		info.beasts = animals(area, level.n, index)
+	elseif round.kind == "mid" then
 		local beast = beastInstead(area, level.tier, index)
 		if beast then
 			info.kind, info.boss, info.beast = "wild", nil, beast
@@ -109,11 +120,6 @@ end
 -- Seconds the fight should last when power equals recommended.
 function Rounds.seconds(info: { kind: string }): number
 	return (Config.Fight :: any)[info.kind]
-end
-
--- For the old map screen, goes when the new one is in.
-function Rounds.barrier(area: any): RoundInfo
-	return Rounds.get(area.order, 1)
 end
 
 function Rounds.word(info: RoundInfo): string

@@ -34,7 +34,7 @@ export type Fighter = {
 	bookFree: number, beastFree: number, -- until then the player is in charge of that side
 	breaking: boolean, -- the book has been told to break the wall
 	ready: { [string]: number }, busyUntil: number, safeUntil: number, stunUntil: number, graceUntil: number,
-	hurtAt: number, healAt: number, tellAt: number, beastAt: number, secondAt: number,
+	hurtAt: number, healAt: number, tellAt: number, beastAt: number, secondAt: number, turns: { number }, -- turns: how far each beast is in its own list of attacks
 	step: number, stepAt: number, -- the combo of basic spells
 	dodgedAt: number, edgeUntil: number, -- after a perfect dodge the next attack is stronger until then
 	trail: { { number } },
@@ -46,7 +46,7 @@ export type Foe = {
 	attacks: { Attack }, ready: { [string]: number }, nextAt: number, last: string,
 	phase: number, phases: { number }, busyUntil: number, strikeAt: number, stunUntil: number, slowUntil: number, slow: number,
 	dash: { Shapes.Piece }?, helper: boolean, chain: number, liftAt: number,
-	post: { number }, strollAt: number, strollTo: { number }?, look: number, -- what it does while nobody is there
+	post: { number }, dreadAt: number, dreadTill: number, strollAt: number, strollTo: { number }?, look: number, -- what it does while nobody is there
 }
 
 -- One attack of a player: who it is from, how hard it hits, and what it does to those it touches.
@@ -116,7 +116,7 @@ function Fight.join(self: Fight, id: number, stats: Stats): Fighter
 		hp = stats.health, max = stats.health, down = false, auto = false,
 		bookAuto = true, beastAuto = true, bookFree = 0, beastFree = 0, breaking = false,
 		ready = {}, busyUntil = 0, safeUntil = 0, stunUntil = 0, graceUntil = 0,
-		hurtAt = 0, healAt = 0, tellAt = 0, beastAt = 0, secondAt = 0,
+		hurtAt = 0, healAt = 0, tellAt = 0, beastAt = 0, secondAt = 0, turns = { 0, 0 },
 		step = 0, stepAt = 0, dodgedAt = 0, edgeUntil = 0, trail = {},
 	}
 	self.fighters[id] = f
@@ -451,6 +451,19 @@ function Fight.cast(self: Fight, id: number, slot: string, wanted: number?, alon
 	return true
 end
 
+-- The beast has something else to do, like changing its form. The book goes on.
+function Fight.holdBeast(self: Fight, id: number, seconds: number)
+	local f = self.fighters[id]
+	if f then
+		local till = self.now + seconds
+		f.beastAt = max(f.beastAt, till)
+		f.ready.special = max(f.ready.special or 0, till)
+		if f.stats.beast then
+			f.ready.ultimate = max(f.ready.ultimate or 0, till)
+		end
+	end
+end
+
 -- Breaks the wall from wherever the player stands.
 function Fight.breakWall(self: Fight, id: number)
 	local f = self.fighters[id]
@@ -482,14 +495,56 @@ local function spawnFoe(self: Fight, o: { [string]: any }): Foe
 		boss = o.boss == true, captain = o.captain == true, damage = self.foePower, attacks = o.attacks or {}, ready = {},
 		nextAt = now + (o.wait or 1), last = "", phase = o.phase or 1, phases = o.phases or {},
 		busyUntil = now + (o.enter or 0.5), strikeAt = 0, stunUntil = 0, slowUntil = 0, slow = 1, dash = nil, helper = o.helper == true,
-		chain = 0, liftAt = 0, post = { o.x, o.z }, strollAt = 0, strollTo = nil, look = 0,
+		chain = 0, liftAt = 0, post = { o.x, o.z }, dreadAt = 0, dreadTill = 0, strollAt = 0, strollTo = nil, look = 0,
 	}
 	self.foes[foe.id] = foe
 	return foe
 end
 
 local function card(foe: Foe)
-	return { id = foe.id, kind = foe.kind, content = foe.content, x = foe.x, z = foe.z, face = foe.face, hp = foe.hp, max = foe.max }
+	return { id = foe.id, kind = foe.kind, content = foe.content, x = foe.x, z = foe.z, face = foe.face, hp = foe.hp, max = foe.max, small = not foe.boss }
+end
+
+-- An animal that runs with the knights has the two lighter attacks of the wild beast, and they hurt less.
+local gentle: { [string]: { Attack } } = {}
+local function lighter(beast: any): { Attack }
+	local list = gentle[beast.id]
+	if not list then
+		list = {}
+		for i = 1, min(2, #beast.wild.attacks) do
+			local attack = table.clone(beast.wild.attacks[i])
+			attack.damage *= F.animalDamage
+			list[i] = attack
+		end
+		gentle[beast.id] = list
+	end
+	return list
+end
+
+type Post = { kind: string, id: string, weight: number, role: string, body: number, speed: number, reach: number, attacks: { Attack } }
+
+-- Everybody who comes in a wave, in the order in which they step in.
+local function crowd(info: { knights: { [string]: number }?, beasts: { [string]: number }? }): ({ Post }, number)
+	local line: { Post }, weight = {}, 0
+	for id, count in info.knights or {} do
+		local k = Content.knight[id]
+		for _ = 1, count do
+			table.insert(line, { kind = "knight", id = id, weight = k.health, role = k.role, body = if k.role == "heavy" then 2.6 else 1.6, speed = k.speed, reach = k.reach, attacks = { k.attack } })
+		end
+	end
+	for id, count in info.beasts or {} do
+		local b = Content.beast[id]
+		for _ = 1, count do
+			table.insert(line, { kind = "beast", id = id, weight = F.animalHealth, role = "animal", body = 2.2, speed = b.wild.speed, reach = b.wild.reach, attacks = lighter(b) })
+		end
+	end
+	table.sort(line, function(a: Post, b: Post)
+		return a.id < b.id
+	end)
+	for _, one in line do
+		weight += one.weight
+	end
+	return line, weight
 end
 
 -- A place inside the circle, `far` studs from its middle.
@@ -509,29 +564,21 @@ local function farSide(self: Fight): number
 end
 
 -- Puts the enemies of a round into the circle. health and recommended come from Runs.
-function Fight.begin(self: Fight, info: { kind: string, knights: { [string]: number }?, boss: string?, beast: string?, enraged: boolean? }, recommended: number, health: number)
+function Fight.begin(self: Fight, info: { kind: string, knights: { [string]: number }?, beasts: { [string]: number }?, boss: string?, beast: string?, enraged: boolean? }, recommended: number, health: number)
 	self:clear()
 	self.kind = info.kind
 	self.foePower = recommended * Config.Power.healthPerPower * F.enemyDamage
 	local list = {}
 	local side = farSide(self)
 	if info.kind == "wave" and info.knights then
-		local line, weight = {}, 0
-		for id, count in info.knights do
-			for _ = 1, count do
-				table.insert(line, id)
-				weight += Content.knight[id].health
-			end
-		end
-		table.sort(line)
-		for i, id in line do
-			local k = Content.knight[id]
+		local line, weight = crowd(info)
+		for i, one in line do
 			-- a loose crowd: every one somewhere else, casters at the back
 			local spread = (i - (#line + 1) / 2) * 0.42 + (self.rng() - 0.5) * 0.3
-			local x, z = around(self, side + spread, self.radius * (if k.role == "caster" then 0.7 else 0.38) + self.rng() * 12)
+			local x, z = around(self, side + spread, self.radius * (if one.role == "caster" then 0.7 else 0.38) + self.rng() * 12)
 			table.insert(list, card(spawnFoe(self, {
-				kind = "knight", content = id, x = x, z = z, hp = max(1, math.floor(health * k.health / weight + 0.5)),
-				body = if k.role == "heavy" then 2.6 else 1.6, speed = k.speed, reach = k.reach, role = k.role, attacks = { k.attack },
+				kind = one.kind, content = one.id, x = x, z = z, hp = max(1, math.floor(health * one.weight / weight + 0.5)),
+				body = one.body, speed = one.speed, reach = one.reach, role = one.role, attacks = one.attacks,
 				wait = 0.9 + i * 0.35 + self.rng() * 0.8, enter = 0.5 + i * 0.07,
 			})))
 		end
@@ -941,6 +988,21 @@ local function notice(self: Fight, foe: Foe, f: Fighter): boolean
 	return true
 end
 
+-- Close to a devil the smaller enemies lose heart now and then: a few steps back and a late attack.
+local function shies(self: Fight, foe: Foe, f: Fighter, far: number): boolean
+	local beast = f.stats.beast
+	if foe.boss or far > F.dread.reach or not (beast and Content.grind.Beast.great[beast]) then
+		return false
+	end
+	local now = self.now
+	if now >= foe.dreadAt then
+		foe.dreadAt = now + F.dread.every * (0.7 + self.rng() * 0.6)
+		foe.dreadTill = now + F.dread.time
+		foe.nextAt = max(foe.nextAt, now + F.dread.time + 0.3)
+	end
+	return now < foe.dreadTill
+end
+
 local function think(self: Fight, foe: Foe, dt: number)
 	local now = self.now
 	if foe.kind == "barrier" then
@@ -976,7 +1038,8 @@ local function think(self: Fight, foe: Foe, dt: number)
 	elseif notice(self, foe, f) then
 		return
 	end
-	if now >= foe.nextAt and (foe.boss or windups(self) < self.attackers) then
+	local shy = shies(self, foe, f, far)
+	if not shy and now >= foe.nextAt and (foe.boss or windups(self) < self.attackers) then
 		if foe.boss or far <= foe.reach + 1 then
 			local attack = choose(self, foe, far)
 			if attack then
@@ -988,7 +1051,9 @@ local function think(self: Fight, foe: Foe, dt: number)
 	-- walk: into reach, a caster also backs away when crowded, and nobody stands inside anybody
 	local toX, toZ = (f.x - foe.x) / max(far, 0.01), (f.z - foe.z) / max(far, 0.01)
 	local want = 0
-	if far > foe.reach * 0.8 then
+	if shy then
+		want = -0.7
+	elseif far > foe.reach * 0.8 then
 		want = 1
 	elseif foe.role == "caster" and far < foe.reach * 0.45 then
 		want = -0.7
@@ -1087,6 +1152,15 @@ local function landFoe(self: Fight, a: Active, foe: Foe)
 	end
 end
 
+-- A devil goes through its own list of attacks one after the other. Every other beast repeats the same one.
+local function beastAttack(f: Fighter, beast: any, n: number): Attack
+	if not beast.chain then
+		return beast.basic
+	end
+	f.turns[n] = f.turns[n] % #beast.chain + 1
+	return beast.chain[f.turns[n]]
+end
+
 local function beastTurn(self: Fight, f: Fighter)
 	local s, now = f.stats, self.now
 	for n = 1, 2 do
@@ -1096,17 +1170,19 @@ local function beastTurn(self: Fight, f: Fighter)
 			local beast = Content.beast[id]
 			local target = self:target(f, nil)
 			if beast and target then
-				local nextAt = now + beast.basic.cooldown * (1 - s.speed)
+				local attack = beastAttack(f, beast, n)
+				local lead = attack.warn or C.beast
+				local nextAt = now + attack.cooldown * (1 - s.speed)
 				if n == 1 then
 					f.beastAt = nextAt
 				else
 					f.secondAt = nextAt
 				end
 				launch(self, {
-					fighter = f, attack = beast.basic, target = target, source = if n == 1 then "beast" else "second",
-					amount = beast.basic.damage * s.book * (if n == 1 then s.share else s.secondShare),
-					heavy = false, ultimate = false, hitAt = now + C.beast,
-				}, C.beast)
+					fighter = f, attack = attack, target = target, source = if n == 1 then "beast" else "second",
+					amount = attack.damage * s.book * (if n == 1 then s.share else s.secondShare),
+					heavy = false, ultimate = false, hitAt = now + lead,
+				}, lead)
 			end
 		end
 	end

@@ -40,7 +40,6 @@ Config.Level = {
 	rebirth = 6, -- levels for each rebirth
 }
 
-Config.Skill = { skill1 = 1, skill2 = 1 } -- old name, read by the screens until they use view.skills
 
 -- The four spells and their ranks, bought with ink in the lobby. Rules/Skills
 Config.Skills = {
@@ -98,6 +97,9 @@ Config.Fight = {
 	efficiency = { wave = 1.4, mid = 1.7, captain = 1.6, wild = 1.6 } :: { [string]: number },
 	warmUp = { 0.45, 0.55, 0.7, 0.75, 0.85 }, -- the very first rounds are shorter, before the skills open
 	attackers = 3, -- knights that may wind up at the same moment
+	dread = { reach = 14, every = 4, time = 0.8 }, -- near a devil smaller enemies step back this often and this long
+	animalHealth = 1.8, -- an animal among the knights, a plain knight has 1
+	animalDamage = 0.55, -- share of what the attacks of the wild boss do
 	edge = 6, -- studs outside the circle that still count as inside
 	playerBody = 1.2, -- size of a player when an attack lands
 	grace = 0.25, -- no second hit this soon after one
@@ -146,7 +148,6 @@ Config.Pay = {
 	captain = 6,
 	wild = 5,
 	born = 0.35, -- power comes faster after rebirths: (1 + rebirths) ^ this
-	countShare = 0.25, -- a wave counts for the board if recommended >= this share of your power
 	pace = 0.06, -- waves worth of pay a fighting player wins per second, for training and offline pay
 }
 
@@ -198,7 +199,26 @@ Config.Vessel = {
 	perLevelMost = 4, -- up to this many times as much
 }
 
-Config.Beast = { maxStar = 5, speed = 26 }
+Config.Beast = { maxStar = 4, speed = 26 }
+
+-- Animals that run with the knights of an area. Its big wild beasts stand in the area's own file.
+Config.Animals = {
+	chimewick = { "amberhorn" },
+	paperwood = { "emberhound", "amberhorn" },
+	kilnDeep = { "candlehorn", "emberhound", "smokestack" },
+	saltstair = { "puddle" },
+	kiteReach = { "amberhorn", "emberhound" },
+	mirrorwinter = { "puddle", "candlehorn" },
+} :: { [string]: { string } }
+
+-- The bond with your beast. Its star is the stage: 0 none, then marks, half armour, full armour, united. need = points for
+-- the next stage: a wave won together gives 1, a boss `boss`, training as many as the waves it is worth.
+Config.Bond = {
+	names = { "Marked", "Half armour", "Full armour", "United" },
+	need = { 60, 450, 1750, 7750 }, -- about 5 minutes, 40 minutes, 3 hours and 13 hours of fighting in all
+	boss = 3,
+	strength = { [0] = 1, 1.15, 1.35, 1.6, 2 } :: { [number]: number },
+}
 Config.Ally = { slots = 3, maxStar = 5, starShare = 0.25 } -- each star adds a quarter of the boost
 
 Config.Rebirth = {
@@ -278,7 +298,7 @@ Config.Milestones = {
 	level2 = 5,
 	level3 = 10,
 	firstRebirth = 32,
-	firstBeast = 25,
+	firstBeast = 3,
 }
 
 return Config

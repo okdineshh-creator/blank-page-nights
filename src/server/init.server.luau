@@ -31,6 +31,7 @@ local World = require(Systems.World)
 local WHY = {
 	busy = "Your book is still being saved on another server. Join again in a minute.",
 	down = "Roblox could not load your progress. It is safe. Join again in a moment.",
+	old = "The game has just been updated. Join again to play the new version.",
 }
 
 -- ───────────────────────── requests ─────────────────────────
@@ -174,7 +175,7 @@ World.start()
 Runs.start()
 Boards.start()
 Shop.start()
-for _, name in { "Loot", "Forge", "Yard", "Chapters" } do
+for _, name in { "Loot", "Forge", "Yard", "Chapters", "Bond", "Forms" } do
 	local more = Systems:FindFirstChild(name)
 	if more then
 		(require :: any)(more).start()

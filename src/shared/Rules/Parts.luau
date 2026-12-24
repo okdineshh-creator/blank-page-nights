@@ -1,7 +1,7 @@
 --!strict
 -- Rules that live in their own files and plug into the core by name: loot, the forge, the training yard, the lost
 -- chapters. Each may have fresh() and repair(profile) for the save and boost(profile, b) for the numbers. All optional.
-local NAMES = { "Loot", "Forge", "Yard", "Chapters" }
+local NAMES = { "Loot", "Forge", "Yard", "Chapters", "Bond" }
 
 local Parts = {}
 local found: { [string]: any }? = nil
