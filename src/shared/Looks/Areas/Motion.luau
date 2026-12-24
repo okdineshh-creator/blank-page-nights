@@ -192,13 +192,14 @@ local POSE: { [string]: (Mover, number, number, Vector3) -> CFrame } = {
 		local x = (now - m.since) / m.period
 		return if x >= 0 and x < 1 then m.cf * CFrame.new(0, m.amount * math.abs(sin(x * TURN)) * (1 - x), 0) * CFrame.Angles(0, 0, 0.16 * sin(x * TURN * 2) * (1 - x)) else m.cf
 	end,
-	-- sits until somebody comes near, then three rounds in the air
+	-- sits with folded wings until somebody comes near, then three rounds in the air
 	flee = function(m, now)
 		local side = if m.extra == 1 then -1 elseif m.extra == 2 then 1 else 0
 		local x = math.clamp((now - m.since) / m.period, 0, 1)
 		local up = sin(math.pi * x)
-		local flap = if x > 0 and x < 1 then rad(30 * sin(now * 14)) else 0
-		return m.cf * CFrame.new(0, m.amount * up, 0) * CFrame.Angles(0, -math.pi * 6 * smooth(x), 0) * CFrame.new(m.amount * 0.7 * up, 0, 0) * CFrame.Angles(0, 0, side * flap)
+		local fold = 1 - min(1, up * 8)
+		local wing = if side == 0 then CFrame.new() else CFrame.Angles(0, side * rad(78) * fold, 0) * CFrame.Angles(rad(35) * fold, 0, side * rad(30 * sin(now * 14)) * (1 - fold))
+		return m.cf * CFrame.new(0, m.amount * up, 0) * CFrame.Angles(0, -math.pi * 6 * smooth(x), 0) * CFrame.new(m.amount * 0.7 * up, 0, 0) * wing
 	end,
 	fly = function(m, now, t)
 		local side = if m.extra == 1 then -1 elseif m.extra == 2 then 1 else 0

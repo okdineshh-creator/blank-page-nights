@@ -40,8 +40,10 @@ function Stone.window(w: W, x: number, y: number, z: number, wide: number, high:
 	end
 	w:box(wide * 1.7, wide * 0.2, 1.5, x, y - high / 2 - wide * 0.1, z - 0.5, edge)
 	w:fine(function()
-		w:box(wide * 0.09, high * 1.1, 0.6, x, y, z - 0.1, "iron", { shade = false })
-		w:box(wide, wide * 0.09, 0.6, x, y + high * 0.12, z - 0.1, "iron", { shade = false })
+		-- two upright bars. A bar across one upright would look like a cross
+		for side = -1, 1, 2 do
+			w:box(wide * 0.08, high * 1.1, 0.6, x + side * wide * 0.18, y + high * 0.05, z - 0.1, "iron", { shade = false })
+		end
 	end)
 end
 

@@ -13,6 +13,7 @@ local palette: { [string]: string } = {
 	bark = "43362C wood wood", barkOld = "5B4E42 wood wood", deadWood = "6F665C wood wood",
 	pineA = "2F4630 leaf grass", pineB = "263A2B leaf grass", pineC = "3D5535 leaf grass",
 	oakA = "4B5F31 leaf leaf", oakB = "5F7038 leaf leaf", oakC = "3A4E2A leaf leaf", leafSun = "8C9440 leaf neon",
+	crow = "1C1E26 trim fabric", crowWing = "2A2C37 trim fabric",
 	farRock = "6C7486 sky2 slate", farRockB = "828A9C sky2 slate", farSnow = "D9E2F0 sky2 snow", farWood = "3B4C43 sky2 grass", farPlain = "5D6A52 sky2 grass",
 }
 Wild.palette = palette
@@ -212,6 +213,37 @@ function Wild.dead(w: W, h: number, i: number)
 			{ 0, 0.04, 0, 0.13, -0.03, 0.08, 0.04 }, { 0, 0.04, 0, -0.14, -0.03, 0.04, 0.04 }, { 0, 0.04, 0, 0.01, -0.03, -0.15, 0.04 },
 		})
 	end)
+end
+
+-- a tuft of long grass, up to s studs high and as wide. The wind bends it, and it leans away from whoever walks by
+function Wild.tuft(w: W, s: number, color: string)
+	w:fine(function()
+		w:moving("bend", 24, 2.6, function()
+			for k = 1, 8 do
+				local a, far = k * 137, s * 0.17 * math.sqrt(k)
+				w:wedge(s * 0.07, s * (1.05 - k * 0.06) * w:rand(0.8, 1), s * 0.24, sin(rad(a)) * far, -0.4, cos(rad(a)) * far, color, { r = { -6 - far * 5, a, 0 }, tint = w:rand(-0.16, 0.16), shade = false })
+			end
+		end, 0, w:tempo())
+	end)
+end
+
+-- a bird, s studs long, that looks toward +z. With wide it circles that far around this place. Without it, it sits here
+-- until somebody comes near, then flies three rounds
+function Wild.bird(w: W, s: number, body: string, wing: string, wide: number?)
+	local kind, amount, period, phase = if wide then "fly" else "flee", wide or w:rand(9, 14), if wide then 4 + wide * 0.4 else w:rand(6, 8), w:rand()
+	w:moving(kind, amount, period, function()
+		w:box(s * 0.34, s * 0.34, s * 0.8, 0, 0, 0, body, { r = { if wide then 0 else -24, 0, 0 }, shade = false })
+		w:box(s * 0.26, s * 0.27, s * 0.3, 0, if wide then s * 0.06 else s * 0.3, s * 0.44, body, { shade = false })
+		w:wedge(s * 0.1, s * 0.12, s * 0.26, 0, if wide then 0 else s * 0.22, s * 0.68, "iron", { r = { 0, 180, 0 }, shade = false })
+		w:box(s * 0.24, s * 0.06, s * 0.5, 0, if wide then 0 else -s * 0.16, -s * 0.56, wing, { shade = false })
+	end, 0, phase)
+	for side = 1, 2 do
+		w:moving(kind, amount, period, function()
+			local x = if side == 1 then -1 else 1
+			w:box(s * 0.6, s * 0.06, s * 0.46, x * s * 0.36, s * 0.12, 0, body, { shade = false })
+			w:box(s * 0.7, s * 0.05, s * 0.32, x * s * 0.92, s * 0.12, -s * 0.12, wing, { r = { 0, x * -20, 0 }, shade = false })
+		end, side, phase)
+	end
 end
 
 function Wild.bush(w: W, s: number)

@@ -42,6 +42,113 @@ local function pennant(w: W, high: number, long: number, cloth: string)
 end
 
 -- ───────────── the arrival terrace ─────────────
+-- a war kite s studs wide that came down. It leans back on what stands behind it, and the wind still pulls at the torn half
+local function wreck(w: W, s: number, cloth: string, edge: string)
+	w:put(0, s * 0.42, 0, 0, function()
+		w:box(s * 0.04, s * 1.16, s * 0.04, 0, -s * 0.06, 0, "timber")
+		w:bar(0, s * 0.02, 0, -s * 0.54, s * 0.02, 0, s * 0.035, "timber")
+		w:bar(0, s * 0.02, 0, s * 0.24, s * 0.05, 0, s * 0.035, "timber")
+		w:bar(s * 0.23, s * 0.05, 0, s * 0.4, -s * 0.24, -s * 0.12, s * 0.035, "timber")
+		for t, color in { cloth, edge } do
+			local f, z = 0.94 + t * 0.06, (t - 1) * s * 0.02 - s * 0.03
+			w:wedge(s * 0.018, s * 0.22 * f, s * 0.5 * f, -s * 0.25 * f, 0, z, color, { r = { 0, 90, 0 }, shade = false })
+			w:wedge(s * 0.018, s * 0.62 * f, s * 0.5 * f, -s * 0.25 * f, -s * 0.62 * f, z, color, { r = { 0, 90, 180 }, tint = -0.08, shade = false })
+			w:wedge(s * 0.018, s * 0.44 * f, s * 0.2 * f, s * 0.1 * f, -s * 0.44 * f, z, color, { r = { 0, -90, 180 }, tint = -0.14, shade = false })
+		end
+		w:put(-s * 0.12, -s * 0.12, -s * 0.06, 0, function()
+			Stone.emblem(w, s * 0.3, "goldBright", true)
+		end)
+		for t = 0, 2 do
+			w:put(s * (0.06 + t * 0.07), s * (0.02 - t * 0.2), -s * 0.04, 0, function()
+				for k = 1, 3 do
+					w:moving("flag", k, 1.2 + t * 0.2, function()
+						w:box(s * 0.15, s * 0.14 * (1.15 - k * 0.24), 0.14, 0, 0, 0, if t == 1 then edge else cloth, { r = { 0, 0, -12 }, shade = false })
+					end, s * 0.14, t * 0.3)
+				end
+			end)
+		end
+	end, 46)
+	w:rope(s * 0.4, s * 0.16, -s * 0.3, s * 0.66, 0.2, -s * 0.62, 0.6, 0.24, "iron", 4)
+end
+
+-- rolled kites on a rack, a coil of rope and a crate, ready for riders who will not come
+local function rack(w: W)
+	for side = -1, 1, 2 do
+		w:bar(side * 6, -0.6, 2.4, side * 6, 7.6, 0, 0.8, "timber")
+		w:bar(side * 6, -0.6, -2.4, side * 6, 7.6, 0, 0.8, "timber")
+	end
+	w:bar(-7.4, 7.2, 0, 7.4, 7.2, 0, 0.7, "timber")
+	for k, cloth in { "clothA", "clothOld", "clothB" } do
+		w:put(k * 3.6 - 7.6, 0, 0, 0, function()
+			w:bar(0, -0.3, -3.4, 0.5, 10.6, 1.6, 1.7, cloth, nil, true)
+			w:bar(0.5, 10.4, 1.5, 0.7, 13.6, 2.9, 0.7, "timber")
+			w:bar(0.16, 3.1, -1.8, 0.2, 3.7, -1.5, 1.95, "clothTrim", { shade = false }, true)
+			w:bar(0.36, 7.4, 0.12, 0.4, 8, 0.4, 1.95, "clothTrim", { shade = false }, true)
+		end)
+	end
+	w:on(3.4, 3.2, 3.4, 9.6, -0.3, 0.4, "plank", { r = { 0, 16, 0 } })
+	w:on(3.6, 0.5, 3.6, 9.6, 2.5, 0.4, "iron", { r = { 0, 16, 0 } })
+	w:put(9, 0, -4.4, 0, function()
+		for k = 0, 2 do
+			w:cyl(3.4 - k * 0.5, 0.7, 0, 0.3 + k * 0.62, 0, "clothOld", { tint = -0.1 + k * 0.08 })
+		end
+		w:cyl(1.5, 0.2, 0, 2, 0, "hole", { shade = false })
+	end)
+end
+
+-- storm chimes: five bronze pipes in an iron frame, with a stone that wakes and rings for whoever walks by
+local function chimes(w: W)
+	w:on(12, 1.4, 3.4, 0, -0.6, 0, "base")
+	for side = -1, 1, 2 do
+		w:on(1, 11.6, 1, side * 4.8, 0.6, 0, "iron")
+		w:spire(1.6, 1.8, 1.6, side * 4.8, 12, 0, "bronzeEdge")
+		w:bar(side * 4.8, 8.6, 0, side * 2.6, 11.4, 0, 0.4, "iron", { shade = false })
+	end
+	w:box(12, 0.9, 1, 0, 11.8, 0, "iron")
+	for k = -2, 2 do
+		w:put(k * 1.5, 11.4, 0, 0, function()
+			w:moving("sway", 6, 1.9 + k * 0.16, function()
+				local long = 6.6 - (k + 2) * 0.95
+				w:bar(0, 0, 0, 0, -1.2, 0, 0.14, "iron", { shade = false })
+				w:cyl(0.8, long, 0, -1.2 - long / 2, 0, "bronze", { shade = false })
+				w:cyl(0.9, 0.4, 0, -1.7, 0, "bronzeEdge", { shade = false })
+			end, 0, 0.1 * (k + 2))
+		end)
+	end
+	w:moving("wake", 0.12, 1, function()
+		w:box(1.7, 1.7, 1.7, 0, 13.8, 0, "sealLight", { r = { 45, 0, 45 }, shade = false })
+		for k = -1, 1 do
+			Stone.glyph(w, k * 3, 0.1, -1.8, 0.9, "sealPale")
+		end
+	end, 18)
+end
+
+local function yard(w: W)
+	w:object(-46, 0, 49, Kit.facing(-46, 49, 0, 58), function()
+		wreck(w, 24, "clothA", "clothOld")
+	end)
+	w:object(47, 0, 62, Kit.facing(47, 62, 0, 60), function()
+		rack(w)
+		w:put(3.4, 7.7, 0, 200, function()
+			Wild.bird(w, 1.9, "crow", "crowWing")
+		end)
+	end)
+	for side = -1, 1, 2 do
+		w:object(side * 41, 0, 25, Kit.facing(side * 41, 25, 0, 52), function()
+			chimes(w)
+			w:put(side * 2.4, 12.9, 0, 150, function()
+				Wild.bird(w, 1.9, "crow", "crowWing")
+			end)
+		end)
+	end
+	-- small kites for the watch, tied to the broken wall
+	for i, k in { { -51, 9, 36, -30, 35, 24 }, { -36, 9, 101, -15, 41, 84 }, { 52, 9, 40, 74, 38, 26 } } do
+		w:object(0, 0, 0, 0, function()
+			Relic.kite(w, { k[1], k[2], k[3] }, { k[4], k[5], k[6] }, 8, 160 + i * 12, if i == 2 then "clothB" else "clothA", "clothOld")
+		end)
+	end
+end
+
 local function terrace(w: W)
 	w:object(0, 0, 62, 0, function()
 		w:colourFirst()
@@ -163,7 +270,8 @@ local function courts(w: W)
 			Relic.stone(w, 15, "groove")
 		end
 	end)
-	for _, m in { { -196, 20, 120, 60 }, { 190, -60, 60, 120 }, { 0, -250, 150, 40 }, { -80, -130, 50, 40 }, { 84, -128, 50, 40 } } do
+	-- cloud that blows over the edge and lies between the stones
+	for _, m in { { -196, 20, 120, 60 }, { 190, -60, 60, 120 }, { 0, -250, 150, 40 }, { -80, -130, 50, 40 }, { 84, -128, 50, 40 }, { -62, 60, 20, 70 }, { 66, 40, 20, 60 } } do
 		w:object(m[1], under(m[1], m[2]) + 2, m[2], 0, function()
 			w:mist(m[3], m[4], 0, 4, 0, 1)
 		end)
@@ -181,6 +289,104 @@ local function anchor(w: W)
 		Wild.crag(w, 46, 40, 6)
 		Stone.rubble(w, 40, 8, 12)
 		w:light(0, 60, -14, "sealLight", 60, 1.2)
+	end)
+end
+
+-- the last bolt of the war. It struck the rock and turned to glass, thick where it left the cloud and thin where it hit, and
+-- the light is still inside
+local function caught(w: W)
+	local function branch(a: { number }, b: { number }, wide: number)
+		w:bar(a[1], a[2], a[3], b[1], b[2], b[3], wide, "stormGlass", { a = 0.42 })
+		w:bar(a[1], a[2], a[3], b[1], b[2], b[3], wide * 0.36, "sealPale", { shade = false })
+	end
+	w:object(75, under(75, -136) - 1, -136, 24, function()
+		w:colourLast()
+		local spine = { { 0, -4, 0 }, { 5, 11, -1 }, { -5, 20, 1 }, { 4, 34, 0 }, { -4, 42, -2 }, { 6, 57, 1 }, { 0, 74, 0 } }
+		for k = 1, #spine - 1 do
+			branch(spine[k], spine[k + 1], 2 + k * 0.75)
+		end
+		-- its arms, that never reached the ground
+		for _, arm in { { { 6, 57, 1 }, { 16, 47, 3 }, { 15, 36, 1 }, { 20, 27, 2 } }, { { -4, 42, -2 }, { -14, 35, -1 }, { -13, 26, 2 }, { -18, 17, 1 } }, { { 4, 34, 0 }, { 11, 25, -3 }, { 10, 17, -4 } } } do
+			for k = 1, #arm - 1 do
+				branch(arm[k], arm[k + 1], 2.8 - k * 0.6)
+			end
+		end
+		-- splinters over the place where it broke off
+		for k = 1, 6 do
+			w:put(sin(rad(k * 60)) * (3 + k), 74 + k * 4, cos(rad(k * 60)) * 5, k * 50, function()
+				w:moving("bob", 1.6, 4 + k * 0.6, function()
+					w:spire(3 - k * 0.3, 7 - k * 0.6, 2, 0, 0, 0, "sealPale", { shade = false })
+				end)
+			end, k * 23)
+		end
+		-- the ground burst upward and cooled as black glass
+		for k = 1, 11 do
+			local a, far = k * 137, 5 + (k % 4) * 2.4
+			w:put(sin(rad(a)) * far, -1, cos(rad(a)) * far, a, function()
+				w:spire(w:rand(3, 5), w:rand(5, 12), w:rand(2, 3.4), 0, 0, 0, "burnt")
+			end, 18 + far * 2)
+		end
+		for k = 0, 1 do
+			w:moving("blink", 1, 3.7 + k * 1.9, function()
+				bolt(w, { k * 14 - 7, 40 + k * 8, 1 }, { k * 34 - 17, 0, 9 }, 5, 0.7, "boltPale")
+			end)
+		end
+		w:light(0, 22, 8, "sealLight", 54, 1.8)
+	end)
+end
+
+-- a tower of the fortress. It came down roof first, and somebody's lamp still burns in it
+local function fallen(w: W)
+	local d = 18
+	w:object(-76, under(-76, -138) - 1, -138, 40, function()
+		w:put(8, 35, 0, 0, function()
+			for k = 0, 2 do
+				w:on(d - (k % 2) * 0.5, 11.6, d - (k % 2) * 0.5, 0, k * 11.5, 0, if k == 1 then "stoneB" else "stone")
+				w:on(d + 1.8, 1.3, d + 1.8, 0, k * 11.5 + 10.3, 0, "trimStone")
+			end
+			w:on(d + 5, 5, d + 5, 0, 34, 0, "stoneB")
+			for face = 0, 3 do
+				w:put(0, 0, 0, face * 90, function()
+					w:on(3.4, 34, 1.8, -d / 2 + 0.9, 0, -d / 2 + 0.2, "trimStone")
+					for side = -1, 1, 2 do
+						Stone.window(w, side * 3.4 + 0.8, 5, -d / 2, 2.8, 4.4, "lit")
+						Stone.window(w, side * 3.4 + 0.8, 16.4, -d / 2, 2.8, 4.4, if side > 0 then "lit" else "hole")
+					end
+					Stone.relief(w, d * 0.8, 24, 2, -d / 2 + 0.1, 4, "stoneB")
+				end)
+			end
+			-- where it tore off
+			w:on(d - 3, 0.8, d - 3, 0, -0.7, 0, "hole", { shade = false })
+			for k = 0, 7 do
+				local a, long = rad(k * 45 + 20), w:rand(1.5, 8)
+				w:on(6.6, long, 4, sin(a) * 7, -long, cos(a) * 7, if k % 2 == 0 then "stone" else "stoneB", { r = { 0, k * 45 + 20, 0 }, tint = w:rand(-0.1, 0.05) })
+			end
+			for k = -1, 1 do
+				w:bar(k * 3, 1, 2, k * 5 + 1, -11 - k * 2, -3, 1, "timber")
+			end
+		end, 9, 158)
+		w:light(8, 12, 14, "lit", 30, 1)
+		Wild.crag(w, 22, 7, 6)
+		Stone.rubble(w, 22, 12, 5, "stoneB")
+		w:put(6, 52, 0, 0, function()
+			Wild.bird(w, 2.6, "crow", "crowWing", 17)
+			Wild.bird(w, 2.6, "crow", "crowWing", 24)
+		end)
+	end)
+end
+
+-- what grows and lies on the open ground
+local function ground(w: W)
+	Realm.meadow(w, Plot, "Grass", 150, function(i)
+		if i % 9 == 0 then
+			Stone.rubble(w, 4, 3, 2.4, "stoneB")
+		elseif i % 13 == 0 then
+			w:put(0, 0.8, 0, 0, function()
+				Wild.bird(w, 1.9, "crow", "crowWing")
+			end)
+		else
+			Wild.tuft(w, w:rand(2.4, 4), if i % 3 == 0 then "heath" else "straw")
+		end
 	end)
 end
 
@@ -418,6 +624,7 @@ return function(w: W)
 		paving = "787D86 path slate", pavingB = "686D77 path slate", moss = "5A6A44 leaf grass", ivy = "43563C leaf leaf",
 		pineA = "2C4238 leaf grass", pineB = "243831 leaf grass", pineC = "37503F leaf grass",
 		clothA = "4A2A5E cloth fabric", clothB = "22345A cloth fabric", clothOld = "8C8470 cloth fabric", steel = "5C6470 rock metal", steelB = "4B525E rock metal", rustIron = "57463E rock rust",
+		stormGlass = "8F86E8 light glass", burnt = "24222E rock basalt", straw = "6C6B47 leaf grass", heath = "5E5070 leaf grass",
 		boltPale = "DCD6FF light neon", cloudSea = "C3CCDD sky2 smooth", farPlain = "A9B4CA sky2 smooth", farRock = "64708A sky2 slate", farRockB = "76829A sky2 slate", farSnow = "A9B8D2 sky2 snow",
 	})
 	Realm.marks(w, true)
@@ -425,10 +632,14 @@ return function(w: W)
 		Relic.wing(w, 74, -side, "sealLight")
 	end)
 	terrace(w)
+	yard(w)
 	courts(w)
+	ground(w)
 	Realm.wayOn(w)
 	rocks(w)
 	anchor(w)
+	caught(w)
+	fallen(w)
 	fortress(w)
 	sky(w)
 	Realm.plaque(w, 17, 34, 3, 66, "The Torn Fortress", { "Built too high for any army,", "until an army learned to fly." })

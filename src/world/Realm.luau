@@ -58,6 +58,15 @@ function Realm.outside(x: number, z: number): number
 	)
 end
 
+-- how far a place is from the middle of the nearest duel ring
+function Realm.far(x: number, z: number): number
+	local best = math.huge
+	for _, r in Realm.RINGS do
+		best = min(best, Land.disc(x, z, r[1], r[2], 0))
+	end
+	return best
+end
+
 -- ───────────── what holds people up and keeps them in ─────────────
 -- yard = true for the small arrival court every area but the first one has
 function Realm.marks(w: W, yard: boolean)
@@ -442,6 +451,23 @@ function Realm.scatter(w: W, plot: Land.Plot, box: { number }, n: number, pick: 
 		if draw then
 			w:object(x, h - 0.8, z, w:rand(360), function()
 				w:fineIf(k % 2 == 0, draw)
+			end)
+		end
+	end
+end
+
+-- Grass, flowers and small stones on the ground where nobody fights: the corners between the courts, behind the walls and at
+-- the sides of the yard. n places where the land shows the material on. draw(i) stands on the ground there
+function Realm.meadow(w: W, plot: Land.Plot, on: string, n: number, draw: (number) -> ())
+	local laid = 0
+	for _ = 1, n * 12 do
+		local x, z = w:rand(-184, 184), w:rand(-240, 108)
+		local h, top = plot.at(x, z)
+		local yard = z > 14 and abs(x) > 32 and abs(x) < 54
+		if laid < n and top == on and h > -2 and h < 7 and (yard or z < 10 and Realm.outside(x, z) < 5) and Realm.far(x, z) > 52 then
+			laid += 1
+			w:object(x, h, z, w:rand(360), function()
+				draw(laid)
 			end)
 		end
 	end
