@@ -368,81 +368,105 @@ export type ClothOpts = {
 	top: { V }, -- left, middle, right end of the upper edge, measured from the bone
 	long: number, -- from the edge to the hem
 	wide: { number }, -- how wide it hangs at the edge and at the hem
-	rows: number?, cols: number?, -- cols has to be odd: the strip in the middle lies flat, for a mark
-	core: number?, -- width of that strip
-	full: { number }?, -- how much more cloth than width, at the edge and at the hem: deeper folds. Default 1.03 and 1.16
-	thick: number?, back: number?, legs: { { any } }?, -- legs: { { bone, thickness, half its length } }
-	weight: number?, drag: number?, ropes: number?,
-	color: any, -- one colour, or two that take turns from fold to fold. false: only the bones, you draw on them yourself
+	rows: number?, cols: number?, -- how many pieces. cols has to be odd. 9, 13 or 17 end on a ridge
+	ropes: number?, knots: number?, -- how fine it moves: 5 and 8 for yourself, 3 and 5 nearby, 1 and 4 far away
+	core: number?, -- width of the strip in the middle that has no folds, for a mark
+	full: { number }?, -- how much more cloth than width, at the edge and at the hem: deeper folds. Default 1.03 and 1.2
+	cut: { number }?, -- how much of the length every rope shows, for a hem that is not straight
+	thick: number?, back: number?,
+	legs: { { any } }?, -- limbs it stays clear of: { { bone, thickness, half its length } }
+	boards: { { any } }?, -- and flat things that hang down from their bone in front of it, like coat tails: { { bone, width, length, thickness } }
+	over: any, gap: number?, -- another cloth that this one lies on, and how far from it
+	weight: number?, drag: number?, calm: number?, firm: number?, pace: number?,
+	color: any, -- one colour, or a function(row, col, fold) that names one. fold: 1 on a ridge, -1 in a valley. false: only the bones
 	mat: string?, d: number?,
 }
+-- What s:cloth hands back: the names of its bones. The outside of the cloth is +z.
+export type Sewn = {
+	number: number, cells: { { string } }, -- row by row
+	hem: { string }, left: { string }, right: { string }, -- along the edges, +x or +y runs along them
+	rest: Cloth.Rest, -- sizes and places while it hangs still
+}
 
--- A cloth that hangs from a bone and flows by itself, made of rows * cols pieces. Every piece is a bone: rows[row][col] is its name and
--- sizes[row] = { width, height }, so hems and marks can hang on it. The outside of the cloth is +z.
-function Sheet.cloth(self: Builder, name: string, bone: string, o: ClothOpts): ({ { string } }, { { number } })
+-- A cloth that hangs from a bone and flows by itself, see Kit/Cloth. Every one of its pieces is a bone, so hems and marks can hang on it.
+function Sheet.cloth(self: Builder, name: string, bone: string, o: ClothOpts): Sewn
 	local b = assert(self.index[bone], `{self.id}: cloth {name} hangs on {bone}, which does not exist`)
-	local rows, cols = o.rows or 4, o.cols or 5
-	local thick, core = o.thick or 0.07, o.core or o.wide[1] / cols
-	local full: { number } = o.full or { 1.03, 1.16 }
-	local span, cloth, cores, seams, sign, names, sizes = {}, {}, {}, {}, {}, {}, {}
-	for line = 0, rows do
-		local x = line / rows
-		local wide = o.wide[1] + (o.wide[2] - o.wide[1]) * x
-		local middle = if cols == 1 then wide else core * (0.86 + 0.14 * wide / o.wide[1])
-		span[line + 1], cores[line + 1] = wide, middle
-		cloth[line + 1] = wide * (full[1] + (full[2] - full[1]) * x)
-		local list = {}
-		local half = (cols - 1) / 2
-		for i = 0, cols do
-			local at = if cols == 1 then i else if i <= half then i / half * (0.5 - middle / wide / 2) else 0.5 + middle / wide / 2 + (i - half - 1) / half * (0.5 - middle / wide / 2)
-			list[i + 1] = at
-		end
-		seams[line + 1] = list
-	end
-	local half = (cols - 1) / 2
-	for i = 0, cols do -- the strip in the middle stands out, the folds go in and out from there
-		local far = if i <= half then half - i else i - half - 1
-		sign[i + 1] = if cols == 1 then 0 elseif far % 2 == 0 then 1 else -1
-	end
+	local rows, cols, ropes = o.rows or 6, o.cols or 9, o.ropes or 3
 	local top = {}
 	for i, p in o.top do
 		top[i] = Vector3.new(p[1], p[2], p[3])
 	end
-	local step = o.long / rows
-	local legs = {}
+	local body = {}
 	for _, leg in o.legs or {} do
-		local index = assert(self.index[leg[1]], `{self.id}: cloth {name} needs bone {leg[1]}`)
-		table.insert(legs, index)
-		table.insert(legs, leg[2])
-		table.insert(legs, leg[3])
+		table.insert(body, (assert(self.index[leg[1]], `{self.id}: cloth {name} needs bone {leg[1]}`)))
+		table.insert(body, leg[2])
+		table.insert(body, leg[3])
 	end
-	local cells = {}
-	for row = 1, rows do
-		names[row] = {}
-		local wide = (cloth[row] + cloth[row + 1]) / 2
-		local middle = (cores[row] + cores[row + 1]) / 2
-		local each = if cols == 1 then wide else (wide - middle) / (cols - 1)
-		sizes[row] = { each, step, middle }
+	local boards: { number } = {}
+	for _, board in o.boards or {} do
+		table.insert(boards, (assert(self.index[board[1]], `{self.id}: cloth {name} needs bone {board[1]}`)))
+		table.insert(boards, board[2] / 2)
+		table.insert(boards, board[3])
+		table.insert(boards, board[4])
+	end
+	local def, rest = Cloth.make({
+		bone = b, top = top, long = o.long, wide = o.wide, rows = rows, cols = cols, ropes = ropes, knots = o.knots or 4, core = o.core or 0,
+		full = o.full or { 1.03, 1.2 }, cut = o.cut, back = o.back or 0, body = body, boards = boards, over = if o.over then o.over.number else 0, on = if o.over then self.cloths[o.over.number] else nil, gap = o.gap or 0.1,
+		weight = o.weight or 50, drag = o.drag or 2.6, calm = o.calm or 5, firm = o.firm or 9, pace = o.pace or 120,
+	})
+	table.insert(self.cloths, def)
+	local thick = o.thick or 0.03
+	local function piece(own: string, at: Vector3, into: { number }): string
+		self:bone(own, bone, { at.X, at.Y, at.Z })
+		local index = self.index[own]
+		table.insert(into, index)
+		self.laid[index] = true
+		return own
+	end
+	local out: Sewn = { number = #self.cloths, cells = {}, hem = {}, left = {}, right = {}, rest = rest }
+	for r = 1, rows do
+		local list = {}
 		for i = 1, cols do
-			local own = `{name}{row}_{i}`
-			local u = (seams[row][i] + seams[row][i + 1] + seams[row + 1][i] + seams[row + 1][i + 1]) / 4 - 0.5
-			local at = top[2] + Vector3.new(u * (span[row] + span[row + 1]) / 2, -(row - 0.5) * step, 0.05 * row)
-			self:bone(own, bone, { at.X, at.Y, at.Z })
-			names[row][i] = own
-			local index = self.index[own]
-			table.insert(cells, index)
-			self.laid[index] = true
+			local size = rest.size[r][i]
+			list[i] = piece(`{name}{r}_{i}`, rest.cells[r][i].Position, def.cells)
 			if o.color then
-				local color = if type(o.color) == "table" then o.color[(i + (if cols % 4 == 1 then 0 else 1)) % 2 + 1] else o.color
-				self:box(own, { if i == half + 1 then middle * 1.02 else each * 1.04, step * 1.06, thick }, nil, color, { mat = o.mat, d = o.d })
+				local color = if type(o.color) == "function" then (o.color :: any)(r, i, rest.fold[r][i]) else o.color
+				-- the pieces reach over each other by a hair, so that no light falls between them when it bends
+				self:box(list[i], { size.X + (if cols > 1 then thick * 0.6 else 0), size.Y * 1.03 + thick * 0.6, thick }, nil, color, { mat = o.mat, d = o.d })
 			end
 		end
+		out.cells[r] = list
+		out.left[r] = piece(`{name}L{r}`, rest.cells[r][1].Position, def.left)
+		out.right[r] = piece(`{name}R{r}`, rest.cells[r][cols].Position, def.right)
 	end
-	table.insert(self.cloths, {
-		bone = b, top = top, ropes = o.ropes or 3, rows = rows, cols = cols, step = step, span = span, cloth = cloth, core = cores, u = seams, sign = sign,
-		cells = cells, back = o.back or 0, legs = legs, thick = thick, weight = o.weight or 26, drag = o.drag or 2.4,
-	})
-	return names, sizes
+	for i = 1, cols do
+		out.hem[i] = piece(`{name}H{i}`, rest.cells[rows][i].Position, def.hem)
+	end
+	return out
+end
+
+-- Sews something flat onto a cloth. fn(bone) draws it as if on a stiff board in the middle of one piece. Afterwards every shape
+-- hangs on the piece it really lies on, so the whole thing bends with the cloth.
+function Sheet.sew(self: Builder, cloth: Sewn, row: number, col: number, fn: (bone: string) -> ())
+	local first = #self.shapes + 1
+	fn(cloth.cells[row][col])
+	local board = cloth.rest.cells[row][col]
+	for i = first, #self.shapes do
+		local shape = self.shapes[i]
+		local at = board * shape.offset
+		local best, near: number = shape.bone, math.huge
+		local from = board
+		for r, list in cloth.rest.cells do
+			for c, cell in list do
+				local off = cell.Position - at.Position
+				local far = off.X * off.X + off.Y * off.Y
+				if far < near then
+					best, near, from = self.index[cloth.cells[r][c]], far, cell
+				end
+			end
+		end
+		shape.bone, shape.offset = best, from:Inverse() * at
+	end
 end
 
 -- Runs fn for the left (-1, "L") and the right (1, "R") side.

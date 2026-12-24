@@ -1,12 +1,15 @@
 --!strict
 -- A plain player figure, for previews only. The game uses the player's own avatar. It has the joints of a real one, so it can
 -- wear the robe: Standin(accent, { clan = "saltHerons", rank = 1 }). Without the second value it wears that of a rookie.
+-- bond = { stage = 3, main = ..., light = ..., wing = "skin" } adds what the bond with a beast does to its player.
 local Avatar = require(script.Parent.Avatar)
 local Sheet = require(script.Parent.Sheet)
 
-return function(accent: Color3, wears: { clan: string?, rank: number?, fine: number?, bare: boolean? }?)
+type Bond = { stage: number, main: Color3, light: Color3, wing: string? }
+
+return function(accent: Color3, wears: { clan: string?, rank: number?, fine: number?, bare: boolean?, bond: Bond? }?)
 	local clan, rank, fine = wears and wears.clan or "lanternMoths", wears and wears.rank or 1, wears and wears.fine or 3
-	local s = Sheet.new(`standin {clan} {rank} {fine}`)
+	local s = Sheet.new(`standin {clan} {rank} {fine} {if wears and wears.bond then wears.bond.stage else 0}`)
 	local b = Avatar.plain
 	s:palette({ skin = "F2C79E", shirt = "D9D4E6", trousers = "33304A", shoe = "1B1830", hair = "3A2A22", eye = "1B1830" })
 	s.colors.accent = accent
@@ -52,6 +55,10 @@ return function(accent: Color3, wears: { clan: string?, rank: number?, fine: num
 		Waist = { { 0, -9, 0, 0 } }, HipL = { { 0, 12, 0, 0 } }, HipR = { { 0, 12, 0, 0 } }, KneeL = { { 0, -40, 0, 0 } }, KneeR = { { 0, -40, 0, 0 } },
 		ElbowL = { { 0, 62, 0, 0 } }, ElbowR = { { 0, 62, 0, 0 } }, ShoulderL = { { 0, 0, 0, -6 } }, ShoulderR = { { 0, 0, 0, 6 } }, Neck = { { 0, 7, 0, 0 } },
 	} })
+	s:clip("jump", { length = 0.5, loop = true, keys = {
+		ShoulderL = { { 0, 40, 0, -34 } }, ShoulderR = { { 0, 40, 0, 34 } }, ElbowL = { { 0, 34, 0, 0 } }, ElbowR = { { 0, 34, 0, 0 } }, Waist = { { 0, -5, 0, 0 } },
+		HipL = { { 0, 34, 0, 0 } }, HipR = { { 0, -10, 0, 0 } }, KneeL = { { 0, -58, 0, 0 } }, KneeR = { { 0, -34, 0, 0 } },
+	} })
 	s:clip("cast", { length = 0.7, hit = 0.18, keys = {
 		ShoulderR = { { 0, 0, 0, 5 }, { 0.12, -40, 0, 8 }, { 0.2, 98, 0, 4, e = "in" }, { 0.45, 94, 0, 4 }, { 0.7, 0, 0, 5 } }, ElbowR = { { 0, 10, 0, 0 }, { 0.12, 60, 0, 0 }, { 0.2, 4, 0, 0 }, { 0.5, 4, 0, 0 }, { 0.7, 10, 0, 0 } },
 		Waist = { { 0, 0, 0, 0 }, { 0.12, 3, -18, 0 }, { 0.2, -7, 16, 0, e = "in" }, { 0.45, -6, 14, 0 }, { 0.7, 0, 0, 0 } }, HipL = { { 0, 0, 0, 0 }, { 0.2, 16, 0, 0 }, { 0.5, 15, 0, 0 }, { 0.7, 0, 0, 0 } }, HipR = { { 0, 0, 0, 0 }, { 0.2, -20, 0, 0 }, { 0.5, -18, 0, 0 }, { 0.7, 0, 0, 0 } },
@@ -60,13 +67,15 @@ return function(accent: Color3, wears: { clan: string?, rank: number?, fine: num
 		ShoulderR = { { 0, 0, 0, 5 }, { 0.3, 165, 0, 26 }, { 0.9, 162, 0, 26 }, { 1.3, 0, 0, 5 } }, ShoulderL = { { 0, 0, 0, -5 }, { 0.3, 165, 0, -26 }, { 0.9, 162, 0, -26 }, { 1.3, 0, 0, -5 } },
 		Waist = { { 0, 0, 0, 0 }, { 0.3, 12, 0, 0 }, { 0.9, 11, 0, 0 }, { 1.3, 0, 0, 0 } },
 	} })
-	if not (wears and wears.bare) then
-		local looks = script.Parent.Parent:FindFirstChild("Looks")
-		local robes = looks and looks:FindFirstChild("Robes")
-		local robe = robes and robes:FindFirstChild("robe")
-		if robe then
-			(require :: any)(robe)(s, { clan = clan, rank = rank, fine = fine, body = b })
-		end
+	local looks = script.Parent.Parent:FindFirstChild("Looks")
+	local robes = looks and looks:FindFirstChild("Robes")
+	local robe, marks = robes and robes:FindFirstChild("robe"), robes and robes:FindFirstChild("bond")
+	if robe and not (wears and wears.bare) then
+		(require :: any)(robe)(s, { clan = clan, rank = rank, fine = fine, body = b })
+	end
+	local bond = wears and wears.bond
+	if marks and bond then
+		(require :: any)(marks)(s, { stage = bond.stage, main = bond.main, light = bond.light, wing = bond.wing, fine = fine, body = b })
 	end
 	return s:finish()
 end

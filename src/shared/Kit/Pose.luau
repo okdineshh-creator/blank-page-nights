@@ -102,6 +102,14 @@ function Pose.chase(self: Pose, name: string, want: number, dt: number, stiff: n
 	return s[1]
 end
 
+-- A sudden push on a spring of chase: a spell throws wings open.
+function Pose.kick(self: Pose, name: string, push: number)
+	local s = self.spring[name]
+	if s then
+		s[2] += push
+	end
+end
+
 -- A push of air against every cloth on this body: a spell going off, a landing, a blow. In the world, studs a second.
 function Pose.blow(self: Pose, push: Vector3)
 	for _, state in self.cloths do
@@ -684,7 +692,7 @@ function Pose.update(self: Pose, root: CFrame, dt: number)
 		end
 	end
 	for i, def in sheet.cloths do
-		Cloth.step(def, self.cloths[i], world, dt, self.wind)
+		Cloth.step(def, self.cloths[i], world, dt, self.wind, self.cloths[def.over], sheet.cloths[def.over])
 	end
 	if #sheet.trails > 0 then
 		self:mark(dt)
@@ -720,9 +728,37 @@ local function bend(a: Vector3, b: Vector3, c: Vector3, e: Vector3, u: number): 
 	return (b * 2 + (c - a) * u + (a * 2 - b * 5 + c * 4 - e) * u2 + (b * 3 - a - c * 3 + e) * u3) * 0.5
 end
 
--- Draws those slashes: one curved blade of light, thin where it began and full where the weapon is now.
--- paint(name) turns a palette name into the colour it has right now.
-local WHITE = Color3.new(1, 1, 1)
+-- a place on such a path. f: which mark, with parts in between, share: 0 at the foot of the blade, 1 at its tip
+local function path(list: { Slash }, f: number, share: number): Vector3
+	local n = #list
+	local k = math.clamp(math.floor(f), 1, n - 1)
+	local o, p, q, r = list[math.max(1, k - 1)], list[k], list[k + 1], list[math.min(n, k + 2)]
+	local tip = bend(o.b, p.b, q.b, r.b, f - k)
+	return if share >= 1 then tip else bend(o.a, p.a, q.a, r.a, f - k):Lerp(tip, share)
+end
+
+-- the colours of a slash, kept so that the same colour always hands over the same tables
+type Tint = { body: { Color3 }, edge: { Color3 } }
+local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
+local tints: { [number]: Tint } = {}
+local function tintOf(color: Color3): Tint
+	local r, g, b = math.floor(color.R * 24 + 0.5), math.floor(color.G * 24 + 0.5), math.floor(color.B * 24 + 0.5)
+	local key = r * 625 + g * 25 + b
+	local tint = tints[key]
+	if not tint then
+		tint = { body = { color:Lerp(BLACK, 0.45), color }, edge = { color, color:Lerp(WHITE, 0.75) } }
+		tints[key] = tint
+	end
+	return tint
+end
+
+-- Draws those slashes: a curved blade of light that always shows its full side, nothing where it began and wide where
+-- the weapon is now, with a hard bright line along the tip. paint(name) turns a palette name into the colour it has right now.
+local PARTS = 3
+local GROW: { { number } } = {}
+for j = 1, PARTS do
+	GROW[j] = { ((j - 1) / PARTS) ^ 1.3, (j / PARTS) ^ 1.3 }
+end
 function Pose.ribbons(self: Pose, d: any, paint: (string) -> Color3)
 	for i, trail in self.sheet.trails do
 		local list = self.slashes[i]
@@ -731,35 +767,22 @@ function Pose.ribbons(self: Pose, d: any, paint: (string) -> Color3)
 		for k = 1, n do
 			hot = math.max(hot, list[k].heat)
 		end
-		if hot > 0.05 and n > 1 then
-			local color = paint(trail.color)
-			local many = if d.low then 7 else 16
-			local tip0, foot0 = list[1].b, list[1].a
-			for j = 1, many do
-				local f = 1 + j / many * (n - 1)
-				local k = math.clamp(math.floor(f), 1, n - 1)
-				local u = f - k
-				local p, q = list[k], list[k + 1]
-				local o, r = list[math.max(1, k - 1)], list[math.min(n, k + 2)]
-				local tip, foot = bend(o.b, p.b, q.b, r.b, u), bend(o.a, p.a, q.a, r.a, u)
-				local x = (j - 0.5) / many
-				local alpha = (p.heat + (q.heat - p.heat) * u) * math.min(1, x * 1.7)
-				local edge = (tip + tip0) / 2
-				local blade = edge - (foot + foot0) / 2
-				local long = blade.Magnitude
-				local go = tip - tip0
-				if alpha > 0.05 and long > 0.05 then
-					local side = blade / long
-					local y = go - side * go:Dot(side)
-					if y.Magnitude > 0.004 then
-						local cf = CFrame.fromMatrix(edge, side, y.Unit)
-						local wide, tall = long * (0.06 + 0.72 * x ^ 1.5), go.Magnitude * 1.25 + 0.03
-						d:box(cf * CFrame.new(-wide / 2, 0, 0), Vector3.new(wide, tall, 0.04), color, 0.72 * alpha)
-						d:box(cf * CFrame.new(-wide * 0.16, 0, 0), Vector3.new(wide * 0.32, tall, 0.07), color:Lerp(WHITE, 0.6), 0.85 * alpha)
-						d:box(cf, Vector3.new(long * (0.03 + 0.07 * x), tall, 0.1), WHITE, alpha)
-					end
+		if hot > 0.05 and n > 2 then
+			local tint = tintOf(paint(trail.color))
+			local long = (list[n].b - list[n].a).Magnitude
+			for j = 1, PARTS do
+				local from, to = 1 + (j - 1) / PARTS * (n - 1), 1 + j / PARTS * (n - 1)
+				local heat = math.max(list[math.floor(from)].heat, list[math.floor(to)].heat)
+				local w0, w1 = GROW[j][1], GROW[j][2]
+				for k = 1, if heat < 0.05 then 0 elseif d.low then 1 else 2 do
+					-- first the broad body in the middle of the blade, then the line its tip cuts
+					local share = if k == 1 then 0.55 else 1
+					local p, q = path(list, from, share), path(list, to, share)
+					local x, y = path(list, from + (to - from) / 3, share), path(list, to - (to - from) / 3, share)
+					local bend1, bend2 = (p * -5 + x * 18 - y * 9 + q * 2) / 6, (p * 2 - x * 9 + y * 18 - q * 5) / 6
+					local wide = if k == 1 then long * 1.15 else 0.05 + long * 0.13
+					d:lick(p, bend1, bend2, q, wide * w0, wide * w1, if k == 1 then tint.body else tint.edge, GROW[j], heat, if k == 1 then "soft" else "hard")
 				end
-				tip0, foot0 = tip, foot
 			end
 		end
 	end

@@ -39,6 +39,7 @@ local UP = Vector3.new(0, 1, 0)
 local TAU = 2 * math.pi
 local PAPER, INK = Color3.fromHex("FBF8F0"), Color3.fromHex("14121A")
 local WHITE = Color3.new(1, 1, 1)
+local OLD, SLATE = Color3.fromHex("B9AC92"), Color3.fromHex("15121B") -- paper of a beast that draws its own page
 
 local Cutscene = {}
 Cutscene.Opening = 0.8
@@ -55,6 +56,9 @@ function Cutscene.new(entry: any, c: any, opening: number, side: number?): Line
 	local long: any = entry.length
 	local length: number = if type(long) == "function" then (long :: any)(c) else long
 	local rate, begin, late = own / real, 0, 0
+	-- scene.page = function(d, cf, x, out, t, c): what is drawn on the page that stops, instead of the eye.
+	-- x 0 to 1: how much of it is there. out 0 to 1: the camera dives into it. cf: middle of the page, its face along -z
+	c.page = if entry.scene then entry.scene.page else nil
 	if first <= 0 then
 		rate = math.clamp(rate, 1, 2)
 		begin = math.max(0, own - real * rate)
@@ -114,6 +118,8 @@ function Cutscene.opening(d: Draw, now0: number, c: any, side: number?, long: nu
 	local t = now0 * Cutscene.Opening / (long or Cutscene.Opening) -- all times below are those of the longest one
 	local s = side or -1
 	local col = c.color
+	local own: any = c.page
+	local paper = if own then OLD else PAPER
 	local root: CFrame = c.root
 	local now = still(t)
 	local mid = root.Position
@@ -151,7 +157,7 @@ function Cutscene.opening(d: Draw, now0: number, c: any, side: number?, long: nu
 			spot = mouth:Lerp(spot, math.min(1, x * 2.2))
 			local cf = CFrame.lookAt(spot, Vector3.new(mid.X, spot.Y, mid.Z)) * CFrame.Angles(math.sin(now * 15 + i) * 0.7, math.cos(now * 12 + i * 2) * 0.5, a)
 			local w = 0.85 + 0.35 * r2
-			d:box(cf, Vector3.new(w, w * 1.35, 0.05), PAPER, 1, "smooth")
+			d:box(cf, Vector3.new(w, w * 1.35, 0.05), paper, 1, "smooth")
 			if not d.low then
 				d:box(cf * CFrame.new(0, w * 0.25, -0.03), Vector3.new(w * 0.66, 0.08, 0.05), if i % 3 == 0 then col.main else INK, 1, "smooth")
 				d:box(cf * CFrame.new(-w * 0.08, 0, -0.03), Vector3.new(w * 0.5, 0.08, 0.05), INK, 1, "smooth")
@@ -161,27 +167,31 @@ function Cutscene.opening(d: Draw, now0: number, c: any, side: number?, long: nu
 	-- the page that stops
 	if t > 0.24 then
 		local cf = pageAt(t, c, s)
-		d:box(cf, Vector3.new(2.5, 3.2, 0.06), PAPER, 1, "smooth")
+		d:box(cf, Vector3.new(2.5, 3.2, 0.06), if own then SLATE else PAPER, 1, "smooth")
 		for side2 = -1, 1, 2 do
-			d:box(cf * CFrame.new(side2 * 1.12, 0, -0.04), Vector3.new(0.05, 2.9, 0.05), col.deep, 1, "smooth")
-			d:box(cf * CFrame.new(0, side2 * 1.46, -0.04), Vector3.new(2.28, 0.05, 0.05), col.deep, 1, "smooth")
+			d:box(cf * CFrame.new(side2 * 1.12, 0, -0.04), Vector3.new(0.05, 2.9, 0.05), if own then col.main else col.deep, 1, "smooth")
+			d:box(cf * CFrame.new(0, side2 * 1.46, -0.04), Vector3.new(2.28, 0.05, 0.05), if own then col.main else col.deep, 1, "smooth")
 		end
-		local open = Ease.back(Ease.at(t, Cutscene.Stop + 0.02, Cutscene.Stop + 0.1)) -- it snaps open
-		local wake = math.max(0.045, open)
-		-- lashes, white, iris, slit
-		d:ball(cf * CFrame.new(0, 0, -0.05), Vector3.new(2.06, 1.24 * wake + 0.12, 0.08), INK, 1, "smooth")
-		d:ball(cf * CFrame.new(0, 0, -0.08), Vector3.new(1.84, 1.04 * wake, 0.09), WHITE, 1, "smooth")
-		if open > 0.1 then
-			local look = 0.16 * (1 - Ease.back(Ease.at(t, Cutscene.Stop + 0.1, Cutscene.Dive - 0.03)))
-			local iris = cf * CFrame.new(look, 0, -0.12)
-			d:ball(iris, Vector3.new(0.98, 0.98 * open, 0.09), col.deep, 1, "smooth")
-			d:ball(iris * CFrame.new(0, 0, -0.03), Vector3.new(0.86, 0.86 * open, 0.08), col.main, 1)
-			d:ball(iris * CFrame.new(0, -0.12 * open, -0.05), Vector3.new(0.56, 0.4 * open, 0.07), col.light, 1)
-			local slit = 0.26 - 0.13 * Ease.at(t, Cutscene.Stop + 0.08, Cutscene.Stop + 0.16) + 1.2 * Ease.inCubic(Ease.at(t, Cutscene.Dive, Cutscene.Opening))
-			d:ball(iris * CFrame.new(0, 0, -0.07), Vector3.new(slit, 0.76 * open, 0.07), INK, 1, "smooth")
-			d:ball(iris * CFrame.new(-0.2, 0.22, -0.1), Vector3.new(0.2, 0.2 * open, 0.06), WHITE, 1)
-			for i = -2, 2 do
-				d:cone(cf * CFrame.new(i * 0.38, (0.6 - 0.05 * i * i) * open, -0.05) * CFrame.Angles(0, 0, math.rad(-16 * i)), 0.07, 0.42 * open, INK, 1)
+		if own then
+			(own :: any)(d, cf, Ease.at(t, 0.3, Cutscene.Dive - 0.02), Ease.at(t, Cutscene.Dive - 0.04, Cutscene.Opening - 0.03), t, c)
+		else
+			local open = Ease.back(Ease.at(t, Cutscene.Stop + 0.02, Cutscene.Stop + 0.1)) -- it snaps open
+			local wake = math.max(0.045, open)
+			-- lashes, white, iris, slit
+			d:ball(cf * CFrame.new(0, 0, -0.05), Vector3.new(2.06, 1.24 * wake + 0.12, 0.08), INK, 1, "smooth")
+			d:ball(cf * CFrame.new(0, 0, -0.08), Vector3.new(1.84, 1.04 * wake, 0.09), WHITE, 1, "smooth")
+			if open > 0.1 then
+				local look = 0.16 * (1 - Ease.back(Ease.at(t, Cutscene.Stop + 0.1, Cutscene.Dive - 0.03)))
+				local iris = cf * CFrame.new(look, 0, -0.12)
+				d:ball(iris, Vector3.new(0.98, 0.98 * open, 0.09), col.deep, 1, "smooth")
+				d:ball(iris * CFrame.new(0, 0, -0.03), Vector3.new(0.86, 0.86 * open, 0.08), col.main, 1)
+				d:ball(iris * CFrame.new(0, -0.12 * open, -0.05), Vector3.new(0.56, 0.4 * open, 0.07), col.light, 1)
+				local slit = 0.26 - 0.13 * Ease.at(t, Cutscene.Stop + 0.08, Cutscene.Stop + 0.16) + 1.2 * Ease.inCubic(Ease.at(t, Cutscene.Dive, Cutscene.Opening))
+				d:ball(iris * CFrame.new(0, 0, -0.07), Vector3.new(slit, 0.76 * open, 0.07), INK, 1, "smooth")
+				d:ball(iris * CFrame.new(-0.2, 0.22, -0.1), Vector3.new(0.2, 0.2 * open, 0.06), WHITE, 1)
+				for i = -2, 2 do
+					d:cone(cf * CFrame.new(i * 0.38, (0.6 - 0.05 * i * i) * open, -0.05) * CFrame.Angles(0, 0, math.rad(-16 * i)), 0.07, 0.42 * open, INK, 1)
+				end
 			end
 		end
 		local ring = Ease.at(t, Cutscene.Stop + 0.02, Cutscene.Stop + 0.2)

@@ -79,27 +79,14 @@ return function(s: SheetModule.Builder, o: Wear)
 	local top = hh + 0.3
 	local low = hh - (if rank >= 6 then 0.7 else 0.54)
 	if fine >= 2 then
-		-- behind it is one flap that lies on the cape and lifts with it
-		local long = top - low
-		local flap = s:cloth("Mantle", "Chest", {
-			top = { { 0, top, hd - 0.06 }, { 0, top, hd - 0.06 }, { 0, top, hd - 0.06 } }, long = long, wide = { 2, 2 }, rows = 1, cols = 1, ropes = 1,
-			back = hd + 0.5, color = false, weight = 56, drag = 2.2,
-		})[1][1]
-		local up, tip = long / 2, -long / 2 - 0.34
-		s:tri(flap, { -0.42, up, 0 }, { 0.42, up, 0 }, { 0, tip, 0.06 }, 0.12, "cape")
+		-- its back is cloth and lies on the cape, see below
 		s:mirror(function(side)
-			s:tri(flap, { side * 0.42, up, 0 }, { side * (hw + 0.26), -up, -0.02 }, { 0, tip, 0.06 }, 0.12, "cape")
-			s:tri(flap, { side * 0.42, up, 0 }, { side * (hw + 0.26), -up, -0.02 }, { side * (hw + 0.2), up - 0.24, -0.3 }, 0.12, "fold")
 			s:tri("Chest", { side * 0.34, hh + 0.26, -0.44 }, { side * (hw + 0.2), low + 0.08, -hd - 0.24 }, { side * 0.22, low - 0.1, -hd - 0.2 }, 0.1, "cape")
 			s:tri("Chest", { side * 0.34, hh + 0.26, -0.44 }, { side * (hw + 0.2), low + 0.08, -hd - 0.24 }, { side * (hw + 0.72), hh + 0.02, -hd - 0.1 }, 0.1, "fold")
 			-- a line along its edge
-			local function line(bone: string, p: { number }, q: { number })
-				local from, to = Vector3.new(p[1], p[2], p[3]), Vector3.new(q[1], q[2], q[3])
-				s:box(bone, { 0.13, 0.13, (to - from).Magnitude + 0.06 }, nil, "trim", quiet)
-				s.shapes[#s.shapes].offset = CFrame.lookAt((from + to) / 2, to)
-			end
-			line(flap, { side * (hw + 0.26), -up, 0.01 }, { 0, tip, 0.09 })
-			line("Chest", { side * (hw + 0.2), low + 0.08, -hd - 0.27 }, { side * 0.22, low - 0.1, -hd - 0.23 })
+			local from, to = Vector3.new(side * (hw + 0.2), low + 0.08, -hd - 0.27), Vector3.new(side * 0.22, low - 0.1, -hd - 0.23)
+			s:box("Chest", { 0.13, 0.13, (to - from).Magnitude + 0.06 }, nil, "trim", quiet)
+			s.shapes[#s.shapes].offset = CFrame.lookAt((from + to) / 2, to)
 			-- and slopes from the collar down to the arms
 			local out = hw + b.arm.X * 0.86
 			local slope = CFrame.new(side * (0.34 + out) / 2, hh + 0.17, 0) * CFrame.Angles(0, 0, side * -0.2)
@@ -221,81 +208,127 @@ return function(s: SheetModule.Builder, o: Wear)
 	end)
 
 	-- ───────── cape ─────────
+	-- The colour of a piece of cloth: darker in the valleys of its folds and up under the mantle, clearest at the hem
+	local function tones(name: string, from: Color3, count: number): (row: number, col: number, fold: number) -> string
+		return function(row, _, fold)
+			local k = math.clamp(math.round(fold * 8), -8, 8)
+			local own = `{name}{row}_{k + 8}`
+			if not s.colors[own] then
+				local base = from:Lerp(INK, 0.3 * (1 - (row - 0.5) / count) ^ 1.3)
+				s.colors[own] = if k < 0 then base:Lerp(INK, -0.045 * k) else base:Lerp(Color3.new(1, 1, 1), 0.009 * k)
+			end
+			return own
+		end
+	end
 	local shoulder = hh - 0.06
 	local reach = down + h.Y + c.Y - 0.12 -- from the shoulders to the ground
-	local length = reach * ({ 0.7, 0.76, 0.82, 0.86, 0.89, 0.92, 0.93, 0.94, 0.95, 0.96 })[math.clamp(rank, 1, 10)]
-	local rows, cols = if fine == 3 then 6 elseif fine == 2 then 4 else 3, if fine == 3 then 7 elseif fine == 2 then 5 else 1
-	local hem = c.X * (1.62 + math.min(rank, 7) * 0.05)
-	local start = c.X * 1.02
-	local cells, sizes = s:cloth("Cape", "Chest", {
-		top = { { -start / 2, shoulder, hd + 0.08 }, { 0, shoulder + 0.02, hd + 0.12 }, { start / 2, shoulder, hd + 0.08 } },
-		long = length, wide = { start, hem }, rows = rows, cols = cols, core = 0.86, full = { 1.03, 1.22 }, back = hd + 0.2,
-		legs = if fine == 1 then nil else { { "LegL", 0.78, b.leg.Y / 2 }, { "LegR", 0.78, b.leg.Y / 2 }, { "ShinL", 0.92, b.shin.Y / 2 }, { "ShinR", 0.92, b.shin.Y / 2 } },
-		ropes = if fine == 1 then 1 else 3, color = if cols == 1 then "cape" else { "cape", "fold" }, weight = 54, drag = 2.8,
+	local length = reach * ({ 0.76, 0.8, 0.84, 0.87, 0.9, 0.92, 0.93, 0.94, 0.95, 0.96 })[math.clamp(rank, 1, 10)]
+	local rows, cols = if fine == 3 then 14 elseif fine == 2 then 6 else 5, if fine == 3 then 17 elseif fine == 2 then 9 else 3
+	local ropes = if fine == 3 then 5 elseif fine == 2 then 3 else 1
+	local hem = c.X * (1.74 + math.min(rank, 7) * 0.06)
+	local start = c.X * 1.04
+	-- what is in its way: the legs, or the coat tails that hang behind them, and the arms
+	local limbs: { { any } }, tails: { { any } } = {}, {}
+	if fine >= 2 then
+		for _, L in { "L", "R" } do
+			if fine == 3 then
+				table.insert(tails, { `Back{L}1`, wide * 1.04, first, 0.16 })
+				table.insert(tails, { `Back{L}2`, wide * 1.2, long - first, 0.18 })
+				table.insert(limbs, { "Fore" .. L, b.fore.Z / 2 + 0.16, b.fore.Y / 2 })
+			else
+				table.insert(limbs, { "Leg" .. L, b.leg.Z / 2 + 0.24, b.leg.Y / 2 })
+				table.insert(limbs, { "Shin" .. L, b.shin.Z / 2 + 0.28, b.shin.Y / 2 })
+			end
+		end
+	end
+	-- how far down something else lies on it: no trim is needed there
+	local hidden = if rank >= 6 then 1.5 else top - low + 0.1
+	local cloth = s:cloth("Cape", "Chest", {
+		top = { { -start / 2, shoulder, hd + 0.08 }, { 0, shoulder + 0.02, hd + 0.14 }, { start / 2, shoulder, hd + 0.08 } },
+		long = length, wide = { start, hem }, rows = rows, cols = cols, ropes = ropes, knots = if fine == 3 then 8 elseif fine == 2 then 5 else 4,
+		core = 1.3, full = { 1.03, 1.27 }, back = hd + 0.2, legs = limbs, boards = tails, color = tones("cape", cape, rows), weight = 54, drag = 2.8, firm = 22, pace = if fine == 3 then 120 else 60,
 	})
-	local last = cells[rows]
-	local size = sizes[rows]
-	for i, name in last do
-		local across = if i == (cols + 1) / 2 then size[3] else size[1]
-		s:box(name, { across * 1.06, if rank >= 3 then 0.2 else 0.15, 0.12 }, { 0, -size[2] / 2 + 0.06, 0.01 }, "trim", quiet)
+	local cells = cloth.cells
+	local rest = cloth.rest
+	local cord = if rank >= 3 then 0.19 else 0.15
+	for i, name in cloth.hem do
+		local across = rest.hem[i] + 0.04
+		s:box(name, { across, cord, 0.065 }, { 0, cord / 2 - 0.05, 0.005 }, "trim", quiet)
 		if rank >= 7 then -- a burning line above it
-			s:box(name, { across * 1.05, 0.07, 0.14 }, { 0, -size[2] / 2 + 0.24, 0.01 }, "glow", { mat = "neon", shadow = false })
+			s:box(name, { across, 0.06, 0.075 }, { 0, cord + 0.03, 0.005 }, "glow", { mat = "neon", shadow = false })
 		end
 		if rank >= 6 and fine == 3 and i % 2 == 0 then -- the hem ends in points
-			s:wedge(name, { 0.07, 0.42, across * 0.5 }, { -across * 0.25, -size[2] / 2 - 0.2, 0 }, "cape", { rot = { 180, 90, 0 } })
-			s:wedge(name, { 0.07, 0.42, across * 0.5 }, { across * 0.25, -size[2] / 2 - 0.2, 0 }, "cape", { rot = { 180, -90, 0 } })
+			local wide = rest.hem[i] * 0.95
+			s:wedge(name, { 0.05, 0.36, wide / 2 }, { -wide / 4, -0.2, 0 }, "cape", { rot = { 180, 90, 0 } })
+			s:wedge(name, { 0.05, 0.36, wide / 2 }, { wide / 4, -0.2, 0 }, "cape", { rot = { 180, -90, 0 } })
 		end
 	end
 	if fine >= 2 then -- a line down both sides
-		for row = 1, rows do
-			local each = sizes[row]
-			for _, i in { 1, cols } do
-				local side = if i == 1 then -1 else 1
-				s:box(cells[row][i], { 0.12, each[2] * 1.08, 0.11 }, { side * (each[1] / 2 - 0.04), 0, 0.01 }, "trim", quiet)
-			end
+		for row = math.max(1, math.floor(hidden / length * rows)), rows do
+			s:box(cloth.left[row], { 0.1, rest.left[row] * 1.04 + 0.02, 0.06 }, { 0.03, 0, 0.005 }, "trim", quiet)
+			s:box(cloth.right[row], { 0.1, rest.right[row] * 1.04 + 0.02, 0.06 }, { -0.03, 0, 0.005 }, "trim", quiet)
 		end
 	end
 	-- the mark of the clan between the shoulders, just below the mantle
 	local middle = (cols + 1) / 2
+	local tall = length / rows
 	if fine >= 2 then
-		local tall = sizes[1][2]
-		local want = if rank >= 6 then 1.98 else 1.66
+		local want = if rank >= 6 then 2.24 else 1.78
 		local row = math.clamp(math.round(want / tall + 0.5), 1, rows)
-		Marks[o.clan and clan.emblem or ""](s, cells[row][middle], 0.62, fine, (row - 0.5) * tall - want)
+		s:sew(cloth, row, middle, function(bone)
+			Marks[o.clan and clan.emblem or ""](s, bone, 0.62, fine, (row - 0.5) * tall - want)
+		end)
 	else
-		s:box(cells[2][1], { 0.8, 0.8, 0.1 }, { 0, 0.1, 0.03 }, "trim", { rot = { 0, 0, 45 }, shadow = false })
+		s:box(cells[2][2], { 0.8, 0.8, 0.1 }, { 0, -0.1, 0.03 }, "trim", { rot = { 0, 0, 45 }, shadow = false })
 	end
 	if rank >= 5 and fine >= 2 then -- stars sewn along the hem, the whole sky from Night Sovereign on
 		local sky = rank >= 8
-		for r = if sky then 2 else rows - 1, rows do
-			for i = 1, cols do
-				local n = r * 7 + i * 3
-				local near = math.abs(i - middle) < 2 and r < rows - 1 -- the mark stays clear
-				if (if sky then not near else (i + r) % 2 == 0 and i ~= middle) then
-					local big = 0.05 + 0.09 * Ease.rand(n + 0.4) ^ 2
-					s:box(cells[r][i], { big, big, 0.1 }, { (Ease.rand(n) - 0.5) * sizes[r][1] * 0.6, (Ease.rand(n + 0.7) - 0.35) * sizes[r][2] * 0.6, 0.015 }, "glow", { rot = { 0, 0, 45 }, mat = "neon", shadow = false })
-				end
+		local many = (if sky then 30 else 12) * (if fine == 3 then 1 else 0.5)
+		for n = 1, many do
+			local r = rows - math.floor(Ease.rand(n * 1.7) ^ 1.5 * (if sky then rows - 2 else 3))
+			local i = 1 + math.floor((n * 0.618034 % 1) * cols)
+			local far = math.abs(r - 0.5 - (if rank >= 6 then 2.24 else 1.78) / tall) * tall
+			if far > 1 or math.abs(rest.cells[r][i].X) > 0.95 then -- the mark stays clear
+				local big = 0.05 + 0.09 * Ease.rand(n + 0.4) ^ 2
+				local size = rest.size[r][i]
+				s:box(cells[r][i], { big, big, 0.05 }, { (Ease.rand(n) - 0.5) * size.X * 0.5, (Ease.rand(n + 0.7) - 0.5) * size.Y * 0.7, 0.02 }, "glow", { rot = { 0, 0, 45 }, mat = "neon", shadow = false })
 			end
 		end
 	end
-	if rank >= 6 and fine >= 2 then -- a second, shorter cape over the first
-		local over = s:cloth("Over", "Chest", {
-			top = { { -start / 2 - 0.06, shoulder + 0.04, hd + 0.3 }, { 0, shoulder + 0.06, hd + 0.36 }, { start / 2 + 0.06, shoulder + 0.04, hd + 0.3 } },
-			long = 1.15, wide = { start + 0.12, start * 1.22 }, rows = 1, cols = if fine == 3 then 7 else 5, core = 0.6, full = { 1.02, 1.12 }, back = hd + 0.36,
-			color = { "fold", "robe" }, weight = 58, drag = 2.7,
+
+	-- ───────── what lies on the cape: a second, shorter one, and the back of the mantle ─────────
+	if fine >= 2 then
+		local under = cloth
+		if rank >= 6 then
+			local many = if fine == 3 then 13 else 9
+			local over = s:cloth("Over", "Chest", {
+				top = { { -start / 2 - 0.06, shoulder - 0.06, hd + 0.16 }, { 0, shoulder - 0.04, hd + 0.24 }, { start / 2 + 0.06, shoulder - 0.06, hd + 0.16 } },
+				long = 1.54, wide = { start + 0.12, start * 1.34 }, rows = if fine == 3 then 4 else 3, cols = many, ropes = 3, knots = 3, core = 0.5, full = { 1.02, 1.2 },
+				back = hd + 0.3, over = under, gap = 0.14, color = tones("over", s.colors.fold:Lerp(s.colors.robe, 0.45), 4), weight = 56, drag = 2.6, pace = 60,
+			})
+			for i, name in over.hem do
+				s:box(name, { over.rest.hem[i] + 0.035, 0.1, 0.06 }, { 0, 0.02, 0.005 }, "trim", quiet)
+			end
+			under = over
+		end
+		local side = hw + 0.38
+		local mantle = s:cloth("Mantle", "Chest", {
+			top = { { -side, hh + 0.1, hd + 0.1 }, { 0, top + 0.02, hd + 0.2 }, { side, hh + 0.1, hd + 0.1 } }, long = top - low + 0.4, wide = { side * 2.06, side * 2.16 },
+			rows = 3, cols = if fine == 3 then 13 else 7, ropes = 3, knots = 2, cut = { 0.72, 1, 0.72 }, core = 0.3, full = { 1.01, 1.08 }, back = hd + 0.3, over = under, gap = 0.16,
+			color = tones("mantle", cape:Lerp(Color3.new(1, 1, 1), 0.03), 3), weight = 60, drag = 2.2, pace = 60,
 		})
-		for _, name in over[1] do
-			s:box(name, { 0.46, 0.12, 0.12 }, { 0, -0.52, 0.01 }, "trim", quiet)
+		for i, name in mantle.hem do
+			s:box(name, { mantle.rest.hem[i] + 0.03, 0.11, 0.06 }, { 0, 0.02, 0.005 }, "trim", quiet)
 		end
 	end
 	if rank >= 9 and fine >= 2 then -- two ribbons that never come to rest
 		s:mirror(function(side, L)
-			local list = s:cloth("Ribbon" .. L, "Chest", {
-				top = { { side * (hw + 0.7), hh + 0.2, hd + 0.2 }, { side * (hw + 0.7), hh + 0.2, hd + 0.2 }, { side * (hw + 0.7), hh + 0.2, hd + 0.2 } },
-				long = 3.1, wide = { 0.12, 0.2 }, rows = if fine == 3 then 6 else 3, cols = 1, back = hd + 0.7, ropes = 1, color = "trim", weight = 22, drag = 2.4, thick = 0.05,
+			local from = { side * (hw + 0.7), hh + 0.2, hd + 0.2 }
+			local ribbon = s:cloth("Ribbon" .. L, "Chest", {
+				top = { from, from, from }, long = 3.1, wide = { 0.14, 0.24 }, rows = if fine == 3 then 10 else 5, cols = 1, ropes = 1, knots = if fine == 3 then 6 else 3,
+				back = hd + 0.7, color = "trim", weight = 22, drag = 2.4, pace = 60,
 			})
-			local tail = list[#list][1]
-			s:box(tail, { 0.2, 0.2, 0.07 }, { 0, -0.34, 0 }, "glow", { rot = { 0, 0, 45 }, mat = "neon", shadow = false })
+			s:box(ribbon.hem[1], { 0.2, 0.2, 0.07 }, { 0, 0, 0 }, "glow", { rot = { 0, 0, 45 }, mat = "neon", shadow = false })
 		end)
 	end
 
@@ -306,7 +339,7 @@ return function(s: SheetModule.Builder, o: Wear)
 			local count = if d.low then 2 elseif rank >= 10 then 9 else 5
 			for i = 1, count do
 				local x = (t * 0.45 + i / count) % 1
-				local lane = cells[rows][(i * 2 - 1) % cols + 1]
+				local lane = cloth.hem[(i * 5 - 1) % cols + 1]
 				local at = (cx.bone(lane) :: CFrame).Position
 				local seed = math.floor(t * 0.45 + i / count) * 3.7 + i
 				local drift = Vector3.new(math.sin(t * 1.3 + i) * 0.4, 0.2 + x * 2.6, math.cos(t * 1.1 + i * 2) * 0.4)
@@ -314,11 +347,11 @@ return function(s: SheetModule.Builder, o: Wear)
 				d:box(CFrame.new(at + drift) * CFrame.Angles(t + i, t * 1.4 + i, 0), Vector3.new(big, big, big), glow, 0.9, "neon")
 			end
 			if rank >= 10 and not d.low then -- the hem dissolves into rising ink
-				for i, name in cells[rows] do
-					local cf = cx.bone(name) :: CFrame
+				for i = 1, cols, if fine == 3 then 2 else 1 do
+					local cf = cx.bone(cloth.hem[i]) :: CFrame
 					for k = 1, 2 do
 						local x = (t * 0.8 + i * 0.31 + k * 0.5) % 1
-						local at = cf * Vector3.new(math.sin(i * 5 + k * 3) * 0.12, -sizes[rows][2] / 2 - 0.1 + x * 0.9, 0.12 + 0.1 * x)
+						local at = cf * Vector3.new(math.sin(i * 5 + k * 3) * 0.12, -0.1 + x * 0.9, 0.12 + 0.1 * x)
 						local big = 0.34 * (1 - x) ^ 0.7
 						d:ball(at, big, if k == 1 then INK else glow, 0.8 * math.sin(x * math.pi) ^ 0.5)
 					end
