@@ -2,9 +2,12 @@
 -- Small things most pages of the book share: loud words on pictures, page names, sister links and word chips.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Theme = require(Shared:WaitForChild("Theme"))
+local Burst = require(script.Parent.Burst)
 local Fit = require(script.Parent.Fit)
 local Button = require(script.Parent.Button)
+local Icon = require(script.Parent.Icon)
 local Make = require(script.Parent.Make)
+local Motion = require(script.Parent.Motion)
 local Plate = require(script.Parent.Plate)
 
 local C = Theme.Color
@@ -13,6 +16,7 @@ local CENTER = Enum.TextXAlignment.Center
 
 local Page = {
 	pad = 18, -- space between the edge of a page and what is written on it
+	quiet = C.goldDeep:Lerp(C.ink, 0.4), -- small brown words on paper, dark enough to read on a phone
 	-- pages that share a tab
 	bookTabs = { { id = "book", word = "Grimoire" }, { id = "altar", word = "Altar" }, { id = "library", word = "Vessel" } },
 	teamTabs = { { id = "beasts", word = "Beasts" }, { id = "allies", word = "Knights" } },
@@ -29,12 +33,13 @@ function Page.loud(parent: Instance, kind: string, size: number, text: string, c
 end
 
 -- the big picture at the top of a left page: the colours of a magic, a name and one line under it.
--- Models put on it stay behind the words
+-- The light behind it turns and small sparks drift up. Models put on it stay behind the words
 function Page.picture(parent: Instance, roomy: boolean, w: number, h: number, magic: any, title: string, line: string): Frame
 	local panel = Plate.panel(parent, at(0, w, 0, h), at(0, Page.pad, 0, Page.pad), magic.deep)
 	panel.Name = "Picture"
 	panel.ClipsDescendants = true
-	Plate.rays(panel, UDim2.fromScale(1.4, 1.6), UDim2.fromScale(-0.2, -0.42), magic.main, 0.36, 7)
+	Motion.turn(Plate.rays(panel, UDim2.fromScale(1.4, 1.6), UDim2.fromScale(-0.2, -0.42), magic.main, 0.36, 7), 70)
+	Burst.motes(panel, magic.light, 7)
 	local shade = Make.box(panel, UDim2.fromScale(1, 0.5), UDim2.fromScale(0, 0.5), { BackgroundColor3 = C.ink, ZIndex = 2 })
 	Make.fade(shade, 90, { 0, 0, 1, 0.8 })
 	local letters = math.min(if roomy then 54 else 35, (w - 24) / math.max(1, #title) / 0.43)
@@ -67,9 +72,21 @@ function Page.chip(parent: Instance, word: string, color: Color3, position: UDim
 	return blade, Make.text(blade, "number", size, word, color, { TextXAlignment = CENTER, ZIndex = 3 })
 end
 
+-- a word on a coloured ribbon that starts at x, for rows that belong to a rarity or a magic. It slides in after wait seconds
+function Page.ribbon(parent: Instance, word: string, color: Color3, x: number, middle: number, size: number, width: number, wait: number?)
+	local tip = size * 0.75
+	local home = at(0, x + width / 2, 0, middle)
+	local blade = Plate.blade(parent, width - 2 * tip, size * 1.5, home, C.ink, { Name = "Ribbon" }, color)
+	Make.text(blade, "number", size, word, Make.over(color), { TextXAlignment = CENTER, ZIndex = 3 })
+	if wait and not Motion.calm() then
+		blade.Position = home - at(0, 26, 0, 0)
+		Motion.over(blade, 0.3, { Position = home }, Enum.EasingStyle.Back, nil, wait)
+	end
+end
+
 export type Tab = { id: string, word: string }
--- a row of words across the top of a page, the chosen one on an ink blade. Returns where the space below starts
-function Page.tabs(parent: Instance, list: { Tab }, current: string, width: number, fn: (string) -> ()): number
+-- a row of words across the top of a page, the chosen one on a ribbon in the colour of the chapter. Returns where the space below starts
+function Page.tabs(parent: Instance, list: { Tab }, current: string, width: number, color: Color3, fn: (string) -> ()): number
 	local each, size = width / #list, if width > 340 then 24 else 18
 	for i, tab in list do
 		local on = tab.id == current
@@ -80,11 +97,28 @@ function Page.tabs(parent: Instance, list: { Tab }, current: string, width: numb
 		end, nil, "ui.page")
 		b.Name = tab.word
 		if on then
-			Plate.blade(b, each - size * 1.7, size * 1.44, UDim2.fromScale(0.5, 0.5), C.gold)
+			local ribbon = Plate.blade(b, each - size * 1.7, size * 1.5, UDim2.fromScale(0.5, 0.5), C.ink, nil, color)
+			Motion.pop(ribbon, 0.8)
 		end
-		Make.text(b, "number", size, tab.word, if on then C.parchment else C.goldDeep, { TextXAlignment = CENTER, ZIndex = 3 })
+		Make.text(b, "number", size, tab.word, if on then Make.over(color) else Page.quiet, { TextXAlignment = CENTER, ZIndex = 3 })
 	end
 	return if size > 20 then 66 else 50
+end
+
+-- a sign on a coloured stone, size units wide
+function Page.sign(parent: Instance, icon: string, size: number, color: Color3, position: UDim2?): Frame
+	local box, middle = Make.box(parent, at(0, size, 0, size), position, { Name = "Sign" }), UDim2.fromScale(0.5, 0.5)
+	Plate.gem(box, middle, size * 1.26, C.ink)
+	Plate.gem(box, middle, size * 1.08, color, { ZIndex = 2 })
+	local sign = Icon.draw(box, icon, size * 0.56, Make.over(color), color)
+	sign.AnchorPoint, sign.Position, sign.ZIndex = Vector2.new(0.5, 0.5), middle, 3
+	return box
+end
+
+-- opens the full list of chances. Sits at the right edge of a page
+function Page.details(parent: Instance, roomy: boolean, color: Color3, middle: number, w: number, fn: () -> ())
+	local wide, high = if roomy then 124 else 86, if roomy then 46 else 42
+	Button.color(parent, "Details", at(0, wide, 0, high), at(0, Page.pad + w - wide, 0, middle - high / 2), color, fn, { text = if roomy then 23 else 18, sound = "ui.page" })
 end
 
 -- the name of a page
@@ -98,7 +132,7 @@ function Page.label(parent: Instance, words: string, x: number, y: number, width
 	for name, value in props or {} do
 		all[name] = value
 	end
-	return Make.text(parent, "label", 15, words, C.goldDeep, all)
+	return Make.text(parent, "label", 16, words, Page.quiet, all)
 end
 
 -- small diamonds for stars, the first few filled. Returns a function that shows another number

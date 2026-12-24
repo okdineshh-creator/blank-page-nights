@@ -3,6 +3,7 @@
 -- Right page: the gift every rebirth brings.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Parts = script.Parent.Parent.Parts
@@ -22,6 +23,7 @@ local CENTER = Enum.TextXAlignment.Center
 local RIGHT = Enum.TextXAlignment.Right
 local MIDDLE = Vector2.new(0.5, 0.5)
 local OPENS = Config.Level.rebirth
+local ROWS = 6 -- gifts shown at once
 
 local Rebirth = {}
 
@@ -56,7 +58,7 @@ local function left(page: Frame, spread: any, api: any)
 	local gap = if roomy then 16 else 8
 	local tall = h - buttonH - cellH - linesH - 3 * gap
 
-	local panel = Page.picture(page, roomy, w, tall, { deep = C.night, main = C.gold }, "Rebirth", if ready then "You are ready" else `Opens at level {OPENS}`)
+	local panel = Page.picture(page, roomy, w, tall, Content.element.storm, "Rebirth", if ready then "You are ready" else `Opens at level {OPENS}`)
 	stone(panel, math.min(tall * 0.9, w * 0.42), view.rebirths)
 
 	-- the two numbers that grow with every rebirth
@@ -66,7 +68,7 @@ local function left(page: Frame, spread: any, api: any)
 	for i, cell in {
 		{ icon = "ink", word = "Ink", per = Config.Rebirth.inkPer }, { icon = "power", word = "Damage", per = Config.Rebirth.damagePer },
 	} do
-		local plate = Plate.ink(page, at(0, half, 0, cellH), at(0, pad + (i - 1) * (half + 8), 0, y), { alpha = 1, inset = 3, gem = 6, lineAlpha = 0.5 })
+		local plate = Plate.ink(page, at(0, half, 0, cellH), at(0, pad + (i - 1) * (half + 8), 0, y), { alpha = 1, inset = 3, gem = 6, lineAlpha = 0.5, color = spread.color:Lerp(C.ink, 0.6) })
 		local small = big * 0.62
 		local top = Make.box(plate, at(1, 0, 0, small), at(0, 0, 0, cellH * 0.12))
 		Make.list(top, true, 5, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
@@ -85,7 +87,7 @@ local function left(page: Frame, spread: any, api: any)
 	local names = if roomy then 118 else 78
 	for i, line in { { "Starts over", "Level, XP and ink" }, { "Stays yours", "Books, beasts, knights, map" } } do
 		local lineY = y + (i - 1) * linesH / 2
-		Make.text(page, "label", size * 0.92, line[1], C.goldDeep, { Size = at(0, names, 0, linesH / 2), Position = at(0, pad, 0, lineY) })
+		Make.text(page, "label", size * 0.92, line[1], Page.quiet, { Size = at(0, names, 0, linesH / 2), Position = at(0, pad, 0, lineY) })
 		Make.text(page, "number", size, line[2], C.textOnPage, { Size = at(0, w - names, 0, linesH / 2), Position = at(0, pad + names, 0, lineY), TextXAlignment = RIGHT })
 	end
 
@@ -119,37 +121,48 @@ local function right(page: Frame, spread: any)
 	end
 	local size = if roomy then 42 else 29
 	Page.title(page, view.rank, pad, pad - 3, size, w * 0.6)
-	Make.text(page, "label", if roomy then 20 else 15, if following then `{following.name} at rebirth {following.rebirths}` else "The highest rank", C.goldDeep, { Size = at(0, w * 0.6, 0, 20), Position = at(0, pad + w * 0.4, 0, pad + size * 0.3), TextXAlignment = RIGHT })
+	Make.text(page, "label", if roomy then 21 else 17, if following then `{following.name} at rebirth {following.rebirths}` else "The highest rank", Page.quiet, { Size = at(0, w * 0.6, 0, 20), Position = at(0, pad + w * 0.4, 0, pad + size * 0.3), TextXAlignment = RIGHT })
 
-	local perks = Config.Rebirth.perks
+	-- the gift that comes next sits second, with the last one you got above it
+	local perks = Config.Rebirth.perks :: { any }
+	local coming = #perks + 1
+	for i, perk in perks do
+		if (perk.at or i) > view.rebirths then
+			coming = i
+			break
+		end
+	end
+	local first = math.clamp(coming - 1, 1, math.max(1, #perks - ROWS + 1))
 	local top = pad + size + (if roomy then 18 else 9)
 	local gap = if roomy then 9 else 5
-	local rowH = (h + pad - top - gap * (#perks - 1)) / #perks
-	for i, perk in perks do
-		local y = top + (i - 1) * (rowH + gap)
-		local mine, coming = view.rebirths >= i, i == view.rebirths + 1
+	local rowH = (h + pad - top - gap * (ROWS - 1)) / ROWS
+	for i = first, math.min(#perks, first + ROWS - 1) do
+		local perk = perks[i]
+		local y = top + (i - first) * (rowH + gap)
+		local mine, now = i < coming, i == coming
 		local row = Make.box(page, at(0, w, 0, rowH), at(0, pad, 0, y), { Name = perk.name })
-		if coming then
-			Plate.ink(row, UDim2.fromScale(1, 1), nil, { alpha = 1, inset = 3, gem = 6 })
-		elseif i > 1 and i ~= view.rebirths + 2 then
+		if now then
+			local plate = Plate.ink(row, UDim2.fromScale(1, 1), nil, { alpha = 1, inset = 3, gem = 6, color = spread.color:Lerp(C.ink, 0.45) })
+			Motion.pop(plate, 0.94)
+		elseif i > first and i ~= coming + 1 then
 			Make.box(row, at(1, 0, 0, 1), at(0, 0, 0, -gap / 2), { BackgroundColor3 = C.goldDeep, BackgroundTransparency = 0.65 })
 		end
 		local mark = rowH * 0.8
 		local spot = at(0, rowH * 0.56, 0.5, 0)
-		Plate.gem(row, spot, mark, if coming then C.gold else C.ink)
-		Plate.gem(row, spot, mark * 0.8, if mine then C.gold else if coming then C.ink else C.oldPage, { ZIndex = 2 })
+		Plate.gem(row, spot, mark, C.ink)
+		Plate.gem(row, spot, mark * 0.84, if mine then C.easy elseif now then C.gold else C.oldPage, { ZIndex = 2 })
 		if mine then
-			local sign = Icon.draw(row, "check", mark * 0.42, C.ink, C.gold)
+			local sign = Icon.draw(row, "check", mark * 0.42, C.ink, C.easy)
 			sign.AnchorPoint, sign.Position, sign.ZIndex = MIDDLE, spot, 3
 		else
-			Make.text(row, "number", mark * 0.44, tostring(i), if coming then C.goldPale else C.goldDeep, { Size = at(0, mark, 0, mark), Position = spot, AnchorPoint = MIDDLE, TextXAlignment = CENTER, ZIndex = 3 })
+			Make.text(row, "number", mark * 0.46, tostring(perk.at or i), if now then C.ink else Page.quiet, { Size = at(0, mark, 0, mark), Position = spot, AnchorPoint = MIDDLE, TextXAlignment = CENTER, ZIndex = 3 })
 		end
 		local x = rowH * 1.18
 		local text = if roomy then 26 else 18
-		Make.text(row, "number", text, perk.name, if coming then C.textOnInk else C.textOnPage, { Size = at(1, -x - 6, 0, text), Position = at(0, x, 0.5, -text) })
-		Make.text(row, "label", text * 0.8, perk.text, if coming then C.goldPale else C.goldDeep, { Size = at(1, -x - 6, 0, text), Position = at(0, x, 0.5, 0), TextTruncate = Enum.TextTruncate.AtEnd })
-		if coming then
-			Page.chip(row, "Next", C.gold, at(1, if roomy then -46 else -35, 0.5, 0), if roomy then 19 else 14, if roomy then 60 else 44)
+		Make.text(row, "number", text, perk.name, if now then C.textOnInk else C.textOnPage, { Size = at(1, -x - 6, 0, text), Position = at(0, x, 0.5, -text) })
+		Make.text(row, "label", text * 0.88, perk.text, if now then C.goldPale else Page.quiet, { Size = at(1, -x - 6, 0, text), Position = at(0, x, 0.5, 0), TextTruncate = Enum.TextTruncate.AtEnd })
+		if now then
+			Page.chip(row, "Next", C.gold, at(1, if roomy then -46 else -35, 0.5, 0), if roomy then 20 else 16, if roomy then 60 else 46)
 		end
 	end
 end

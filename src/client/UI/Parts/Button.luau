@@ -1,6 +1,6 @@
 --!strict
--- Things you can press. Every one answers at once: it sinks, clicks and springs back.
--- One gold button per screen, everything else is ink.
+-- Things you can press. Every one answers at once: it sinks into its own edge, clicks and springs back.
+-- One gold button per screen, the others have a colour of their own, and plain ink is for what cannot be pressed now.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Theme = require(Shared:WaitForChild("Theme"))
 local Fit = require(script.Parent.Fit)
@@ -11,19 +11,24 @@ local Motion = require(script.Parent.Motion)
 local Plate = require(script.Parent.Plate)
 
 local C = Theme.Color
-local px = Fit.px
+local at = Fit.at
+local EDGE, LIP = 2.4, 4
 
 local Button = {}
 
 type Options = { [string]: any }
+-- main = the face, deep = the lip under it, sign = what is written on it
+export type Paint = { main: Color3, deep: Color3, sign: Color3 }
 
 local function isPress(input: InputObject): boolean
 	return input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1
 end
 
--- an unseen button of this size. moves = what sinks when pressed (itself when left out)
+-- an unseen button of this size, position = its top left corner. moves = what sinks when pressed (itself when left out)
 function Button.bare(parent: Instance?, size: UDim2, position: UDim2?, fn: () -> (), moves: GuiObject?, sound: string?): TextButton
-	local b = Make.new("TextButton", parent, { Size = size, Position = position or UDim2.new(), Text = "", AutoButtonColor = false, Name = "Button" })
+	-- held by its middle, so it sinks into the page and not into a corner
+	local half = UDim2.new(size.X.Scale / 2, size.X.Offset / 2, size.Y.Scale / 2, size.Y.Offset / 2)
+	local b = Make.new("TextButton", parent, { Size = size, Position = (position or UDim2.new()) + half, AnchorPoint = Vector2.new(0.5, 0.5), Text = "", AutoButtonColor = false, Name = "Button" })
 	local target = moves or b
 	b.InputBegan:Connect(function(input)
 		if isPress(input) then
@@ -47,25 +52,51 @@ function Button.bare(parent: Instance?, size: UDim2, position: UDim2?, fn: () ->
 	return b
 end
 
--- turns a button off without hiding it
+-- a paint made from one strong colour
+function Button.paint(color: Color3): Paint
+	return { main = color, deep = color:Lerp(C.ink, 0.45), sign = Make.over(color) }
+end
+
+-- the body of every coloured button: a strong colour on top, a darker lip it sinks into and an ink edge around it.
+-- Goes into holder and moves when b is pressed. Returns the face and the lip
+function Button.body(b: TextButton, holder: Instance, paint: Paint): (Frame, Frame)
+	local edge = Make.box(holder, UDim2.fromScale(1, 1), nil, { BackgroundColor3 = C.ink, Name = "Edge" })
+	Make.corner(edge, 7)
+	local lip = Make.box(edge, at(1, -2 * EDGE, 1, -2 * EDGE), at(0, EDGE, 0, EDGE), { BackgroundColor3 = paint.deep, Name = "Lip" })
+	Make.corner(lip, 5)
+	local face = Make.box(edge, at(1, -2 * EDGE, 1, -2 * EDGE - LIP), at(0, EDGE, 0, EDGE), { BackgroundColor3 = paint.main, Name = "Paint" })
+	Make.corner(face, 5)
+	Make.round(Make.box(face, at(1, -10, 0, 2), at(0, 5, 0, 2.4), { BackgroundColor3 = C.white, BackgroundTransparency = 0.45, Name = "Shine" }))
+	b.InputBegan:Connect(function(input)
+		if isPress(input) and not b:GetAttribute("Off") then
+			Motion.to(face, "tap", { Position = at(0, EDGE, 0, EDGE + LIP - 1) })
+		end
+	end)
+	b.InputEnded:Connect(function(input)
+		if isPress(input) then
+			Motion.to(face, "quick", { Position = at(0, EDGE, 0, EDGE) })
+		end
+	end)
+	return face, lip
+end
+
+-- turns a button off without hiding it: its colour fades into the paper
 function Button.enable(b: Instance, on: boolean)
 	b:SetAttribute("Off", not on)
-	local paint = b:FindFirstChild("Paint")
-	if paint and paint:IsA("GuiObject") then
-		paint.BackgroundColor3 = if on then C.gold else C.oldPage
-		local shine = paint:FindFirstChild("Shine")
-		if shine and shine:IsA("GuiObject") then
-			shine.Visible = on
+	local color = b:GetAttribute("Color")
+	for _, part in b:GetDescendants() do
+		if part.Name == "Paint" and part:IsA("Frame") and typeof(color) == "Color3" then
+			part.BackgroundColor3 = if on then color else color:Lerp(C.oldPage, 0.8)
+		elseif (part.Name == "Shine" or part.Name == "Sweep" or part.Name == "Foil") and part:IsA("Frame") then
+			part.Visible = on
+		elseif part.Name == "Words" and part:IsA("TextLabel") then
+			part.TextTransparency = if on then 0 else 0.4
 		end
-	end
-	local words = b:FindFirstChild("Words", true)
-	if words and words:IsA("TextLabel") then
-		words.TextTransparency = if on then 0 else 0.45
 	end
 end
 
 -- icon and words side by side in the middle of a button
-local function face(b: Instance, words: string, size: number, color: Color3, behind: Color3, icon: string?): TextLabel
+local function label(b: Instance, words: string, size: number, color: Color3, behind: Color3, icon: string?): TextLabel
 	local row = Make.box(b, UDim2.fromScale(1, 1), nil, { Name = "Row" })
 	Make.list(row, true, size * 0.36, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
 	if icon then
@@ -74,23 +105,37 @@ local function face(b: Instance, words: string, size: number, color: Color3, beh
 	return Make.word(row, "number", size, words, color, { Name = "Words" })
 end
 
--- the main button of a screen. options: icon, text (size), shine
+-- a button in a strong colour of its own. options: icon, text (size), sound
+function Button.color(parent: Instance?, words: string, size: UDim2, position: UDim2, color: Color3, fn: () -> (), options: Options?): TextButton
+	local o: { [string]: any } = options or {}
+	local b = Button.bare(parent, size, position, fn, nil, o.sound)
+	b.Name = "Color"
+	b:SetAttribute("Color", color)
+	local paint = Button.paint(color)
+	label((Button.body(b, b, paint)), words, o.text or 19, paint.sign, color, o.icon)
+	return b
+end
+
+-- the main button of a screen. options: icon, text (size), sound
 function Button.gold(parent: Instance?, words: string, size: UDim2, position: UDim2, fn: () -> (), options: Options?): TextButton
 	local o: { [string]: any } = options or {}
 	local b = Button.bare(parent, size, position, fn, nil, o.sound)
 	b.Name = "Gold"
-	local paint = Make.box(b, UDim2.fromScale(1, 1), nil, { BackgroundColor3 = C.gold, Name = "Paint" })
-	Make.corner(paint, 4)
-	Make.stroke(paint, C.ink, 2)
+	b:SetAttribute("Color", C.gold)
+	local face = Button.body(b, b, { main = C.gold, deep = C.goldDeep, sign = C.ink })
 	-- light from above, drawn as two flat tones like cut foil
-	local top = Make.box(paint, UDim2.new(1, 0, 0.46, 0), nil, { BackgroundColor3 = C.goldPale, BackgroundTransparency = 0.45, Name = "Shine" })
-	Make.corner(top, 4)
-	local gap = px(3)
-	local line = Make.box(paint, UDim2.new(1, -2 * gap, 1, -2 * gap), UDim2.fromOffset(gap, gap))
-	Make.stroke(line, C.goldDeep, 1, 0.8)
-	Plate.gem(paint, UDim2.new(0, gap, 0.5, 0), 8, C.ink)
-	Plate.gem(paint, UDim2.new(1, -gap, 0.5, 0), 8, C.ink)
-	face(b, words, o.text or 19, C.ink, C.gold, o.icon)
+	Make.corner(Make.box(face, UDim2.fromScale(1, 0.46), nil, { BackgroundColor3 = C.goldPale, BackgroundTransparency = 0.45, Name = "Foil" }), 5)
+	-- now and then a light runs over it
+	if Motion.idle() then
+		local sweep = Make.box(face, UDim2.fromScale(1, 1), nil, { BackgroundColor3 = C.white, Name = "Sweep" })
+		Make.corner(sweep, 5)
+		local band = Make.fade(sweep, 18, { 0, 0, 0.36, 0, 0.5, 0.75, 0.58, 0, 1, 0 }, { Offset = Vector2.new(-1, 0) })
+		Motion.spin(band, 5, { Offset = Vector2.new(6, 0) })
+	end
+	for side = 0, 1 do
+		Plate.gem(face, UDim2.fromScale(side, 0.5), 9, C.ink)
+	end
+	label(face, words, o.text or 19, C.ink, C.gold, o.icon)
 	return b
 end
 
@@ -98,8 +143,8 @@ end
 function Button.hold(parent: Instance?, words: string, size: UDim2, position: UDim2, seconds: number, fn: () -> (), options: Options?): TextButton
 	local b = Button.gold(parent, words, size, position, function() end, options)
 	b.Name = "Hold"
-	local light = Make.box(b:FindFirstChild("Paint") :: Frame, UDim2.fromScale(0, 1), nil, { BackgroundColor3 = C.white, BackgroundTransparency = 0.45, Name = "Light" })
-	Make.corner(light, 4)
+	local light = Make.box(b:FindFirstChild("Paint", true), UDim2.fromScale(0, 1), nil, { BackgroundColor3 = C.white, BackgroundTransparency = 0.45, Name = "Light" })
+	Make.corner(light, 5)
 	local turn = 0
 	b.InputBegan:Connect(function(input)
 		if b:GetAttribute("Off") or not (isPress(input) or input.KeyCode == Enum.KeyCode.ButtonA or input.KeyCode == Enum.KeyCode.Return) then
@@ -119,31 +164,20 @@ function Button.hold(parent: Instance?, words: string, size: UDim2, position: UD
 	b.InputEnded:Connect(function(input)
 		if isPress(input) or input.UserInputType == Enum.UserInputType.Gamepad1 or input.UserInputType == Enum.UserInputType.Keyboard then
 			turn += 1
+			Link.call(Link.Sound, "stop", "ui.hold")
 			Motion.to(light, "quick", { Size = UDim2.fromScale(0, 1) })
 		end
 	end)
 	return b
 end
 
--- options: icon, text (size), color, gems, line, alpha
+-- a dark plate with words: what you already have, or cannot do yet. options: icon, text (size), color, gems, line, alpha
 function Button.ink(parent: Instance?, words: string, size: UDim2, position: UDim2, fn: () -> (), options: Options?): TextButton
 	local o: { [string]: any } = options or {}
 	local b = Button.bare(parent, size, position, fn, nil, o.sound)
 	b.Name = "Ink"
 	Plate.ink(b, UDim2.fromScale(1, 1), nil, { inset = 3, gem = 6, gems = o.gems ~= false, alpha = o.alpha or 1, line = o.line, lineAlpha = o.lineAlpha or 0.7 })
-	face(b, words, o.text or 16, o.color or C.textOnInk, C.ink, o.icon)
-	return b
-end
-
--- a square with a sign. options: on (gold), size of the sign, label for screen readers
-function Button.icon(parent: Instance?, icon: string, units: number, position: UDim2, fn: () -> (), options: Options?): TextButton
-	local o: { [string]: any } = options or {}
-	local b = Button.bare(parent, UDim2.fromOffset(px(units), px(units)), position, fn, nil, o.sound)
-	b.Name = o.name or icon
-	Plate.ink(b, UDim2.fromScale(1, 1), nil, { inset = 3, gem = 6, alpha = o.alpha or 0.9, lineAlpha = 0.6, color = if o.on then C.gold else nil, line = if o.on then C.goldDeep else nil })
-	local sign = Icon.draw(b, icon, units * (o.scale or 0.5), if o.on then C.ink else o.color or C.parchment, if o.on then C.gold else C.ink)
-	sign.AnchorPoint = Vector2.new(0.5, 0.5)
-	sign.Position = UDim2.fromScale(0.5, 0.5)
+	label(b, words, o.text or 16, o.color or C.textOnInk, C.ink, o.icon)
 	return b
 end
 

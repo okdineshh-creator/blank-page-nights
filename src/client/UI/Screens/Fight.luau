@@ -60,19 +60,13 @@ end
 -- the three spells of a book share its magic but not their colour: main, deep and light.
 -- Dodge is the colour of wind, or water when wind is already taken
 local function paintOf(view: any, slot: string, element: any): Stamp.Paint
-	if slot == "ultimate" then
-		return { main = C.gold, deep = C.goldDeep, sign = C.ink }
-	elseif slot == "dodge" then
+	if slot == "dodge" then
 		local book, beast = Content.book[view.book], Content.beast[view.beast]
 		local taken = (book and book.element == "air") or (beast and beast.element == "air")
 		local wind = if taken then Content.element.water else Content.element.air
 		return { main = wind.main, deep = wind.deep, sign = C.ink }
-	elseif slot == "skill1" then
-		return { main = element.deep:Lerp(element.main, 0.22), deep = element.deep:Lerp(C.ink, 0.45), sign = C.white }
-	elseif slot == "skill2" then
-		return { main = element.light, deep = element.main, sign = element.deep }
 	end
-	return { main = element.main, deep = element.deep, sign = C.white }
+	return Stamp.spell(slot, element)
 end
 
 local function well(parent: Instance, slot: string, size: number, position: UDim2): Well

@@ -28,6 +28,7 @@ swap('method("TweenService", "Create", function(_, instance, info, goals)', 'met
 swap('return if self:IsA("LayerCollector") then active.viewport else V2.new(100, 100)', "return Sim.areaOf(self)[2]")
 swap('valueOn("GuiBase2d", "AbsolutePosition", V2.new(0, 0))', 'valueOn("GuiBase2d", "AbsolutePosition", function(self) return Sim.areaOf(self)[1] end)')
 swap('eventOn("GuiButton", "Activated"', 'eventOn("ProximityPromptService", "PromptShown", "PromptTriggered")\n\tmethod("MarketplaceService", "GetProductInfoAsync", function(_, id) return { PriceInRobux = ({ 199, 249, 149, 399, 499, 49, 79, 249, 199, 299 })[id - 1000], IsForSale = true } end)\n\teventOn("GuiButton", "Activated"')
+swap('method("StarterGui", "SetCoreGuiEnabled", function() end)', 'method("StarterGui", "SetCoreGuiEnabled", function(_, kind, on) if kind.Name == "Chat" then Sim.noChat = not on end end)')
 local Sim = luau.load(source, { debugName = "sim", environment = setmetatable({ require = function(name)
 	return ({ ["@lune/fs"] = fs, ["@lune/luau"] = luau, ["@lune/roblox"] = roblox, ["@lune/serde"] = serde, ["@lune/stdio"] = require("@lune/stdio") })[name]
 end }, { __index = getfenv and getfenv() or _G }) })()
@@ -389,7 +390,7 @@ else
 end
 fs.writeFile(outPath, serde.encode("json", {
 	size = { size.w, size.h }, touch = size.touch, frames = frames, world = info.world, fps = 30,
-	device = if info.bare then nil else { left = size.left, bottom = size.bottom },
+	device = if info.bare then nil else { left = size.left, bottom = size.bottom, noChat = Sim.noChat },
 }))
 for _, e in sim.errors do
 	print("ERROR", e)

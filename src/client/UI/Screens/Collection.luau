@@ -26,7 +26,7 @@ local MIDDLE = Vector2.new(0.5, 0.5)
 local Collection = {}
 
 type Thing = { id: string, name: string, line: string, where: string, magic: any, rarity: string? }
-type Kind = { id: string, word: string, icon: string, look: string, list: { Thing } }
+type Kind = { id: string, word: string, icon: string, look: string, color: Color3, list: { Thing } }
 
 local function inOrder(set: { [string]: any }): { any }
 	local out: { any } = {}
@@ -48,8 +48,8 @@ local function inOrder(set: { [string]: any }): { any }
 end
 
 local KINDS: { Kind } = {
-	{ id = "books", word = "Books", icon = "book", look = "Grimoires", list = {} }, { id = "beasts", word = "Beasts", icon = "beast", look = "Beasts", list = {} },
-	{ id = "knights", word = "Knights", icon = "allies", look = "Knights", list = {} }, { id = "bosses", word = "Bosses", icon = "crown", look = "Bosses", list = {} },
+	{ id = "books", word = "Books", icon = "book", look = "Grimoires", color = Content.element.paper.deep, list = {} }, { id = "beasts", word = "Beasts", icon = "beast", look = "Beasts", color = Content.element.water.main, list = {} },
+	{ id = "knights", word = "Knights", icon = "allies", look = "Knights", color = Content.element.storm.main, list = {} }, { id = "bosses", word = "Bosses", icon = "crown", look = "Bosses", color = Content.element.fire.main, list = {} },
 }
 for _, book in Content.books do
 	table.insert(KINDS[1].list, { id = book.id, name = book.name, line = book.about, where = "Somewhere in the altar", magic = Content.element[book.element], rarity = book.rarity })
@@ -85,7 +85,7 @@ function Collection.build(spread: any, clean: any, api: any)
 	end
 	local pad, roomy = Page.pad, spread.roomy
 	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
-	local top = Page.tabs(spread.right, Page.moreTabs, "collection", w, api.open)
+	local top = Page.tabs(spread.right, Page.moreTabs, "collection", w, spread.color, api.open)
 	local inner, grid = Clean.new(), Clean.new()
 	clean:add(function()
 		inner:clean()
@@ -131,20 +131,21 @@ function Collection.build(spread: any, clean: any, api: any)
 		local cw = (w - 3 * gap) / 4
 		for i, kind in KINDS do
 			local on = kind == current
-			local b = Button.ink(page, "", at(0, cw, 0, buttonH), at(0, pad + (i - 1) * (cw + gap), 0, h + pad - buttonH), function()
+			local color = if on then kind.color else kind.color:Lerp(C.ink, 0.5)
+			local b = Button.color(page, "", at(0, cw, 0, buttonH), at(0, pad + (i - 1) * (cw + gap), 0, h + pad - buttonH), color, function()
 				if not on then
 					current = kind
 					first()
 					all()
 					left(true)
 				end
-			end, { line = if on then C.gold else C.goldDeep, sound = "ui.page" })
+			end, { sound = "ui.page" })
 			b.Name = kind.word
-			local size = if roomy then 22 else 15.5
-			local color = if on then C.gold else C.textQuiet
-			local icon = Icon.draw(b, kind.icon, size * 1.25, color, C.ink)
+			local face, words = b:FindFirstChild("Paint", true) :: Frame, Make.over(color)
+			local size = if roomy then 22 else 17
+			local icon = Icon.draw(face, kind.icon, size * 1.2, words, color)
 			icon.AnchorPoint, icon.Position = MIDDLE, at(0.5, 0, 0.3, 0)
-			Make.text(b, "number", size, `{count(view, kind)} of {#kind.list}`, if on then C.goldPale else C.textQuiet, { Size = at(1, 0, 0, size), Position = at(0, 0, 0.72, -size / 2), TextXAlignment = CENTER })
+			Make.text(face, "number", size, `{count(view, kind)} of {#kind.list}`, words, { Size = at(1, 0, 0, size), Position = at(0, 0, 0.72, -size / 2), TextXAlignment = CENTER })
 		end
 		for id, card in cards do
 			card.on(id == chosen.id)
@@ -163,7 +164,7 @@ function Collection.build(spread: any, clean: any, api: any)
 		for _ in view.seen do
 			seen += 1
 		end
-		local size = if roomy then 21 else 15
+		local size = if roomy then 21 else 16
 		Page.label(page, `Found {n} of {most}`, pad + 1, top - 2, w, { TextSize = Fit.px(size) })
 		Page.label(page, `+{Fmt.percent(seen * Config.Collection.ink)} ink for all of them`, pad, top - 2, w, { TextSize = Fit.px(size), TextXAlignment = Enum.TextXAlignment.Right })
 		local gridY = top + size + (if roomy then 8 else 3)

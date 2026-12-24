@@ -47,7 +47,7 @@ function Card.new(parent: Instance, clean: any, o: Options, fn: (() -> ())?): Ca
 	end
 	local sign = Icon.draw(panel, Icon.ofElement(o.magic.id), math.min(o.w, o.h) * 0.66, tone, back, back:Lerp(tone, 0.5))
 	sign.AnchorPoint, sign.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.44)
-	local words = if o.name and met then math.clamp(o.h * 0.17, 13, 19) else 0
+	local words = if o.name and met then math.clamp(o.h * 0.19, 15, 20) else 0
 	clean:add(Show.model(panel, o.kind, o.id, at(1, -4, 1, -4 - words * 0.7), at(0, 2, 0, 2), {
 		tier = o.tier, wait = o.wait, dark = not met, fade = 0.3, still = o.still,
 	}))
@@ -67,6 +67,9 @@ function Card.new(parent: Instance, clean: any, o: Options, fn: (() -> ())?): Ca
 	end
 	if o.star and o.star > 0 then
 		Page.stars(panel, o.star, o.mostStars or o.star, at(0, 5, 0, if o.rarity then 25 else 10), 8)
+	end
+	if o.wait then
+		Motion.arrive(b, o.wait * 0.7)
 	end
 	local mark: Frame? = nil
 	return {

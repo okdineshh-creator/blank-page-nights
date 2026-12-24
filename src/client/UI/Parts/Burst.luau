@@ -38,6 +38,25 @@ function Burst.sparks(parent: Instance, place: UDim2, color: Color3, options: { 
 	end
 end
 
+-- sparks that drift up through a picture for as long as it is open. They fade before its edges, because Roblox
+-- does not cut off turned frames there
+function Burst.motes(parent: Instance, color: Color3, count: number)
+	if not Motion.idle() then
+		return
+	end
+	for i = 1, count do
+		task.delay(math.random() * 3, function()
+			if not parent.Parent then
+				return
+			end
+			local x, seconds = (i - 0.5 + (math.random() - 0.5) * 0.6) / count, 5 + math.random() * 4
+			local gem = Plate.gem(parent, UDim2.fromScale(x, 0.9), 5 + math.random() * 5, if i % 3 == 0 then C.white else color, { BackgroundTransparency = 1, Name = "Mote" })
+			Motion.spin(gem, seconds, { Position = UDim2.fromScale(x + (math.random() - 0.5) * 0.16, 0.08) })
+			Motion.sway(gem, seconds / 2, { BackgroundTransparency = 0.15 })
+		end)
+	end
+end
+
 -- a thin ring that runs outward and is gone. from and to are widths in units
 function Burst.ring(parent: Instance, place: UDim2, color: Color3, from: number, to: number, seconds: number?, z: number?)
 	local r = Make.box(parent, UDim2.fromOffset(px(from), px(from)), place, { AnchorPoint = MIDDLE, ZIndex = z or 0, Name = "Wave" })

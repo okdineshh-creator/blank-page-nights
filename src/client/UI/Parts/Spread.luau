@@ -1,6 +1,6 @@
 --!strict
--- The open book every menu lives in: an ink cover, two parchment pages and index tabs down the right side.
--- Opening unfolds the pages from the middle. Changing page turns a leaf.
+-- The open book every menu lives in: a cover, two parchment pages and index tabs down the right side.
+-- Opening unfolds the pages from the middle. Changing page turns a leaf, and the cover takes the colour of the chapter.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Theme = require(Shared:WaitForChild("Theme"))
 local Lighting = game:GetService("Lighting")
@@ -17,11 +17,12 @@ local at, px = Fit.at, Fit.px
 
 local Spread = {}
 
-export type Tab = { id: string, word: string, icon: string }
+export type Tab = { id: string, word: string, icon: string, color: Color3 }
 export type Spread = {
 	w: number, h: number, -- one page, in units
 	roomy: boolean, -- tablets and desktops: space for more
 	clear: number, -- how far Roblox's own buttons reach into the top of the left page
+	color: Color3, -- of the chapter that is open
 	left: Frame, right: Frame, -- what is written on the pages. New ones after every turn
 	turn: (self: Spread, id: string, back: boolean?) -> (),
 	mark: (self: Spread, id: string, on: boolean) -> (),
@@ -49,7 +50,8 @@ function Spread.open(tabs: { Tab }, first: string, onTab: (string) -> (), onClos
 	local gui = Fit.layer("Menu", Theme.Layer.menu)
 	local book = Make.box(gui, at(0, 2 * w + 2 * COVER, 0, h + 2 * COVER), at(0.5, -TAB / 2, 0.5, 0), { AnchorPoint = Vector2.new(0.5, 0.5), Name = "Book", Active = true })
 	local column = Make.box(book, at(0, TAB + 8, 1, 0), at(1, -8, 0, 0), { Name = "Tabs" })
-	Plate.ink(book, UDim2.fromScale(1, 1), nil, { alpha = 1, inset = 3, gem = 9, corner = 5 })
+	local cover = Plate.ink(book, UDim2.fromScale(1, 1), nil, { alpha = 1, inset = 3, gem = 9, corner = 5 })
+	Make.stroke(cover, C.ink, 2)
 	-- the edges of all the other pages
 	for i = 1, 3 do
 		Make.box(book, at(1, -2 * COVER + 6 - 2 * i, 0, 1.4), at(0, COVER - 3 + i, 1, -COVER + 4 - 1.6 * i), { BackgroundColor3 = if i % 2 == 0 then C.oldPage else C.goldDeep })
@@ -75,8 +77,28 @@ function Spread.open(tabs: { Tab }, first: string, onTab: (string) -> (), onClos
 	end
 	fresh()
 
+	-- the leather and the thin line around both pages
+	local dyed, lines = {}, {}
+	for _, piece in cover:GetDescendants() do
+		if piece:IsA("Frame") and piece.BackgroundColor3 == C.ink and piece.BackgroundTransparency < 1 then
+			table.insert(dyed, piece)
+		end
+	end
+	table.insert(dyed, cover)
+	for _, paper in papers do
+		table.insert(lines, (paper:FindFirstChild("Rule") :: Frame):FindFirstChildOfClass("UIStroke") :: UIStroke)
+	end
+	local function dye(color: Color3, feeling: string)
+		for _, piece in dyed do
+			Motion.to(piece, feeling, { BackgroundColor3 = color:Lerp(C.ink, 0.62) })
+		end
+		for _, line in lines do
+			Motion.to(line, feeling, { Color = color:Lerp(C.ink, 0.15), Transparency = 0.25 })
+		end
+	end
+
 	-- ───────────── tabs ─────────────
-	local looks: { [string]: { on: Frame, off: Frame, gem: Frame } } = {}
+	local looks: { [string]: { on: Frame, off: Frame, gem: Frame, color: Color3 } } = {}
 	local top = 46
 	local high = math.min(58, (h + 2 * COVER - top - 6) / #tabs)
 	for i, tab in tabs do
@@ -84,19 +106,22 @@ function Spread.open(tabs: { Tab }, first: string, onTab: (string) -> (), onClos
 			onTab(tab.id)
 		end, nil, "ui.page")
 		b.Name = tab.word
+		-- the chosen one is bright and comes out further, the others rest in the shade of the book
 		local function look(selected: boolean): Frame
-			local plate, words, sign = if selected then C.parchment else C.ink, if selected then C.textOnPage else C.parchment, if selected then C.textOnPage else C.gold
-			local f = Make.box(b, UDim2.new(1, if selected then 0 else -px(5), 1, 0), nil, { BackgroundColor3 = plate, Name = if selected then "On" else "Off", Visible = false })
-			Make.corner(f, 4)
-			Make.stroke(f, if selected then C.ink else C.goldDeep, if selected then 2 else 1.2)
-			local icon = Icon.draw(f, tab.icon, math.min(23, high * 0.5), sign, plate)
-			icon.AnchorPoint, icon.Position = Vector2.new(0.5, 0), at(0.5, 4, 0, math.max(2, high * 0.08))
-			Make.text(f, "number", math.min(16, high * 0.36), tab.word, words, { Size = at(1, -8, 0, 16), Position = at(0, 8, 1, -18), TextXAlignment = Enum.TextXAlignment.Center })
+			local plate = if selected then tab.color else tab.color:Lerp(C.ink, 0.5)
+			local sign = if selected then Make.over(plate) else C.parchment
+			local f = Make.box(b, UDim2.new(1, if selected then 0 else -px(6), 1, 0), nil, { BackgroundColor3 = plate, Name = if selected then "On" else "Off", Visible = false })
+			Make.corner(f, 5)
+			Make.stroke(f, C.ink, 2.2)
+			Make.round(Make.box(f, at(1, -16, 0, 2), at(0, 11, 0, 2.6), { BackgroundColor3 = C.white, BackgroundTransparency = if selected then 0.45 else 0.75, Name = "Shine" }))
+			local icon = Icon.draw(f, tab.icon, math.min(23, high * 0.48), sign, plate)
+			icon.AnchorPoint, icon.Position = Vector2.new(0.5, 0), at(0.5, 4, 0, math.max(3, high * 0.1))
+			Make.text(f, "number", math.min(17, high * 0.38), tab.word, sign, { Size = at(1, -8, 0, 17), Position = at(0, 8, 1, -19), TextXAlignment = Enum.TextXAlignment.Center })
 			return f
 		end
 		local gem = Plate.gem(b, at(1, -7, 0, 5), 12, C.gold, { ZIndex = 5, Visible = false })
 		Make.stroke(gem, C.ink, 1.6)
-		looks[tab.id] = { on = look(true), off = look(false), gem = gem }
+		looks[tab.id] = { on = look(true), off = look(false), gem = gem, color = tab.color }
 	end
 	local x = Button.bare(column, at(1, -5, 0, 41), at(0, 0, 0, 0), onClose, nil, "ui.close")
 	x.Name = "Close"
@@ -108,7 +133,16 @@ function Spread.open(tabs: { Tab }, first: string, onTab: (string) -> (), onClos
 
 	local function choose(id: string)
 		for name, look in looks do
-			look.on.Visible, look.off.Visible = name == id, name ~= id
+			local on = name == id
+			if on and not look.on.Visible then
+				look.on.Position = at(0, -14, 0, 0)
+				Motion.to(look.on, "normal", { Position = UDim2.new() })
+			end
+			look.on.Visible, look.off.Visible = on, not on
+			if on and self.color ~= look.color then
+				dye(look.color, if self.color then "big" else "tap")
+				self.color = look.color
+			end
 		end
 	end
 	choose(first)

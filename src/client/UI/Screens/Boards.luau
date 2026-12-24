@@ -3,10 +3,12 @@
 -- Right page: everybody after them, and your own place.
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
+local Burst = require(Parts.Burst)
 local Button = require(Parts.Button)
 local Fit = require(Parts.Fit)
 local Icon = require(Parts.Icon)
@@ -28,9 +30,9 @@ local Boards = {}
 type Row = { rank: number, id: number, name: string, value: number }
 -- mine = the number of your own save this board counts
 local KINDS = {
-	{ id = "power", word = "Power", icon = "power", title = "Strongest", mine = "powerBest" },
-	{ id = "ink", word = "Ink", icon = "ink", title = "Richest", mine = "inkEver" },
-	{ id = "waves", word = "Waves", icon = "burst", title = "Most waves", mine = "waves" },
+	{ id = "power", word = "Power", icon = "power", title = "Strongest", mine = "powerBest", color = Content.element.fire.main },
+	{ id = "ink", word = "Ink", icon = "ink", title = "Richest", mine = "inkEver", color = Content.element.storm.main },
+	{ id = "waves", word = "Waves", icon = "burst", title = "Most waves", mine = "waves", color = Content.element.water.main },
 }
 local kind = KINDS[1] -- stays chosen until you leave the game
 
@@ -54,7 +56,8 @@ local function best(page: Frame, spread: any, rows: { Row }, pick: (any) -> ())
 	local tall = h - buttonH - (if roomy then 14 else 8)
 	local panel = Plate.panel(page, at(0, w, 0, tall), at(0, pad, 0, pad), C.night)
 	panel.ClipsDescendants = true
-	Plate.rays(panel, UDim2.fromScale(1.5, 1.5), UDim2.fromScale(-0.25, -0.3), C.gold, 0.32, 9)
+	Motion.turn(Plate.rays(panel, UDim2.fromScale(1.5, 1.5), UDim2.fromScale(-0.25, -0.3), kind.color, 0.42, 9), 70)
+	Burst.motes(panel, C.goldPale, 7)
 	local letters = if roomy then 50 else 31
 	Page.loud(panel, "title", letters, kind.title, C.white, { Size = at(1, 0, 0, letters), Position = at(0, 0, 0, if roomy then 14 else 6), TextXAlignment = CENTER, ZIndex = 4 })
 	for place = 3, 1, -1 do
@@ -73,7 +76,7 @@ local function best(page: Frame, spread: any, rows: { Row }, pick: (any) -> ())
 			local face = photo(panel, row.id, size, at(spot.x, 0, 1 - spot.tall, -size / 2 - 3), spot.color)
 			face.ZIndex = 3
 			Motion.pop(face, 0.7)
-			local text = if roomy then 21 else 14.5
+			local text = if roomy then 21 else 16
 			Page.loud(column, "number", text, row.name, C.white, { Size = at(1, -4, 0, text + 2), Position = at(0, 2, 1, -2.35 * text - 4), TextXAlignment = CENTER, TextTruncate = CUT })
 			Page.loud(column, "number", text * 1.1, Fmt.number(row.value), C.goldPale, { Size = at(1, 0, 0, text * 1.15), Position = at(0, 0, 1, -1.2 * text - 4), TextXAlignment = CENTER })
 		end
@@ -87,11 +90,11 @@ local function best(page: Frame, spread: any, rows: { Row }, pick: (any) -> ())
 	local cw = (w - 2 * gap) / 3
 	for i, choice in KINDS do
 		local on = choice == kind
-		Button.ink(page, choice.word, at(0, cw, 0, buttonH), at(0, pad + (i - 1) * (cw + gap), 0, h + pad - buttonH), function()
+		Button.color(page, choice.word, at(0, cw, 0, buttonH), at(0, pad + (i - 1) * (cw + gap), 0, h + pad - buttonH), if on then choice.color else choice.color:Lerp(C.ink, 0.5), function()
 			if not on then
 				pick(choice)
 			end
-		end, { text = if roomy then 25 else 18, icon = choice.icon, color = if on then C.gold else C.textQuiet, line = if on then C.gold else C.goldDeep, sound = "ui.page" })
+		end, { text = if roomy then 25 else 19, icon = choice.icon, sound = "ui.page" })
 	end
 end
 
@@ -105,7 +108,7 @@ local function line(page: Frame, roomy: boolean, row: Row, x: number, y: number,
 		Make.box(box, at(1, 0, 0, 1), at(0, 0, 1, 0), { BackgroundColor3 = C.goldDeep, BackgroundTransparency = 0.7 })
 	end
 	local dark = if me then C.textOnInk else C.textOnPage
-	Make.text(box, "number", size, tostring(row.rank), if me then C.gold else C.goldDeep, { Size = at(0, h * 1.1, 1, 0), Position = at(0, 4, 0, 0), TextXAlignment = CENTER })
+	Make.text(box, "number", size, tostring(row.rank), if me then C.gold else Page.quiet, { Size = at(0, h * 1.1, 1, 0), Position = at(0, 4, 0, 0), TextXAlignment = CENTER })
 	photo(box, row.id, h * 0.8, at(0, h * 1.75, 0.5, 0), C.oldPage)
 	Make.text(box, "label", size, row.name, dark, { Size = at(1, -h * 2.4 - w * 0.3, 1, 0), Position = at(0, h * 2.4, 0, 0), TextTruncate = CUT })
 	Make.text(box, "number", size, Fmt.number(row.value), dark, { Size = at(0, w * 0.3, 1, 0), Position = at(1, -w * 0.3 - 7, 0, 0), TextXAlignment = RIGHT })
@@ -115,7 +118,7 @@ local function others(page: Frame, spread: any, rows: { Row }, top: number, from
 	local view = Link.State.view
 	local pad, roomy = Page.pad, spread.roomy
 	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
-	local footH = if roomy then 58 else 38
+	local footH = if roomy then 58 else 44
 	local rowH = if roomy then 44 else 26
 	local count = math.floor((h + pad - top - footH - 8) / rowH)
 	local id = Players.LocalPlayer.UserId
@@ -126,7 +129,7 @@ local function others(page: Frame, spread: any, rows: { Row }, top: number, from
 		end
 	end
 	if #rows <= 3 then
-		Make.text(page, "body", if roomy then 23 else 17, "Clear waves and grow your power. There is still room on this list.", C.goldDeep, { Size = at(0, w, 0, 60), Position = at(0, pad, 0, top + 6), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+		Make.text(page, "body", if roomy then 23 else 17, "Clear waves and grow your power. There is still room on this list.", Page.quiet, { Size = at(0, w, 0, 60), Position = at(0, pad, 0, top + 6), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
 	end
 
 	-- your own place, between the two ways to turn
@@ -164,7 +167,7 @@ function Boards.build(spread: any, clean: any, api: any)
 	clean:add(function()
 		inner:clean()
 	end)
-	local top = Page.tabs(spread.right, Page.moreTabs, "boards", spread.w - 2 * Page.pad, api.open)
+	local top = Page.tabs(spread.right, Page.moreTabs, "boards", spread.w - 2 * Page.pad, spread.color, api.open)
 	local from = 4
 	local function draw()
 		inner:clean()

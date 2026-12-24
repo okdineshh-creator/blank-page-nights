@@ -27,6 +27,7 @@ local Link = {
 	Sound = find("Sound"),
 	Screen = find("Screen"),
 	Rigs = find("Rigs"),
+	Painter = find("Painter"),
 }
 
 -- calls a function of another part if both are there

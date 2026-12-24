@@ -168,12 +168,7 @@ local function banner(gui: Instance, step: Step, info: any, top: number, fresh: 
 	local w = math.min(if last then 260 elseif key ~= "" then 500 else 390, Fit.w - 20)
 	local color = if last then C.easy else colorOf(step)
 	local box = Make.box(gui, at(0, w, 0, 60), at(0.5, 0, 0, top), { AnchorPoint = Vector2.new(0.5, 0), Name = "Line" })
-	local blade = Plate.blade(box, w - 40, 46, at(0.5, 0, 0, 25), C.ink, { Name = "Paper" })
-	for _, f in blade:GetChildren() do
-		if f:IsA("Frame") and f.ZIndex == 2 then
-			f.BackgroundColor3 = if last then C.gold else C.pageWhite
-		end
-	end
+	local blade = Plate.blade(box, w - 40, 46, at(0.5, 0, 0, 25), C.ink, { Name = "Paper" }, if last then C.gold else C.pageWhite)
 	Plate.gem(blade, UDim2.fromScale(0, 0.5), 52, C.ink, { ZIndex = 3 })
 	Plate.gem(blade, UDim2.fromScale(0, 0.5), 44, color, { ZIndex = 4 })
 	local sign = Icon.draw(blade, step.icon, 23, if color == C.gold or color == Content.element.air.main then C.ink else C.white, color)
@@ -189,8 +184,8 @@ local function banner(gui: Instance, step: Step, info: any, top: number, fresh: 
 	end
 	if not last then
 		-- the plate is small, what you can hit is not
-		local b = Button.bare(blade, at(0, 78, 0, 58), at(1, 14, 0.5, 0), skip, nil, "ui.close")
-		b.AnchorPoint, b.ZIndex, b.Name = Vector2.new(1, 0.5), 5, "Skip"
+		local b = Button.bare(blade, at(0, 78, 0, 58), at(1, -64, 0.5, -29), skip, nil, "ui.close")
+		b.ZIndex, b.Name = 5, "Skip"
 		Plate.ink(b, at(1, -14, 0, 34), at(0, 7, 0.5, -17), { inset = 3, gems = false, alpha = 1, lineAlpha = 0.6 })
 		Make.text(b, "number", 19, "Skip", C.textOnInk, { TextXAlignment = MID, ZIndex = 3 })
 	end

@@ -1,0 +1,181 @@
+--!strict
+-- Every single thing that can come out of the altar, the vessel or the forge, each with its own chance.
+-- Opened with their Details button. The numbers come from Rules/Odds, the same ones the server rolls with.
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Content = require(Shared:WaitForChild("Content"))
+local Theme = require(Shared:WaitForChild("Theme"))
+local Odds = require(Shared:WaitForChild("Rules"):WaitForChild("Odds"))
+local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
+local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
+local Parts = script.Parent.Parent.Parts
+local Button = require(Parts.Button)
+local Fit = require(Parts.Fit)
+local Icon = require(Parts.Icon)
+local Link = require(Parts.Link)
+local Make = require(Parts.Make)
+local Page = require(Parts.Page)
+local Plate = require(Parts.Plate)
+
+local C = Theme.Color
+local at = Fit.at
+local RIGHT = Enum.TextXAlignment.Right
+local CENTER = Enum.TextXAlignment.Center
+
+local Chances = {}
+
+type Row = { name: string, rarity: string, share: number }
+type List = { title: string, line: string, rows: { Row } }
+
+local function rarityOrder(id: string): number
+	return (Theme.Rarity :: any)[id].order
+end
+
+local function altar(view: any): List
+	local luck = view.boosts and view.boosts.luck or 0
+	local rows: { Row } = {}
+	for _, entry in Odds.altar(luck) do
+		local books = {}
+		for _, book in Content.books do
+			if book.rarity == entry.id then
+				table.insert(books, book)
+			end
+		end
+		for _, book in books do
+			table.insert(rows, { name = book.name, rarity = book.rarity, share = entry.units / #books / Odds.Total })
+		end
+	end
+	return { title = "Every grimoire", line = if luck > 0 then `Your luck of {Fmt.percent(luck)} is counted in` else "One roll at the altar", rows = rows }
+end
+
+-- the chance that a vessel holds a beast right now
+function Chances.beast(view: any): number
+	if #Odds.beastPool(view) == 0 then
+		return 0
+	end
+	local first = Config.Vessel.firstIsBeast and next(view.beasts) == nil
+	return if first or Odds.beastSure(view) <= 1 then 1 else Config.Vessel.beastChance
+end
+
+local function vessel(view: any): List
+	local rows: { Row } = {}
+	local beast = Chances.beast(view)
+	for _, entry in if beast > 0 then Odds.beasts(view) else {} do
+		local one = Content.beast[entry.id]
+		table.insert(rows, { name = one.name, rarity = one.rarity, share = beast * entry.units / Odds.Total })
+	end
+	for _, entry in if beast < 1 then Odds.allies(view) else {} do
+		local one = Content.knight[entry.id]
+		table.insert(rows, { name = one.name, rarity = one.rarity, share = (1 - beast) * entry.units / Odds.Total })
+	end
+	return { title = "Everything inside", line = "Only beasts you have beaten in the wild can come out", rows = rows }
+end
+
+local LISTS: { [string]: (any) -> List } = { altar = altar, library = vessel }
+
+-- as exact as it gets in six digits. The second answer is true when it had to be rounded
+local function percent(share: number): (string, boolean)
+	local whole = share * 100
+	local text = string.format("%.6g", whole)
+	return text .. "%", math.abs((tonumber(text) :: number) - whole) > 1e-9
+end
+
+function Chances.build(spread: any, clean: any, api: any, detail: any?)
+	local State = Link.State
+	local from: string = if type(detail) == "string" and LISTS[detail] then detail else "altar"
+	if not State or not State.view then
+		return
+	end
+	local inner = Clean.new()
+	clean:add(function()
+		inner:clean()
+	end)
+	local pad, roomy = Page.pad, spread.roomy
+	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
+	local size, rowH = if roomy then 22 else 17, if roomy then 31 else 23
+	local buttonH = if roomy then 62 else 46
+	local at1 = 1 -- the leaf that is open, when the list is long
+
+	local function draw()
+		inner:clean()
+		local list = LISTS[from](State.view)
+		table.sort(list.rows, function(a: Row, b: Row): boolean
+			if a.rarity ~= b.rarity then
+				return rarityOrder(a.rarity) > rarityOrder(b.rarity)
+			end
+			return a.name < b.name
+		end)
+		local pages = { inner:add(Make.box(spread.left, UDim2.fromScale(1, 1), nil, { Name = "First" })), inner:add(Make.box(spread.right, UDim2.fromScale(1, 1), nil, { Name = "Second" })) }
+
+		local letters = if roomy then 44 else 30
+		local top = pad + (if spread.clear > 0 then 26 else 0) -- below the corner Roblox uses on phones
+		Page.title(pages[1], list.title, pad, top, letters, w)
+		Make.text(pages[1], "label", size * 0.94, list.line, Page.quiet, { Size = at(0, w, 0, size + 2), Position = at(0, pad, 0, top + letters + 2) })
+		local starts = { top + letters + size + (if roomy then 20 else 9), pad }
+		local ends = { h + pad, h + pad - buttonH - size - (if roomy then 18 else 8) }
+		local room = { ends[1] - starts[1], ends[2] - starts[2] }
+		local fits = { math.floor(room[1] / rowH), math.floor(room[2] / rowH) }
+		local each, tall = fits[1] + fits[2], rowH
+		local leaves = math.max(1, math.ceil(#list.rows / each))
+		if leaves == 1 then
+			-- a short list spreads over both pages
+			fits[1] = math.ceil(#list.rows * room[1] / (room[1] + room[2]))
+			tall = math.min(rowH * 1.5, room[1] / fits[1], room[2] / math.max(1, #list.rows - fits[1]))
+		end
+		at1 = math.clamp(at1, 1, leaves)
+
+		local rounded = false
+		for i, row in list.rows do
+			local text, cut = percent(row.share)
+			rounded = rounded or cut
+			local n = i - (at1 - 1) * each
+			if n < 1 or n > each then
+				continue
+			end
+			local side = if n <= fits[1] then 1 else 2
+			local line = if side == 1 then n else n - fits[1]
+			local y = starts[side] + (line - 1) * tall
+			local page = pages[side]
+			local color = (Theme.Rarity :: any)[row.rarity].color
+			Plate.gem(page, at(0, pad + 7, 0, y + tall / 2), size * 0.76, C.ink)
+			Plate.gem(page, at(0, pad + 7, 0, y + tall / 2), size * 0.54, color, { ZIndex = 2 })
+			Make.text(page, "label", size, row.name, C.textOnPage, { Size = at(0, w * 0.5, 0, tall), Position = at(0, pad + 21, 0, y), TextTruncate = Enum.TextTruncate.AtEnd })
+			Make.text(page, "label", size * 0.88, (Theme.Rarity :: any)[row.rarity].name, Page.quiet, { Size = at(0, w * 0.24, 0, tall), Position = at(0, pad + w * 0.5, 0, y) })
+			Make.text(page, "number", size, text, C.textOnPage, { Size = at(0, w * 0.3, 0, tall), Position = at(0, pad + w * 0.7, 0, y), TextXAlignment = RIGHT })
+			Make.box(page, at(0, w, 0, 1), at(0, pad, 0, y + tall), { BackgroundColor3 = C.goldDeep, BackgroundTransparency = 0.75 })
+		end
+
+		-- the way back, and the other leaves of a long list
+		local page, y = pages[2], h + pad - buttonH
+		Make.text(page, "label", size * 0.9, if rounded then "Long numbers are rounded. Together they make 100%" else "Together they make exactly 100%", Page.quiet, { Size = at(0, w, 0, size), Position = at(0, pad, 0, y - size - (if roomy then 9 else 4)), TextXAlignment = CENTER })
+		local arrow = buttonH * 1.1
+		local wide = if leaves > 1 then w - 2 * arrow - 60 else w
+		Button.color(page, "Back", at(0, wide, 0, buttonH), at(0, pad, 0, y), spread.color, function()
+			api.open(from)
+		end, { text = if roomy then 28 else 21, icon = "left" })
+		if leaves > 1 then
+			local x = pad + wide
+			Make.text(page, "number", size, `{at1} of {leaves}`, C.textOnPage, { Size = at(0, 60, 0, buttonH), Position = at(0, x + arrow, 0, y), TextXAlignment = CENTER })
+			for i, side in { "left", "right" } do
+				local way = if i == 1 then -1 else 1
+				local b = Button.color(page, "", at(0, arrow - 6, 0, buttonH), at(0, x + 6 + (i - 1) * (arrow + 60 - 6), 0, y), spread.color, function()
+					at1 += way
+					draw()
+				end, { sound = "ui.page" })
+				local face = b:FindFirstChild("Paint", true) :: Frame
+				local sign = Icon.draw(face, side, buttonH * 0.4, Make.over(spread.color), spread.color)
+				sign.AnchorPoint, sign.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+				Button.enable(b, at1 + way >= 1 and at1 + way <= leaves)
+			end
+		end
+	end
+	draw()
+	-- luck and new beasts change the numbers while you look at them
+	clean:add(State.on("*", function(_, old)
+		if old.boosts ~= nil or old.wild ~= nil or old.areas ~= nil or old.beasts ~= nil or old.beastPity ~= nil then
+			draw()
+		end
+	end))
+end
+
+return Chances

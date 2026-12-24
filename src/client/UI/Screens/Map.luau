@@ -12,6 +12,7 @@ local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
 local Bar = require(Parts.Bar)
+local Burst = require(Parts.Burst)
 local Button = require(Parts.Button)
 local Card = require(Parts.Card)
 local Fit = require(Parts.Fit)
@@ -99,7 +100,8 @@ local function place(page: Frame, spread: any, clean: any, api: any, area: any)
 	local panel = Plate.panel(page, at(0, w, 0, tall), at(0, pad, 0, pad), if area.open then magic.deep else C.oldPage)
 	panel.ClipsDescendants = true
 	if area.open then
-		Plate.rays(panel, UDim2.fromScale(1.5, 1.7), UDim2.fromScale(0, -0.4), magic.main, 0.34, 6)
+		Motion.turn(Plate.rays(panel, UDim2.fromScale(1.5, 1.7), UDim2.fromScale(0, -0.4), magic.main, 0.38, 6), 70)
+		Burst.motes(panel, magic.light, 8)
 	else
 		Plate.hatch(panel, UDim2.fromScale(1, 1), UDim2.new(), C.goldDeep, 0.28, 8, 45)
 	end
@@ -164,8 +166,8 @@ local function place(page: Frame, spread: any, clean: any, api: any, area: any)
 		if captain and w - used > 60 then
 			local beaten = if save then save.captain else 0
 			local x, room = pad + used + 4, w - used - 4
-			Make.text(page, "number", if roomy then 24 else 16, captain.name, C.textOnPage, { Size = at(0, room, 0, 24), Position = at(0, x, 0, rowY + rowH / 2 - 23), TextTruncate = Enum.TextTruncate.AtEnd })
-			Make.text(page, "label", if roomy then 19 else 15, if beaten > 0 then `Beaten {Fmt.number(beaten)} times` else "Rules this place", C.goldDeep, { Size = at(0, room, 0, 20), Position = at(0, x, 0, rowY + rowH / 2 + 1), TextTruncate = Enum.TextTruncate.AtEnd })
+			Make.text(page, "number", if roomy then 24 else 18, captain.name, C.textOnPage, { Size = at(0, room, 0, 24), Position = at(0, x, 0, rowY + rowH / 2 - 23), TextTruncate = Enum.TextTruncate.AtEnd })
+			Make.text(page, "label", if roomy then 20 else 16, if beaten > 0 then `Beaten {Fmt.number(beaten)} times` else "Rules this place", Page.quiet, { Size = at(0, room, 0, 20), Position = at(0, x, 0, rowY + rowH / 2 + 1), TextTruncate = Enum.TextTruncate.AtEnd })
 		end
 	elseif not area.open then
 		Make.text(page, "body", if roomy then 22 else 17, "This part of the story opens later.", C.textOnPage, { Size = at(0, w, 0, rowH), Position = at(0, pad, 0, rowY), TextWrapped = true })
@@ -258,10 +260,10 @@ local function world(spread: any, clean: any, chosen: string, onTap: (string) ->
 		if save and save.open then
 			stain(land, x, y, (44 + 34 * save.colour / 100) * scale, tint(magic, 0.32 + 0.26 * save.colour / 100), i)
 		end
-		local b = Button.bare(land, at(0, 92 * scale, 0, 66 * scale), at(0, x, 0, y + 7 * scale), function()
+		local b = Button.bare(land, at(0, 92 * scale, 0, 66 * scale), at(0, x - 46 * scale, 0, y - 26 * scale), function()
 			onTap(area.id)
 		end, nil, "ui.page")
-		b.Name, b.AnchorPoint = area.name, MIDDLE
+		b.Name = area.name
 		local middle = at(0.5, 0, 0.5, -7 * scale)
 		local rim = Plate.gem(b, middle, 54 * scale, C.gold, { Visible = false, Name = "Rim" })
 		Make.stroke(rim, C.ink, 1.4 * scale)
@@ -272,7 +274,7 @@ local function world(spread: any, clean: any, chosen: string, onTap: (string) ->
 		sign.AnchorPoint, sign.Position, sign.ZIndex = MIDDLE, middle, 3
 		local size = math.min(21, 15 * scale)
 		local blade = Plate.blade(b, #area.name * size * 0.4 + 6, size * 1.35, at(0.5, 0, 1, -8 * scale), C.gold, { Visible = false, ZIndex = 3 })
-		local name = Make.text(b, "number", size, area.name, if closed then C.goldDeep else C.textOnPage, { Size = at(1, 40, 0, size), Position = at(0, -20, 1, -8 * scale - size / 2), TextXAlignment = CENTER, ZIndex = 5 })
+		local name = Make.text(b, "number", size, area.name, if closed then Page.quiet else C.textOnPage, { Size = at(1, 40, 0, size), Position = at(0, -20, 1, -8 * scale - size / 2), TextXAlignment = CENTER, ZIndex = 5 })
 		rims[area.id] = { rim = rim, blade = blade, name = name }
 		if save and save.colour >= 100 then
 			local done = Plate.gem(b, at(0.5, 20 * scale, 0.5, -24 * scale), 13 * scale, C.gold, { ZIndex = 4 })

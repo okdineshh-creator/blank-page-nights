@@ -13,13 +13,23 @@ local Motion = require(script.Parent.Motion)
 local C = Theme.Color
 local at, px = Fit.at, Fit.px
 local MIDDLE = Vector2.new(0.5, 0.5)
-local EDGE, LIP = 2.4, 4
 
 local Stamp = {}
 
--- main = the face, deep = the lip under it, sign = what is drawn on it
-export type Paint = { main: Color3, deep: Color3, sign: Color3 }
+export type Paint = Button.Paint
 export type Stamp = { button: TextButton, face: Frame, paint: (Paint, string?) -> (), sign: Frame }
+
+-- the colours of a spell, the same on its fight button and on its page
+function Stamp.spell(slot: string, magic: any): Paint
+	if slot == "ultimate" or slot == "burst" then
+		return { main = C.gold, deep = C.goldDeep, sign = C.ink }
+	elseif slot == "skill1" then
+		return { main = magic.deep:Lerp(magic.main, 0.22), deep = magic.deep:Lerp(C.ink, 0.45), sign = C.white }
+	elseif slot == "skill2" then
+		return { main = magic.light, deep = magic.main, sign = magic.deep }
+	end
+	return { main = magic.main, deep = magic.deep, sign = C.white }
+end
 
 local function isPress(input: InputObject): boolean
 	return input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1
@@ -27,18 +37,11 @@ end
 
 -- a square one with a sign and a word below it
 function Stamp.square(parent: Instance, w: number, h: number, position: UDim2, icon: string, word: string, paint: Paint, fn: () -> ()): Stamp
-	local holder = Make.box(nil, UDim2.fromScale(1, 1))
+	local holder = Make.box(nil, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), { AnchorPoint = MIDDLE })
 	local b = Button.bare(parent, at(0, w, 0, h), position, fn, holder)
 	b.Name = word
 	holder.Parent = b
-	local edge = Make.box(holder, UDim2.fromScale(1, 1), nil, { BackgroundColor3 = C.ink, Name = "Edge" })
-	Make.corner(edge, 7)
-	local lip = Make.box(edge, at(1, -2 * EDGE, 1, -2 * EDGE), at(0, EDGE, 0, EDGE), { Name = "Lip", BackgroundColor3 = paint.deep })
-	Make.corner(lip, 5)
-	local face = Make.box(edge, at(1, -2 * EDGE, 1, -2 * EDGE - LIP), at(0, EDGE, 0, EDGE), { Name = "Face", BackgroundColor3 = paint.main })
-	Make.corner(face, 5)
-	local shine = Make.box(face, at(1, -10, 0, 2), at(0, 5, 0, 2.4), { BackgroundColor3 = C.white, BackgroundTransparency = 0.45, Name = "Shine" })
-	Make.round(shine)
+	local face, lip = Button.body(b, holder, paint)
 	local label = Make.text(face, "number", 16, word, paint.sign, { Size = at(1, 0, 0, 17), Position = at(0, 0, 1, -19), TextXAlignment = Enum.TextXAlignment.Center })
 	local self: any = { button = b, face = face }
 	function self.paint(p: Paint, name: string?)
@@ -53,13 +56,7 @@ function Stamp.square(parent: Instance, w: number, h: number, position: UDim2, i
 	self.paint(paint)
 	b.InputBegan:Connect(function(input)
 		if isPress(input) then
-			Motion.to(face, "tap", { Position = at(0, EDGE, 0, EDGE + LIP - 1) })
 			Burst.sparks(b, UDim2.fromScale(0.5, 0.5), face.BackgroundColor3, { count = 7, reach = 44, z = 0 })
-		end
-	end)
-	b.InputEnded:Connect(function(input)
-		if isPress(input) then
-			Motion.to(face, "quick", { Position = at(0, EDGE, 0, EDGE) })
 		end
 	end)
 	return self

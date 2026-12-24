@@ -38,13 +38,8 @@ local function goalRibbon(gui: Instance, clean: any, api: any): (boolean) -> ()
 	local ribbon = Button.bare(gui, at(0, w, 0, 48), home, function()
 		api.go()
 	end)
-	ribbon.AnchorPoint, ribbon.Name = MIDDLE, "Goal"
-	local blade = Plate.blade(ribbon, w - 40, 42, UDim2.fromScale(0.5, 0.5), C.ink, { Name = "Edge" })
-	for _, f in blade:GetChildren() do
-		if f:IsA("Frame") and f.ZIndex == 2 then
-			f.BackgroundColor3 = C.gold
-		end
-	end
+	ribbon.Position, ribbon.Name = home, "Goal"
+	local blade = Plate.blade(ribbon, w - 40, 42, UDim2.fromScale(0.5, 0.5), C.ink, { Name = "Edge" }, C.gold)
 	local words = Make.text(blade, "number", 21, "", C.ink, { Size = at(1, -26, 1, -6), TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
 	local arrow = Icon.draw(blade, "right", 18, C.ink, C.gold)
 	arrow.AnchorPoint, arrow.Position, arrow.ZIndex = MIDDLE, at(1, -4, 0.5, 0), 3

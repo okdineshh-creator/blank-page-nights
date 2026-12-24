@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Theme = require(Shared:WaitForChild("Theme"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
+local Link = require(script.Parent.Link)
 
 local Motion = {}
 
@@ -15,6 +16,12 @@ function Motion.calm(): boolean
 		return GuiService.ReducedMotionEnabled
 	end)
 	return ok and on
+end
+
+-- true when there is room for movement that goes on by itself: turning light, drifting sparks.
+-- Weak phones and the light effects setting go without it
+function Motion.idle(): boolean
+	return not Motion.calm() and not (Link.Painter and Link.Painter.low)
 end
 
 function Motion.to(item: Instance, feeling: string, goal: { [string]: any }): Tween
@@ -28,18 +35,30 @@ function Motion.over(item: Instance, seconds: number, goal: { [string]: any }, s
 	tween:Play()
 	return tween
 end
--- back and forth without end
-function Motion.sway(item: Instance, seconds: number, goal: { [string]: any }): Tween
-	local info = TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+-- movement without end stops when its item goes, or it would keep the item in memory for ever
+local function endless(item: Instance, info: TweenInfo, goal: { [string]: any }): Tween
 	local tween = TweenService:Create(item, info, goal)
 	tween:Play()
+	item.Destroying:Once(function()
+		tween:Cancel()
+	end)
 	return tween
+end
+-- back and forth
+function Motion.sway(item: Instance, seconds: number, goal: { [string]: any }): Tween
+	return endless(item, TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), goal)
 end
 -- round and round
 function Motion.spin(item: Instance, seconds: number, goal: { [string]: any }): Tween
-	local tween = TweenService:Create(item, TweenInfo.new(seconds, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), goal)
-	tween:Play()
-	return tween
+	return endless(item, TweenInfo.new(seconds, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), goal)
+end
+
+-- lets the light behind a picture turn slowly. rays = what Plate.rays gave back
+function Motion.turn(rays: Frame?, seconds: number)
+	local light = if rays then rays:FindFirstChildOfClass("UIGradient") else nil
+	if light and Motion.idle() then
+		Motion.spin(light, seconds, { Rotation = light.Rotation + 360 })
+	end
 end
 
 local function scaleOf(item: Instance): UIScale
@@ -57,6 +76,19 @@ function Motion.pop(item: Instance, from: number?, feeling: string?)
 	local s = scaleOf(item)
 	s.Scale = if Motion.calm() then 1 else (from or 0.86)
 	Motion.to(s, feeling or "normal", { Scale = 1 })
+end
+-- arrives a moment later, for things that come one after another
+function Motion.arrive(item: GuiObject, wait: number)
+	if Motion.calm() then
+		return
+	end
+	item.Visible = false
+	task.delay(wait, function()
+		if item.Parent then
+			item.Visible = true
+			Motion.pop(item, 0.7)
+		end
+	end)
 end
 -- a quick swell, for "something good happened here"
 function Motion.beat(item: Instance, size: number?)
@@ -103,12 +135,12 @@ function Motion.each(item: Instance, fn: (dt: number, t: number) -> ...any): () 
 	end
 end
 
--- numbers roll to their new value
+-- numbers roll to their new value. The first time they simply stand there, or count up from start
 local rolling: { [Instance]: { at: number, stop: () -> () } } = setmetatable({}, { __mode = "k" }) :: any
-function Motion.roll(label: TextLabel, to: number, write: ((number) -> string)?, seconds: number?)
+function Motion.roll(label: TextLabel, to: number, write: ((number) -> string)?, seconds: number?, start: number?)
 	local show = write or Fmt.number
 	local old = rolling[label]
-	local from = if old then old.at else to
+	local from = if old then old.at elseif start and not Motion.calm() then start else to
 	if old then
 		old.stop()
 	end

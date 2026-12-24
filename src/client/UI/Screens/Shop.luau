@@ -133,7 +133,7 @@ local function one(page: Frame, spread: any, clean: any, item: any)
 			Make.box(row, at(0, 7, 0, 1))
 		end
 		Icon.draw(row, fact.icon, small * 1.05, C.goldDeep, C.parchment)
-		Make.word(row, "label", small, fact.word, C.goldDeep)
+		Make.word(row, "label", small, fact.word, Page.quiet)
 	end
 
 	-- a clock that is running, with the time it still has
@@ -170,7 +170,7 @@ local function one(page: Frame, spread: any, clean: any, item: any)
 			apart = nil
 		end
 		if item.gives and robux == item.price then
-			apart = Make.text(page, "label", small, `One by one {ROBUX} {Fmt.number(Rules.separate(view, item))}`, C.goldDeep, { Size = at(0, w, 0, factsH), Position = at(0, pad, 0, y + textH), TextXAlignment = Enum.TextXAlignment.Right })
+			apart = Make.text(page, "label", small, `One by one {ROBUX} {Fmt.number(Rules.separate(view, item))}`, Page.quiet, { Size = at(0, w, 0, factsH), Position = at(0, pad, 0, y + textH), TextXAlignment = Enum.TextXAlignment.Right })
 		end
 	end)
 end
@@ -183,7 +183,7 @@ local function tag(page: Frame, item: any, x: number, y: number, w: number, h: n
 	b.Name = item.name
 	local panel = Plate.panel(b, UDim2.fromScale(1, 1), UDim2.new(), magic.deep, 2)
 	panel.ClipsDescendants = true
-	Plate.rays(panel, UDim2.fromScale(1.2, 2), UDim2.fromScale(-0.38, -0.5), magic.main, 0.3, 6)
+	Plate.rays(panel, UDim2.fromScale(1.2, 2), UDim2.fromScale(-0.38, -0.5), magic.main, 0.4, 6)
 	local shade = Make.box(panel, UDim2.fromScale(0.75, 1), UDim2.fromScale(0.25, 0), { BackgroundColor3 = C.ink })
 	Make.fade(shade, 0, { 0, 0, 0.35, 0.66, 1, 0.82 })
 	local gem = math.min(h * 0.86, w * 0.36)
@@ -193,7 +193,7 @@ local function tag(page: Frame, item: any, x: number, y: number, w: number, h: n
 	Plate.gem(b, spot, gem * 0.78, magic.main)
 	local sign = Icon.draw(b, icon, gem * 0.38, C.white, magic.main, magic.light)
 	sign.AnchorPoint, sign.Position = MIDDLE, spot
-	local size = math.clamp(h * 0.27, 15, 25)
+	local size = math.clamp(h * 0.28, 17, 25)
 	local left = gem + h * 0.14 + 3
 	Page.loud(b, "number", size, item.name, C.white, { Size = at(1, -left - 3, 0, h * 0.62), Position = at(0, left, 0, h * 0.05), TextWrapped = true, LineHeight = 0.86 })
 	local mine = owned(Link.State.view, item)
@@ -269,7 +269,7 @@ function Shop.build(spread: any, clean: any, _: any, detail: any?)
 		local page = grid:add(Make.box(spread.right, UDim2.fromScale(1, 1), nil, { Name = "Items" }))
 		local top = pad
 		if #onSale(State.view, "pass") > 0 and #onSale(State.view, "boost") > 0 then
-			top = Page.tabs(page, { { id = "pass", word = "Forever" }, { id = "boost", word = "Boosts" } }, group, w, function(id)
+			top = Page.tabs(page, { { id = "pass", word = "Forever" }, { id = "boost", word = "Boosts" } }, group, w, spread.color, function(id)
 				group = id
 				right()
 			end)

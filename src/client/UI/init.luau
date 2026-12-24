@@ -86,8 +86,13 @@ end
 function UI.hud(visible: boolean)
 	cover("show", not visible)
 end
+-- the chat window sits where the open book begins, so it waits until the book is closed
+local function chat(on: boolean)
+	pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.Chat, on)
+end
 Menu.changed:connect(function(open)
 	cover("book", open)
+	chat(not open)
 	Guide.again()
 end)
 

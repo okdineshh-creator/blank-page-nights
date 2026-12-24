@@ -331,7 +331,7 @@ window.device = (root, scene, W, H) => {
     else el("div", { position: "absolute", left: "12px", top: "13px", width: "20px", height: "15px", borderRadius: "4px", border: "2px solid #fff", boxSizing: "border-box" }, b);
   }
   // the chat, open at the start on computers and tablets
-  if (W > 900) {
+  if (W > 900 && !d.noChat) {
     const chat = el("div", { position: "absolute", left: "8px", top: "66px", width: Math.min(475, W * 0.4) * 0.7 + "px", height: Math.min(275, H * 0.4) * 0.7 + "px", borderRadius: "8px", background: "rgba(25,27,29,.35)", color: "#fff", font: "500 14px Figtree", padding: "10px", boxSizing: "border-box", textShadow: "0 0 2px #000" }, root);
     chat.textContent = "Chat '/?' or '/help' for a list of chat commands.";
   }

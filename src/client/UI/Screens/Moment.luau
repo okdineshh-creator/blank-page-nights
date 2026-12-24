@@ -119,8 +119,7 @@ local function reborn(view: any)
 		local more = Config.Rebirth.damagePer * 100
 		local words = if perk then `{perk.name}: {perk.text}` else `+{more}% damage and ink`
 		Make.text(box, "body", 23, words, C.textOnPage, { Size = at(1, 0, 0, 26), Position = UDim2.fromScale(0.5, 0.755), AnchorPoint = MIDDLE, TextXAlignment = MID })
-		local go = Button.gold(box, "Begin again", at(0, 190, 0, 50), UDim2.fromScale(0.5, 0.87), close, { text = 23 })
-		go.AnchorPoint = MIDDLE
+		local go = Button.gold(box, "Begin again", at(0, 190, 0, 50), at(0.5, -95, 0.87, -25), close, { text = 23 })
 		Motion.pop(go, 0.4)
 	end)
 	task.delay(8, close)

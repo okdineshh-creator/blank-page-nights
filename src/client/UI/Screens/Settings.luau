@@ -26,52 +26,54 @@ local SWITCHES = {
 	{ id = "flashes", word = "Bright flashes", line = "Turn off if flashing light hurts", start = "on", list = ON_OFF },
 	{ id = "shake", word = "Camera shake", line = "The screen jumps on big hits", start = "on", list = ON_OFF },
 	{ id = "buzz", word = "Buzz", line = "Your phone or pad shakes along", start = "on", list = ON_OFF },
+	{ id = "guide", word = "Guide line", line = "The gold line to your next goal", start = "on", list = ON_OFF },
 }
+local NAMES = 0.22 -- how much of the width the names of the two volumes take
 local VOLUMES = { { id = "music", word = "Music" }, { id = "sound", word = "Sounds" } }
 
 local function put(name: string, value: string)
 	Link.call(Link.Actions, "setting", name, value)
 end
 
--- two or three words side by side, the chosen one on gold
-local function choice(parent: Instance, list: { Choice }, current: string, x: number, y: number, w: number, h: number, size: number, fn: (string) -> ())
+-- two or three words side by side, the chosen one on the colour of the chapter
+local function choice(parent: Instance, list: { Choice }, current: string, x: number, y: number, w: number, h: number, size: number, color: Color3, fn: (string) -> ())
 	local back = Plate.ink(parent, at(0, w, 0, h), at(0, x, 0, y), { alpha = 1, inset = 2.5, gem = 5, gems = false })
 	local each = w / #list
 	local start = 1
 	for i, one in list do
 		start = if one.value == current then i else start
 	end
-	local slide = Make.box(back, at(0, each - 8, 1, -8), at(0, (start - 1) * each + 4, 0, 4), { BackgroundColor3 = C.gold, Name = "Slide" })
+	local slide = Make.box(back, at(0, each - 8, 1, -8), at(0, (start - 1) * each + 4, 0, 4), { BackgroundColor3 = color, Name = "Slide" })
 	Make.corner(slide, 2)
 	local words: { TextLabel } = {}
 	for i, one in list do
 		local b = Button.bare(back, at(0, each, 1, 0), at(0, (i - 1) * each, 0, 0), function()
 			Motion.to(slide, "quick", { Position = at(0, (i - 1) * each + 4, 0, 4) })
 			for n, label in words do
-				label.TextColor3 = if n == i then C.ink else C.textQuiet
+				label.TextColor3 = if n == i then Make.over(color) else C.textQuiet
 			end
 			fn(one.value)
 		end)
 		b.ZIndex = 2
-		words[i] = Make.text(b, "number", size, one.word, if i == start then C.ink else C.textQuiet, { TextXAlignment = CENTER })
+		words[i] = Make.text(b, "number", size, one.word, if i == start then Make.over(color) else C.textQuiet, { TextXAlignment = CENTER, ZIndex = 2 })
 	end
 end
 
 -- five stones, from silent to loud
-local function volume(page: Frame, roomy: boolean, item: any, y: number, h: number, w: number)
+local function volume(page: Frame, roomy: boolean, item: any, y: number, h: number, w: number, color: Color3)
 	local pad = Page.pad
 	local size = if roomy then 26 else 19
-	Make.text(page, "number", size, item.word, C.textOnPage, { Size = at(0, w * 0.34, 0, h), Position = at(0, pad, 0, y) })
+	Make.text(page, "number", size, item.word, C.textOnPage, { Size = at(0, w * NAMES, 0, h), Position = at(0, pad, 0, y) })
 	local now = tonumber(Link.setting(item.id, "75")) or 75
-	local left = pad + w * 0.34
-	local each = w * 0.66 / 5
+	local left = pad + w * NAMES
+	local each = w * (1 - NAMES) / 5
 	local gems: { Frame } = {}
 	local mute: Frame
 	local function paint()
 		for i, gem in gems do
-			gem.BackgroundColor3 = if now >= i * 25 then C.gold else C.oldPage
+			gem.BackgroundColor3 = if now >= i * 25 then color else C.oldPage
 		end
-		Icon.tint(mute, if now == 0 then C.goldDeep else C.textOnPage, if now == 0 then C.textOnPage else C.goldDeep)
+		Icon.tint(mute, if now == 0 then C.goldDeep else C.danger, if now == 0 then C.danger else C.goldDeep)
 	end
 	local function set(value: number)
 		now = value
@@ -91,7 +93,7 @@ local function volume(page: Frame, roomy: boolean, item: any, y: number, h: numb
 		b.Name = `{item.word} {i * 25}`
 		local stone = math.min(each, h) * (0.42 + 0.09 * i)
 		Plate.gem(b, UDim2.fromScale(0.5, 0.5), stone, C.ink)
-		gems[i] = Plate.gem(b, UDim2.fromScale(0.5, 0.5), stone * 0.78, C.gold, { ZIndex = 2 })
+		gems[i] = Plate.gem(b, UDim2.fromScale(0.5, 0.5), stone * 0.78, color, { ZIndex = 2 })
 	end
 	paint()
 end
@@ -104,9 +106,9 @@ local function left(page: Frame, spread: any)
 	local title = if roomy then 48 else 31
 	Page.title(page, "Sound", pad, y, title, w)
 	y += title + (if roomy then 12 else 4)
-	local rowH = if roomy then 58 else 42
+	local rowH = if roomy then 58 else 44
 	for i, item in VOLUMES do
-		volume(page, roomy, item, y + (i - 1) * rowH, rowH, w)
+		volume(page, roomy, item, y + (i - 1) * rowH, rowH, w, spread.color)
 	end
 	y += 2 * rowH + (if roomy then 22 else 10)
 	Plate.rule(page, at(0, pad, 0, y), w)
@@ -149,16 +151,16 @@ local function right(page: Frame, spread: any, top: number)
 		end
 		local wide = w * (if #item.list > 2 then 0.5 else 0.36)
 		Make.text(page, "number", size, item.word, C.textOnPage, { Size = at(0, w - wide - 6, 0, size), Position = at(0, pad, 0, y + rowH / 2 - size) })
-		Make.text(page, "label", size * 0.78, item.line, C.goldDeep, { Size = at(0, w - wide - 6, 0, size), Position = at(0, pad, 0, y + rowH / 2 + 1), TextTruncate = Enum.TextTruncate.AtEnd })
-		local tall = math.min(rowH - 12, if roomy then 54 else 42)
-		choice(page, item.list, Link.setting(item.id, item.start), pad + w - wide, y + (rowH - tall) / 2, wide, tall, size * 0.95, function(value)
+		Make.text(page, "label", size * 0.88, item.line, Page.quiet, { Size = at(0, w - wide - 6, 0, size), Position = at(0, pad, 0, y + rowH / 2 + 1), TextTruncate = Enum.TextTruncate.AtEnd })
+		local tall = math.min(rowH - 8, if roomy then 54 else 42)
+		choice(page, item.list, Link.setting(item.id, item.start), pad + w - wide, y + (rowH - tall) / 2, wide, tall, size * 0.95, spread.color, function(value)
 			put(item.id, value)
 		end)
 	end
 end
 
 function Settings.build(spread: any, _: any, api: any)
-	local top = Page.tabs(spread.right, Page.moreTabs, "settings", spread.w - 2 * Page.pad, api.open)
+	local top = Page.tabs(spread.right, Page.moreTabs, "settings", spread.w - 2 * Page.pad, spread.color, api.open)
 	left(spread.left, spread)
 	right(spread.right, spread, top)
 end

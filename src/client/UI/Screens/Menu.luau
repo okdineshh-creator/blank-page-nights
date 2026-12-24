@@ -1,6 +1,7 @@
 --!strict
 -- Opens the book at the right page and keeps track of where the player is.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Content = require(Shared:WaitForChild("Content"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
 local Parts = script.Parent.Parent.Parts
@@ -11,25 +12,28 @@ local Spread = require(Parts.Spread)
 
 local Menu = { changed = Signal.new() } -- fires with true when the book opens and false when it closes
 
-local TABS = {
-	{ id = "home", word = "You", icon = "power" },
-	{ id = "map", word = "Map", icon = "map" },
-	{ id = "book", word = "Book", icon = "book" },
-	{ id = "team", word = "Team", icon = "beast" },
-	{ id = "shop", word = "Shop", icon = "crown" },
-	{ id = "more", word = "More", icon = "settings" },
+-- every chapter of the book has a colour of its own, on its tab and on its pages
+local MAGIC = Content.element
+local TABS: { Spread.Tab } = {
+	{ id = "home", word = "You", icon = "power", color = MAGIC.storm.main },
+	{ id = "map", word = "Map", icon = "map", color = MAGIC.air.main },
+	{ id = "book", word = "Book", icon = "book", color = MAGIC.paper.deep },
+	{ id = "team", word = "Team", icon = "beast", color = MAGIC.water.main },
+	{ id = "shop", word = "Shop", icon = "crown", color = MAGIC.glass.main },
+	{ id = "more", word = "More", icon = "settings", color = MAGIC.earth.main },
 }
 -- which file draws a page, which tab it belongs to, and the page a tab opens
 local PAGES: { [string]: { file: string, tab: string } } = {
 	home = { file = "Home", tab = "home" }, rebirth = { file = "Rebirth", tab = "home" }, welcome = { file = "Welcome", tab = "home" },
 	map = { file = "Map", tab = "map" },
 	book = { file = "Grimoire", tab = "book" }, altar = { file = "Altar", tab = "book" }, library = { file = "Vessel", tab = "book" },
+	chances = { file = "Chances", tab = "book" },
 	beasts = { file = "Beasts", tab = "team" }, allies = { file = "Allies", tab = "team" },
 	shop = { file = "Shop", tab = "shop" },
 	settings = { file = "Settings", tab = "more" }, boards = { file = "Boards", tab = "more" }, collection = { file = "Collection", tab = "more" },
 }
 local FIRST = { home = "home", map = "map", book = "book", team = "beasts", shop = "shop", more = "boards" }
-local ORDER = { "home", "rebirth", "map", "book", "altar", "library", "beasts", "allies", "shop", "boards", "collection", "settings" }
+local ORDER = { "home", "rebirth", "map", "book", "altar", "library", "chances", "beasts", "allies", "shop", "boards", "collection", "settings" }
 
 local spread: Spread.Spread? = nil
 local clean = Clean.new()

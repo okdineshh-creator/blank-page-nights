@@ -68,9 +68,9 @@ local function cover(page: Frame, spread: any, clean: any, book: any)
 	local panel = Page.picture(page, roomy, w, tall, magic, book.name, if mine then book.about else source(book))
 	local sign = Icon.draw(panel, Icon.ofElement(book.element), tall * 0.8, magic.deep:Lerp(magic.main, 0.6), magic.deep, magic.deep:Lerp(magic.main, 0.3))
 	sign.AnchorPoint, sign.Position = MIDDLE, UDim2.fromScale(0.5, 0.38)
-	local model = Make.box(panel, at(0, tall * 1.06, 1, 0), at(0.5, 0, 0.44, 0), { AnchorPoint = MIDDLE, Name = "Model" })
+	local model = Make.box(panel, at(0, tall * 0.98, 0.94, 0), at(0.5, 0, 0.45, 0), { AnchorPoint = MIDDLE, Name = "Model" })
 	clean:add(Show.model(model, "Grimoires", book.id, UDim2.fromScale(1, 1), UDim2.new(), { tier = if mine then Show.tier(view.bookLevel) else 0, dark = not mine, fade = 0.12 }))
-	Motion.sway(model, 1.7, { Position = at(0.5, 0, 0.44, -5) })
+	Motion.sway(model, 1.7, { Position = at(0.5, 0, 0.45, -5) })
 	Page.rarity(panel, book.rarity, roomy)
 
 	-- the level belongs to you, not to one book: it stays when you change books
@@ -85,11 +85,11 @@ local function cover(page: Frame, spread: any, clean: any, book: any)
 			break
 		end
 	end
-	Make.text(page, "label", if roomy then 20 else 15, if nextLook then `New cover at level {nextLook}` else "Every cover is yours", C.goldDeep, { Size = at(0, w * 0.6, 0, 20), Position = at(0, pad + w * 0.4, 0, y + big * 0.28), TextXAlignment = Enum.TextXAlignment.Right })
+	Make.text(page, "label", if roomy then 21 else 17, if nextLook then `New cover at level {nextLook}` else "Every cover is yours", Page.quiet, { Size = at(0, w * 0.6, 0, 20), Position = at(0, pad + w * 0.4, 0, y + big * 0.28), TextXAlignment = Enum.TextXAlignment.Right })
 	track(page, pad + 8, y + big + (if roomy then 18 else 11), w - 18, level, magic.main)
 	if roomy then
 		local need = Economy.feedNeed(level)
-		Make.text(page, "label", 18, if level >= MAX then "Nothing left to learn" else `Doubles help too: {Fmt.number(view.bookFeed)} of {Fmt.number(need)}`, C.goldDeep, { Size = at(0, w, 0, 20), Position = at(0, pad, 0, y + big + 34) })
+		Make.text(page, "label", 20, if level >= MAX then "Nothing left to learn" else `Doubles help too: {Fmt.number(view.bookFeed)} of {Fmt.number(need)}`, Page.quiet, { Size = at(0, w, 0, 20), Position = at(0, pad, 0, y + big + 34) })
 	end
 
 	local spot, box = at(0, pad, 0, h + pad - buttonH), at(0, w, 0, buttonH)
@@ -122,7 +122,7 @@ local function spells(page: Frame, roomy: boolean, x: number, y: number, w: numb
 	local cw, ch = (w - gap) / 2, (h - gap) / 2
 	for i, slot in SLOTS do
 		local opens = (Config.Skill :: any)[slot] or 1
-		Spell.cell(page, roomy, set[slot], magic, x + (i - 1) % 2 * (cw + gap), y + (i - 1) // 2 * (ch + gap), cw, ch, slot == "burst", if Link.State.view.level < opens then opens else nil)
+		Spell.cell(page, roomy, slot, set[slot], magic, x + (i - 1) % 2 * (cw + gap), y + (i - 1) // 2 * (ch + gap), cw, ch, if Link.State.view.level < opens then opens else nil)
 	end
 end
 
@@ -140,7 +140,7 @@ function Grimoire.build(spread: any, clean: any, api: any, detail: any?)
 	end)
 
 	local right = spread.right
-	local top = Page.tabs(right, Page.bookTabs, "book", w, api.open)
+	local top = Page.tabs(right, Page.bookTabs, "book", w, spread.color, api.open)
 	local spellH = if roomy then 128 else 88
 	local cards: { [string]: Card.Card } = {}
 	local spellBox: Frame? = nil

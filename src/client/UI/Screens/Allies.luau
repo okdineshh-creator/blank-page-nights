@@ -64,7 +64,7 @@ local function empty(parent: Instance, x: number, y: number, w: number, h: numbe
 	end
 	local none = Icon.draw(panel, "allies", math.min(w, h) * 0.4, C.goldDeep:Lerp(C.oldPage, 0.35), C.oldPage)
 	none.AnchorPoint, none.Position = MIDDLE, UDim2.fromScale(0.5, 0.42)
-	Make.text(panel, "label", 15, "Empty", C.goldDeep, { Size = at(1, 0, 0, 16), Position = at(0, 0, 1, -21), TextXAlignment = CENTER })
+	Make.text(panel, "label", 16, "Empty", Page.quiet, { Size = at(1, 0, 0, 17), Position = at(0, 0, 1, -21), TextXAlignment = CENTER })
 end
 
 local function squad(page: Frame, clean: any, spread: any, seats: Seats, y: number, h: number, pick: (number) -> ())
@@ -123,15 +123,15 @@ local function one(page: Frame, spread: any, clean: any, api: any, seats: Seats,
 	local text = if roomy then 30 else 22
 	local seat = table.find(view.squad, id)
 	if not met then
-		Button.ink(page, "Show me on the map", box, spot, function()
+		Button.color(page, "Show me on the map", box, spot, spread.color, function()
 			api.open("map", knight.area)
 		end, { text = text * 0.85, icon = "map" })
 	elseif not own then
-		Button.ink(page, "Call it with the vessel", box, spot, function()
+		Button.color(page, "Call it with the vessel", box, spot, spread.color, function()
 			api.open("library")
 		end, { text = text * 0.85, icon = "library" })
 	elseif seat and seat <= seats.count then
-		Button.ink(page, "Send home", box, spot, function()
+		Button.color(page, "Send home", box, spot, spread.color, function()
 			Link.call(Link.Actions, "equipAlly", seat, "")
 		end, { text = text * 0.85, icon = "leave" })
 	else
@@ -150,7 +150,7 @@ function Allies.build(spread: any, clean: any, api: any, detail: any?)
 	local pad, roomy = Page.pad, spread.roomy
 	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
 	local right = spread.right
-	local top = Page.tabs(right, Page.teamTabs, "allies", w, api.open)
+	local top = Page.tabs(right, Page.teamTabs, "allies", w, spread.color, api.open)
 	local seats: Seats = { slot = 1, count = Boosts.allySlots(State.view) }
 	-- the first empty place, or the first one
 	local function nextSeat()
@@ -229,7 +229,7 @@ function Allies.build(spread: any, clean: any, api: any, detail: any?)
 				count += if view.allies[knight.id] then 1 else 0
 			end
 		end
-		local size = if roomy then 21 else 15
+		local size = if roomy then 21 else 17
 		Page.label(page, `Your knights, {count} of {total}`, pad + 1, top - 2, w, { TextSize = Fit.px(size) })
 		local gridY = top + size + (if roomy then 8 else 3)
 		local space = if roomy then 8 else 5

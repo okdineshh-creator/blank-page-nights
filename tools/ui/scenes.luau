@@ -252,6 +252,8 @@ Scenes.bookEarly = page("book", "early", nil, "blankBook")
 Scenes.bookLate = page("book", "late", nil, "matchbook")
 Scenes.altar = page("altar", "mid")
 Scenes.altarEarly = page("altar", "early")
+Scenes.chances = page("chances", "mid", nil, "altar")
+Scenes.chancesVessel = page("chances", "mid", nil, "library")
 Scenes.vessel = page("library", "mid")
 Scenes.vesselEarly = page("library", "early")
 Scenes.vesselFull = page("library", "late")
@@ -316,5 +318,21 @@ Scenes.signs = { play = function(stage)
 	stage.UI.bars(true)
 	return { settle = 0.9, world = { element = "sound", colour = 0.8 } }
 end }
+
+-- a film that turns through the book: tour1 opens it, the others turn to the next page
+local TOUR = { "home", "map", "book", "altar", "beasts", "rebirth" }
+for i, name in TOUR do
+	Scenes["tour" .. i] = { play = function(stage)
+		stage.State.play("mid")
+		stage.UI.start()
+		stage.run(0.3)
+		if i > 1 then
+			stage.UI.open(TOUR[i - 1])
+			stage.run(1.2)
+		end
+		stage.UI.open(name)
+		return { film = 2.3, world = { element = "sound", colour = 0.8 } }
+	end }
+end
 
 return Scenes

@@ -60,6 +60,11 @@ function Make.outline(label: Instance, color: Color3, thickness: number, alpha: 
 	return Make.new("UIStroke", label, { Color = color, Thickness = math.max(1, thickness * Fit.unit), Transparency = 1 - (alpha or 1) })
 end
 
+-- ink or white, whichever is easier to read on this colour
+function Make.over(color: Color3): Color3
+	return if 0.3 * color.R + 0.59 * color.G + 0.11 * color.B > 0.48 then Theme.Color.ink else Theme.Color.white
+end
+
 -- see-through fade. points = { time, alpha, time, alpha, ... } where alpha 1 is solid
 function Make.fade(parent: Instance, rotation: number, points: { number }, more: Props?): UIGradient
 	local keys = {}

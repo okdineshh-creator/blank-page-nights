@@ -62,8 +62,8 @@ local function one(page: Frame, spread: any, clean: any, api: any, id: string)
 	local y = pad + tall + gap
 	local half = (w - 8) / 2
 	if known then
-		Spell.cell(page, roomy, beast.special, magic, pad, y, half, rowH, false)
-		Spell.cell(page, roomy, beast.ultimate, magic, pad + half + 8, y, half, rowH, true)
+		Spell.cell(page, roomy, "special", beast.special, magic, pad, y, half, rowH)
+		Spell.cell(page, roomy, "ultimate", beast.ultimate, magic, pad + half + 8, y, half, rowH)
 	else
 		Make.text(page, "body", if roomy then 23 else 17, "Beat the captain of its home. Sometimes a wild beast comes after.", C.textOnPage, { Size = at(0, w, 0, rowH), Position = at(0, pad, 0, y), TextWrapped = true })
 	end
@@ -77,11 +77,11 @@ local function one(page: Frame, spread: any, clean: any, api: any, id: string)
 			Link.call(Link.Actions, "equipBeast", id)
 		end, { text = text, sound = "ui.take" })
 	elseif known then
-		Button.ink(page, "Call it with the vessel", box, spot, function()
+		Button.color(page, "Call it with the vessel", box, spot, spread.color, function()
 			api.open("library")
 		end, { text = text * 0.85, icon = "library" })
 	else
-		Button.ink(page, "Show me on the map", box, spot, function()
+		Button.color(page, "Show me on the map", box, spot, spread.color, function()
 			api.open("map", beast.area)
 		end, { text = text * 0.85, icon = "map" })
 	end
@@ -95,7 +95,7 @@ function Beasts.build(spread: any, clean: any, api: any, detail: any?)
 	local pad, roomy = Page.pad, spread.roomy
 	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
 	local right = spread.right
-	local top = Page.tabs(right, Page.teamTabs, "beasts", w, api.open)
+	local top = Page.tabs(right, Page.teamTabs, "beasts", w, spread.color, api.open)
 
 	-- the one you asked for, the one you use, the first one you know, or simply the first
 	local chosen: string = if type(detail) == "string" and Content.beast[detail] then detail else State.view.beast
@@ -136,7 +136,7 @@ function Beasts.build(spread: any, clean: any, api: any, detail: any?)
 		for _ in view.beasts do
 			count += 1
 		end
-		local size = if roomy then 21 else 15
+		local size = if roomy then 21 else 17
 		Page.label(page, `Your beasts, {count} of {#Content.beasts}`, pad + 1, top - 2, w, { TextSize = Fit.px(size) })
 		local gridY = top + size + (if roomy then 8 else 3)
 		local gap = if roomy then 10 else 7

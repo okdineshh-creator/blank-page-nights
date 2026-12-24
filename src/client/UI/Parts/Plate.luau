@@ -69,14 +69,15 @@ function Plate.panel(parent: Instance, size: UDim2, position: UDim2, color: Colo
 	return panel
 end
 
--- a blade of ink with a coloured edge and pointed ends, the shape of every bar and big line. position = its middle
-function Plate.blade(parent: Instance, width: number, height: number, position: UDim2, color: Color3, props: { [string]: any }?): Frame
+-- a blade of ink with a coloured edge and pointed ends, the shape of every bar and big line. position = its middle.
+-- fill = what it is made of instead of ink
+function Plate.blade(parent: Instance, width: number, height: number, position: UDim2, color: Color3, props: { [string]: any }?, fill: Color3?): Frame
 	local all: { [string]: any } = { AnchorPoint = MIDDLE, Name = "Blade" }
 	for name, value in props or {} do
 		all[name] = value
 	end
 	local blade = Make.box(parent, UDim2.fromOffset(px(width), px(height)), position, all)
-	for i, paint in { color, C.ink } do
+	for i, paint in { color, fill or C.ink } do
 		local h = px(height) - (i - 1) * 2 * px(2.2)
 		local side = math.round(h / 1.4142)
 		Make.smooth(Make.box(blade, UDim2.new(1, 0, 0, h), UDim2.fromScale(0.5, 0.5), { AnchorPoint = MIDDLE, BackgroundColor3 = paint, ZIndex = i }))
