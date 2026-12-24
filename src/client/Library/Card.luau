@@ -119,7 +119,7 @@ local function winner(pen: Pen, show: any, info: Info)
 
 	-- an ink stroke behind the words, rough at its start
 	for i, s in { { -116, 34, 8 }, { -84, 32, 30 }, { -52, 34, 2 }, { -18, 36, 22 }, { 18, 38, -6 }, { 55, 38, 18 }, { 91, 36, 4 }, { 124, 32, 34 } } do
-		local from = left - 34 + s[3] + slide * (340 + i * 50)
+		local from = left - 88 + s[3] + slide * (340 + i * 50)
 		local solid = w - from - 58 + 8
 		pen:box(from + 29, h * 0.5 + s[1], 58, s[2], C.ink, 0.86 * (1 - slide), { fade = "left" })
 		pen:box(from + 58 + solid / 2, h * 0.5 + s[1], solid, s[2], C.ink, 0.86 * (1 - slide))
@@ -162,7 +162,7 @@ local function winner(pen: Pen, show: any, info: Info)
 	-- new, one star more, or eaten by the book
 	local s = at(t, 1.9, 2.1)
 	if s > 0 then
-		local y = top + 14
+		local y = top + 9
 		if win.isNew then
 			local pop = Ease.back(s)
 			pen:box(left + 25, y, 50 * pop, 21 * pop, color, s)
@@ -296,7 +296,7 @@ function Card.draw(pen: Pen, show: any, info: Info)
 	-- which side won, and every step of rarity it passes
 	if phase == "pull" then
 		local a = at(t, 0.05, 0.2)
-		pen:text(w / 2, 58, if show.bright then "The Bright Wing" else "The Burning Archive", { size = 34, color = if show.bright then C.goldPale else C.danger, font = "title", alpha = a, line = C.ink, width = 3 })
+		pen:text(w / 2, 58, if show.bright then "The Bright Wing" else "The Burning Archive", { size = 34, color = C.goldPale, font = "title", alpha = a, line = C.ink, width = 3 })
 		local step, since = show:step()
 		if step > 0 then
 			local info2 = RARITY[({ "common", "uncommon", "rare", "epic", "legendary", "mythic" })[step]]

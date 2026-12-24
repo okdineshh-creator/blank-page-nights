@@ -3,6 +3,7 @@
 -- Every function returns a finished Kit sheet. Colours are names, so a wing can repaint a whole piece (Set.Paints).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Theme = require(ReplicatedStorage.Shared.Theme)
 
 type Builder = Kit.Builder
 type Sheet = Kit.Sheet
@@ -29,18 +30,41 @@ end
 -- night: before anything happens. bright: the wing above. burning: the archive below.
 Set.Paints = {
 	night = paints({
-		case = "33264D", back = "0F0B18", board = "46345F", trim = "9A7434", lamp = "*C98A3C", band = "B08A44",
+		case = "33264D", back1 = "0F0B18", back2 = "0F0B18", back3 = "120D1E", back4 = "0B0812", board = "46345F", trim = "9A7434", lamp = "*C98A3C", band = "B08A44",
 		b1 = "4A3778", b2 = "6E3560", b3 = "2C5375", b4 = "7C5637", b5 = "34604F", b6 = "8E3648", b7 = "A08B64",
 	}),
 	bright = paints({
-		case = "FFF4E0", back = "E6B866", board = "FFFAF0", trim = "F0AE34", lamp = "*FFE9A8", band = "DDA035",
+		case = "FFF4E0", back1 = "DDAA58", back2 = "E6B866", back3 = "F2CD84", back4 = "D29C4C", board = "FFFAF0", trim = "F0AE34", lamp = "*FFE9A8", band = "DDA035",
 		b1 = "FFFFFF", b2 = "F8E6C2", b3 = "CFE2F6", b4 = "F0C468", b5 = "F4F1EA", b6 = "FADCD0", b7 = "EFE0C0",
 	}),
 	burning = paints({
-		case = "170C12", back = "*C92F0A", board = "2A1216", trim = "7A2B14", lamp = "*FF8A2B", band = "FF6A1E",
+		case = "170C12", back1 = "*7E1A06", back2 = "*C93A0A", back3 = "*FF7A1C", back4 = "1C0A0C", board = "2A1216", trim = "7A2B14", lamp = "*FF8A2B", band = "FF6A1E",
 		b1 = "120A10", b2 = "2B0F14", b3 = "1B1016", b4 = "3A1412", b5 = "0E090D", b6 = "4A1610", b7 = "24141A",
 	}),
 } :: { [string]: Paint }
+
+local function coat(color: Color3, neon: boolean?): { color: Color3, neon: boolean? }
+	return { color = color, neon = neon }
+end
+
+-- the same shelves once something rare has lit them up: every glow and every bit of gold takes the find's own colour
+for _, rarity in { "epic", "legendary", "mythic" } do
+	local c = (Theme.Rarity :: any)[rarity].color :: Color3
+	local white, black = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
+	for _, wing in { "night", "bright", "burning" } do
+		local paint: Paint = table.clone(Set.Paints[wing])
+		paint.lamp = coat(c:Lerp(white, 0.45), true)
+		paint.trim = coat(c:Lerp(white, 0.15))
+		paint.band = coat(c)
+		if wing == "burning" then
+			paint.back1 = coat(c:Lerp(black, 0.62), true)
+			paint.back2 = coat(c:Lerp(black, 0.3), true)
+			paint.back3 = coat(c:Lerp(white, 0.15), true)
+			paint.trim = coat(c:Lerp(black, 0.5))
+		end
+		Set.Paints[wing .. rarity] = paint
+	end
+end
 
 local function start(id: string, paint: Paint?): Builder
 	local s = Kit.Sheet.new(id)
@@ -60,7 +84,11 @@ function Set.ring(seed: number, far: boolean): Sheet
 		local a = bay / n * 360
 		local r = math.rad(a)
 		local b = s:bone("Bay" .. bay, "Root", { math.sin(r) * radius, 0, -math.cos(r) * radius }, { 0, -a, 0 })
-		s:box(b, { wide + 3, tall, 1 }, { 0, tall / 2, -6.4 }, "back")
+		-- what shines through behind the books: hot and dark patches wander around the ring, the lower shelf is always the hotter one
+		local heat = math.sin(bay * 0.9 + seed * 1.7) + 0.7 * math.sin(bay * 2.3 - seed * 0.8)
+		local low = if heat > 0.75 then 3 elseif heat > -0.15 then 2 elseif heat > -1 then 1 else 4
+		s:box(b, { wide + 3, tall, 1 }, { 0, tall / 2, -6.4 }, "back" .. low)
+		s:box(b, { wide + 3, tall / 2, 0.6 }, { 0, tall * 0.75, -6 }, "back" .. ({ 4, 1, 2, 4 })[low], { d = 2 })
 		s:box(b, { wide + 1.6, 1, 6.6 }, { 0, 0.5, -3.1 }, "board")
 		s:box(b, { 2.6, tall, 7.4 }, { wide / 2, tall / 2, -2.8 }, "case")
 		if far then

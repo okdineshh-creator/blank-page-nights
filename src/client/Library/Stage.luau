@@ -154,6 +154,10 @@ local function paint(piece: Rigid, name: string?)
 	for color, parts in piece.coats do
 		local coat = theme and theme[color]
 		local c = if coat then coat.color else piece.plain[color]
+		local first = parts[1]
+		if first.Color == c and first.Material == (if coat and coat.neon then Enum.Material.Neon else piece.mats[first]) then
+			continue -- already wears it
+		end
 		for _, part in parts do
 			part.Color = c
 			part.Material = if coat and coat.neon then Enum.Material.Neon else piece.mats[part]

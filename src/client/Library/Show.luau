@@ -98,6 +98,14 @@ local MOODS: { [string]: Mood } = {
 }
 Show.Moods = MOODS
 
+-- What a wing turns into when something rare stands in it: the light drops and the find's own colour takes over.
+local DUSK: { [string]: Mood } = {
+	night = { ambient = Theme.hex("4B4070"), sun = Theme.hex("C6B6FF"), sunPower = 0.85, back = Theme.hex("0D0818"), bloom = 0.75, contrast = 0.12, saturation = 0.1, tint = WHITE },
+	bright = { ambient = Theme.hex("5C4F88"), sun = Theme.hex("CDBCFF"), sunPower = 0.95, back = Theme.hex("2A1E52"), bloom = 0.75, contrast = 0.12, saturation = 0.12, tint = WHITE },
+	burning = { ambient = Theme.hex("5E3A56"), sun = Theme.hex("FFC4A8"), sunPower = 1.1, back = Theme.hex("12060E"), bloom = 0.9, contrast = 0.14, saturation = 0.1, tint = WHITE },
+}
+local AWE = { 0, 0, 0.35, 0.72, 0.9, 1 } -- how far it goes for common, uncommon, rare, epic, legendary, mythic
+
 local function mixMood(a: Mood, b: Mood, x: number): Mood
 	return {
 		ambient = a.ambient:Lerp(b.ambient, x), sun = a.sun:Lerp(b.sun, x), sunPower = lerp(a.sunPower, b.sunPower, x), back = a.back:Lerp(b.back, x),
@@ -195,6 +203,28 @@ end
 local function wingName(self: Show): string
 	return if self.book then "night" elseif self.bright then "bright" else "burning"
 end
+-- seconds since the winner began to climb out
+local function climbed(self: Show): number
+	if self.phase == "climb" then
+		return self.t
+	elseif self.phase == "card" or self.phase == "list" then
+		return self.len.climb + self.t + (if self.phase == "list" then 9 elseif self.skipped then 3 else 0)
+	end
+	return 0
+end
+
+-- how much the find has lit up the wing so far, 0 to 1
+local function awe(self: Show): number
+	local rise = self.len.climb * 0.62
+	return AWE[self.win.order] * Ease.smooth(at(climbed(self), rise, rise + 0.6))
+end
+
+local function dusk(self: Show): Mood
+	local m, c = table.clone(DUSK[wingName(self)]), self:color()
+	m.ambient, m.sun, m.back = m.ambient:Lerp(c, 0.2), m.sun:Lerp(c, 0.3), m.back:Lerp(c, 0.1)
+	return m
+end
+
 local function wingMood(self: Show): Mood
 	return if self.book then self.home else MOODS[wingName(self)]
 end
@@ -550,6 +580,12 @@ function Show.run(self: Show, dt: number)
 		for _, ring in self.rings do
 			ring.paint = wingName(self)
 		end
+	elseif self.win.order >= 4 and (phase == "climb" or phase == "card" or phase == "list") then
+		-- a rare find: its colour runs along the shelves, up and down from the middle
+		local s = climbed(self) - self.len.climb * 0.62
+		for _, ring in self.rings do
+			ring.paint = wingName(self) .. (if s > 0.06 + math.abs(ring.y + 9) / Set.Tall * 0.11 then self.win.rarity else "")
+		end
 	end
 
 	-- light
@@ -564,6 +600,10 @@ function Show.run(self: Show, dt: number)
 		to, over = wingMood(self), pullLength(self) * 0.7
 	elseif phase ~= "enter" then
 		to, over = wingMood(self), 0.3
+		local k = awe(self)
+		if k > 0 then
+			to = mixMood(to, dusk(self), k)
+		end
 	end
 	if phase == "fill" then
 		self.mood = mixMood(self.mood, to, math.min(1, dt * 9))
@@ -579,7 +619,7 @@ local VIEWS: { { from: Vector3, look: Vector3, fov: number, drift: Vector3, roll
 	{ from = V3(-9, 4.6, -22), look = V3(0, 8.6, 0), fov = 50, drift = V3(0.8, 0.2, 0.9) },
 	{ from = V3(4.6, 20.5, -12.5), look = V3(0, 12.4, 0), fov = 46, drift = V3(-0.7, 0.2, 0) },
 	{ from = V3(-2, 44, -13), look = V3(0, 2, 0), fov = 60, drift = V3(0.3, -1.6, 0), roll = -10 },
-	{ from = V3(25, 10.5, -25), look = V3(3.4, 8.8, -1), fov = 38, drift = V3(-0.8, 0, -0.5) },
+	{ from = V3(22.2, 10.2, -27.4), look = V3(4, 8.8, -1), fov = 38, drift = V3(-0.6, 0, -0.6) },
 	{ from = V3(-14, 17.5, -22), look = V3(0, 7.8, 0), fov = 44, drift = V3(1.2, -0.3, 0) },
 	{ from = V3(6, 1.9, -13), look = V3(0, 16.5, 3), fov = 70, drift = V3(-0.5, 0, -0.4), roll = 6 },
 	{ from = V3(-2.6, 7.6, -14.5), look = V3(0, 6.7, 0), fov = 38, drift = V3(0.4, 0, 0.5) },
@@ -667,7 +707,7 @@ function Show.view(self: Show): (Shot, string, number)
 		return { pos = V3(sin(clock * 0.4) * 0.8, 15, -34 * narrow), look = V3(0, 9, 0), fov = 52, roll = 0 }, "list", 0.5
 	end
 	-- the creature stands left of the middle, the card on the right
-	local shift = math.min(size * 0.62, 5) * math.clamp(self.aspect / 2, 0.55, 1)
+	local shift = math.min(size * 0.74, 6) * math.clamp(self.aspect / 2, 0.55, 1)
 	local sway = sin(clock * 0.45) * 0.5
 	return { pos = V3(sway - shift * 0.35, top + self.win.tall * 0.52, (-6 - size * 1.35) * narrow), look = V3(-shift, top + self.win.tall * 0.47, 0), fov = 50, roll = 0 }, "card", if self.skipped then 0 else 0.7
 end
@@ -715,6 +755,27 @@ local function flame(d: Draw, p: Vector3, size: number, t: number, seed: number,
 	if not d.low then
 		d:ball(p + V3(0, h * 0.35, 0), 6.6 * size, outer, 0.05 * bright)
 	end
+end
+
+-- a big tongue of fire that bends as it rises: soft lumps that shrink, then a point
+local function tongue(d: Draw, foot: Vector3, side: Vector3, h: number, w: number, q: number, color: Color3, lumps: number)
+	if h < 1 then
+		return
+	end
+	local tall = h * (1 + 0.08 * sin(q * 2.7))
+	local function spot(f: number): Vector3
+		return foot + V3(0, tall * f, 0) + side * (sin(q - f * 3.6) * w * 0.6 * f)
+	end
+	local last, top = foot, 0.62
+	for k = 1, lumps do
+		local f = top * k / lumps
+		local p = spot(f)
+		local wide = w * (1 - f * 0.72)
+		d:ball(Kit.Draw.along((last + p) / 2, p - last), V3(wide, (p - last).Magnitude * 1.5, wide), color)
+		last = p
+	end
+	local from = spot(top - 0.14)
+	d:cone(Kit.Draw.along(from, spot(1) - from), w * 0.3, (spot(1) - from).Magnitude, color)
 end
 
 local function candles(self: Show, d: Draw, desk: CFrame)
@@ -869,12 +930,12 @@ local function ends(self: Show, d: Draw, up: number, down: number)
 	local reach = #self.rings * Set.Tall / 2 - 6
 	if up > 0 then
 		for k = 1, 4 do
-			d:disc(CF(0, reach - k * 0.8, 0), 84 - k * 17, LIGHT:Lerp(WHITE, k / 4), up * (0.35 + k * 0.16))
+			d:disc(CF(0, reach - k * 0.8, 0), 84 - k * 17, (LIGHT:Lerp(self:color(), awe(self) * 0.6)):Lerp(WHITE, k / 4), up * (0.35 + k * 0.16))
 		end
 	end
 	if down > 0 then
 		for k = 1, 4 do
-			d:disc(CF(0, -reach + k * 0.8, 0), 84 - k * 17, EMBER:Lerp(HOT, k / 4), down * (0.35 + k * 0.16))
+			d:disc(CF(0, -reach + k * 0.8, 0), 84 - k * 17, (EMBER:Lerp(HOT, k / 4)):Lerp(self:color(), awe(self) * 0.7), down * (0.35 + k * 0.16))
 		end
 	end
 end
@@ -956,20 +1017,29 @@ local function clouds(self: Show, d: Draw, alpha: number)
 			d:box(cf * CF(0, 0, -0.5), V3(0.34, 0.3, 2.3), OLD, alpha, "smooth")
 		end
 	else
-		d:sparks(CF(0, -18, 0), (self.clock * 0.5) % 1 * 2.6, { n = 16, seed = math.floor(self.clock * 0.5), color = HOT, color2 = EMBER, speed = 17, spread = 0.35, gravity = -3, size = 0.4, life = 2.6, from = 0 })
-		d:motes(CF(0, -14, 0), self.clock, { n = 46, radius = 30, height = 48, color = FIRE, size = 0.42, period = 4.4, spin = 0.12, alpha = alpha })
-		-- tongues of fire behind
-		local n = if d.low then 6 else 14
-		for i = 1, n do
-			local a = i / n * 2 * pi
-			local r = 34 + 6 * Ease.rand(i)
-			local h = 15 + 10 * Ease.rand(i * 3) + 4 * sin(self.clock * 3 + i * 1.7)
-			for k = 1, if d.low then 2 else 3 do
-				local q = self.clock * (3.1 + k) + i * 2.3 + k * 1.9
-				local foot = CF(sin(a) * r + (k - 2) * 2.6, -18, cos(a) * r - k * 0.7)
-				local lean = ANG(0.1 * cos(q), 0, (2 - k) * 0.14 + 0.1 * sin(q))
-				d:cone(foot * lean, 4.2 - k * 0.8, h * (1.12 - k * 0.24) * (1 + 0.12 * sin(q * 1.7)), if k == 1 then EMBER elseif k == 2 then FIRE else HOT, (0.34 + k * 0.17) * alpha)
+		-- the fire burns in the colour of a rare find
+		local k0, own = awe(self), self:color()
+		local deep, mid, hot = EMBER:Lerp(own:Lerp(INK, 0.25), k0), FIRE:Lerp(own, k0), HOT:Lerp(own:Lerp(WHITE, 0.6), k0)
+		d:sparks(CF(0, -18, 0), (self.clock * 0.5) % 1 * 2.6, { n = 16, seed = math.floor(self.clock * 0.5), color = hot, color2 = deep, speed = 17, spread = 0.35, gravity = -3, size = 0.4, life = 2.6, from = 0 })
+		d:motes(CF(0, -14, 0), self.clock, { n = 46, radius = 30, height = 48, color = mid, size = 0.42, period = 4.4, spin = 0.12, alpha = alpha })
+		-- fires around the back, highest at the sides so they frame whoever stands on the book
+		for i = 1, 6 do
+			local a = ({ -2, -1.3, -0.62, 0.5, 1.2, 1.95 })[i]
+			local r = 46 + 7 * Ease.rand(i)
+			local w = 8.5 + 3 * Ease.rand(i * 5.7)
+			local h = (15 + 17 * math.abs(sin(a)) + 5 * Ease.rand(i * 3)) * alpha
+			local q = self.clock * (3 + Ease.rand(i * 4.3)) + i * 2.3
+			local side, near = V3(cos(a), 0, -sin(a)), V3(-sin(a), 0, -cos(a))
+			local foot = V3(sin(a) * r, -9, cos(a) * r)
+			d:ball(foot - V3(0, 4, 0), V3(w * 2.3, 22, w * 1.4), deep)
+			tongue(d, foot, side, h + 9, w, q, deep, if d.low then 2 else 3)
+			if not d.low then
+				tongue(d, foot + side * w * 0.8, side, (h + 9) * 0.66, w * 0.72, q * 1.13 + 2, deep, 2)
+				tongue(d, foot - side * w * 0.85, side, (h + 9) * 0.56, w * 0.66, q * 1.21 + 4, deep, 2)
+				tongue(d, foot + near * w * 0.6 + side * w * 0.36, side, (h + 9) * 0.42, w * 0.44, q * 1.3 + 1, mid, 2)
 			end
+			tongue(d, foot + near * w * 0.6 - side * w * 0.16, side, (h + 9) * 0.6, w * 0.6, q + 0.4, mid, 2)
+			tongue(d, foot + near * w * 0.95, side, (h + 9) * 0.42, w * 0.34, q + 0.9, hot, 1)
 		end
 		for i = 1, 5 do
 			local a = i * 1.26 + 0.5
@@ -994,6 +1064,16 @@ local function halo(self: Show, d: Draw, x: number, color: Color3)
 	d:ring(mid, r, 0.5, color, x)
 	d:ring(mid * ANG(0, t * 0.3, 0), r * 1.16, 0.2, if self.bright then GOLD elseif self.book then self.win.tone.main else EMBER, x, 300)
 	d:ring(mid * ANG(0, -t * 0.4, 0), r * 0.86, 0.14, color:Lerp(WHITE, 0.4), x, 330)
+	-- the rare ones stand in front of a slow wheel of light
+	if self.win.order >= 4 then
+		local spokes = if d.low then 6 else 4 + self.win.order * 2
+		for i = 1, spokes do
+			local a = i / spokes * 2 * pi + t * 0.1 * (if i % 2 == 0 then 1 else -0.7)
+			local long = (30 + 14 * Ease.rand(i * 5.9)) * x
+			local far = mid * CF(0, 2.5, 0) * ANG(0, a, 0) * CF(0, 0, -long)
+			d:cone(far * ANG(pi / 2, 0, 0), long * (0.09 + 0.05 * Ease.rand(i * 2.3)), long, if i % 3 == 0 then color:Lerp(WHITE, 0.6) else color, (0.1 + 0.05 * sin(t * 1.6 + i * 2.1)) * x)
+		end
+	end
 	-- strokes: more and longer the rarer it is
 	local n = (if d.low then 6 else 12) + self.win.order * (if d.low then 2 else 6)
 	for i = 1, n do
@@ -1455,10 +1535,7 @@ function Show.draw(self: Show, d: Draw)
 
 	-- the climb
 	if phase == "climb" or phase == "card" or phase == "list" then
-		local s = if phase == "climb" then t elseif phase == "card" then len.climb + t else len.climb + 9 + t
-		if self.skipped then
-			s = len.climb + 3 + t
-		end
+		local s = climbed(self)
 		local rise = len.climb * 0.62
 		local up = Ease.outCubic(at(s, len.climb * 0.16, rise))
 		local hidden = self.win.tall * 1.12 + 0.6 + foot(self) - Set.BookTop
