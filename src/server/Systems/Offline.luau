@@ -11,22 +11,22 @@ type Person = People.Person
 local Offline = {}
 
 function Offline.look(person: Person, now: number)
-	local profile = person.profile
-	local ink, xp, seconds = Economy.offline(profile, now - profile.lastSeen)
-	if ink > 0 or xp > 0 then
-		person.offline = { seconds = seconds, ink = ink, xp = xp }
+	local ink, power, seconds = Economy.offline(person.profile, person.boosts, now - person.profile.lastSeen)
+	if ink > 0 or power > 0 then
+		person.offline = { seconds = seconds, ink = ink, power = power }
 	end
 end
 
--- Returns levels gained.
-function Offline.claim(person: Person): number
+-- Returns whether there was anything to collect.
+function Offline.claim(person: Person): boolean
 	local waiting = person.offline
 	if not waiting then
-		return 0
+		return false
 	end
 	person.offline = nil
 	Pay.ink(person.profile, waiting.ink)
-	return Economy.addXp(person.profile, waiting.xp)
+	Economy.learn(person.profile, person.boosts, waiting.power)
+	return true
 end
 
 return Offline

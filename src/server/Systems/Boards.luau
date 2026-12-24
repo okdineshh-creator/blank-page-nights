@@ -11,13 +11,17 @@ local People = require(script.Parent.People)
 local Profiles = require(script.Parent.Profiles)
 
 export type Row = { rank: number, id: number, name: string, value: number }
+export type Mine = { rank: number?, value: number, beyond: number } -- rank = nil: not among the best `beyond`
 
 local KINDS = { "power", "ink", "waves" }
+local PAGE = 100 -- the most Roblox gives at once
 local SCALE = 1e13 -- the store only keeps whole numbers below 2^63, so values are kept as logarithms
 
 local Boards = {}
 local rows: { [string]: { Row } } = { power = {}, ink = {}, waves = {} }
 local stored: { [string]: { [number]: number } } = { power = {}, ink = {}, waves = {} }
+local ranks: { [string]: { [number]: number } } = { power = {}, ink = {}, waves = {} } -- user id -> place, further than the list on screen
+local known: { [string]: number } = { power = 0, ink = 0, waves = 0 } -- how many places we have read
 local names: { [number]: string } = {}
 local written: { [string]: number } = {}
 
@@ -66,19 +70,35 @@ local function sort(kind: string)
 	table.sort(list, function(a: Row, b: Row)
 		return a.value > b.value or (a.value == b.value and a.id < b.id)
 	end)
-	for i = #list, Config.Boards.rows + 1, -1 do
-		list[i] = nil
-	end
+	local place, shown = {}, {}
 	for i, row in list do
-		row.rank, row.name = i, nameOf(row.id)
+		place[row.id] = i
+		if i <= Config.Boards.rows then
+			row.rank, row.name = i, nameOf(row.id)
+			shown[i] = row
+		end
 	end
-	rows[kind] = list
+	rows[kind], ranks[kind] = shown, place
+end
+
+-- The three lists, and where this player stands in each of them.
+local function send(player: Player)
+	local person = People.get(player)
+	local mine: { [string]: Mine } = {}
+	for _, kind in KINDS do
+		local place = ranks[kind][player.UserId]
+		mine[kind] = {
+			rank = if place and (known[kind] == 0 or place <= known[kind]) then place else nil,
+			value = if person then valueOf(person, kind) else 0, beyond = math.max(known[kind], #rows[kind]),
+		}
+	end
+	Link.send(player, "Boards", { power = rows.power, ink = rows.ink, waves = rows.waves, mine = mine })
 end
 
 -- Works out the three lists again and tells everybody, or just one player.
 function Boards.show(player: Player?)
 	if player then
-		Link.send(player, "Boards", rows)
+		send(player)
 		return
 	end
 	for _, kind in KINDS do
@@ -94,23 +114,38 @@ function Boards.show(player: Player?)
 			person.topRank = isTop
 			People.changed(person)
 		end
+		send(other)
 	end
-	Link.all("Boards", rows)
+end
+
+-- Reads the best players page by page. If Roblox says no in the middle, the pages we have are enough.
+local function best(kind: string): ({ [number]: number }?, number)
+	local out: { [number]: number } = {}
+	local n = 0
+	local ok = pcall(function()
+		local pages = store(kind):GetSortedAsync(false, PAGE)
+		for i = 1, Config.Boards.pages do
+			for _, entry in pages:GetCurrentPage() do
+				local id = tonumber(entry.key)
+				if id then
+					out[id] = Boards.decode(entry.value)
+					n += 1
+				end
+			end
+			if pages.IsFinished or i == Config.Boards.pages then
+				break
+			end
+			pages:AdvanceToNextPageAsync()
+		end
+	end)
+	return if ok or n > 0 then out else nil, n
 end
 
 local function read()
 	for _, kind in KINDS do
-		local ok, page = pcall(function()
-			return store(kind):GetSortedAsync(false, Config.Boards.rows):GetCurrentPage()
-		end)
-		if ok then
-			stored[kind] = {}
-			for _, entry in page do
-				local id = tonumber(entry.key)
-				if id then
-					stored[kind][id] = Boards.decode(entry.value)
-				end
-			end
+		local found, n = best(kind)
+		if found then
+			stored[kind], known[kind] = found, n
 		end
 	end
 end

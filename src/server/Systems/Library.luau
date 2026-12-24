@@ -68,8 +68,8 @@ function Library.open(person: Person)
 	if not Flags.on("vessel") then
 		Link.toast(person.player, "The library is closed", "bad")
 		return
-	elseif #Odds.beastPool(profile) == 0 then
-		Link.toast(person.player, "Beat a wild beast first", "bad")
+	elseif not Odds.canOpen(profile) then
+		Link.toast(person.player, "Break your first wall before you open a vessel", "bad")
 		return
 	elseif profile.torn < Config.Vessel.pages then
 		Link.toast(person.player, "Not enough torn pages", "bad")

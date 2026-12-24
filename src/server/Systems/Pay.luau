@@ -1,9 +1,11 @@
 --!strict
--- Hands out what a won round is worth: ink, XP, colour, torn pages, books and collection slots.
+-- Hands out what a won round is worth: power, ink, colour, torn pages, books and collection slots.
+-- Every other part of the game that gives or takes ink or power also comes through here.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Content = require(Shared.Content)
 local Economy = require(Shared.Rules.Economy)
+local Levels = require(Shared.Rules.Levels)
 local Rounds = require(Shared.Rules.Rounds)
 local Types = require(Shared.Types)
 local Blank = require(script.Parent.Blank)
@@ -30,6 +32,22 @@ function Pay.ink(profile: Types.Profile, amount: number): number
 	return amount
 end
 
+-- Takes ink, or takes nothing and says false.
+function Pay.spend(person: Person, amount: number): boolean
+	local profile = person.profile
+	if amount ~= amount or amount < 0 or profile.ink < amount then
+		return false
+	end
+	profile.ink -= amount
+	return true
+end
+
+-- The power so many won waves would give in the best open level. Returns what the player sees added, not rounded.
+function Pay.train(person: Person, waves: number): number
+	local profile, boosts = person.profile, person.boosts
+	return Economy.learn(profile, boosts, Economy.trained(profile, boosts, waves))
+end
+
 function Pay.seen(profile: Types.Profile, id: string): boolean
 	if id == "" or profile.seen[id] then
 		return false
@@ -42,11 +60,11 @@ function Pay.count(profile: Types.Profile, name: string, by: number?)
 	profile.stats[name] = (profile.stats[name] or 0) + (by or 1)
 end
 
--- Torn pages: later areas and deeper loops hold more, and so does the luck of a clan or an ally. A part of a page
--- becomes a chance of a whole one.
-function Pay.torn(person: Person, pages: number, area: Types.Area, loop: number): number
+-- Torn pages: later levels hold more, and so does the luck of a clan or an ally. A part of a page becomes a chance of
+-- a whole one.
+function Pay.torn(person: Person, pages: number, level: number): number
 	local V = Config.Vessel
-	local whole = pages * (1 + V.perArea * math.max(0, area.order - 2) + V.perLoop * (loop - 1)) * (1 + person.boosts.torn)
+	local whole = pages * math.min(V.perLevelMost, 1 + V.perLevel * math.max(0, level - 2)) * (1 + person.boosts.torn)
 	local n = math.floor(whole)
 	if Pay.rng() < whole - n then
 		n += 1
@@ -73,75 +91,79 @@ function Pay.book(profile: Types.Profile, id: string): { [string]: any }
 	return { kind = "book", id = id, isNew = true, star = 0 }
 end
 
-local function measure(person: Person, ink: number, xp: number, now: number)
+-- What this player earns in a second, for the pay while they are away.
+local function measure(person: Person, ink: number, power: number, now: number)
 	local farm = person.profile.farm
 	local seconds = math.clamp(now - person.lastClear, 1, 180)
 	if person.lastClear > 0 then
 		local blend = if farm.ink <= 0 then 1 else math.clamp(seconds / 240, 0.04, 0.5)
 		farm.ink += (ink / seconds - farm.ink) * blend
-		farm.xp += (xp / seconds - farm.xp) * blend
+		farm.power += (power / seconds - farm.power) * blend
 	end
 	person.lastClear = now
 end
 
 export type Won = {
-	ink: number, xp: number, torn: number?, levels: number, colour: number, counted: boolean,
+	ink: number, power: number, torn: number?, colour: number, counted: boolean,
 	first: boolean, book: { [string]: any }?,
 }
 
--- One won round. Changes the profile and returns what happened.
-function Pay.round(person: Person, area: Types.Area, info: Rounds.RoundInfo, now: number): Won
+local function captain(person: Person, info: Rounds.RoundInfo, won: Won)
 	local profile = person.profile
-	local save = Pay.area(profile, area.id)
-	local baseXp, baseInk = Rounds.pay(area, info)
-	local ink = Pay.ink(profile, baseInk * Economy.inkMultiplier(profile, person.boosts))
-	local xp = math.floor(baseXp * Economy.xpMultiplier(person.boosts) + 0.5)
-	local levels = Economy.addXp(profile, xp)
-	local won: Won = { ink = ink, xp = xp, torn = nil, levels = levels, colour = save.colour, counted = false, first = false, book = nil }
-	if info.kind ~= "barrier" then
-		measure(person, ink, xp, now)
-		if info.recommended >= person.steady * Config.Pay.countShare then
-			profile.waves += 1
-			won.counted = true
+	local save = Pay.area(profile, Levels.get(info.level).area.id)
+	save.captain += 1
+	won.first = info.level > profile.cleared
+	profile.cleared = math.max(profile.cleared, info.level)
+	Pay.count(profile, "captains")
+	if info.level >= 2 then
+		won.torn = Pay.torn(person, Config.Vessel.fromCaptain, info.level)
+	end
+	local boss = Content.boss[info.boss or ""]
+	if boss and boss.book then
+		save.bookPity += 1
+		if save.bookPity >= Config.Altar.captainBookSure or Pay.rng() < Config.Altar.captainBook then
+			save.bookPity = 0
+			won.book = Pay.book(profile, boss.book)
 		end
 	end
-	if info.kind ~= "wild" and info.kind ~= "barrier" and info.loop == 1 then
-		save.colour = math.max(save.colour, math.floor(info.index / Rounds.count(area) * 100 + 0.5))
-	end
-	won.colour = save.colour
-	save.depth = math.max(save.depth, info.loop)
-	if info.kind == "captain" then
-		save.captain += 1
-		won.first = save.captain == 1
-		Pay.count(profile, "captains")
-		if area.order >= 2 then
-			won.torn = Pay.torn(person, Config.Vessel.fromCaptain, area, info.loop)
-		end
-		local boss = Content.boss[info.boss or ""]
-		if boss and boss.book then
-			save.bookPity += 1
-			if save.bookPity >= Config.Altar.captainBookSure or Pay.rng() < Config.Altar.captainBook then
-				save.bookPity = 0
-				won.book = Pay.book(profile, boss.book)
-			end
-		end
-	elseif info.kind == "wild" and info.beast then
-		local before = profile.wild[info.beast] or 0
-		profile.wild[info.beast] = before + 1
-		won.first = before == 0
-		won.torn = Pay.torn(person, if won.first then Config.Vessel.fromWildFirst else Config.Vessel.fromWild, area, info.loop)
-		Pay.count(profile, "wild")
-	end
-	return won
 end
 
--- A lost round pays for the part that was beaten. Returns ink, XP and levels gained.
-function Pay.console(person: Person, area: Types.Area, info: Rounds.RoundInfo, share: number): (number, number, number)
-	local baseXp, baseInk = Rounds.pay(area, info)
-	local part = share * Config.Fight.comfort
-	local ink = Pay.ink(person.profile, baseInk * Economy.inkMultiplier(person.profile, person.boosts) * part)
-	local xp = math.floor(baseXp * Economy.xpMultiplier(person.boosts) * part + 0.5)
-	return ink, xp, Economy.addXp(person.profile, xp)
+local function wild(person: Person, info: Rounds.RoundInfo, won: Won)
+	local profile, id = person.profile, info.beast :: string
+	local before = profile.wild[id] or 0
+	profile.wild[id] = before + 1
+	won.first = before == 0
+	won.torn = Pay.torn(person, if won.first then Config.Vessel.fromWildFirst else Config.Vessel.fromWild, info.level)
+	Pay.count(profile, "wild")
+end
+
+-- One won round. bonus = what the run adds, 0 to 1. Changes the save and returns what happened.
+function Pay.round(person: Person, info: Rounds.RoundInfo, bonus: number, now: number): Won
+	local profile, boosts = person.profile, person.boosts
+	local level = Levels.get(info.level)
+	local save = Pay.area(profile, level.area.id)
+	local power = Economy.roundPower(profile, boosts, info, bonus)
+	local ink = Pay.ink(profile, Economy.roundInk(profile, boosts, info, bonus))
+	local won: Won = {
+		ink = ink, power = math.floor(Economy.learn(profile, boosts, power) + 0.5), torn = nil,
+		colour = 0, counted = false, first = false, book = nil,
+	}
+	measure(person, ink, power, now)
+	if info.recommended >= person.steady * Config.Pay.countShare then
+		profile.waves += 1
+		won.counted = true
+	end
+	if info.kind ~= "wild" and level.tier == 1 then
+		save.colour = math.max(save.colour, math.floor(info.index / info.count * 100 + 0.5))
+	end
+	save.depth = math.max(save.depth, level.tier)
+	won.colour = save.colour
+	if info.kind == "captain" then
+		captain(person, info, won)
+	elseif info.kind == "wild" and info.beast then
+		wild(person, info, won)
+	end
+	return won
 end
 
 return Pay

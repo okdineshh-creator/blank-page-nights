@@ -1,5 +1,6 @@
 --!strict
 -- Starts the server: every system, every message a phone may send, and the clock that drives the fights.
+-- Loot, Forge, Yard and Chapters are found by name, so they can be taken out without touching this file.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -22,6 +23,7 @@ local Rebirth = require(Systems.Rebirth)
 local Runs = require(Systems.Runs)
 local SelfTest = require(Systems.SelfTest)
 local Shop = require(Systems.Shop)
+local Skills = require(Systems.Skills)
 local Steps = require(Systems.Steps)
 local View = require(Systems.View)
 local World = require(Systems.World)
@@ -60,10 +62,11 @@ Link.on("Ready", function(player)
 end)
 on("ChooseElement", Books.choose)
 on("ChooseClan", Rebirth.clan)
-on("EnterArea", function(person, id)
-	Runs.enter(person, id)
+on("EnterLevel", function(person, n)
+	Runs.enter(person, n)
 end)
 on("Leave", Runs.leave)
+on("BreakWall", Runs.breakWall)
 on("Cast", Runs.cast)
 on("Dodge", Runs.dodge)
 on("SetAuto", Runs.setAuto)
@@ -71,11 +74,12 @@ on("EquipBook", Books.equip)
 on("EquipBeast", Library.equipBeast)
 on("EquipAlly", Library.equipAlly)
 on("UpgradeBook", Books.upgrade)
+on("Skill", Skills.raise)
 on("RollBook", Books.roll)
 on("OpenVessel", Library.open)
 on("Rebirth", Rebirth.go)
 on("ClaimOffline", function(person)
-	People.changed(person, Offline.claim(person) > 0)
+	People.changed(person, Offline.claim(person))
 end)
 on("RedeemCode", Codes.redeem)
 on("Buy", Shop.buy)
@@ -83,6 +87,8 @@ on("SetSetting", function(person, name, value)
 	local allowed = (Net.Settings :: any)[name]
 	if allowed and table.find(allowed, value) then
 		person.profile.settings[name] = value
+		Runs.switches(person)
+		Outfit.show(person)
 		View.push(person)
 	end
 end)
@@ -99,7 +105,7 @@ People.onChange(function(person)
 end)
 
 Runs.onWin(function(person, _area, info)
-	if info.kind == "captain" or info.kind == "wild" or info.kind == "barrier" then
+	if info.kind == "captain" or info.kind == "wild" then
 		Profiles.soon(person.player)
 	end
 end)
@@ -108,7 +114,7 @@ end)
 Profiles.beforeSave(function(player)
 	local person = People.get(player)
 	if person and person.offline then
-		People.changed(person, Offline.claim(person) > 0)
+		People.changed(person, Offline.claim(person))
 	end
 end)
 
@@ -127,6 +133,7 @@ local function join(player: Player)
 	local person = People.add(player, profile)
 	Offline.look(person, os.time())
 	Outfit.start(person)
+	People.joined(person)
 	People.changed(person, true)
 	player.CharacterAdded:Connect(function(character)
 		character:WaitForChild("HumanoidRootPart", 10)
@@ -146,7 +153,7 @@ local function leave(player: Player)
 	asked[player] = nil
 	local person = People.get(player)
 	if person then
-		Runs.drop(person)
+		Runs.quit(person)
 		Boards.write(person)
 	end
 	Friends.leave(player)
@@ -167,6 +174,12 @@ World.start()
 Runs.start()
 Boards.start()
 Shop.start()
+for _, name in { "Loot", "Forge", "Yard", "Chapters" } do
+	local more = Systems:FindFirstChild(name)
+	if more then
+		(require :: any)(more).start()
+	end
+end
 if RunService:IsStudio() and Flags.on("selfTest") then
 	SelfTest.start()
 end
@@ -194,6 +207,6 @@ RunService.Heartbeat:Connect(function(dt)
 	slow += dt
 	if slow > 0.4 then
 		slow = 0
-		Runs.wander()
+		Runs.wander(Workspace:GetServerTimeNow())
 	end
 end)

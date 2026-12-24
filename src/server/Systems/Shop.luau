@@ -27,7 +27,7 @@ local RECHECK = { 0, 2, 4, 8, 15, 30 } -- seconds between questions while Roblox
 local studio = RunService:IsStudio()
 local free: { [Player]: boolean } = {} -- the rules of their country allow items that touch random rewards
 local asking: { [Player]: boolean } = {}
-local host: Person? = nil -- whose XP Party is on
+local host: Person? = nil -- whose Power Party is on
 
 -- id -> true for everything this player can buy right now. Items without a number only show in Studio.
 function Shop.sale(person: Person): { [string]: boolean }
@@ -35,12 +35,17 @@ function Shop.sale(person: Person): { [string]: boolean }
 	if Flags.on("shop") then
 		for _, item in Content.shop do
 			local real = item.productId > 0 or studio
-			if real and (not item.random or free[person.player]) and Rules.useful(person.profile, item) then
+			if real and (not item.random or Shop.random(person.player)) and Rules.useful(person.profile, item) then
 				out[item.id] = true
 			end
 		end
 	end
 	return out
+end
+
+-- May this player pay for a chance? Some countries forbid it, and until Roblox has answered nobody may.
+function Shop.random(player: Player): boolean
+	return free[player] == true
 end
 
 local function hand(person: Person, item: Item)
@@ -205,7 +210,7 @@ local function party()
 		People.party = host ~= nil
 		Workspace:SetAttribute("PartyBy", if host then host.player.DisplayName else nil)
 		everybody()
-		Link.all("Toast", if host then `{host.player.DisplayName} started an XP Party. Double XP for everybody!` else "The XP Party is over", if host then "good" else "plain")
+		Link.all("Toast", if host then `{host.player.DisplayName} started a Power Party. Everybody gains power twice as fast!` else "The Power Party is over", if host then "good" else "plain")
 	end
 	if host then
 		host.profile.timers.party = left(host, "party") - 1

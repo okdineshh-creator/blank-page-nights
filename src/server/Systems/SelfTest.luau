@@ -26,7 +26,7 @@ local function fight(): (boolean, string)
 		ended = ended or (event == "die" and fields.last == true)
 	end })
 	f:join(1, stats).auto = true
-	local info = Rounds.get(Content.areas[1], 1)
+	local info = Rounds.get(1, 1)
 	f:begin(info :: any, info.recommended, info.recommended * 5)
 	while now < 60 and not ended do
 		now += 0.05

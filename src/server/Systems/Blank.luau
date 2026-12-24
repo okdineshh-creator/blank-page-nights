@@ -4,28 +4,34 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Content = require(Shared.Content)
 local Net = require(Shared.Net)
+local Parts = require(Shared.Rules.Parts)
+local Skills = require(Shared.Rules.Skills)
 local Types = require(Shared.Types)
 
 local Blank = {}
-Blank.Version = 1
+Blank.Version = 3
 
-local SETTINGS = { effects = "auto", flashes = "on", shake = "on", music = "50", sound = "75", buzz = "on", guide = "on", tutorial = "new" }
+local SETTINGS = { effects = "auto", flashes = "on", shake = "on", music = "50", sound = "75", buzz = "on", guide = "on", tutorial = "new", bookAuto = "on", beastAuto = "on", robe = "on" }
 
 function Blank.new(now: number): Types.Profile
-	return {
+	local new: Types.Profile = {
 		version = Blank.Version,
 		clan = "", clanSwaps = 0,
-		level = 1, xp = 0, ink = 0, inkEver = 0, torn = 0, rebirths = 0,
+		might = Config.Power.base, cleared = 0, place = 1, skills = Skills.fresh(), ink = 0, inkEver = 0, torn = 0, rebirths = 0,
 		bookLevel = 1, bookFeed = 0, books = {}, book = "",
 		beasts = {}, beast = "", allies = {}, squad = { "", "", "", "", "" },
 		wild = {}, vessels = 0, beastPity = 0, bookPity = {},
 		areas = {}, area = "chimewick",
 		waves = 0, powerBest = 0, seen = {}, codes = {},
 		settings = table.clone(SETTINGS) :: { [string]: any },
-		farm = { ink = 0, xp = 0, at = 0 }, stats = {},
+		farm = { ink = 0, power = 0, at = 0 }, stats = {},
 		owned = {}, timers = {}, bought = {}, receipts = {},
 		firstJoin = now, lastSeen = now,
 	}
+	for key, value in Parts.fresh() do
+		(new :: any)[key] = value
+	end
+	return new
 end
 
 function Blank.area(): Types.AreaSave
@@ -66,11 +72,43 @@ end
 -- Older versions change here: MIGRATE[1] turns a version 1 save into version 2, and so on.
 local MIGRATE: { [number]: (any) -> any } = {}
 
+-- Version 1 had character levels: 7% more power each, two spells that opened on the way, and a captain in every area.
+MIGRATE[1] = function(old)
+	local level = number(old.level, 1, 200, 1)
+	old.might = 100 * 1.07 ^ (level - 1)
+	old.cleared = 0
+	for i, area in Content.openAreas do
+		local save = type(old.areas) == "table" and old.areas[area.id]
+		if type(save) == "table" and number((save :: any).captain, 0, 1e9, 0) > 0 and old.cleared == i - 1 then
+			old.cleared = i
+		end
+	end
+	local born = number(old.rebirths, 0, 1e6, 0) > 0
+	old.skills = { basic = 1, skill1 = if born or level >= 3 then 1 else 0, skill2 = if born or level >= 10 then 1 else 0, burst = 1 }
+	if type(old.farm) == "table" then
+		old.farm.power = 0
+	end
+	old.version = 2
+	return old
+end
+
+-- In version 2 everybody started with 100 power. Now it is 1,000, and so are all other numbers.
+MIGRATE[2] = function(old)
+	for _, key in { "might", "powerBest" } do
+		old[key] = 10 * number(old[key], 0, 1e289, 0)
+	end
+	if type(old.farm) == "table" then
+		old.farm.power = 10 * number(old.farm.power, 0, 1e289, 0)
+	end
+	old.version = 3
+	return old
+end
+
 function Blank.repair(data: any, now: number): Types.Profile
 	if type(data) ~= "table" then
 		return Blank.new(now)
 	end
-	while type(data.version) == "number" and MIGRATE[data.version] do
+	while MIGRATE[data.version] do
 		data = MIGRATE[data.version](data)
 	end
 	local p = Blank.new(now) :: any
@@ -80,16 +118,22 @@ function Blank.repair(data: any, now: number): Types.Profile
 		end
 	end
 	p.version = Blank.Version
-	p.level = math.floor(number(p.level, 1, Config.Level.max, 1))
+	p.might = number(p.might, Config.Power.base, 1e290, Config.Power.base)
 	p.bookLevel = math.floor(number(p.bookLevel, 1, Config.Book.maxLevel, 1))
-	for _, key in { "xp", "ink", "inkEver", "torn", "rebirths", "bookFeed", "vessels", "beastPity", "waves", "powerBest", "clanSwaps", "lastSeen", "firstJoin" } do
+	for _, key in { "ink", "inkEver", "torn", "rebirths", "bookFeed", "vessels", "beastPity", "waves", "powerBest", "clanSwaps", "lastSeen", "firstJoin" } do
 		p[key] = number(p[key], 0, 1e300, 0)
+	end
+	p.cleared, p.place = math.floor(number(p.cleared, 0, 1e6, 0)), math.floor(number(p.place, 1, 1e6, 1))
+	for slot, start in Skills.fresh() do
+		p.skills[slot] = math.floor(number(p.skills[slot], start, 1e6, start))
 	end
 	p.books = known(p.books, Content.book, function(b)
 		return { n = math.max(1, number(b.n, 1, 1e9, 1)) }
 	end)
 	p.beasts = known(p.beasts, Content.beast, function(b)
-		return { star = math.floor(number(b.star, 0, Config.Beast.maxStar, 0)), aspect = if b.aspect == "burning" then "burning" else "bright" }
+		b.star = math.floor(number(b.star, 0, Config.Beast.maxStar, 0)) -- keeps what other parts add: rank, training
+		b.aspect = if b.aspect == "burning" then "burning" else "bright"
+		return b
 	end)
 	p.allies = known(p.allies, Content.knight, function(a)
 		return { star = math.floor(number(a.star, 0, Config.Ally.maxStar, 0)) }
@@ -129,11 +173,12 @@ function Blank.repair(data: any, now: number): Types.Profile
 			p.settings[name] = start
 		end
 	end
-	p.farm = { ink = number(p.farm.ink, 0, 1e300, 0), xp = number(p.farm.xp, 0, 1e300, 0), at = number(p.farm.at, 0, 1e12, 0) }
+	p.farm = { ink = number(p.farm.ink, 0, 1e300, 0), power = number(p.farm.power, 0, 1e300, 0), at = number(p.farm.at, 0, 1e12, 0) }
 	p.timers, p.bought, p.receipts, p.stats = numbers(p.timers), numbers(p.bought), numbers(p.receipts), numbers(p.stats)
 	for id, has in p.owned do
 		p.owned[id] = if has == true then true else nil
 	end
+	Parts.each("repair", p)
 	return p
 end
 

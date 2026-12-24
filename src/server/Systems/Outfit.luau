@@ -27,7 +27,9 @@ function Outfit.show(person: People.Person)
 	put(player, "Rank", if person.topRank then Config.TopRank else Economy.rank(p.rebirths))
 	put(player, "Power", person.stats.power)
 	put(player, "Vip", Boosts.owns(p, "vip"))
+	put(player, "Robe", p.settings.robe ~= "off")
 	put(player, "Area", if person.run then person.run.area.id else "")
+	put(player, "Level", if person.run then person.run.level else 0)
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
 		(stats:FindFirstChild("Power") :: NumberValue).Value = person.stats.power;

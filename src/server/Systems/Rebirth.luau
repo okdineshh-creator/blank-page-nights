@@ -1,9 +1,9 @@
 --!strict
--- Choosing a clan, and starting over at level 50 with twice the strength.
+-- Choosing a clan, and rebirth: the power level starts over, everything else stays, and power comes back faster.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Boosts = require(Shared.Rules.Boosts)
 local Content = require(Shared.Content)
 local Economy = require(Shared.Rules.Economy)
+local Levels = require(Shared.Rules.Levels)
 local Link = require(script.Parent.Link)
 local Pay = require(script.Parent.Pay)
 local People = require(script.Parent.People)
@@ -36,19 +36,23 @@ end
 
 function Rebirth.go(person: Person)
 	local profile = person.profile
+	local run = person.run :: Runs.Run?
 	if not Economy.canRebirth(profile) then
 		return
+	elseif run and run.phase ~= "gate" then
+		Link.toast(person.player, "Finish this fight first", "bad")
+		return
+	elseif run then
+		Runs.leave(person) -- with the loot
 	end
 	Economy.rebirth(profile)
 	profile.clanSwaps += 1
-	profile.farm = { ink = 0, xp = 0, at = 0 }
+	profile.farm = { ink = 0, power = 0, at = 0 }
 	Pay.count(profile, "rebirths")
+	person.care = 1
 	People.changed(person, true)
+	profile.place = Levels.fair(profile, person.steady)
 	Profiles.soon(person.player)
-	Runs.leave(person)
-	if person.auto and Boosts.perk(profile, "climb") then
-		Runs.enter(person, Runs.best(person).id)
-	end
 end
 
 return Rebirth

@@ -5,6 +5,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Economy = require(Shared.Rules.Economy)
 local Goals = require(Shared.Rules.Goals)
+local Levels = require(Shared.Rules.Levels)
 local Link = require(script.Parent.Link)
 local People = require(script.Parent.People)
 local Shop = require(script.Parent.Shop)
@@ -14,6 +15,7 @@ type Person = People.Person
 local View = {}
 local dirty: { [Person]: boolean } = {}
 local sent: { [Person]: { [string]: any } } = {}
+local extras: { (Person, { [string]: any }) -> () } = {}
 local PRIVATE = { codes = true, version = true, receipts = true, bought = true } -- never sent
 
 local function copy(value: any): any
@@ -46,6 +48,11 @@ local function same(a: any, b: any): boolean
 	return true
 end
 
+-- fn(person, out) adds worked-out fields of another part of the game
+function View.extra(fn: (Person, { [string]: any }) -> ())
+	table.insert(extras, fn)
+end
+
 function View.build(person: Person): { [string]: any }
 	local p = person.profile
 	local out: { [string]: any } = {}
@@ -57,7 +64,10 @@ function View.build(person: Person): { [string]: any }
 	out.power = person.stats.power
 	out.bookPower = math.floor(person.stats.book + 0.5)
 	out.health = person.stats.health
-	out.xpNeed = Economy.xpNeed(p.level, p.rebirths)
+	out.level = Levels.top(p) -- the highest one they may enter
+	out.powerNext = Levels.get(out.level + 1).base * Config.Steps.first -- what the first wave after it asks for
+	out.rebirthAt = Economy.rebirthAt(p)
+	out.xp, out.xpNeed = person.steady, out.powerNext -- for the old screens, goes when the new ones are in
 	out.rank = if person.topRank then Config.TopRank else Economy.rank(p.rebirths)
 	out.bookPrice = Economy.bookPrice(p.bookLevel)
 	out.rollPrice = Economy.rollPrice(p)
@@ -67,6 +77,9 @@ function View.build(person: Person): { [string]: any }
 	out.boosts = person.boosts
 	out.friends = person.friends
 	out.sale = Shop.sale(person)
+	for _, fn in extras do
+		fn(person, out)
+	end
 	return out
 end
 

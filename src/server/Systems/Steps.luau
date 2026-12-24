@@ -2,6 +2,7 @@
 -- Tells Roblox's own dashboard how far new players get. Nothing personal, nothing outside Roblox.
 local AnalyticsService = game:GetService("AnalyticsService")
 local RunService = game:GetService("RunService")
+local Content = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Content)
 local People = require(script.Parent.People)
 
 local ORDER = { "Joined", "Book", "Clan", "Barrier", "First boss", "First captain", "Second area", "First beast", "Rebirth" }
@@ -26,7 +27,7 @@ end
 -- Looks at a save and marks every step it has passed.
 function Steps.look(person: People.Person)
 	local p = person.profile
-	local first, second = p.areas.chimewick, p.areas.paperwood
+	local first, second = p.areas[Content.openAreas[1].id], p.areas[Content.openAreas[2].id]
 	Steps.reach(person, "Joined")
 	if p.book ~= "" then
 		Steps.reach(person, "Book")

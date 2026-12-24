@@ -4,6 +4,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Content = require(Shared.Content)
+local Depth = require(Shared.Kit.Depth)
 local Feel = require(Shared.Kit.Feel)
 local Net = require(Shared.Net)
 local Combo = require(Shared.Rules.Combo)
@@ -17,8 +18,8 @@ export type Stats = {
 	book: number, -- damage of one second of book magic
 	power: number, -- the power level: book plus beasts
 	health: number,
-	level: number,
 	spells: Types.SpellSet,
+	times: { [string]: number }, -- how much harder each button hits than its spell says. nil = not learned yet
 	beast: string?, share: number, -- the beast at your side and its part of your power
 	second: string?, secondShare: number,
 	speed: number, -- how much shorter waits are, 0 to 0.4
@@ -27,7 +28,11 @@ export type Stats = {
 
 export type Fighter = {
 	id: number, stats: Stats, x: number, z: number, face: number, here: boolean,
-	hp: number, max: number, down: boolean, auto: boolean,
+	hp: number, max: number, down: boolean,
+	auto: boolean, -- auto-farm: also uses the ultimate
+	bookAuto: boolean, beastAuto: boolean, -- they fight by themselves
+	bookFree: number, beastFree: number, -- until then the player is in charge of that side
+	breaking: boolean, -- the book has been told to break the wall
 	ready: { [string]: number }, busyUntil: number, safeUntil: number, stunUntil: number, graceUntil: number,
 	hurtAt: number, healAt: number, tellAt: number, beastAt: number, secondAt: number,
 	step: number, stepAt: number, -- the combo of basic spells
@@ -56,12 +61,21 @@ type Active = {
 	done: { boolean }, struck: { { [number]: boolean } }, ends: number,
 }
 type Flight = { at: number, target: number, blow: Blow, x: number, z: number }
+-- Ground that keeps burning after a big attack: a player's (blow) hurts enemies, an enemy's (foe) hurts players.
+type Patch = {
+	x: number, z: number, radius: number, gap: number, nextAt: number, ends: number,
+	attack: Attack, blow: Blow?, foe: Foe?, told: boolean,
+}
+-- A hit from outside the spells: share of the player's power, on everybody within radius of a spot, or on one enemy.
+-- Without x and z it goes where most enemies stand. after = seconds until it lands. More fields go to the phone as they are.
+export type Strike = { share: number, x: number?, z: number?, radius: number?, after: number?, book: boolean?, from: string? }
+type Struck = { at: number, x: number, z: number, radius: number, target: Foe?, blow: Blow }
 
 export type Emit = (event: string, fields: { [any]: any }, onlyFor: number?) -> ()
 
 local S = Net.State
-local C, F = Config.Cast, Config.Fight
-local max, min, sqrt, abs = math.max, math.min, math.sqrt, math.abs
+local A, C, F = Config.Auto, Config.Cast, Config.Fight
+local max, min, sqrt = math.max, math.min, math.sqrt
 
 local Fight = {}
 Fight.__index = Fight
@@ -69,7 +83,9 @@ Fight.__index = Fight
 export type Fight = typeof(setmetatable({} :: {
 	x: number, z: number, radius: number, now: number, rng: () -> number, emit: Emit,
 	fighters: { [number]: Fighter }, foes: { [number]: Foe }, actives: { Active }, flights: { Flight },
-	nextId: number, holdUntil: number, awaySince: number?, attackers: number, kind: string, foePower: number,
+	patches: { Patch }, strikes: { Struck }, nextId: number, holdUntil: number, awaySince: number?, attackers: number, kind: string, foePower: number,
+	wallFrom: number, -- a wall that has just gone up cannot be hit before this moment
+	fell: ((Foe, boolean) -> ())?, struck: ((Foe, number, string) -> ())?, -- for whoever pays: an enemy fell, an enemy was hit
 }, Fight))
 
 local function gap(ax: number, az: number, bx: number, bz: number): number
@@ -81,9 +97,15 @@ end
 function Fight.new(o: { x: number, z: number, radius: number, emit: Emit, rng: () -> number, now: number, attackers: number? }): Fight
 	return setmetatable({
 		x = o.x, z = o.z, radius = o.radius, now = o.now, rng = o.rng, emit = o.emit,
-		fighters = {}, foes = {}, actives = {}, flights = {}, nextId = 0, holdUntil = 0, awaySince = nil :: number?,
-		attackers = o.attackers or F.attackers, kind = "none", foePower = 0,
+		fighters = {}, foes = {}, actives = {}, flights = {}, patches = {}, strikes = {}, nextId = 0, holdUntil = 0, awaySince = nil :: number?,
+		attackers = o.attackers or F.attackers, kind = "none", foePower = 0, wallFrom = 0,
+		fell = nil :: ((Foe, boolean) -> ())?, struck = nil :: ((Foe, number, string) -> ())?,
 	}, Fight)
+end
+
+-- The next round is fought in another circle.
+function Fight.move(self: Fight, x: number, z: number)
+	self.x, self.z = x, z
 end
 
 -- ───────────────────────── players ─────────────────────────
@@ -92,6 +114,7 @@ function Fight.join(self: Fight, id: number, stats: Stats): Fighter
 	local f: Fighter = {
 		id = id, stats = stats, x = self.x, z = self.z + self.radius, face = 0, here = false,
 		hp = stats.health, max = stats.health, down = false, auto = false,
+		bookAuto = true, beastAuto = true, bookFree = 0, beastFree = 0, breaking = false,
 		ready = {}, busyUntil = 0, safeUntil = 0, stunUntil = 0, graceUntil = 0,
 		hurtAt = 0, healAt = 0, tellAt = 0, beastAt = 0, secondAt = 0,
 		step = 0, stepAt = 0, dodgedAt = 0, edgeUntil = 0, trail = {},
@@ -106,6 +129,12 @@ function Fight.quit(self: Fight, id: number)
 		local blow = self.actives[i].blow
 		if blow and blow.fighter.id == id then
 			table.remove(self.actives, i)
+		end
+	end
+	for i = #self.patches, 1, -1 do
+		local blow = self.patches[i].blow
+		if blow and blow.fighter.id == id then
+			table.remove(self.patches, i)
 		end
 	end
 end
@@ -151,6 +180,15 @@ function Fight.up(self: Fight, id: number)
 	end
 end
 
+-- A won round gives a part of the health back.
+function Fight.breath(self: Fight, id: number, share: number)
+	local f = self.fighters[id]
+	if f and not f.down and f.hp < f.max then
+		f.hp = min(f.max, f.hp + f.max * share)
+		self.emit("heal", { hp = f.hp, max = f.max }, id)
+	end
+end
+
 function Fight.allDown(self: Fight): boolean
 	for _, f in self.fighters do
 		if not f.down then
@@ -165,20 +203,19 @@ end
 -- The attack behind a button, how hard it hits for 1 damage, and where it comes from.
 function Fight.attackOf(f: Fighter, slot: string): (Attack?, number, string)
 	local s = f.stats
+	local beast = if s.beast then Content.beast[s.beast] else nil
 	if slot == "special" then
-		local beast = s.beast and Content.beast[s.beast]
 		if beast then
-			return beast.special, s.book * s.share, "beast"
+			return beast.special, s.book * s.share * s.times.special, "beast"
 		end
 		return nil, 0, ""
 	elseif slot == "ultimate" then
-		local beast = s.beast and Content.beast[s.beast]
 		if beast then
-			return beast.ultimate, s.power, "beast"
+			return beast.ultimate, s.power * s.times.beastUltimate, "beast"
 		end
-		return s.spells.burst, s.book, "book"
-	elseif slot == "basic" or (slot == "skill1" or slot == "skill2") and s.level >= (Config.Skill :: any)[slot] then
-		return (s.spells :: any)[slot], s.book, "book"
+		return s.spells.burst, s.book * s.times.burst, "book"
+	elseif (slot == "basic" or slot == "skill1" or slot == "skill2") and s.times[slot] then
+		return (s.spells :: any)[slot], s.book * s.times[slot], "book"
 	end
 	return nil, 0, ""
 end
@@ -188,12 +225,36 @@ function Fight.wait(f: Fighter, slot: string, attack: Attack): number
 	return attack.cooldown * (1 - (if slot == "ultimate" then s.ultimate else s.speed))
 end
 
+-- The spot of a wall nearest to somebody. A wall stands across the way it faces.
+local function onWall(foe: Foe, x: number, z: number): (number, number)
+	local dx, dz = Shapes.dir(foe.face)
+	local along = max(-foe.body, min(foe.body, (z - foe.z) * dx - (x - foe.x) * dz))
+	return foe.x - dz * along, foe.z + dx * along
+end
+
 local function touchable(foe: Foe, x: number, z: number): number
-	return if foe.kind == "barrier" then abs(z - foe.z) else max(0, gap(foe.x, foe.z, x, z) - foe.body)
+	if foe.kind == "barrier" then
+		local wx, wz = onWall(foe, x, z)
+		return gap(wx, wz, x, z)
+	end
+	return max(0, gap(foe.x, foe.z, x, z) - foe.body)
+end
+
+-- The wall, if the player has come close or told the book to break it.
+local function wallFor(self: Fight, f: Fighter): Foe?
+	for _, foe in self.foes do
+		if self.now >= self.wallFrom and (f.breaking or touchable(foe, f.x, f.z) <= F.wallReach) then
+			return foe
+		end
+	end
+	return nil
 end
 
 -- The tapped enemy if it is close enough, else bosses first, else the nearest.
 function Fight.target(self: Fight, f: Fighter, wanted: number?): Foe?
+	if self.kind == "barrier" then
+		return wallFor(self, f)
+	end
 	local pick = wanted and self.foes[wanted]
 	if pick and touchable(pick, f.x, f.z) <= C.reach then
 		return pick
@@ -237,12 +298,38 @@ local function nobody(count: number): { { [number]: boolean } }
 	return out
 end
 
-local function launch(self: Fight, blow: Blow, lead: number, step: number?, short: boolean?)
+-- One wave of a player's attack over the ground.
+local function press(self: Fight, blow: Blow, aim: Shapes.Aim)
+	local pieces = Shapes.pieces(blow.attack, aim)
+	table.insert(self.actives, {
+		foe = nil, blow = blow, attack = blow.attack, pieces = pieces, done = {}, struck = nobody(#pieces), ends = aim.hitAt + Shapes.length(blow.attack),
+	})
+end
+
+-- An ultimate comes in layers: Kit.Depth says when each blow lands and how long the ground burns after the last.
+local function layers(self: Fight, blow: Blow, aim: Shapes.Aim, depth: Depth.Depth)
+	for _, layer in depth.blows do
+		local part, there = table.clone(blow), table.clone(aim)
+		part.amount, part.hitAt = blow.amount * layer.share, aim.hitAt + layer.at
+		there.hitAt = part.hitAt
+		press(self, part, there)
+	end
+	if depth.burn > 0 then
+		local ash = table.clone(blow)
+		ash.amount, ash.ultimate = blow.amount * depth.burn * C.burnGap, false
+		table.insert(self.patches, {
+			x = aim.tx, z = aim.tz, radius = depth.radius, gap = C.burnGap, nextAt = aim.hitAt + depth.blows[#depth.blows].at,
+			ends = aim.hitAt + depth.after, attack = blow.attack, blow = ash, foe = nil, told = false,
+		})
+	end
+end
+
+local function launch(self: Fight, blow: Blow, lead: number, step: number?, depth: Depth.Depth?)
 	local now, f, attack, target = self.now, blow.fighter, blow.attack, blow.target
 	local x, z = f.x, f.z
 	local tx, tz = target.x, target.z
 	if target.kind == "barrier" then
-		tx = max(target.x - target.body, min(target.x + target.body, x))
+		tx, tz = onWall(target, x, z)
 	end
 	local face = Shapes.faceTo(x, z, tx, tz)
 	local hitAt = now + lead
@@ -290,14 +377,15 @@ local function launch(self: Fight, blow: Blow, lead: number, step: number?, shor
 	else
 		spots = Shapes.spots(attack, tx, tz, self.x, self.z, self.radius, self.rng)
 		local aim: Shapes.Aim = { x = x, z = z, face = face, tx = tx, tz = tz, hitAt = hitAt, spots = spots, arena = self.radius }
-		local pieces = Shapes.pieces(attack, aim)
-		table.insert(self.actives, {
-			foe = nil, blow = blow, attack = attack, pieces = pieces, done = {}, struck = nobody(#pieces), ends = hitAt + Shapes.length(attack),
-		})
+		if depth then
+			layers(self, blow, aim, depth)
+		else
+			press(self, blow, aim)
+		end
 	end
 	self.emit("cast", {
 		by = f.id, attack = attack.id, x = x, z = z, face = face, tx = tx, tz = tz, target = target.id, hitAt = hitAt,
-		spots = spots, short = short or nil, step = step, source = blow.source,
+		spots = spots, short = (depth == Depth.Short) or nil, step = step, source = blow.source,
 	})
 end
 
@@ -310,11 +398,18 @@ local function edge(f: Fighter, now: number): number
 	return 1
 end
 
--- One press of a button. Returns true if something was cast.
-function Fight.cast(self: Fight, id: number, slot: string, wanted: number?): boolean
+-- One press of a button. Returns true if something was cast. alone = nobody pressed, book or beast did it by themselves
+function Fight.cast(self: Fight, id: number, slot: string, wanted: number?, alone: boolean?): boolean
 	local f = self.fighters[id]
 	local now = self.now
-	if not f or f.down or not f.here or now < f.stunUntil or (slot ~= "basic" and now < f.busyUntil) then
+	if f and not alone then
+		if slot == "special" then
+			f.beastFree = now + A.yours
+		else
+			f.bookFree = now + A.yours
+		end
+	end
+	if not f or (slot == "ultimate" and self.kind == "barrier") or f.down or not f.here or now < f.stunUntil or (slot ~= "basic" and now < f.busyUntil) then
 		return false
 	end
 	local attack, power, source = Fight.attackOf(f, slot)
@@ -332,15 +427,14 @@ function Fight.cast(self: Fight, id: number, slot: string, wanted: number?): boo
 		return false
 	end
 	f.ready[slot] = max(now, ready) + wait
-	local short = false
+	local depth: Depth.Depth? = nil
 	local lead = attack.warn or C.windup
 	if slot == "ultimate" then
-		short = f.auto and not target.captain
-		local beast = source == "beast"
-		lead = if short then C.shortHit elseif beast then C.ultimateHit else C.burstHit
-		local hold = if short then C.shortHold elseif beast then C.ultimateHold else C.burstHold
-		self.holdUntil = max(self.holdUntil, now + hold)
-		f.safeUntil = max(f.safeUntil, now + (if beast and not short then C.safeAfterUltimate else hold + 0.5))
+		-- auto-farm keeps the long scene for captains
+		local deep = Depth.of(attack.id, f.auto and not target.captain)
+		depth, lead = deep, deep.hit
+		self.holdUntil = max(self.holdUntil, now + deep.hold)
+		f.safeUntil = max(f.safeUntil, now + deep.safe)
 		f.busyUntil = now + lead
 	elseif step then
 		f.step, f.stepAt = step, now
@@ -350,11 +444,19 @@ function Fight.cast(self: Fight, id: number, slot: string, wanted: number?): boo
 	launch(self, {
 		fighter = f, attack = attack, source = source, target = target, heavy = step == 3, ultimate = slot == "ultimate", hitAt = now + lead,
 		amount = attack.damage * power * edge(f, now) * (if step then C.combo[step] else 1),
-	}, lead, step, short)
+	}, lead, step, depth)
 	if slot ~= "basic" then
 		self.emit("cool", { slot = slot, left = f.ready[slot] - now, length = wait }, id)
 	end
 	return true
+end
+
+-- Breaks the wall from wherever the player stands.
+function Fight.breakWall(self: Fight, id: number)
+	local f = self.fighters[id]
+	if f and self.kind == "barrier" then
+		f.breaking = true
+	end
 end
 
 function Fight.dodge(self: Fight, id: number): boolean
@@ -452,12 +554,13 @@ function Fight.begin(self: Fight, info: { kind: string, knights: { [string]: num
 	self.emit("spawn", list)
 end
 
--- The wall in front of an area. It stands still and every spell reaches it.
-function Fight.wall(self: Fight, content: string, x: number, z: number, width: number, health: number): Foe
+-- The wall before the next round. It stands still; the way it faces is the way through.
+function Fight.wall(self: Fight, content: string, x: number, z: number, face: number, width: number, health: number): Foe
 	self:clear()
 	self.kind = "barrier"
-	local foe = spawnFoe(self, { kind = "barrier", content = content, x = x, z = z, hp = math.floor(health + 0.5), body = width / 2, enter = 0 })
-	foe.state = S.idle
+	self.wallFrom = self.now + F.wallWait
+	local foe = spawnFoe(self, { kind = "barrier", content = content, x = x, z = z, hp = max(1, math.floor(health + 0.5)), body = width / 2, enter = 0 })
+	foe.state, foe.face = S.idle, face
 	self.emit("barrier", { id = foe.id, x = x, z = z, hp = foe.hp, max = foe.max, crack = 0 })
 	return foe
 end
@@ -466,9 +569,13 @@ function Fight.clear(self: Fight)
 	table.clear(self.foes)
 	table.clear(self.actives)
 	table.clear(self.flights)
+	table.clear(self.strikes)
 	self.holdUntil = 0
 	self.awaySince = nil
 	self.kind = "none"
+	for _, f in self.fighters do
+		f.breaking = false
+	end
 end
 
 function Fight.left(self: Fight): number
@@ -532,29 +639,32 @@ local function shove(foe: Foe, push: number, x: number, z: number)
 	end
 end
 
--- share: less than the whole for those only touched by the splash
-local function hitFoe(self: Fight, blow: Blow, foe: Foe, x: number, z: number, share: number?)
+-- share: less than the whole for those only touched by the splash. burn: burning ground, which moves nobody
+local function hitFoe(self: Fight, blow: Blow, foe: Foe, x: number, z: number, share: number?, burn: boolean?): number
 	if foe.hp <= 0 or self.foes[foe.id] ~= foe then
-		return
+		return 0
 	end
 	local now, f, attack = self.now, blow.fighter, blow.attack
 	local n = max(1, math.floor(blow.amount * (share or 1) * (0.94 + 0.12 * self.rng()) + 0.5))
 	foe.hp = max(0, foe.hp - n)
 	local stun, lift, stagger = nil, nil, nil
-	if foe.kind ~= "barrier" then
+	if foe.kind ~= "barrier" and not burn then
 		stun, lift, stagger = shake(self, blow, foe)
 	end
 	self.emit("hit", {
 		id = foe.id, n = n, hp = foe.hp, big = (blow.heavy or attack.damage >= 1) and not share, attack = attack.id, by = f.id, source = blow.source,
-		stun = stun, lift = lift, stagger = stagger,
+		stun = stun, lift = lift, stagger = stagger, burn = burn,
 	})
 	if foe.kind == "barrier" then
 		self.emit("barrier", { id = foe.id, x = foe.x, z = foe.z, hp = foe.hp, max = foe.max, crack = Fight.crack(foe) })
 	else
+		if self.struck then
+			self.struck(foe, n, blow.source)
+		end
 		if attack.slow then
 			foe.slow, foe.slowUntil = attack.slow, now + 2
 		end
-		if attack.push and not foe.boss and now >= foe.busyUntil then
+		if attack.push and not burn and not foe.boss and now >= foe.busyUntil then
 			shove(foe, attack.push, x, z)
 		end
 	end
@@ -577,6 +687,9 @@ local function hitFoe(self: Fight, blow: Blow, foe: Foe, x: number, z: number, s
 		if foe.kind ~= "barrier" then
 			local last = self:left() == 0
 			self.emit("die", { id = foe.id, by = f.id, last = last, x = foe.x, z = foe.z })
+			if self.fell then
+				self.fell(foe, last)
+			end
 			if last then
 				for id, helper in self.foes do
 					self.foes[id] = nil
@@ -598,6 +711,58 @@ local function hitFoe(self: Fight, blow: Blow, foe: Foe, x: number, z: number, s
 		end
 		self.emit("phase", { id = foe.id, n = foe.phase })
 	end
+	return n
+end
+
+-- The enemy within reach that stands closest to the others, so a strike with a radius hits most of them.
+local function crowd(self: Fight, f: Fighter, radius: number): Foe?
+	local best, most = nil :: Foe?, 0
+	for _, foe in self.foes do
+		if touchable(foe, f.x, f.z) <= C.reach then
+			local n = 0
+			for _, other in self.foes do
+				n += if gap(foe.x, foe.z, other.x, other.z) <= radius + other.body then 1 else 0
+			end
+			if n > most then
+				best, most = foe, n
+			end
+		end
+	end
+	return best
+end
+
+local function strikeNow(self: Fight, s: Struck)
+	for _, foe in table.clone(self.foes) do
+		if foe == s.target or (not s.target and gap(foe.x, foe.z, s.x, s.z) <= s.radius + foe.body) then
+			hitFoe(self, s.blow, foe, s.x, s.z, 1)
+		end
+	end
+end
+
+-- An extra hit. Phones hear of it at once, with every field the caller gave; the damage falls o.after seconds later.
+function Fight.strike(self: Fight, id: number, o: Strike): boolean
+	local f = self.fighters[id]
+	local radius = o.radius or 0
+	local target = if f and not f.down and self.kind ~= "barrier" then crowd(self, f, radius) else nil
+	if not f or not target then
+		return false
+	end
+	local fields = table.clone(o) :: { [any]: any }
+	fields.by, fields.x, fields.z, fields.hitAt = id, o.x or target.x, o.z or target.z, self.now + (o.after or 0)
+	self.emit("strike", fields)
+	local s: Struck = {
+		at = fields.hitAt, x = fields.x, z = fields.z, radius = radius, target = if radius == 0 then target else nil,
+		blow = {
+			fighter = f, attack = f.stats.spells.basic, amount = o.share * f.stats.power, source = if o.book then "book" else "beast",
+			target = target, heavy = false, ultimate = false, hitAt = fields.hitAt,
+		},
+	}
+	if o.after then
+		table.insert(self.strikes, s)
+	else
+		strikeNow(self, s)
+	end
+	return true
 end
 
 local function hurt(self: Fight, f: Fighter, foe: Foe, attack: Attack, x: number, z: number)
@@ -684,6 +849,13 @@ local function strike(self: Fight, foe: Foe, attack: Attack, f: Fighter)
 	table.insert(self.actives, {
 		foe = foe, blow = nil, attack = attack, pieces = pieces, done = {}, struck = nobody(#pieces), ends = ends,
 	})
+	local hot = attack.linger
+	if hot then
+		table.insert(self.patches, {
+			x = tx, z = tz, radius = hot.radius, gap = hot.gap, nextAt = ends, ends = ends + hot.time, blow = nil, foe = foe, told = false,
+			attack = { id = attack.id, name = attack.name, shape = "zone", damage = hot.damage, cooldown = 0 } :: Attack,
+		})
+	end
 	foe.state, foe.strikeAt = S.windup, hitAt
 	foe.ready[attack.id] = now + attack.cooldown
 	foe.chain += 1
@@ -940,19 +1112,76 @@ local function beastTurn(self: Fight, f: Fighter)
 	end
 end
 
--- Auto-farm presses the buttons. It keeps the ultimate for bosses and never dodges.
-local function autoTurn(self: Fight, f: Fighter)
-	local boss = false
+-- Burning ground hurts everybody who stands on it, once every gap. When it starts to burn, phones hear of it first.
+local function smoulder(self: Fight, p: Patch)
+	local now, blow, foe = self.now, p.blow, p.foe
+	if not p.told then
+		p.told = true
+		self.emit("burn", {
+			attack = p.attack.id, x = p.x, z = p.z, radius = p.radius, time = p.ends - now,
+			by = if blow then blow.fighter.id else nil, id = if foe then foe.id else nil,
+		})
+	elseif blow then
+		for _, other in table.clone(self.foes) do
+			if other.kind ~= "barrier" and gap(other.x, other.z, p.x, p.z) <= p.radius + other.body then
+				hitFoe(self, blow, other, p.x, p.z, 1, true)
+			end
+		end
+	elseif foe then
+		for _, f in self.fighters do
+			if now >= f.safeUntil and gap(f.x, f.z, p.x, p.z) <= p.radius then
+				hurt(self, f, foe, p.attack, p.x, p.z)
+			end
+		end
+	end
+end
+
+local function burning(self: Fight)
+	for i = #self.patches, 1, -1 do
+		local p = self.patches[i]
+		if self.now > p.ends or (p.foe and self.foes[p.foe.id] ~= p.foe) then
+			table.remove(self.patches, i)
+		elseif self.now >= p.nextAt then
+			p.nextAt += p.gap
+			smoulder(self, p)
+		end
+	end
+end
+
+-- Auto-farm presses the ultimate too, for bosses that can be hit right now.
+local function big(self: Fight, f: Fighter)
 	for _, foe in self.foes do
-		boss = boss or (foe.boss and self.now > foe.busyUntil - 1 and foe.hp > foe.max * 0.15)
+		if foe.boss and self.now > foe.busyUntil - 1 and foe.hp > foe.max * 0.15 then
+			self:cast(f.id, "ultimate", nil, true)
+			return
+		end
 	end
-	if boss then
-		self:cast(f.id, "ultimate")
+end
+
+-- Grimoire and beast fight by themselves, a little slower than under your own hand. A pressed button goes first:
+-- after it, that side waits a moment for the player.
+local function alone(self: Fight, f: Fighter)
+	local now = self.now
+	local function due(slot: string): boolean
+		return now >= (f.ready[slot] or 0) + (if f.auto then 0 else A.late)
 	end
-	self:cast(f.id, "special")
-	self:cast(f.id, "skill2")
-	self:cast(f.id, "skill1")
-	self:cast(f.id, "basic")
+	if f.auto then
+		big(self, f)
+	end
+	if f.beastAuto and now >= f.beastFree and due("special") then
+		self:cast(f.id, "special", nil, true)
+	end
+	if f.breaking or (f.bookAuto and now >= f.bookFree) then
+		if due("skill2") then
+			self:cast(f.id, "skill2", nil, true)
+		end
+		if due("skill1") then
+			self:cast(f.id, "skill1", nil, true)
+		end
+		if now >= f.stepAt + Combo.wait(math.max(1, f.step), f.stats.speed) * (if f.auto then 1 else A.slow) then
+			self:cast(f.id, "basic", nil, true)
+		end
+	end
 end
 
 function Fight.step(self: Fight, now: number, dt: number)
@@ -973,11 +1202,9 @@ function Fight.step(self: Fight, now: number, dt: number)
 				end
 			end
 			if f.here and next(self.foes) and now >= f.stunUntil and now >= f.busyUntil then
-				if self.kind ~= "barrier" or now > f.beastAt then
+				if self.kind ~= "barrier" or f.breaking then
 					beastTurn(self, f)
-				end
-				if f.auto then
-					autoTurn(self, f)
+					alone(self, f)
 				end
 			end
 		end
@@ -995,6 +1222,11 @@ function Fight.step(self: Fight, now: number, dt: number)
 		end
 	end
 
+	for i = #self.strikes, 1, -1 do
+		if now >= self.strikes[i].at then
+			strikeNow(self, table.remove(self.strikes, i) :: Struck)
+		end
+	end
 	for _, foe in self.foes do
 		think(self, foe, dt)
 	end
@@ -1027,6 +1259,7 @@ function Fight.step(self: Fight, now: number, dt: number)
 			table.remove(self.actives, i)
 		end
 	end
+	burning(self)
 end
 
 return Fight
