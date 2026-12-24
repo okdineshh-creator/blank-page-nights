@@ -15,7 +15,8 @@ local FEATHER, FEATHER_FADE = {}, { 0, 0.5, 0.8 } -- what a crane leaves behind 
 for _, tint in TINTS do
 	FEATHER[tint] = { DEEP, tint, WHITE }
 end
-local SLEEVE_END, SLEEVE_FADE = { PAPER, WHITE }, { 0, 0.8 }
+local CUT = { { RED, PAPER }, { WHITE } }
+local BLADE = { { DEEP, RED }, { PAPER, WHITE } } -- the dark and the bright side of a folded blade
 
 local function aim(c: any): CFrame
 	if not c.begin then
@@ -28,62 +29,75 @@ end
 
 return {
 	["grandmotherCrease.slam"] = {
-		length = 2.7,
+		length = 2.9,
 		draw = function(d: any, t: number, c: any)
 			local a = c.attack
 			local base = aim(c)
 			local since = t - c.hit
-			if since < -0.03 or since > 1.4 then
+			if t < 0.2 or since > 1.5 then
 				return
 			end
-			-- out in a blink, stays a moment, then rolls back up
-			local reach = a.range * Ease.outQuad(math.clamp((since + 0.03) / 0.13, 0, 1)) * (1 - Ease.smooth(Ease.at(since, 0.42, 0.85)))
-			local fade = 1 - Ease.at(since, 0.78, 0.88)
-			local n = if d.low then 8 else 14
-			local step = a.range / n
-			local whip = 1.6 * math.max(0, 1 - since * 2.6) * math.sin(since * 34)
-			-- the sleeve: one long strip folded again and again, wine on one side and nearly black on the other
+			local tip = (base * CFrame.new(0, 0, -a.range)).Position
+			-- the sleeve climbs behind her fold by fold, comes down over her head, lies there and is pulled in again
+			local climb, fall = Ease.outCubic(Ease.at(since, 0.2 - c.hit, -0.3)), Ease.at(since, -0.2, 0)
+			local back = Ease.smooth(Ease.at(since, 0.6, 1.05))
+			local long = a.range * (0.42 * climb + 0.58 * fall ^ 1.5) * (1 - back)
+			local n = if d.low then 9 else 16
+			local piece = a.range / n
+			local step = long / n
+			local lean = math.acos(math.clamp(step / (piece * 1.2), 0, 1)) -- short means packed tight
+			local lift = math.rad(118) * (1 - fall ^ 2.2)
+			local ripple = 2.2 * math.max(0, 1 - since * 2.4) * (if since > 0 then 1 else 0)
+			local at = base * Vector3.new(0, 6, -1.5)
 			for i = 1, n do
-				local at = i * step - step / 2
-				if at < reach and fade > 0 then
+				local turn = lift * (1 + 0.35 * i / n) -- the end hangs behind
+				local mid = at + base:VectorToWorldSpace(Vector3.new(0, math.sin(turn), -math.cos(turn))) * step
+				local sink = if fall > 0.98 then 2.4 else 0 -- from her shoulder down to the floor
+				mid = Vector3.new(mid.X, math.max(base.Position.Y + 1.1 + ripple * math.max(0, math.sin(i * 1.1 - since * 26)), mid.Y - sink), mid.Z)
+				if step > 0.05 then
 					local up = i % 2 * 2 - 1
-					local wide = a.radius * (0.9 + 0.8 * i / n)
-					local cf = base * CFrame.new(0, 1.5 + whip * math.sin(i * 0.9), -at) * CFrame.Angles(math.rad(34) * up, 0, 0)
-					d:box(cf, Vector3.new(wide, 0.24, step * 1.22), if up > 0 then RED else DEEP, fade, "cloth")
-					d:box(cf * CFrame.new(0, 0.05, -step * 0.6), Vector3.new(wide * 1.03, 0.3, 0.3), if i % 4 == 0 then GOLD else PAPER, fade, "smooth")
+					local wide = a.radius * (0.8 + 0.8 * i / n)
+					local cf = CFrame.lookAt(at:Lerp(mid, 0.5), mid, base.UpVector) * CFrame.Angles(lean * up, 0, 0)
+					d:box(cf, Vector3.new(wide, 0.3, piece * 1.2), if up > 0 then RED else DEEP, 1, "cloth")
+					d:box(cf * CFrame.new(0, 0.06, -piece * 0.58), Vector3.new(wide * 1.04, 0.38, 0.42), if i % 4 == 0 then GOLD else WHITE, 1, "smooth")
 				end
+				at = mid
 			end
 			-- its end is folded into a heavy point
-			if reach > 3 and fade > 0 then
+			if long > 4 then
+				local ahead = CFrame.lookAt(at, at + (if fall > 0.98 then base.LookVector else base:VectorToWorldSpace(Vector3.new(0, math.sin(lift * 1.35), -math.cos(lift * 1.35)))))
 				for k = 0, 2 do
-					local wide = a.radius * (1.35 - 0.3 * k)
-					d:box(base * CFrame.new(0, 1.4 + 0.5 * k, -reach + 0.6 * k) * CFrame.Angles(0, math.rad(45), 0), Vector3.new(wide, 0.7, wide), if k == 1 then PAPER elseif k == 0 then DEEP else RED, fade, "cloth")
-				end
-				if since < 0.12 then
-					local lead = base * CFrame.new(0, 2, -reach - 2)
-					for side = -1, 1 do
-						local from = lead * Vector3.new(side * a.radius * 0.9, side * side * -0.8, 0)
-						d:lick(from + base.LookVector * -16, from + base.LookVector * -10, from + base.LookVector * -5, from, 0.4, 1.8, SLEEVE_END, SLEEVE_FADE, 1 - since / 0.12, "soft")
-					end
+					local wide = a.radius * (1.5 - 0.36 * k)
+					d:box(ahead * CFrame.new(0, 0.55 * k, 0.5 * k) * CFrame.Angles(0, math.rad(45), 0), Vector3.new(wide, 0.7, wide), if k == 1 then PAPER elseif k == 0 then DEEP else RED, 1, "cloth")
 				end
 			end
-			Blow.lane(d, base.Position, (base * CFrame.new(0, 0, -a.range)).Position, since, a.radius, "paper")
-			Blow.land(d, (base * CFrame.new(0, 0, -a.range)).Position, since - 0.08, a.radius * 2, "paper", c.seed)
-			-- the floor jumps along the whole strip
-			local gone = 1 - Ease.at(since, 0.05, 0.6)
-			if since >= 0 and gone > 0 then
+			-- the way it came down
+			local cut = 1 - Ease.at(since, 0, 0.2)
+			if fall > 0.3 and cut > 0 then
+				Blow.slash(d, (base * CFrame.new(0, 24, 4)).Position, (base * CFrame.new(0, 27, -a.range * 0.62)).Position, tip + Vector3.new(0, 2, 0), 3 * cut, CUT, cut)
+			end
+			if since < 0 then
+				return
+			end
+			-- the whole lane jumps, and paper blades tear out of it on both sides, from her to the end
+			Blow.lane(d, base.Position, tip, since, a.radius * 1.3, "paper")
+			Blow.crater(d, tip, since, a.radius * 1.5, 1.2, "paper", c.seed)
+			Blow.land(d, tip, since, a.radius * 3.4, "paper", c.seed)
+			if since < 0.5 then
+				Blow.swell(d, CFrame.new(tip), a.radius * (0.8 + 2.4 * Ease.outCubic(since / 0.5)), 4, "paper", 1 - since / 0.5, c.seed)
+			end
+			local rows = if d.low then 3 else 6
+			for k = 1, rows do
+				local late = since - 0.035 * k
+				local grown = Ease.back(Ease.at(late, 0, 0.14)) * (1 - Ease.at(late, 0.55, 0.85))
 				for side = -1, 1, 2 do
-					d:box(base * CFrame.new(side * a.radius * (0.75 + 0.35 * (1 - gone)), 0.12, -a.range / 2), Vector3.new(0.6 * gone, 0.1, a.range), PAPER, gone)
+					local foot = (base * CFrame.new(side * a.radius * 1.05, 0, -a.range * (k - 0.35) / rows)).Position
+					Blow.shards(d, foot, base.RightVector * side - base.LookVector * 0.3, 4.6 + 2.4 * Ease.rand(k * 3 + side), grown, BLADE, 1, c.seed + k * 7 + side, 3)
 				end
-				for k = 1, 4 do
-					d:sparks(base * CFrame.new(0, 0.6, -a.range * (k / 4 - 0.1)), since - k * 0.02, { n = 7, seed = c.seed + k, color = PAPER, color2 = RED, speed = 19, spread = 0.6, gravity = 26, drag = 1.8, size = 0.7, life = 0.9, mat = "smooth", kind = "box" })
-				end
-				local tip = base * CFrame.new(0, 0.12, -a.range)
-				local out = Ease.outCubic(math.min(1, since / 0.45))
-				d:ring(tip, a.radius * (0.5 + 1.4 * out), 1.6 * gone, WHITE, gone)
+				d:sparks(base * CFrame.new(0, 0.6, -a.range * (k / rows - 0.1)), late, { n = 8, seed = c.seed + k, color = WHITE, color2 = RED, speed = 24, spread = 0.7, gravity = 26, drag = 1.6, size = 0.8, life = 1.1, mat = "smooth", kind = "box" })
 			end
 		end,
-		cues = { { 0.5, "sound", "crease.fold" }, { "hit", "sound", "crease.slam" }, { "hit", "shake", 0.55 }, { 1.65, "sound", "crease.roll" } },
+		cues = { { 0.3, "sound", "crease.fold" }, { 0.75, "sound", "crease.fold" }, { "hit", "sound", "crease.slam" }, { "hit", "sound", "any.slam" }, { "hit", "flash", 0.25 }, { "hit", "stop", 0.09 }, { "hit", "impact", 0.06 }, { "hit", "shake", 0.8 }, { 1.85, "sound", "crease.roll" } },
 	},
 	["grandmotherCrease.cranes"] = {
 		length = 3.6,

@@ -9,6 +9,8 @@ local AIR, PALE, DEEP = Color3.fromHex("5FB89C"), Color3.fromHex("9AD0BC"), Colo
 
 local GROW = { 0, 1 }
 local WIND, EDGE = { DEEP, AIR }, { PALE, Color3.fromHex("E2F1E8") }
+local STONE, DARK = Color3.fromHex("6E6458"), Color3.fromHex("3C3733")
+local BOLT = { { Color3.fromHex("7C5CD6") }, { Color3.fromHex("F1EAFF") } }
 
 local function aim(c: any): CFrame
 	if not c.begin then
@@ -138,48 +140,82 @@ return {
 			local a = c.attack
 			local way = aim(c)
 			local since = t - c.hit
-			if since < 0 then
-				-- the wind winds up the wrong way round and grows
-				local x = Ease.at(t, 0.2, c.hit)
-				for i = 0, if d.low then 1 else 4 do
-					d:ring(way * CFrame.new(0, 0.2 + 1.7 * i, 0) * CFrame.Angles(0, -t * (3 + 5 * x) + i * 1.3, 0), (3.4 + 0.5 * i) * (0.6 + 0.4 * x), 0.26 * x + 0.02, if i % 2 == 0 then PALE else AIR, 0.9 * x, 150)
+			local x = math.clamp(since / a.time, 0, 1)
+			local over = Ease.at(since, a.time, a.time + 0.4)
+			-- a storm stands up around him: narrow at his feet, wide above his head
+			local grown = Ease.at(t, 0.2, c.hit) * (1 - over)
+			if grown > 0.03 then
+				local n = if d.low then 5 else 12
+				for i = 1, n do
+					local up = i / n
+					local bend = CFrame.Angles(math.rad(14) * math.sin(i * 2.4), -t * (12 - 5 * up) + i * 2.1, math.rad(14) * math.cos(i * 1.7))
+					local floor = way * CFrame.new(math.sin(t * 5 + i), (8 + 13 * grown) * up ^ 1.2, math.cos(t * 5 + i)) * bend
+					Blow.arc(d, floor, (3.4 + 7 * up) * (0.4 + 0.6 * grown), -2.7, 0, (1.4 + 2.4 * up) * grown, WIND, 0.7 * grown, "ink")
+					Blow.arc(d, floor, (3.6 + 7 * up) * (0.4 + 0.6 * grown), -1.2, 0.05, 0.4 * grown, EDGE, 0.8 * grown, "hard")
 				end
+				-- slabs torn out of the floor go round in it
+				for i = 1, if d.low then 4 else 9 do
+					local up = 0.1 + 0.85 * Ease.rand(i * 5 + c.seed)
+					local at = way * CFrame.Angles(0, -t * (6 + 3 * Ease.rand(i)) + i * 1.9, 0) * CFrame.new(0, (6 + 13 * grown) * up * grown, -(4 + 7 * up) * (0.4 + 0.6 * grown))
+					d:box(at * CFrame.Angles(t * 5 + i, t * 3, i), Vector3.new(1.7, 0.6, 1.2) * (0.6 + 0.7 * Ease.rand(i * 9)), if i % 2 == 0 then STONE else DARK, grown, "cloth")
+				end
+				d:emit("dust", way * CFrame.new(0, 0.6, 0), Vector3.new(11, 0.6, 11), 2.4, 1.4 * grown)
+			end
+			if since < 0 then
 				return
 			end
-			local x = math.min(1, since / a.time)
 			local open = Ease.outQuint(math.min(1, since / 0.18))
-			local fade = 1 - Ease.at(since, a.time - 0.02, a.time + 0.4)
+			local fade = 1 - over
 			local hand = way * CFrame.Angles(0, math.rad(a.angle * (x - 0.5)), 0)
 			local reach = a.range * open
-			-- the clock hand: a spear of air from his chest to the edge
-			arrow(d, hand * CFrame.new(0, 2.2, -reach), reach - 3, a.radius * 0.7, 0.75 * fade + 0.03, fade)
-			d:beam((hand * CFrame.new(0, 5.5, -3)).Position, (hand * CFrame.new(0, 0.6, -reach)).Position, 0.3 * fade, AIR, fade)
-			-- the air it drags behind it: long streaks low and high, dark ones for the body, bright ones for the edge
-			local tail = math.rad(math.min(a.angle * x, 80))
+			-- the clock hand: a wall of wind from his chest to the edge, higher parts hang behind
+			for j = 0, if d.low then 1 else 4 do
+				local high, lag = 0.8 + 2 * j, 0.07 * j
+				local bend = hand * CFrame.Angles(0, -lag * 0.5, 0)
+				d:lick((hand * CFrame.new(0, 1 + j * 0.8, -3)).Position, (hand * CFrame.new(0, high, -reach * 0.35)).Position, (bend * CFrame.new(0, high, -reach * 0.7)).Position, (hand * CFrame.Angles(0, -lag, 0) * CFrame.new(0, high * 0.8, -reach)).Position,
+					0.4, (if j == 0 then 1.1 else 4.6 - 0.5 * j) * fade, if j == 0 then EDGE else WIND, GROW, 0.8 * fade, if j == 0 then "hard" elseif j % 2 == 0 then "soft" else "dark")
+			end
+			-- the air it drags behind it
+			local tail = math.rad(math.min(a.angle * x, 95))
 			for i = 1, if d.low then 4 else 9 do
 				local share = 0.2 + 0.78 * ((i * 0.618) % 1)
-				local high = 0.6 + (i % 4) * 1.5
-				Blow.arc(d, hand * CFrame.new(0, high, 0), reach * share, tail * (0.6 + 0.4 * ((i * 0.37) % 1)), 0.02, (1.2 + 2.6 * share) * fade, if i % 3 == 0 then EDGE else WIND, 0.9 * fade, if i % 3 == 0 then "hard" elseif i % 3 == 1 then "soft" else "dark")
+				Blow.arc(d, hand * CFrame.new(0, 0.6 + (i % 4) * 1.9, 0), reach * share, tail * (0.6 + 0.4 * ((i * 0.37) % 1)), 0.02, (if i % 3 == 0 then 0.4 + 0.7 * share else 1.6 + 3 * share) * fade, if i % 3 == 0 then EDGE else WIND, 0.8 * fade, if i % 3 == 0 then "hard" elseif i % 3 == 1 then "soft" else "dark")
 			end
 			for i = 1, if d.low then 1 else 3 do
-				d:emit("dust", hand * CFrame.Angles(0, -0.12, 0) * CFrame.new(0, 0.4, -reach * (i / 3 - 0.12)), Vector3.new(4, 0.4, reach * 0.32), 1.8, 1.3 * fade)
+				d:emit("dust", hand * CFrame.Angles(0, -0.12, 0) * CFrame.new(0, 0.4, -reach * (i / 3 - 0.12)), Vector3.new(4, 0.4, reach * 0.32), 2.2, 1.3 * fade)
 			end
-			Blow.screw(d, hand * CFrame.new(0, 2.6, -2), reach - 3, 2.6, 3, t * 20, 1.2 * fade, EDGE, 0.8 * fade, "soft")
+			-- lightning runs along it, and strikes the floor at every point of the compass it passes
+			if fade > 0.5 then
+				Blow.bolt(d, (hand * CFrame.new(0, 5, -3)).Position, (hand * CFrame.new(0, 1.4, -reach)).Position, 0.34, BOLT, fade, t, c.seed)
+			end
+			for k = 0, 7 do
+				local late = since - a.time * (k + 0.5) / 8
+				if late >= 0 and late < 0.45 then
+					local spot = (way * CFrame.Angles(0, math.rad(a.angle * ((k + 0.5) / 8 - 0.5)), 0) * CFrame.new(0, 0, -a.range * 0.78)).Position
+					if late < 0.16 then
+						Blow.bolt(d, spot + Vector3.new(3, 34, 0), spot, 0.6, BOLT, 1 - late / 0.2, t, c.seed + k)
+					end
+					Blow.land(d, spot, late, 11, "storm", c.seed + k)
+				end
+			end
 			-- everything loose on the floor goes with it
 			for i = 1, if d.low then 6 else 16 do
 				local lag = 0.15 + 0.9 * Ease.rand(i * 3)
 				local out = reach * (0.2 + 0.76 * Ease.rand(i + c.seed))
 				local at = hand * CFrame.Angles(0, -lag, 0) * CFrame.new(0, 0.5 + 4.5 * Ease.rand(i * 7) + 0.5 * math.sin(t * 7 + i), -out)
-				d:box(at, Vector3.new(2.4, 0.1, 0.1), if i % 3 == 0 then AIR else PALE, (1.1 - lag) * fade)
+				d:box(at * CFrame.Angles(t * 9 + i, t * 7, 0), Vector3.new(1.3, 0.3, 0.8), if i % 3 == 0 then AIR else DEEP, (1.1 - lag) * fade)
 			end
 			d:light((hand * CFrame.new(0, 3, -10)).Position, AIR, 26, 1 * fade)
-			-- he stops, the wind does not: one last ring
-			local last = (since - a.time) / 0.5
+			-- he stops, the storm does not: it bursts outward
+			local last = (since - a.time) / 0.55
 			if last > 0 and last < 1 then
-				Blow.swell(d, way, 3 + 16 * Ease.outCubic(last), 3.4, "wind", 1 - last, c.seed)
-				Blow.land(d, way.Position, since - a.time, 8, "wind", c.seed)
+				Blow.swell(d, way, 4 + 24 * Ease.outCubic(last), 5.5, "wind", 1 - last, c.seed)
+				Blow.land(d, way.Position, since - a.time, 15, "storm", c.seed)
 			end
 		end,
-		cues = { { 0.35, "sound", "weathervaneRook.wind" }, { "hit", "sound", "weathervaneRook.spin" }, { "hit", "flash", 0.3 }, { "hit", "stop", 0.08 }, { "hit", "impact", 0.06 }, { "hit", "shake", 0.6 }, { 1.9, "shake", 0.3 }, { 2.7, "shake", 0.45 } },
+		cues = {
+			{ 0.35, "sound", "weathervaneRook.wind" }, { "hit", "sound", "weathervaneRook.spin" }, { "hit", "sound", "storm.thunder" }, { "hit", "flash", 0.3 }, { "hit", "stop", 0.08 }, { "hit", "impact", 0.06 }, { "hit", "shake", 0.6 },
+			{ 1.6, "sound", "storm.zap" }, { 2, "sound", "storm.zap" }, { 2, "shake", 0.3 }, { 2.4, "sound", "storm.zap" }, { 2.7, "sound", "storm.thunder" }, { 2.7, "shake", 0.7 },
+		},
 	},
 }

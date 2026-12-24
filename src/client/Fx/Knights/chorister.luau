@@ -6,7 +6,7 @@ local Blow = require(script.Parent.Parent.Bosses.Parts.blow)
 local Ease = Kit.Ease
 
 local GOLD, PALE = Color3.fromHex("F5C542"), Color3.fromHex("E6CB84")
-local BEAM, CORE = { Color3.fromHex("8A5A12"), GOLD }, { Color3.fromHex("FBEBBE"), PALE }
+local BEAM, CORE = { Color3.fromHex("8A5A12"), GOLD }, { PALE, GOLD }
 local HEAD, TAIL = { 0.9, 0.7 }, { 1, 0.4 }
 
 return {
@@ -62,7 +62,7 @@ return {
 					d:ring(along * CFrame.new(0, -1.2 * f, -a.range * f) * CFrame.Angles(math.rad(90), 0, 0), 0.7 + a.radius * f, 0.26 * k, if i % 2 == 0 then PALE else GOLD, k)
 				end
 			end
-			d:ball(along, 2.2 * k * k, PALE, 0.9 * k)
+			d:ball(along, 1.2 * k * k, PALE, 0.8 * k)
 			d:light(along.Position, GOLD, 18, 2 * k)
 		end,
 		cues = { { 0.34, "sound", "chorister.tap" }, { 0.6, "sound", "chorister.breath" }, { "hit", "sound", "chorister.note" }, { "hit", "shake", 0.15 } },

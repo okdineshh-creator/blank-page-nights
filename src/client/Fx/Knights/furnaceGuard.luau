@@ -43,7 +43,9 @@ return {
 			end
 			Blaze.wave(d, floor, since, t, { range = a.range, angle = a.angle, tall = 4.8, sweep = 0, time = 0.42, lanes = 5, seed = c.seed })
 			Blow.land(d, (floor * CFrame.new(0, 0, -3)).Position, since, 6, "fire", c.seed)
-			d:sparks(mouth * CFrame.Angles(-math.pi / 2, 0, 0), since, { n = 16, seed = c.seed, color = LIGHT, color2 = FIRE, speed = 42, spread = 0.24, gravity = 12, drag = 1.8, size = 0.26, long = 2.4, life = 0.9 })
+			if since < 0.3 then
+				d:emit("burst", mouth * CFrame.Angles(-math.pi / 2, 0, 0), Vector3.new(1.4, 0.4, 1.4), 1.6, 2.4)
+			end
 		end,
 		cues = { { 0.3, "sound", "furnaceGuard.rattle" }, { "hit", "sound", "furnaceGuard.roar" }, { "hit", "flash", 0.16 }, { "hit", "shake", 0.45 }, { 2.06, "sound", "furnaceGuard.shut" } },
 	},

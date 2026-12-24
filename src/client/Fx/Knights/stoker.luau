@@ -21,10 +21,7 @@ return {
 				-- the shovel heats up in the stove
 				local heat = Ease.at(t, 0.15, c.hit - 0.15)
 				d:light(c.from.Position, FIRE, 5 + 7 * heat, 1.4 * heat)
-				for i = 1, if d.low then 2 else 5 do
-					local age = (t * 2 + i * 0.23) % 1
-					d:ball(c.from.Position + Vector3.new(math.sin(i * 2.4) * 0.5, age * 1.8, math.cos(i * 1.9) * 0.5), 0.26 * (1 - age), LIGHT, heat)
-				end
+				d:emit("embers", c.from, Vector3.new(0.9, 0.3, 0.9), 0.7, heat)
 				return
 			end
 			c.begin = c.begin or c.root
@@ -58,7 +55,7 @@ return {
 						local p = math.clamp(at / 0.34, 0, 1)
 						return (lane * CFrame.new(0, 1.6 + 5.5 * p * (1 - p) - 1.3 * p, -2 - (reach - 2) * p)).Position
 					end
-					d:ball(place(s), 0.5, if i % 3 == 0 then COAL else FIRE, 1, if i % 3 == 0 then "smooth" else nil)
+					d:box(CFrame.new(place(s)) * CFrame.Angles(s * 13 + i, i, s * 9), Vector3.new(0.7, 0.55, 0.6), COAL, 1, "smooth")
 					local now, tail = place(s), place(s - 0.09)
 					d:lick(tail, tail:Lerp(now, 0.33), tail:Lerp(now, 0.66), now, 0.08, 0.9, FLAME, TRAIL, 0.9, "soft")
 				elseif s >= 0.34 and s < 0.9 then

@@ -7,7 +7,7 @@ local Ease = Kit.Ease
 
 local AIR, PALE, STORM = Color3.fromHex("8FB4F0"), Color3.fromHex("B4C6D8"), Color3.fromHex("5C74C4")
 local SPREAD = { 0.3, 1 }
-local SAIL, EDGE = { STORM, AIR }, { PALE, Color3.fromHex("E8F0FA") }
+local SAIL, EDGE = { STORM, AIR }, { AIR, PALE }
 local TURN = 7.4 -- how fast the sails go round
 
 return {

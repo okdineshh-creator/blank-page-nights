@@ -170,21 +170,24 @@ return {
 			if since > -0.1 and open > 0.01 then
 				local spin = -since * 5.4
 				local r = a.radius * open
-				d:disc(mid, r, SEA, 0.8, 360)
-				d:disc(mid * CFrame.new(0, 0.04, 0), r * 0.62, DEEP, 0.85, 360)
-				d:disc(mid * CFrame.new(0, 0.08, 0), r * 0.3, NIGHT, 0.95, 360)
-				-- arms of foam, wound up tight: the nearer the middle, the faster
-				for arm = 0, if d.low then 3 else 8 do
-					local far = r * (0.2 + 0.75 * ((arm * 0.618) % 1))
-					local turn = spin * (1.5 - far / r) + arm * 2.4
-					Blow.arc(d, mid * CFrame.new(0, 0.3, 0), far, turn + 2.2, turn, 0.6 + far * 0.13, if arm % 3 == 0 then Sea.back else Sea.torn, 0.9, "soft")
+				-- deep water with a hole in the middle, just above the red of the danger zone
+				d:disc(mid * CFrame.new(0, 0.4, 0), r, DEEP, 0.94, 360)
+				d:disc(mid * CFrame.new(0, 0.46, 0), r * 0.26, NIGHT, 1, 360)
+				-- arms of water that climb from the hole to the wall at the rim: the nearer the middle, the faster. Foam on every third
+				for arm = 0, if d.low then 4 else 11 do
+					local out = 0.2 + 0.74 * ((arm * 0.618) % 1)
+					local turn, foam = spin * (1.7 - out) + arm * 2.4, arm % 3 == 0
+					Blow.arc(d, mid * CFrame.new(0, 0.7 + 1.6 * out * out, 0), r * out, turn + 2.6, turn, r * (0.06 + 0.16 * out) * (if foam then 0.5 else 1), if foam then Sea.torn else Sea.back, 0.95, "soft")
 				end
 				d:emit("spray", mid, Vector3.new(r * 1.7, 0.3, r * 1.7), 1, 0.4 * open)
 				d:emit("mist", mid, Vector3.new(r * 1.6, 0.5, r * 1.6), 1.6, 0.8 * open)
-				-- the edge stands up and runs round
-				for i = 1, if d.low then 6 else 12 do
-					local at = mid * CFrame.Angles(0, spin * 0.8 + i * 0.5236, 0) * CFrame.new(0, 0, -r)
-					Sea.surf(d, at * CFrame.Angles(0, 1.571, 0), 3.4, (2.3 + 0.7 * math.sin(i * 2.1 + t * 6)) * open, i, 1)
+				-- the edge stands up as a wall and runs round, with waves on top of it
+				local rim = mid * CFrame.Angles(0, spin * 0.8, 0)
+				Blow.hoop(d, rim * CFrame.new(0, 0.9 * open, 0), r, 2.8 * open, Sea.back, 1, "ink")
+				Blow.hoop(d, rim * CFrame.new(0, 2.2 * open, 0), r, 1.1 * open, Sea.torn, 0.9, "soft")
+				for i = 1, if d.low then 3 else 7 do
+					local at = rim * CFrame.Angles(0, i * 0.8976, 0) * CFrame.new(0, 0.6, -r)
+					Sea.surf(d, at * CFrame.Angles(0, 1.571, 0), 4.6, (2.6 + 0.8 * math.sin(i * 2.1 + t * 6)) * open, i, 1)
 				end
 				-- what the sea found on the way
 				for i = 1, if d.low then 3 else 7 do

@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Blow = require(script.Parent.Parent.Bosses.Parts.blow)
+local S = require(script.Parent.Parent.Common.Shapes)
 local Ease = Kit.Ease
 
 local WHITE, PAPER, RED = Color3.fromHex("DCC38C"), Color3.fromHex("C9B68A"), Color3.fromHex("B03A44")
@@ -31,15 +32,20 @@ return {
 			if since < 0 or since > 0.7 then
 				return
 			end
-			-- the cut itself: a thin line that opens in the air
-			local x = math.min(1, since / 0.3)
-			local tip = c.root * CFrame.new(0, 1.6, -a.range - 1)
-			for side = -1, 1, 2 do
-				local near, far = (at * CFrame.new(side * x * 0.7, 0, -1)).Position, (tip * CFrame.new(side * x * 1.6, 0, 0)).Position
-				Blow.slash(d, near, near:Lerp(far, 0.5) + at.RightVector * side * 0.8, far, 0.9 * (1 - x), CUT, 1 - x)
+			-- the cut itself: two blades that cross in front of him, the second a blink later, and hang in the air for a moment
+			local x = math.min(1, since / 0.42)
+			local wide = a.range * 0.62
+			for i, side in { -1, 1 } do
+				local own = since - (i - 1) * 0.05
+				if own > 0 then
+					local far = Ease.outQuint(math.min(1, own / 0.09))
+					local from = (at * CFrame.new(side * wide, 4.6, -a.range * 0.45)).Position
+					local to = from:Lerp((at * CFrame.new(-side * wide, -1.2, -a.range * 0.7)).Position, far)
+					Blow.slash(d, from, from:Lerp(to, 0.5) + at.LookVector * 1.6, to, 1.3 * (1 - x), CUT, 1 - x * x)
+				end
 			end
 			Blow.land(d, (c.root * CFrame.new(0, 0, -a.range * 0.75)).Position, since, 5, "paper", c.seed)
-			d:sparks(c.root * CFrame.new(0, 1.4, -a.range * 0.6), since, { n = 14, seed = c.seed, color = PAPER, color2 = RED, speed = 13, spread = 0.8, gravity = 16, drag = 2.4, size = 0.42, long = 1.6, life = 0.7, mat = "smooth" })
+			S.scraps(d, (c.root * CFrame.new(0, 1.6, -a.range * 0.6)).Position, since, { n = 14, seed = c.seed, speed = 16, up = 6, size = 0.7, life = 0.7, color = PAPER, color2 = RED, fall = 5 })
 			d:light((c.root * CFrame.new(0, 2, -4)).Position, PAPER, 16, 1.8 * (1 - x))
 		end,
 		cues = { { 0.3, "sound", "snipper.jump" }, { "hit", "sound", "snipper.snip" }, { "hit", "shake", 0.18 } },

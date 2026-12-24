@@ -133,7 +133,6 @@ return {
 			local x = math.min(1, since / 0.7)
 			local half = a.angle / 2
 			local wide = math.rad(a.angle)
-			d:disc(c.root * CFrame.new(0, 0.1, 0), a.range * Ease.outQuad(math.min(1, since / 0.18)), BRONZE, 0.24 * (1 - x), a.angle)
 			Blow.land(d, (c.root * CFrame.new(0, 0, -5)).Position, since, 8, "bell", c.seed)
 			-- broken fronts chase each other to the edge, and the floor smokes where they passed
 			for i = 0, if d.low then 2 else 4 do
@@ -141,7 +140,7 @@ return {
 				if r > 2 and r < a.range + 3 then
 					local k = 1 - x
 					local at = c.root * CFrame.new(0, 0.6 + i * 1.5, 0) * CFrame.Angles(0, (i % 2 - 0.5) * 0.3, 0)
-					Blow.front(d, at, r, wide * (1 - 0.12 * i), 3.4 - 0.4 * i, if i % 2 == 0 then SWEEP else EDGE, k, if i % 2 == 0 then "soft" else "hard")
+					Blow.front(d, at, r, wide * (1 - 0.12 * i), if i % 2 == 0 then 3.4 - 0.4 * i else 0.45, if i % 2 == 0 then SWEEP else EDGE, k, if i % 2 == 0 then "soft" else "hard")
 				end
 			end
 			if since < 0.3 then

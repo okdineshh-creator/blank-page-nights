@@ -109,20 +109,23 @@ return {
 			if go >= 0 and go < 0.55 then
 				local x = math.clamp(go / 0.42, 0, 1)
 				local len = gap.Magnitude * x
-				-- speed lines beside the path
+				-- the air he tears along with him
 				for i = 1, if d.low then 4 else 9 do
 					local s = Ease.rand(c.seed + i) * 2 - 1
 					local y = 1 + 7 * Ease.rand(c.seed + i * 3)
-					local head = along * CFrame.new(s * 4.4, y, -len + 1)
-					local tail = along * CFrame.new(s * 4.4, y, -len + 5 + 10 * Ease.rand(i + c.seed))
-					d:beam(tail.Position, head.Position, 0.16, PALE, (1 - x) * 0.9)
+					local head = (along * CFrame.new(s * 4.4, y, -len + 1)).Position
+					local tail = (along * CFrame.new(s * 5, y * 0.8, -len + 7 + 12 * Ease.rand(i + c.seed))).Position
+					d:lick(tail, tail:Lerp(head, 0.33), tail:Lerp(head, 0.66), head, 0.1, 0.9, if i % 2 == 0 then SKIN else ECHO, HALF, 1 - x * x, "soft")
 				end
+				d:emit("roll", along * CFrame.new(0, 0.4, -len + 2), Vector3.new(6, 0.4, 3), 1.6, 1.4 * (1 - x))
 			end
 			-- the bounce
 			local land = go - 0.42
 			if land >= 0 then
 				local at = CFrame.new(c.to.X, from.Y, c.to.Z) * along.Rotation
 				wave(d, at, 2 + land * 26, 15, 2.4)
+				Blow.crater(d, at.Position, land, 6.5, 1.1, "stone", c.seed)
+				Blow.land(d, at.Position, land, 13, "stone", c.seed + 2)
 				beat(d, at * CFrame.new(0, 5, -3), land, 1.3, c.seed)
 				d:sparks(at * CFrame.new(0, 0.4, 0), land, { n = 22, seed = c.seed + 9, color = GOLD, color2 = PALE, speed = 24, spread = 0.75, gravity = 46, size = 0.6, long = 2.4, life = 0.7 })
 			end

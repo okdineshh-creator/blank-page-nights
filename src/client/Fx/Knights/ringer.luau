@@ -9,7 +9,7 @@ local GOLD, PALE, BRONZE = Color3.fromHex("F5C542"), Color3.fromHex("E6CB84"), C
 local HUM = { BRONZE, GOLD }
 
 -- the outline of a bell, from the mouth up: { height, width }, both parts of the attack's radius
-local BELL = { { 0, 1 }, { 0.16, 0.84 }, { 0.42, 0.66 }, { 0.68, 0.56 }, { 0.9, 0.4 }, { 1, 0.14 } }
+local BELL = { { 0, 1 }, { 0.16, 0.84 }, { 0.42, 0.66 }, { 0.64, 0.58 } }
 
 local function ghost(d: any, at: CFrame, size: number, thick: number, alpha: number)
 	for i, step in BELL do

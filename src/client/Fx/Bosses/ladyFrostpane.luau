@@ -149,7 +149,12 @@ return {
 					-- frost creeps in from the walls
 					local grown = Ease.outQuad(Ease.at(x, (1 - p.out) * 0.66, (1 - p.out) * 0.66 + 0.34))
 					local floor = CFrame.new(p.at) * CFrame.Angles(0, p.turn, 0) * CFrame.new(0, 0.06 + 0.004 * i, 0)
-					d:disc(floor, 5.4 * grown, if since >= 0 and since < 0.12 then PALE else ICE, (if since >= 0 then 0.42 else 0.12 + 0.16 * x) * melt)
+					if since < 0.12 then
+						d:disc(floor, 5.4 * grown, if since >= 0 then PALE else ICE, if since >= 0 then 0.42 else 0.12 + 0.16 * x)
+					end
+					if i % 5 == 0 then
+						Blow.land(d, p.at, since, 7, "ice", i)
+					end
 					if since > 0 then
 						-- and then it stands up, all at once
 						local tall = 6 + 6 * p.pick
