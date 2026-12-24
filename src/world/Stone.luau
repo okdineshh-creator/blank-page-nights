@@ -13,7 +13,7 @@ local sin, cos, rad = math.sin, math.cos, math.rad
 
 -- the colours the pieces below ask for. An area overrides them to get its own stone
 local palette: { [string]: string } = {
-	stone = "8F897F wall limestone", stoneB = "7D786F wall slate", base = "5F5C58 wall cobble", trimStone = "A8A092 wall limestone", stoneRed = "8C6F62 wall limestone",
+	stone = "8F897F wall blocks", stoneB = "7D786F wall darkblocks", base = "5F5C58 wall cobble", trimStone = "A8A092 wall limestone", stoneRed = "8C6F62 wall blocks",
 	hole = "17141C trim", plaster = "B9AB92 wall plaster", slateRoof = "4A5262 roof shingle", slateRoofB = "565766 roof shingle", ridge = "33363F trim metal",
 	timber = "3B2D25 wood wood", plank = "5A4433 wood planks", iron = "2F3038 trim metal", rustIron = "5C4438 rock rust", gold = "9C7A3C light metal", goldBright = "C9A24E light metal",
 	lit = "FFB85A pane", fire = "FF7A2A light neon", fireCore = "FFD27A light neon", lamp = "FFB866 light neon",
@@ -38,7 +38,12 @@ function Stone.window(w: W, x: number, y: number, z: number, wide: number, high:
 			w:box(wide * 0.22, wide * 0.98, 1.1, x + side * wide * 0.33, y + high / 2 + wide * 0.3, z - 0.4, edge, { r = { 0, 0, side * 44 } })
 		end)
 	end
-	w:box(wide * 1.7, wide * 0.2, 1.5, x, y - high / 2 - wide * 0.1, z - 0.5, edge)
+	w:fineIf(wide < 2.8, function()
+		w:box(wide * 1.7, wide * 0.2, 1.5, x, y - high / 2 - wide * 0.1, z - 0.5, edge)
+	end)
+	if wide < 2 then
+		return
+	end
 	w:fine(function()
 		-- two upright bars. A bar across one upright would look like a cross
 		for side = -1, 1, 2 do
@@ -63,13 +68,13 @@ function Stone.relief(w: W, wide: number, high: number, y: number, z: number, n:
 	end)
 end
 
--- moss that hangs over an edge: wide along x, its top at y, down the face at z
+-- moss that lies on an edge with thin strands of ivy hanging from it: wide along x, its top at y, down the face at z
 function Stone.moss(w: W, wide: number, y: number, z: number, n: number)
 	w:fine(function()
 		for _ = 1, n do
-			local sx, x = w:rand(1.6, 4), w:rand(-wide / 2, wide / 2)
-			w:on(sx, 0.5, 1.8, x, y - 0.1, z + 0.6, "moss", { r = { 0, w:rand(-9, 9), 0 }, shade = false })
-			w:box(sx * 0.7, w:rand(1.6, 5), 0.4, x, y - 1.2, z - 0.1, "ivy", { r = { 0, 0, w:rand(-8, 8) }, shade = false })
+			local x, long = w:rand(-wide / 2, wide / 2), w:rand(1.2, 3.8)
+			w:on(w:rand(1.2, 2.6), 0.3, 1.1, x, y - 0.06, z + 0.5, "moss", { r = { 0, w:rand(-14, 14), 0 }, tint = w:rand(-0.1, 0.16), shade = false })
+			w:box(w:rand(0.34, 0.7), long, 0.22, x + w:rand(-0.6, 0.6), y + 0.1 - long / 2, z - 0.05, "ivy", { r = { 0, 0, w:rand(-5, 5) }, tint = w:rand(-0.05, 0.25), shade = false })
 		end
 	end)
 end
@@ -122,11 +127,11 @@ function Stone.chain(w: W, a: { number }, b: { number }, sag: number, link: numb
 	end
 end
 
--- one letter of the ink script on the plane z, about s wide and 1.6 s high. Weak phones see every third letter
+-- one letter of the ink script on the plane z, about s wide and 1.6 s high. Weak phones see every fourth letter
 function Stone.glyph(w: W, x: number, y: number, z: number, s: number, color: string)
 	local letter = w:pick(Letters)
 	w.letters += 1
-	w:fineIf(w.letters % 3 > 0, function()
+	w:fineIf(w.letters % 4 > 0, function()
 		for _, m in letter do
 			local mx, my = x + m[2] * s, y + m[3] * s
 			if m[1] == "drop" then
@@ -143,11 +148,8 @@ end
 -- an iron bowl with a fire in it, s studs high. far = nobody comes close: no lamp and no sparks
 function Stone.brazier(w: W, s: number, far: boolean?)
 	w:fine(function()
-		for k = 0, 2 do
-			w:put(0, 0, 0, k * 120, function()
-				w:bar(0, 0, s * 0.34, 0, s * 0.72, s * 0.12, s * 0.07, "iron")
-			end)
-		end
+		w:post(s * 0.3, s * 0.08, 0, 0, 0, "iron")
+		w:post(s * 0.1, s * 0.66, 0, 0, 0, "iron")
 	end)
 	w:post(s * 0.62, s * 0.1, 0, s * 0.66, 0, "iron")
 	w:post(s * 0.76, s * 0.16, 0, s * 0.74, 0, "rustIron")
@@ -192,9 +194,8 @@ end
 -- a drop of ink, s studs wide, its tail up
 function Stone.drop(w: W, s: number, color: string)
 	w:cyl(s, 0.2, 0, 0, 0, color, { r = { 90, 0, 0 }, shade = false })
-	for side = -1, 1, 2 do
-		w:wedge(0.2, s * 1.2, s * 0.46, side * s * 0.23, s * 0.18, 0, color, { r = { 0, -side * 90, 0 }, shade = false })
-	end
+	-- a square on its corner: two of its sides leave the round where they touch it and meet above it
+	w:box(s * 0.5, s * 0.5, 0.2, 0, s * 0.354, 0, color, { r = { 0, 0, 45 }, shade = false })
 end
 
 -- the nib of a pen, s studs high, its point down. Two halves with a slit between them
@@ -359,7 +360,11 @@ function Stone.tower(w: W, d: number, h: number, o: TowerLook?)
 	local wall, trim, base, top = look.wall or "stone", look.trim or "trimStone", look.base or "base", look.top or "spire"
 	w:on(d + 5, h * 0.05 + 24, d + 5, 0, -24, 0, base)
 	w:on(d + 3, h * 0.07, d + 3, 0, h * 0.05, 0, base)
-	w:on(d + 1.8, h * 0.02, d + 1.8, 0, h * 0.12, 0, trim)
+	w:fine(function()
+		w:on(d + 1.8, h * 0.02, d + 1.8, 0, h * 0.12, 0, trim)
+		w:on(d + 1.4, h * 0.018, d + 1.4, 0, h * 0.46, 0, trim)
+		w:on(d + 1.4, h * 0.018, d + 1.4, 0, h * 0.74, 0, trim)
+	end)
 	local rows = math.max(3, math.floor(h / 16))
 	local step = h * 0.86 / rows
 	for i = 1, rows do
@@ -370,8 +375,6 @@ function Stone.tower(w: W, d: number, h: number, o: TowerLook?)
 			w:on(d * 0.2, h * 0.86, d * 0.2, sx * d * 0.47, h * 0.12, sz * d * 0.47, trim)
 		end
 	end
-	w:on(d + 1.4, h * 0.018, d + 1.4, 0, h * 0.46, 0, trim)
-	w:on(d + 1.4, h * 0.018, d + 1.4, 0, h * 0.74, 0, trim)
 	local n = look.windows or 1
 	for face = 0, 3 do
 		if face ~= look.blind then
@@ -383,7 +386,7 @@ function Stone.tower(w: W, d: number, h: number, o: TowerLook?)
 				w:fine(function()
 					w:box(d * 0.05, h * 0.07, 0.5, 0, h * 0.3, -d / 2, "hole", { shade = false })
 				end)
-				Stone.relief(w, d * 0.7, h * 0.7, h * 0.16, -d / 2 + 0.1, 3, "stoneB")
+				Stone.relief(w, d * 0.7, h * 0.7, h * 0.16, -d / 2 + 0.1, 2, "stoneB")
 			end)
 		end
 	end
@@ -400,8 +403,8 @@ function Stone.tower(w: W, d: number, h: number, o: TowerLook?)
 	w:fine(function()
 		for face = 0, 3 do
 			w:put(0, 0, 0, face * 90, function()
-				for k = -1, 1 do
-					w:wedge(d * 0.1, h * 0.05, 2, k * d * 0.3, h * 0.95, -d / 2 - 0.9, trim, { r = { 180, 0, 0 } })
+				for k = -1, 1, 2 do
+					w:wedge(d * 0.12, h * 0.05, 2, k * d * 0.24, h * 0.95, -d / 2 - 0.9, trim, { r = { 180, 0, 0 } })
 				end
 			end)
 		end

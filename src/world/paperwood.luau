@@ -637,7 +637,7 @@ end
 
 return function(w: W)
 	Realm.palette(w, "paperwood", "kilnDeep", {
-		stone = "8B8C78 wall limestone", stoneB = "74776A wall slate", base = "56594E wall cobble", trimStone = "A5A48C wall limestone", rubble = "6D7062 rock slate",
+		stone = "8B8C78 wall blocks", stoneB = "74776A wall darkblocks", base = "56594E wall cobble", trimStone = "A5A48C wall limestone", rubble = "6D7062 rock slate",
 		cragA = "8F8468 rock limestone", cragB = "766D58 rock slate", cragC = "A09474 rock limestone",
 		ringDark = "474B40 path slate", ringStone = "A9A892 path limestone", ringStoneB = "8E907C path slate", ringHeart = "6E715E path granite", inlay = "C2A255 trim metal", groove = "52D88E trim neon",
 		paving = "8A8974 path slate", pavingB = "747561 path slate", moss = "5A6B34 leaf grass", ivy = "44602F leaf leaf",

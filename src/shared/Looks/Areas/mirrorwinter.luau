@@ -3,10 +3,10 @@
 return {
 	seed = 73,
 	light = {
-		base = "evening", brightness = 2.3, ambient = "4C5878", outdoor = "7484AE", top = "5A3420", bottom = "142242",
-		air = { density = 0.36, offset = 0.08, haze = 2, glare = 0.35, color = "D8C4C6", decay = "7C8CBC" },
-		tone = { contrast = 0.1, saturation = 0.05, tint = "FAF8FF" },
-		clouds = { cover = 0.5, density = 0.4, color = "F2CDBB" },
+		base = "evening", brightness = 3.4, ambient = "44507A", outdoor = "6C80B8", top = "FFC094",
+		air = { density = 0.28, haze = 2.4, glare = 0.5, color = "ECCCE4", decay = "B490A4" },
+		tone = { tint = "FAF8FF" },
+		clouds = { cover = 0.5, density = 0.4, color = "FFDCD8" },
 	},
 	land = {
 		page = { Snow = "D3DEED ground", Ice = "9DBEDA path", Slate = "485468 rock", Glacier = "7FAACB rock" },

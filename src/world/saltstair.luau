@@ -358,20 +358,21 @@ end
 -- three kinds of old wood and stone around the rings
 local function pillar(w: W, i: number)
 	if i % 3 == 0 then
-		-- a mast without its ship: two yards with torn sail between them, a lookout, and the ropes that still hold it
+		-- a mast without its ship: one yard that slipped down on its side and one with torn sail, a lookout, and the ropes that
+		-- still hold it
 		w:on(4.6, 1.8, 4.6, 0, -0.5, 0, "base")
 		w:put(0, 0.6, 0, 0, function()
 			w:post(1.7, 21, 0, 0, 0, "hullB")
-			w:box(13, 0.9, 0.9, 0.8, 8.6, 0, "hullB", { r = { 0, 0, 8 } })
-			w:box(9, 0.8, 0.8, -0.5, 15.6, 0, "hullB", { r = { 0, 0, -11 } })
-			w:post(4, 0.6, 0, 17.4, 0, "hull")
-			w:post(4.4, 0.4, 0, 19, 0, "bronzeB")
+			w:box(12, 0.9, 0.9, 4.2, 5.8, -0.9, "hullB", { r = { 0, 0, -52 } })
+			w:box(9, 0.8, 0.8, 3.4, 15.4, 0, "hullB", { r = { 0, 0, -24 } })
+			w:post(3.7, 2.4, 0, 16.9, 0, "hull")
+			w:post(4.2, 0.35, 0, 19.3, 0, "bronzeB")
 			for side = -1, 1, 2 do
 				w:bar(side * 0.7, 17.4, 0, side * 5.4, -0.8, 2.6, 0.24, "rope", { shade = false })
 				w:bar(side * 0.7, 17.4, 0, side * 5.4, -0.8, -2.6, 0.24, "rope", { shade = false })
 			end
 			for k = -1, 1 do
-				w:put(k * 2.8 - 0.5, 15.2 - k * 0.5, -0.2, 0, function()
+				w:put(3.4 + k * 2.7, 15 - k * 1.2, -0.2, 0, function()
 					for s = 1, if k == 1 then 1 else 2 do
 						w:moving("cloth", s, 4, function()
 							w:box(2.9 + k * 0.2, 3.1, 0.16, 0, -(s - 0.5) * 3, 0, "sail", { tint = -0.06 * s, shade = false })
@@ -984,7 +985,7 @@ end
 
 return function(w: W)
 	Realm.palette(w, "saltstair", "kiteReach", {
-		stone = "7F8984 wall limestone", stoneB = "667072 wall slate", base = "4B5656 wall cobble", trimStone = "A5A393 wall limestone", rubble = "68736F rock slate",
+		stone = "7F8984 wall blocks", stoneB = "667072 wall darkblocks", base = "4B5656 wall cobble", trimStone = "A5A393 wall limestone", rubble = "68736F rock slate",
 		slateRoof = "35515E roof shingle", slateRoofB = "46585C roof shingle", ridge = "2B373D trim metal", plaster = "A39F8C wall plaster", timber = "46382F wood wood", plank = "6B594A wood planks",
 		cragA = "56625F rock slate", cragB = "465253 rock slate", cragC = "68736E rock limestone", salt = "D3C4B6 wall sandstone", saltB = "B9ABA0 wall sandstone",
 		ringDark = "33403F path slate", ringStone = "98A098 path limestone", ringStoneB = "7C8984 path slate", ringHeart = "63716F path granite", inlay = "BE9A54 trim metal", groove = "2FD0D8 trim neon",

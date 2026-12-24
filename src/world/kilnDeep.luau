@@ -908,7 +908,7 @@ end
 
 return function(w: W)
 	Realm.palette(w, "kilnDeep", "saltstair", {
-		stone = "605C60 wall basalt", stoneB = "4E4B51 wall slate", base = "3E3B40 wall cobble", trimStone = "7D7570 wall granite", stoneRed = "5E4038 wall brick", rubble = "4A474C rock basalt",
+		stone = "605C60 wall basalt", stoneB = "4E4B51 wall darkblocks", base = "3E3B40 wall cobble", trimStone = "7D7570 wall granite", stoneRed = "5E4038 wall brick", rubble = "4A474C rock basalt",
 		cragA = "454248 rock basalt", cragB = "37353B rock slate", cragC = "544E50 rock basalt", pipeA = "444248 rock basalt", pipeB = "545058 rock slate",
 		ringDark = "2E2C31 path basalt", ringStone = "8E8682 path granite", ringStoneB = "77706F path slate", ringHeart = "645E60 path basalt", inlay = "B98A4A trim metal", groove = "FF7A2C trim neon",
 		paving = "7A7270 path slate", pavingB = "68605F path granite", moss = "5A4038 leaf basalt", ivy = "3A3436 leaf basalt",

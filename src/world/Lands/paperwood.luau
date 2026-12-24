@@ -13,14 +13,15 @@ local function at(x: number, z: number): (number, string, string)
 	local d = min(box(x, z, -50, 50, 12, 106, 22), Realm.outside(x, z))
 	local rough = hills(x, z, 58, 3)
 	if d <= 0 then
-		local h = -0.6 + 0.4 * hills(x, z, 20, 5)
 		local way = min(off(x, z, PATHS[1]), off(x, z, PATHS[2]), off(x, z, PATHS[3]), off(x, z, PATHS[4])) + hills(x, z, 12, 4) * 7
+		local top = if way < 7 then "Ground" elseif hills(x, z, 24, 9) > 0.22 then "LeafyGrass" else "Grass"
+		local h = Land.walk(top, hills(x, z, 20, 5))
 		for _, r in Realm.RINGS do
 			if disc(x, z, r[1], r[2], 0) < 51 then
 				h = -1.6
 			end
 		end
-		return h, if way < 7 then "Ground" elseif hills(x, z, 24, 9) > 0.22 then "LeafyGrass" else "Grass", "Limestone"
+		return h, top, "Limestone"
 	end
 	-- banks of roots and moss, then shelves of old pages, one on top of the other
 	local crag = ridge(x, z, 58, 4)

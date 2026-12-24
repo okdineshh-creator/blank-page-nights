@@ -132,7 +132,9 @@ function Wild.oak(w: W, h: number, i: number)
 			local s = c[4] * h
 			local color = ({ "oakA", "oakB", "oakC" })[(k + i) % 3 + 1]
 			w:box(s, s * 0.62, s * 0.86, c[1] * h, c[2] * h, c[3] * h, color, { r = { w:rand(-14, 14), w:rand(360), w:rand(-14, 14) } })
-			w:box(s * 0.8, s * 0.8, s * 0.74, c[1] * h, (c[2] + 0.02) * h, c[3] * h, color, { r = { 45 + w:rand(-10, 10), w:rand(360), w:rand(20, 60) }, tint = 0.05 })
+			w:fine(function()
+				w:box(s * 0.8, s * 0.8, s * 0.74, c[1] * h, (c[2] + 0.02) * h, c[3] * h, color, { r = { 45 + w:rand(-10, 10), w:rand(360), w:rand(20, 60) }, tint = 0.05 })
+			end)
 		end
 	end, 0, w:tempo())
 end

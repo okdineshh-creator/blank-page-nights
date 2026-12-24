@@ -31,7 +31,7 @@ function Realm.palette(w: W, here: string, next: string, own: { [string]: string
 	local lists: { { [string]: string } } = { Stone.palette, Wild.palette, Relic.palette, {
 		ringDark = "5C5854 path slate", ringStone = "A19888 path limestone", ringStoneB = "8A8274 path slate", ringHeart = "736D64 path granite", inlay = "C4A05A trim metal",
 		groove = "E09A3C trim neon",
-		homeStone = "8A877F wall limestone", homeGlow = "7FB4FF light neon", homePale = "DCEBFF light neon",
+		homeStone = "8A877F wall blocks", homeGlow = "7FB4FF light neon", homePale = "DCEBFF light neon",
 		lockIron = "3A3C44 trim metal",
 	} }
 	for _, list in lists do
@@ -95,9 +95,9 @@ function Realm.ring(w: W, i: number, emblem: (() -> ())?)
 			w:colourFirst()
 		end
 		w:cyl(99, 0.6, 0, -0.57, 0, "ringDark", { shade = false })
-		w:around(38, 43.6, function(k)
+		w:around(32, 43.6, function(k)
 			if w:rand() > 0.12 then
-				w:box(6.9, 0.6, 7.6, 0, -0.42 + w:rand(-0.03, 0.03), 0, if k % 3 == 0 then "ringStoneB" else "ringStone", { shade = false, tint = w:rand(-0.16, 0.04), r = { 0, w:rand(-1.6, 1.6), 0 } })
+				w:box(8.3, 0.6, 7.6, 0, -0.42 + w:rand(-0.03, 0.03), 0, if k % 3 == 0 then "ringStoneB" else "ringStone", { shade = false, tint = w:rand(-0.16, 0.04), r = { 0, w:rand(-1.6, 1.6), 0 } })
 			end
 		end)
 		w:around(26, 38.5, function(k)
@@ -108,7 +108,7 @@ function Realm.ring(w: W, i: number, emblem: (() -> ())?)
 		-- weak phones see one plain stone here instead of the two inner rows
 		w:cyl(75, 0.6, 0, -0.5, 0, "ringStone", { shade = false, tint = -0.22 })
 		w:fine(function()
-			for row, r in { { 26, 34, 7.2 }, { 22, 26.4, 7 } } do
+			for row, r in { { 20, 34, 7.2 }, { 15, 26.4, 7 } } do
 				w:around(r[1], r[2], function(k)
 					if w:rand() > 0.07 then
 						w:box(2 * math.pi * r[2] / r[1] - 0.3, 0.6, r[3], 0, -0.42 + w:rand(-0.03, 0.03), 0, if (k + row) % 2 == 0 then "ringStone" else "ringStoneB", { shade = false, tint = w:rand(-0.16, 0.02), r = { 0, w:rand(-1.4, 1.4), 0 } })
@@ -117,7 +117,7 @@ function Realm.ring(w: W, i: number, emblem: (() -> ())?)
 			end
 		end)
 		w:cyl(44, 0.6, 0, -0.4, 0, "ringHeart", { shade = false })
-		w:around(9, 18.4, function()
+		w:around(6, 18.4, function()
 			w:put(0, -0.16, 0, 0, function()
 				Stone.glyph(w, 0, 0, 0, 1.5, "groove")
 			end, -90)
@@ -161,12 +161,14 @@ function Realm.lowWall(w: W, ax: number, az: number, bx: number, bz: number, top
 			local x = (k - (n + 1) / 2) * long / n
 			local h = top * w:rand(0.25, 1)
 			w:on(long / n - 0.15, h, 2.6, x, 0.9, w:rand(-0.1, 0.1), if k % 2 == 0 then "stone" else "stoneB", { tint = w:rand(-0.08, 0.05) })
-			if h > top * 0.72 then
-				w:on(long / n + 0.2, 0.7, 3.2, x, 0.9 + h, 0, "trimStone")
-			end
+			w:fine(function()
+				if h > top * 0.72 then
+					w:on(long / n + 0.2, 0.7, 3.2, x, 0.9 + h, 0, "trimStone")
+				end
+			end)
 		end
 		w:put(0, 0, 0, 0, function()
-			Stone.moss(w, long * 0.9, 1.7, -1.6, math.ceil(long / 14))
+			Stone.moss(w, long * 0.9, 1.7, -1.6, math.floor(long / 14))
 		end)
 	end)
 end
@@ -272,9 +274,6 @@ function Realm.innerSeals(w: W, post: ((number) -> ())?)
 					w:spire(3, 3.4, 3, 0, 16, 0, "stoneB")
 					for k = 0, 2 do
 						Stone.glyph(w, 0, 4 + k * 2.2, -1.55, 1, "groove")
-						w:fine(function()
-							Stone.glyph(w, 0, 4 + k * 2.2, 1.55, 1, "groove")
-						end)
 					end
 				end)
 			end
@@ -401,12 +400,12 @@ function Realm.waygate(w: W, name: string, glow: string, pale: string)
 		w:on(3.4, 11, 4, side * 5.6, 0, 0, "homeStone")
 		w:on(4.4, 1.6, 5, side * 5.6, 0.4, 0, "base")
 		w:on(4.2, 1.2, 4.8, side * 5.6, 10.4, 0, "trimStone")
-		for k = 0, 2 do
-			Stone.glyph(w, side * 5.6, 3.4 + k * 2.4, -2.1, 1.1, glow)
+		for k = 0, 1 do
+			Stone.glyph(w, side * 5.6, 4 + k * 3, -2.1, 1.3, glow)
 		end
 	end
 	w:put(0, 11, 0, 0, function()
-		Stone.arch(w, 8.4, 4.6, 2.8, 3.8, 7, "homeStone")
+		Stone.arch(w, 8.4, 4.6, 2.8, 3.8, 5, "homeStone")
 	end)
 	w:put(0, 16.6, 0, 0, function()
 		w:box(2.2, 2.2, 4.4, 0, 0, 0, "trimStone", { r = { 0, 0, 45 } })

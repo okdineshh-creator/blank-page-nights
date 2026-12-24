@@ -18,14 +18,15 @@ local function at(x: number, z: number): (number, string, string)
 	local d = min(box(x, z, -46, 46, 8, 104, 22), Realm.outside(x, z))
 	local rough = hills(x, z, 60, 2)
 	if d <= 0 then
-		local h = -0.55 + 0.35 * hills(x, z, 22, 5)
 		local way = min(off(x, z, PATHS[1]), off(x, z, PATHS[2]), off(x, z, PATHS[3])) + hills(x, z, 13, 4) * 6
+		local top = if way < 8 then "Slate" elseif hills(x, z, 26, 9) > 0.3 then "Ground" else "Grass"
+		local h = Land.walk(top, hills(x, z, 22, 5))
 		for _, r in Realm.RINGS do
 			if disc(x, z, r[1], r[2], 0) < 51 then
 				h = -1.6
 			end
 		end
-		return h, if way < 8 then "Slate" elseif hills(x, z, 26, 9) > 0.3 then "Ground" else "Grass", "Basalt"
+		return h, top, "Basalt"
 	end
 	-- the edge: a lip of broken rock, then a cliff that falls into the clouds in long steps
 	local crag = ridge(x, z, 46, 3)

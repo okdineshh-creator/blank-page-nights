@@ -1,7 +1,8 @@
 --!nocheck
 -- Writes a picture scene of one area for tools/world/shoot.js, and counts its parts.
---   lune run tools/world/look chimewick out/world/chimewick.json [percent of colour, 100] [barrier: 0 whole, 1-3 cracked, 4 gone] [day sunset night]
+--   lune run tools/world/look chimewick out/world/chimewick.json [percent of colour, 100] [barrier: 0 whole, 1-3 cracked, 4 gone] [light]
 --       [which second, 20] [length of a film in seconds, 0] [pictures a second, 12] [camera]
+-- light: day evening sunset night, or anything else for the area's own. The pictures use the game's own Light.luau.
 -- A film follows somebody who runs along preview.walk of the look file, or stays at the named camera. tools/world/film.js
 -- turns it into a clip.
 local fs = require("@lune/fs")
@@ -33,12 +34,28 @@ end
 local function r3(n)
 	return math.round(n * 1000) / 1000
 end
-local lit = light == "sunset" or light == "night"
-local function painted(thing, slot, color)
-	if at[thing] > percent then
-		return Paint.blank(slot, color)
+-- the light, as the game mixes it while the page fills with colour
+local Light = load("src/shared/Looks/Areas/Light")
+local mood = Light.of(if Light.presets[light or look.preview.light] then light or look.preview.light else look.light)
+if percent < 100 then
+	mood = Light.mix(Light.of("blank"), mood, percent / 100)
+end
+local function plain(v)
+	if typeof(v) == "Color3" then
+		return hex(v)
+	elseif type(v) ~= "table" then
+		return v
 	end
-	return if slot == "pane" and lit then Paint.LIT else color
+	local out = {}
+	for k, inner in v do
+		out[k] = plain(inner)
+	end
+	return out
+end
+
+local function painted(thing, slot, color, mat)
+	local done = at[thing] <= percent
+	return if slot == "pane" and mood.dark and done then Paint.LIT else Paint.of(slot, color, mat, done)
 end
 
 -- ───────────── everything that moves, at one moment ─────────────
@@ -132,8 +149,8 @@ local shapes, count = {}, { all = 0, fine = 0, clear = 0, neon = 0, moving = 0, 
 local most = {}
 for _, s in w.shapes do
 	local done = at[s.thing] <= percent
-	local mat = if s.slot == "pane" and lit and done then "neon" elseif s.mat == "neon" and not done and s.slot ~= "keep" then "smooth" else s.mat
-	local row = { KIND[s.kind], mat, if w.movers[s.mover] and w.movers[s.mover].kind == "wake" then 0.6 else s.a, hex(painted(s.thing, s.slot, s.color)), if s.shade then 1 else 0, r3(s.size.X), r3(s.size.Y), r3(s.size.Z) }
+	local mat = if s.slot == "pane" and mood.dark and done then "neon" elseif s.mat == "neon" and not done and s.slot ~= "keep" then "smooth" else s.mat
+	local row = { KIND[s.kind], mat, if w.movers[s.mover] and w.movers[s.mover].kind == "wake" then 0.6 else s.a, hex(painted(s.thing, s.slot, s.color, s.mat)), if s.shade then 1 else 0, r3(s.size.X), r3(s.size.Y), r3(s.size.Z) }
 	table.move(round4(placeOf(s, start, me)), 1, 12, 9, row)
 	if not hidden(s.mover) and not (phone and s.fine) then
 		table.insert(shapes, row)
@@ -200,7 +217,8 @@ end
 local lights = {}
 for _, l in w.lights do
 	if at[l.thing] <= percent then
-		table.insert(lights, { p = { r3(l.at.X), r3(l.at.Y), r3(l.at.Z) }, c = hex(l.color), r = l.range * 0.8, power = l.power * 0.33 })
+		local power, range = Paint.lamp(l.power, l.range)
+		table.insert(lights, { p = { r3(l.at.X), r3(l.at.Y), r3(l.at.Z) }, c = hex(l.color), r = range, power = power })
 	end
 end
 local signs = {}
@@ -288,33 +306,11 @@ for _, m in w.sparks do
 	end
 end
 
--- wiped sky and full sky, mixed by percent
-local function mix(a, b, f)
-	if type(a) == "string" and string.sub(a, 1, 1) == "#" then
-		return hex(Color3.fromHex(a):Lerp(Color3.fromHex(b), f))
-	elseif type(a) == "number" then
-		return a + (b - a) * f
-	elseif type(a) == "table" then
-		local t = {}
-		for k, v in a do
-			t[k] = if b[k] ~= nil then mix(v, b[k], f) else v
-		end
-		return t
-	end
-	return b
-end
-local envs = load("tools/world/env")
-local full = mix(look.preview.full or envs[look.preview.light or "day"], {}, 0)
-if light then
-	full = envs[light]
-end
-local env = mix(look.preview.wiped or envs.wiped, full, percent / 100)
-
 local cams = {}
 for _, c in look.preview.cams do
 	table.insert(cams, c)
 end
-fs.writeFile(out, serde.encode("json", { name = id .. (if phone then "-phone" else "") .. (if percent < 100 then "-" .. percent else "") .. (if light then "-" .. light else ""), size = look.preview.size or { 1280, 720 }, env = env, shapes = shapes, lights = some(lights), signs = some(signs), nets = some(nets), cams = cams, frames = frames, rate = rate, land = land, mists = some(mists) }))
+fs.writeFile(out, serde.encode("json", { name = id .. (if phone then "-phone" else "") .. (if percent < 100 then "-" .. percent else "") .. (if light then "-" .. light else ""), size = look.preview.size or { 1280, 720 }, env = plain(mood), shapes = shapes, lights = some(lights), signs = some(signs), nets = some(nets), cams = cams, frames = frames, rate = rate, land = land, mists = some(mists) }))
 print(`{id}: {count.all} parts ({count.all - count.fine} on weak phones, {count.far} skyline), {count.ovals} ovals, {count.clear} see-through, {count.neon} glowing, {count.moving} moving, {#w.lights} lights, {#w.signs} signs, {#w.things} objects, {#w.movers} movers, {#folk} people`)
 -- where weak phones spend the most parts
 local heavy = {}

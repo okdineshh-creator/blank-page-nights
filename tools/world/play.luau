@@ -37,7 +37,7 @@ local function tally(id, percent)
 				local slot, hex, mat = string.match(part.Name, "^(%w+) (%x+) ?(%w*)")
 				if hex and part:IsA("BasePart") then
 					local whole = roblox.Color3.fromHex(hex)
-					local want = if at > percent then Paint.blank(slot, whole) elseif mat == "neon" then Paint.glow(whole) else whole
+					local want = Paint.of(slot, whole, mat, at <= percent)
 					local c = part.Color
 					if slot == "pane" and at <= percent and part.Material == roblox.Enum.Material.Neon then
 						want = Paint.LIT

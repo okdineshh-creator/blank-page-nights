@@ -13,6 +13,7 @@ export type Plot = {
 
 local STEP = 4 -- studs, the size Roblox stores terrain in
 local CHUNK = 64
+local RISE = STEP / 2 -- Roblox draws the ground half a cell above what is filled in, so the land is written that much lower
 
 local noise, floor, clamp, abs, max, min = math.noise, math.floor, math.clamp, math.abs, math.max, math.min
 
@@ -59,6 +60,13 @@ end
 -- the same for a circle
 function Land.disc(x: number, z: number, cx: number, cz: number, r: number): number
 	return math.sqrt((x - cx) ^ 2 + (z - cz) ^ 2) - r
+end
+
+-- How high ground to walk on lies, so that paving a little above 0 is never covered. roll = a wave from -1 to 1. Studio
+-- roughens some materials by up to a stud, so they lie lower
+local ROUGH = { Cobblestone = true, Slate = true, Basalt = true, Rock = true, Ice = true, CrackedLava = true }
+function Land.walk(top: string, roll: number): number
+	return if ROUGH[top] then -0.6 + 0.1 * roll else -0.2 + 0.15 * roll
 end
 
 -- true where the land is too steep for grass or snow: heights 8 studs apart, west and east, north and south
@@ -133,7 +141,7 @@ function Land.write(terrain: any, plot: Plot, ox: number, oz: number, rest: () -
 					local y = y0 + (iy - 1) * STEP
 					local mz, fz = row(nz, air), row(nz, 0)
 					for iz = 1, nz do
-						local h = high[ix][iz]
+						local h = high[ix][iz] - RISE
 						local full = clamp((h - y) / STEP, 0, 1)
 						if full > 0 then
 							mz[iz] = named(if h - y < 7 and not bare[ix][iz] then tops[ix][iz] else sides[ix][iz])

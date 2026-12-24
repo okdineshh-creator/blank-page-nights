@@ -25,16 +25,17 @@ local world = home(place:GetService("Workspace"), "World")
 local skies = home(place:GetService("ReplicatedStorage"), "WorldSky")
 local made = Build.missing(world, skies)
 
--- the daylight of the square, so the place looks right before anybody presses Play. The game sets it again for every area
+-- the evening light of the square, so the place looks right before anybody presses Play. The game sets it again for every area
 local lighting = place:GetService("Lighting")
 lighting:ClearAllChildren()
 load.place = place
 local Light = load("src/shared/Looks/Areas/Light")
-Light.show(Light.of("day"), false)
-local day = Light.presets.day
-lighting.TimeOfDay = string.format("%02d:%02d:00", day.clock // 1, math.round(day.clock % 1 * 60)) -- ClockTime is not saved in files
+Light.show(Light.of("evening"), false)
+local clock = Light.presets.evening.clock
+lighting.TimeOfDay = string.format("%02d:%02d:00", clock // 1, math.round(clock % 1 * 60)) -- ClockTime is not saved in files
 lighting.GlobalShadows = true
-for name, value in { LightingStyle = roblox.Enum.LightingStyle.Realistic, PrioritizeLightingQuality = true } do
+-- shadows from every lamp and the full light of the sky. Technology is the old name of the same choice, for older Studios
+for name, value in { LightingStyle = roblox.Enum.LightingStyle.Realistic, PrioritizeLightingQuality = true, Technology = roblox.Enum.Technology.Future } do
 	pcall(function()
 		lighting[name] = value
 	end)
@@ -58,9 +59,23 @@ for name, value in { Decoration = true, GrassLength = 0.18, WaterColor = Color3.
 		table.insert(missing, name)
 	end
 end
+local materials = place:GetService("MaterialService")
 pcall(function()
-	place:GetService("MaterialService").Use2022Materials = true
+	materials.Use2022Materials = true
 end)
+local BLOCKS = load("src/shared/Looks/Areas/Paint").BLOCKS
+for mat, base in { blocks = roblox.Enum.Material.Limestone, darkblocks = roblox.Enum.Material.Slate } do
+	local name = BLOCKS.names[mat]
+	if materials:FindFirstChild(name) then
+		materials:FindFirstChild(name):Destroy()
+	end
+	local variant = roblox.Instance.new("MaterialVariant")
+	variant.Name, variant.BaseMaterial, variant.StudsPerTile = name, base, BLOCKS.studs
+	for map, picture in BLOCKS.pictures do
+		variant[map] = picture
+	end
+	variant.Parent = materials
+end
 print(`terrain: {set} settings` .. (if #missing > 0 then `, not known here: {table.concat(missing, " ")}` else ""))
 
 fs.writeFile(file, roblox.serializePlace(place))

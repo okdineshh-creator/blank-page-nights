@@ -239,6 +239,15 @@ local function shadow(size: Vector3, cf: CFrame): boolean
 	return top > LOW and long > SHORT and (long > 5 or math.min(size.X, size.Y, size.Z) > THIN)
 end
 
+-- Walls are laid in big blocks. What is round, leans or is narrower than WALL is cut from one piece, so it shows plain stone
+local WALL = 3.5
+local PLAIN = { blocks = "limestone", darkblocks = "slate" }
+local function stoneOf(mat: string, kind: string, size: Vector3, cf: CFrame): string
+	local wide = size.X + size.Y + size.Z - math.max(size.X, size.Y, size.Z) - math.min(size.X, size.Y, size.Z)
+	local laid = kind ~= "cyl" and kind ~= "ball" and wide >= WALL and cf.UpVector.Y > 0.99
+	return if PLAIN[mat] and not laid then PLAIN[mat] else mat
+end
+
 local function shape(self: Kit, kind: string, size: Vector3, at: CFrame, color: string, o: Opts?)
 	local c = self.colors[color]
 	assert(c, `unknown colour "{color}"`)
@@ -247,8 +256,8 @@ local function shape(self: Kit, kind: string, size: Vector3, at: CFrame, color: 
 	if opts.tint then
 		tone = if opts.tint > 0 then tone:Lerp(Color3.new(1, 1, 1), opts.tint) else tone:Lerp(Color3.new(0, 0, 0), -opts.tint)
 	end
-	local mat = opts.m or c.mat
 	local cf = self.cf * at * turn(opts.r)
+	local mat = stoneOf(opts.m or c.mat, kind, size, cf)
 	local small = mat ~= "neon" and not opts.solid and self.mover == 0 and not self.isFar and math.max(size.X, size.Y, size.Z) < SMALL
 	table.insert(self.shapes, {
 		kind = kind, size = size, cf = cf, color = tone, slot = c.slot, mat = mat, a = opts.a or 1,

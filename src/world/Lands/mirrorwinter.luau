@@ -19,14 +19,15 @@ local function at(x: number, z: number): (number, string, string)
 	local d = min(pool, court)
 	local rough = hills(x, z, 64, 4)
 	if d <= 0 then
-		local h = -0.6 + 0.35 * hills(x, z, 20, 5)
 		local way = min(off(x, z, PATHS[1]), off(x, z, PATHS[2])) + hills(x, z, 13, 4) * 7
+		local top = if way < 10 or hills(x, z, 24, 9) > 0.34 then "Ice" else "Snow"
+		local h = Land.walk(top, hills(x, z, 20, 5))
 		for _, r in Realm.RINGS do
 			if disc(x, z, r[1], r[2], 0) < 51 then
 				h = -1.6
 			end
 		end
-		return h, if way < 10 or hills(x, z, 24, 9) > 0.34 then "Ice" else "Snow", "Slate"
+		return h, top, "Slate"
 	end
 	-- drifts at the foot, then black cliffs in ledges with snow on every step
 	local crag = ridge(x, z, 52, 6)

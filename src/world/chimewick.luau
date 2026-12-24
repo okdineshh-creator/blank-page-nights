@@ -3,8 +3,10 @@
 -- Old Dolour hangs cracked in its tower. The hold is the lobby and never loses its colour.
 -- Angles on the square: 0 is toward the great seal, 90 is right. The middle is at 0, 70.
 local Content = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Content)
+local Grinding = require(script.Parent.Grinding)
 local Kit = require(script.Parent.Kit)
 local Names = require(script.Parent.Names)
+local Stalls = require(script.Parent.Stalls)
 local Plot = require(script.Parent.Lands.chimewick)
 local Realm = require(script.Parent.Realm)
 local Relic = require(script.Parent.Relic)
@@ -51,11 +53,38 @@ local function square(w: W)
 		end, -90)
 	end)
 	-- loose flagstones on the worn ways
-	for _, p in { { -34, 46, 34 }, { 36, 46, -36 }, { 0, 118, 0 }, { 0, 30, 0 }, { 60, 78, 84 }, { -48, 92, 70 } } do
+	for _, p in { { -34, 46, 34 }, { 0, 118, 0 }, { 0, 30, 0 }, { -48, 92, 70 } } do
 		w:object(p[1], 0, p[2], p[3], function()
 			w:fine(function()
 				Stone.paving(w, 13, 16, 3.4, 0.34)
 			end)
+		end)
+	end
+end
+
+-- the paved way from the square to Power Level Grinding: slabs between two lines of light, and low lamps beside it
+local function wayToGrinding(w: W)
+	for i = 2, #Plot.road do
+		local a, b = Plot.road[i - 1], Plot.road[i]
+		local long = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+		w:object((a[1] + b[1]) / 2, 0, (a[2] + b[2]) / 2, Kit.facing(a[1], a[2], b[1], b[2]), function()
+			w:box(9.6, 1.8, long + 2, 0, -1.08, 0, "ringDark", { shade = false })
+			local rows = math.round(long / 4.4)
+			for k = 1, rows do
+				local split, z = if k % 2 == 0 then 0.9 else -0.9, (k - (rows + 1) / 2) * long / rows
+				for side = -1, 1, 2 do
+					w:box(4 - side * split, 0.6, long / rows - 0.3, side * 2 + split / 2, -0.38 + w:rand(-0.03, 0.03), z, if (k + side) % 3 == 0 then "ringStoneB" else "ringStone", { shade = false, tint = w:rand(-0.12, 0.06) })
+				end
+			end
+			for side = -1, 1, 2 do
+				w:box(0.3, 0.5, long, side * 4.35, -0.36, 0, "groove", { shade = false })
+				w:put(side * 5.8, 0, side * long * 0.24, 0, function()
+					w:on(1.5, 0.8, 1.5, 0, -0.4, 0, "base")
+					w:on(0.9, 2.4, 0.9, 0, 0.2, 0, "trimStone")
+					w:on(1, 1.1, 1, 0, 2.6, 0, "lamp", { shade = false })
+					w:on(1.5, 0.35, 1.5, 0, 3.7, 0, "iron")
+				end)
+			end
 		end)
 	end
 end
@@ -237,14 +266,14 @@ local function letterOak(w: W)
 end
 
 -- where a knight is born again: a small bell over a well of light, inside a ring of old stones
-local function rebirth(w: W)
+local function rebirth(w: W, name: string)
 	w:post(20, 0.8, 0, -0.4, 0, "base", { solid = true })
 	w:post(9.4, 1.4, 0, 0.2, 0, "trimStone")
 	w:post(8, 1.5, 0, 0.2, 0, "homePale", { shade = false })
 	w:cyl(7.4, 20, 0, 11, 0, "homeGlow", { a = 0.14, shade = false })
 	w:cyl(4.2, 26, 0, 14, 0, "homePale", { a = 0.12, shade = false })
 	for k = 0, 6 do
-		local a = 40 + k * 46.6
+		local a = 220 + k * 46.6
 		w:put(sin(rad(a)) * 12, 0, cos(rad(a)) * 12, a + 180, function()
 			Relic.stone(w, 9 + (k % 3) * 2.6, "homeGlow")
 		end)
@@ -262,73 +291,7 @@ local function rebirth(w: W)
 	end)
 	w:motes(6, 14, 6, 0, 8, 0, 5)
 	w:light(0, 7, -3, "homeGlow", 26, 1)
-	w:mark("rebirth", 0, 5, -10, { 14, 10, 8 })
-end
-
-local function crate(w: W, x: number, y: number, z: number, s: number, ry: number)
-	w:put(x, y, z, ry, function()
-		w:on(s, s, s, 0, 0, 0, "plank")
-		w:on(s + 0.16, s * 0.16, s + 0.16, 0, 0.02, 0, "timber")
-		w:on(s + 0.16, s * 0.16, s + 0.16, 0, s * 0.84, 0, "timber")
-	end)
-end
-local function barrel(w: W, x: number, y: number, z: number, s: number)
-	w:post(s, s * 1.3, x, y, z, "plank")
-	w:post(s * 1.06, s * 0.14, x, y + s * 0.22, z, "iron")
-	w:post(s * 1.06, s * 0.14, x, y + s * 0.94, z, "iron")
-end
-
--- who buys what the knights bring home: a stall under a heavy cloth, with a scale and a strongbox
-local function seller(w: W)
-	w:on(20, 0.8, 13, 0, -0.5, 1, "base")
-	for sx = -1, 1, 2 do
-		for sz = -1, 1, 2 do
-			w:on(0.9, if sz < 0 then 11 else 13.6, 0.9, sx * 8.6, 0, 1 + sz * 5, "timber")
-		end
-	end
-	for k = 0, 5 do
-		w:put((k - 2.5) * 3.2, 12.6, 1, 0, function()
-			w:box(3.2, 0.3, 13.6, 0, 0, -0.4, if k % 2 == 0 then "clothA" else "clothOld", { r = { -13, 0, 0 } })
-			w:moving("cloth", 1, 3, function()
-				w:box(3.1, 2.2, 0.16, 0, -2.6, -6.9, if k % 2 == 0 then "clothA" else "clothOld")
-			end, 2.2, w:tempo())
-		end)
-	end
-	w:on(15, 3.4, 3.4, 0, 0, -3, "plank", { solid = true })
-	w:on(16, 0.5, 4.2, 0, 3.4, -3, "timber")
-	-- a scale, coins, and things people brought
-	w:put(4.4, 3.9, -3, 0, function()
-		w:post(0.4, 3, 0, 0, 0, "gold")
-		w:moving("swing", 7, 5, function()
-			w:box(4, 0.24, 0.3, 0, 3, 0, "goldBright")
-			for side = -1, 1, 2 do
-				w:post(1.5, 0.24, side * 1.9, 1.5, 0, "gold")
-				w:box(0.1, 1.5, 0.1, side * 1.9, 2.3, 0, "iron", { shade = false })
-			end
-		end)
-	end)
-	for k = 0, 4 do
-		w:post(0.9, 0.3 + k * 0.16, -1 + k * 0.9, 3.9, -3.6 + (k % 2) * 1.1, "goldBright")
-	end
-	w:put(-4.6, 3.9, -3, 12, function()
-		w:on(3, 1.5, 2, 0, 0, 0, "grip")
-		w:box(2.4, 0.5, 0.4, 0.3, 2, 0, "steelEdge", { r = { 0, 20, 14 } })
-		w:ball(1.1, 1.1, 1.1, -1, 2, 0.2, "sealLight", { shade = false })
-	end)
-	crate(w, -7, 0, 4.4, 3.4, 8)
-	crate(w, -6.6, 3.4, 4.4, 2.6, -14)
-	crate(w, -3, 0, 5.2, 2.8, 20)
-	barrel(w, 6.6, 0, 4.6, 2.8)
-	barrel(w, 3.4, 0, 5.4, 2.4)
-	w:put(0, 10.4, -5.4, 0, function()
-		w:moving("sway", 8, 2.4, function()
-			w:box(0.8, 1.6, 0.8, 0, -1.4, 0, "lamp", { shade = false })
-			w:box(1.1, 0.3, 1.1, 0, -0.5, 0, "iron")
-			w:box(1.1, 0.3, 1.1, 0, -2.3, 0, "iron")
-			w:light(0, -1.4, -0.6, "lamp", 22, 1)
-		end)
-	end)
-	w:mark("seller", 0, 5, -8, { 14, 10, 8 })
+	w:mark(name, 0, 5, -10, { 14, 10, 8 })
 end
 
 -- the forge: a stone smithy with a roof on heavy beams, a hearth that never goes out, and a wheel of water-worn iron
@@ -416,7 +379,7 @@ local function gates(w: W)
 					w:on(8.4, 12, 0.5, 0, 0.4, 0.1, "hole", { shade = false })
 					w:fine(function()
 						for side = -1, 1, 2 do
-							Stone.chain(w, { side * -4.6, 13, -0.8 }, { side * 4.6, 2.4, -0.8 }, 0.5, 1.7, "lockIron")
+							Stone.chain(w, { side * -4.6, 13, -0.8 }, { side * 4.6, 2.4, -0.8 }, 0.5, 2.5, "lockIron")
 						end
 					end)
 					w:box(2.6, 2.6, 0.8, 0, 7.6, -1.4, "lockIron", { r = { 0, 0, 45 } })
@@ -543,7 +506,7 @@ local function keep(w: W)
 	end)
 	for side = -1, 1, 2 do
 		w:object(side * 46, 26, 212, 0, function()
-			Stone.tower(w, 22, 62, { windows = 2, glass = "lit", blind = 2 })
+			Stone.tower(w, 22, 62, { windows = 1, glass = "lit", blind = 2 })
 		end)
 	end
 	w:object(0, 34, 238, 0, function()
@@ -563,93 +526,11 @@ end
 
 -- ───────────── the training arena ─────────────
 local function arena(w: W)
-	-- the way in: a tall arch with banners
-	w:object(86, 0, 81, 90, function()
-		for side = -1, 1, 2 do
-			w:put(side * 13, 0, 0, 0, function()
-				Stone.tower(w, 9, 38, { windows = 1, glass = "lit" })
-				w:put(0, 28, -5.4, 0, function()
-					Stone.banner(w, 5, 17, "clothA", function()
-						Stone.emblem(w, 3.4, "clothTrim", true)
-					end)
-				end)
-			end)
-		end
-		w:put(0, 20, 0, 0, function()
-			Stone.arch(w, 18, 8.4, 3, 6, 9, "stone")
-			w:fine(function()
-				Stone.arch(w, 24, 12, 1.2, 7, 9, "trimStone")
-			end)
-		end)
-		w:sign(16, 3.4, 0, 33.4, -1.2, "Training Yard", "sealPale", "title")
-		w:box(20, 4.6, 1.4, 0, 33.4, 0, "timber")
+	Grinding.build(w, function()
+		rebirth(w, "rebirthHill")
 	end)
-	w:object(150, 0, 84, 0, function()
-		w:cyl(122, 0.6, 0, -0.62, 0, "arenaSand", { shade = false })
-		w:ring(40, 59.4, 4.4, 0.7, -0.75, "ringStoneB", { shade = false })
-		w:fine(function()
-			w:ring(20, 40, 0.6, 0.6, -0.56, "groove", { shade = false })
-		end)
-		-- the sword Last Word, left standing by the first warden
-		w:cyl(26, 0.7, 0, -0.5, 0, "ringHeart", { shade = false })
-		w:put(0, -7, 0, 28, function()
-			Relic.sword(w, 118, "sealLight")
-		end, 5, 4)
-		Stone.rubble(w, 12, 12, 5)
-		w:light(0, 14, 0, "sealLight", 40, 0.8)
-		w:motes(14, 20, 14, 0, 16, 0, 4)
-		-- twenty places for beasts around the edge, each in front of its own target
-		w:around(20, 0, function(k, a)
-			w:put(0, 0, -53, 0, function()
-				w:named(string.format("Target%02d", k), function()
-					-- a straw fighter with an old helmet, a shield and a painted heart to aim at
-					w:on(1.3, 3, 1.3, 0, 0, 0, "timber")
-					w:post(3.8, 4.6, 0, 2.4, 0, "clothOld")
-					w:on(7, 0.9, 0.9, 0, 6, 0, "timber")
-					w:ball(2.8, 2.8, 2.8, 0, 8.4, 0, "clothOld")
-					w:post(3, 1.1, 0, 8.7, 0, "iron")
-					w:cyl(2.6, 0.5, 0, 4.9, 1.8, "clothA", { r = { 90, 0, 0 } })
-					w:fine(function()
-						w:post(4, 0.7, 0, 4.2, 0, "timber")
-						w:cyl(1, 0.6, 0, 4.9, 1.9, "goldBright", { r = { 90, 0, 0 } })
-						w:cyl(3.6, 0.5, -3.3, 5.4, 0.7, "steel", { r = { 90, 0, 0 } })
-					end)
-				end)
-				w:fine(function()
-					w:post(6, 0.7, 0, -0.5, 0, "ringStoneB", { shade = false })
-				end)
-			end)
-			w:put(0, 0, -41, 0, function()
-				w:post(8.4, 0.5, 0, -0.44, 0, "ringStone", { shade = false })
-				w:mark(string.format("Train%02d", k), 0, 0, 0, { 9, 0.2, 6 })
-			end)
-		end)
-		-- the wall around it, with fires and banners
-		w:around(24, 66, function(k)
-			if k ~= 19 and k ~= 18 and k ~= 20 then
-				w:on(17.6, 13, 4, 0, -0.6, 0, if k % 3 == 0 then "stoneB" else "stone", { tint = w:rand(-0.06, 0.04) })
-				w:on(17.8, 1, 5, 0, 12.4, 0, "trimStone")
-				w:on(2.4, 16, 5, 8.6, -0.6, 0, "trimStone")
-				if k % 3 == 1 then
-					w:put(8.6, 15.4, 0, 0, function()
-						Stone.brazier(w, 4.6, true)
-					end)
-				elseif k % 3 == 2 then
-					w:put(0, 12, 2.3, 180, function()
-						-- a plain cloth, light enough for a wall of them
-						w:moving("cloth", 1, 3, function()
-							w:box(4.6, 6, 0.16, 0, -3, 0, if k % 2 == 0 then "clothB" else "clothA")
-							for side = -1, 1, 2 do
-								w:wedge(0.16, 2.6, 2.3, side * 1.15, -8.6, 0, if k % 2 == 0 then "clothB" else "clothA", { r = { 180, side * -90, 0 }, tint = -0.12 })
-							end
-						end, 9, w:tempo())
-					end)
-				end
-			end
-		end, 7.5, 367.5)
-	end)
-	-- its own board of names
-	w:object(104, 0, 116, Kit.facing(104, 116, 132, 88), function()
+	-- the board of the best trainers, beside the way in
+	w:object(80, 0, 112, Kit.facing(80, 112, 56, 86), function()
 		w:on(16, 1.4, 5, 0, -0.5, 0, "base", { solid = true })
 		w:on(14.6, 15, 2, 0, 0.8, 0.6, "stoneB")
 		w:box(12.6, 10.6, 0.8, 0, 8.4, -0.4, "gold")
@@ -661,20 +542,18 @@ end
 
 -- ───────────── the land around the square ─────────────
 local function town(w: W)
-	for i, h in { { 122, 92, 26, 18, 22 }, { 135, 96, 22, 18, 25 } } do
-		place(w, h[1], h[2], function()
-			w:put(0, 0, 11, 0, function()
-				Stone.house(w, h[3], h[4], h[5], i)
-			end)
+	place(w, 122, 92, function()
+		w:put(0, 0, 11, 0, function()
+			Stone.house(w, 26, 18, 22, 1)
 		end)
-	end
-	for i, t in { { -84, 122, 34 }, { 82, 136, 30 }, { -30, 158, 28 }, { 32, 160, 31 } } do
+	end)
+	for i, t in { { -84, 122, 34 }, { 70, 146, 32 }, { -30, 158, 28 } } do
 		w:object(t[1], -0.4, t[2], i * 70, function()
 			Wild.oak(w, t[3], i)
 		end)
 	end
-	-- lamps along the ways. The last four stand beside a shop or a gate that has its own light
-	for i, l in { { -13, 44 }, { 13, 44 }, { -40, 74 }, { -26, 104 }, { 28, 104 }, { 42, 62 }, { -22.2, 147.4 }, { 22.2, 147.4 }, { 60, 92 } } do
+	-- lamps along the ways. The last three stand beside a shop or a gate that has its own light
+	for i, l in { { -12, 40 }, { 12, 40 }, { -40, 74 }, { -26, 104 }, { 28, 104 }, { -22.2, 147.4 }, { 22.2, 147.4 }, { 60, 92 } } do
 		w:object(l[1], 0, l[2], 0, function()
 			w:on(2.4, 1.2, 2.4, 0, -0.4, 0, "base")
 			w:post(0.8, 9.4, 0, 0.6, 0, "iron")
@@ -696,8 +575,8 @@ end
 local function forest(w: W)
 	-- on the cliffs around the square, always in colour
 	w:alwaysColour(function()
-		Realm.scatter(w, Plot, { -400, 400, 20, 296 }, 210, function(x, z, h, _, steep)
-			local lobby = math.min(math.sqrt(x * x + (z - 70) ^ 2) - 95, math.sqrt((x - 150) ^ 2 + (z - 84) ^ 2) - 70)
+		Realm.scatter(w, Plot, { -400, 400, 20, 296 }, 180, function(x, z, h, _, steep)
+			local lobby = math.min(math.sqrt(x * x + (z - 70) ^ 2) - 95, Grinding.outside(x, z) - 4)
 			if lobby < 9 or steep > 1.1 or h < -70 or (math.abs(x) < 62 and z > 150 and z < 262) then
 				return nil
 			end
@@ -885,7 +764,7 @@ local function raven(w: W, wide: number?)
 end
 
 local function field(w: W)
-	Realm.meadow(w, Plot, "LeafyGrass", 50, function(i)
+	Realm.meadow(w, Plot, "LeafyGrass", 36, function(i)
 		if i % 9 == 0 then
 			-- a spear that nobody pulled out. A strip of its flag still flies
 			local lean = w:rand(-2, 2)
@@ -943,11 +822,12 @@ return function(w: W)
 	})
 	Realm.marks(w, false)
 	w:mark("floor", 0, -2, 90, { 250, 4, 150 })
-	w:mark("floor", 160, -2, 84, { 150, 4, 150 })
-	w:fence({ { -30, 15 }, { -52, 18 }, { -74, 24 }, { -90, 44 }, { -93, 70 }, { -90, 98 }, { -78, 122 }, { -56, 146 }, { -28, 159 }, { 0, 162 }, { 28, 159 }, { 56, 146 }, { 78, 122 }, { 88, 102 }, { 100, 108 }, { 112, 130 }, { 134, 142 }, { 166, 142 }, { 196, 126 }, { 212, 98 }, { 212, 70 }, { 196, 42 }, { 166, 26 }, { 134, 26 }, { 112, 38 }, { 100, 60 }, { 88, 62 }, { 86, 42 }, { 74, 24 }, { 52, 18 }, { 30, 15 } })
+	w:mark("floor", 184, -2, 84, { 200, 4, 150 })
+	w:fence({ { -30, 15 }, { -52, 18 }, { -74, 24 }, { -90, 44 }, { -93, 70 }, { -90, 98 }, { -78, 122 }, { -56, 146 }, { -28, 159 }, { 0, 162 }, { 28, 159 }, { 56, 146 }, { 78, 122 }, { 88, 102 }, { 100, 112 }, { 106, 149 }, { 284, 149 }, { 284, 19 }, { 106, 19 }, { 100, 56 }, { 88, 62 }, { 86, 42 }, { 74, 24 }, { 52, 18 }, { 30, 15 } })
 
 	w:alwaysColour(function()
 		square(w)
+		wayToGrinding(w)
 		walls(w)
 		w:object(-75, 0, 40, Kit.facing(-75, 40, -4, 74), function()
 			Names.hall(w)
@@ -962,11 +842,13 @@ return function(w: W)
 			letterOak(w)
 		end)
 		w:object(-48, 0, 133, Kit.facing(-48, 133, 0, 80), function()
-			rebirth(w)
+			rebirth(w, "rebirth")
 		end)
-		w:object(70, 0, 63, Kit.facing(70, 63, 0, 72), function()
-			seller(w)
-		end)
+		for _, stall in { { 31, 36, Stalls.sell }, { 43, 53, Stalls.enhance }, { 46, 73, Stalls.skills } } :: { { any } } do
+			w:object(stall[1], 0, stall[2], Kit.facing(stall[1], stall[2], 0, 70), function()
+				stall[3](w)
+			end)
+		end
 		w:object(62, 0, 113, Kit.facing(62, 113, 10, 78), function()
 			forge(w)
 		end)
@@ -987,7 +869,7 @@ return function(w: W)
 		spring(w)
 	end)
 	Realm.plaque(w, 9.8, 135.4, 3, 110, "The Spring of Eight Inks", { "The first king wrote with it.", "The violet ink only drips now." })
-	Realm.plaque(w, 131, 90, 104, 84, "Last Word", { "The sword of the first captain.", "Nobody has asked for it back." })
+	Realm.plaque(w, 97, 112, 90, 84, "Last Word", { "The sword of the first captain.", "Nobody has asked for it back." })
 	Realm.plaque(w, 30, -224, 6, -186, "Old Dolour", { "It was rung once. One army fell,", "and so did the bell." })
 	Realm.plaque(w, -168, -84, -115, -60, "The Quiet Helm", { "It was not made", "for people of our size." })
 	Realm.plaque(w, 168, -84, 115, -60, "The Long Spear", { "It was thrown before the bell rang,", "and landed after." })

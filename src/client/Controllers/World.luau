@@ -2,6 +2,8 @@
 -- The world as this player sees it. Pages stay blank until waves are cleared, then colour runs out from where the last
 -- enemy fell. Also the colours of the terrain, the light of each area and the skyline. The rest is in Looks/Areas: Seals,
 -- Motion (scenery), Folk (people) and Air (scraps, motes, mist). How the parts are named: src/world/init.luau.
+local ContentProvider = game:GetService("ContentProvider")
+local MaterialService = game:GetService("MaterialService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -63,7 +65,7 @@ local function lookOf(name: string): Look?
 		end
 		local color = Color3.fromHex(hex :: string)
 		look = {
-			color = if mat == "neon" then Paint.glow(color) else color, blank = Paint.blank(slot :: string, color), neon = mat == "neon" and slot ~= "keep",
+			color = Paint.of(slot :: string, color, mat, true), blank = Paint.of(slot :: string, color, mat, false), neon = mat == "neon" and slot ~= "keep",
 			flat = slot == "ground" or slot == "path" or slot == "water", pane = slot == "pane",
 		}
 		looks[name] = look
@@ -300,11 +302,69 @@ function World.light(preset: string)
 	chosen = if preset ~= "" and Light.presets[preset] then preset else ""
 end
 
+-- The same places in other light, to compare them on the screen: a lower sun with longer shadows, and a cooler, darker evening
+local TRIES: { any } = {
+	false,
+	{ clock = 16.4, latitude = 55.3, from = { -0.776, 0.346, 0.527 }, brightness = 4.6, top = "FFB464" },
+	{ brightness = 3.4, top = "FFD8A8", ambient = "30344E", outdoor = "48547E", air = { haze = 2.18, glare = 0.45 }, tone = { contrast = 0.14 } },
+}
+local try = 1
+
+-- 1 = each area's own light, 2 and 3 = the other two. Only on this screen (buttons in the TEST tab)
+function World.tryLight(n: number)
+	try = math.clamp(n, 1, #TRIES)
+end
+
+-- ───────────────────────── wall blocks ─────────────────────────
+
+local variants: { [MaterialVariant]: Instance } = {} -- the block materials, and where they belong
+local SIZES = { Paint.BLOCKS.studs, 16, 32, 0 }
+local size = 1
+
+-- 0 takes the block materials away on this screen: the walls then show their plain stone
+local function showBlocks(studs: number)
+	for variant, place in variants do
+		variant.Parent = if studs > 0 then place else nil
+		if studs > 0 then
+			variant.StudsPerTile = studs
+		end
+	end
+end
+
+-- Goes on to the next size of the wall blocks, and after the last to plain stone. Gives the studs of one picture, 0 for
+-- plain stone. Only on this screen (a button in the TEST tab)
+function World.tryBlocks(): number
+	size = size % #SIZES + 1
+	showBlocks(SIZES[size])
+	return SIZES[size]
+end
+
+-- Walls would turn flat and white if the pictures of the blocks could not be loaded, so then they go back to plain stone
+local function checkBlocks()
+	for _, name in Paint.BLOCKS.names do
+		local variant = MaterialService:FindFirstChild(name)
+		if variant and variant:IsA("MaterialVariant") then
+			variants[variant] = MaterialService
+		end
+	end
+	local pictures, lost = {}, 0
+	for _, picture in Paint.BLOCKS.pictures do
+		table.insert(pictures, picture)
+	end
+	ContentProvider:PreloadAsync(pictures, function(_: string, status: Enum.AssetFetchStatus)
+		lost += if status == Enum.AssetFetchStatus.Failure or status == Enum.AssetFetchStatus.TimedOut then 1 else 0
+	end)
+	if lost > 0 then
+		showBlocks(0)
+		warn(`Wall blocks: {lost} of {#pictures} pictures could not be loaded, so the walls show plain stone`)
+	end
+end
+
 local aimed: { [any]: boolean } = {}
 local function lightOf(spec: any): any
-	local mood = Light.of(spec)
-	if not aimed[spec] then
-		aimed[spec] = true
+	local mood = Light.of(spec, if TRIES[try] and spec ~= "blank" then TRIES[try] else nil)
+	if not aimed[mood] then
+		aimed[mood] = true
 		Light.aim(mood)
 	end
 	return mood
@@ -338,7 +398,7 @@ local function shine(at: Vector3, now: number)
 	local square = here == HUB and at.Z > Content.area[HUB].barrier.z
 	local percent = if square then 100 else math.round(shown[here] or 0)
 	local later = if square then "" else LATER[math.min(tier, 3)]
-	local name = `{here} {square} {percent} {chosen} {later}`
+	local name = `{here} {square} {percent} {chosen} {later} {try}`
 	if name ~= goal then
 		local whole = lightOf(if chosen ~= "" then chosen elseif square then look.square elseif later ~= "" then later else look.light)
 		local new = if percent >= 100 then whole else Light.mix(lightOf("blank"), whole, percent / 100)
@@ -527,6 +587,7 @@ function World.start()
 	goTo(HUB)
 	gates()
 	handLight()
+	task.spawn(checkBlocks)
 	Motion.sound = function(name: string, at: Vector3, pitch: number)
 		Sound.play("world." .. name, { at = at, pitch = pitch })
 	end

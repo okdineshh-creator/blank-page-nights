@@ -3,11 +3,9 @@
 return {
 	seed = 31,
 	light = {
-		base = "evening", brightness = 2.1, ambient = "6A5C72", outdoor = "8C7A90", top = "5A3014", bottom = "5A240E",
-		air = { density = 0.4, offset = 0.05, haze = 2.4, glare = 0.5, color = "A06C62", decay = "6A2E30" },
-		tone = { contrast = 0.12, saturation = 0.05, tint = "FFF4EC" },
-		rays = { intensity = 0.12, spread = 1 },
-		clouds = { cover = 0.7, density = 0.6, color = "8C5E5C" },
+		base = "evening", brightness = 3.6, ambient = "54424E", outdoor = "82687A", top = "FFA45C",
+		air = { density = 0.32, haze = 2.6, glare = 0.6, color = "FFA088", decay = "A05C48" },
+		clouds = { cover = 0.7, density = 0.6, color = "D89080" },
 	},
 	land = {
 		page = { Basalt = "4C484E rock", Slate = "6B666C rock", Ground = "7C6C62 path", CrackedLava = "6A3A24 water" },

@@ -563,7 +563,7 @@ end
 
 return function(w: W)
 	Realm.palette(w, "mirrorwinter", "sleepingGiant", {
-		stone = "8C95A6 wall limestone", stoneB = "707A8E wall slate", base = "4C5466 wall cobble", trimStone = "B4BECD wall limestone", slateRoof = "34405A roof shingle", rubble = "6E788A rock slate",
+		stone = "8C95A6 wall blocks", stoneB = "707A8E wall darkblocks", base = "4C5466 wall cobble", trimStone = "B4BECD wall limestone", slateRoof = "34405A roof shingle", rubble = "6E788A rock slate",
 		cragA = "4E5668 rock slate", cragB = "444B5C rock rock", cragC = "5C6578 rock slate", ringDark = "4A5264 path slate", ringStone = "B2BBC9 path limestone", ringStoneB = "98A2B4 path slate", ringHeart = "66718A path granite",
 		inlay = "C9D4E4 trim metal", groove = "72C8F4 trim neon", moss = "DCE7F3 leaf snow", ivy = "B9D3E8 leaf glacier",
 		pineA = "33483F leaf grass", pineB = "2A3C38 leaf grass", pineC = "8FA5B0 leaf snow", deadWood = "565563 wood wood", farWood = "4A5C66 sky2 grass",

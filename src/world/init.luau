@@ -31,12 +31,15 @@ local PROMPT: { [string]: { string } } = {
 	altar = { "The Altar", "Roll a book", "altar" },
 	library = { "The Endless Library", "Fill a vessel", "library" },
 	rebirth = { "Rebirth Bell", "Be reborn", "rebirth" },
+	rebirthHill = { "Rebirth Bell", "Be reborn", "rebirth" },
 	leaders = { "Hall of Names", "Look", "boards" },
-	seller = { "The Relic Trader", "Sell loot", "sell" },
+	seller = { "Sell", "Sell loot", "sell" },
+	enhance = { "Enhance", "Make it stronger", "enhance" },
+	power = { "Skills", "Buy skills", "power" },
 	forge = { "The Forge", "Forge", "forge" },
-	skills = { "The Spell Oak", "Learn", "skills" },
+	skills = { "The Spell Oak", "Learn spells", "skills" },
 	chest = { "Your Bag", "Open", "bag" },
-	boardTraining = { "Training Yard", "Train a beast", "train" },
+	boardTraining = { "Power Level Grinding", "All stations", "train" },
 	home = { "Vigil Hold", "Go back", "area:chimewick" },
 }
 local MATERIAL: { [string]: Enum.Material } = {
@@ -48,8 +51,8 @@ local MATERIAL: { [string]: Enum.Material } = {
 	marble = Enum.Material.Marble, basalt = Enum.Material.Basalt, lava = Enum.Material.CrackedLava, concrete = Enum.Material.Concrete,
 	pebble = Enum.Material.Pebble, pavement = Enum.Material.Pavement, rust = Enum.Material.CorrodedMetal, foil = Enum.Material.Foil,
 	fabric = Enum.Material.Fabric, leather = Enum.Material.Leather, snow = Enum.Material.Snow, glacier = Enum.Material.Glacier, glass = Enum.Material.Glass,
+	blocks = Enum.Material.Limestone, darkblocks = Enum.Material.Slate,
 }
-local POWER = 0.33 -- a Roblox lamp is at full strength for most of its range, so more than this burns out pale walls
 local UPRIGHT = CFrame.Angles(0, 0, math.rad(90))
 local BARRIER = { Piece = true, Seal = true, Glow = true, Crack1 = true, Crack2 = true, Crack3 = true, Lock = true }
 
@@ -73,7 +76,10 @@ local function draw(parent: Instance, s: Kit.Shape, move: CFrame)
 	local round = s.kind == "cyl"
 	local name = `{s.slot} {s.color:ToHex()}` .. (if s.mat == "smooth" then "" else " " .. s.mat)
 	local p = part(parent, name, if round then Vector3.new(s.size.Y, s.size.X, s.size.Z) else s.size, move * (if round then s.cf * UPRIGHT else s.cf))
-	p.Color, p.Material, p.Transparency, p.CastShadow = if s.mat == "neon" then Paint.glow(s.color) else s.color, MATERIAL[s.mat] or Enum.Material.SmoothPlastic, 1 - s.a, s.shade
+	p.Color, p.Material, p.Transparency, p.CastShadow = Paint.of(s.slot, s.color, s.mat, true), MATERIAL[s.mat] or Enum.Material.SmoothPlastic, 1 - s.a, s.shade
+	if Paint.BLOCKS.names[s.mat] then
+		p.MaterialVariant = Paint.BLOCKS.names[s.mat]
+	end
 	if s.solid then
 		p.CanCollide, p.CanQuery = true, true
 	end
@@ -158,6 +164,9 @@ local function prompt(spot: Part, name: string)
 	local gate = string.match(name, "^gate_(.+)$")
 	if gate then
 		words = { Content.area[gate].name, "Go in", "area:" .. gate }
+	end
+	if string.sub(name, 1, 7) == "Station" then -- the words depend on the player, the screens find them by the name
+		words = { "Station", "Train here", "station:" .. name }
 	end
 	if words then
 		local p = Instance.new("ProximityPrompt")
@@ -255,7 +264,8 @@ function Build.area(id: string): (Model, Model)
 		local p = hidden(group(l.thing, l.mover, l.fine, l.far), "lamp", Vector3.new(0.2, 0.2, 0.2), move * CFrame.new(l.at))
 		local lamp = Instance.new("PointLight")
 		lamp.Name = if l.lamp then "Lamp" else "Glow" -- lamps are lit after sunset
-		lamp.Color, lamp.Range, lamp.Brightness, lamp.Shadows = l.color, math.min(60, l.range * 0.8), l.power * POWER, false
+		lamp.Color, lamp.Shadows = l.color, false
+		lamp.Brightness, lamp.Range = Paint.lamp(l.power, l.range)
 		lamp.Parent = p
 	end
 	for _, m in w.sparks do
@@ -282,13 +292,7 @@ function Build.area(id: string): (Model, Model)
 		elseif m.name == "barrier" then
 			hidden(sealOf(m.seal), "Wall", m.size, move * m.cf).CanCollide = true
 		else
-			local spot = hidden(homes.Spots, m.name, m.size, move * m.cf)
-			-- a place for a beast: where its blows land, and how high it stands
-			if string.sub(m.name, 1, 5) == "Train" then
-				spot:SetAttribute("Hit", (spot.CFrame * CFrame.new(0, 5, -12)).Position)
-				spot:SetAttribute("Top", spot.CFrame.Y)
-			end
-			prompt(spot, m.name)
+			prompt(hidden(homes.Spots, m.name, m.size, move * m.cf), m.name)
 		end
 	end
 	return model, sky

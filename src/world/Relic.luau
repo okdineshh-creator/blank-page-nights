@@ -74,14 +74,14 @@ function Relic.bell(w: W, d: number, glow: string)
 		local a, b = crack[i], crack[i + 1]
 		w:bar(a[1] * d, a[2] * d, -a[3] * r - d * 0.012, b[1] * d, b[2] * d, -b[3] * r - d * 0.012, d * (0.034 - i * 0.004), glow, { shade = false }, false, d * 0.03)
 	end
-	for i, y in { -0.98, -0.7, -0.3 } do
-		local at = ({ 1.02, 0.79, 0.635 })[i] * r
-		w:around(16, at, function(k)
-			if not (i == 1 and (k == 1 or k == 2)) then
-				w:box(2 * at * math.tan(math.pi / 16) * 1.04, d * 0.035, d * 0.03, 0, y * d, 0, "bronzeEdge")
-			end
-		end, 0, 360)
-	end
+	-- its rim, and two bands: plates inside the shell that stand out a little
+	w:around(16, r * 1.02, function(k)
+		if k > 2 then
+			w:box(2.04 * r * math.tan(math.pi / 16) * 1.04, d * 0.035, d * 0.03, 0, -0.98 * d, 0, "bronzeEdge")
+		end
+	end, 0, 360)
+	w:post(d * 0.83, d * 0.035, 0, -d * 0.72, 0, "bronzeEdge")
+	w:post(d * 0.67, d * 0.035, 0, -d * 0.32, 0, "bronzeEdge")
 	-- writing around its waist
 	w:around(16, r * 0.735, function(k)
 		if k > 1 then
@@ -215,7 +215,8 @@ function Relic.stone(w: W, h: number, glow: string)
 		for face = 0, 1 do
 			w:put(0, 0, 0, face * 180, function()
 				w:moving("wake", 0.12, 1, function()
-					for k = 0, 3 do
+					-- four letters in front, two behind
+					for k = 0, 3, 1 + face * 2 do
 						Stone.glyph(w, w:rand(-0.03, 0.03) * h, h * (0.26 + k * 0.165), -h * 0.088, h * 0.075, glow)
 					end
 				end, 26)
@@ -241,7 +242,7 @@ function Relic.island(w: W, s: number, drop: number, glow: string, top: (() -> (
 		end
 		if drop > 0 then
 			w:post(s * 0.16, s * 0.05, 0, -s * 0.98, 0, "iron")
-			Stone.chain(w, { 0, -s * 0.95, 0 }, { w:rand(-0.2, 0.2) * s, -s * 0.95 - drop, 0 }, 0, s * 0.17)
+			Stone.chain(w, { 0, -s * 0.95, 0 }, { w:rand(-0.2, 0.2) * s, -s * 0.95 - drop, 0 }, 0, s * 0.25)
 		end
 		if top then
 			w:put(0, s * 0.1, 0, 0, top)
