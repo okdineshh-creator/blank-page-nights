@@ -117,20 +117,21 @@ local function makeShell(sheet: Sheet, detail: number, scale: number, parent: In
 	local shadows = detail >= 2 and not Painter.low
 	local world = parent:IsDescendantOf(Workspace)
 
+	-- what glows comes out brighter than its colour in the world, and stone, cloth and iron darker everywhere, on cards too
+	local function shown(color: Color3, mat: string): Color3
+		return if world or mat ~= "neon" then Paint.body(color, mat) else color
+	end
 	local function add(shape: string, s: SheetModule.Shape, size: Vector3, offset: CFrame)
 		local part = newPart(shape, s.mat)
 		local full = SheetModule.color(sheet, s.color)
-		if world and s.mat == "neon" then -- comes out brighter than its colour there
-			full = Paint.glow(full)
-		end
 		part.CastShadow = shadows and s.shadow
 		part.Transparency = 1 - s.a
 		part.Size = size * scale
 		part.CFrame = HIDDEN
 		part.Parent = model
 		local item: Item = {
-			part = part, bone = s.bone, offset = offset, size = size, shape = s, full = full,
-			blank = if s.mat == "neon" then full else sheet.blank[s.color] or SheetModule.drain(full),
+			part = part, bone = s.bone, offset = offset, size = size, shape = s, full = shown(full, s.mat),
+			blank = shown(if s.mat == "neon" then full else sheet.blank[s.color] or SheetModule.drain(full), s.mat),
 			glows = s.mat == "neon", seen = true, r = -1, g = -1, b = -1,
 		}
 		table.insert(items, item)

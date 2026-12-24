@@ -14,6 +14,7 @@ type Cue = { at: number, kind: string, value: any, more: any? }
 type Playing = {
 	id: string, entry: Entry, c: any, t: number, length: number, line: any?, -- line: for scenes with a clock of their own
 	cues: { Cue }, nextCue: number, layer: Painter.Layer?, d: any, began: number, pieces: any?, broken: boolean, mine: boolean,
+	great: boolean, warned: boolean, -- great: the attack of the scene that is on. warned: its marks on the ground are still up
 	depth: Kit.Depth?, after: any?, stay: number, -- what stays on the ground after the first blow, and for how long
 }
 
@@ -248,6 +249,7 @@ function Fx.play(id: string, c: any, scene: any?): () -> ()
 	local one: Playing = {
 		id = id, entry = entry, c = c, t = 0, length = length, line = line, cues = cues, nextCue = 1,
 		layer = (paint :: any).layer, d = (paint :: any).d, began = os.clock(), pieces = pieces, broken = false, mine = c.mine == true or c.enemy == true,
+		great = scene ~= nil, warned = pieces ~= nil,
 		depth = depth, after = after, stay = stay,
 	}
 	table.insert(playing, one)
@@ -281,47 +283,79 @@ local function aftermath(p: Playing, d: any, since: number)
 	end
 end
 
+-- One picture of one effect. False = it is over.
+local function show(p: Playing, dt: number, camera: CFrame): boolean
+	p.t += dt
+	local t = p.t
+	local cue = p.cues[p.nextCue]
+	while cue and t >= cue.at do
+		p.nextCue += 1
+		Fx.cue(cue, p.c)
+		cue = p.cues[p.nextCue]
+	end
+	local layer = p.layer :: Painter.Layer
+	layer:open()
+	local d = p.d
+	d.low, d.eye = layer.low, camera
+	-- warnings run on the real clock: they must not wait for a hit-stop
+	p.warned = p.pieces ~= nil and Kit.Floor.warn(d, os.clock() - p.began, p.pieces)
+	if t <= p.length and not p.broken then
+		local own: number? = if p.line then Kit.Cutscene.clock(p.line, t) else t
+		if own then
+			local ok, why = pcall(p.entry.draw, d, own, p.c)
+			if not ok then
+				p.broken = true
+				complain(p, why)
+			end
+		end
+	end
+	local since = t - p.c.hit
+	if p.stay > 0 and since > -0.4 then
+		aftermath(p, d, since)
+	end
+	layer:close()
+	return t <= p.length or since <= p.stay or p.warned
+end
+
+local missed = 0
+-- While a scene is on and pieces are missing, the oldest small effects leave, a few in each picture, so that the scene is whole.
+-- What still warns of an enemy's attack always stays.
+local function makeRoom()
+	local short = Painter.missed > missed
+	missed = Painter.missed
+	local scene = false
+	for _, p in playing do
+		scene = scene or p.great
+	end
+	for _ = 1, if short and scene then 3 else 0 do
+		local worst, at = math.huge, 0
+		for i, p in playing do
+			if not p.great and not p.warned and weight(p) < worst then
+				worst, at = weight(p), i
+			end
+		end
+		if at > 0 then
+			finish(playing[at])
+			table.remove(playing, at)
+		end
+	end
+end
+
 local function step(dt: number, camera: CFrame)
 	eye = camera
-	for i = #playing, 1, -1 do
-		local p = playing[i]
-		p.t += dt
-		local t = p.t
-		local cue = p.cues[p.nextCue]
-		while cue and t >= cue.at do
-			p.nextCue += 1
-			Fx.cue(cue, p.c)
-			cue = p.cues[p.nextCue]
-		end
-		local layer = p.layer :: Painter.Layer
-		layer:open()
-		local d = p.d
-		d.low, d.eye = layer.low, camera
-		-- warnings run on the real clock: they must not wait for a hit-stop
-		local warned = false
-		if p.pieces then
-			warned = Kit.Floor.warn(d, os.clock() - p.began, p.pieces)
-		end
-		if t <= p.length and not p.broken then
-			local own: number? = if p.line then Kit.Cutscene.clock(p.line, t) else t
-			if own then
-				local ok, why = pcall(p.entry.draw, d, own, p.c)
-				if not ok then
-					p.broken = true
-					complain(p, why)
+	for pass = 1, 2 do -- the scene comes first: it gets the free pieces
+		for i = #playing, 1, -1 do
+			local p = playing[i]
+			if p and p.great == (pass == 1) and not show(p, dt, camera) then
+				finish(p)
+				local now = if playing[i] == p then i else table.find(playing, p)
+				if now then
+					table.remove(playing, now)
 				end
 			end
 		end
-		local since = t - p.c.hit
-		if p.stay > 0 and since > -0.4 then
-			aftermath(p, d, since)
-		end
-		layer:close()
-		if t > p.length and since > p.stay and not warned then
-			finish(p)
-			table.remove(playing, i)
-		end
 	end
+	makeRoom()
 end
 
 -- Ends everything at once, for leaving an area.

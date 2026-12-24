@@ -179,7 +179,7 @@ export type AreaSave = {
 -- Something in the Robux shop. The list is Content.shop, in order.
 export type ShopItem = {
 	id: string, kind: string, name: string, line: string, detail: string, icon: string, group: string, order: number,
-	productId: number, price: number, seconds: number?, minutes: number?, limit: number?,
+	productId: number, price: number, seconds: number?, minutes: number?, limit: number?, from: number?,
 	times: { [string]: number }?, gives: { string }?, random: boolean?,
 }
 

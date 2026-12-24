@@ -14,7 +14,8 @@ local Try = require(Shared.Util.Try)
 local Painter = {}
 
 local HIDDEN = CFrame.new(0, 9000, 0) -- where unused parts wait
-local LIMIT = { full = 1500, low = 420 } -- most pieces on screen at once
+local PIECES = { full = { 1500, 1800, 3000 }, low = { 420, 420, 600 } } -- of effects, on screen at once: least, at the start, most
+local SPARE = 1.3 -- so many times the most may exist, with those that wait in the pile
 local LAY = CFrame.Angles(0, 0, math.rad(90)) -- Roblox cylinders lie along x
 local STAND = CFrame.Angles(math.rad(90), 0, 0) -- drawn rings and cones point along -z
 local FLAT = 0.06
@@ -22,16 +23,18 @@ local PAPER = Color3.fromHex("E9DDC2") -- the back of a painted sheet
 
 Painter.low = false -- weak phone, or the light effects setting
 Painter.steady = false -- true while a scene must keep step with its sound: no hit pause and no slow motion then
+Painter.real = 0 -- how long the last picture took, which no pause and no slow motion touches
 Painter.missed = 0 -- pieces that found no room, for tests
 -- How many parts all figures together may move in one picture. Yours and your enemies come first, everybody else takes turns
 -- with the rest (Rigs). It follows the device: less while pictures come late, more while there is time.
 local ROOM = { full = { 600, 1400, 2200 }, low = { 260, 420, 600 } } -- least, at the start, most
 Painter.room = ROOM.full[2]
+Painter.limit = PIECES.full[2] -- the same for the pieces of effects: a great scene wants 3,000, a tired device gets half
 
 type Slot = {
 	key: string, thing: any, x: number, y: number, z: number, r: number, g: number, b: number, a: number, away: boolean, colors: any?,
 	extra: { any }?, -- the two ends of a ribbon
-	shines: boolean?, -- neon in the world comes out brighter than its colour, see Paint.glow
+	mat: string?, -- what it is made of: Paint.body corrects its colour. Neon inside a screen needs that not
 }
 type Fields = {
 	low: boolean, home: Instance?, own: boolean, lists: { [string]: { Slot } }, used: { [string]: number },
@@ -119,7 +122,8 @@ Layer.__index = Layer
 export type Layer = typeof(setmetatable({} :: Fields, Layer))
 
 local shared: { [string]: { Slot } } = {} -- parts nobody uses right now
-local made = 0
+local made = 0 -- pieces of effects that exist
+local held = 0 -- and those on screen
 
 -- keys are words made once, so drawing never builds strings
 local KEYS: { [string]: { [string]: string } } = {}
@@ -202,7 +206,7 @@ end
 
 local function make(self: Layer, key: string, kind: string, mat: string): Slot
 	local thing: any
-	local shines = false
+	local stuff: string? = nil
 	if kind == "ribbon" then
 		local beam, ends = makeRibbon(mat)
 		return { key = key, thing = beam, x = -1, y = -1, z = -1, r = -1, g = -1, b = -1, a = -1, away = true, extra = ends }
@@ -241,9 +245,9 @@ local function make(self: Layer, key: string, kind: string, mat: string): Slot
 	else
 		thing = Painter.part(kind, mat)
 		thing.Parent = self.home or Painter.home()
-		shines = mat == "neon" and not self.own
+		stuff = if self.own and mat == "neon" then nil else mat
 	end
-	return { key = key, thing = thing, x = -1, y = -1, z = -1, r = -1, g = -1, b = -1, a = -1, away = true, shines = shines }
+	return { key = key, thing = thing, x = -1, y = -1, z = -1, r = -1, g = -1, b = -1, a = -1, away = true, mat = stuff }
 end
 
 local function take(self: Layer, kind: string, mat: string): Slot?
@@ -257,21 +261,27 @@ local function take(self: Layer, kind: string, mat: string): Slot?
 	local n = self.used[key] + 1
 	local slot = list[n]
 	if not slot then
+		if not self.own and held >= Painter.limit then
+			Painter.missed += 1
+			return nil
+		end
 		local free = self.free[key]
 		local spare = free and table.remove(free)
 		if spare then
 			slot = spare
 		else
 			if not self.own then
-				if made >= (if Painter.low then LIMIT.low else LIMIT.full) and not giveUp() then
-					Painter.missed += 1
-					return nil
+				if made >= (if Painter.low then PIECES.low else PIECES.full)[3] * SPARE then
+					giveUp()
 				end
 				made += 1
 			end
 			slot = make(self, key, kind, mat)
 		end
 		list[n] = slot
+		if not self.own then
+			held += 1
+		end
 	end
 	self.used[key] = n
 	return slot
@@ -316,6 +326,9 @@ function Layer.close(self: Layer)
 			local slot = list[i]
 			hide(self, slot)
 			list[i] = nil
+			if not self.own then
+				held -= 1
+			end
 			local free = self.free[key]
 			if not free then
 				free = {}
@@ -337,7 +350,7 @@ local function tint(slot: Slot, color: Color3, alpha: number)
 	local thing = slot.thing
 	if math.abs(r - slot.r) + math.abs(g - slot.g) + math.abs(b - slot.b) > 0.02 then
 		slot.r, slot.g, slot.b = r, g, b
-		thing.Color = if slot.shines then Paint.glow(color) else color
+		thing.Color = if slot.mat then Paint.body(color, slot.mat) else color
 	end
 	local a = math.floor(alpha * 24 + 0.5) / 24
 	if a ~= slot.a then
@@ -741,23 +754,30 @@ function Painter.pass(dt: number): number
 	return pass
 end
 
+-- of: least, at the start, most. speed: pictures a second.
+local function follow(now: number, of: { number }, speed: number): number
+	if speed < 45 then
+		return math.max(of[1], now * 0.8)
+	elseif speed > 55 then
+		return math.min(of[3], now * 1.06)
+	end
+	return now
+end
+
 local since, pictures, wasLow = 0, 0, false
 local function measure(dt: number)
 	local room = if Painter.low then ROOM.low else ROOM.full
+	local pieces = if Painter.low then PIECES.low else PIECES.full
 	if Painter.low ~= wasLow then
 		wasLow = Painter.low
-		Painter.room, since, pictures = room[2], 0, 0
+		Painter.room, Painter.limit, since, pictures = room[2], pieces[2], 0, 0
 	end
 	since += dt
 	pictures += 1
 	if since >= 1 then
 		local speed = pictures / since
 		since, pictures = 0, 0
-		if speed < 45 then
-			Painter.room = math.max(room[1], Painter.room * 0.8)
-		elseif speed > 55 then
-			Painter.room = math.min(room[3], Painter.room * 1.06)
-		end
+		Painter.room, Painter.limit = follow(Painter.room, room, speed), follow(Painter.limit, pieces, speed)
 	end
 end
 
@@ -802,9 +822,9 @@ function Painter.each(order: number, fn: (number, CFrame) -> ())
 	end
 end
 
--- How many pieces exist, for the test overlay.
-function Painter.count(): number
-	return made
+-- How many pieces of effects exist, and how many of them are on screen.
+function Painter.count(): (number, number)
+	return made, held
 end
 
 return Painter
