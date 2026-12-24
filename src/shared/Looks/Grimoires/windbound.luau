@@ -4,61 +4,74 @@
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
 local Ink = require(script.Parent.Shared.Ink)
+local Sketch = require(script.Parent.Shared.Sketch)
 
 local AIR, WHITE, TEAL = Color3.fromHex("7FE3C4"), Color3.fromHex("E3FFF4"), Color3.fromHex("2FA08F")
 -- long feathers: angle while spread, angle while folded, length
 local LONG = { { 24, -22, 1.02 }, { 2, -40, 1.14 }, { -21, -56, 1.16 }, { -45, -70, 1.08 }, { -68, -82, 0.96 } }
 
-local INK, POPPY, LINE = Color3.fromHex("2F5375"), Color3.fromHex("EC5A4E"), Color3.fromHex("6F93A8")
+local POPPY, DEEP, LINE, GLOW = Color3.fromHex("C23A30"), Color3.fromHex("8A2630"), Color3.fromHex("3C6E78"), Color3.fromHex("1F5662")
 
 -- ───── what the pages show ─────
-local function gull(p: Ink.Pen, x: number, y: number, size: number, t: number, color: Color3, k: number)
-	if x > -0.95 and x < 0.95 then
-		local beat = math.sin(t * 9 + y * 7)
-		local tip = y + size * (0.28 + 0.4 * beat)
-		p:trace({ { x - size, tip }, { x - size * 0.5, y + size * 0.3 }, { x, y }, { x + size * 0.5, y + size * 0.3 }, { x + size, tip } }, 0.14, color, 1, k)
+-- 1: a watchtower, and the storm that walks toward it
+local function tower(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	l:line(-0.95 * k, -1.0, 0.95 * k, -1.0, 0.13, LINE)
+	for _, side in { 1, -1 } do
+		l:line(side * 0.34, -0.96, side * 0.27, 0.42 * k, 0.12, TEAL)
+		l:line(side * 0.27, 0.42 * k, side * 0.42, 0.62 * k, 0.12, TEAL)
 	end
-end
--- 1: a windmill turns, gulls cross the other page
-local function mill(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	l:line(-0.95, -0.92, -0.95 + 1.9 * k, -0.92, 0.12, TEAL)
-	l:line(-0.36, -0.86, -0.17, 0.15 * k, 0.2, INK)
-	l:line(0.36, -0.86, 0.17, 0.15 * k, 0.2, INK)
-	l:box(0, -0.42, 0.46 * k, 0.9 * k, 0, LINE, 1, -0.004)
-	for i = 1, 4 do
-		local a = i * math.pi / 2 - t * 2.6
-		local cx, sy = math.cos(a), math.sin(a)
-		l:line(0, 0.22, cx * 0.86 * k, 0.22 + sy * 0.86 * k, 0.08, INK, 1, 0.02)
-		l:box(cx * 0.55 - sy * 0.12, 0.22 + sy * 0.55 + cx * 0.12, 0.56 * k, 0.24, math.deg(a), POPPY, 1, 0.014)
+	for i = -1, 1 do
+		l:box(i * 0.32, 0.78, 0.2 * k, 0.24 * k, 0, TEAL)
 	end
-	l:oval(0, 0.22, 0.24, 0.24, 0, INK, k, 0.036)
-	for i, g in { { 0, 0.55, 0.34 }, { 0.36, -0.05, 0.44 }, { 0.7, -0.6, 0.3 } } do
-		gull(r, ((t / 3.4 + g[1]) % 1) * 2.6 - 1.3, g[2] + math.sin(t * 1.7 + i) * 0.1, g[3], t, if i == 2 then INK else TEAL, k)
+	l:line(-0.46 * k, 0.64, 0.46 * k, 0.64, 0.1, TEAL, 1, 0.01)
+	for i = 0, 2 do
+		l:line(-0.24 + i * 0.12, -0.7 + i * 0.36, 0.06 + i * 0.1, -0.7 + i * 0.36, 0.05, LINE, k)
 	end
-end
--- 2: a dandelion lets go of its seeds, and they sail over to the other page
-local function clockFlower(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	local sway = math.sin(t * 1.8) * 0.08
-	l:trace({ { -0.4, -1.05 }, { -0.36, -0.6 }, { -0.42 + sway, -0.05 } }, 0.11, TEAL, k)
-	l:petal(-0.38, -0.95, 0.5 * k, 0.17, 40, TEAL)
-	for i = 1, 8 do
-		local a = i * math.pi / 4 + t * 0.2
-		l:line(-0.42 + sway, 0.05, -0.42 + sway + math.cos(a) * 0.4 * k, 0.05 + math.sin(a) * 0.4 * k, 0.07, INK, 0.9, 0.01)
+	-- somebody is still up there
+	l:box(0, 0.2, 0.15, 0.3 * k, 0, Color3.fromHex("FFB84A"), 0.75 + 0.25 * math.sin(t * 9), 0.02, "neon")
+	-- the storm: rings that get wider toward the top
+	local lean = math.sin(t * 0.7) * 0.12
+	for j = 0, 7 do
+		local half = (0.1 + j * 0.1) * k
+		local x = lean * j * 0.3 + math.sin(t * 3.2 - j * 0.7) * 0.1
+		local y = -0.96 + j * 0.27
+		local run = (t * 1.5 + j * 0.29) % 1
+		r:line(x - half, y, x + half, y + 0.05, 0.09, if j % 2 == 0 then TEAL else LINE)
+		local a = x - half + run * half * 2
+		r:line(a - half * 0.3, y + 0.02, a + half * 0.3, y + 0.04, 0.1, AIR, math.sin(run * math.pi), 0.03, "neon")
 	end
-	l:oval(-0.42 + sway, 0.05, 0.22, 0.22, 0, POPPY, k, 0.03)
 	for i = 1, 5 do
-		local x = (t / 3.6 + i * 0.2) % 1
-		local at, y = -0.2 + x * 3.4, 0.05 + x * 0.5 + math.sin(t * 2.4 + i * 2) * 0.22 - (i % 3) * 0.22
-		local p, px = l, at
-		if at > 1.05 then
-			p, px = r, at - 2.15
+		-- stones and beams it has picked up
+		local a = t * 2.4 + i * 1.26
+		local up = (i * 0.618) % 1
+		r:box(lean + math.cos(a) * (0.3 + up * 0.5), -0.7 + up * 1.6, 0.12, 0.2, t * 160 + i * 50, WHITE, k * (0.45 + 0.45 * math.sin(a)), 0.03)
+	end
+end
+-- 2: a torn banner on a spear. The wind takes shreds of it over to the other page
+local function banner(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	l:line(-0.66, -1.08, -0.6, 0.86 * k, 0.09, LINE, 1, 0.01)
+	l:petal(-0.6, 0.8 * k, 0.4, 0.17, 88, WHITE, k, 0.024)
+	for row = 0, 4 do
+		local points = {}
+		local long = 1.36 - (row % 3) * 0.2 - row * 0.05
+		for j = 0, 5 do
+			local u = j / 5
+			points[j + 1] = { -0.58 + u * long, 0.68 - row * 0.165 + math.sin(u * 5 - t * 5 + row * 0.24) * 0.1 * u - u * 0.08 }
 		end
-		if px > -0.9 and px < 0.9 and y < 1 then
-			p:line(px, y, px + 0.05, y - 0.26, 0.05, INK, k)
-			for j = -1, 1 do
-				p:line(px, y, px + j * 0.15, y + 0.17, 0.05, INK, k)
-			end
+		l:trace(points, 0.18, if row == 2 then DEEP else POPPY, k, 1, 0.014 + row * 0.001)
+	end
+	l:letter(4, -0.1 + math.sin(t * 5) * 0.02, 0.34 + math.sin(-t * 5 + 1.6) * 0.04, 0.5, Color3.fromHex("FFC45A"), k, 1, 0.05, "neon")
+	for i = 1, 6 do
+		local x = (t * 0.34 + i * 0.167) % 1
+		local p, px = Sketch.over(l, r, 0.42 + x * 0.6)
+		local y = 0.5 - ((i * 0.618) % 1) * 1.0 + math.sin(t * 2.6 + i * 2) * 0.16
+		if math.abs(px) < 0.86 then
+			p:box(px, y, 0.24, 0.13, math.sin(t * 6 + i) * 50, if i % 2 == 0 then POPPY else DEEP, k * math.min(1, (1 - x) * 5), 0.02)
 		end
+	end
+	for i = 0, 2 do
+		local go = (t * 0.7 + i * 0.33) % 1
+		r:line(-0.9 + go * 1.2, 0.74 - i * 0.66, -0.4 + go * 1.2, 0.78 - i * 0.66, 0.05, AIR, k * math.sin(go * math.pi), 0.004, "neon")
 	end
 end
 -- 3: gusts draw their own curls
@@ -71,7 +84,8 @@ local function gusts(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 			for j, q in CURL do
 				points[j] = { q[1] * (1 - i * 0.24), -0.72 + i * 0.86 + q[2] * (1 - i * 0.2) }
 			end
-			p:part(points, x * 1.7 - 0.7, x * 1.7, 0.15, if (i + n) % 2 == 0 then INK else TEAL, k)
+			p:trace(points, 0.05, LINE, k)
+			p:part(points, x * 1.7 - 0.7, x * 1.7, 0.13, if (i + n) % 2 == 0 then AIR else TEAL, k, 0.02, "neon")
 		end
 	end
 end
@@ -95,9 +109,9 @@ return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local bright = rank >= 2
 	s:palette({
-		plume = "D9E6E8", plume2 = "B9D9E2", plume3 = "94C7D8", tip = if rank >= 1 then "F6BE4E" else "5CC4C6", tip2 = if rank >= 1 then "FFE09A" else "8EDBDA", quill = if bright then "7FE3C4" else "9CC9D6",
-		board = "35527E", boardDeep = "223A5E", gold = if rank >= 4 then "FFC83F" else "E3A63C", goldPale = "FFE7A8", gem = "7FE3C4", wood = "B98350", red = "FF7466", cream = "FFF3D2",
-		page = "D6CCAB", pageEdge = "B9B79F", pageLine = "6F93A8", ink = "35527E", sash = "FF7466",
+		plume = "5E7C8E", plume2 = "466478", plume3 = "324C62", tip = if rank >= 1 then "D9A23C" else "4FCFC0", tip2 = if rank >= 1 then "F2D08A" else "7FE0D4", quill = if bright then "7FE3C4" else "86A8B8",
+		board = "1B2C48", boardDeep = "0E1A2E", gold = if rank >= 4 then "F0B040" else "C08E3C", goldPale = "F2D08A", gem = "5FE0BE", wood = "4A3A34", red = "2FA08F", cream = "8FA8B4", gilt = if rank >= 4 then "FFC04A" else "D9A24A",
+		page = "16272E", pageEdge = "44687A", pageLine = "3F8C8C", ink = "35527E", sash = "A83230",
 	})
 	local b = Binding.new(s, { w = 1.9, thick = 0.5, pw = 1.46, ph = 1.84, py = -0.06, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 
@@ -247,7 +261,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── aura: down feathers, thin lines of wind, and wings of light when it gives everything ─────
 	s:aura(function(d, t, c)
 		local wind, ring, down = Binding.drive(c)
-		Ink.show(b, d, t, c, { mill, clockFlower, gusts }, { rank = rank, corner = corner, sign = sign, hot = wind, shine = AIR, words = LINE })
+		Ink.show(b, d, t, c, { tower, banner, gusts }, { rank = rank, corner = corner, sign = sign, hot = wind, shine = GLOW, words = LINE, frame = LINE })
 		local power = c.power
 		local spine, wheel0 = c.bone("Spine"), c.bone("Wheel")
 		-- lines of wind bend round the wings

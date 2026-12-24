@@ -4,61 +4,83 @@
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
 local Ink = require(script.Parent.Shared.Ink)
+local Sketch = require(script.Parent.Shared.Sketch)
 local Ease = Kit.Ease
 
 local LIME, PALE, LEAF, PETAL = Color3.fromHex("B6DE4A"), Color3.fromHex("EEFFB0"), Color3.fromHex("6FA83A"), Color3.fromHex("FFD94A")
 -- the crown: x, y, z and width of every ball of leaves. The last two come at level 15
 local PUFFS = { { 0, 1.3, 0, 1.06 }, { -0.56, 1.02, 0.03, 0.8 }, { 0.58, 1.06, -0.02, 0.82 }, { -0.3, 1.62, 0.06, 0.74 }, { 0.36, 1.66, 0.02, 0.78 }, { -0.92, 1.36, 0.02, 0.62 }, { 0.98, 1.42, 0, 0.64 } }
 
-local INK, BLOOM, LINE, EARTH = Color3.fromHex("3F5A22"), Color3.fromHex("E8527A"), Color3.fromHex("8E7440"), Color3.fromHex("6A4526")
+local INK, BLOOM, LINE, EARTH, GLOW = Color3.fromHex("7E8A78"), Color3.fromHex("E8A03C"), Color3.fromHex("6E5A36"), Color3.fromHex("4E3A26"), Color3.fromHex("3C5A1C")
 
 -- ───── what the pages show ─────
--- 1: a seed climbs out of the ground leaf by leaf, a flower opens and shuts
-local function garden(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	local x = (t / 4.6) % 1
-	local grow = math.clamp(x * 1.7, 0, 1) * k
-	local fade = math.clamp((1 - x) * 8, 0, 1)
-	l:box(0, -0.95, 1.7 * k, 0.3, 0, EARTH)
-	l:oval(0, -0.9, 0.26, 0.2, 0, LIME, k, 0.02)
-	local wind = math.sin(t * 2.2) * 0.05
-	l:trace({ { 0, -0.9 }, { -0.06, -0.4 }, { 0.06 + wind, 0.1 }, { wind * 2, 0.62 } }, 0.13, INK, grow, fade)
-	for i, f in { { 0.3, -0.05, -0.42, 30 }, { 0.48, 0.0, -0.12, 150 }, { 0.68, 0.05, 0.16, 34 }, { 0.84, 0.03, 0.4, 146 }, { 0.97, 0.0, 0.62, 90 } } do
-		local open = math.clamp((grow - f[1]) * 7, 0, 1)
-		l:petal(f[2] + wind, f[3], (if i == 5 then 0.5 else 0.62) * open, 0.28 * open, f[4] + math.sin(t * 3 + i) * 5, if i % 2 == 0 then LEAF else INK, fade, 0.016)
+-- 1: roots climb the sword of somebody who never came back, and light runs up in them
+local function sworn(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	l:line(-0.95 * k, -0.98, 0.95 * k, -0.98, 0.17, EARTH)
+	for i = -1, 1, 2 do
+		l:petal(i * 0.2, -0.94, 0.7 * k, 0.24, if i > 0 then 8 else 172, EARTH, 1, 0.004)
 	end
-	local wide = 0.55 + 0.45 * math.sin(t * 1.3)
-	r:line(0, -1.05, 0.02, -0.1, 0.12, INK, k)
-	r:petal(0, -0.75, 0.55 * k, 0.2, 32, LEAF, 1, 0.01)
-	for i = 1, 7 do
-		local a = 90 + (i - 4) * (18 + 33 * wide) + math.sin(t * 1.1) * 6
-		r:petal(0.02, 0.08, 0.66 * k, 0.3, a, if i % 2 == 0 then BLOOM else PETAL, 1, 0.014 + 0.004 * (i % 2))
-	end
-	r:oval(0.02, 0.08, 0.32 * k, 0.32 * k, 0, EARTH, 1, 0.04)
-end
--- 2: a butterfly dances over both pages, a ladybird climbs a stalk
-local function visitors(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	local a = t * 1.15
-	local x, y = math.sin(a) * 1.65, 0.12 + math.sin(a * 2) * 0.42
-	local p, px = l, x + 1.05
-	if x > 0 then
-		p, px = r, x - 1.05
-	end
-	local beat = 0.25 + 0.75 * math.abs(math.sin(t * 8))
-	local tilt = math.cos(a) * -18
+	Sketch.sword(l, 0, 0.5, 1.46, -90, INK, LINE, PALE, k)
 	for side = -1, 1, 2 do
-		p:petal(px, y + 0.04, 0.66 * beat * k, 0.5, 90 - side * 48 + tilt, BLOOM, 1, 0.012)
-		p:petal(px, y - 0.04, 0.46 * beat * k, 0.36, 90 - side * 122 + tilt, PETAL, 1, 0.014)
+		local points = {}
+		for j = 0, 9 do
+			local u = j / 9
+			points[j + 1] = { side * math.cos(u * 8.4) * (0.34 - u * 0.12), -0.96 + u * 1.6 }
+		end
+		l:trace(points, 0.1, LEAF, k, 1, if side > 0 then 0.04 else 0.006)
+		local x = (t * 0.45 + (side + 1) * 0.25) % 1
+		l:part(points, x * 1.4 - 0.4, x * 1.4, 0.06, LIME, k, 0.056, "neon")
 	end
-	p:line(px - 0.04, y - 0.24, px + 0.04, y + 0.26, 0.11, EARTH, k, 0.03)
-	for n, q in { l, r } do
-		for i = 1, 3 do
-			local bx = -0.6 + (i - 1) * 0.6
-			local bend = math.sin(t * 1.9 + i + n) * 0.12
-			q:trace({ { bx, -1.1 }, { bx + bend * 0.4, -0.8 }, { bx + bend, -0.62 + (i % 2) * 0.16 } }, 0.12, if i == 2 then INK else LEAF, k)
+	-- the helm lies on the other page. Two lights look out of it
+	r:arc(0, 0.12, 0.62, 0, 180, 7, 0.17, INK, k)
+	for _, side in { 1, -1 } do
+		r:trace({ { side * 0.62, 0.12 }, { side * 0.6, -0.4 }, { side * 0.3, -0.78 } }, 0.17, INK, k)
+		local glow = 0.7 + 0.3 * math.sin(t * 2.1)
+		r:line(side * 0.12, 0.0, side * 0.42, 0.1, 0.12, LIME, k * glow, 0.03, "neon")
+		r:line(side * 0.09, -0.12, side * 0.09, -0.66, 0.05, LINE, k)
+		r:line(side * 0.25, -0.16, side * 0.24, -0.52, 0.05, LINE, k)
+	end
+	r:line(0, 0.74, 0, 0.16, 0.12, LINE, k, 0.02)
+	r:petal(0.02, 0.72, 0.62 * k, 0.2, 62 + 5 * math.sin(t * 1.7), LEAF, 1, 0.01)
+	r:petal(0, 0.72, 0.54 * k, 0.18, 106 + 5 * math.sin(t * 1.7 + 1), LEAF, 1, 0.012)
+	r:trace({ { -0.96, -0.98 }, { -0.7, -0.62 }, { -0.74, -0.1 }, { -0.44, 0.3 }, { -0.36, 0.62 } }, 0.1, LEAF, k, 1, 0.036)
+	r:trace({ { 0.96, -0.98 }, { 0.6, -0.86 }, { 0.36, -0.6 }, { 0.56, -0.24 } }, 0.09, LEAF, k, 1, 0.036)
+end
+-- 2: a tree of light grows branch by branch, and its heart beats on the other page
+local LIMBS: { { number } } = {
+	{ 0, -1.0, 0.02, -0.3, 0, 0.2 }, { 0.02, -0.3, -0.4, 0.16, 1, 0.13 }, { 0.02, -0.3, 0.38, 0.2, 1, 0.13 }, { 0.02, -0.3, 0, 0.4, 1, 0.14 },
+	{ -0.4, 0.16, -0.8, 0.3, 2, 0.09 }, { -0.4, 0.16, -0.46, 0.68, 2, 0.09 }, { 0.38, 0.2, 0.8, 0.36, 2, 0.09 }, { 0.38, 0.2, 0.44, 0.74, 2, 0.09 }, { 0, 0.4, -0.16, 0.96, 2, 0.08 }, { 0, 0.4, 0.2, 0.98, 2, 0.08 },
+}
+local function heartwood(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local beat = math.max(0, math.sin(t * 3)) ^ 6
+	for i, b in LIMBS do
+		local go = math.clamp(k * 3.4 - b[5], 0, 1)
+		if go > 0 then
+			local sway = b[5] * 0.03 * math.sin(t * 1.4 + b[1] * 2)
+			local x1, y1 = b[1] + (b[3] - b[1]) * go + sway, b[2] + (b[4] - b[2]) * go
+			l:line(b[1], b[2], x1, y1, b[6], LINE)
+			l:line(b[1], b[2], x1, y1, b[6] * 0.42, LIME, 0.35 + 0.65 * math.clamp(1 - math.abs((t * 0.95) % 1.05 * 3 - b[5]), 0, 1), 0.026, "neon")
+			if b[5] == 2 and go > 0.9 then
+				l:petal(x1, y1, 0.3, 0.17, 60 + i * 47, LEAF, 1, 0.03)
+				l:petal(x1, y1, 0.26, 0.15, 150 + i * 47, LEAF, 1, 0.034)
+			end
 		end
 	end
-	local climb = (t / 5) % 1
-	r:oval(0.0 + math.sin(t * 1.9 + 4) * 0.12 * climb, -1.05 + climb * 0.5, 0.26, 0.3, 0, BLOOM, k, 0.024)
+	for i = -1, 1 do
+		l:trace({ { 0, -0.98 }, { i * 0.3 + 0.1, -1.1 }, { i * 0.74, -1.02 } }, 0.09, LINE, k)
+	end
+	-- the heart, held by roots
+	for i = 1, 8 do
+		local a = i * 45 + 10
+		local c, n = Sketch.way(a)
+		local c2, n2 = Sketch.way(a + 26)
+		r:trace({ { c * 0.3, n * 0.3 }, { c * 0.58, n * 0.58 }, { c2 * 0.92, n2 * 0.98 } }, 0.1, LINE, k)
+		local x = (t * 0.95 + 0.4) % 1.05
+		r:part({ { c * 0.3, n * 0.3 }, { c * 0.58, n * 0.58 }, { c2 * 0.92, n2 * 0.98 } }, x - 0.3, x + 0.1, 0.05, LIME, k, 0.03, "neon")
+	end
+	r:oval(0, 0, (0.7 + 0.12 * beat) * k, (0.86 + 0.14 * beat) * k, 0, EARTH, 1, 0.03)
+	r:petal(0, -0.3 * k, (0.66 + 0.1 * beat) * k, 0.4 * k, 90, LEAF, 1, 0.044)
+	r:petal(0, -0.2 * k, (0.44 + 0.12 * beat) * k, 0.2 * k, 90, PALE, 1, 0.06, "neon")
 end
 
 -- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
@@ -79,9 +101,9 @@ return function(s: Kit.Builder, tier: number?)
 	local fine = rank >= 4
 	local puffs = if rank >= 3 then 7 else 5
 	s:palette({
-		clay = if fine then "CDBF9F" else "CE6F47", clayPale = if fine then "DACDAF" else "E48A5E", clayDeep = if fine then "B5A78C" else "A24F33", paint = if fine then "2C6FA8" else "FFE9C4", can = if fine then "2C6FA8" else "2F7F8F", canPale = "6FC2C8", gold = "F2B437", goldPale = "FFE7A8",
-		soil = "5A3A28", soilPale = "7A5238", bark = "8A5E3C", barkPale = "B07F52", root = "A9784C", leaf = "6FA83A", leafMid = "85BE45", leafDeep = "43752F", leafPale = if fine then "FFE36B" else "B9E268", petal = "FFD94A", heart = "FFF6CF", fruit = if fine then "FFC83F" else "FF9E3D", label = "F2DDB0",
-		page = "DDCB9B", pageEdge = "B9995F", pageLine = "8E7440", ink = "43752F",
+		clay = if fine then "5E6470" else "524A43", clayPale = if fine then "767C88" else "675D53", clayDeep = if fine then "444954" else "38322D", paint = if fine then "F0B040" else "8A7A5C", can = if fine then "3A5E8A" else "2E4A2A", canPale = "A4CC46", label = "6A5A40", gold = "D9A23C", gilt = if rank >= 3 then "FFC04A" elseif rank >= 1 then "E0A84A" else "A89A6A",
+		soil = "2A1D15", soilPale = "3E2C20", bark = "46342A", barkPale = "65503C", root = "57432F", leaf = "3F6B2A", leafMid = "527F34", leafDeep = "274A1E", leafPale = if fine then "F2C85A" else "8FBF4A", petal = "F2B84A", heart = "FFE9B0", fruit = "FFB43C",
+		page = "1D2516", pageEdge = "566238", pageLine = "6E8E3A", ink = "43752F",
 	})
 	local b = Binding.new(s, { w = 1.96, thick = 0.56, pw = 1.42, ph = 1.86, py = -0.1, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 
@@ -167,9 +189,9 @@ return function(s: Kit.Builder, tier: number?)
 		local q = PUFFS[i]
 		local name, w = "Puff" .. i, q[4]
 		s:bone(name, "Tree", { q[1], q[2], q[3] })
-		s:ball(name, { w * 1.06, w * 0.94, w }, nil, if i % 2 == 1 then "leafMid" else "leaf")
-		s:ball(name, { w * 0.92, w * 0.66, w * 0.9 }, { 0, -w * 0.2, 0.02 }, "leafDeep", { d = 2, shadow = false })
-		s:patch(name, { w * 1.06, w * 0.94, w }, { 0, 0, 0 }, nil, { -0.45, 0.62, -0.6 }, { w * 0.46, w * 0.34 }, "leafPale", { d = 2, shadow = false, line = false })
+		s:ball(name, { w * 1.36, w * 0.56, w * 1.14 }, nil, if i % 2 == 1 then "leafMid" else "leaf")
+		s:ball(name, { w * 1.16, w * 0.4, w * 1.0 }, { 0, -w * 0.13, 0.02 }, "leafDeep", { d = 2, shadow = false })
+		s:ball(name, { w * 0.8, w * 0.2, w * 0.6 }, { -w * 0.12, w * 0.2, -w * 0.12 }, "leafPale", { d = 2, shadow = false, line = false })
 		if rank >= 2 then
 			-- blossoms that stay
 			local a = i * 2.2
@@ -265,7 +287,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── aura: falling leaves, blossoms that open for magic, and roots of light ─────
 	s:aura(function(d, t, c)
 		local life, ring, dirt = Binding.drive(c)
-		Ink.show(b, d, t, c, { garden, visitors }, { rank = rank, corner = corner, sign = sign, hot = life, shine = LIME, words = LINE })
+		Ink.show(b, d, t, c, { sworn, heartwood }, { rank = rank, corner = corner, sign = sign, hot = life, shine = GLOW, words = LINE, frame = EARTH })
 		local power = c.power
 		local spine, crown = c.bone("Spine"), c.bone("Puff1")
 		-- a leaf lets go now and then

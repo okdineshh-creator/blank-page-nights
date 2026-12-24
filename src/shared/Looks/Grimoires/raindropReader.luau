@@ -4,76 +4,86 @@
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
 local Ink = require(script.Parent.Shared.Ink)
+local Sketch = require(script.Parent.Shared.Sketch)
 local Ease = Kit.Ease
 
 local BLUE, LIGHT, WHITE = Color3.fromHex("1FA2FF"), Color3.fromHex("8FDCFF"), Color3.fromHex("EAFBFF")
 local X, Y, R = 1.06, -0.3, 1.02 -- the round part of a cover
 
-local INK, SAIL = Color3.fromHex("1C5E9C"), Color3.fromHex("F2584B")
+local INK, SAIL = Color3.fromHex("2B6699"), Color3.fromHex("8FA9C4")
 
 -- ───── what the pages show ─────
-local function swell(l: Ink.Pen, y: number, t: number, k: number, color: Color3, high: number)
-	local points = {}
-	for i = 0, 6 do
-		local x = -0.9 + i * 0.3
-		points[i + 1] = { x, y + math.sin(x * 4 + t * 2.6) * high }
-	end
-	l:trace(points, 0.15, color, k)
-end
--- 1: a paper boat rides the waves while it rains on the other page
-local function boat(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	local ride, tip = math.sin(-0.4 + t * 2.6) * 0.12, math.sin(t * 2.6 + 0.9) * 12
+-- 1: a black ship fights the sea, and lightning comes down on the other page
+local function storm(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local ride, a = math.sin(-0.4 + t * 2.2) * 0.1, math.rad(math.sin(t * 2.2 + 0.9) * 11)
 	if k > 0.3 then
-		local a = math.rad(tip)
-		local up, along = math.cos(a), -math.sin(a)
-		l:box(0, -0.18 + ride, 0.86 * k, 0.24, tip, SAIL, 1, 0.01)
-		l:box(0, -0.3 + ride, 0.56 * k, 0.16, tip, SAIL, 1, 0.012)
-		l:line(0, -0.1 + ride, along * 0.95, -0.1 + ride + up * 0.95, 0.09, INK, k, 0.014)
-		l:petal(0.1 + along * 0.1, 0.02 + ride, 0.78, 0.44, 76 + tip, WHITE, k, 0.02)
-	end
-	swell(l, -0.42, t, k, BLUE, 0.1)
-	swell(l, -0.68, t + 1.4, k, INK, 0.08)
-	for i = 1, 5 do
-		local x = (t * 0.95 + i * 0.37) % 1
-		local at = -0.66 + ((i * 0.62) % 1.32)
-		if x < 0.72 then
-			local fall = x / 0.72
-			r:oval(at, 0.75 - fall * fall * 1.3, 0.14, 0.36, 0, if i % 2 == 0 then BLUE else INK, k)
-		else
-			local out = (x - 0.72) / 0.28
-			r:oval(at, -0.6, 0.2 + out * 0.5, 0.1 * (1 - out) + 0.03, 0, BLUE, k * (1 - out))
+		local c, n = math.cos(a), math.sin(a)
+		local function stroke(x0: number, y0: number, x1: number, y1: number, width: number, color: Color3, lift: number)
+			l:line(x0 * c - y0 * n, -0.24 + ride + x0 * n + y0 * c, x1 * c - y1 * n, -0.24 + ride + x1 * n + y1 * c, width, color, k, lift)
+		end
+		for i = 0, 2 do
+			stroke(-0.54 + i * 0.1, 0.06 - i * 0.12, 0.6 - i * 0.12, 0.06 - i * 0.12, 0.13, if i == 0 then SAIL else INK, 0.016 + i * 0.002)
+		end
+		stroke(0.58, 0.08, 0.84, 0.26, 0.06, SAIL, 0.014)
+		stroke(-0.16, 0.1, -0.16, 1.0, 0.06, SAIL, 0.014)
+		stroke(0.26, 0.1, 0.26, 0.8, 0.06, SAIL, 0.014)
+		-- torn sails, full of wind
+		for i = 0, 2 do
+			local full = 0.04 * math.sin(t * 5 + i)
+			stroke(-0.44 + i * 0.03, 0.8 - i * 0.2, 0.1 - (i % 2) * 0.14 + full, 0.8 - i * 0.2, 0.17, LIGHT, 0.02)
+			if i < 2 then
+				stroke(0.12, 0.62 - i * 0.18, 0.5 - i * 0.12 + full, 0.62 - i * 0.18, 0.15, BLUE, 0.022)
+			end
 		end
 	end
+	Sketch.wave(l, -0.42, t * 2.6, k, BLUE, 0.1, 0.12, "neon")
+	Sketch.wave(l, -0.64, t * 2.6 + 1.4, k, INK, 0.09, 0.15)
+	-- the other page: rain, a bolt, and the sea it strikes
+	for i = 1, 6 do
+		local x = (t * 1.3 + i * 0.37) % 1
+		local at = -0.6 + ((i * 0.618) % 1) * 1.3 - x * 0.24
+		r:line(at, 0.62 - x * 1.0, at - 0.07, 0.36 - x * 1.0, 0.055, INK, k * math.sin(x * math.pi), 0.004)
+	end
+	local beat = t / 1.4
+	local flash = math.clamp(1 - (beat % 1) * 2.4, 0, 1)
+	if flash > 0.02 then
+		local seed = math.floor(beat)
+		Sketch.bolt(r, 0.06, 1.0, -0.12 + 0.3 * math.sin(seed * 4), -0.4, 5, seed, 0.11, LIGHT, k, flash)
+		r:oval(-0.12 + 0.3 * math.sin(seed * 4), -0.44, 0.5 * flash, 0.16 * flash, 0, WHITE, 1, 0.03)
+	end
+	Sketch.wave(r, -0.46, t * 2.6 + 3, k, BLUE, 0.07, 0.12, "neon")
+	Sketch.wave(r, -0.68, t * 2.6 + 4.4, k * 0.9, INK, 0.07, 0.14)
 end
--- 2: a drop with a face hops from ring to ring
-local function hopper(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	for n, p in { l, r } do
-		local x = (t / 1.1 + (n - 1) * 0.5) % 1
-		local high = math.sin(x * math.pi)
-		local flat = 1 - 0.3 * math.max(0, 1 - high * 5)
-		for i = 0, 1 do
-			local out = (x + i * 0.5) % 1
-			p:arc(0, -0.62, 0.3 + out * 0.55, 180, 360, 5, 0.09, INK, k, 1 - out)
-		end
-		local y = -0.4 + high * 0.75
-		p:oval(0, y, 0.66 / flat * k, 0.66 * flat * k, 0, BLUE, 1, 0.012)
-		p:petal(0, y + 0.1, 0.62 * flat * k, 0.36, 90, BLUE, 1, 0.012)
-		if k > 0.8 then
-			local shut = if (t + n) % 2.6 < 0.14 then 0.2 else 1
-			p:oval(-0.13, y + 0.02, 0.12, 0.2 * shut, 0, WHITE, 1, 0.04)
-			p:oval(0.13, y + 0.02, 0.12, 0.2 * shut, 0, WHITE, 1, 0.04)
-			p:arc(0, y - 0.08, 0.13, 200, 340, 3, 0.06, INK, 1, 1, 0.045)
-		end
+-- 2: a whirlpool, and the trident that made it
+local function whirl(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	Sketch.whirl(l, 0, -0.06, 0.86, -t * 2.4, 3, 0.1, BLUE, k)
+	l:oval(0, -0.06, 0.26 * k, 0.26 * k, 0, WHITE, 1, 0.03)
+	for i = 0, 1 do
+		local out = (t / 1.6 + i * 0.5) % 1
+		r:arc(0, -0.62, 0.2 + out * 0.66, 170, 370, 7, 0.08, INK, k, 1 - out)
+	end
+	local y = math.sin(t * 1.9) * 0.08 - (1 - k) * 0.9
+	r:line(0, -0.62, 0, 0.5 + y, 0.1, SAIL, 1, 0.014)
+	r:line(-0.36 * k, 0.24 + y, 0.36 * k, 0.24 + y, 0.1, SAIL, 1, 0.02)
+	for i = -1, 1 do
+		r:petal(i * 0.36, 0.22 + y, if i == 0 then 0.82 else 0.6, 0.17, 90, if i == 0 then WHITE else LIGHT, k, 0.024)
+	end
+	r:oval(0, 0.24 + y, 0.2, 0.2, 0, BLUE, k, 0.05, "neon")
+	for i = 1, 5 do
+		local x = (t * 0.8 + i * 0.2) % 1
+		local side = math.sin(i * 7.1)
+		r:oval(side * (0.2 + x * 0.5), -0.5 + math.sin(x * math.pi) * 0.7, 0.11, 0.17, side * 30, LIGHT, k * (1 - x), 0.02)
 	end
 end
 
 -- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
 local function corner(p: Ink.Pen, _x: number, _y: number, out: number, up: number, rank: number)
-	-- pearls along the rim
-	local px, py = out * (if up > 0 then 0.52 else 0.86), if up > 0 then 0.62 else -0.5
-	p:oval(px, py, 0.27, 0.27, 0, if rank >= 4 then Color3.fromHex("FFD25E") else WHITE, 1, 0.02)
-	p:oval(px - 0.05, py + 0.05, 0.1, 0.1, 0, BLUE, 1, 0.05)
-	p:oval(px + (if up > 0 then out * 0.17 else -out * 0.14), py - 0.26, 0.17, 0.17, 0, if rank >= 4 then Color3.fromHex("FFD25E") else WHITE, 1, 0.02)
+	-- drops of silver along the rim, gold at the end
+	local color = if rank >= 4 then Color3.fromHex("FFC04A") else SAIL
+	local px, py = out * (if up > 0 then 0.5 else 0.84), if up > 0 then 0.66 else -0.5
+	p:petal(px, py, 0.46, 0.2, if up > 0 then 90 + out * 34 else 90 + out * 14, color, 1, 0.02)
+	p:petal(px + (if up > 0 then out * 0.2 else -out * 0.16), py - 0.3, 0.32, 0.14, if up > 0 then 90 + out * 34 else 90 + out * 40, color, 1, 0.02)
+	p:petal(px, py + 0.03, 0.3, 0.06, if up > 0 then 90 + out * 34 else 90 + out * 14, BLUE, 1, 0.046, "neon")
 end
 local function sign(d: any, at: CFrame, w: number, a: number, i: number, _t: number)
 	d:ball(at, Vector3.new(w * 0.66, w * 0.78, w * 0.5), if i % 2 == 0 then BLUE else LIGHT, a * 0.9, "smooth")
@@ -83,8 +93,8 @@ end
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	s:palette({
-		skin = "174B8F", deep = "0D2C5E", rim = if rank >= 4 then "F0B94A" else "9CBBD9", rimDeep = "7C9DC0", gem = "2E9BF0", gemLight = "7CD0FF", shine = "F4FDFF",
-		page = "9ECBE6", pageEdge = "6FA6D0", pageLine = "4A86B8", film = "57B0E2", ink = "2B6FB5", cloth = "F2554A", cloth2 = "FBE9D0", stick = "7A4A32", cloud = "F3F8FF", cloudLow = "AFC6E4",
+		skin = "122E57", deep = "081A38", rim = if rank >= 4 then "D9A23C" else "6C86A6", rimDeep = "3E5674", gem = "1C78D0", gemLight = "5CC0FF", shine = "D8F2FF",
+		page = "0F2C4A", pageEdge = "2A5A88", pageLine = "3A7CB4", film = "164068", ink = "2B6FB5", cloth = "2A3F70", cloth2 = "4E6A9A", stick = "2E2A38", cloud = "4E5F80", cloudLow = "2E3A56",
 	})
 	local b = Binding.new(s, { w = 2.1, thick = 0.44, pw = 1.8, ph = 1.8, lean = 20, leaves = { 0.985, 0.9, -0.9, -0.985 }, plain = true, flat = true })
 
@@ -154,7 +164,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- loose pages are films of water
 	for i = 1, 4 do
 		local p = Binding.pen(s, "Leaf" .. i, 1)
-		local o = { mat = "smooth", a = 0.82, d = if i < 4 then 1 else 3, shadow = false, line = false }
+		local o = { mat = "smooth", a = 0.9, d = if i < 4 then 1 else 3, shadow = false, line = false }
 		drop(p, 0.78, 1.04, 0, 0.03, "film", o, 0.2)
 		if i == 2 then
 			p:arc(X + 0.2, Y, 0.78, -80, 50, 5, 0.04, 0, 0.05, "gemLight", { mat = "neon", d = 3, shadow = false, line = false })
@@ -242,7 +252,7 @@ return function(s: Kit.Builder, tier: number?)
 	s:aura(function(d, t, c)
 		local rain, ring, spray = Binding.drive(c)
 		local wet = CFrame.new(0, Y, 0)
-		Ink.show(b, d, t, c, { boat, hopper }, { rank = rank, corner = corner, sign = sign, hot = rain, pen = function(name: string, side: number): Ink.Pen
+		Ink.show(b, d, t, c, { storm, whirl }, { rank = rank, corner = corner, sign = sign, hot = rain, pen = function(name: string, side: number): Ink.Pen
 			return Ink.flat(d, c.bone(name) * wet, side, X + 0.2, 0.7)
 		end })
 		local power = c.power

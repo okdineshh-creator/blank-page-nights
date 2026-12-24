@@ -4,73 +4,86 @@
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
 local Ink = require(script.Parent.Shared.Ink)
+local Sketch = require(script.Parent.Shared.Sketch)
 local Ease = Kit.Ease
 
 local LIME, PALE, MUD, STONE = Color3.fromHex("B6DE4A"), Color3.fromHex("EEFFB0"), Color3.fromHex("6B4A2C"), Color3.fromHex("9A8C74")
 
-local INK, CAP, BONE, MOSS = Color3.fromHex("4A3220"), Color3.fromHex("E2532F"), Color3.fromHex("FFF0CF"), Color3.fromHex("6E8F2E")
-local LINE = Color3.fromHex("8A6538")
+local INK, LINE, GLOW = Color3.fromHex("4E3C28"), Color3.fromHex("7A6A50"), Color3.fromHex("4A5A1C")
 
 -- ───── what the pages show ─────
--- 1: a snail crosses both pages and leaves a shining trail, a small one hurries after it
-local function snail(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	for n, p in { l, r } do
-		p:line(-0.95, -0.62, -0.95 + 1.9 * k, -0.62, 0.12, MOSS)
-		for i = 0, 1 do
-			local size = 1 - i * 0.38
-			local at = -1.5 + (((t / 9 + i * 0.5) % 1) * 2 - (n - 1)) * 3
-			local push = math.sin(t * (5 + i * 4)) * 0.06
-			local tail = math.clamp(at - 0.4 * size, -0.95, 0.95)
-			if tail > -0.95 then
-				p:line(math.max(-0.95, tail - 0.9), -0.52, tail, -0.52, 0.08, LIME, 0.9 * k, 0.006, "neon")
-			end
-			if at > -0.95 and at < 0.95 then
-				local low = -0.55
-				p:oval(at, low + 0.13 * size, (1.1 + push * 2) * size, 0.26 * size, 0, INK, k, 0.01)
-				p:oval(at + (0.44 + push) * size, low + 0.29 * size, 0.24 * size, 0.44 * size, -14, INK, k, 0.01)
-				for j = 0, 1 do
-					local x = at + (0.5 + push + j * 0.2) * size
-					p:line(at + (0.44 + push + j * 0.12) * size, low + 0.45 * size, x, low + 0.71 * size, 0.06, INK, k, 0.012)
-					p:oval(x, low + 0.75 * size, 0.14 * size, 0.14 * size, 0, BONE, k, 0.02)
-				end
-				p:oval(at - 0.12 * size, low + 0.47 * size, 0.86 * size, 0.8 * size, 0, if i == 0 then CAP else MOSS, k, 0.02)
-				p:arc(at - 0.12 * size, low + 0.47 * size, 0.24 * size, 200, 520, 6, 0.1 * size, BONE, k, 1, 0.045)
+-- 1: the ground cracks, and a fist of stone comes up
+local CRACK: { { number } } = { { -0.95, -0.72 }, { -0.56, -0.5 }, { -0.3, -0.76 }, { 0.06, -0.46 }, { 0.34, -0.7 }, { 0.62, -0.52 }, { 0.95, -0.66 } }
+local function fist(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local x = (t / 2.8) % 1
+	local rise = if x < 0.3 then 0 elseif x < 0.42 then 1 - (1 - (x - 0.3) / 0.12) ^ 3 elseif x < 0.84 then 1 else 1 - ((x - 0.84) / 0.16) ^ 2
+	local seen = k * math.clamp((1 - x) * 8, 0, 1)
+	-- the crack runs over to the other page
+	l:trace(CRACK, 0.17, INK, k)
+	l:part(CRACK, 0, x * 3.4, 0.08, LIME, seen, 0.024, "neon")
+	for i = 1, 4 do
+		local hop = math.max(0, math.sin((x * 3.2 - i * 0.22) * math.pi)) * (if x < 0.42 then 1 else 0)
+		l:box(-0.86 + i * 0.36, -0.26 + hop * 0.5, 0.24, 0.2, hop * 80 + i * 20, if i % 2 == 0 then STONE else LINE, k, 0.01)
+	end
+	r:line(-0.95 * k, -1.0, 0.95 * k, -1.0, 0.16, INK)
+	if rise > 0.02 then
+		local y = -0.9 + rise * 1.0
+		r:box(0.03, (y - 0.98) / 2, 0.5, y + 0.98, 0, LINE, k, 0.006)
+		r:box(0.02, y + 0.06, 0.94, 0.5, 0, STONE, k, 0.014)
+		for i = 0, 3 do
+			r:box(-0.33 + i * 0.235, y + 0.34 - math.abs(i - 1.4) * 0.03, 0.21, 0.36, 0, if i % 2 == 0 then STONE else LINE, k, 0.022)
+		end
+		r:line(-0.42, y - 0.06, 0.16, y + 0.1, 0.2, LINE, k, 0.034)
+		r:trace({ { 0.3, y - 0.12 }, { 0.12, y - 0.3 }, { 0.2, y - 0.5 }, { 0.04, math.max(-0.92, y - 0.8) } }, 0.06, LIME, k, 1, 0.03, "neon")
+		for i = 1, 6 do
+			local go = math.clamp((x - 0.31) * 3.2, 0, 1)
+			local c, n = Sketch.way(18 + i * 24)
+			local far = 0.4 + go * 0.8
+			if math.abs(c * far) < 0.9 then
+				r:box(c * far, -0.9 + n * far * 1.4 - go * go * 0.9, 0.15, 0.13, go * 240 + i * 40, STONE, k * (1 - go), 0.03)
 			end
 		end
 	end
 end
--- 2: mushrooms shoot up one after the other and duck again
-local function patch(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+-- 2: spikes of rock shoot up one after the other, right across both pages
+local function spikes(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	for n, p in { l, r } do
-		p:line(-0.95, -0.8, -0.95 + 1.9 * k, -0.8, 0.16, INK)
-		for i = 1, 3 do
-			local x = (t * 0.36 + i * 0.29 + n * 0.17) % 1
-			local grow = math.clamp(x * 6, 0, 1) * math.clamp((0.92 - x) * 9, 0, 1) * k
-			local over = grow * (1 + 0.25 * math.sin(math.min(x * 6, 2) * math.pi))
-			local px, tall = -0.62 + (i - 1) * 0.62, (if i == 2 then 1.25 else 0.8) * over
-			if over > 0.05 then
-				p:line(px, -0.78, px, -0.78 + tall, 0.18, BONE, 1, 0.01)
-				p:oval(px, -0.72 + tall, 0.72 * over, 0.46 * over, 0, if i == 2 then CAP else MOSS, 1, 0.02)
-				p:oval(px - 0.1, -0.68 + tall, 0.15 * over, 0.12 * over, 0, BONE, 1, 0.045)
-			end
-		end
-	end
-end
--- 3: something with paws walks up one page and down the other
-local function paws(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	local x = (t / 3.6) % 1
-	for n, p in { l, r } do
+		p:line(-0.95 * k, -1.0, 0.95 * k, -1.0, 0.16, INK)
 		for i = 1, 4 do
-			local age = (x * 11 - (n - 1) * 4 - i) / 4
-			if age > 0 and age < 1.6 then
-				local fade = k * math.min(1, (1.6 - age) * 1.6)
-				local up = if n == 1 then i else 5 - i
-				local px, py = (if i % 2 == 0 then 0.26 else -0.26) + up * 0.1 - 0.25, -1.15 + up * 0.44
-				local size = 1 + 0.4 * math.max(0, 0.2 - age) * 5
-				p:oval(px, py, 0.34 * size, 0.28 * size, 0, INK, fade)
-				for j = -1, 1 do
-					p:oval(px + j * 0.15, py + 0.25 - math.abs(j) * 0.06, 0.12, 0.15, 0, INK, fade)
-				end
+			local x = (t / 2.4 - (n - 1) * 0.3 - i * 0.07) % 1
+			local up = if x < 0.1 then x / 0.1 elseif x < 0.5 then 1 + 0.04 * math.sin(x * 60) * (0.5 - x) else math.max(0, 1 - (x - 0.5) / 0.2)
+			local tall = (if i % 2 == 0 then 1.75 else 1.3) * up * k
+			if tall > 0.1 then
+				local at = -0.72 + (i - 1) * 0.48
+				local a = 90 - (i - 2.5) * 5 + (if n == 1 then -6 else 6)
+				p:petal(at, -1.0, tall, 0.4, a, if i % 2 == 0 then STONE else LINE, 1, 0.006 + i * 0.002)
+				local c, m = Sketch.way(a)
+				p:line(at + c * tall * 0.12 - 0.05, -1.0 + m * tall * 0.12, at + c * tall * 0.86, -1.0 + m * tall * 0.86, 0.06, LIME, up, 0.034, "neon")
+			end
+		end
+	end
+end
+-- 3: something heavy walks up one page and down the other
+local function tracks(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local STEPS = { { 1, -0.4, -0.72 }, { 1, 0.36, -0.12 }, { 1, -0.3, 0.52 }, { 2, 0.36, 0.52 }, { 2, -0.36, -0.12 }, { 2, 0.32, -0.72 } }
+	for i, step in STEPS do
+		local age = (t / 3.6 - i / 6) % 1
+		local seen = k * math.clamp((0.72 - age) * 5, 0, 1)
+		if seen > 0.03 then
+			local p = if step[1] == 1 then l else r
+			local x, y, a = step[2], step[3], if step[1] == 1 then 90 else -90
+			local press = 1 + math.max(0, 1 - age * 14) * 0.4
+			local hot = math.clamp(1 - age * 2.2, 0, 1)
+			for _, crack in { 38, 150, 262 } do
+				local c, n = Sketch.way(crack + i * 31)
+				p:line(x + c * 0.24, y + n * 0.24, x + c * 0.5, y + n * 0.5, 0.06, LIME, seen * hot, 0.01, "neon")
+			end
+			local c0, n0 = Sketch.way(a)
+			p:oval(x - c0 * 0.06, y - n0 * 0.06, 0.42 * press, 0.36 * press, 0, LINE, seen, 0.014)
+			for j = -1, 1 do
+				p:petal(x + c0 * 0.02 - n0 * j * 0.1, y + n0 * 0.02 + c0 * j * 0.1, 0.52 * press, 0.17, a + j * 30, STONE, seen, 0.02)
+				local c, n = Sketch.way(a + j * 30)
+				p:oval(x + c * 0.5 - n0 * j * 0.1, y + n * 0.5 + c0 * j * 0.1, 0.1, 0.1, 0, LIME, seen * (0.4 + 0.6 * hot), 0.04, "neon")
 			end
 		end
 	end
@@ -78,12 +91,13 @@ end
 
 -- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
 local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number, rank: number)
-	-- a small mushroom grows in every corner
-	local cap = if rank >= 4 then Color3.fromHex("FFC83F") else CAP
-	local px, py = x - out * 0.14, y - (if up > 0 then 0.36 else 0.04)
-	p:line(px, py, px, py + 0.24, 0.15, BONE)
-	p:oval(px, py + 0.3, 0.52, 0.34, 0, cap, 1, 0.012)
-	p:oval(px - 0.08, py + 0.33, 0.12, 0.1, 0, BONE, 1, 0.04)
+	-- three splinters of rock in every corner
+	local color = if rank >= 4 then Color3.fromHex("FFC04A") else STONE
+	local turn = math.deg(math.atan2(-up, -out))
+	for i = -1, 1 do
+		p:petal(x + out * 0.05, y + up * 0.05, if i == 0 then 0.74 else 0.56, 0.2, turn + i * 40, if i == 0 then color else LINE, 1, 0.006 - math.abs(i) * 0.004)
+	end
+	p:petal(x + out * 0.02, y + up * 0.02, 0.5, 0.07, turn, LIME, 1, 0.024, "neon")
 end
 local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
 	-- spores
@@ -95,9 +109,9 @@ end
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	s:palette({
-		stone = "8F8270", stoneLight = "B3A68E", stoneDeep = "5C5146", mud = "6B4328", mudDeep = "472B1B", root = "93653A", rootPale = "C69A5E", moss = "7FA636", mossLight = "B4D653", mossPale = "E9F5B4", bone = "F1E4C0", boneDeep = "C9B083",
-		cap = "E8663A", capPale = "FFF0D6", stem = "F4E3C2", worm = "F08F86", wormPale = "FFC0B2", page = "DFCA96", pageEdge = "B7935C", pageLine = "8A6538", ink = "6B4328", lime = "C6E85A",
-		copper = if rank >= 4 then "FFC23C" else "C9783C", crystal = "B5DA4C", crystalDeep = "82B234", petal = "FFE27A",
+		stone = "625B52", stoneLight = "7E7567", stoneDeep = "3A352F", mud = "3E2B1F", mudDeep = "281A13", root = "5E4229", rootPale = "82603C", moss = "4C662A", mossLight = "6E8C38", mossPale = "C8DC8A", bone = "B8A888", boneDeep = "8A7A5C",
+		cap = "8A7F6E", capPale = "C6E85A", stem = "5C5146", worm = "5E564A", wormPale = "8A7F6E", page = "2E2519", pageEdge = "5E4A2E", pageLine = "7A6238", ink = "6B4328", lime = "B6E04A", gilt = if rank >= 4 then "FFC04A" elseif rank >= 1 then "D08A4A" else "A89672",
+		copper = if rank >= 4 then "F0B040" else "A8683A", crystal = "A4CC46", crystalDeep = "6E9C2E", petal = "F2C85A",
 	})
 	local b = Binding.new(s, { w = 2.0, thick = 0.66, pw = 1.6, ph = 1.96, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 
@@ -140,16 +154,10 @@ return function(s: Kit.Builder, tier: number?)
 				p:oval(1.0 + i * 0.16, 0.12, 1.02 + i * 0.36, 0.52, 0.17, 0.27, 0.06, "stoneDeep", { mat = "stone", d = 2 })
 			end
 		end
-		-- mushrooms on the outer corner
-		for i, m in { { 1.86, 0.84, 2.02, 1.34, 0.62 }, { 2.02, 0.5, 2.34, 0.8, 0.42 }, { 1.62, 1.1, 1.6, 1.42, 0.32 } } do
-			if side == 1 or i < 3 then
-				p:rod(m[1], m[2], m[3], m[4], m[5] * 0.27, 0.12, "stem", { d = if i == 1 then 1 else 2 })
-				s0:ball(p.bone, { m[5], m[5] * 0.62, m[5] }, { side * m[3], m[4] + 0.04, 0.12 }, "cap", { rot = { 0, 0, side * -14 * i }, d = if i == 1 then 1 else 2 })
-				s0:cyl(p.bone, m[5] * 0.9, 0.05, { side * (m[3] - 0.01), m[4] - 0.03, 0.12 }, "capPale", { rot = { 0, 0, side * -14 * i }, d = 3, shadow = false })
-				for k = -1, if i == 1 then 1 else -1, 2 do
-					s0:ball(p.bone, { m[5] * 0.2, m[5] * 0.12, m[5] * 0.2 }, { side * (m[3] + k * m[5] * 0.25), m[4] + 0.04 + m[5] * (0.27 - math.abs(k) * 0.07), 0.12 + m[5] * 0.16 }, if rank >= 2 then "lime" else "capPale", { d = 3, shadow = false, mat = if rank >= 2 then "neon" else "smooth" })
-				end
-			end
+		-- splinters of rock stand out of the outer corner, lit from inside
+		for i, m in { { 1.72, 0.7, 2.3, 1.6, 0.42 }, { 1.86, 0.36, 2.62, 0.86, 0.34 }, { 1.4, 0.94, 1.62, 1.74, 0.32 } } do
+			p:spike(m[1], m[2], m[3], m[4], m[5], 0.1, if i == 1 then "stoneLight" else "stone", { mat = "stone", d = if i == 3 then 2 else 1 })
+			p:bar(m[1] + (m[3] - m[1]) * 0.2, m[2] + (m[4] - m[2]) * 0.2, m[1] + (m[3] - m[1]) * 0.66, m[2] + (m[4] - m[2]) * 0.66, 0.05, -0.02, 0.1, "lime", { mat = "neon", d = 2, shadow = false, line = false })
 		end
 		if rank >= 1 then
 			-- hammered copper straps
@@ -202,15 +210,19 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	s:ball("Spine", { 0.62, 0.3, 0.46 }, { 0.04, 1.16, 0.22 }, "moss", { mat = "cloth", d = 2 })
 
-	-- the worm
+	-- a small wyrm of stone lives in the spine
 	local worm = s:chain("Worm", "Spine", 5, { 0, 0.86, -0.02 }, { 0, 0.21, 0 })
 	for i, bone in worm do
-		s:ball(bone, { 0.27 - i * 0.008, 0.31, 0.27 - i * 0.008 }, { 0, 0.09, 0 }, if i == 3 then "wormPale" else "worm", { shadow = false })
+		s:ball(bone, { 0.29 - i * 0.012, 0.27, 0.29 - i * 0.012 }, { 0, 0.09, 0 }, if i % 2 == 0 then "wormPale" else "worm", { shadow = false, mat = "stone" })
+		if i < 5 then
+			s:ball(bone, { 0.1, 0.24, 0.12 }, { 0, 0.14, 0.15 }, "stoneLight", { d = 2, shadow = false, rot = { 38, 0, 0 } })
+		end
 	end
+	s:ball("Worm5", { 0.24, 0.2, 0.4 }, { 0, 0.14, -0.14 }, "wormPale", { shadow = false, mat = "stone" })
 	for _, side in { 1, -1 } do
-		s:ball("Worm5", { 0.12, 0.15, 0.08 }, { side * 0.07, 0.15, -0.1 }, "capPale", { d = 2, shadow = false, face = "open" })
-		s:ball("Worm5", { 0.07, 0.1, 0.08 }, { side * 0.07, 0.15, -0.125 }, "14121A", { d = 2, shadow = false, face = "open" })
-		s:box("Worm5", { 0.1, 0.025, 0.05 }, { side * 0.07, 0.14, -0.125 }, "14121A", { d = 2, shadow = false, face = "blink" })
+		s:ball("Worm5", { 0.1, 0.4, 0.1 }, { side * 0.13, 0.32, 0.06 }, "stoneLight", { shadow = false, rot = { 26, 0, side * -20 } })
+		s:ball("Worm5", { 0.12, 0.06, 0.09 }, { side * 0.08, 0.2, -0.24 }, "lime", { d = 2, shadow = false, face = "open", mat = "neon", rot = { 0, 0, side * 24 } })
+		s:box("Worm5", { 0.1, 0.025, 0.05 }, { side * 0.08, 0.2, -0.25 }, "mudDeep", { d = 2, shadow = false, face = "blink" })
 	end
 	s.info.blinks = true
 
@@ -289,7 +301,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── aura: crumbs, pebbles and glow worms ─────
 	s:aura(function(d, t, c)
 		local strong, ring, dirt = Binding.drive(c)
-		Ink.show(b, d, t, c, { snail, patch, paws }, { rank = rank, corner = corner, sign = sign, hot = strong, shine = LIME, words = LINE })
+		Ink.show(b, d, t, c, { fist, spikes, tracks }, { rank = rank, corner = corner, sign = sign, hot = strong, shine = GLOW, words = LINE, frame = INK })
 		local power = c.power
 		local spine = c.bone("Spine")
 		-- crumbs keep falling off the foot

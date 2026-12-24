@@ -4,65 +4,69 @@
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
 local Ink = require(script.Parent.Shared.Ink)
+local Sketch = require(script.Parent.Shared.Sketch)
 
 local FIRE, HEART, RED, SMOKE, SOOT = Color3.fromHex("FF7A1A"), Color3.fromHex("FFD27A"), Color3.fromHex("D8431C"), Color3.fromHex("B9A9B4"), Color3.fromHex("5E505E")
 
-local WOOD, INK, MUG, CREAM = Color3.fromHex("8A4E2A"), Color3.fromHex("5A2B20"), Color3.fromHex("C9452F"), Color3.fromHex("FFF0CC")
-local LINE, FUR = Color3.fromHex("9A5A32"), Color3.fromHex("E0873A")
+local WOOD, INK, MUG = Color3.fromHex("A8683C"), Color3.fromHex("6A3426"), Color3.fromHex("C24A22")
+local LINE, IRON, STEEL, GLOOM, GLOW = Color3.fromHex("8A4426"), Color3.fromHex("6E5450"), Color3.fromHex("A89CA0"), Color3.fromHex("160A0A"), Color3.fromHex("7A2410")
 
 -- ───── what the pages show ─────
-local function steam(p: Ink.Pen, x: number, y: number, t: number, k: number, color: Color3)
-	local points = {}
-	for i = 0, 4 do
-		points[i + 1] = { x + math.sin(t * 3 + i * 1.3) * 0.1, y + i * 0.17 }
-	end
-	p:trace(points, 0.1, color, k, 0.85)
-end
--- 1: a fire that crackles, and a mug that steams beside it
-local function supper(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	l:line(-0.62 * k, -0.95, 0.62 * k, -0.7, 0.22, WOOD)
-	l:line(-0.62 * k, -0.7, 0.62 * k, -0.95, 0.22, INK, 1, 0.016)
-	l:flame(0, -0.8, 1.9 * k * (1 + 0.1 * math.sin(t * 9)), t, RED, FIRE, HEART)
-	r:arc(0.42, -0.42, 0.27, -80, 80, 4, 0.13, MUG, k)
-	r:box(-0.08, -0.42, 0.9 * k, 0.86, 0, MUG, 1, 0.012)
-	r:box(-0.08, -0.06, 0.9 * k, 0.16, 0, CREAM, 1, 0.024)
-	r:box(-0.08, -0.5, 0.9 * k, 0.12, 0, CREAM, 1, 0.024)
-	for i = -1, 1 do
-		steam(r, -0.08 + i * 0.26, 0.14 + math.abs(i) * -0.02, t + i, k, INK)
-	end
-end
--- 2: a cat asleep by the fire. Its tail is awake
-local function cat(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	local breath = 1 + 0.05 * math.sin(t * 2.4)
-	l:line(-0.95, -0.72, -0.95 + 1.9 * k, -0.72, 0.12, LINE)
-	local points = {}
-	for i = 0, 4 do
-		local a = i / 4
-		points[i + 1] = { 0.5 + a * 0.36, -0.55 + a * 0.62 + math.sin(t * 3.1 - a * 2.2) * 0.2 * a }
-	end
-	l:trace(points, 0.17, FUR, k)
-	l:oval(0.08, -0.36, 1.16 * k, 0.72 * breath * k, 0, FUR, 1, 0.012)
-	l:oval(-0.5, -0.36, 0.58 * k, 0.52 * k, 0, FUR, 1, 0.026)
-	if k > 0.6 then
-		l:petal(-0.66, -0.18, 0.3, 0.18, 104, FUR, 1, 0.026)
-		l:petal(-0.36, -0.18, 0.3, 0.18, 76, FUR, 1, 0.026)
-		l:line(-0.68, -0.38, -0.56, -0.38, 0.06, INK, 1, 0.055)
-		l:line(-0.44, -0.38, -0.32, -0.38, 0.06, INK, 1, 0.055)
-		for i = 0, 1 do
-			local x = (t * 0.4 + i * 0.5) % 1
-			l:oval(-0.55 + x * 0.3, 0.1 + x * 0.75, 0.1 + x * 0.16, 0.1 + x * 0.16, 0, INK, 0.8 * math.sin(x * math.pi))
+-- 1: the hammer falls, and the blade on the other page glows again
+local function smith(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local x = (t / 1.5) % 1
+	local up = if x < 0.6 then 1 - (1 - x / 0.6) ^ 2 elseif x < 0.7 then 1 - ((x - 0.6) / 0.1) ^ 2 else 0.14 * math.sin((x - 0.7) / 0.3 * math.pi)
+	local heat = if x > 0.7 then 1 else 1 - x * 0.9
+	-- the anvil with a bar of hot iron on it
+	l:line(-0.86 * k, -0.42, 0.56 * k, -0.42, 0.27, IRON, 1, 0.006)
+	l:box(-0.12, -0.7, 0.46 * k, 0.4, 0, IRON, 1, 0.004)
+	l:line(-0.62 * k, -0.95, 0.4 * k, -0.95, 0.2, IRON, 1, 0.006)
+	l:line(-0.7 * k, -0.23, 0.46 * k, -0.23, 0.11, if heat > 0.8 then HEART else FIRE, 1, 0.03, "neon")
+	-- the hammer swings about a hand that is not on the page
+	local a = 180 - up * 62
+	local c, n = Sketch.way(a)
+	local hx, hy = 0.95 + c * 1.02, 0.02 + n * 1.02
+	l:line(0.92, 0.02, hx, hy, 0.1, WOOD, k, 0.034)
+	l:box(hx, hy, 0.32, 0.48, a, STEEL, k, 0.046)
+	if x > 0.7 then
+		local go = (x - 0.7) / 0.3
+		for i = 1, 8 do
+			local ca, na = Sketch.way(12 + i * 17)
+			local far = go * (0.75 + 0.35 * ((i * 0.618) % 1))
+			local px, py = -0.08 + ca * far, -0.16 + na * far - go * go * 0.36
+			if math.abs(px) < 0.9 then
+				l:line(px, py, px + ca * 0.18, py + (na - go) * 0.18, 0.06, if i % 2 == 0 then HEART else FIRE, 1 - go * go, 0.054, "neon")
+			end
 		end
 	end
-	-- the house on the other page: someone keeps walking past the window
-	r:line(-0.62, 0.02, 0, 0.62 * k, 0.17, MUG)
-	r:line(0.62, 0.02, 0, 0.62 * k, 0.17, MUG)
-	r:box(0, -0.42, 1.0 * k, 0.86 * k, 0, WOOD, 1, 0.008)
-	r:box(0, -0.4, 0.5 * k, 0.46 * k, 0, HEART, 1, 0.024, "neon")
-	local walk = math.sin(t * 1.1)
-	r:oval(walk * 0.18, -0.46, 0.16, 0.34 * k, 0, INK, if math.abs(walk) < 0.94 then 1 else 0, 0.036)
-	for i = 0, 2 do
-		local x = (t * 0.45 + i / 3) % 1
-		r:oval(0.42 + x * 0.2 + math.sin(t * 2 + i) * 0.05, 0.5 + x * 0.55, 0.14 + x * 0.2, 0.14 + x * 0.2, 0, INK, 0.6 * k * math.sin(x * math.pi))
+	Sketch.sword(r, 0, -0.46, 1.5, 90, STEEL:Lerp(RED, heat * 0.85), IRON, FIRE:Lerp(HEART, heat), k)
+	for i = 0, 3 do
+		-- heat rises beside it
+		local go = (t * 0.55 + i / 4) % 1
+		local side = if i % 2 == 0 then 1 else -1
+		local y = -0.5 + go * 1.3
+		r:trace({ { side * 0.44, y - 0.2 }, { side * 0.52, y - 0.06 }, { side * 0.42, y + 0.08 }, { side * 0.5, y + 0.22 } }, 0.06, RED, k, math.sin(go * math.pi) * (0.4 + 0.6 * heat))
+	end
+end
+-- 2: something in the furnace opens its eye
+local function furnace(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	l:arc(0, 0, 0.8, 0, 180, 6, 0.16, IRON, k)
+	for _, side in { 1, -1 } do
+		l:line(side * 0.8, 0, side * 0.8, -0.96 * k, 0.16, IRON)
+	end
+	l:line(-0.96 * k, -1.02, 0.96 * k, -1.02, 0.16, IRON, 1, 0.02)
+	for i = -1, 1 do
+		l:flame(i * 0.42, -0.94, (1.4 - math.abs(i) * 0.5) * k * (1 + 0.1 * math.sin(t * 6 + i * 2)), t + i * 2, RED, FIRE, HEART)
+	end
+	for i = 0, 6 do
+		-- fire stands round it
+		local a = 20 + i * 23.3
+		local c, n = Sketch.way(a)
+		r:petal(c * 0.72, 0.1 + n * 0.4, (0.44 + 0.14 * math.sin(t * 8 + i * 2.2)) * k, 0.2, 90 + (a - 90) * 0.4, if i % 2 == 0 then RED else FIRE, 1, 0.004)
+	end
+	Sketch.eye(r, 0, -0.12, 0.84, t, k, FIRE, HEART, GLOOM)
+	for i = -1, 1 do
+		r:line(i * 0.5 - 0.16, -0.74 - math.abs(i) * -0.08, i * 0.5 + 0.16, -0.78 - math.abs(i) * -0.08, 0.08, RED, k)
 	end
 end
 
@@ -75,20 +79,19 @@ local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number,
 	p:box(x - out * 0.03, y - up * 0.24, 0.19, 0.22, 0, INK)
 end
 local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
-	-- it is fond of its reader
-	local cf = at * CFrame.Angles(0, 0, math.sin(t * 3 + i) * 0.25)
-	d:box(cf * CFrame.Angles(0, 0, math.pi / 4), Vector3.new(w * 0.5, w * 0.5, w * 0.3), FIRE, a)
-	d:ball(cf * CFrame.new(-w * 0.19, w * 0.2, 0), Vector3.new(w * 0.54, w * 0.54, w * 0.3), FIRE, a)
-	d:ball(cf * CFrame.new(w * 0.19, w * 0.2, 0), Vector3.new(w * 0.54, w * 0.54, w * 0.3), FIRE, a)
+	-- sparks off the anvil
+	local cf = at * CFrame.Angles(0, 0, math.sin(t * 5 + i) * 0.5)
+	d:ball(cf, Vector3.new(w * 0.4, w * 1.05, w * 0.3), if i % 2 == 0 then FIRE else RED, a)
+	d:ball(cf * CFrame.new(0, -w * 0.16, w * 0.1), Vector3.new(w * 0.2, w * 0.56, w * 0.3), HEART, a)
 end
 
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local gold = rank >= 4
 	s:palette({
-		brick = "B84A30", brickPale = "D96E4C", brickDark = "8E3526", mortar = if rank >= 2 then "E2501A" else "5A2A24", stone = if gold then "FFC84A" else "E0C9A4", stoneDeep = if gold then "D98E22" else "AD8F6A",
-		soot = "1E0F12", lining = "6E2C26", wood = "8A552F", woodPale = "BD8045", log = "5C3522", logEnd = "D9A566", iron = "2F2832", brass = if gold then "FFC84A" else "D9993A", brassPale = "FFE7A8", pot = "C4623F",
-		page = "EBD3A0", pageEdge = "C39552", pageLine = "9A5A32", ink = "8E3526", flame = "FF7A1A", ember = "FFB04A", sock = "D8343A", wool = "FFF1DC", lamp = "FFD98A",
+		brick = "4C3532", brickPale = "644740", brickDark = "372522", mortar = if rank >= 2 then "E2501A" else "8E3212", stone = if gold then "D9A23C" else "6E645F", stoneDeep = if gold then "A8741E" else "4A423F", gilt = if gold then "FFC04A" elseif rank >= 1 then "E0A048" else "A87E62",
+		soot = "140A0C", lining = "3A1A16", wood = "33241F", woodPale = "56403A", log = "2E1C16", logEnd = "D9A566", iron = "2F2832", brass = if gold then "F0B040" else "B9803A", brassPale = "F2C878", pot = "3E3436",
+		page = "28130F", pageEdge = "6E3F20", pageLine = "A84E26", ink = "8E3526", flame = "FF7A1A", ember = "FF9A3A", sock = "D8343A", wool = "D8C4A8", lamp = "FFB85A",
 	})
 	local b = Binding.new(s, { w = 1.96, thick = 0.56, pw = 1.56, ph = 1.84, py = -0.06, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 
@@ -188,12 +191,12 @@ return function(s: Kit.Builder, tier: number?)
 	s:ball("Grate", { 0.56, 0.2, 0.34 }, { 0, 0.05, -0.08 }, "ember", { mat = "neon", shadow = false })
 	s:cyl("Grate", 0.06, 0.9, { 0, -0.12, -0.24 }, "iron", { mat = "metal", rot = { 0, 0, 90 }, d = 2 })
 
-	-- a sock hung up to dry
+	-- a small lantern on a chain
 	local sock = s:chain("Sock", "CoverF", 2, { 1.78, 1.04, 0.46 }, { 0, -0.34, 0 })
-	s:cyl(sock[1], 0.27, 0.13, { 0, -0.07, 0 }, "wool", { mat = "cloth", d = 2 })
-	s:cyl(sock[1], 0.22, 0.32, { 0, -0.24, 0 }, "sock", { mat = "cloth" })
-	s:ball(sock[2], { 0.4, 0.23, 0.23 }, { -0.08, -0.06, 0 }, "sock", { mat = "cloth", rot = { 0, 0, 14 } })
-	s:ball(sock[2], { 0.17, 0.19, 0.24 }, { -0.21, -0.1, 0 }, "wool", { mat = "cloth", d = 2 })
+	s:cyl(sock[1], 0.06, 0.36, { 0, -0.18, 0 }, "iron", { mat = "metal", shadow = false })
+	s:ball(sock[2], { 0.34, 0.2, 0.34 }, { 0, -0.02, 0 }, "iron", { mat = "metal" })
+	s:cyl(sock[2], 0.22, 0.28, { 0, -0.18, 0 }, "lamp", { mat = "neon", shadow = false })
+	s:cyl(sock[2], 0.3, 0.07, { 0, -0.35, 0 }, "iron", { mat = "metal", d = 2 })
 	s:sway(sock, { stiff = 38, damp = 3.2, lift = 60, wind = 9 })
 
 	-- chain with a poker; from level 10 a kettle hangs on it
@@ -251,7 +254,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── aura: fire in three places and smoke above ─────
 	s:aura(function(d, t, c)
 		local heat, ring, breath = Binding.drive(c)
-		Ink.show(b, d, t, c, { supper, cat }, { rank = rank, corner = corner, sign = sign, hot = heat, shine = HEART, words = LINE })
+		Ink.show(b, d, t, c, { smith, furnace }, { rank = rank, corner = corner, sign = sign, hot = heat, shine = GLOW, words = LINE, frame = INK })
 		local power, open = c.power, Binding.ajar(c)
 		local spine, grate = c.bone("Spine"), c.bone("Grate")
 		local main, light = if gold then Color3.fromHex("FFA11A") else FIRE, if gold then Color3.fromHex("FFF0B8") else HEART

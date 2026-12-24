@@ -4,8 +4,9 @@
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
 local Ink = require(script.Parent.Shared.Ink)
+local Sketch = require(script.Parent.Shared.Sketch)
 
-local WATER, PALE, DEEP, PINK = Color3.fromHex("1FA2FF"), Color3.fromHex("A6E6FF"), Color3.fromHex("1466C4"), Color3.fromHex("FFB3A0")
+local WATER, PALE, DEEP, PINK = Color3.fromHex("1FA2FF"), Color3.fromHex("A6E6FF"), Color3.fromHex("1466C4"), Color3.fromHex("FF9A5C")
 -- the four arms: name, side, first turn, then how each joint bends
 local ARMS = {
 	{ "ArmA", 1, -52, { 16, 10, -34, -46, -40 } }, { "ArmB", -1, -52, { 16, 10, -34, -46, -40 } }, { "ArmC", 1, -122, { -14, -8, 36, 46, 40 } }, { "ArmD", -1, -122, { -14, -8, 36, 46, 40 } },
@@ -14,70 +15,86 @@ local ARMS = {
 -- length of each rib from the middle one outward
 local LONG = { 2.08, 2.03, 1.88, 1.64 }
 
-local INK, CORAL, LINE = Color3.fromHex("14506E"), Color3.fromHex("F0604C"), Color3.fromHex("3D8AA0")
+local INK, LINE, GLOW = Color3.fromHex("1F6A86"), Color3.fromHex("2F8A98"), Color3.fromHex("0F4A5C")
 
 -- ───── what the pages show ─────
-local function fish(p: Ink.Pen, x: number, y: number, long: number, t: number, color: Color3, k: number)
-	if x > -0.95 and x < 0.95 then
-		local wag = math.sin(t * 11 + y * 5) * 16
-		p:oval(x, y, long, long * 0.52, wag * 0.25, color, k, 0.01)
-		p:petal(x - long * 0.36, y, long * 0.46, long * 0.24, 152 + wag, color, k, 0.012)
-		p:petal(x - long * 0.36, y, long * 0.46, long * 0.24, 208 + wag, color, k, 0.012)
-		p:oval(x + long * 0.27, y + long * 0.07, 0.11, 0.11, 0, INK, k, 0.05)
-	end
-end
--- 1: a shoal swims from one page to the other
-local function shoal(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	for i, f in { { 0, 0.42, 0.72 }, { 0.19, -0.1, 0.92 }, { 0.42, -0.72, 0.62 }, { 0.6, 0.62, 0.6 } } do
-		local x = ((t / 5.2 + f[1]) % 1) * 4.8 - 1.5
-		local y = f[2] + math.sin(t * 2 + i * 2) * 0.12
-		local color = if i % 2 == 0 then CORAL else WATER
-		fish(l, x, y, f[3], t, color, k)
-		fish(r, x - 2.1, y, f[3], t, color, k)
-	end
-	for i = 1, 4 do
-		local x = (t * 0.5 + i * 0.27) % 1
-		local p = if i % 2 == 0 then l else r
-		p:arc(-0.7 + i * 0.32, -0.95 + x * 1.9, 0.07 + 0.05 * (i % 3), 0, 360, 5, 0.05, INK, k, math.sin(x * math.pi))
-	end
-end
--- 2: a whale breathes out, and the tail of another one slaps the water
-local function whale(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+-- 1: fins cut through the water, and something larger follows below
+local function hunters(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	for n, p in { l, r } do
-		local points = {}
-		for i = 0, 6 do
-			local x = -0.95 + i * 0.316
-			points[i + 1] = { x, -0.62 + math.sin(x * 5 - t * 2.4 + n) * 0.09 }
+		Sketch.wave(p, 0.12, t * 2 + n * 1.3, k, WATER, 0.05, 0.1, "neon")
+	end
+	for i = 1, 3 do
+		local go = (t * 0.2 + i * 0.36) % 1
+		local p, x = Sketch.over(l, r, 1.04 - go * 1.08)
+		if math.abs(x) < 0.72 then
+			local y = 0.12 + math.sin(t * 3 + i) * 0.04
+			local size = (if i == 2 then 1.15 else 0.85) * k
+			p:petal(x + 0.1, y - 0.02, 0.66 * size, 0.36 * size, 66, INK, 1, 0.006)
+			p:line(x - 0.18 * size, y, x + 0.24 * size, y + 0.56 * size, 0.1, PALE, 1, 0.02)
+			p:line(x + 0.24 * size, y + 0.56 * size, x + 0.22 * size, y, 0.08, LINE, 1, 0.018)
+			p:line(x + 0.32, y - 0.12, x + 0.66, y - 0.15, 0.05, PALE, 0.7 * k)
 		end
-		p:trace(points, 0.16, WATER, k, 1, 0.03)
 	end
-	local rise = math.sin(t * 1.4) * 0.09
-	l:oval(-0.05, -0.36 + rise, 1.4 * k, 0.8 * k, 0, INK, 1, 0.01)
-	l:petal(0.45, -0.3 + rise, 0.55 * k, 0.2, 38, INK, 1, 0.012)
-	l:petal(0.78, 0.02 + rise, 0.34 * k, 0.17, 10, INK, 1, 0.014)
-	l:petal(0.78, 0.02 + rise, 0.34 * k, 0.17, 100, INK, 1, 0.014)
-	l:oval(-0.46, -0.3 + rise, 0.12, 0.12, 0, PALE, k, 0.05)
-	local blow = math.clamp(math.sin(t * 1.4 + 0.6) * 1.6, 0, 1) * k
-	for i = -1, 1 do
-		l:trace({ { -0.22, 0.06 + rise }, { -0.22 + i * 0.12, 0.42 + rise }, { -0.22 + i * 0.36, 0.72 - math.abs(i) * 0.16 + rise } }, 0.12, WATER, blow)
+	-- the long one under them
+	local lead = (t * 0.13) % 1
+	for i = 0, 8 do
+		local p, x = Sketch.over(l, r, 1.12 - lead * 1.5 + i * 0.042)
+		if math.abs(x) < 0.94 then
+			local y = -0.62 + math.sin(t * 1.6 - i * 0.6) * 0.1
+			local w = 0.42 - math.abs(i - 2) * 0.05
+			p:oval(x, y, 0.3 * k, w * k, 0, INK, 1, 0.004 + i * 0.001)
+			if i == 1 then
+				p:oval(x, y + 0.04, 0.13, 0.09, -14, PINK, k, 0.03, "neon")
+			elseif i > 2 and i % 2 == 1 then
+				p:petal(x, y + w * 0.36, 0.2 * k, 0.1, 70, LINE, 1, 0.012)
+			end
+		end
 	end
-	local slap = math.abs(math.sin(t * 1.9))
-	r:line(0, -0.6, 0.04, -0.6 + 0.9 * k, 0.26, INK, 1, 0.01)
-	r:petal(0.04, 0.24, 0.8 * k, 0.34, 28 + slap * 26, INK, 1, 0.014)
-	r:petal(0.04, 0.24, 0.8 * k, 0.34, 152 - slap * 26, INK, 1, 0.014)
-	for i = -1, 1, 2 do
-		r:oval(i * (0.4 + slap * 0.25), -0.3 + slap * 0.36, 0.15, 0.2, i * 30, WATER, k * (1 - slap * 0.6))
+end
+-- 2: a sea serpent. Its back comes out of the water again and again, all the way to the other page
+local function serpent(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local function arch(p: Ink.Pen, x: number, i: number)
+		local high = (0.5 + 0.2 * math.sin(t * 1.7 - i * 1.15)) * k
+		local points = {}
+		for j = 0, 5 do
+			local a = math.pi * j / 5
+			points[j + 1] = { x - math.cos(a) * 0.38, -0.62 + math.sin(a) * high * 1.3 }
+		end
+		p:trace(points, 0.27, INK, 1, 1, 0.006)
+		p:trace(points, 0.07, WATER, 1, 1, 0.03, "neon")
+		for j = 1, 3 do
+			local a = 45 * j
+			local c, n = Sketch.way(180 - a)
+			p:petal(x + c * 0.44, -0.62 + n * (high * 1.3 + 0.08), 0.24 * k, 0.12, 180 - a, LINE, 1, 0.01)
+		end
+	end
+	arch(l, 0.52, 1)
+	arch(r, -0.42, 2)
+	arch(r, 0.5, 3)
+	-- neck and head
+	local sway = math.sin(t * 1.7) * 0.08
+	local hx, hy = -0.46 + sway, 0.52 + math.sin(t * 1.7 + 0.8) * 0.06
+	l:trace({ { -0.16, -0.62 }, { -0.1, -0.1 }, { -0.22 + sway * 0.5, 0.34 }, { hx + 0.06, hy } }, 0.27, INK, k, 1, 0.006)
+	l:trace({ { -0.02, -0.62 }, { 0.04, -0.08 }, { -0.1 + sway * 0.5, 0.42 }, { hx + 0.14, hy + 0.12 } }, 0.06, WATER, k, 1, 0.03, "neon")
+	local jaw = 14 + 10 * math.sin(t * 2.3)
+	l:petal(hx + 0.12, hy + 0.04, 0.66 * k, 0.26, 176, INK, 1, 0.02)
+	l:petal(hx + 0.1, hy - 0.04, 0.5 * k, 0.16, 182 + jaw, LINE, 1, 0.016)
+	l:petal(hx + 0.1, hy + 0.08, 0.46 * k, 0.12, 40, PALE, 1, 0.03)
+	l:petal(hx + 0.12, hy + 0.02, 0.36 * k, 0.11, 8, PALE, 1, 0.03)
+	l:oval(hx - 0.06, hy + 0.08, 0.12, 0.08, 14, PINK, k, 0.05, "neon")
+	for n, p in { l, r } do
+		Sketch.wave(p, -0.66, t * 2.2 + n * 1.7, k, WATER, 0.06, 0.12, "neon")
+		Sketch.wave(p, -0.9, t * 2.2 + n * 1.7 + 1.5, k, LINE, 0.06, 0.13)
 	end
 end
 
 -- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
 local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number, rank: number)
-	-- a scallop shell
-	local color = if rank >= 4 then Color3.fromHex("FFC94D") else CORAL
-	local turn = math.deg(math.atan2(-up, -out))
-	for i = -1, 1 do
-		p:petal(x + out * 0.04, y + up * 0.04, if i == 0 then 0.6 else 0.52, 0.25, turn + i * 34, if i == 0 then PINK else color, 1, 0.004 * i)
-	end
+	-- a wave that breaks
+	local color = if rank >= 4 then Color3.fromHex("FFC04A") else WATER
+	p:petal(x + out * 0.04, y, 0.7, 0.22, if out > 0 then 180 else 0, color)
+	p:petal(x + out * 0.04, y, 0.62, 0.22, -90 * up, color)
+	p:petal(x - out * 0.06, y - up * 0.06, 0.46, 0.15, math.deg(math.atan2(-up, -out)), PALE, 1, 0.014)
 end
 local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
 	-- bubbles
@@ -91,9 +108,9 @@ return function(s: Kit.Builder, tier: number?)
 	local lit = rank >= 2
 	local joints = if lit then 6 else 5
 	s:palette({
-		rib = "FF9C86", ribPale = "FFC4AE", shine = "FFE9DC", tip = if rank >= 4 then "FFD067" else "F4745F", shellDeep = "D9604F", ear = "FFB39C", deep = "123A63", pearl = "FFF8F2", gold = "F5BE4C", goldPale = "FFE7A8",
-		star = "FFB52E", starDeep = "F08A1C", barnacle = "F3E3D3", skin = "2B7FE3", skinPale = "5FB2FF", sucker = if lit then "8FE6FF" else "C9ECFF", eye = if lit then "FFE45C" else "FFF3B8", pupil = "10162E", coral = "FF5D7A", coralPale = "FF9DB0",
-		page = "A9D2D8", pageEdge = "77ACB4", pageLine = "3D8AA0", ink = "1F6FA8", foam = "F2FDFF", leafA = "3F9E63", leafB = "2B7C5B",
+		rib = "27505E", ribPale = "35697A", shine = "7FD8D0", tip = if rank >= 4 then "E8B048" else "3FA8A4", shellDeep = "143440", ear = "1F4656", deep = "0A1E30", pearl = "CFEAE6", gold = "D9A23C", goldPale = "F2D08A", gilt = if rank >= 4 then "FFC04A" elseif rank >= 1 then "E0A84A" else "7FB8BC",
+		star = "8E2E34", starDeep = "5E1C26", barnacle = "6E8088", skin = "26357A", skinPale = "4A66B8", sucker = if lit then "8FE6FF" else "6FA4DC", eye = if lit then "FFC23C" else "FF9A2E", pupil = "0A0C1E", coral = "B02E48", coralPale = "E0586C",
+		page = "0F2E38", pageEdge = "2C6470", pageLine = "3A96A0", ink = "1F6FA8", foam = "E2F8FF", leafA = "1F5E48", leafB = "154636",
 	})
 	local b = Binding.new(s, { w = 2.0, thick = 0.6, pw = 1.48, ph = 1.7, lean = 20, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 
@@ -163,15 +180,18 @@ return function(s: Kit.Builder, tier: number?)
 
 	-- the thing in the gutter. Its bone rests where it hides
 	s:bone("Den", "Spine", { 0, 0.02, -0.16 })
-	s:ball("Den", { 0.84, 0.94, 0.66 }, { 0, 0.3, 0 }, "skin")
-	s:ball("Den", { 0.7, 0.56, 0.6 }, { 0, -0.12, -0.02 }, "skin", { d = 2 })
-	s:ball("Den", { 0.2, 0.14, 0.1 }, { 0.16, 0.66, -0.2 }, "skinPale", { d = 3, shadow = false, line = false })
-	s:ball("Den", { 0.12, 0.1, 0.1 }, { -0.08, 0.72, -0.16 }, "skinPale", { d = 3, shadow = false, line = false })
+	s:ball("Den", { 0.74, 1.06, 0.62 }, { 0, 0.36, 0.02 }, "skin")
+	s:ball("Den", { 0.66, 0.5, 0.56 }, { 0, -0.12, -0.02 }, "skin", { d = 2 })
+	-- a ridge down the middle of the head, and spikes at its sides
+	for i = 0, 2 do
+		s:ball("Den", { 0.13, 0.32, 0.16 }, { 0, 0.42 + i * 0.2, -0.3 + i * i * 0.05 }, "skinPale", { d = 2, shadow = false, rot = { 24 - i * 8, 0, 0 } })
+	end
 	for _, side in { 1, -1 } do
-		s:ball("Den", { 0.32, 0.38, 0.18 }, { side * 0.2, 0.22, -0.27 }, "eye", { face = "open", shadow = false, mat = if lit then "neon" else "smooth" })
-		s:ball("Den", { 0.13, 0.28, 0.14 }, { side * 0.19, 0.21, -0.315 }, "pupil", { face = "open", shadow = false, line = false })
-		s:ball("Den", { 0.08, 0.09, 0.06 }, { side * 0.19 - 0.05, 0.31, -0.37 }, "foam", { face = "open", shadow = false, line = false, mat = "neon", d = 2 })
-		s:box("Den", { 0.32, 0.06, 0.12 }, { side * 0.2, 0.2, -0.32 }, "pupil", { face = "blink", shadow = false, line = false })
+		s:ball("Den", { 0.15, 0.56, 0.15 }, { side * 0.38, 0.72, 0.04 }, "skinPale", { rot = { 0, 0, side * -34 }, shadow = false })
+		s:ball("Den", { 0.36, 0.17, 0.16 }, { side * 0.19, 0.2, -0.28 }, "eye", { face = "open", shadow = false, mat = "neon", rot = { 0, 0, side * 24 } })
+		s:ball("Den", { 0.06, 0.19, 0.12 }, { side * 0.18, 0.195, -0.325 }, "pupil", { face = "open", shadow = false, line = false })
+		s:ball("Den", { 0.48, 0.18, 0.28 }, { side * 0.21, 0.33, -0.2 }, "skin", { rot = { 0, 0, side * 24 }, shadow = false })
+		s:box("Den", { 0.32, 0.05, 0.12 }, { side * 0.19, 0.2, -0.3 }, "pupil", { face = "blink", shadow = false, line = false, rot = { 0, 0, side * 24 } })
 	end
 	s.info.blinks = true
 	if rank >= 4 then
@@ -279,7 +299,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── aura: bubbles, spray and little lights that swim ─────
 	s:aura(function(d, t, c)
 		local tide, ring, spray = Binding.drive(c)
-		Ink.show(b, d, t, c, { shoal, whale }, { rank = rank, corner = corner, sign = sign, hot = tide, shine = WATER, words = LINE })
+		Ink.show(b, d, t, c, { hunters, serpent }, { rank = rank, corner = corner, sign = sign, hot = tide, shine = GLOW, words = LINE, frame = INK })
 		local power, open = c.power, Binding.ajar(c)
 		local spine = c.bone("Spine")
 		local n = if d.low then 4 else 8 + rank
@@ -307,13 +327,16 @@ return function(s: Kit.Builder, tier: number?)
 			d:sparks(spine * CFrame.new(0, 0.2, -0.5), (t * 2) % 1 * 0.6, { n = math.floor(6 + 6 * spray), seed = math.floor(t * 2), color = WATER, color2 = PALE, speed = 4 + 2.6 * spray, spread = 0.8, gravity = 18, size = 0.22, life = 0.6, mat = "glass", kind = "ball" })
 		end
 		if rank >= 4 or tide > 2 then
-			-- light fish
+			-- eels of light circle it
 			for i = 1, if d.low then 2 else 4 do
 				local a = t * 0.9 + i * 1.571
-				local r = 2.45 + 0.15 * math.sin(t * 2 + i)
-				local at = CFrame.new(spine.Position + Vector3.new(math.cos(a) * r, math.sin(t * 1.4 + i * 2) * 0.5, math.sin(a) * r)) * CFrame.Angles(0, -a, 0) * CFrame.Angles(0, math.sin(t * 9 + i) * 0.3, 0)
-				d:ball(at, Vector3.new(0.13, 0.2, 0.42), if i % 2 == 0 then PINK else PALE, power)
-				d:cone(at * CFrame.new(0, 0, -0.4) * CFrame.Angles(math.rad(90), 0, 0), 0.13, 0.24, if i % 2 == 0 then PINK else PALE, power)
+				local r = 2.5 + 0.15 * math.sin(t * 2 + i)
+				local points = {}
+				for j = 0, 6 do
+					local at = a - (6 - j) * 0.075
+					points[j + 1] = spine.Position + Vector3.new(math.cos(at) * r, math.sin(t * 1.4 + i * 2) * 0.5 + math.sin(t * 7 - j * 1.1 + i) * 0.09, math.sin(at) * r)
+				end
+				d:path(points, 0.03, 0.12, if i % 2 == 0 then WATER else PALE, 0.1, 0.95 * power)
 			end
 		end
 		Binding.wave(d, spine * CFrame.new(0, 0, -0.4), ring, 2.8, WATER, PALE)

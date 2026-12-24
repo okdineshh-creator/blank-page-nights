@@ -250,7 +250,35 @@ function Binding.new(s: Kit.Builder, size: Size): Book
 	s:socket("Mouth", "Spine", { 0, py, -size.thick / 2 - 0.35 })
 	s:socket("Emblem", "CoverF", { size.w * 0.5, 0, 0.2 })
 	s.info.floats = 3
+	self:slim(#s.shapes)
 	return self
+end
+
+-- The boards stand out from the pages by a finger, not by a hand. Everything a book draws on its covers is made smaller by the
+-- same share when the drawing is finished, so a stone still fits its ring. The pages (the first `pages` shapes) keep their size.
+function Binding.slim(self: Book, pages: number)
+	local s, size = self.s, self.size
+	local k = math.clamp((size.pw + 0.13) / size.w, 0.86, 1)
+	local old = (s :: any).finish
+	s.finish = function(b: any)
+		local on: { [number]: boolean } = {}
+		for i, name in b.names do
+			if name == "CoverF" or name == "CoverB" then
+				on[i] = true
+			elseif on[b.parent[i]] then
+				on[i] = true
+				local rest = b.rest[i]
+				b.rest[i] = rest.Rotation + rest.Position * k
+			end
+		end
+		for i, shape in b.shapes do
+			if i > pages and on[shape.bone] then
+				shape.size *= k
+				shape.offset = shape.offset.Rotation + shape.offset.Position * k
+			end
+		end
+		return old(b)
+	end
 end
 
 -- both covers with the same drawing
@@ -276,6 +304,19 @@ function Binding.pages(self: Book)
 		for i = 1, 2 do
 			s:box(bone, { 0.02, size.ph * 0.985, 0.018 }, { side * size.pw * 0.986, py, -size.thick / 2 * i / 3 }, "pageLine", { d = 3, shadow = false, line = false })
 		end
+	end
+	-- a line of metal runs round the paper, with a stud on each outer corner
+	local colors = (s :: any).colors
+	if colors and not colors.gilt then
+		s:palette({ gilt = "D9A24A" })
+	end
+	local far, top, low = size.pw + 0.02, py + size.ph / 2, py - size.ph / 2
+	for _, p in { self.F, self.B } do
+		p:bar(0.12, top, far, top, 0.055, -0.05, 0.09, "gilt", { mat = "metal", shadow = false })
+		p:bar(0.12, low, far, low, 0.055, -0.05, 0.09, "gilt", { mat = "metal", shadow = false })
+		p:bar(far, low, far, top, 0.055, -0.05, 0.09, "gilt", { mat = "metal", shadow = false })
+		p:dome(far, top, 0.17, -0.06, 0.08, "gilt", { mat = "metal", shadow = false, d = 2 })
+		p:dome(far, low, 0.17, -0.06, 0.08, "gilt", { mat = "metal", shadow = false, d = 2 })
 	end
 	local detail = size.detail or { 1, 1, 2, 3 }
 	for i in self.rests do
@@ -579,6 +620,16 @@ function Binding.glow(d: any, c: any, color: Color3, strong: number, power: numb
 	local open = Binding.ajar(c)
 	local at = (cover * CFrame.new(1, 0, 1.8)).Position:Lerp((c.bone("Spine") * CFrame.new(0, 0.1, -2.1)).Position, open)
 	d:light(at, color, 8, (0.12 + math.min(strong, 3) * 0.06) * power)
+end
+
+-- a wheel of thin rays, standing upright behind something. r0 and r1: where they begin and end
+function Binding.rays(d: any, at: CFrame, r0: number, r1: number, n: number, wide: number, color: Color3, alpha: number, turn: number)
+	if alpha > 0.02 and not d.low then
+		for i = 1, n do
+			local far = r1 * (0.95 + 0.25 * math.sin(i * 12.9))
+			d:ball(at * CFrame.Angles(0, 0, i / n * 2 * math.pi + turn) * CFrame.new(0, (r0 + far) / 2, 0), Vector3.new(wide, math.max(far - r0, 0.05), wide * 0.4), color, alpha)
+		end
+	end
 end
 
 -- a wave of magic leaving the open book. x runs 0 to 1

@@ -244,6 +244,7 @@ export type Show = {
 	hot: number?, -- how hard the book is casting: the pages shine
 	words: Color3?, -- colour of the handwriting above and below the drawings
 	shine: Color3?, -- light on the pages
+	frame: Color3?, -- a fine line round each page, seen from close by
 	pen: ((name: string, side: number) -> Pen)?, -- for a book with pages of its own
 	-- what the book earns, seen from the page side. rank 0 to 4 is level 1, 5, 10, 15, 20
 	rank: number?,
@@ -294,6 +295,14 @@ function Ink.show(b: Book, d: any, t: number, c: any, drawings: { Drawing }, o: 
 		for i, page in { left, right } do
 			if page.alpha < 0.02 then
 				continue
+			end
+			local frame = opts.frame
+			if frame then
+				local high = b.size.ph * 0.47 / page.unit - 0.04
+				for _, way in { 1, -1 } do
+					page:line(-0.97, way * high, 0.97, way * high, 0.045, frame, k)
+					page:line(way * 0.97, -high, way * 0.97, high, 0.045, frame, k)
+				end
 			end
 			local words = opts.words
 			if words and hot < 0.7 then

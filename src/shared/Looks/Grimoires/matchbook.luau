@@ -4,78 +4,88 @@
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
 local Ink = require(script.Parent.Shared.Ink)
+local Sketch = require(script.Parent.Shared.Sketch)
 
 local FIRE, LIGHT, HOT = Color3.fromHex("FF7A1A"), Color3.fromHex("FFC04A"), Color3.fromHex("FFF0B8")
-local RED, COAL = Color3.fromHex("B3271C"), Color3.fromHex("3A2520")
-local WOOD, BROWN = Color3.fromHex("C98F4C"), Color3.fromHex("A9834F")
+local RED, COAL = Color3.fromHex("C2341C"), Color3.fromHex("6E3C2C")
+local WOOD, BROWN = Color3.fromHex("C08A5C"), Color3.fromHex("8A4A2A")
+local STEEL, BRASS, GLOOM, GLOW = Color3.fromHex("958C94"), Color3.fromHex("C08A3C"), Color3.fromHex("140B0D"), Color3.fromHex("8A3412")
 local FAN = { 46, 23, 0, -23, -46, 66, -66 }
 
 -- ───── what the pages show ─────
--- 1: a match is struck again and again, and lights the fire on the other page
+-- 1: a match is struck, and the sword on the other page takes its fire
 local function strike(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	local x = (t / 2.2) % 1
-	local go = math.clamp(x / 0.22, 0, 1) ^ 2 -- the stroke
-	local lit = math.clamp((x - 0.2) * 8, 0, 1) * math.clamp((1 - x) * 5, 0, 1) * k
-	l:line(-0.95, -0.95, -0.95 + 1.9 * k, -0.95, 0.3, COAL)
-	local hx, hy = -0.6 + go * 1.05, -0.66 + math.max(0, x - 0.22) * 0.35
+	local x = (t / 2.6) % 1
+	local go = math.clamp(x / 0.18, 0, 1) ^ 2 -- the stroke
+	local lit = math.clamp((x - 0.16) * 8, 0, 1) * math.clamp((1 - x) * 5, 0, 1) * k
+	l:line(-0.95, -0.98, -0.95 + 1.9 * k, -0.98, 0.17, COAL)
+	for i = 0, 5 do
+		l:line(-0.8 + i * 0.3, -1.02, -0.72 + i * 0.3, -0.92, 0.06, FIRE, k * (0.3 + 0.7 * lit), 0.02)
+	end
 	if k > 0.4 then
-		l:line(hx, hy, hx - 0.62, hy + 1.45, 0.17, WOOD, 1, 0.02)
-		l:oval(hx, hy, 0.34, 0.42, 20, RED, 1, 0.034)
+		local hx, hy = -0.62 + go * 1.0, -0.72 + math.max(0, x - 0.18) * 0.3
+		l:line(hx, hy, hx - 0.46, hy + 1.3, 0.12, WOOD, 1, 0.02)
+		l:oval(hx, hy, 0.26, 0.34, 20, RED, 1, 0.034)
+		if x < 0.2 then
+			for i = 1, 4 do
+				l:line(hx - 0.12 * i, hy - 0.1, hx - 0.12 - 0.15 * i, hy + 0.06 * i, 0.05, LIGHT, go, 0.03, "neon")
+			end
+		end
 		if lit > 0.05 then
-			l:flame(hx, hy - 0.05, 1.35 * lit, t, FIRE, LIGHT, HOT)
+			l:flame(hx, hy - 0.05, 1.25 * lit, t, RED, FIRE, LIGHT)
 		end
 	end
-	local fire = k * (0.75 + 0.45 * lit)
-	r:line(-0.7 * k, -0.82, 0.7 * k, -1.1, 0.24, WOOD)
-	r:line(-0.7 * k, -1.1, 0.7 * k, -0.82, 0.24, COAL, 1, 0.02)
-	r:flame(0, -0.85, 1.9 * fire, t + 3, FIRE, LIGHT, HOT)
-end
--- 2: a sun that turns, and sparks that dance to it
-local function sun(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	local beat = 1 + 0.08 * math.sin(t * 5)
-	for i = 1, 8 do
-		local a = t * 0.9 + i * math.pi / 4
-		local long = (if i % 2 == 0 then 0.98 else 0.8) * beat * k
-		if long > 0.6 then
-			l:line(math.cos(a) * 0.6, math.sin(a) * 0.6, math.cos(a) * long, math.sin(a) * long, 0.2, if i % 2 == 0 then RED else FIRE)
+	-- fire climbs the blade from its point to its guard
+	r:line(-0.62 * k, -0.98, 0.62 * k, -0.98, 0.17, COAL)
+	for i = 0, 5 do
+		local up = math.clamp(lit * 1.7 - i * 0.13, 0, 1)
+		local side = if i % 2 == 0 then 1 else -1
+		local size = up * (0.76 - i * 0.07) * (1 + 0.14 * math.sin(t * 11 + i * 2))
+		if size > 0.05 then
+			r:petal(side * 0.03, -0.92 + i * 0.25, size, 0.3 * up, 90 - side * (32 + 7 * math.sin(t * 7 + i)), if i % 3 == 0 then RED else FIRE, 1, 0.004)
 		end
 	end
-	l:oval(0, 0, 0.95 * k * beat, 0.95 * k * beat, 0, FIRE, 1, 0.012)
-	l:oval(0, 0, 0.6 * k, 0.6 * k, 0, LIGHT, 1, 0.03, "neon")
-	for i = 1, 6 do
-		local x = (t * 0.42 + i / 6) % 1
-		local a = i * 2.4 + t * 1.3
-		local size = 0.34 * math.sin(x * math.pi) * k
-		r:oval(math.cos(a) * (0.2 + x * 0.55), -0.8 + x * 1.9, size, size * 1.5, a * 40, if i % 2 == 0 then FIRE else RED, 1, 0.01)
-	end
-	r:flame(0, -1.1, 0.8 * k, t, FIRE, LIGHT, HOT)
+	Sketch.sword(r, 0, 0.56, 1.5, -90, STEEL, BRASS, if lit > 0.3 then LIGHT else FIRE, k)
 end
--- 3: a rocket climbs the left page and bursts on the right
-local function rocket(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	-- it never lands: sparks rush down past it
+-- 2: a black sun burns, and sparks turn round a sign that writes itself
+local function eclipse(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	for i = 1, 10 do
+		local a = t * 26 + i * 36
+		local c, n = Sketch.way(a)
+		local long = (if i % 2 == 0 then 0.52 else 0.32) * (1 + 0.16 * math.sin(t * 5 + i * 1.7)) * k
+		l:petal(c * 0.46, n * 0.46, long, 0.2, a, if i % 2 == 0 then FIRE else RED, 1, 0.006)
+	end
+	l:oval(0, 0, 1.12 * k, 1.12 * k, 0, FIRE, 1, 0.014, "neon")
+	l:oval(0, 0, 0.96 * k, 0.96 * k, 0, GLOOM, 1, 0.036)
+	local x = (t / 2.4) % 1
+	r:letter(math.floor(t / 2.4) * 3 + 2, 0, 0, 1.2, LIGHT, math.min(1, x * 2.4) * k, math.clamp((1 - x) * 5, 0, 1), 0.024, "neon")
+	for i = 1, 7 do
+		local u = (t * 0.32 + i / 7) % 1
+		local a = u * 5.2 + i * 0.9
+		local size = 0.22 * math.sin(u * math.pi) * k
+		r:oval(math.cos(a) * 0.76, -0.98 + u * 1.9, size * 0.7, size * 1.5, math.sin(a) * 30, if i % 2 == 0 then FIRE else RED, 1, 0.012)
+	end
+end
+-- 3: burning arrows fly over both pages and come down on a wall
+local function volley(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	Sketch.wall(r, 0.06, -1.02, 1.6, 3, COAL, k)
+	for i = -1, 1 do
+		r:box(0.06 + i * 0.52, -0.1, 0.3 * k, 0.24, 0, COAL, 1, 0.006)
+	end
+	r:flame(-0.3, -0.06, 0.62 * k, t, RED, FIRE, LIGHT)
+	r:flame(0.42, -0.02, 0.86 * k, t + 2, RED, FIRE, LIGHT)
 	for i = 1, 5 do
-		local go = (t * 1.1 + i * 0.2) % 1
-		local x = -0.84 + ((i * 0.618) % 1) * 1.68
-		l:line(x, 1 - go * 1.8, x, 0.74 - go * 1.8, 0.1, FIRE, k * math.sin(go * math.pi))
-	end
-	local x, y = math.sin(t * 2.3) * 0.1, 0.06 + math.sin(t * 3.1) * 0.09
-	local beat = 1 + 0.18 * math.sin(t * 23)
-	l:petal(x, y - 0.34, 0.8 * beat * k, 0.42, -90 + math.sin(t * 9) * 6, FIRE, 1, 0.006, "neon")
-	l:petal(x, y - 0.34, 0.5 * beat * k, 0.24, -90, LIGHT, 1, 0.012, "neon")
-	l:petal(x - 0.1, y - 0.06, 0.56 * k, 0.24, 236, COAL, 1, 0.008)
-	l:petal(x + 0.1, y - 0.06, 0.56 * k, 0.24, -56, COAL, 1, 0.008)
-	l:box(x, y, 0.42 * k, 0.8 * k, 0, RED, 1, 0.018)
-	l:petal(x, y + 0.16, 0.74 * k, 0.46, 90, COAL, 1, 0.024)
-	l:oval(x, y - 0.04, 0.24 * k, 0.24 * k, 0, LIGHT, 1, 0.034)
-	-- two bursts take turns
-	for j = 0, 1 do
-		local go = (t / 1.5 + j * 0.5) % 1
-		local out = 1 - (1 - go) ^ 3
-		local cx, cy = if j == 0 then -0.26 else 0.3, if j == 0 then 0.36 else -0.34
-		for i = 1, 8 do
-			local a = i * math.pi / 4 + 0.3 + j
-			local near, far = 0.08 + out * 0.36, 0.14 + out * (if i % 2 == 0 then 0.66 else 0.54)
-			r:line(cx + math.cos(a) * near, cy + math.sin(a) * near, cx + math.cos(a) * far, cy + math.sin(a) * far, 0.17 * (1.25 - go), if (i + j) % 2 == 0 then FIRE else RED, k * math.min(1, (1 - go) * 3), 0.01 * j)
+		local go = (t * 0.5 + i * 0.2) % 1
+		local p, x = Sketch.over(l, r, 0.02 + go * 0.8 + ((i * 0.618) % 1) * 0.14)
+		local y = 1.02 - go * go * 1.05 - ((i * 0.382) % 1) * 0.44
+		if math.abs(x) < 0.86 then
+			local a = -8 - go * 46
+			local c, n = Sketch.way(a)
+			local seen = k * math.min(1, (1 - go) * 8)
+			p:petal(x, y, 0.8, 0.22, a + 180, RED, seen, 0.01)
+			p:petal(x - c * 0.08, y - n * 0.08, 0.5, 0.12, a + 180, FIRE, seen, 0.024, "neon")
+			p:line(x - c * 0.34, y - n * 0.34, x, y, 0.06, WOOD, seen, 0.036)
+			p:box(x, y, 0.14, 0.14, a + 45, LIGHT, seen, 0.044, "neon")
 		end
 	end
 end
@@ -85,7 +95,7 @@ local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number,
 	local color = if rank >= 4 then LIGHT else FIRE
 	p:petal(x, y, 0.66, 0.26, if out > 0 then 180 else 0, color)
 	p:petal(x, y, 0.66, 0.26, -90 * up, color)
-	p:oval(x - out * 0.08, y - up * 0.08, 0.24, 0.24, 0, HOT, 1, 0.03, "neon")
+	p:oval(x - out * 0.08, y - up * 0.08, 0.2, 0.2, 0, LIGHT, 1, 0.03)
 end
 local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
 	-- embers
@@ -98,8 +108,8 @@ return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local matches = if rank >= 2 then 7 else 5
 	s:palette({
-		card = "CF3220", cardDeep = "84201A", cream = "F6DFB2", striker = "35262C", grit = "7A5A50", brass = if rank >= 4 then "FFC23C" else "DE9A38", brassPale = "FFE39A",
-		wood = "F0D09A", tip = "A3231B", page = "F2DDB4", pageEdge = "E0C08C", pageLine = "A9834F", ember = "FF7A1A", flame = "FFB63E", hot = "FFF0B8", fuse = "D9B98A",
+		card = "4A1A18", cardDeep = "220E10", cream = if rank >= 1 then "E0A048" else "A8683A", striker = "151015", grit = "7A5A50", brass = if rank >= 4 then "F0AE3C" else "B9803A", brassPale = "F2C878", gilt = if rank >= 4 then "FFC04A" elseif rank >= 1 then "E0A048" else "C07A46",
+		wood = "4A3832", tip = "E8431A", page = "2A1712", pageEdge = "6E4022", pageLine = "A85A2C", ember = "FF7A1A", flame = "FFA63E", hot = "FFE2A0", fuse = "6A5140",
 	})
 	local b = Binding.new(s, { w = 1.72, thick = 0.52, pw = 1.5, ph = 1.92, py = -0.06, lean = 20 })
 
@@ -179,7 +189,7 @@ return function(s: Kit.Builder, tier: number?)
 		s:bone(m, "Comb", { 0, 0, if i % 2 == 0 then 0.04 else -0.02 }, { 0, 0, FAN[i] })
 		local long = if i == 3 then 1.22 elseif i > 5 then 0.96 else 1.1
 		s:cyl(m, 0.12, long, { 0, long / 2, 0 }, "wood", { d = if i > 5 then 2 else 1 })
-		s:ball(m, { 0.27, 0.36, 0.27 }, { 0, long + 0.06, 0 }, "tip")
+		s:ball(m, { 0.24, 0.38, 0.24 }, { 0, long + 0.06, 0 }, "tip", { mat = "neon" })
 	end
 
 	-- the bookmark is a fuse
@@ -285,7 +295,7 @@ return function(s: Kit.Builder, tier: number?)
 	s:aura(function(d, t, c)
 		local all, heat, bits = Binding.drive(c)
 		local power = c.power
-		Ink.show(b, d, t, c, { strike, sun, rocket }, { rank = rank, corner = corner, sign = sign, hot = all, shine = LIGHT, words = BROWN })
+		Ink.show(b, d, t, c, { strike, eclipse, volley }, { rank = rank, corner = corner, sign = sign, hot = all, shine = GLOW, words = BROWN, frame = COAL })
 		local turn = t / 2.6
 		local now, x = math.floor(turn) % 5 + 1, turn % 1
 		for i = 1, matches do
