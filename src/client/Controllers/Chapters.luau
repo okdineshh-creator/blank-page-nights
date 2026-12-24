@@ -15,6 +15,7 @@ local Casting = require(script.Parent.Casting)
 local Painter = require(script.Parent.Painter)
 local Pen = require(script.Parent.Pen)
 local Pose: any = require(script.Parent.Pose)
+local Reborn = require(script.Parent.Reborn)
 local Run: any = require(script.Parent.RunView)
 local Screen = require(script.Parent.Screen)
 local State = require(script.Parent.State)
@@ -35,6 +36,7 @@ local twins: { [Player]: Twin } = {}
 local giants: { [Player]: Giant } = {}
 local curses: { [Player]: number } = {}
 local seen: { [Player]: { [string]: any } } = {} -- the last page and the last line of everybody
+local reborn: { [Player]: number } = {} -- how often everybody was reborn when we last looked
 local Rigs: any, Fx: any, Sound: any = nil, nil, nil
 local ink: any, brush: any = nil, nil -- the layer red ink is drawn on
 local blows = 0
@@ -296,11 +298,29 @@ local function dress(player: Player, near: boolean)
 	end
 end
 
+local function beReborn(player: Player, rebirths: number)
+	Reborn.play(player, rebirths, function(word: string)
+		show("chapter.reborn", player, nil, nil, word)
+	end)
+end
+
+-- Somebody else: their rebirths stand on the list of the server.
+local function watch(player: Player, near: boolean)
+	local stats = player:FindFirstChild("leaderstats")
+	local value = stats and stats:FindFirstChild("Rebirths")
+	local old, now = reborn[player], if value and value:IsA("IntValue") then value.Value else 0
+	reborn[player] = now
+	if near and player ~= me and old and now > old then
+		beReborn(player, now)
+	end
+end
+
 local function look(eye: Vector3)
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player)
 		local near = root ~= nil and (player == me or (root.CFrame.Position - eye).Magnitude < FAR)
 		dress(player, near)
+		watch(player, near)
 		if near then
 			read(player)
 		end
@@ -309,7 +329,7 @@ end
 
 local function forget(player: Player)
 	dress(player, false)
-	twins[player], giants[player], curses[player], seen[player], Pose.times[player] = nil, nil, nil, nil, nil
+	twins[player], giants[player], curses[player], seen[player], reborn[player], Pose.times[player] = nil, nil, nil, nil, nil, nil
 end
 
 -- One drop of red ink circles the feet for every step of the curse.
@@ -358,8 +378,8 @@ end
 -- ───────────── big moments ─────────────
 
 local function onRebirths(view: any, old: number?)
-	if old and Rules.count(view) > Rules.count({ rebirths = old }) then
-		show("chapter.open", me, nil, nil, Rules.roman(Rules.count(view)))
+	if old and view.rebirths > old then
+		beReborn(me, view.rebirths)
 	end
 end
 
@@ -390,6 +410,7 @@ function Chapters.start()
 	Players.PlayerRemoving:Connect(forget)
 	Painter.each(0, step)
 	Pen.start()
+	Reborn.start()
 end
 
 return Chapters

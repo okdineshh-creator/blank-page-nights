@@ -93,8 +93,7 @@ end
 -- What the best free station of a level multiplies by. Far up it grows as slowly as the pay of the waves does.
 function Yard.top(level: number): number
 	local ends = Yard.ends
-	local far = math.min(1, Config.Pay.far / level)
-	return nice(far * (if level <= #ends then ends[math.max(1, level)] else ends[#ends] * Config.Level.later ^ (level - #ends)))
+	return nice(Economy.far(level) * (if level <= #ends then ends[math.max(1, level)] else ends[#ends] * Config.Level.later ^ (level - #ends)))
 end
 
 local function freeTimes(level: number, k: number): number

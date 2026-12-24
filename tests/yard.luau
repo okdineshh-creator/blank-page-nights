@@ -177,27 +177,32 @@ if process.args[1] == "phone" then
 		profile.might = 3000 * profile.might / personOf(me).steady -- weak enough that the enemies live long
 	end)
 	sim:run(5) -- two chapters open
-	for _ = 1, 15 do
-		play(3)
-		if personOf(me).run and personOf(me).run.phase == "fight" then
-			break
-		end
-	end
-	local Pen, middle = get("Pen"), Run.centre
+	local Pen, text = get("Pen"), nil
 	roblox.implementMethod("Camera", "ScreenPointToRay", function(self, x, y)
 		return self:ViewportPointToRay(x, y)
 	end)
-	Workspace.CurrentCamera.CFrame = CF.new(middle + V3.new(0, 40, 40), middle)
-	Pen.down(500, 300)
-	for i = 1, 30 do
-		Pen.to(500 + math.sin(i / 30 * math.pi * 2) * 120, 200 + math.cos(i / 30 * math.pi * 2) * 100)
-		sim:run(0.03)
+	for _ = 1, 4 do -- a wave can end while the line is still being drawn, then the next one has to do
+		for _ = 1, 15 do
+			play(3)
+			if personOf(me).run and personOf(me).run.phase == "fight" then
+				break
+			end
+		end
+		Workspace.CurrentCamera.CFrame = CF.new(Run.centre + V3.new(0, 40, 40), Run.centre)
+		Pen.down(500, 300)
+		for i = 1, 30 do
+			Pen.to(500 + math.sin(i / 30 * math.pi * 2) * 120, 200 + math.cos(i / 30 * math.pi * 2) * 100)
+			sim:run(0.03)
+		end
+		text = Pen.up()
+		Actions.ask("Page")
+		Actions.ask("Pen", text)
+		sim:run(0.5)
+		if me.player:GetAttribute("Pen") then
+			break
+		end
 	end
-	local text = Pen.up()
 	check("a finger draws a line", text ~= nil and #text >= 20, text)
-	Actions.ask("Page")
-	Actions.ask("Pen", text)
-	sim:run(0.5)
 	check("the server takes it", me.player:GetAttribute("Pen") ~= nil and me.player:GetAttribute("Page") ~= nil)
 	Bot.play(sim, { me }, 9)
 	Actions.ask("Leave")

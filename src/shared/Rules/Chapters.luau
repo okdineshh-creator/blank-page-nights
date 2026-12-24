@@ -73,6 +73,21 @@ function Chapters.times(view: any): number
 	return times
 end
 
+-- ───────────── the scene of a rebirth ─────────────
+
+-- In seconds: when the pages burst, the time between two quills, and when it is over. Every fifth rebirth opens a chapter:
+-- a giant grimoire opens (book), the quills write into it (write to seal), and the scene is longer (chapter).
+Chapters.reborn = { burst = 2.1, quill = 0.12, length = 5.2, book = 2.9, write = 3.75, seal = 4.75, chapter = 8 }
+
+function Chapters.scene(rebirths: number): number
+	return if rebirths % Chapters.every == 0 then Chapters.reborn.chapter else Chapters.reborn.length
+end
+
+-- Which step on the way to the next chapter this rebirth was, 1 to 5.
+function Chapters.step(rebirths: number): number
+	return (rebirths - 1) % Chapters.every + 1
+end
+
 -- ───────────── Twin Books ─────────────
 -- Damage everywhere: 1 = one second of the player's normal damage.
 

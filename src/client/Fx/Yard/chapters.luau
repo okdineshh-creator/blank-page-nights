@@ -1,5 +1,5 @@
 --!strict
--- How the Lost Chapters look: a chapter opening, two books mixing their magic, a beast growing into a giant and its blows.
+-- How the Lost Chapters look: two books mixing their magic, a beast growing into a giant, its blows, and the curse.
 -- Every element brings its own matter, so each pair of books looks different when it mixes.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
@@ -13,8 +13,8 @@ local TAU = 2 * math.pi
 type Draw = DrawModule.Draw
 type Matter = (d: Draw, c: S.Cast, at: Vector3, size: number, x: number, t: number, seed: number) -> ()
 
-local GOLD, PALE, DEEP = S.gold, Color3.fromHex("FFE3A0"), Color3.fromHex("9A6A1E")
-local LEATHER, STONE, DUST = Color3.fromHex("2B2436"), Color3.fromHex("4A434F"), Color3.fromHex("8D8494")
+local GOLD, PALE = S.gold, Color3.fromHex("FFE3A0")
+local STONE, DUST = Color3.fromHex("4A434F"), Color3.fromHex("8D8494")
 local RED, DARK = Color3.fromHex("C3202F"), Color3.fromHex("3D0A14")
 
 local function around(a: number, r: number, y: number?): Vector3
@@ -223,77 +223,6 @@ local function curse(d: Draw, t: number, c: S.Cast)
 	end
 end
 
--- ───────────── a chapter opens ─────────────
-
--- The strokes of a Roman number, each { x, y, width, height, lean in degrees }, for a letter one unit wide and two high.
-local STROKES: { [string]: { { number } } } = {
-	I = { { 0, 0, 0.3, 2, 0 }, { 0, 1, 0.8, 0.16, 0 }, { 0, -1, 0.8, 0.16, 0 } },
-	V = { { -0.32, 0, 0.3, 2.05, 17 }, { 0.32, 0, 0.18, 2.05, -17 }, { 0, 1, 1.5, 0.16, 0 } },
-	X = { { 0, 0, 0.32, 2.2, 32 }, { 0, 0, 0.18, 2.2, -32 }, { 0, 1, 1.5, 0.16, 0 }, { 0, -1, 1.5, 0.16, 0 } },
-}
-local PAGE = Color3.fromHex("A79A7E") -- glows by itself, so it is a good deal darker than paper
-
--- Written on a page: cf is the middle of the page, its front toward the reader.
-local function numeral(d: Draw, cf: CFrame, word: string, size: number, alpha: number)
-	local n = #word
-	for i = 1, n do
-		local middle = cf * CFrame.new((i - (n + 1) / 2) * size * 1.25, 0, 0)
-		for _, s in STROKES[string.sub(word, i, i)] or {} do
-			d:box(middle * CFrame.new(s[1] * size, s[2] * size, 0) * CFrame.Angles(0, 0, math.rad(s[5])), Vector3.new(s[3] * size, s[4] * size, 0.12), DEEP, alpha, "smooth")
-		end
-	end
-end
-
--- A book as tall as a house rises before the player, opens at the new chapter, and lets its pages go.
-local function open(d: Draw, t: number, c: S.Cast)
-	local floor = c.to :: Vector3
-	local root: CFrame = c.root
-	local rise = Ease.outQuint(Ease.at(t, 0.1, 0.75))
-	local swing = Ease.back(Ease.at(t, 0.55, 1.1))
-	local gone = Ease.at(t, 3, 3.5)
-	local size = 1 - Ease.inCubic(gone)
-	S.blot(d, floor, 10 * Ease.outQuint(Ease.at(t, 0, 0.5)) * size, S.ink, 1, c.seed, 9)
-	d:ring(flat(floor, 0.2) * CFrame.Angles(0, t * 0.6, 0), 9 * size, 0.35, GOLD, 1 - gone, 360 * Ease.outQuint(Ease.at(t, 0.1, 0.7)))
-	S.wave(d, flat(floor), Ease.at(t, 0.55, 1.2), 3, 26, 2.2, GOLD, 1, S.ink)
-	local spine = root * CFrame.new(0, -14 + 24.5 * rise + 0.3 * math.sin(t * 2), -19) * CFrame.Angles(math.rad(6), 0, 0)
-	local wide, tall = 9.5 * size, 14 * size
-	local shine = Ease.at(t, 0.55, 0.8) * (1 - gone)
-	if shine > 0 then
-		local heart = (spine * CFrame.new(0, 0, -2)).Position
-		S.star(d, c, heart, 21 * Ease.outQuint(Ease.at(t, 0.55, 1)) * size, PALE, 0.55 * shine, t * 0.25, 16, 0.045)
-		d:light((spine * CFrame.new(0, 0, 5)).Position, PALE, 50, 0.9 * shine)
-	end
-	for side = -1, 1, 2 do
-		local half = spine * CFrame.Angles(0, side * math.rad(88 - 72 * swing), 0) * CFrame.new(side * wide / 2, 0, 0)
-		d:box(half * CFrame.new(0, 0, -0.5), Vector3.new(wide * 1.08, tall * 1.07, 0.7), LEATHER, 1, "smooth")
-		d:box(half * CFrame.new(0, 0, 0.1), Vector3.new(wide * 0.97, tall * 0.96, 0.7), DEEP, 1, "smooth")
-		d:box(half * CFrame.new(-side * wide * 0.02, 0, 0.3), Vector3.new(wide * 0.93, tall * 0.92, 0.6), PAGE, 1)
-		for up = -1, 1, 2 do -- metal corners
-			d:box(half * CFrame.new(side * wide * 0.5, up * tall * 0.49, -0.4), Vector3.new(wide * 0.18, wide * 0.18, 1), GOLD, 1, "metal")
-		end
-	end
-	local page = spine * CFrame.new(0, 0, 0.7)
-	local write = Ease.at(t, 1, 1.5) * (1 - gone)
-	if write > 0 then
-		local right = page * CFrame.Angles(0, math.rad(16), 0) * CFrame.new(wide * 0.5, 0, 0.1)
-		numeral(d, right, c.word or "I", 1.9 * (0.8 + 0.2 * Ease.back(write)) * size, write)
-		local left = page * CFrame.Angles(0, math.rad(-16), 0) * CFrame.new(-wide * 0.5, 0, 0.1) * CFrame.Angles(math.rad(90), 0, 0)
-		d:glyph(left, wide * 0.34, DEEP, write, t * 0.7, write, 5)
-	end
-	for i = 1, if d.low then 8 else 16 do
-		local x = Ease.at(t, 0.8 + 0.08 * i, 2.2 + 0.08 * i)
-		if x > 0 and x < 1 then
-			local a = i * 0.9 + x * 6
-			local start = (spine * CFrame.new(0, 0, 2)).Position
-			local p = start:Lerp(root.Position + around(a, 9 - 4 * x, 1 + 17 * x), Ease.outQuad(math.min(1, x * 2.4)))
-			local w = 1.5 * math.min(1, x * 6) * math.min(1, (1 - x) * 5)
-			local cf = CFrame.new(p) * CFrame.Angles(t * 3 + i, a, math.sin(t * 5 + i) * 0.6)
-			d:box(cf, Vector3.new(w, w * 1.35, 0.08), PAGE, 1)
-			d:box(cf, Vector3.new(w * 1.14, w * 1.5, 0.05), GOLD, 1, "smooth")
-		end
-	end
-end
-
 -- A picked note: its page folds into the book.
 local function note(d: Draw, t: number, c: S.Cast)
 	local at = S.chest(c.target())
@@ -317,7 +246,6 @@ local function afterHit(seconds: number): (S.Cast) -> number
 end
 
 return {
-	["chapter.open"] = { length = 3.5, draw = open, cues = { { 0, "sound", "unlock.big" }, { 0.55, "shake", 0.5 }, { 0.6, "flash", PALE } } },
 	["chapter.mix"] = { length = afterHit(1.15), draw = mix, cues = { { "hit", "shake", 0.35 }, { "hit", "split", 0.35 } } },
 	["chapter.grow"] = { length = 1.6, draw = grow, cues = { { 0, "sound", "unlock.use" }, { 0, "shake", 0.25 }, { 0.3, "shake", 0.4 }, { 0.6, "shake", 0.8 }, { 0.6, "flash", "light" } } },
 	["chapter.stomp"] = { length = afterHit(1.25), draw = stomp, cues = { { "hit", "sound", "hit.land.big" }, { "hit", "shake", 0.6 } } },
