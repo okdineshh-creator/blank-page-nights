@@ -18,6 +18,18 @@ const FRESNEL = {
   vertexShader: "varying vec3 vN; varying vec3 vV; void main(){ vec4 p = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix*p; }",
   fragmentShader: "uniform vec3 c; uniform float a; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0-abs(dot(normalize(vN),normalize(vV))),2.2); gl_FragColor = vec4(c*(0.6+f*1.6), (0.10+f*0.95)*a); }",
 };
+// the surfaces of the houses on parts that move: the pattern sits still on the part, whatever its size
+const NAMES = { stone: "slate", cloth: "fabric", ball: "smooth" }; // what Controllers/Painter makes of the words of the kit
+function surface(name, options) {
+  const base = matOf(NAMES[name] || name, 1);
+  const m = new THREE.MeshStandardMaterial({ roughness: base.roughness, metalness: base.metalness, envMapIntensity: base.envMapIntensity, ...options });
+  m.onBeforeCompile = (s) => {
+    base.onBeforeCompile(s);
+    s.vertexShader = s.vertexShader.replaceAll("instanceMatrix[3].xyz", "sc").replaceAll("instanceMatrix", "modelMatrix");
+  };
+  m.customProgramCacheKey = () => "live " + name;
+  return m;
+}
 const mats = new Map();
 function material(name, color, alpha) {
   const key = name + color + alpha.toFixed(2);
@@ -30,7 +42,7 @@ function material(name, color, alpha) {
   } else if (name === "field") {
     m = new THREE.ShaderMaterial({ ...FRESNEL, uniforms: { c: { value: c }, a: { value: alpha } }, transparent: true, depthWrite: false, side: THREE.FrontSide });
   } else {
-    m = new THREE.MeshStandardMaterial({ ...(MATS[name] || MATS.smooth), color: c, transparent: alpha < 0.999, opacity: alpha, depthWrite: alpha > 0.6 });
+    m = surface(name, { color: c, transparent: alpha < 0.999, opacity: alpha, depthWrite: alpha > 0.6 });
   }
   if (mats.size > 6000) mats.clear();
   mats.set(key, m);
@@ -84,7 +96,6 @@ THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replac
   /float getDistanceAttenuation\([^)]*\) \{[\s\S]*?\n\}/,
   "float getDistanceAttenuation( const in float lightDistance, const in float cutoffDistance, const in float decayExponent ) {\n\treturn clamp( cutoffDistance * cutoffDistance / max( lightDistance * lightDistance, 0.01 ) - 1.0, 0.0, 1.0 );\n}",
 );
-const LAMP = 2.5;
 const live = new THREE.Group(), glows = new THREE.Group();
 scene.add(live, glows);
 for (let i = 0; i < 4; i++) glows.add(new THREE.PointLight(0xffffff, 0, 10, 1.4));

@@ -374,6 +374,157 @@ elseif mode == "crowd" then
 		shoot(string.format("%.2f", t), cam)
 	end
 	print(`{#scene.frames[#scene.frames].fx} pieces, somebody to look at: {head ~= nil}`)
+elseif mode == "robe" then
+	-- the robe and cape on the preview figure: robe saltHerons 1,3,6 idle,run      add film for a film
+	--   lune run tools/lune/ingame -- robe <scene.json> <clans or all> <ranks> <views> [film] [fine=2]
+	local Rigs = sim:need(CLIENT .. "Controllers/Rigs")
+	local Content = sim:need("ReplicatedStorage/Shared/Content")
+	local Standin = sim:need("ReplicatedStorage/Shared/Kit/Standin")
+	local film, fine = false, 3
+	for i = #args, 3, -1 do
+		if args[i] == "film" then
+			film = true
+			table.remove(args, i)
+		elseif string.match(args[i], "^fine=") then
+			fine = tonumber(string.sub(args[i], 6))
+			table.remove(args, i)
+		end
+	end
+	local clans = if (args[3] or "all") == "all" then { "lanternMoths", "saltHerons", "pennyHares", "thornOwls" } else string.split(args[3], ",")
+	local VIEWS = { -- where the camera stands seen from the player, and what the player does
+		front = { "idle", 3.4, 4.2, -8.6 }, back = { "idle", 2.8, 4.6, 8.6 }, side = { "idle", 9, 4, 1.5 },
+		run = { "walk", 4.6, 4.8, 8.8 }, dash = { "walk", 9.6, 3.6, 1 }, ahead = { "walk", 3.6, 3.8, -9 }, cast = { "cast", 5.4, 4.4, 7.6 }, game = { "walk", 0, 9.5, 19 },
+	}
+	scene.columns = if film then 1 else #string.split(args[5] or "front,back,run,dash,cast", ",")
+	scene.size = if film then { 1280, 720 } else { 640, 720 }
+	for _, clan in clans do
+		for rank in string.gmatch(args[4] or "1", "%d+") do
+			local you = Rigs.build(Standin(Content.element.water.main, { clan = clan, rank = tonumber(rank), fine = fine }), { at = CFrame.new(), detail = 3, colour = 1 })
+			local parts = 0
+			for _, item in you.shell.items do
+				parts += 1
+			end
+			for view in string.gmatch(args[5] or "front,back,run,dash,cast", "%a+") do
+				local v = VIEWS[view]
+				local at, run = CFrame.new(), v[1] == "walk"
+				local function step(dt)
+					if run then
+						at *= CFrame.new(0, 0, -20 * dt)
+						you:move(at)
+					end
+					local p = at.Position
+					look({ round(p.X + v[2]), v[3], round(p.Z + v[4]) }, { round(p.X), if view == "game" then 3 else 2.5, round(p.Z) }, if view == "game" then 60 else 40)
+					sim:run(dt, dt)
+				end
+				if view ~= "cast" then
+					you:play(v[1])
+				end
+				for i = 1, if film then 48 else 40 do
+					step(1 / 30)
+				end
+				local function shot(label)
+					local p = at.Position
+					shoot(label, look({ round(p.X + v[2]), v[3], round(p.Z + v[4]) }, { round(p.X), if view == "game" then 3 else 2.5, round(p.Z) }, if view == "game" then 60 else 40))
+				end
+				if view == "cast" then
+					you:play("cast")
+					you.pose:blow(roblox.Vector3.new(0, 6, 26))
+					for i = 1, 8 do
+						step(1 / 30)
+					end
+				end
+				shot(`{clan} {rank} {view}, {parts} parts`)
+				if film then
+					for i = 1, 24 * 3 do
+						step(1 / 24)
+						shot("")
+					end
+				end
+				you:play("idle")
+				at = CFrame.new()
+				you:move(at)
+			end
+			you:Destroy()
+			sim:run(0.1, 1 / 30)
+		end
+	end
+elseif mode == "party" then
+	-- four players, one of each clan, run onto the finished square in evening light, stop and cast
+	--   first: lune run tools/world/look chimewick out/world/evening.json 100 0 sunset
+	--   lune run tools/lune/ingame -- party <scene.json> 4,6,8,10 film | 1.2 3 5        (ranks, then seconds)
+	local Rigs = sim:need(CLIENT .. "Controllers/Rigs")
+	local Content = sim:need("ReplicatedStorage/Shared/Content")
+	local Standin = sim:need("ReplicatedStorage/Shared/Kit/Standin")
+	local ranks = string.split(args[3] or "4,6,8,10", ",")
+	local film = args[#args] == "film"
+	scene.world = serde.decode("json", fs.readFile("out/world/evening.json"))
+	scene.shadow = 60
+	scene.env.floor.r = 1
+	local party = {}
+	local ELEMENTS = { "fire", "water", "air", "earth" }
+	for i, clan in { "lanternMoths", "saltHerons", "pennyHares", "thornOwls" } do
+		local x, back = ({ -7.4, -2.5, 2.6, 7.5 })[i], ({ 2.6, 0, 0.6, 3 })[i]
+		party[i] = {
+			rig = Rigs.build(Standin(Content.element[ELEMENTS[i]].main, { clan = clan, rank = tonumber(ranks[i]) or 1, fine = 3 }), { at = CFrame.new(x, 0, 98 + back), detail = 3, colour = 1 }),
+			x = x, back = back, late = ({ 0.16, 0, 0.07, 0.22 })[i],
+		}
+	end
+	local function ease(t, a, b)
+		local n = math.clamp((t - a) / (b - a), 0, 1)
+		return n * n * (3 - 2 * n)
+	end
+	local running, cast = {}, {}
+	local function pose(t)
+		for i, one in party do
+			local my = t - one.late
+			local far = math.clamp(my, 0, 2.1) * 19
+			one.rig:move(CFrame.new(one.x, 0, 98 + one.back - far))
+			local run = my < 2.1
+			if run ~= running[i] then
+				running[i] = run
+				one.rig:play(if run then "walk" else "idle")
+			end
+			if t > 6.3 + one.late and not cast[i] then
+				cast[i] = true
+				one.rig:play("cast")
+				one.rig.pose:blow(roblox.Vector3.new(0, 7, 26))
+			end
+		end
+	end
+	local function camera(t)
+		local z = 98 - math.clamp(t - 0.1, 0, 2.1) * 19 + 1.4
+		local turn = math.rad(12 + 178 * ease(t, 2.5, 6.1))
+		local over = math.sin(math.clamp((t - 2.5) / 3.6, 0, 1) * math.pi) -- wide and high round the side, or the first one fills the picture
+		local far = 17.5 + 5 * over - 1.5 * ease(t, 5, 6.2)
+		return look({ round(math.sin(turn) * far), round(4.6 + 3.4 * over), round(z + math.cos(turn) * far) }, { 0, round(4.1 - 0.7 * over), round(z) }, 50)
+	end
+	scene.size = if film then { 1280, 720 } else { 960, 540 }
+	scene.columns = 2
+	local times = {}
+	if film then
+		scene.cells = nil
+		for i = 1, 24 * 8 do
+			times[i] = i / 24
+		end
+	else
+		for i = 4, #args do
+			table.insert(times, tonumber(args[i]))
+		end
+	end
+	pose(0)
+	sim:run(0.6, 1 / 30)
+	local last = 0
+	for _, t in times do
+		while last < t - 1e-6 do
+			local dt = math.min(1 / 24, t - last)
+			last += dt
+			pose(last)
+			camera(last)
+			sim:run(dt, 1 / 24)
+		end
+		scene.focus = { 0, 0, 60 }
+		shoot(if film then "" else string.format("%.2f", t), camera(t))
+	end
 elseif mode == "many" then
 	-- how long one frame takes with a full fight on screen
 	local Rigs = sim:need(CLIENT .. "Controllers/Rigs")

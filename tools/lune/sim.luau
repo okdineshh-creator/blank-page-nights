@@ -269,6 +269,10 @@ local function install()
 	end)
 	method("Workspace", "BulkMoveTo", function(_, parts, frames)
 		assert(#parts == #frames, "BulkMoveTo needs one CFrame for every part")
+		if active.moved then -- tools/lune/load.luau counts who moves how much
+			local who = string.match(debug.info(2, "s") or "", "([%w_]+)\"?%]?$") or "?"
+			active.moved[who] = (active.moved[who] or 0) + #parts
+		end
 		for i, p in parts do
 			pcall(function() -- a destroyed part is passed over, as in Roblox
 				p.CFrame = frames[i]
@@ -688,6 +692,9 @@ function Sim:run(seconds, step)
 		signalOf(rs, "PreSimulation"):Fire(dt)
 		signalOf(rs, "Heartbeat"):Fire(dt)
 		signalOf(rs, "PostSimulation"):Fire(dt)
+		if self.localPlayer then
+			self:limbs()
+		end
 		for _, one in table.clone(self.renderSteps) do
 			self:spawn(one.fn, dt)
 		end
@@ -840,6 +847,30 @@ function Sim:join(name, userId)
 	signalOf(self.game:GetService("Players"), "PlayerAdded"):Fire(player)
 	return player
 end
+-- a plain Roblox body: name, size, how far from the middle of the player
+local LIMBS = {
+	{ "Head", 1.2, 1.2, 1.2, 0, 1.6 }, { "UpperTorso", 2, 1.6, 1, 0, 0.2 }, { "LowerTorso", 2, 0.4, 1, 0, -0.8 },
+	{ "RightUpperArm", 1, 1.17, 1, 1.5, 0.37 }, { "LeftUpperArm", 1, 1.17, 1, -1.5, 0.37 }, { "RightLowerArm", 1, 1.05, 1, 1.5, -0.22 },
+	{ "LeftLowerArm", 1, 1.05, 1, -1.5, -0.22 }, { "RightHand", 1, 0.3, 1, 1.5, -0.85 }, { "LeftHand", 1, 0.3, 1, -1.5, -0.85 },
+	{ "RightUpperLeg", 1, 1.22, 1, 0.5, -1.42 }, { "LeftUpperLeg", 1, 1.22, 1, -0.5, -1.42 }, { "RightLowerLeg", 1, 1.19, 1, 0.5, -2.2 },
+	{ "LeftLowerLeg", 1, 1.19, 1, -0.5, -2.2 }, { "RightFoot", 1, 0.3, 1, 0.5, -2.85 }, { "LeftFoot", 1, 0.3, 1, -0.5, -2.85 },
+}
+-- Nothing joins the parts of a body here, so the limbs follow by hand. Only needed where somebody looks at them.
+function Sim:limbs()
+	for _, player in self.game:GetService("Players"):GetPlayers() do
+		local model = player.Character
+		local root = model and model:FindFirstChild("HumanoidRootPart")
+		if root then
+			local at = root.CFrame
+			for _, row in LIMBS do
+				local p = model:FindFirstChild(row[1])
+				if p then
+					p.CFrame = at * roblox.CFrame.new(row[5], row[6], 0)
+				end
+			end
+		end
+	end
+end
 function Sim:giveCharacter(player)
 	local model = roblox.Instance.new("Model")
 	model.Name = player.Name
@@ -848,10 +879,12 @@ function Sim:giveCharacter(player)
 	root.Size = roblox.Vector3.new(2, 2, 1)
 	root.CFrame = roblox.CFrame.new(0, 3, 0)
 	root.Parent = model
-	for _, part in { "Head", "UpperTorso", "LowerTorso", "RightHand", "LeftHand", "RightUpperArm", "LeftUpperArm" } do
+	for _, row in LIMBS do
 		local p = roblox.Instance.new("Part")
-		p.Name = part
-		p.CFrame = root.CFrame
+		p.Name = row[1]
+		p.Size = roblox.Vector3.new(row[2], row[3], row[4])
+		p.CFrame = root.CFrame * roblox.CFrame.new(row[5], row[6], 0)
+		p.LocalTransparencyModifier = 0 -- cannot be read here before somebody has set it
 		p.Parent = model
 	end
 	local h = roblox.Instance.new("Humanoid")

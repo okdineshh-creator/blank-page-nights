@@ -19,6 +19,124 @@ return function(sim, me)
 	local UP = CFrame.Angles(0, 0, math.rad(-90)) -- the viewer's cylinders stand up, Roblox's lie along x
 	local STAND = CFrame.Angles(math.rad(-90), 0, 0)
 	local NEON, FIELD = roblox.Enum.Material.Neon, roblox.Enum.Material.ForceField
+	local GRAIN = { -- materials that show their grain in tools/duel
+		Basalt = "basalt", Rock = "rock", Slate = "slate", CrackedLava = "lava", Limestone = "limestone", Metal = "steel", CorrodedMetal = "rust", Leather = "leather", Fabric = "fabric",
+		Wood = "wood", Glacier = "glacier", Granite = "granite", Marble = "marble", Snow = "snow", Mud = "mud", Concrete = "concrete",
+	}
+
+	-- ───────── particles: a small copy of what the engine does with a ParticleEmitter ─────────
+	local clouds = {} -- emitter -> { list, carry }
+	local seed = 11
+	local function chance()
+		seed = (seed * 16807) % 2147483647
+		return seed / 2147483647
+	end
+	local function between(range)
+		return range.Min + (range.Max - range.Min) * chance()
+	end
+	local function name(texture)
+		return string.match(texture, "([%w_]+)_main") or texture
+	end
+	local PICTURES = { fire = "fire", smoke = "smoke", sparkles = "spark", explosion01_implosion = "glow", explosion01_core = "core", explosion01_shockwave = "ring" }
+	-- value of a number sequence at x, with this particle's own luck
+	local function along(seq, x, luck)
+		local list = seq.Keypoints
+		for i = 1, #list - 1 do
+			local a, b = list[i], list[i + 1]
+			if x <= b.Time then
+				local f = if b.Time > a.Time then (x - a.Time) / (b.Time - a.Time) else 1
+				return (a.Value + a.Envelope * luck) * (1 - f) + (b.Value + b.Envelope * luck) * f
+			end
+		end
+		return list[#list].Value
+	end
+	local function colorAt(seq, x)
+		local list = seq.Keypoints
+		for i = 1, #list - 1 do
+			local a, b = list[i], list[i + 1]
+			if x <= b.Time then
+				return a.Value:Lerp(b.Value, if b.Time > a.Time then (x - a.Time) / (b.Time - a.Time) else 1)
+			end
+		end
+		return list[#list].Value
+	end
+	-- call once for every frame, also those that are not filmed
+	function Shots.step(dt)
+		for _, home in sim.game:GetService("Workspace"):GetChildren() do
+			if home.Name ~= "Painted" then
+				continue
+			end
+			for _, part in home:GetChildren() do
+				local e = if part.ClassName == "Part" then part:FindFirstChildOfClass("ParticleEmitter") else nil
+				if not e then
+					continue
+				end
+				local cloud = clouds[e]
+				if not cloud then
+					cloud = { list = {}, carry = chance(), e = e, tex = PICTURES[name(e.Texture)] or "glow" }
+					clouds[e] = cloud
+				end
+				if e.Enabled then
+					cloud.carry += e.Rate * dt
+					local cf, size, wide = part.CFrame, part.Size, math.rad(e.SpreadAngle.X)
+					while cloud.carry >= 1 do
+						cloud.carry -= 1
+						local spin, tilt = chance() * 2 * math.pi, wide * math.sqrt(chance())
+						local dir = cf:VectorToWorldSpace(Vector3.new(math.sin(tilt) * math.cos(spin), math.cos(tilt), math.sin(tilt) * math.sin(spin)))
+						local at = (cf * CFrame.new((chance() - 0.5) * size.X, (chance() - 0.5) * size.Y, (chance() - 0.5) * size.Z)).Position
+						table.insert(cloud.list, { p = at, v = dir * between(e.Speed), age = chance() * dt, life = between(e.Lifetime), rot = between(e.Rotation), spin = between(e.RotSpeed), luck = chance() * 2 - 1 })
+					end
+				end
+				local slow = 2 ^ (-e.Drag * dt)
+				local push = e.Acceleration * dt
+				for i = #cloud.list, 1, -1 do
+					local q = cloud.list[i]
+					q.age += dt
+					if q.age >= q.life then
+						cloud.list[i] = cloud.list[#cloud.list]
+						cloud.list[#cloud.list] = nil
+					else
+						q.v = (q.v + push) * slow
+						q.p += q.v * dt
+						q.rot += q.spin * dt
+					end
+				end
+			end
+		end
+	end
+	local function clouded(list)
+		for e, cloud in clouds do
+			if #cloud.list == 0 then
+				continue
+			end
+			if not pcall(function()
+				return e.Rate
+			end) then -- the emitter is gone, and its particles with it
+				clouds[e] = nil
+				continue
+			end
+			local fly = e.Orientation == roblox.Enum.ParticleOrientation.VelocityParallel
+			local rows = {}
+			for _, q in cloud.list do
+				local x = q.age / q.life
+				local c = colorAt(e.Color, x)
+				local a = 1 - along(e.Transparency, x, 0)
+				local w = along(e.Size, x, q.luck)
+				if a > 0.01 and w > 0.01 then
+					for _, n in { q.p.X, q.p.Y, q.p.Z, w, along(e.Squash, x, 0), if fly then 0 else q.rot, c.R, c.G, c.B, a } do
+						table.insert(rows, math.floor(n * 100 + 0.5) / 100)
+					end
+					if fly then
+						local v = q.v.Unit
+						for _, n in { v.X, v.Y, v.Z } do
+							table.insert(rows, math.floor(n * 100 + 0.5) / 100)
+						end
+					end
+				end
+			end
+			table.insert(list, { k = "par", t = cloud.tex, g = round(e.LightEmission), b = round(e.Brightness), l = round(e.LightInfluence), z = round(e.ZOffset), fly = fly, q = rows })
+		end
+	end
 
 	-- every visible thing in the world as viewer shapes
 	-- The finished areas stand still and come from tools/world/look. Only what moves in them goes into Shots.movers.
@@ -65,7 +183,7 @@ return function(sim, me)
 					table.insert(list, { k = "sheet", p = frame(cf), w = round(size.X), h = round(size.Y), g = stops, a = round(1 - p.Transparency) })
 					continue
 				end
-				local mat = if p.Material == NEON then "neon" elseif p.Material == FIELD then "field" elseif p.Reflectance > 0.1 then "metal" else "smooth"
+				local mat = if p.Material == NEON then "neon" elseif p.Material == FIELD then "field" elseif GRAIN[p.Material.Name] then GRAIN[p.Material.Name] elseif p.Reflectance > 0.1 then "metal" else "smooth"
 				local h = glow[p.Parent]
 				local color = if h and h.FillTransparency < 0.98 then p.Color:Lerp(h.FillColor, 1 - h.FillTransparency) else p.Color
 				table.insert(list, {
@@ -77,6 +195,21 @@ return function(sim, me)
 				table.insert(list, { k = "ring", p = frame(p.CFrame * STAND * CFrame.Angles(0, math.rad(-(90 + p.Angle / 2)), 0)), r = round(p.Radius), i = round(p.InnerRadius / math.max(p.Radius, 0.001)), c = "#" .. p.Color3:ToHex(), a = round(1 - p.Transparency), arc = math.floor(p.Angle) })
 			elseif class == "ConeHandleAdornment" and p.Visible and p.Transparency < 0.99 then
 				table.insert(list, { k = "cone", p = frame(p.CFrame * STAND), s = { round(p.Radius), round(p.Height), round(p.Radius) }, c = "#" .. p.Color3:ToHex(), a = round(1 - p.Transparency), m = "flat" })
+			elseif class == "Beam" and p.Enabled and p.Attachment0 then
+				local A, B = p.Attachment0.CFrame, p.Attachment1.CFrame
+				local p0, p3 = A.Position, B.Position
+				local p1, p2 = p0 + A.RightVector * p.CurveSize0, p3 - B.RightVector * p.CurveSize1
+				local q, cs, fs = {}, {}, {}
+				for _, v in { p0, p1, p2, p3 } do
+					table.insert(q, { round(v.X), round(v.Y), round(v.Z) })
+				end
+				for _, key in p.Color.Keypoints do
+					table.insert(cs, { round(key.Time), round(key.Value.R), round(key.Value.G), round(key.Value.B) })
+				end
+				for _, key in p.Transparency.Keypoints do
+					table.insert(fs, { round(key.Time), round(1 - key.Value) })
+				end
+				table.insert(list, { k = "rib", q = q, w = { round(p.Width0), round(p.Width1) }, c = cs, f = fs, g = round(p.LightEmission), b = round(p.Brightness), t = if p.Texture ~= "" then PICTURES[name(p.Texture)] or "glow" else "flat" })
 			elseif class == "PointLight" and p.Enabled and p.Parent.ClassName == "Attachment" then
 				local at = p.Parent.WorldPosition
 				table.insert(lit, { k = "light", p = { round(at.X), round(at.Y), round(at.Z) }, c = "#" .. p.Color:ToHex(), r = p.Range, power = p.Brightness })
@@ -85,6 +218,7 @@ return function(sim, me)
 		for _, one in lit do
 			table.insert(list, one)
 		end
+		clouded(list)
 		return list
 	end
 
