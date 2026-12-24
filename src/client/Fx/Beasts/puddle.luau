@@ -1,6 +1,7 @@
 --!strict
 -- Puddle's attacks: Spout, Bubble Trap and The Whole Sea, and the three she uses as a wild beast.
 local Kit = require(game:GetService("ReplicatedStorage").Shared.Kit)
+local Steps = require(script.Parent.Steps)
 local Ease, Draw, Water = Kit.Ease, Kit.Draw, Kit.Water
 type D = Kit.Draw
 
@@ -64,12 +65,35 @@ local function trap(d: D, ground: Vector3, t: number, hold: number, height: numb
 	end
 end
 
+-- ───── ways to move ─────
+-- between attacks: round and round the enemy in bounces (the clip lifts her), now this way, now the other
+local function bounce(t: number, c: any): CFrame
+	local turn = 118 * math.sin(t * 0.62) + 14 * math.sin(t * 1.7)
+	local at = Steps.around(c, turn, 9.5 + 1.8 * math.sin(t * 1.1))
+	local ahead = Steps.around(c, turn + 8 * (if math.cos(t * 0.62) < 0 then -1 else 1), 9.5)
+	local to = c.target()
+	-- she looks where she is going, and half at whoever she is after
+	return Steps.facing(at, at + (ahead - at).Unit * 5 + (to - at).Unit * 4, c.home)
+end
+
+-- a hop toward the enemy while the clip throws her up, then the jet pushes her back
+local function recoil(t: number, c: any, near: number, back: number): CFrame
+	local dir, far = Steps.toward(c, c.target())
+	local go = math.clamp(far - 7, 0, near) * Ease.outQuad(Ease.at(t, 0, c.hit * 0.8))
+	local kick = back * Ease.outCubic(Ease.at(t, c.hit, c.hit + 0.34))
+	return Steps.facing(c.root.Position + dir * (go - kick), c.root.Position + dir * 99, c.root)
+end
+
 local Puddle = {}
+Puddle["puddle.fight"] = { move = bounce, clip = "bounce" }
 
 -- a turning jet, a splash, a few bubbles left behind
 Puddle["puddle.basic"] = {
 	length = function(c: any): number
 		return c.hit + 1
+	end,
+	move = function(t: number, c: any): CFrame?
+		return if t < c.hit + 0.5 then recoil(t, c, 4, 2.6) else nil
 	end,
 	draw = function(d: D, t: number, c: any)
 		local from, to = c.from.Position, c.target() + Vector3.new(0, 2.2, 0)
@@ -131,6 +155,9 @@ local function trapLength(c: any): number
 end
 Puddle["puddle.special"] = {
 	length = trapLength,
+	move = function(t: number, c: any): CFrame?
+		return if t < c.hit + 0.6 then recoil(t, c, 3, 3.4) else nil
+	end,
 	draw = bubbleTrap,
 	cues = { { 0, "sound", "puddle.breath" }, { "hit", "sound", "puddle.bubble" }, { "hit", "shake", 0.25 }, { "hit", "burst" } },
 }

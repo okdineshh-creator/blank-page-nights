@@ -8,6 +8,25 @@ local Ease, Draw = Kit.Ease, Kit.Draw
 local WATER, SKIN, FOAM = Color3.fromHex("38B6FF"), Color3.fromHex("8FE3FF"), Color3.fromHex("EAFBFF")
 local DEEP, FISH, FISH2 = Color3.fromHex("1467C8"), Color3.fromHex("FF9B3D"), Color3.fromHex("FFD24A")
 local SIZE = 5.3 -- width of the ball of water
+local BOUNCE = 0.86 -- seconds from one landing to the next
+
+local LANDS = { bounce = 0, attack = 0.62, special = 1.06 } :: { [string]: number } -- when each clip puts her back on the ground
+
+-- water thrown out in a crown where the ball lands. t = seconds since
+local function splat(d: any, root: CFrame, t: number, seed: number)
+	if t > 0.5 then
+		return
+	end
+	local ground = root * CFrame.new(0, 0.12, 0)
+	local x = t / 0.5
+	d:ring(ground, 1.6 + 2.9 * Ease.outCubic(x), 0.34 * (1 - x) + 0.05, FOAM, 1 - x)
+	local n = if d.low then 5 else 9
+	for i = 1, n do
+		local dir = CFrame.Angles(0, i / n * 2 * math.pi + math.floor(seed - t) * 0.7, 0).LookVector
+		local at = ground.Position + dir * (1.7 + 7 * t) + Vector3.new(0, 7.5 * t - 17 * t * t, 0)
+		d:ball(Draw.along(at, dir * 7 + Vector3.new(0, 7.5 - 34 * t, 0)), Vector3.new(0.3, 0.75, 0.3) * (1 - x * 0.7), if i % 2 == 0 then FOAM else SKIN, 0.95, "smooth")
+	end
+end
 
 return function(s: Kit.Builder)
 	s:palette({
@@ -138,6 +157,22 @@ return function(s: Kit.Builder)
 		},
 		keys = { Body = { { 0, 9, 0, 0, z = -0.35 } }, FinL = { { 0, 0, 34, 0 } }, FinR = { { 0, 0, -34, 0 } }, Boat = { { 0, -12, 0, 0, z = 0.12 } }, Sand = { { 0, -8, 0, 0 } } },
 	})
+	-- in a fight she bounces around the enemy like a ball. She lands at 0, her boat a little later
+	s:clip("bounce", {
+		length = BOUNCE, loop = true,
+		waves = {
+			{ "Tail1", "rx", 14, BOUNCE }, { "Tail2", "rx", 20, BOUNCE, -0.14 }, { "Tail3", "rx", 24, BOUNCE, -0.28 }, { "Fluke", "rx", 28, BOUNCE, -0.42 },
+		},
+		keys = {
+			Bubble = { { 0, 0, 0, 0, y = -0.3 }, { BOUNCE * 0.1, 0, 0, 0, y = -0.42, e = "out" }, { BOUNCE * 0.55, 0, 0, 0, y = 2.5, e = "out" }, { BOUNCE, 0, 0, 0, y = -0.3, e = "in" } },
+			Body = { { 0, 8, 0, 0, y = -0.25 }, { BOUNCE * 0.22, -20, 0, 0, z = -0.25, e = "out" }, { BOUNCE * 0.55, 4, 0, 0, y = 0.2 }, { BOUNCE * 0.8, 24, 0, 0, y = 0.25 }, { BOUNCE, 8, 0, 0, y = -0.25, e = "in" } },
+			Sand = { { 0, 0, 0, 0 }, { BOUNCE * 0.3, 0, 0, 0, y = -0.1 }, { BOUNCE * 0.75, 0, 0, 0, y = 0.3 }, { BOUNCE, 0, 0, 0 } },
+			FinL = { { 0, 0, 0, 34 }, { BOUNCE * 0.3, 0, 30, -34, e = "out" }, { BOUNCE * 0.8, 0, 0, 30 }, { BOUNCE, 0, 0, 34 } },
+			FinR = { { 0, 0, 0, -34 }, { BOUNCE * 0.3, 0, -30, 34, e = "out" }, { BOUNCE * 0.8, 0, 0, -30 }, { BOUNCE, 0, 0, -34 } },
+			Boat = { { 0, 6, 0, 0, y = 0.55 }, { BOUNCE * 0.14, -10, 0, 0, y = -0.1, e = "in" }, { BOUNCE * 0.5, 4, 0, 0, y = 0 }, { BOUNCE * 0.8, 10, 0, 6, y = 0.3 }, { BOUNCE, 6, 0, 0, y = 0.55 } },
+		},
+		faces = { { 0, "happy" }, { BOUNCE * 0.25, "open" } },
+	})
 	-- Spout: she tips nose down, then throws her head up and blows
 	s:clip("attack", {
 		length = 0.85, hit = 0.34,
@@ -147,7 +182,7 @@ return function(s: Kit.Builder)
 			Tail1 = { { 0, 0, 0, 0 }, { 0.2, 22, 0, 0 }, { 0.34, -30, 0, 0, e = "in" }, { 0.85, 0, 0, 0 } }, Tail2 = { { 0, 0, 0, 0 }, { 0.22, 26, 0, 0 }, { 0.38, -34, 0, 0, e = "in" }, { 0.85, 0, 0, 0 } },
 			Fluke = { { 0, 0, 0, 0 }, { 0.22, 30, 0, 0 }, { 0.42, -40, 0, 0, e = "in" }, { 0.85, 0, 0, 0 } },
 			FinL = { { 0, 0, 0, 0 }, { 0.2, 0, 20, -20 }, { 0.34, 0, 50, 24, e = "in" }, { 0.85, 0, 0, 0 } }, FinR = { { 0, 0, 0, 0 }, { 0.2, 0, -20, 20 }, { 0.34, 0, -50, -24, e = "in" }, { 0.85, 0, 0, 0 } },
-			Bubble = { { 0, 0, 0, 0 }, { 0.2, 0, 0, 0, z = 0.25 }, { 0.36, 0, 0, 0, z = -0.4, e = "in" }, { 0.85, 0, 0, 0 } },
+			Bubble = { { 0, 0, 0, 0 }, { 0.08, 0, 0, 0, y = -0.4, e = "out" }, { 0.26, 0, 0, 0, y = 1.7, z = 0.25, e = "out" }, { 0.36, 0, 0, 0, y = 1.5, z = -0.4, e = "in" }, { 0.62, 0, 0, 0, y = -0.3, e = "in" }, { 0.85, 0, 0, 0 } },
 			Boat = { { 0, 0, 0, 0 }, { 0.36, 0, 0, 0 }, { 0.5, 24, 0, 0, y = 0.5, e = "out" }, { 0.75, -8, 0, 0 }, { 0.85, 0, 0, 0 } },
 		},
 		faces = { { 0, "blink" }, { 0.26, "angry" }, { 0.7, "open" } },
@@ -160,6 +195,7 @@ return function(s: Kit.Builder)
 			Jaw = { { 0, 0, 0, 0 }, { 0.56, 0, 0, 0 }, { 0.72, -26, 0, 0, e = "snap" }, { 1.0, -20, 0, 0 }, { 1.2, 0, 0, 0 } },
 			Tail1 = { { 0, 0, 0, 0 }, { 0.3, -34, 0, 0 }, { 0.72, 10, 0, 0 }, { 1.3, 0, 0, 0 } }, Tail2 = { { 0, 0, 0, 0 }, { 0.3, -42, 0, 0 }, { 0.72, 14, 0, 0 }, { 1.3, 0, 0, 0 } }, Tail3 = { { 0, 0, 0, 0 }, { 0.3, -42, 0, 0 }, { 0.72, 14, 0, 0 }, { 1.3, 0, 0, 0 } },
 			FinL = { { 0, 0, 0, 0 }, { 0.3, 0, 46, 0 }, { 0.72, 0, -20, -30, e = "in" }, { 1.3, 0, 0, 0 } }, FinR = { { 0, 0, 0, 0 }, { 0.3, 0, -46, 0 }, { 0.72, 0, 20, 30, e = "in" }, { 1.3, 0, 0, 0 } },
+			Bubble = { { 0, 0, 0, 0 }, { 0.12, 0, 0, 0, y = -0.45, e = "out" }, { 0.56, 0, 0, 0, y = 2.6, e = "out" }, { 0.72, 0, 0, 0, y = 2.4, z = -0.5, e = "in" }, { 1.06, 0, 0, 0, y = -0.35, e = "in" }, { 1.3, 0, 0, 0 } },
 			Boat = { { 0, 0, 0, 0 }, { 0.55, 0, 360, 0, y = 0.55, e = "out" }, { 0.8, 0, 360, 0, y = 0, e = "in" }, { 1.3, 0, 360, 0 } },
 		},
 		faces = { { 0, "happy" }, { 0.56, "open" }, { 0.7, "blink" }, { 1.0, "happy" } },
@@ -249,6 +285,14 @@ return function(s: Kit.Builder)
 				local now = c.clip(move[1])
 				if now and now > move[2] then
 					kick += math.sin((now - move[2]) * 26) * math.exp(-(now - move[2]) * 6) * (if move[1] == "idle" then 0.5 else 1)
+				end
+			end
+			for clip, land in LANDS do
+				local now: number? = c.clip(clip)
+				if now and now >= land then
+					local since: number = if clip == "bounce" then now % BOUNCE else now - land
+					kick += math.cos(since * 24) * math.exp(-since * 7) * 1.7
+					splat(d, c.root, since, t)
 				end
 			end
 			local a, b = 0.028 * math.sin(t * 2.6) + 0.07 * kick, 0.022 * math.sin(t * 3.4 + 1)
