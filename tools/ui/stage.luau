@@ -366,6 +366,9 @@ local stage = {
 	place = function()
 		Sim.place(player:FindFirstChild("PlayerGui"))
 	end,
+	later = function(seconds, fn)
+		sim.env.task.delay(seconds, fn)
+	end,
 	State = need("Controllers/State"), Run = need("Controllers/RunView"), Actions = need("Controllers/Actions"), Input = need("Controllers/Input"),
 }
 local frames = {}

@@ -28,6 +28,24 @@ Scenes.icons = { play = function(stage)
 	return { bare = true }
 end }
 
+-- the pieces of loot and the signs of the loop, large
+Scenes.loot = { play = function(stage)
+	local Icon, Make, Fit = stage.need("UI/Parts/Icon"), stage.need("UI/Parts/Make"), stage.need("UI/Parts/Fit")
+	local C = stage.shared("Theme").Color
+	local gui = Fit.layer("Sheet", 1, true)
+	local back = Make.box(gui, stage.roblox.UDim2.fromScale(1, 1), nil, { BackgroundColor3 = C.ink })
+	for i, item in stage.shared("Content").loot do
+		local cell = Make.box(back, Fit.at(0, 80, 0, 96), Fit.at(0, 8 + (i - 1) % 9 * 86, 0, 12), { BackgroundColor3 = item.color:Lerp(C.ink, 0.62) })
+		Icon.draw(cell, "loot" .. item.shape, 60, item.color, item.color:Lerp(C.ink, 0.62), item.light).Position = Fit.at(0, 10, 0, 6)
+		Icon.draw(cell, "loot" .. item.shape, 20, item.color, item.color:Lerp(C.ink, 0.62), item.light).Position = Fit.at(0, 30, 0, 72)
+	end
+	for i, name in { "bag", "chest", "wall", "forge", "train", "sell", "fell", "luck" } do
+		Icon.draw(back, name, 60, C.parchment, C.ink, C.gold).Position = Fit.at(0, 18 + (i - 1) * 90, 0, 140)
+		Icon.draw(back, name, 24, C.gold, C.ink, C.white).Position = Fit.at(0, 36 + (i - 1) * 90, 0, 220)
+	end
+	return { bare = true }
+end }
+
 -- the clans' signs, large
 Scenes.clans = { play = function(stage)
 	local Icon, Make, Fit = stage.need("UI/Parts/Icon"), stage.need("UI/Parts/Make"), stage.need("UI/Parts/Fit")
@@ -78,7 +96,7 @@ local function fight(stage, areaId, player, round, foes)
 end
 
 Scenes.wave = { play = function(stage)
-	local drawn, Run = fight(stage, "chimewick", "early", { number = 4, kind = "wave", loop = 1, recommended = 110, word = "Fair" }, {
+	local drawn, Run = fight(stage, "chimewick", "early", { index = 4, count = 9, kind = "wave", loop = 1, recommended = 110, word = "Fair" }, {
 		{ content = "ringer", x = -16, z = -8, max = 260 }, { content = "ringer", x = -6, z = -20, max = 260 }, { content = "chorister", pic = "ringer", x = 6, z = -26, max = 240 },
 		{ content = "ringer", x = 12, z = -9, max = 260 }, { content = "belfryGuard", pic = "ringer", x = 21, z = -20, max = 640, tall = 6 },
 	})
@@ -95,7 +113,7 @@ Scenes.wave = { play = function(stage)
 	return { settle = 0.25, world = { element = "sound", colour = 0.45, foes = drawn } }
 end }
 Scenes.boss = { play = function(stage)
-	local drawn, Run = fight(stage, "kilnDeep", "mid", { number = 6, kind = "captain", loop = 1, recommended = 2240, word = "Fair", boss = "kilnjaw" }, {
+	local drawn, Run = fight(stage, "kilnDeep", "mid", { index = 6, count = 9, kind = "captain", loop = 1, recommended = 2240, word = "Fair", boss = "kilnjaw" }, {
 		{ kind = "boss", content = "kilnjaw", x = 0, z = -26, max = 96000, hp = 61400, tall = 15, pic = "crackbell" },
 	})
 	stage.UI.start()
@@ -116,10 +134,10 @@ Scenes.town = { play = function(stage)
 end }
 -- the first minute of the first fight: one spell, the big one and the dodge, and little health left
 Scenes.first = { play = function(stage)
-	local drawn, Run = fight(stage, "chimewick", "early", { number = 1, kind = "wave", loop = 1, recommended = 60, word = "Fair" }, {
+	local drawn, Run = fight(stage, "chimewick", "early", { index = 1, count = 9, kind = "wave", loop = 1, recommended = 60, word = "Fair" }, {
 		{ content = "ringer", x = -16, z = -8, max = 260 }, { content = "ringer", x = 8, z = -20, max = 260 },
 	})
-	stage.State.set({ level = 2, xp = 30 })
+	stage.State.set({ skills = { basic = 1, skill1 = 0, skill2 = 0, burst = 1 }, bag = {} })
 	Run.me.hp = Run.me.max * 0.2
 	stage.UI.start()
 	stage.run(0.6)
@@ -157,6 +175,52 @@ end)
 Scenes.perfect = during(0.28, function(stage)
 	stage.Run.fire("miss", { attack = "x", perfect = true })
 end)
+-- between two waves. e = the wall
+local function wall(player, area, level, e, more)
+	return { play = function(stage)
+		local drawn, Run = fight(stage, area, player, nil, {})
+		Run.phase, Run.level, Run.index, Run.count = "gate", level, e.index, e.count
+		stage.UI.start()
+		stage.run(0.3)
+		e.back = if e.back then 1.8e9 + stage.sim.now + e.back else nil -- the server's clock
+		Run.gate = e
+		Run.fire("gate", e)
+		stage.run(if e.back then 1.3 else 0.1)
+		if more then
+			more(stage)
+		end
+		return { settle = 0.7, world = { element = "sound", colour = 0.6, foes = drawn } }
+	end }
+end
+Scenes.gate = wall("early", "chimewick", 1, { id = 1, level = 1, index = 5, count = 9, kind = "wave", recommended = 170, back = 18.6, bonus = 0.16 })
+Scenes.gateBoss = wall("mid", "kilnDeep", 9, { id = 1, level = 9, index = 6, count = 9, kind = "captain", boss = "kilnjaw", recommended = 91000, back = 5.6, bonus = 0.2 })
+Scenes.gateFirst = wall("early", "chimewick", 1, { id = 1, level = 1, index = 1, count = 9, kind = "wave", recommended = 60, bonus = 0 })
+Scenes.gateNext = wall("mid", "kilnDeep", 9, { id = 1, level = 10, index = 1, count = 9, kind = "wave", next = true, recommended = 130000, back = 22, bonus = 0.36 })
+Scenes.gateShut = wall("mid", "kilnDeep", 12, { id = 1, level = 13, index = 9, count = 9, kind = "wave", shut = "Rebirth to open Level 13", recommended = 91000, back = 22, bonus = 0.36 })
+-- picking things up after a wave
+Scenes.take = wall("mid", "kilnDeep", 9, { id = 1, level = 9, index = 5, count = 9, kind = "wave", recommended = 91000, back = 14, bonus = 0.2 }, function(stage)
+	stage.place()
+	stage.State.set({ bag = { scrap = 8, shard = 12, gear = 8, bone = 3, feather = 2, glassFang = 1 } })
+	stage.Run.fire("take", { list = { { item = "scrap", n = 2 }, { item = "shard", n = 1 }, { item = "gear", n = 1 }, { item = "feather", n = 1 } }, count = 34, room = 55 })
+	stage.run(-0.3)
+end)
+-- the end of a run
+local function over(player, e, settle, seconds)
+	return { play = function(stage)
+		local out = Scenes.wave.play(stage)
+		stage.State.play(player)
+		stage.run(0.3)
+		stage.Run.fire("over", e)
+		stage.Run.area = nil
+		stage.run(seconds or 0.1)
+		return { settle = settle, world = out.world }
+	end }
+end
+local BROUGHT = { { id = "scrap", n = 6 }, { id = "shard", n = 11 }, { id = "gear", n = 7 }, { id = "bone", n = 3 }, { id = "feather", n = 1 }, { id = "glassFang", n = 1 } }
+Scenes.fell = over("mid", { how = "fell", level = 9, index = 5, power = 1240, ink = 8600, seconds = 412, things = BROUGHT }, 2.4)
+Scenes.fellNew = over("early", { how = "fell", level = 1, index = 2, power = 14, ink = 40, seconds = 60, things = {} }, 1.4)
+Scenes.homeSafe = over("mid", { how = "home", level = 9, index = 5, power = 1240, ink = 8600, seconds = 412, things = BROUGHT }, 1.6, 0.6)
+Scenes.homeEmpty = over("early", { how = "home", level = 1, index = 2, power = 14, ink = 40, seconds = 60, things = {} }, 1.6, 0.6)
 -- the tutorial
 local function lesson(scene, id, info, settle)
 	return { play = function(stage)
@@ -171,17 +235,20 @@ Scenes.guideWalk = lesson("town", "walk", { count = 1, of = 6 })
 Scenes.guideBarrier = lesson("first", "barrier", { count = 2, of = 6 })
 Scenes.guideDodge = lesson("first", "dodge", { count = 4, of = 6 })
 Scenes.guideBurst = lesson("first", "burst", { count = 5, of = 6 })
-Scenes.guideBook = lesson("town", "book", { count = 6, of = 6 })
+Scenes.guideLoot = lesson("gate", "loot", { count = 6, of = 9 })
+Scenes.guideChoice = lesson("gate", "choice", { count = 7, of = 9 })
+Scenes.guideHome = lesson("gate", "home", { count = 8, of = 9 })
+Scenes.guideForge = lesson("town", "forge", { count = 9, of = 9 })
 Scenes.guideDone = lesson("town", "done", { count = 6, of = 6 }, 0.5)
 Scenes.waveCard = { play = function(stage)
-	local drawn, Run = fight(stage, "chimewick", "early", { number = 4, kind = "wave", loop = 1, recommended = 110, word = "Fair" }, {})
+	local drawn, Run = fight(stage, "chimewick", "early", { index = 4, count = 9, kind = "wave", loop = 1, recommended = 110, word = "Fair" }, {})
 	stage.UI.start()
 	stage.run(0.3)
 	Run.fire("round", Run.round)
 	return { settle = 0.6, world = { element = "sound", colour = 0.45, foes = drawn } }
 end }
 Scenes.bossCard = { play = function(stage)
-	local drawn, Run = fight(stage, "kilnDeep", "mid", { number = 6, kind = "captain", loop = 1, recommended = 2240, word = "Fair", boss = "kilnjaw" }, {
+	local drawn, Run = fight(stage, "kilnDeep", "mid", { index = 6, count = 9, kind = "captain", loop = 1, recommended = 2240, word = "Fair", boss = "kilnjaw" }, {
 		{ kind = "boss", content = "kilnjaw", x = 0, z = -26, max = 96000, tall = 15, pic = "crackbell" },
 	})
 	stage.UI.start()
@@ -189,6 +256,17 @@ Scenes.bossCard = { play = function(stage)
 	Run.fire("round", Run.round)
 	return { settle = 0.8, world = { element = "glass", colour = 0.64, foes = drawn } }
 end }
+
+local function press(stage, name)
+	-- finds a button by name in everything on screen and taps it
+	for _, item in stage.player:FindFirstChild("PlayerGui"):GetDescendants() do
+		if item.Name == name and item:IsA("TextButton") then
+			stage.tap(item)
+			return
+		end
+	end
+	error("no button called " .. name)
+end
 
 -- ───────────── menus ─────────────
 -- opens a page of the book for a made-up player. more = what else to do before the picture
@@ -213,21 +291,12 @@ Scenes.mapEarly = { play = function(stage)
 	stage.Run.area = "chimewick"
 	return Scenes.map2.play(stage)
 end }
-Scenes.map2 = page("map", "mid", nil, "chimewick")
-Scenes.mapNew = page("map", "mid", nil, "saltstair")
-Scenes.mapSealed = page("map", "mid", nil, "sleepingGiant")
+Scenes.map2 = page("map", "mid", nil, 2)
+Scenes.mapNew = page("map", "early")
+Scenes.mapShut = page("map", "mid", nil, 13)
+Scenes.mapLate = page("map", "late")
 
 -- ───────────── the first minute ─────────────
-local function press(stage, name)
-	-- finds a button by name in everything on screen and taps it
-	for _, item in stage.player:FindFirstChild("PlayerGui"):GetDescendants() do
-		if item.Name == name and item:IsA("TextButton") then
-			stage.tap(item)
-			return
-		end
-	end
-	error("no button called " .. name)
-end
 local function start(name, patch)
 	return { play = function(stage)
 		stage.State.play("new")
@@ -247,12 +316,26 @@ Scenes.magicOpen = start("Water")
 Scenes.clanPick = start(nil, { book = "raindropReader", books = { raindropReader = { n = 1 } } })
 Scenes.clanOpen = start("Thorn Owls", { book = "raindropReader", books = { raindropReader = { n = 1 } } })
 
+Scenes.sell = page("loot", "mid")
+Scenes.sellNew = page("loot", "early")
+Scenes.forge = page("forge", "mid")
+Scenes.forgeNew = page("forge", "early")
+Scenes.forgeLate = page("forge", "late")
+Scenes.forgeWish = page("forge", "early", function(stage)
+	press(stage, "Lucky Ink")
+	stage.run(1)
+end)
+Scenes.pages = page("pages", "mid")
+Scenes.upgrades = page("power", "mid")
+Scenes.skills = page("skills", "mid")
+Scenes.train = page("train", "mid")
 Scenes.book = page("book", "mid")
 Scenes.bookEarly = page("book", "early", nil, "blankBook")
 Scenes.bookLate = page("book", "late", nil, "matchbook")
 Scenes.altar = page("altar", "mid")
 Scenes.altarEarly = page("altar", "early")
 Scenes.chances = page("chances", "mid", nil, "altar")
+Scenes.chancesForge = page("chances", "mid", nil, "forge")
 Scenes.chancesVessel = page("chances", "mid", nil, "library")
 Scenes.vessel = page("library", "mid")
 Scenes.vesselEarly = page("library", "early")
@@ -260,6 +343,7 @@ Scenes.vesselFull = page("library", "late")
 Scenes.beasts = page("beasts", "mid")
 Scenes.beastsNew = page("beasts", "early")
 Scenes.beastsOther = page("beasts", "mid", nil, "smokestack")
+Scenes.beastsLate = page("beasts", "late")
 Scenes.allies = page("allies", "mid")
 Scenes.alliesNew = page("allies", "early")
 Scenes.alliesFull = page("allies", "late", function(stage)
@@ -268,10 +352,19 @@ Scenes.alliesFull = page("allies", "late", function(stage)
 end)
 Scenes.rebirth = page("rebirth", "mid")
 Scenes.rebirthReady = page("rebirth", "late")
+-- the ninth one: the next rebirth opens a chapter
+Scenes.rebirthNine = { play = function(stage)
+	stage.State.players.nine = function()
+		local p = stage.State.players.late()
+		p.rebirths, p.level = 9, 60
+		return p
+	end
+	return page("rebirth", "nine").play(stage)
+end }
 Scenes.welcome = { play = function(stage)
 	stage.State.players.back = function()
 		local p = stage.State.players.mid()
-		p.offline = { ink = 48200, xp = 3120, seconds = 11520 }
+		p.offline = { ink = 48200, power = 6120, seconds = 11520 }
 		return p
 	end
 	return page("welcome", "back", function(more)
@@ -334,5 +427,58 @@ for i, name in TOUR do
 		return { film = 2.3, world = { element = "sound", colour = 0.8 } }
 	end }
 end
+
+-- a page opens and somebody uses it: steps = { { seconds, what to do } }
+local function filmed(name, player, seconds, steps, before)
+	return { play = function(stage)
+		stage.State.play(player)
+		if before then
+			before(stage)
+		end
+		stage.UI.start()
+		stage.run(0.3)
+		stage.UI.open(name)
+		for _, step in steps do
+			stage.later(step[1], function()
+				step[2](stage)
+			end)
+		end
+		return { film = seconds, world = { element = "sound", colour = 0.8 } }
+	end }
+end
+local function tap(name)
+	return function(stage)
+		press(stage, name)
+	end
+end
+Scenes.filmSell = filmed("loot", "mid", 2.6, { { 1.0, tap("Bent Gear") }, { 1.7, tap("Old Bone") } })
+Scenes.filmForge = filmed("forge", "mid", 5.2, { { 1.3, tap("Lucky Ink") }, { 2.8, tap("Ultra Luck") }, { 4.3, tap("Gold") } })
+Scenes.filmPages = filmed("pages", "mid", 2, { { 1.1, tap("frostPsalter") } })
+Scenes.filmPower = filmed("power", "mid", 2.4, { { 1.0, function(stage)
+	stage.State.set({ ups = { ["power.strength"] = 8, ["power.life"] = 4, ["power.ink"] = 2, ["power.luck"] = 5, ["power.bag"] = 3, ["power.reach"] = 1 } })
+end } })
+Scenes.filmSkills = filmed("skills", "mid", 2.8, { { 1.1, function(stage)
+	stage.State.set({ skills = { basic = 6, skill1 = 4, skill2 = 1, burst = 3 }, ink = 48010 })
+end } })
+Scenes.filmTrain = filmed("train", "mid", 3, {}, function(stage)
+	stage.State.set({ training = { target = "bell", beast = "puddle", place = 3, since = 1.8e9, rate = 2640, earned = 48210, streak = 0 } })
+end)
+Scenes.filmGate = { play = function(stage)
+	local out = Scenes.gate.play(stage)
+	stage.later(0.5, function()
+		stage.place()
+		stage.State.set({ bag = { scrap = 11, shard = 5, gear = 1 } })
+		stage.Run.fire("take", { list = { { item = "scrap", n = 2 }, { item = "shard", n = 2 } }, count = 17, room = 40 })
+	end)
+	return { film = 2.6, world = out.world }
+end }
+Scenes.filmHome = { play = function(stage)
+	local out = Scenes.homeSafe.play(stage)
+	return { film = 2.8, world = out.world }
+end }
+Scenes.filmFell = { play = function(stage)
+	local out = Scenes.fell.play(stage)
+	return { film = 3.4, world = out.world }
+end }
 
 return Scenes

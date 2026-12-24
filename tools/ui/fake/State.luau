@@ -4,7 +4,22 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Rules = Shared:WaitForChild("Rules")
 local Content = require(Shared:WaitForChild("Content"))
 local Config = require(Shared:WaitForChild("Config"))
-local Boosts, Economy, Goals, Power, Shop = require(Rules.Boosts), require(Rules.Economy), require(Rules.Goals), require(Rules.Power), require(Rules.Shop)
+local Boosts, Economy, Power, Shop = require(Rules.Boosts), require(Rules.Economy), require(Rules.Power), require(Rules.Shop)
+local Forge, Levels, Loot = require(Rules.Forge), require(Rules.Levels), require(Rules.Loot)
+local Parts = require(Rules.Parts)
+-- until the core brings it
+if not Economy.waveInk then
+	Economy.waveInk = function(p)
+		return 9 * 1.55 ^ (p.level - 1)
+	end
+end
+
+if not Economy.trained then
+	Economy.pace = 1 / 60
+	Economy.trained = function(p, _, waves)
+		return (p.might or 100) * 0.021 * waves
+	end
+end
 
 local State = { view = nil, boards = { power = {}, ink = {}, waves = {} } }
 local listeners, waiting = {}, {}
@@ -28,11 +43,25 @@ function State.ready(fn)
 end
 
 local function finish(p)
+	for key, value in Parts.fresh() do
+		if p[key] == nil then
+			p[key] = value
+		end
+	end
 	local b = Boosts.of(p)
-	p.power, p.bookPower, p.health = Power.of(p, b), Power.book(p, b), Power.health(p, b)
-	p.xpNeed, p.rank = Economy.xpNeed(p.level, p.rebirths), Economy.rank(p.rebirths)
-	p.bookPrice, p.rollPrice, p.canRebirth = Economy.bookPrice(p.bookLevel), Economy.rollPrice(p), Economy.canRebirth(p)
-	p.goal, p.boosts = Goals.next(p), b
+	b.luck = (b.luck or 0) + Loot.effect("power.luck", Loot.level(p, "power.luck")) + Loot.killLuck(p.kills)
+	p.boosts = b
+	p.power = p.might
+	p.bookPower, p.health = math.floor(p.might * 0.6), math.floor(p.might * 4)
+	p.powerNext = math.floor(Levels.get(p.level + 1).base)
+	p.xp, p.xpNeed, p.rank = p.power, p.powerNext, Economy.rank(p.rebirths)
+	p.bookPrice, p.rollPrice = Economy.bookPrice(p.bookLevel), Economy.rollPrice(p)
+	p.rebirthAt = 6 * (p.rebirths + 1)
+	p.canRebirth = p.level >= p.rebirthAt
+	p.cleared = p.level - 1
+	p.goal = { text = "", share = 0, go = "map" }
+	p.bagRoom, p.paidLuck = Loot.room(p), true
+	p.luck, p.luckFrom = Forge.luck(p, b), Forge.luckFrom(p, b)
 	p.sale = {}
 	for _, item in Content.shop do
 		p.sale[item.id] = if Shop.useful(p, item) then true else nil
@@ -83,23 +112,32 @@ local function blank()
 		books = {}, book = "", beasts = {}, beast = "", allies = {}, squad = {}, wild = {}, vessels = 0, beastPity = 0, bookPity = {},
 		areas = {}, area = "", waves = 0, powerBest = 0, seen = {}, codes = {}, settings = {}, farm = { ink = 0, xp = 0, at = 0 }, stats = {}, firstJoin = 0, lastSeen = 0,
 		owned = {}, timers = {}, receipts = {}, bought = {}, friends = 0,
+		might = 100, skills = { basic = 1, skill1 = 0, skill2 = 0, burst = 1 },
+		bag = {}, loot = {}, autoSell = "off", ups = {}, kills = 0, forges = 0, lucky = 0, ultra = 0, used = {}, ultraBar = 0, ultraDry = 0,
 	}
 end
 State.players = {
 	new = blank,
 	early = function()
 		local p = blank()
-		p.clan, p.level, p.xp, p.ink, p.inkEver, p.book, p.books = "saltHerons", 6, 9, 184, 420, "raindropReader", { raindropReader = { n = 1 } }
+		p.clan, p.level, p.might, p.ink, p.inkEver, p.book, p.books = "saltHerons", 1, 168, 184, 420, "raindropReader", { raindropReader = { n = 1 } }
+		p.skills = { basic = 2, skill1 = 1, skill2 = 0, burst = 1 }
+		p.bag, p.loot, p.kills = { scrap = 9, shard = 3, gear = 1 }, { scrap = 17, shard = 4 }, 46
 		p.areas = { chimewick = { open = true, colour = 40, captain = 0, depth = 1, bookPity = 0 } }
 		p.area, p.waves, p.bookLevel, p.seen = "chimewick", 7, 2, { ringer = true, chorister = true, dob = true }
 		return p
 	end,
 	mid = function()
 		local p = blank()
-		p.clan, p.level, p.xp, p.ink, p.inkEver, p.torn, p.rebirths, p.bookLevel, p.bookFeed = "lanternMoths", 34, 190, 48250, 912000, 12, 1, 7, 31
+		p.clan, p.level, p.might, p.ink, p.inkEver, p.torn, p.rebirths, p.bookLevel, p.bookFeed = "lanternMoths", 9, 52400, 48250, 912000, 12, 1, 7, 31
+		p.skills = { basic = 6, skill1 = 4, skill2 = 0, burst = 3 }
+		p.bag = { scrap = 6, shard = 11, gear = 7, bone = 3, feather = 1, glassFang = 1 }
+		p.loot = { scrap = 182, shard = 96, gear = 44, bone = 21, feather = 6, scale = 1, bellTongue = 7, paperCrown = 3, glassFang = 2 }
+		p.ups = { ["power.strength"] = 7, ["power.life"] = 4, ["power.ink"] = 2, ["power.luck"] = 5, ["power.bag"] = 3, ["power.reach"] = 1 }
+		p.kills, p.forges, p.lucky, p.ultra, p.ultraBar, p.ultraDry = 1840, 12, 3, 1, 64, 4
 		p.book = "tideAtlas"
 		p.books = { raindropReader = { n = 3 }, bellHymnal = { n = 1 }, matchbook = { n = 6 }, hearthbook = { n = 2 }, thousandFolds = { n = 1 }, tideAtlas = { n = 1 } }
-		p.beast, p.beasts = "puddle", { puddle = { star = 2, aspect = "bright" }, amberhorn = { star = 1, aspect = "burning" } }
+		p.beast, p.beasts = "puddle", { puddle = { star = 2, aspect = "bright", rank = "C", train = 5200 }, amberhorn = { star = 1, aspect = "burning", rank = "D", train = 900 }, emberhound = { star = 0, rank = "F" } }
 		p.allies = { ringer = { star = 3 }, chorister = { star = 1 }, belfryGuard = { star = 0 }, snipper = { star = 2 }, boxKnight = { star = 0 }, bottler = { star = 1 } }
 		p.squad = { "belfryGuard", "chorister" }
 		p.wild = { amberhorn = 3, smokestack = 2, puddle = 1, candlehorn = 1 }
@@ -117,9 +155,11 @@ State.players = {
 	end,
 	late = function()
 		local p = State.players.mid()
-		p.level, p.rebirths, p.ink, p.inkEver, p.torn, p.bookLevel, p.xp = 52, 7, 38400000, 9.1e9, 20, 16, 40000
+		p.level, p.rebirths, p.ink, p.inkEver, p.torn, p.bookLevel, p.might = 48, 7, 38400000, 9.1e9, 20, 16, 8.4e12
+		p.skills = { basic = 31, skill1 = 27, skill2 = 22, burst = 25 }
+		p.loot.horn, p.loot.gem, p.loot.dukeFeather, p.ultraBar, p.ultra, p.kills, p.forges = 24, 3, 4, 100, 0, 182400, 340
 		p.book, p.books.kiteAlmanac = "kiteAlmanac", { n = 1 }
-		p.beast, p.beasts.stormtrunk = "stormtrunk", { star = 3, aspect = "burning" }
+		p.beast, p.beasts.stormtrunk = "stormtrunk", { star = 3, aspect = "burning", rank = "S", train = 64000 }
 		return p
 	end,
 }
