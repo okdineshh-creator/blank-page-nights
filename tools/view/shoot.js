@@ -7,14 +7,24 @@ if (!pw) { console.error("Playwright was not found"); process.exit(1); }
 (async () => {
   const [, , input, output] = process.argv;
   const scene = JSON.parse(fs.readFileSync(input, "utf8"));
+  // several browsers can share one film: each loads and draws only its own frames
+  if (process.env.TO) scene.frames = scene.frames.slice(Number(process.env.FROM || 0), Number(process.env.TO));
   const browser = await pw.chromium.launch({ args: ["--use-angle=swiftshader", "--use-gl=angle", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--allow-file-access-from-files"] });
   try {
     const page = await browser.newPage({ viewport: { width: scene.size[0], height: scene.size[1] } });
+    page.setDefaultTimeout(180000);
     page.on("pageerror", (e) => { console.error("page error:", e.message); process.exitCode = 1; });
     page.on("console", (m) => { if (m.type() === "error") console.error("page:", m.text()); });
-    await page.goto("file://" + path.join(__dirname, "page.html"));
-    await page.waitForFunction("window.ready");
-    await page.evaluate((s) => window.load(s), scene);
+    // a scene with a world in it goes to the film viewer
+    if (scene.world && !Array.isArray(scene.world)) {
+      await page.goto("file://" + path.join(__dirname, "film.html"));
+      await page.waitForFunction("window.ready");
+      await page.evaluate((s) => window.loadFilm(s), scene);
+    } else {
+      await page.goto("file://" + path.join(__dirname, "page.html"));
+      await page.waitForFunction("window.ready");
+      await page.evaluate((s) => window.load(s), scene);
+    }
     const save = (url, file) => fs.writeFileSync(file, Buffer.from(url.split(",")[1], "base64"));
     if (/\.(mp4|gif)$/.test(output)) {
       const fps = scene.fps || 20;

@@ -63,6 +63,13 @@ end
 function Recorder:ring(cf, radius, inner, color, alpha, arc)
 	table.insert(self.list, { k = "ring", p = cfList(self:put(cf)), r = round(radius * self.scale), i = round(inner), c = hex(color), a = round(alpha), arc = math.floor(arc) })
 end
+function Recorder:sheet(cf, width, height, colors, alpha, from, to)
+	local list = {}
+	for i, c in colors do
+		list[i] = hex(c)
+	end
+	table.insert(self.list, { k = "sheet", p = cfList(cf), w = round(width), h = round(height), g = list, a = round(alpha), y0 = round(from), y1 = round(to) })
+end
 function Recorder:light(at, color, range, power)
 	local p = self:put(CFrame.new(at)).Position
 	table.insert(self.list, { k = "light", p = { round(p.X), round(p.Y), round(p.Z) }, c = hex(color), r = range * self.scale, power = power })

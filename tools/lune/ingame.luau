@@ -16,11 +16,29 @@ if args[1] == "--" then
 	table.remove(args, 1)
 end
 local mode, output = args[1], args[2]
-local sim = Sim.new("dist/look.rbxl", { flags = { IsServer = false } })
+local sim = Sim.new("dist/look.rbxl", { flags = { IsServer = false }, viewport = roblox.Vector2.new(1280, 720) })
+sim.camera.ViewportSize = roblox.Vector2.new(1280, 720)
+-- the machine does not lay screens out, so every new piece of a screen gets a size to work with
+sim.env.Instance = { new = function(class, parent)
+	local i = roblox.Instance.new(class)
+	if i:IsA("ScreenGui") or i:IsA("GuiObject") then
+		i.AbsolutePosition, i.AbsoluteSize = roblox.Vector2.new(0, 0), if i:IsA("ScreenGui") then roblox.Vector2.new(1280, 720) else roblox.Vector2.new(100, 100)
+	end
+	if parent then
+		i.Parent = parent
+	end
+	return i
+end }
 local CLIENT = "StarterPlayer/StarterPlayerScripts/Client/"
 local me = sim:join("Tester", 1)
 sim.localPlayer = me
 sim.game:GetService("Players").LocalPlayer = me
+
+do
+	local pads, gui = sim.game:GetService("UserInputService"), sim.game:GetService("GuiService")
+	pads.TouchEnabled, pads.MouseEnabled, pads.KeyboardEnabled, pads.GamepadEnabled = false, true, true, false
+	gui.TopbarInset, gui.ReducedMotionEnabled, gui.TouchControlsEnabled = roblox.Rect.new(170, 0, 1280, 58), false, false
+end
 
 local function round(n)
 	return math.floor(n * 1000 + 0.5) / 1000
@@ -40,6 +58,12 @@ local NEON, FIELD = roblox.Enum.Material.Neon, roblox.Enum.Material.ForceField
 local function capture()
 	local list = {}
 	local lit = {}
+	local glow = {} -- model -> its Highlight
+	for _, h in sim.game:GetService("Workspace"):GetDescendants() do
+		if h.ClassName == "Highlight" and h.Enabled then
+			glow[h.Adornee or h.Parent] = h
+		end
+	end
 	for _, p in sim.game:GetService("Workspace"):GetDescendants() do
 		local class = p.ClassName
 		if class == "Part" and p.Transparency < 0.99 and p.CFrame.Position.Y < 5000 and p.Parent.Name ~= "Tester" then
@@ -53,7 +77,12 @@ local function capture()
 				k = "wedge"
 			end
 			local mat = if p.Material == NEON then "neon" elseif p.Material == FIELD then "field" elseif p.Reflectance > 0.1 then "metal" else "smooth"
-			table.insert(list, { k = k, p = frame(cf), s = { round(size.X), round(size.Y), round(size.Z) }, c = "#" .. p.Color:ToHex(), a = round(1 - p.Transparency), m = mat })
+			local h = glow[p.Parent]
+			local color = if h and h.FillTransparency < 0.98 then p.Color:Lerp(h.FillColor, 1 - h.FillTransparency) else p.Color
+			table.insert(list, {
+				k = k, p = frame(cf), s = { round(size.X), round(size.Y), round(size.Z) }, c = "#" .. color:ToHex(), a = round(1 - p.Transparency), m = mat,
+				o = if h and h.OutlineTransparency < 0.9 then 1 else nil,
+			})
 		elseif class == "CylinderHandleAdornment" and p.Visible and p.Transparency < 0.99 then
 			-- lies across its own z; a partial one is a guess until Studio shows it
 			table.insert(list, { k = "ring", p = frame(p.CFrame * STAND * CFrame.Angles(0, math.rad(-(90 + p.Angle / 2)), 0)), r = round(p.Radius), i = round(p.InnerRadius / math.max(p.Radius, 0.001)), c = "#" .. p.Color3:ToHex(), a = round(1 - p.Transparency), arc = math.floor(p.Angle) })
@@ -86,6 +115,52 @@ local function shoot(label, cam)
 	if scene.cells then
 		table.insert(scene.cells, { frame = #scene.frames - 1, cam = cam, label = label })
 	end
+end
+
+local function hexOf(c)
+	return "#" .. c:ToHex()
+end
+-- colour corrections that are on, and the frames, rays and numbers of the game's screen effects
+local function pictureOf(f)
+	local grades = {}
+	for _, e in sim.game:GetService("Lighting"):GetChildren() do
+		if e.ClassName == "ColorCorrectionEffect" and e.Enabled and string.sub(e.Name, 1, 5) ~= "World" then
+			table.insert(grades, { b = round(e.Brightness), c = round(e.Contrast), s = round(e.Saturation), t = hexOf(e.TintColor) })
+		end
+	end
+	f.grades = grades
+	local view = sim.camera.ViewportSize
+	local W, H = view.X, view.Y
+	local hud = f.hud or {}
+	hud.plates, hud.numbers = {}, {}
+	for _, gui in me.PlayerGui:GetChildren() do
+		if gui.ClassName == "ScreenGui" and gui.Enabled and gui.Name ~= "Cutscene" then
+			for _, it in gui:GetChildren() do
+				if it.ClassName == "Frame" and it.Visible then
+					local p, s, a = it.Position, it.Size, it.AnchorPoint
+					local w, h = s.X.Scale * W + s.X.Offset, s.Y.Scale * H + s.Y.Offset
+					local x, y = p.X.Scale * W + p.X.Offset - a.X * w, p.Y.Scale * H + p.Y.Offset - a.Y * h
+					if it.BackgroundTransparency < 0.98 and it:FindFirstChildOfClass("UIListLayout") == nil then
+						local g = it:FindFirstChildOfClass("UIGradient")
+						table.insert(hud.plates, {
+							x = round(x / W), y = round(y / H), w = round(w / W), h = round(h / H), c = hexOf(it.BackgroundColor3), a = round(1 - it.BackgroundTransparency), r = round(math.rad(it.Rotation)),
+							g = if g then { round(1 - g.Transparency.Keypoints[1].Value), round(1 - g.Transparency.Keypoints[#g.Transparency.Keypoints].Value) } else nil,
+						})
+					end
+					local scale = it:FindFirstChildOfClass("UIScale")
+					for _, label in it:GetChildren() do
+						if label.ClassName == "TextLabel" and label.Text ~= "" and label.TextTransparency < 0.95 and scale then
+							table.insert(hud.numbers, {
+								t = label.Text, x = round((x + w / 2 + label.Position.X.Offset * scale.Scale) / W), y = round((y + h / 2 + label.Position.Y.Offset * scale.Scale) / H),
+								size = round(label.TextSize * scale.Scale / H), c = hexOf(label.TextColor3), a = round(1 - label.TextTransparency), r = round(math.rad(it.Rotation)), line = label:FindFirstChildOfClass("UIStroke") ~= nil,
+							})
+						end
+					end
+				end
+			end
+		end
+	end
+	f.hud = hud
 end
 
 if mode == "models" then
@@ -196,6 +271,8 @@ elseif mode == "stage" then
 	local Stage = sim:need(CLIENT .. "Controllers/Stage")
 	local Blow = sim:need("ReplicatedStorage/Shared/Kit").Feel
 	local Fx = sim:need(CLIENT .. "Fx")
+	local Screen = sim:need(CLIENT .. "Controllers/Screen")
+	Screen.start()
 	Fx.start()
 	Stage.start()
 	local id, film = args[3], args[4] == "film"
@@ -205,22 +282,26 @@ elseif mode == "stage" then
 	local beast = Content.beast[group]
 	local element = if beast then beast.element else group
 	local color = Content.element[element]
-	local player = Rigs.build(sim:need("ReplicatedStorage/Shared/Kit/Standin")(color.main), { at = CFrame.new(), detail = 3, colour = 1 })
-	local book = Rigs.spawn("Grimoires", if element == "water" then "tideAtlas" else "looseLeaf", { at = CFrame.new(-2.4, 3.4, -1) * CFrame.Angles(0, 0.5, 0), detail = 3, colour = 1 })
-	local pet = if beast then Rigs.spawn("Beasts", group, { at = CFrame.new(5.5, 0, 3.5), detail = 2, colour = 1 }) else nil
-	local to = Vector3.new(0, 0, -math.min(attack.range or 26, 30))
+	local ring = Content.area.chimewick.rings[1]
+	local base = CFrame.new(ring.x, 0, ring.z + 22)
+	scene.world = serde.decode("json", fs.readFile("out/world/chimewick.json"))
+	scene.focus, scene.shadow = { round(ring.x), 0, round(ring.z) }, 80
+	local player = Rigs.build(sim:need("ReplicatedStorage/Shared/Kit/Standin")(color.main), { at = base, detail = 3, colour = 1 })
+	local book = Rigs.spawn("Grimoires", if element == "water" then "tideAtlas" else "looseLeaf", { at = base * CFrame.new(-2.4, 3.4, -1) * CFrame.Angles(0, 0.5, 0), detail = 3, colour = 1 })
+	local pet = if beast then Rigs.spawn("Beasts", group, { at = base * CFrame.new(5.5, 0, 3.5), detail = 2, colour = 1 }) else nil
+	local to = (base * CFrame.new(0, 0, -math.min(attack.range or 26, 28))).Position
 	local foes = {}
 	for k = 1, 7 do
 		local a = k / 7 * 2 * math.pi
 		local at = to + Vector3.new(math.cos(a) * (5 + 4 * (k % 3)), 0, math.sin(a) * (4 + 3 * (k % 2)))
-		foes[k] = { at = at, rig = Rigs.spawn("Knights", "ringer", { at = CFrame.lookAt(at, Vector3.zero), detail = 2, colour = 0 }) }
+		foes[k] = { at = at, rig = Rigs.spawn("Knights", "ringer", { at = CFrame.lookAt(at, base.Position), detail = 2, colour = 0 }) }
 	end
-	local usual = CFrame.lookAt(Vector3.new(6, 9, 15), Vector3.new(0, 4, -8)) -- where the player's own camera is
+	local usual = base * CFrame.lookAt(Vector3.new(6, 9, 15), Vector3.new(0, 4, -8)) -- where the player's own camera is
 	sim.camera.CFrame = usual
 	sim:run(0.5, 1 / 24)
 	local hit = if beast then 2.8 else 1.15
 	local c = setmetatable({
-		attack = attack, color = color, root = CFrame.new(), to = to, hit = hit, hits = {}, seed = 3, power = 1, mine = true, low = false, calm = false, arena = 48,
+		attack = attack, color = color, root = base, to = to, hit = hit, hits = {}, seed = 3, power = 1, mine = true, low = false, calm = false, arena = 48,
 		target = function()
 			return to
 		end,
@@ -233,25 +314,33 @@ elseif mode == "stage" then
 	for i, foe in foes do
 		c.hits[i] = { t = hit, at = foe.at, big = true }
 	end
-	book:play(if beast then "open" else "burst", { hit = if beast then 0.14 else hit })
-	player:play("cast")
-	assert(Stage.ultimate(c, { beast = group, rig = pet, bookRig = book, hold = if beast then 4 else 1.9 }), "Stage did not take it")
-	if pet then
-		pet:play("ultimate", { hit = hit })
+	local function go()
+		book:play(if beast then "open" else "burst", { hit = if beast then 0.14 else hit })
+		player:play("cast")
+		assert(Stage.ultimate(c, { beast = group, rig = pet, bookRig = book, hold = if beast then 4 else 1.9 }), "Stage did not take it")
+		if pet then
+			pet:play("ultimate", { hit = hit })
+		end
 	end
-	local grade = sim.game:GetService("Lighting"):FindFirstChild("Cutscene")
-	local gui = me.PlayerGui:FindFirstChild("Cutscene")
-	local flash, title, under
-	for _, label in gui:GetChildren() do
-		if label.ClassName == "Frame" then
-			flash = label
-		elseif label.ClassName == "TextLabel" then
-			if label.Text == attack.name then
-				title = label
-			else
-				under = label
+	-- the ultimate's own screen, once Stage has made it
+	local function titles()
+		local gui = me.PlayerGui:FindFirstChild("Cutscene")
+		if not gui or not gui.Enabled then
+			return nil
+		end
+		local flash, title, under
+		for _, label in gui:GetChildren() do
+			if label.ClassName == "Frame" then
+				flash = label
+			elseif label.ClassName == "TextLabel" then
+				if label.Text == attack.name then
+					title = label
+				else
+					under = label
+				end
 			end
 		end
+		return flash, title, under
 	end
 	local function see(label)
 		local cf = sim.camera.CFrame
@@ -261,21 +350,20 @@ elseif mode == "stage" then
 		local cam = { p = { round(eye.X), round(eye.Y), round(eye.Z) }, l = { round(ahead.X), round(ahead.Y), round(ahead.Z) }, f = round(sim.camera.FieldOfView), roll = round(roll) }
 		shoot(label, cam)
 		local f = scene.frames[#scene.frames]
-		if grade.Enabled then
-			f.dim, f.tint, f.tintPower = round(-grade.Brightness / 0.3), "#" .. grade.TintColor:ToHex(), 1
-		end
-		if gui.Enabled then
+		local flash, title, under = titles()
+		if flash then
 			local wipe = title:FindFirstChildOfClass("UIGradient")
 			f.hud = {
 				flash = round(1 - flash.BackgroundTransparency), flashColor = "#" .. flash.BackgroundColor3:ToHex(), bars = 1,
 				name = title.Text, write = round((wipe.Offset.X + 0.6) / 1.2), nameAlpha = round(1 - title.TextTransparency), sub = under.Text, color = "#" .. under.TextColor3:ToHex(),
 			}
 		end
+		pictureOf(f)
 	end
-	scene.size = if film then { 854, 480 } else { 640, 360 }
+	scene.size = if film then { 1280, 720 } else { 640, 360 }
 	scene.env.floor.r = 160
 	scene.fps = 24
-	local length = if beast then 5 else 2.6
+	local length = if beast then 5.2 else 3
 	local times = {}
 	if film then
 		scene.cells = nil
@@ -283,7 +371,21 @@ elseif mode == "stage" then
 	for i = 1, if film then math.floor(length * 24) else 16 do
 		times[i] = if film then i / 24 else (i - 0.4) / 16 * length
 	end
-	local last, landed = 0, false
+	if tonumber(args[4]) then -- only these moments, larger
+		times = {}
+		for i = 4, #args do
+			table.insert(times, tonumber(args[i]))
+		end
+		scene.size, scene.columns = { 960, 540 }, 2
+	end
+	local last, landed, most = 0, false, 0
+	if film then
+		for _ = 1, 16 do
+			sim:run(1 / 24, 1 / 24)
+			see("")
+		end
+	end
+	go()
 	for _, t in times do
 		while last < t - 1e-6 do
 			sim.camera.CFrame = if Stage.busy() then sim.camera.CFrame else usual
@@ -297,11 +399,14 @@ elseif mode == "stage" then
 					foe.rig:flash()
 					foe.rig:freeze(blow.stop, blow.shake)
 					foe.rig:launch((foe.at - to).Unit, blow.height, blow.time, blow.rest, blow.flips)
+					Screen.number(foe, foe.at + Vector3.new(0, 6, 0), 11800 + i * 937, { big = true })
 				end
 			end
 		end
 		see(string.format("%.2f", t))
+		most = math.max(most, #scene.frames[#scene.frames].fx)
 	end
+	print(`at most {most} pieces on screen, models included`)
 	sim:run(4, 1 / 20)
 	print(`{id}: {Fx.count()} effects left over, camera ours: {Stage.busy()}`)
 elseif mode == "many" then

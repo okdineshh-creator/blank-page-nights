@@ -270,10 +270,15 @@ local function install()
 	method("Workspace", "BulkMoveTo", function(_, parts, frames)
 		assert(#parts == #frames, "BulkMoveTo needs one CFrame for every part")
 		for i, p in parts do
-			p.CFrame = frames[i]
+			pcall(function() -- a destroyed part is passed over, as in Roblox
+				p.CFrame = frames[i]
+			end)
 		end
 	end)
 	method("Workspace", "Raycast", function(_, from, dir)
+		if active.raycast then
+			return active.raycast(from, dir)
+		end
 		-- flat ground at y = 0
 		if from.Y > 0 and from.Y + dir.Y <= 0 then
 			local t = from.Y / -dir.Y

@@ -12,5 +12,5 @@ MODE="$1"; shift
 SCENE="$(mktemp --suffix .json)"
 lune run tools/lune/ingame -- "$MODE" "$SCENE" "$@" || { rm -f "$SCENE"; exit 1; }
 KIND=jpg; [ "${*: -1}" = film ] && KIND=mp4
-[ "$MODE" = many ] || node tools/view/shoot.js "$SCENE" "out/ingame.$KIND"
-rm -f "$SCENE"
+[ "$MODE" = many ] || tools/view/film.sh "$SCENE" "out/ingame.$KIND"
+[ "$KIND" = mp4 ] && mv "$SCENE" out/ingame.json || rm -f "$SCENE"
