@@ -63,7 +63,7 @@ local function slam(d: Draw, t: number, c: Cast)
 		S.slab(d, at + dir * (3.1 + 0.8 * rand(c.seed + i * 3)) * size, dir, 1.9 * size, (1.9 + 1.2 * rand(c.seed + i * 5)) * size, up, STONE, STONE_TOP, 1, c.seed + i)
 	end
 	if t < 0.14 then
-		S.star(d, c, at + UP * 1.4 * size, 7.5 * size * Ease.outQuint(t / 0.08), S.white, 1 - t / 0.14, 0.2, 8, 0.1, c.color.main)
+		S.flare(d, c, at + UP * 1.4 * size, 8 * size * Ease.outQuint(t / 0.08) * (1 - (t / 0.14) ^ 2), 0, 0.2, at.Y)
 	end
 	S.puffs(d, c, at, t, { n = 15, bunch = 3, size = 3 * size, spread = 8.5 * size, rise = 2, life = 0.75, color = dust(c), seed = c.seed + 2, up = 0.8 })
 	d:sparks(at, t, { n = 9, seed = c.seed, color = STONE_TOP, color2 = c.color.light, speed = 24 * size, spread = 0.3, gravity = 58, size = 0.7 * size, life = 0.7, kind = "box", mat = "smooth" })
@@ -75,12 +75,16 @@ end
 -- hangs in the air, then time comes back and the colour bursts out over the ground.
 local FREE = 0.18
 
--- One cut across the screen: ink around it, the magic's colour, a white heart, and colour-split copies beside it.
+-- One cut across the screen: a soft glow along it, the magic's colour, a white heart, and colour-split copies behind it.
+local GLOW = { 0, 1, 1, 0 }
 local function slash(d: Draw, c: Cast, at: Vector3, x: number, gap: number, long: number, wide: number, angle: number)
-	local back = S.eye(d, c).LookVector
-	S.cut(d, c, at + back * 0.6, long * 1.05, wide * 2.3 * x, angle, S.ink, 1)
-	S.split(d, c, gap, 1, function(off, color, alpha)
-		S.cut(d, c, at + off + back * 0.3, long * 0.97, wide * 1.1 * x, angle, color, alpha)
+	local eye = S.eye(d, c)
+	local back = eye.LookVector
+	local way = (eye.RightVector * math.cos(angle) + eye.UpVector * math.sin(angle)) * long * 0.62
+	local deep = at + back * 1.2
+	d:lick(deep - way, deep - way * 0.33, deep + way * 0.33, deep + way, wide * 5 * x, wide * 5 * x, S.run(c), GLOW, if c.calm then 0.35 else 0.85)
+	S.split(d, c, gap, 0.8, function(off, color, alpha)
+		S.cut(d, c, at + off + back * 0.6, long * 0.97, wide * 0.8 * x, angle, color, alpha)
 	end)
 	S.cut(d, c, at, long, wide * 1.3 * x, angle, c.color.main, 1)
 	S.cut(d, c, at - back * 0.5, long * 0.9, wide * 0.5 * x, angle, S.white, 1)
@@ -92,7 +96,7 @@ local function finish(d: Draw, t: number, c: Cast)
 	local shut = 1 - Ease.inQuad(Ease.at(t, FREE - 0.02, FREE + 0.12))
 	if shut > 0.01 then
 		local open = Ease.outQuint(Ease.at(t, 0.02, 0.09))
-		S.star(d, c, at + S.eye(d, c).LookVector * 1.2, (4 + 5.5 * open + 9 * t) * size * shut, c.color.main, 1, 0.3 + t * 0.5, 12, 0.07, S.ink)
+		S.flare(d, c, at + S.eye(d, c).LookVector * 1.6, (4 + 6 * open + 9 * t) * size * shut, 0.2 * size, 0.3 + t * 0.5, c.to.Y)
 		S.rush(d, c, at, Ease.at(t, 0, FREE + 0.1), 7 * size, 20 * size, 20, c.color.light, 1, c.seed)
 		for i, angle in { 0.62, -0.8 } do
 			local x = Ease.outQuint(Ease.at(t, (i - 1) * 0.04, (i - 1) * 0.04 + 0.05))
@@ -108,7 +112,8 @@ local function finish(d: Draw, t: number, c: Cast)
 	local late = t - FREE
 	if late > 0 then
 		S.wave(d, flat(c.to, 0.2), Ease.at(late, 0, 0.5), 2, 21 * size, 3.4 * size, c.color.main, 1, S.ink)
-		S.wave(d, flat(c.to, 0.26), Ease.at(late, 0.07, 0.55), 2, 15 * size, 1.4 * size, S.white, 1)
+		S.wave(d, flat(c.to, 0.26), Ease.at(late, 0.07, 0.55), 2, 15 * size, 0.7 * size, S.white, 1)
+		S.flood(d, c, c.to, late, { n = 9, wide = TAU, from = 3 * size, to = 19 * size, width = 1.6 * size, facing = CFrame.identity })
 		S.wave(d, S.facing(d, c, at), Ease.at(late, 0, 0.3), 2, 11 * size, 1.5 * size, c.color.light, 1, c.color.deep)
 		S.blot(d, c.to, 4.6 * size * Ease.outQuint(math.min(1, late / 0.14)) * (1 - Ease.inCubic(Ease.at(late, 0.55, 1))), c.color.main, 1, c.seed, 9)
 		S.soft(d, c, t, FREE, "embers", at, { n = 36, size = 0.8 * size, colors = { S.white, c.color.light, c.color.main }, wide = Vector3.new(2, 3, 2) * size, speed = { 12 * size, 44 * size }, life = { 0.4, 1.1 }, rise = -8, seed = c.seed })

@@ -13,25 +13,24 @@ local along = Kit.Draw.along
 local rand = Ease.rand
 local UP = S.UP
 local TAU = 2 * math.pi
-local GLASS, EDGE = Color3.fromHex("2A2440"), Color3.fromHex("8E7FC4")
 local STONE, STONE_TOP = Color3.fromHex("5E5470"), Color3.fromHex("A79BB8")
 
 local function flat(at: Vector3, lift: number?): CFrame
 	return CFrame.new(at.X, at.Y + (lift or 0.14), at.Z)
 end
 
--- One broken piece of the wall: dark glass with a lit edge. The player stands in the rain of pieces, so one that comes too
--- close to the camera shrinks away before it can cover the view.
-local function pane(d: Draw, cf: CFrame, width: number, height: number, light: Color3, alpha: number)
-	local room = math.clamp(((d.eye.Position - cf.Position).Magnitude - 6) / 13, 0, 1)
-	width, height = width * room, height * room
-	if width < 0.05 then
+-- One splinter of the wall: a thin blade of glowing glass, its point at the front (-z). It is white hot when it breaks off
+-- and cools down to the colour of the area. The player stands in the rain of splinters, so one that comes too close to the
+-- camera shrinks away before it can cover the view.
+local function splinter(d: Draw, cf: CFrame, long: number, width: number, color: Color3, hot: Color3, alpha: number)
+	long *= math.clamp(((d.eye.Position - cf.Position).Magnitude - 6) / 13, 0, 1)
+	if long < 0.08 then
 		return
 	end
-	d:box(cf, Vector3.new(width, height, 0.34), GLASS, alpha, "smooth")
-	d:box(cf, Vector3.new(width + 0.34, height + 0.34, 0.2), light, alpha)
+	local middle = cf * CFrame.new(0, 0, long * 0.6)
+	d:disc(middle, long, color, alpha, width)
 	if not d.low then
-		d:box(cf * CFrame.new(width * 0.16, height * 0.12, -0.17) * CFrame.Angles(0, 0, 0.5), Vector3.new(width * 0.16, height * 0.6, 0.05), EDGE, alpha, "smooth")
+		d:disc(middle * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, math.rad(width * 0.22), 0), long * 0.84, hot, alpha, width * 0.3)
 	end
 end
 
@@ -49,16 +48,17 @@ local function crack(d: Draw, t: number, c: Cast)
 		local tip = (at * CFrame.new(math.cos(a) * far, math.sin(a) * far * 0.8, 0)).Position
 		d:zap(at.Position, tip, 0.42, c.color.light, gone, c.seed + i, 0.16)
 	end
-	S.wave(d, plane, Ease.at(t, 0, 0.35), 1, 11, 2, c.color.light, 1, S.ink)
-	S.star(d, c, at.Position, 7 * (1 - Ease.at(t, 0, 0.18)), S.white, 1, c.seed, 8, 0.1, c.color.main)
+	S.wave(d, plane, Ease.at(t, 0, 0.35), 1, 12, 0.7, c.color.light, 1)
+	S.wave(d, plane, Ease.at(t, 0, 0.42), 1, 11, 4, c.color.main, 0.3)
+	S.flare(d, c, at.Position, 8 * (1 - Ease.at(t, 0, 0.18)), 0.4, c.seed, root.Position.Y)
 	for i = 1, if d.low then 4 else 10 do
 		local s = c.seed + i * 3.3
 		local a = rand(s) * TAU
 		local go = Ease.outCubic(math.min(1, t / 0.8))
-		local w = (0.8 + 1.1 * rand(s + 1)) * (1 - Ease.at(t, 0.5, 0.85))
+		local w = (1.6 + 2.2 * rand(s + 1)) * (1 - Ease.at(t, 0.5, 0.85))
 		if w > 0.05 then
 			local cf = at * CFrame.new(math.cos(a) * (2 + 7 * go), math.sin(a) * (2 + 5 * go) - 16 * t * t, -(2 + 9 * rand(s + 2)) * go) * CFrame.Angles(t * 7 * rand(s + 3), t * 8, s)
-			pane(d, cf, w, w * 1.3, c.color.main, 1)
+			splinter(d, cf, w, 19, c.color.main:Lerp(S.white, 0.7 * (1 - go)), c.color.light, 0.9)
 		end
 	end
 end
@@ -83,30 +83,47 @@ local function burst(d: Draw, t: number, c: Cast)
 				local fall = 26 * math.max(0, t - 0.12) ^ 2
 				local shake = if t < 0.1 then (rand(s + t * 90) - 0.5) * 0.7 else 0
 				local high = math.max(0.4, y + (4 + 9 * push) * go - fall)
-				local w, h = (1.4 + 2.2 * rand(s + 2)) * (1 - own), (1.8 + 2.8 * rand(s + 3)) * (1 - own)
+				local long = (2.4 + 4.6 * rand(s + 3) ^ 2) * (1 - own ^ 3)
 				local spin = math.max(0, t - 0.1)
-				pane(d, root * CFrame.new(x * (1 + 0.35 * go) + shake, high, -out) * CFrame.Angles(spin * (5 * rand(s + 4) - 1), spin * (4 * rand(s + 5) - 2), (rand(s + 6) - 0.5) * (0.4 + 5 * spin)), w, h, c.color.main, 1)
+				local cf = root * CFrame.new(x * (1 + 0.35 * go) + shake, high, -out) * CFrame.Angles(math.rad(90) + spin * (5 * rand(s + 4) - 1), (rand(s + 6) - 0.5) * (5 + 5 * spin), spin * (4 * rand(s + 5) - 2))
+				local heat = 1 - Ease.at(t, 0.08, 0.7)
+				splinter(d, cf, long, 14 + 6 * rand(s + 2), c.color.main:Lerp(S.white, 0.75 * heat * heat), c.color.light, 0.5 + 0.4 * heat)
 			end
 		end
 	end
 
 	local heart = (root * CFrame.new(0, 9, -1)).Position
 	local open = Ease.outQuint(Ease.at(t, 0, 0.08)) * (1 - Ease.inQuad(Ease.at(t, 0.12, 0.42)))
-	S.split(d, c, 0.6 + 2.2 * t, open, function(off, color, alpha)
-		S.star(d, c, heart + off, 24 * open, color, alpha, 0.2, 8, 0.06)
-	end)
-	S.star(d, c, heart, 20 * open, S.white, 1, 0.2, 8, 0.07, c.color.main)
-	S.rush(d, c, heart, Ease.at(t, 0, 0.5), 9, 34, 22, c.color.light, 1, c.seed)
-	local plane = CFrame.new(heart) * root.Rotation * CFrame.Angles(math.rad(-90), 0, 0)
-	S.wave(d, plane, Ease.at(t, 0.05, 0.6), 3, 32, 5, c.color.light, 1, S.ink)
-	S.wave(d, plane * CFrame.new(0, 0.3, 0), Ease.at(t, 0.14, 0.75), 2, 24, 2, S.white, 1)
+	S.flare(d, c, heart, 26 * open, 0.5 + 2.4 * t, 0.2, root.Position.Y)
 
-	-- colour runs out over the floor toward the player
+	-- light breaks out between the pieces
+	local colors = S.run(c)
+	local rays, strong = if d.low then 6 else 13, if c.calm then 0.45 else 1
+	for i = 1, rays do
+		local s = c.seed + i * 4.7
+		local a = (i + rand(s) * 0.7) / rays * TAU
+		local dir = root:VectorToWorldSpace(Vector3.new(math.cos(a), math.sin(a) * 0.7 + 0.12, -0.35 - 0.9 * rand(s + 1)).Unit)
+		local x = Ease.at(t, 0.05 * rand(s + 4), 0.42 + 0.34 * rand(s + 2))
+		if x > 0 and x < 1 then
+			local far = (16 + 26 * rand(s + 3)) * Ease.outQuint(x)
+			local near = 1 + far * 0.75 * x * x
+			local from, to = heart + dir * near, heart + dir * (near + far * (1 - x * 0.5))
+			d:lick(from, from:Lerp(to, 0.33), from:Lerp(to, 0.66), to, 1 + 1.6 * rand(s + 5), 0.15, colors, S.RAY, strong * (1 - x * x))
+		end
+	end
+	S.rush(d, c, heart, Ease.at(t, 0, 0.5), 9, 38, 26, c.color.light, 1, c.seed)
+	local plane = CFrame.new(heart) * root.Rotation * CFrame.Angles(math.rad(-90), 0, 0)
+	S.wave(d, plane, Ease.at(t, 0.03, 0.55), 3, 37, 1.2, S.white, 1)
+	S.wave(d, plane * CFrame.new(0, -0.1, 0), Ease.at(t, 0.03, 0.68), 2, 34, 7, c.color.main, 0.2)
+
+	-- the colour of the area runs out over the floor toward the player
 	local foot = root.Position
-	S.wave(d, flat(foot, 0.2) * root.Rotation, Ease.at(t, 0.1, 1.2), 4, 62, 8, c.color.main, 1, S.ink, 170)
-	S.wave(d, flat(foot, 0.26) * root.Rotation, Ease.at(t, 0.2, 1.35), 3, 48, 3, c.color.light, 1, nil, 170)
+	S.wave(d, flat(foot, 0.26), Ease.at(t, 0.08, 1.05), 4, 60, 1.5, c.color.light, 1)
+	S.wave(d, flat(foot, 0.2), Ease.at(t, 0.08, 1.15), 3, 57, 7, c.color.main, 0.16)
+	S.flood(d, c, foot, t, { n = 9, wide = 2.6, from = 8, to = 52, width = 3.6, facing = root })
 	S.scraps(d, heart, t - 0.08, { n = 26, seed = c.seed, speed = 60, up = 20, size = 1.6, life = 1.9, color = S.paper, color2 = c.color.light, fall = 7 })
 	S.puffs(d, c, foot, t - 0.1, { n = 11, bunch = 3, size = 5.4, spread = 26, rise = 4, life = 1, alpha = 0.55, color = S.paper:Lerp(c.color.main, 0.25), seed = c.seed }) -- thin: the player stands in it
+	S.soft(d, c, t, 0.02, "embers", heart, { n = 60, size = 0.8, colors = { S.white, c.color.light, c.color.main }, wide = Vector3.new(wide * 0.5, 12, 3), speed = { 8, 34 }, life = { 0.7, 1.9 }, rise = -3, seed = c.seed })
 	d:light(heart, c.color.light, 60, 3 * open)
 end
 
@@ -132,9 +149,10 @@ local function enter(d: Draw, t: number, c: Cast)
 	local late = t - land
 	local gone = 1 - Ease.at(late, 1, 1.5)
 	S.cracks(d, at, 15 * size, 8, Ease.outQuint(Ease.at(late, 0, 0.16)), S.ink, c.color.main, gone, c.seed, 2)
-	S.wave(d, flat(at, 0.2), Ease.at(late, 0, 0.65), 3 * size, 27 * size, 4.4 * size, c.color.main, 1, S.ink)
-	S.wave(d, flat(at, 0.26), Ease.at(late, 0.1, 0.8), 2 * size, 19 * size, 1.8 * size, S.white, 1)
-	S.wave(d, flat(at, 0.3), Ease.at(late, 0.24, 1), 2 * size, 14 * size, 1.4 * size, c.color.light, 1)
+	S.wave(d, flat(at, 0.3), Ease.at(late, 0, 0.6), 3 * size, 27 * size, 0.7 * size, S.white, 1)
+	S.wave(d, flat(at, 0.2), Ease.at(late, 0, 0.7), 2 * size, 26 * size, 2 * size, c.color.main, 0.1)
+	S.wave(d, flat(at, 0.26), Ease.at(late, 0.14, 0.95), 2 * size, 17 * size, 0.5 * size, c.color.light, 1)
+	S.flood(d, c, at, late, { n = 11, wide = TAU, from = 5 * size, to = 25 * size, width = 1.9 * size, facing = CFrame.identity })
 	local n = if d.low then 6 else 9
 	for i = 1, n do
 		local a = (i + rand(c.seed + i)) / n * TAU
@@ -144,10 +162,7 @@ local function enter(d: Draw, t: number, c: Cast)
 	end
 	local flash = 1 - Ease.at(late, 0, 0.26)
 	if flash > 0 then
-		S.split(d, c, 0.5 * size * flash, flash, function(off, color, alpha)
-			S.star(d, c, at + UP * 3 * size + off, 13 * size * flash, color, alpha, 0.15, 8, 0.06)
-		end)
-		S.star(d, c, at + UP * 3 * size, 11 * size * flash, S.white, 1, 0.15, 8, 0.08, c.color.main)
+		S.flare(d, c, at + UP * 3 * size, 13 * size * flash, 0.5 * size * flash, 0.15, at.Y)
 	end
 	S.puffs(d, c, at, late, { n = 15, bunch = 3, size = 4.1 * size, spread = 15 * size, rise = 4, life = 1.15, color = S.paper:Lerp(c.color.main, 0.22), seed = c.seed, up = 1.5 })
 	S.soft(d, c, t, t - late, "embers", at + UP * 2, { n = 50, size = 0.9 * size, colors = { S.white, c.color.light, c.color.main }, wide = Vector3.new(9, 2, 9) * size, speed = { 10 * size, 38 * size }, life = { 0.7, 1.8 }, rise = 5, seed = c.seed })

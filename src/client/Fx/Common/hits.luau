@@ -27,9 +27,8 @@ return {
 		draw = function(d: S.Draw, t: number, c: S.Cast)
 			local at = S.chest(c.to)
 			local size = (c.size or 1) * 1.9
-			S.split(d, c, 0.5 * (1 - Ease.at(t, 0, 0.22)), 0.7 * (1 - Ease.at(t, 0, 0.22)), function(off, color, alpha)
-				S.star(d, c, at + off, 7 * Ease.outQuint(Ease.at(t, 0, 0.1)), color, alpha, 0.3, 8, 0.08)
-			end)
+			local shut = 1 - Ease.inQuad(Ease.at(t, 0.05, 0.24))
+			S.flare(d, c, at, 8 * Ease.outQuint(Ease.at(t, 0, 0.1)) * shut, if c.lite then 0 else 0.42 * shut, 0.3, c.to.Y)
 			S.rush(d, c, at, Ease.at(t, 0, 0.35), 3, 11, 14, c.color.light, 0.9, c.seed)
 			Impacts.play(d, t, c, at, size, c.seed)
 		end,

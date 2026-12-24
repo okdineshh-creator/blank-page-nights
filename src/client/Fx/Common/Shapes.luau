@@ -221,7 +221,7 @@ function S.star(d: Draw, c: Cast, at: Vector3, radius: number, color: Color3, al
 	end
 end
 
--- One ring that runs outward and thins away. x is its life from 0 to 1. edge is a darker line around it, so it also shows on white ground.
+-- One ring that runs outward and thins away. x is its life from 0 to 1. edge asks for a strong wave: a hot line with a veil behind it.
 function S.wave(d: Draw, at: any, x: number, r0: number, r1: number, width: number, color: Color3, alpha: number, edge: Color3?, arc: number?)
 	if x <= 0 or x >= 1 then
 		return
@@ -229,9 +229,11 @@ function S.wave(d: Draw, at: any, x: number, r0: number, r1: number, width: numb
 	local r = r0 + (r1 - r0) * Ease.outCubic(x)
 	local w = math.max(0.05, width * (1 - x) ^ 0.7)
 	local a = alpha * (1 - x * x)
-	if edge then
+	if edge then -- a strong wave: a thin hot line in front, its colour as a veil behind it
 		local under = (if typeof(at) == "Vector3" then CFrame.new(at) else at) * CFrame.new(0, -0.03, 0)
-		d:ring(under, r + w * 0.3, w * 1.6, edge, a, arc)
+		d:ring(under, r, w * 1.2, color, a * 0.16, arc)
+		d:ring(at, r, math.max(0.1, w * 0.3), color:Lerp(S.white, 0.4), a, arc)
+		return
 	end
 	d:ring(at, r, w, color, a, arc)
 end
@@ -284,6 +286,57 @@ function S.split(d: Draw, c: Cast, gap: number, alpha: number, fn: (offset: Vect
 	fn(right * gap, Color3.fromRGB(40, 200, 255), alpha)
 	if not d.low then
 		fn(UP * gap * 0.6, Color3.fromRGB(120, 255, 90), alpha * 0.8)
+	end
+end
+
+-- Colours that run along a ray of light, one table for each colour set.
+local RAY = { 0, 1, 0.8, 0 }
+S.RAY = RAY
+local runs: { [any]: { Color3 } } = setmetatable({}, { __mode = "k" }) :: any
+function S.run(c: Cast): { Color3 }
+	local set = runs[c.color]
+	if not set then
+		set = { c.color.main, c.color.light, c.color.light:Lerp(S.white, 0.6), c.color.main }
+		runs[c.color] = set
+	end
+	return set
+end
+
+-- A bright place: a soft round glow, a thin star, and its colours coming apart just behind it. Give it the height of the
+-- floor, and the glow comes toward the camera (and gets smaller to match) as far as it must, so the floor never cuts it off.
+function S.flare(d: Draw, c: Cast, at: Vector3, size: number, gap: number, roll: number, floor: number?)
+	if size < 0.1 then
+		return
+	end
+	local eye = S.eye(d, c)
+	local look, far = eye.LookVector, math.max(1, (eye.Position - at).Magnitude)
+	local room = math.clamp((far - 6) / 20, 0, 1) -- right in front of the camera it must not fill the picture
+	size *= 0.35 + 0.65 * room
+	local under = size * 0.75 * eye.UpVector.Y - (at.Y - (floor or -1e6))
+	local near = if under > 0 then math.min(under / math.max(0.15, -look.Y), far * 0.5) else -1
+	local fit = (far - near) / far
+	local middle, right = at - look * near, eye.RightVector * size * 0.8 * fit
+	d:lick(middle - right, middle - right * 0.35, middle + right * 0.35, middle + right, size * 1.5 * fit, size * 1.5 * fit, S.run(c), RAY, (if c.calm then 0.25 else 0.55) * (0.3 + 0.7 * room))
+	S.split(d, c, gap * room, 0.7 * room, function(off, color, alpha)
+		S.star(d, c, at + off + look * (gap + 0.5), size, color, alpha, roll, 8, 0.03)
+	end)
+	S.star(d, c, at, size, S.white, 1, roll, 8, 0.034)
+end
+
+-- Light that runs out over the floor in long soft streaks. wide: the angle it fills, in radians, around the front of `facing`.
+function S.flood(d: Draw, c: Cast, at: Vector3, t: number, o: { n: number, wide: number, from: number, to: number, width: number, facing: CFrame })
+	local n = if d.low then math.ceil(o.n * 0.45) else o.n
+	local colors, low = S.run(c), at + UP * 0.7
+	for i = 1, n do
+		local s = c.seed + i * 9.3
+		local a = ((i - 0.5) / n - 0.5) * o.wide + (rand(s) - 0.5) * 0.3
+		local dir = o.facing:VectorToWorldSpace(Vector3.new(math.sin(a), 0, -math.cos(a)))
+		local x = Ease.at(t, 0.04 + 0.1 * rand(s + 1), 0.8 + 0.5 * rand(s + 2))
+		if x > 0 and x < 1 then
+			local from = low + dir * o.from * (0.25 + 0.65 * o.to / o.from * x * x)
+			local to = low + dir * (o.from + (o.to - o.from) * Ease.outCubic(x))
+			d:lick(from, from:Lerp(to, 0.33), from:Lerp(to, 0.66), to, o.width / 6, o.width, colors, RAY, 0.8 * (1 - x))
+		end
 	end
 end
 

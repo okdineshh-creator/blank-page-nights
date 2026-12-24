@@ -320,6 +320,25 @@ local function seal()
 	end
 end
 
+-- The way to Power Level Grinding and back is one jump, and the server sends no event for it. A run that starts or ends
+-- also moves the player, but has its own sound.
+local JUMP = { far = 90, after = 8 } -- studs, and seconds since a run started or ended
+local ranAt = -math.huge
+
+local function travel()
+	local last: Vector3? = nil
+	while true do
+		task.wait(0.15)
+		local character = me.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local now = if root and root:IsA("BasePart") then root.CFrame.Position else nil
+		if now and last and (now - last).Magnitude > JUMP.far and not Run.area and os.clock() - ranAt > JUMP.after then
+			Sound.play("run.next", { volume = 0.75, pitch = 1.12 })
+		end
+		last = now
+	end
+end
+
 -- ───────────────────────── footsteps ─────────────────────────
 
 local stride = 0
@@ -342,6 +361,11 @@ end
 
 function Heard.start(fx: any)
 	Fx = fx
+	for _, event in { "enter", "over", "leave" } do
+		Run.on(event, function()
+			ranAt = os.clock()
+		end)
+	end
 	Run.on("enter", onEnter)
 	Run.on("leave", function()
 		clock += 1
@@ -378,6 +402,7 @@ function Heard.start(fx: any)
 	task.spawn(heart)
 	task.spawn(forge)
 	task.spawn(seal)
+	task.spawn(travel)
 end
 
 return Heard
