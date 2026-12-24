@@ -2,10 +2,12 @@
 -- Everything a look or effect file needs: local Kit = require(ReplicatedStorage.Shared.Kit)
 local Sheet = require(script.Sheet)
 local Draw = require(script.Draw)
+local Cutscene = require(script.Cutscene)
 
 export type Builder = Sheet.Builder
 export type Sheet = Sheet.Sheet
 export type Draw = Draw.Draw
+export type Line = Cutscene.Line
 
 return {
 	Ease = require(script.Ease),
@@ -18,5 +20,5 @@ return {
 	Floor = require(script.Floor),
 	Generic = require(script.Generic),
 	Legs = require(script.Legs),
-	Cutscene = require(script.Cutscene),
+	Cutscene = Cutscene,
 }

@@ -172,8 +172,8 @@ local function weight(p: Playing): number -- what may go first when there is too
 	return (if p.mine then 100 else 0) - p.t
 end
 
--- c: see docs/INTERFACES.md. Returns a function that ends it early.
-function Fx.play(id: string, c: any): () -> ()
+-- c: see docs/INTERFACES.md. scene: the timing of a cutscene that Stage already started. Returns a function that ends it early.
+function Fx.play(id: string, c: any, scene: any?): () -> ()
 	load()
 	local entry: Entry = entries[id] or PLAIN
 	if not entry.draw then
@@ -184,7 +184,7 @@ function Fx.play(id: string, c: any): () -> ()
 	end
 	c.heavy = c.heavy or c.step == 3
 	c.hits = c.hits or {}
-	local line: any = if entry.hit and entry.scene then Kit.Cutscene.new(entry, c, false) else nil
+	local line: any = if scene then scene elseif entry.hit and entry.scene then Kit.Cutscene.new(entry, c, false) else nil
 	local long: any = entry.length
 	local length: number = if line then line.length elseif type(long) == "function" then (long :: any)(c) else long
 	if length <= 0 then

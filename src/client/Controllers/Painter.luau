@@ -400,19 +400,16 @@ local Screen: any = nil
 
 local frames = 0
 local late = 0 -- seconds the picture has fallen behind in a hit-stop. It catches up a little faster than time runs
-local said: { [any]: boolean } = {}
-local function frame(dt: number)
-	local camera = Workspace.CurrentCamera
-	if not camera then
-		return
+local passed: number? = nil
+
+-- How much time goes by in the picture during this frame: less in a hit-stop or in slow motion.
+function Painter.pass(dt: number): number
+	if passed then
+		return passed
 	end
 	local speed: number = 1
 	if Screen and Screen.speed then
 		speed = (Screen :: any).speed()
-	end
-	frames += 1
-	if frames % 40 == 1 and Screen and Screen.low then
-		Painter.low = (Screen :: any).low()
 	end
 	local real = math.min(dt, 0.25)
 	local pass = real * speed
@@ -422,6 +419,22 @@ local function frame(dt: number)
 		local catch = math.min(late, real * 0.35)
 		late -= catch
 		pass += catch
+	end
+	passed = pass
+	return pass
+end
+
+local said: { [any]: boolean } = {}
+local function frame(dt: number)
+	local pass = Painter.pass(dt)
+	passed = nil
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	frames += 1
+	if frames % 40 == 1 and Screen and Screen.low then
+		Painter.low = (Screen :: any).low()
 	end
 	local eye = camera.CFrame
 	for _, step in steps do
