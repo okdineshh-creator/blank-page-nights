@@ -1,0 +1,99 @@
+--!nonstrict
+-- Parties of up to four. Anyone can join an open party with one tap; the leader picks the level.
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Grimoire").Config)
+
+local Parties = {}
+local partyOf = {}
+local all = {}
+local nextId = 0
+Parties.Changed = Instance.new("BindableEvent") -- (party)
+
+local function make(player)
+	nextId += 1
+	local party = { id = nextId, leader = player, members = { player }, open = true, run = nil }
+	partyOf[player] = party
+	all[party.id] = party
+	return party
+end
+
+function Parties.get(player)
+	return partyOf[player]
+end
+
+function Parties.all()
+	return all
+end
+
+function Parties.join(player)
+	return make(player)
+end
+
+local function detach(player)
+	local party = partyOf[player]
+	if not party then
+		return nil
+	end
+	local i = table.find(party.members, player)
+	if i then
+		table.remove(party.members, i)
+	end
+	partyOf[player] = nil
+	if #party.members == 0 then
+		all[party.id] = nil
+	elseif party.leader == player then
+		party.leader = party.members[1]
+	end
+	return party
+end
+
+function Parties.leaveServer(player)
+	local party = detach(player)
+	if party and #party.members > 0 then
+		Parties.Changed:Fire(party)
+	end
+end
+
+function Parties.leave(player)
+	local party = partyOf[player]
+	if not party or #party.members < 2 then
+		return false, "You are not in a party."
+	end
+	detach(player)
+	Parties.Changed:Fire(party)
+	Parties.Changed:Fire(make(player))
+	return true
+end
+
+function Parties.joinParty(player, targetId)
+	local target = type(targetId) == "number" and all[targetId]
+	local mine = partyOf[player]
+	if not target or not mine or target == mine then
+		return false, "That party is gone."
+	end
+	if not target.open then
+		return false, "That party is closed."
+	end
+	if #target.members >= Config.Party.MaxSize then
+		return false, "That party is full."
+	end
+	local old = detach(player)
+	table.insert(target.members, player)
+	partyOf[player] = target
+	if old and #old.members > 0 then
+		Parties.Changed:Fire(old)
+	end
+	Parties.Changed:Fire(target)
+	return true
+end
+
+function Parties.setOpen(player, open)
+	local party = partyOf[player]
+	if not party or party.leader ~= player then
+		return false, "Only the party leader can change that."
+	end
+	party.open = open == true
+	Parties.Changed:Fire(party)
+	return true
+end
+
+return Parties

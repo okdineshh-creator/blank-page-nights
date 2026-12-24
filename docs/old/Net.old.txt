@@ -1,0 +1,77 @@
+--!strict
+-- Packs fight snapshots into a small buffer so they always fit in one unreliable packet.
+
+local Net = {}
+local ECHO = { "", "bolt", "ring", "star" }
+local ECHO_INDEX = { [""] = 1, bolt = 2, ring = 3, star = 4 }
+
+local function byte(n: number): number
+	return math.clamp(math.floor(n + 0.5), 0, 255)
+end
+
+-- health is sent as a share, because late game numbers run into the millions
+local function share(n: number): number
+	return math.clamp(math.ceil(n * 65535), 0, 65535)
+end
+
+function Net.pack(snap: any): buffer
+	local ids = {}
+	for pid in snap.p do
+		table.insert(ids, pid)
+	end
+	local b = buffer.create(4 + #snap.e * 11 + #ids * 19)
+	buffer.writeu8(b, 0, #snap.e)
+	buffer.writeu8(b, 1, #ids)
+	buffer.writeu8(b, 2, byte(snap.left))
+	local o = 4
+	for _, e in snap.e do
+		buffer.writeu16(b, o, e[1] % 65536)
+		buffer.writei16(b, o + 2, math.floor(e[2] * 10))
+		buffer.writei16(b, o + 4, math.floor(e[3] * 10))
+		buffer.writeu16(b, o + 6, share(e[4]))
+		buffer.writei16(b, o + 8, e[5])
+		buffer.writeu8(b, o + 10, e[6])
+		o += 11
+	end
+	for _, pid in ids do
+		local p = snap.p[pid]
+		buffer.writef64(b, o, tonumber(pid) :: number)
+		buffer.writeu16(b, o + 8, share(p[1]))
+		buffer.writeu16(b, o + 17, share(p[2]))
+		buffer.writeu8(b, o + 10, byte(p[3]))
+		buffer.writeu8(b, o + 11, ECHO_INDEX[p[4]] or 1)
+		buffer.writeu8(b, o + 12, p[5] + p[10] * 2)
+		buffer.writeu8(b, o + 13, byte(p[6] * 10))
+		buffer.writeu8(b, o + 14, byte(p[7] * 10))
+		buffer.writeu8(b, o + 15, byte(p[8] * 10))
+		buffer.writeu8(b, o + 16, byte(p[9] * 10))
+		o += 19
+	end
+	return b
+end
+
+function Net.unpack(b: buffer): any
+	local nE, nP = buffer.readu8(b, 0), buffer.readu8(b, 1)
+	local out = { left = buffer.readu8(b, 2), e = {} :: { any }, p = {} :: { [number]: any } }
+	local o = 4
+	for i = 1, nE do
+		out.e[i] = {
+			id = buffer.readu16(b, o), x = buffer.readi16(b, o + 2) / 10, z = buffer.readi16(b, o + 4) / 10,
+			hp = buffer.readu16(b, o + 6) / 65535, yaw = buffer.readi16(b, o + 8), flags = buffer.readu8(b, o + 10),
+		}
+		o += 11
+	end
+	for _ = 1, nP do
+		local flags = buffer.readu8(b, o + 12)
+		out.p[buffer.readf64(b, o)] = {
+			hp = buffer.readu16(b, o + 8) / 65535, shield = buffer.readu16(b, o + 17) / 65535, focus = buffer.readu8(b, o + 10),
+			echo = ECHO[buffer.readu8(b, o + 11)], down = flags % 2 == 1, strong = flags >= 2,
+			revive = buffer.readu8(b, o + 13) / 10, page = buffer.readu8(b, o + 14) / 10,
+			chapter = buffer.readu8(b, o + 15) / 10, catch = buffer.readu8(b, o + 16) / 10,
+		}
+		o += 19
+	end
+	return out
+end
+
+return Net

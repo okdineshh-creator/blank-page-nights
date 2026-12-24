@@ -1,0 +1,113 @@
+--!nonstrict
+-- Two public boards: highest Volume, and fastest Bell Warden.
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Grimoire")
+local Formulas = require(Shared.Formulas)
+local ProfileService = require(script.Parent.ProfileService)
+
+local Boards = {}
+local rows = {}
+local stores = {}
+local localScores = { Volume = {}, Warden = {} }
+local names = {}
+
+local DEFS = {
+	Volume = { ascending = false, format = function(v)
+		return "Volume " .. v
+	end },
+	Warden = { ascending = true, format = function(v)
+		return Formulas.formatTime(v / 100)
+	end },
+}
+
+local function nameOf(id)
+	if names[id] then
+		return names[id]
+	end
+	local player = Players:GetPlayerByUserId(id)
+	if player then
+		names[id] = player.DisplayName
+	else
+		local ok, name = pcall(Players.GetNameFromUserIdAsync, Players, id)
+		names[id] = ok and name or "Knight"
+	end
+	return names[id]
+end
+
+local function draw(board)
+	local def = DEFS[board]
+	local list = {}
+	if stores[board] then
+		local ok, page = pcall(function()
+			return stores[board]:GetSortedAsync(def.ascending, 10):GetCurrentPage()
+		end)
+		if ok then
+			for _, row in page do
+				table.insert(list, { id = tonumber(row.key), value = row.value })
+			end
+		end
+	else
+		for id, value in localScores[board] do
+			table.insert(list, { id = id, value = value })
+		end
+		table.sort(list, function(a, b)
+			if def.ascending then
+				return a.value < b.value
+			end
+			return a.value > b.value
+		end)
+	end
+	if #list == 0 then
+		return
+	end
+	local lines = {}
+	for i = 1, math.min(10, #list) do
+		lines[i] = `{i}.  {nameOf(list[i].id)}   {def.format(list[i].value)}`
+	end
+	if rows[board] then
+		rows[board].Text = table.concat(lines, "\n")
+	end
+end
+
+function Boards.submit(player, board, value)
+	value = math.floor(value)
+	local def = DEFS[board]
+	local function better(old)
+		return old == nil or (def.ascending and value < old) or (not def.ascending and value > old)
+	end
+	if better(localScores[board][player.UserId]) then
+		localScores[board][player.UserId] = value
+	end
+	if stores[board] then
+		task.spawn(pcall, function()
+			stores[board]:UpdateAsync(tostring(player.UserId), function(old)
+				return if better(old) then value else nil
+			end)
+		end)
+	else
+		task.spawn(draw, board)
+	end
+end
+
+function Boards.start(labels)
+	rows = labels
+	if ProfileService.Mode == "live" then
+		for board in DEFS do
+			pcall(function()
+				stores[board] = DataStoreService:GetOrderedDataStore("Board_" .. board .. "_v1")
+			end)
+		end
+		task.spawn(function()
+			while true do
+				for board in DEFS do
+					draw(board)
+				end
+				task.wait(90)
+			end
+		end)
+	end
+end
+
+return Boards

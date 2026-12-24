@@ -1,0 +1,20 @@
+--!strict
+-- Everything a look or effect file needs: local Kit = require(ReplicatedStorage.Shared.Kit)
+local Sheet = require(script.Sheet)
+local Draw = require(script.Draw)
+
+export type Builder = Sheet.Builder
+export type Sheet = Sheet.Sheet
+export type Draw = Draw.Draw
+
+return {
+	Ease = require(script.Ease),
+	Sheet = Sheet,
+	Pose = require(script.Pose),
+	Draw = Draw,
+	Aura = require(script.Aura),
+	Water = require(script.Water),
+	Feel = require(script.Feel),
+	Legs = require(script.Legs),
+	Cutscene = require(script.Cutscene),
+}

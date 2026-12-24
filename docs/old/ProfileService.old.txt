@@ -1,0 +1,218 @@
+--!nonstrict
+-- Loads, locks and saves profiles. One server owns a save at a time.
+-- In Studio without data store access it keeps progress in memory for the session and says so.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Grimoire")
+local Config = require(Shared.Config)
+local Logic = require(script.Parent.ProfileLogic)
+
+local D = Config.Data
+local Service = {}
+local entries = {} -- [player] = { data, dirty, saving, lastSave, released, savedRevision }
+local memory = {} -- Studio fallback
+local store
+local lockId = if game.JobId ~= "" then game.JobId else "studio"
+
+Service.Saved = Instance.new("BindableEvent") -- (player, revision)
+Service.Mode = "live"
+
+local function keyFor(userId)
+	return "User_" .. userId
+end
+
+function Service.init()
+	local ok, err = pcall(function()
+		store = DataStoreService:GetDataStore(D.StoreName)
+		if RunService:IsStudio() then
+			store:GetAsync("probe")
+		end
+	end)
+	if not ok then
+		if RunService:IsStudio() then
+			Service.Mode = "memory"
+			warn("[Grimoire] Studio test mode: progress is kept until you stop the test. (" .. tostring(err) .. ")")
+		else
+			warn("[Grimoire] Data stores are unavailable: " .. tostring(err))
+		end
+	elseif RunService:IsStudio() then
+		-- never touch live saves from Studio
+		Service.Mode = "studio"
+		store = DataStoreService:GetDataStore(D.StoreName .. "_studio")
+	end
+end
+
+-- Returns profile, or nil and a reason. A failed load is never replaced with a fresh profile.
+function Service.load(player)
+	if entries[player] then
+		return entries[player].data
+	end
+	if Service.Mode == "memory" then
+		local data = memory[player.UserId] or Logic.new()
+		memory[player.UserId] = data
+		entries[player] = { data = data, dirty = false, lastSave = 0 }
+		return data
+	end
+	local key = keyFor(player.UserId)
+	for attempt = 1, D.LoadAttempts do
+		if player.Parent ~= Players then
+			return nil, "left"
+		end
+		local locked = false
+		local ok, result = pcall(function()
+			return store:UpdateAsync(key, function(old)
+				locked = false
+				local now = os.time()
+				if old and old.lock and old.lock.id ~= lockId and now - old.lock.at < D.LockSeconds then
+					locked = true
+					return nil
+				end
+				local value = old or { data = Logic.new() }
+				value.lock = { id = lockId, at = now }
+				return value, { player.UserId }
+			end)
+		end)
+		if ok and result and not locked then
+			local data = Logic.migrate(result.data)
+			entries[player] = { data = data, dirty = false, lastSave = os.clock(), savedRevision = data.revision }
+			return data
+		end
+		task.wait(if locked then 4 else 1.5 * attempt)
+	end
+	return nil, "unavailable"
+end
+
+local function write(player, entry, release)
+	if Service.Mode == "memory" then
+		entry.dirty = false
+		entry.savedRevision = entry.data.revision
+		Service.Saved:Fire(player, entry.data.revision)
+		return true
+	end
+	while entry.saving do
+		task.wait(0.1)
+	end
+	entry.saving = true
+	entry.dirty = false
+	local revision = entry.data.revision
+	local lost = false
+	local ok, err = pcall(function()
+		store:UpdateAsync(keyFor(player.UserId), function(old)
+			lost = false
+			if old and old.lock and old.lock.id ~= lockId and os.time() - old.lock.at < D.LockSeconds then
+				lost = true
+				return nil
+			end
+			return {
+				data = entry.data,
+				lock = if release then nil else { id = lockId, at = os.time() },
+			}, { player.UserId }
+		end)
+	end)
+	entry.saving = false
+	entry.lastSave = os.clock()
+	if lost then
+		-- another server owns this save now. Stop here rather than overwrite it.
+		entry.lost = true
+		if player.Parent == Players then
+			player:Kick("Your book was opened on another server. Rejoin to keep playing.")
+		end
+		return false
+	end
+	if not ok then
+		entry.dirty = true
+		warn("[Grimoire] Save failed, will retry: " .. tostring(err))
+		return false
+	end
+	entry.savedRevision = revision
+	Service.Saved:Fire(player, revision)
+	return true
+end
+
+function Service.get(player)
+	local entry = entries[player]
+	return entry and entry.data
+end
+
+function Service.isSaved(player)
+	local entry = entries[player]
+	return entry ~= nil and entry.savedRevision == entry.data.revision
+end
+
+-- Marks the profile for saving. Soon, but never faster than the data store allows.
+function Service.touch(player)
+	local entry = entries[player]
+	if entry then
+		entry.dirty = true
+	end
+end
+
+-- Saves right now and reports whether it worked. Used for purchases.
+function Service.saveNow(player)
+	local entry = entries[player]
+	if not entry or entry.lost then
+		return false
+	end
+	for attempt = 1, 3 do
+		if write(player, entry) then
+			return true
+		end
+		if entry.lost then
+			return false
+		end
+		task.wait(attempt * 2)
+	end
+	return false
+end
+
+function Service.release(player)
+	local entry = entries[player]
+	if not entry then
+		return
+	end
+	if entry.lost then
+		entries[player] = nil
+		return
+	end
+	for attempt = 1, 4 do
+		if write(player, entry, true) or entry.lost then
+			break
+		end
+		task.wait(attempt)
+	end
+	entries[player] = nil
+end
+
+function Service.start()
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			local now = os.clock()
+			for player, entry in entries do
+				local gap = now - entry.lastSave
+				if not entry.saving and not entry.lost and ((entry.dirty and gap >= D.MinSaveGap) or gap >= D.AutosaveSeconds) then
+					task.spawn(write, player, entry)
+				end
+			end
+		end
+	end)
+	game:BindToClose(function()
+		local waiting = 0
+		for player in entries do
+			waiting += 1
+			task.spawn(function()
+				Service.release(player)
+				waiting -= 1
+			end)
+		end
+		local deadline = os.clock() + 25
+		while waiting > 0 and os.clock() < deadline do
+			task.wait(0.1)
+		end
+	end)
+end
+
+return Service

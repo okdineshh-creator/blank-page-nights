@@ -1,0 +1,88 @@
+--!strict
+-- Summon chances. The numbers here are the numbers on screen and the numbers that are rolled:
+-- everything is kept in whole thousandths of a percent, so a table always adds up to exactly 100%.
+
+local Config = require(script.Parent.Config)
+local Ranks = require(script.Parent.Ranks)
+
+local Odds = {}
+Odds.Total = 100000
+
+local LUCKY = { B = true, A = true, S = true, SS = true, Devil = true }
+local PITY = { S = true, SS = true, Devil = true }
+
+-- Luck multiplies the chance of B and everything above it. F, D and C share what is left.
+function Odds.table(luck: number): { [string]: number }
+	local base = Config.Summon.Odds
+	local high, low = 0, 0
+	for rank, units in base do
+		if LUCKY[rank] then
+			high += units
+		else
+			low += units
+		end
+	end
+	local factor = math.min(math.max(1, luck), Config.Summon.MaxHighShare * Odds.Total / high)
+	local out: { [string]: number } = {}
+	local used = 0
+	for rank, units in base do
+		if LUCKY[rank] then
+			out[rank] = math.floor(units * factor + 0.5)
+			used += out[rank]
+		end
+	end
+	local left = Odds.Total - used
+	out.C = math.floor(left * base.C / low)
+	out.D = math.floor(left * base.D / low)
+	out.F = left - out.C - out.D
+	return out
+end
+
+function Odds.premium(): { [string]: number }
+	return Config.Summon.Premium
+end
+
+-- The table used by the guaranteed summon: only S and above, in their usual proportions.
+function Odds.pity(luck: number): { [string]: number }
+	local normal = Odds.table(luck)
+	local sum = 0
+	for rank in PITY do
+		sum += normal[rank]
+	end
+	local out = { SS = math.floor(Odds.Total * normal.SS / sum), Devil = math.floor(Odds.Total * normal.Devil / sum) } :: { [string]: number }
+	out.S = Odds.Total - out.SS - out.Devil
+	return out
+end
+
+-- roll is a number from 0 up to (not including) 1.
+function Odds.pick(odds: { [string]: number }, roll: number): string
+	local at = roll * Odds.Total
+	for i = #Ranks.Order, 1, -1 do
+		local rank = Ranks.Order[i]
+		local units = odds[rank] or 0
+		if at < units then
+			return rank
+		end
+		at -= units
+	end
+	for _, rank in Ranks.Order do
+		if (odds[rank] or 0) > 0 then
+			return rank
+		end
+	end
+	return "F"
+end
+
+function Odds.isHigh(rank: string): boolean
+	return PITY[rank] == true
+end
+
+-- "12.5%" or "0.012%", never rounded away.
+function Odds.text(units: number): string
+	local s = string.format("%.3f", units / 1000)
+	s = string.gsub(s, "0+$", "")
+	s = string.gsub(s, "%.$", "")
+	return s .. "%"
+end
+
+return Odds

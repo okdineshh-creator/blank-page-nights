@@ -1,0 +1,26 @@
+# Who owns which files
+
+One folder is the master copy: `/mnt/project-files/blank-page-nights/`. Work on your own disk, then copy back **only the files you own**.
+
+```
+bash /mnt/project-files/blank-page-nights/tools/get.sh ~/bpn     # first time and whenever you want the others' latest work
+cd ~/bpn && ... work ...
+tools/check.sh                                                   # must say "check passed"
+tools/put.sh ui                                                  # copies back only the paths listed for "ui"
+```
+
+`get.sh` never overwrites a file of yours that is newer than the master. `put.sh` refuses paths that are not yours. Never search or edit inside `/mnt/project-files` directly.
+
+| Thread | Name for put.sh | Owns |
+|---|---|---|
+| Foundation (kit and samples) | `kit` | `src/shared/Kit/**`, `src/shared/Types.luau`, `src/shared/Theme.luau`, `docs/**`, `tools/**` (not `tools/ui`, `tools/world`), `Looks/Knights/ringer`, `Looks/Beasts/puddle`, `Looks/Grimoires/tideAtlas`, `client/Fx/Beasts/puddle`, `client/Fx/Spells/water`, `client/Controllers/Rigs`, `client/Controllers/Stage` |
+| Core loop | `core` | `src/server/**`, `src/client/init.client.luau`, `src/client/Controllers/{State,Actions,RunView,Input,Camera,Pose}`, `src/shared/{Net,Config}.luau`, `src/shared/Rules/**`, `src/shared/Util/**`, `src/shared/Content/**` (all numbers, not `Sounds`), `tests/**` |
+| UI | `ui` | `src/client/UI/**`, `tools/ui/**` |
+| Bosses and enemies | `foes` | `Looks/Knights/**` (not ringer), `Looks/Bosses/**`, `client/Fx/Knights/**`, `client/Fx/Bosses/**` |
+| World | `world` | `src/world/**`, `Looks/Areas/**`, `client/Controllers/World.luau`, `tools/world/**` |
+| Sound and effects | `fx` | `Content/Sounds.luau`, `client/Controllers/{Sound,Screen}.luau`, `client/Fx/Spells/**` (not water), `client/Fx/Common/**` |
+| Later, after the samples are approved | `beasts`, `books`, `library` | `Looks/Beasts/**` + `client/Fx/Beasts/**`; `Looks/Grimoires/**`; `client/Library/**` |
+
+Need a change in a file you do not own? Message that thread with the exact change. If a shared shape is wrong or missing, message Foundation.
+
+Every file starts with `--!strict` and a two line comment that says what it is for. Plain words, short functions, no dead code.
