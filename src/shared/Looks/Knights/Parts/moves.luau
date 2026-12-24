@@ -170,4 +170,101 @@ function Moves.settle(s: any)
 	end
 end
 
+local function turn(p: any): CFrame
+	return CFrame.fromEulerAnglesYXZ(math.rad(p[1] or 0), math.rad(p[2] or 0), math.rad(p[3] or 0))
+end
+
+-- where a bone is in a pose. free = as if the pose said nothing about this bone itself
+local function place(s: any, pose: any, i: number, free: boolean?): CFrame
+	local at = if s.parent[i] == 0 then CFrame.identity else place(s, pose, s.parent[i])
+	local p = pose[s.names[i]] or {}
+	at *= s.rest[i]
+	return if free then at else at * CFrame.new(p[4] or 0, p[5] or 0, p[6] or 0) * turn(p)
+end
+
+-- A turn as three angles. It can be written in two ways, plus full circles: take the one nearest to the pose before.
+local function near(last: any, cf: CFrame): any
+	local x, y, z = cf:ToEulerAnglesYXZ()
+	x, y, z = math.deg(x), math.deg(y), math.deg(z)
+	local best, far = nil :: any, math.huge
+	for _, way in { { x, y, z }, { 180 - x, y + 180, z + 180 } } do
+		local sum = 0
+		for k = 1, 3 do
+			way[k] -= math.round((way[k] - (last[k] or 0)) / 360) * 360
+			sum += math.abs(way[k] - (last[k] or 0))
+		end
+		if sum < far then
+			best, far = way, sum
+		end
+	end
+	return best
+end
+
+-- Bends shoulder and elbow so that the hand comes to a spot. to = { x, y, z, and the way the elbow points }
+local function reach(s: any, pose: any, L: string, to: any, last: any)
+	local fore, hand = s.index["Fore" .. L], s.index["Hand" .. L]
+	local base, root = place(s, pose, s.index["Arm" .. L], true), place(s, pose, s.index.Root)
+	local goal = base:PointToObjectSpace(root * Vector3.new(to[1], to[2], to[3]))
+	local a, b = s.rest[fore].Position.Magnitude, s.rest[hand].Position.Magnitude
+	local far = math.clamp(goal.Magnitude, math.abs(a - b) + 0.1, a + b - 0.01)
+	local dir = goal.Unit
+	local out = base:VectorToObjectSpace(root:VectorToWorldSpace(Vector3.new(to[4] or (if L == "R" then 0.8 else -0.8), to[5] or -1, to[6] or 0.5)))
+	out = (out - dir * out:Dot(dir)).Unit
+	local along = (a * a + far * far - b * b) / (2 * far)
+	local elbow = dir * along + out * math.sqrt(math.max(0, a * a - along * along))
+	local up, lower = -elbow.Unit, dir * far - elbow
+	local front = lower - up * lower:Dot(up)
+	front = if front.Magnitude > 0.02 then front.Unit else -out
+	pose["Arm" .. L] = near(last["Arm" .. L] or {}, CFrame.fromMatrix(Vector3.zero, front:Cross(up), up, -front))
+	local bend = math.acos(math.clamp(lower.Unit:Dot(-up), -1, 1))
+	pose["Fore" .. L] = near(last["Fore" .. L] or {}, s.rest[fore].Rotation:Inverse() * CFrame.Angles(bend, 0, 0))
+end
+
+-- Moves.poses for bodies that hold something. On top of the bones a pose may say (always in studs from the floor under the body):
+-- L, R = { x, y, z } where a hand goes. hold = { Bone = { rx, ry, rz, x, y, z } } which way a bone stands in the world whatever the
+-- arm does, and how far it is moved. put = { Bone = { x, y, z, rx, ry, rz } } where a bone is. `hang` = what every pose holds.
+-- tie = { links = { "Link1", ... }, to = { x, y, z } or a bone } pulls a chain tight from where it starts, or points one thing at a spot.
+function Moves.act(s: any, rows: { any }, hang: any?): any
+	local last: any = {}
+	for _, row in rows do
+		-- a jump may start counting turns from nothing again
+		last = if row[3] == "hold" then {} else last
+		local pose = table.clone(row[2])
+		for _, L in { "L", "R" } do
+			if pose[L] then
+				reach(s, pose, L, pose[L], last)
+				pose[L] = nil
+			end
+		end
+		for bone, want in Moves.with(hang or {}, pose.hold or {}) do
+			if not pose[bone] then
+				local free = place(s, pose, s.index[bone], true).Rotation
+				local p, move = near(last[bone] or {}, free:Inverse() * turn(want)), free:Inverse() * Vector3.new(want[4] or 0, want[5] or 0, want[6] or 0)
+				pose[bone] = { p[1], p[2], p[3], move.X, move.Y, move.Z }
+			end
+		end
+		local function put()
+			for bone, spot in pose.put or {} do
+				local free, root = place(s, pose, s.index[bone], true), place(s, pose, s.index.Root)
+				local p, move = near(last[bone] or {}, free.Rotation:Inverse() * root.Rotation * turn({ spot[4], spot[5], spot[6] })), free:PointToObjectSpace(root * Vector3.new(spot[1], spot[2], spot[3]))
+				pose[bone] = { p[1], p[2], p[3], move.X, move.Y, move.Z }
+			end
+		end
+		put()
+		if pose.tie then
+			local links, to = pose.tie.links, pose.tie.to
+			local spot = if type(to) == "string" then place(s, pose, s.index[to]).Position else place(s, pose, s.index.Root) * Vector3.new(to[1], to[2], to[3])
+			local v = place(s, pose, s.index[links[1]], true):PointToObjectSpace(spot)
+			pose[links[1]] = near(last[links[1]] or {}, CFrame.fromEulerAnglesYXZ(math.acos(math.clamp(-v.Y / v.Magnitude, -1, 1)), math.atan2(-v.X, -v.Z), 0))
+			for k = 2, #links do
+				pose[links[k]] = { 0, 0, 0, 0, -s.rest[s.index[links[k]]].Position.Y - v.Magnitude / #links, 0 }
+			end
+		end
+		put()
+		pose.hold, pose.put, pose.tie = nil, nil, nil
+		row[2], last = pose, pose
+	end
+	return Moves.poses(rows)
+end
+
 return Moves
