@@ -69,7 +69,8 @@ end
 -- ───────────── Twin Books ─────────────
 -- Damage everywhere: 1 = one second of the player's normal damage.
 
-Chapters.twin = { gap = 2.4, share = 0.8, radius = 5, every = 4 } -- every fourth strike mixes both elements
+-- after = seconds from the cast to the hit. Every fourth strike mixes both elements.
+Chapters.twin = { gap = 2.4, share = 0.8, radius = 5, after = 0.45, every = 4 }
 
 local MIXES = {
 	{ "fire", "water", "Steam" }, { "fire", "air", "Firestorm" }, { "fire", "earth", "Magma" }, { "water", "air", "Squall" }, { "water", "earth", "Quagmire" },
@@ -97,14 +98,14 @@ Chapters.choose = 10 -- seconds to pick one. Then the middle one is taken
 
 -- add: shares that add up. times: multiplies. Both last until the run ends.
 Chapters.notes = {
-	nib = { id = "nib", name = "Sharp Nib", text = "All damage up 20%", icon = "damage", add = { damage = 0.2 } },
+	nib = { id = "nib", name = "Sharp Nib", text = "All damage up 20%", icon = "quill", add = { damage = 0.2 } },
 	cover = { id = "cover", name = "Thick Cover", text = "Life up 25%", icon = "health", times = { life = 1.25 } },
-	strokes = { id = "strokes", name = "Bold Strokes", text = "Basic spell up 40%", icon = "basic", add = { basic = 0.4 } },
-	underline = { id = "underline", name = "Underline", text = "Both skills up 40%", icon = "skill", add = { skill1 = 0.4, skill2 = 0.4 } },
+	strokes = { id = "strokes", name = "Bold Strokes", text = "Basic spell up 40%", icon = "bolt", add = { basic = 0.4 } },
+	underline = { id = "underline", name = "Underline", text = "Both skills up 40%", icon = "orbit", add = { skill1 = 0.4, skill2 = 0.4 } },
 	lastLine = { id = "lastLine", name = "Last Line", text = "Burst up 50%", icon = "burst", add = { burst = 0.5 } },
 	paw = { id = "paw", name = "Heavy Paw", text = "Beast special up 50%", icon = "beast", add = { special = 0.5 } },
-	roar = { id = "roar", name = "Long Roar", text = "Beast ultimate up 40%", icon = "ultimate", add = { beastUltimate = 0.4 } },
-	hourglass = { id = "hourglass", name = "Turned Hourglass", text = "Ultimate fills 30% faster", icon = "time", add = { ultimate = 0.3 } },
+	roar = { id = "roar", name = "Long Roar", text = "Beast ultimate up 40%", icon = "crown", add = { beastUltimate = 0.4 } },
+	hourglass = { id = "hourglass", name = "Turned Hourglass", text = "Ultimate fills 30% faster", icon = "hourglass", add = { ultimate = 0.3 } },
 	lesson = { id = "lesson", name = "Old Lesson", text = "Power gain up 25%", icon = "power", add = { gain = 0.25 } },
 	gilt = { id = "gilt", name = "Gilt Edge", text = "Ink up 40%", icon = "ink", add = { ink = 0.4 } },
 	stain = { id = "stain", name = "Lucky Stain", text = "Loot luck up 30%", icon = "luck", add = { luck = 0.3 } },
@@ -132,7 +133,7 @@ Chapters.colossus = {
 	full = 40, -- damage that fills the gauge
 	time = 12, -- seconds the beast stays a giant
 	grow = 0.9, -- seconds until it is one
-	gap = 1.4, share = 2.6, radius = 18, -- its blows
+	gap = 1.4, share = 2.6, radius = 18, after = 0.5, -- its blows, and how long a foot takes to come down
 	size = 3.4, -- how much bigger
 }
 
