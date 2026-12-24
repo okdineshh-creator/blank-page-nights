@@ -11,6 +11,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Areas = Shared.Looks.Areas
+local Air = require(Areas.Air)
 local Content = require(Shared.Content)
 local Theme = require(Shared.Theme)
 local Kit = require(script.Kit)
@@ -172,8 +173,14 @@ function Build.area(id: string): (Model, Model)
 	for _, l in w.lights do
 		local p = hidden(group(l.thing, l.mover, l.fine, l.far), "lamp", Vector3.new(0.2, 0.2, 0.2), move * CFrame.new(l.at))
 		local lamp = Instance.new("PointLight")
+		lamp.Name = if l.lamp then "Lamp" else "Glow" -- lamps are lit after sunset
 		lamp.Color, lamp.Range, lamp.Brightness, lamp.Shadows = l.color, math.min(60, l.range), l.power, false
 		lamp.Parent = p
+	end
+	for _, m in w.sparks do
+		local kind = table.clone(look.life.motes)
+		kind.rate = m.rate
+		Air.emitter(hidden(group(m.thing, 0, false, false), "motes", m.size, move * m.cf), "motes", kind, false)
 	end
 	for _, s in w.signs do
 		sign(group(s.thing, 0, false, false), s, move)

@@ -7,16 +7,16 @@ type W = Kit.Kit
 local P = {}
 
 P.palette = {
-	-- paper and lines
-	pages = "FFF1D0 wall", timber = "2E2138 trim", ink = "14121A trim", gold = "E9B44C trim metal", goldDeep = "9A6A1E trim",
-	stone = "8F86A6 rock", stoneDark = "5E5678 rock", iron = "2A2633 trim",
-	-- light
-	glow = "FFD98A light neon", lamp = "FFC25A light neon", pane = "4A4470 wall", white = "FFFFFF light neon",
-	inkWater = "1C1440 water gloss", inkShine = "7C63FF light neon",
-	skin = "F6CFA6 wall",
-	giantSkin = "8E8A72 sky2", giantMoss = "4F7A58 sky2", giantLeaf = "2F5E50 sky2", paperBright = "FFF3D8 sky2",
-	-- the last page palace
-	palace = "F6D98B sky2", palaceDark = "2A1F4A sky2", palaceGlow = "FFE9A8 light neon",
+	-- paper, stone, wood and metal
+	pages = "FFF3D6 wall", timber = "6E4A34 wood", ink = "2B2433 trim", gold = "F2BE4E trim metal", goldDeep = "B57E2A trim",
+	stone = "DCCBAA rock", stoneDark = "AFA095 rock", iron = "4A4552 trim", moss = "8FAE5A leaf",
+	-- light. A pane is glass by day and lit after sunset
+	glow = "9CCBE4 pane", lamp = "FFC861 light neon", pane = "7FB2D2 pane", white = "FFFFFF light neon",
+	inkWater = "2F86CC water", inkShine = "9FE0FF light neon",
+	skin = "F6CFA6 wall", grass = "9DBB58 leaf", grassTip = "C3D479 leaf", bloom = "FFF3D8 leaf",
+	-- far away things are paler and bluer
+	giantSkin = "CDBFB6 sky2", giantMoss = "93B79A sky2", giantLeaf = "7BA497 sky2", paperBright = "FFFFFF sky2",
+	palace = "FFF1CC sky2", palaceDark = "8E95CC sky2", palaceGlow = "FFE39A light neon",
 }
 
 local cos, sin, atan2, deg, sqrt = math.cos, math.sin, math.atan2, math.deg, math.sqrt
@@ -59,16 +59,17 @@ function P.bookRoof(w: W, sx: number, rise: number, sz: number, y: number, cover
 	end)
 end
 
--- one dark frame with n panes of light, on a wall that faces -z
+-- a wide window in a dark frame, split into n panes by thin bars, on a wall that faces -z
 function P.window(w: W, x: number, y: number, z: number, ww: number, wh: number, n: number?, dark: boolean?)
 	local count = n or 1
-	w:box(ww * count + 0.4 * (count + 1), wh + 0.8, 0.3, x, y, z, "timber")
-	for i = 1, count do
-		local px = x + (i - (count + 1) / 2) * (ww + 0.4)
-		w:box(ww, wh, 0.36, px, y, z - 0.05, if dark and i == 1 then "pane" else "glow")
-	end
+	local wide = ww * count + 0.4 * (count - 1)
+	w:box(wide + 0.8, wh + 0.8, 0.3, x, y, z, "timber")
+	w:box(wide, wh, 0.36, x, y, z - 0.05, if dark then "pane" else "glow")
 	w:fine(function()
-		w:box(ww * count + 0.4 * (count + 1), 0.24, 0.44, x, y + wh * 0.14, z - 0.06, "timber")
+		w:box(wide, 0.24, 0.44, x, y + wh * 0.14, z - 0.06, "timber")
+		if count > 1 then
+			w:box(0.3, wh, 0.42, x, y, z - 0.06, "timber")
+		end
 	end)
 end
 
@@ -83,7 +84,6 @@ function P.house(w: W, o: House)
 	w:on(sx, low, sz, 0, 1, 0, o.wall, { tint = -0.06 })
 	w:on(ux, high, uz, 0, 1 + low, 0, o.wall)
 	w:on(ux + 0.5, 0.8, uz + 0.5, 0, 0.6 + low, 0, "timber")
-	w:on(ux + 0.4, 0.7, uz + 0.4, 0, o.h + 0.4, 0, "timber")
 	local rows = if high > 9.5 then 2 else 1
 	local across = if sx > 9 then 3 else 2
 	for face = 0, if o.back then 1 else 0 do
@@ -92,7 +92,12 @@ function P.house(w: W, o: House)
 				w:on(0.6, high, 0.6, side * (ux / 2 - 0.15), 1 + low, -uz / 2 + 0.15, "timber")
 			end
 			for r = 1, rows do
-				P.window(w, 0, 1 + low + high * (r - 0.5) / rows, -uz / 2, (ux - 4) / across - 0.4, math.min(3.4, high / rows * 0.52), across, w:rand() < 0.4)
+				P.window(w, 0, 1 + low + high * (r - 0.42) / rows, -uz / 2, (ux - 4) / across - 0.4, math.min(3.2, high / rows * 0.46), across, w:rand() < 0.4)
+			end
+			-- crossed beams under the lowest window
+			local foot, reach = 1 + low + 0.4, high / rows * 0.36
+			for side = -1, 1, 2 do
+				w:bar(side * (ux / 2 - 0.3), foot, -uz / 2 + 0.1, side * 0.3, foot + reach, -uz / 2 + 0.1, 0.45, "timber")
 			end
 		end)
 	end
@@ -103,10 +108,8 @@ function P.house(w: W, o: House)
 	w:on(2.2, 3.9, 0.42, dx, 1, front - 0.05, o.door or "roofTeal")
 	P.window(w, -sx * 0.24, 1 + low * 0.55, front, 2, 2.1)
 	w:fine(function()
-		w:cyl(3, 0.3, dx, 5.4, front, "timber", { r = { 90, 0, 0 } })
-		w:cyl(2.1, 0.42, dx, 5.1, front - 0.05, "glow", { r = { 90, 0, 0 } })
+		w:cyl(3, 0.36, dx, 5.3, front, "timber", { r = { 90, 0, 0 } })
 		w:on(3.8, 0.5, 1.8, dx, 0, front - 1.2, "stoneDark")
-		w:ball(0.4, 0.4, 0.4, dx + 0.7, 2.9, front - 0.35, "gold")
 	end)
 	local top = o.h + 0.9
 	local rise = o.rise or ux * 0.66
@@ -259,7 +262,7 @@ function P.bridge(w: W, long: number, wide: number, high: number, deck: string, 
 				if lamps then
 					w:post(1.2, 1.7, 0, 3.6, 0, "lamp")
 					w:post(1.6, 0.4, 0, 5.3, 0, "ink")
-					if side == finish then
+					if side == finish and side < 0 then
 						w:light(0, 4.5, 0, "lamp", 20, 0.8)
 					end
 				end
@@ -330,6 +333,93 @@ function P.folk(w: W, coat: string, hat: string, s: number)
 	w:post(1.5 * s, 1.1 * s, 0, 4.2 * s, 0, hat)
 	for side = -1, 1, 2 do
 		w:box(0.24 * s, 0.5 * s, 0.2 * s, side * 0.4 * s, 3.4 * s, -0.95 * s, "ink")
+	end
+end
+
+-- ───────────── ground life ─────────────
+-- blades of grass that all lean with the wind, with a flower now and then
+function P.tuft(w: W, s: number, flower: string?)
+	for i = 1, 3 do
+		w:box(0.34 * s, w:rand(1.5, 2.6) * s, 0.14 * s, (i - 2) * 0.42 * s, 0.9 * s, w:rand(-0.3, 0.3) * s, if i == 2 then "grassTip" else "grass", { r = { w:rand(-8, 8), w:rand(360), 16 + i * 5 }, shade = false })
+	end
+	if flower then
+		w:ball(0.7 * s, 0.7 * s, 0.7 * s, 0.7 * s, 2 * s, 0, flower, { shade = false })
+	end
+end
+
+-- a cliff of broken columns with grass on every ledge, standing on y. The tall side is at the back, +z
+function P.cliff(w: W, sx: number, h: number, sz: number, rock: string, top: string)
+	for i = 1, 8 do
+		local back = i <= 3
+		local x = if back then (i - 2) * sx * 0.3 else (i - 6) * sx * 0.24
+		local z = if back then sz * 0.2 else -sz * w:rand(0.12, 0.3)
+		local tall = h * (if back then w:rand(0.84, 1) else w:rand(0.3, 0.7))
+		local wide, deep, turn = sx * w:rand(0.3, 0.42), sz * w:rand(0.5, 0.7), w:rand(-20, 20)
+		w:on(wide, tall, deep, x, 0, z, rock, { r = { 0, turn, 0 }, tint = w:rand(-0.12, 0.1) })
+		w:on(wide * 1.05, h * 0.045 + 1, deep * 1.05, x, tall - 0.4, z, top, { r = { 0, turn, 0 }, tint = w:rand(-0.05, 0.08) })
+	end
+	for i = 1, 3 do
+		w:wedge(sx * 0.3, h * w:rand(0.14, 0.3), sz * 0.36, (i - 2) * sx * 0.3, 0, -sz * 0.66, rock, { r = { 0, w:rand(-16, 16), 0 }, tint = -0.05 })
+	end
+end
+
+-- a broken stone arch
+function P.ruin(w: W, s: number, rock: string)
+	w:on(4 * s, 17 * s, 4 * s, -7 * s, 0, 0, rock)
+	w:on(4 * s, 11 * s, 4 * s, 7 * s, 0, 0, rock, { tint = -0.06 })
+	w:on(5 * s, 1.4 * s, 5 * s, -7 * s, 17 * s, 0, rock, { tint = 0.1 })
+	w:box(9 * s, 3 * s, 3.4 * s, -2.6 * s, 19.4 * s, 0, rock, { r = { 0, 0, 9 } })
+	w:box(4 * s, 3 * s, 3.2 * s, 10 * s, 1.5 * s, -5 * s, rock, { r = { 10, 30, 14 } })
+	w:box(3 * s, 2.4 * s, 2.6 * s, 2 * s, 1.1 * s, -4 * s, rock, { r = { 0, 50, 6 }, tint = -0.08 })
+end
+
+-- a folded paper bird that circles the current place. amount = how wide, period = seconds a round
+function P.bird(w: W, s: number, wide: number, period: number, color: string)
+	local phase = w:rand()
+	w:moving("fly", wide, period, function()
+		w:box(0.7 * s, 0.6 * s, 2.6 * s, 0, 0, 0, color, { shade = false })
+		w:box(0.4 * s, 0.4 * s, 1.5 * s, 0, 0.5 * s, 1.8 * s, color, { r = { -24, 0, 0 }, shade = false })
+	end, 0, phase)
+	for side = 1, 2 do
+		w:moving("fly", wide, period, function()
+			local x = if side == 1 then -1 else 1
+			w:box(3 * s, 0.14 * s, 1.7 * s, x * 1.7 * s, 0.1 * s, -0.1 * s, color, { r = { 0, x * 14, 0 }, tint = -0.05, shade = false })
+		end, side, phase)
+	end
+end
+
+-- a very old tree, as tall as a church
+function P.oldTree(w: W, h: number, leaf: string, leaf2: string)
+	w:post(h * 0.13, h * 0.5, 0, 0, 0, "bark")
+	for i = 1, 5 do
+		local a = i * 72 * math.pi / 180
+		w:bar(0, h * 0.1, 0, cos(a) * h * 0.17, -0.5, sin(a) * h * 0.17, h * 0.06, "bark", nil, true)
+		w:bar(0, h * 0.4, 0, cos(a + 0.5) * h * 0.22, h * 0.62, sin(a + 0.5) * h * 0.22, h * 0.045, "bark", nil, true)
+		local d = h * w:rand(0.3, 0.38)
+		w:ball(d, d, d, cos(a + 0.5) * h * 0.27, h * w:rand(0.62, 0.72), sin(a + 0.5) * h * 0.27, if i % 2 == 0 then leaf else leaf2)
+	end
+	w:ball(h * 0.46, h * 0.46, h * 0.46, 0, h * 0.84, 0, leaf)
+	w:ball(h * 0.26, h * 0.26, h * 0.26, h * 0.16, h * 1, h * 0.05, leaf2)
+end
+
+-- paper hills and mountains along x, standing on y. Fronts face +z
+function P.cutHills(w: W, wide: number, d0: number, d1: number, color: string)
+	local x = -wide / 2
+	while x < wide / 2 do
+		local d = w:rand(d0, d1)
+		w:cyl(d, 2, x, -d * 0.16, w:rand(-1, 1), color, { r = { 90, 0, 0 }, tint = w:rand(-0.05, 0.07), shade = false })
+		x += d * w:rand(0.5, 0.72)
+	end
+end
+function P.cutPeaks(w: W, wide: number, s0: number, s1: number, color: string, snow: string?)
+	local x = -wide / 2
+	while x < wide / 2 do
+		local s = w:rand(s0, s1)
+		w:box(s, s, 2, x, 0, 0, color, { r = { 0, 0, 45 }, tint = w:rand(-0.05, 0.05), shade = false })
+		if snow then
+			w:box(s * 0.26, s * 0.26, 2, x, s * 0.707 - s * 0.26 * 0.707, 1.4, snow, { r = { 0, 0, 45 }, shade = false })
+		end
+		x += s * w:rand(0.6, 0.95)
 	end
 end
 

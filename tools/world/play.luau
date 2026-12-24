@@ -38,6 +38,9 @@ local function tally(id, percent)
 					local whole = roblox.Color3.fromHex(hex)
 					local want = if at <= percent then whole else Paint.blank(slot, whole)
 					local c = part.Color
+					if slot == "pane" and at <= percent and part.Material == roblox.Enum.Material.Neon then
+						want = Paint.LIT
+					end
 					if math.abs(c.R - want.R) + math.abs(c.G - want.G) + math.abs(c.B - want.B) < 0.02 then
 						right += 1
 					else
@@ -62,6 +65,20 @@ sim:run(8)
 assert(tally("chimewick", 100) == 0, "the last wave left parts unpainted")
 World.colour("chimewick", 0)
 assert(tally("chimewick", 0) == 0, "a rebirth should blank the page")
+-- the presets
+local light = place:GetService("Lighting")
+local function lit()
+	local n = 0
+	for _, d in model.chimewick:GetDescendants() do
+		n += if string.sub(d.Name, 1, 5) == "pane " and d.Material == roblox.Enum.Material.Neon then 1 else 0
+	end
+	return n
+end
+for _, preset in { "day", "sunset", "night", "" } do
+	World.light(preset)
+	sim:run(4)
+	print(`{if preset == "" then "own light" else preset}: clock {string.format("%.1f", light.ClockTime)}, brightness {string.format("%.1f", light.Brightness)}, {lit()} lit windows`)
+end
 print(`game errors: {#sim.errors}`)
 for i = 1, math.min(5, #sim.errors) do
 	print(sim.errors[i])

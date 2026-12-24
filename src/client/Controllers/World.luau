@@ -2,15 +2,17 @@
 -- The world as this player sees it. Pages stay blank until waves are cleared, then colour runs out from where the last
 -- enemy fell. Also the barrier, the light of each area, falling scraps, the skyline, and everything that swings or floats.
 -- Nothing here is sent to anybody. How the parts are named: src/world/init.luau.
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Content = require(Shared.Content)
 local Ease = require(Shared.Kit.Ease)
 local Areas = Shared.Looks.Areas
+local Air = require(Areas.Air)
+local Light = require(Areas.Light)
 local Paint = require(Areas.Paint)
 local Run = require(script.Parent.RunView)
 local State = require(script.Parent.State)
@@ -18,6 +20,8 @@ local State = require(script.Parent.State)
 local WAVE = 95 -- studs a second the colour travels
 local SOAK = 0.5 -- seconds one object takes to fill with colour
 local SEE = 420 -- studs, things further away do not move
+local FADE = 3 -- seconds from one light to the next
+local SHY = 20 -- studs, closer than this and a paper crane takes off
 local HUB = Content.openAreas[1].id
 
 local World = {}
@@ -26,7 +30,9 @@ local home: Instance = nil :: any -- Workspace.World
 local skies: Instance? = nil -- ReplicatedStorage.WorldSky
 local here = HUB -- the area the player stands in
 local shown: { [string]: number } = {} -- how much of each area is painted, 0 to 100
-local weak = false -- drop small decoration, lamps and scraps
+local weak = false -- drop small decoration, lamps and most of what drifts
+local dark = false -- after sunset, when windows and lamps are lit
+local nightly: { [Instance]: string } = {} -- windows, lamps and motes, and the area they are in
 
 local function save(id: string): any
 	local view = State.view
@@ -35,7 +41,7 @@ end
 
 -- ───────────────────────── paint ─────────────────────────
 
-type Look = { color: Color3, blank: Color3, neon: boolean, flat: boolean }
+type Look = { color: Color3, blank: Color3, neon: boolean, flat: boolean, pane: boolean }
 local looks: { [string]: Look } = {}
 
 -- "wall F6E6C8" -> its colours, whole and blank
@@ -49,7 +55,7 @@ local function lookOf(name: string): Look?
 		local color = Color3.fromHex(hex :: string)
 		look = {
 			color = color, blank = Paint.blank(slot :: string, color), neon = mat == "neon" and slot ~= "keep",
-			flat = slot == "ground" or slot == "path" or slot == "water",
+			flat = slot == "ground" or slot == "path" or slot == "water", pane = slot == "pane",
 		}
 		looks[name] = look
 	end
@@ -59,6 +65,9 @@ end
 -- mix: 0 blank, 1 whole
 local function paint(d: Instance, mix: number)
 	if d:IsA("PointLight") then
+		d.Enabled = mix > 0.5 and not weak and (dark or d.Name ~= "Lamp")
+		return
+	elseif d:IsA("ParticleEmitter") then
 		d.Enabled = mix > 0.5 and not weak
 		return
 	end
@@ -66,9 +75,10 @@ local function paint(d: Instance, mix: number)
 	if not look then
 		return
 	elseif d:IsA("BasePart") then
-		d.Color = look.blank:Lerp(look.color, mix)
-		if look.neon then
-			d.Material = if mix > 0.5 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		local lit = look.pane and dark
+		d.Color = look.blank:Lerp(if lit then Paint.LIT else look.color, mix)
+		if look.neon or look.pane then
+			d.Material = if mix > 0.5 and (lit or look.neon) then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		end
 	elseif d:IsA("TextLabel") then
 		d.TextColor3 = look.blank:Lerp(look.color, mix)
@@ -98,7 +108,7 @@ local function dress(d: Instance, id: string)
 	if not group then
 		return
 	end
-	if at > 0 or (weak and d:IsA("PointLight")) then
+	if at > 0 or nightly[d] then
 		paint(d, if at <= (shown[id] or 0) then 1 else 0)
 	end
 	if weak and d:IsA("BasePart") and isSmall(d, group) then
@@ -282,104 +292,66 @@ end
 
 -- ───────────────────────── light ─────────────────────────
 
-local function hex(h: string): Color3
-	return Color3.fromHex(h)
+local ORDER = { "day", "sunset", "night", "" }
+local chosen = "" -- a preset picked by hand. "" lets every area use its own light
+local goal = "" -- the light we are heading for, in words
+local from: any, to: any, began = nil, nil, 0
+local seen: any = nil -- the light on the screen
+
+-- "day", "sunset" or "night" everywhere on this screen, or "" for each area's own light. Setting the attribute Light on
+-- Workspace does the same for everybody. In Studio the L key walks through them.
+function World.light(preset: string)
+	chosen = if preset ~= "" and Light.presets[preset] then preset else ""
 end
 
-local function child(class: string): any
-	local name = "World" .. class
-	local c = Lighting:FindFirstChild(name)
-	if not c then
-		c = Instance.new(class :: any)
-		c.Name = name
-		c.Parent = Lighting
+local aimed: { [any]: boolean } = {}
+local function lightOf(spec: any): any
+	local mood = Light.of(spec)
+	if not aimed[spec] then
+		aimed[spec] = true
+		Light.aim(mood)
 	end
-	return c
+	return mood
 end
 
--- The time of day and latitude at which the light comes from direction want. Roblox only lets us set the clock.
-local function clockFor(want: Vector3, night: boolean): (number, number)
-	local best, clock, latitude = -2, 14, 40
-	for lat = -80, 80, 8 do
-		Lighting.GeographicLatitude = lat
-		for half = 0, 47 do
-			Lighting.ClockTime = half / 2
-			local sun = Lighting:GetSunDirection()
-			local light = if night then Lighting:GetMoonDirection() else sun
-			local score = light:Dot(want)
-			if score > best and (sun.Y < -0.05) == night then
-				best, clock, latitude = score, half / 2, lat
-			end
+local function setDark(on: boolean)
+	if on ~= dark then
+		dark = on
+		for d, id in nightly do
+			dress(d, id)
 		end
 	end
-	return clock, latitude
 end
 
-local clocks: { [any]: { number } } = {}
-local function clockOf(mood: any): (number, number)
-	local c = clocks[mood]
-	if not c then
-		local clock, latitude = clockFor(Vector3.new(mood.sun[1], mood.sun[2], mood.sun[3]).Unit, mood.night == true)
-		c = { clock, latitude }
-		clocks[mood] = c
+-- The square is always whole. Past its barrier the light follows the colour of the page.
+local function shine(at: Vector3, now: number)
+	local look = require((Areas :: any)[here]) :: any
+	local square = here == HUB and at.Z > Content.area[HUB].barrier.z
+	local percent = if square then 100 else math.round(shown[here] or 0)
+	local name = `{here} {square} {percent} {chosen}`
+	if name ~= goal then
+		local whole = lightOf(if chosen ~= "" then chosen elseif square then look.square else look.light)
+		local new = if percent >= 100 then whole else Light.mix(lightOf("blank"), whole, percent / 100)
+		-- a new area shows its light at once, everything else fades
+		local jump = seen == nil or string.split(goal, " ")[1] ~= here
+		goal, from, to, began = name, if jump then new else seen, new, now
 	end
-	return c[1], c[2]
-end
-
-local function moodOf(id: string): any
-	local look = Areas:FindFirstChild(id)
-	return if look then require(look) :: any else nil
-end
-
-local lit: { area: string, mix: number } = { area = "", mix = -1 }
-
--- mix: 0 the light of a blank page, 1 the light of the finished area
-local function shine(id: string, mix: number)
-	local look = moodOf(id)
-	if not look or (lit.area == id and math.abs(lit.mix - mix) < 0.002) then
-		return
+	if from then
+		local x = math.min(1, (now - began) / FADE)
+		seen = if x < 1 then Light.mix(from, to, Ease.smooth(x)) else to
+		Light.show(seen, weak)
+		setDark(seen.dark)
+		if x >= 1 then
+			from = nil
+		end
 	end
-	lit = { area = id, mix = mix }
-	local a, b = look.wiped, look.full
-	local function num(key: string): number
-		return Ease.lerp(a[key], b[key], mix)
-	end
-	local function col(key: string): Color3
-		return hex(a[key]):Lerp(hex(b[key]), mix)
-	end
-	local t0, lat0 = clockOf(a)
-	local t1, lat1 = clockOf(b)
-	if b.night and t1 < 12 then
-		t1 += 24 -- past midnight
-	end
-	Lighting.ClockTime, Lighting.GeographicLatitude = Ease.lerp(t0, t1, mix) % 24, Ease.lerp(lat0, lat1, mix)
-	Lighting.Brightness, Lighting.ShadowSoftness = num("brightness"), num("shadow")
-	Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.ColorShift_Top = col("ambient"), col("outdoor"), col("shift")
-	local air = child("Atmosphere")
-	local x, y = a.air, b.air
-	air.Density, air.Offset = Ease.lerp(x.density, y.density, mix), Ease.lerp(x.offset, y.offset, mix)
-	air.Glare, air.Haze = Ease.lerp(x.glare, y.glare, mix), Ease.lerp(x.haze, y.haze, mix)
-	air.Color, air.Decay = hex(x.color):Lerp(hex(y.color), mix), hex(x.decay):Lerp(hex(y.decay), mix)
-	local bloom = child("BloomEffect")
-	bloom.Intensity, bloom.Size, bloom.Threshold = num("bloom"), 24, 1.6
-	bloom.Enabled = not weak
-	local tone = child("ColorCorrectionEffect")
-	tone.TintColor, tone.Saturation, tone.Contrast = col("tint"), num("saturation"), num("contrast")
-	child("Sky").StarCount = math.floor(5000 * mix)
-end
-
--- the square is always whole; past its barrier the light follows the colour of the page
-local function wanted(at: Vector3): number
-	if here == HUB and at.Z > Content.area[HUB].barrier.z then
-		return 1
-	end
-	return (shown[here] or 0) / 100
 end
 
 -- ───────────────────────── things that move ─────────────────────────
 
 type Mover = {
-	cf: CFrame, kind: string, amount: number, period: number, phase: number, extra: number, parts: { [BasePart]: CFrame }, near: boolean,
+	cf: CFrame, kind: string, amount: number, period: number, phase: number, extra: number, parts: { [BasePart]: CFrame },
+	since: number, -- when a shy one took off
 }
 local movers: { [Instance]: Mover } = {}
 
@@ -397,7 +369,7 @@ local function addMoving(d: BasePart)
 		end
 		m = {
 			cf = pivot :: CFrame, kind = kind :: string, amount = n("Amount"), period = math.max(0.1, n("Period")),
-			phase = n("Phase") * math.pi * 2, extra = n("Extra"), parts = {}, near = true,
+			phase = n("Phase") * math.pi * 2, extra = n("Extra"), parts = {}, since = -1000,
 		}
 		movers[model] = m
 	end
@@ -429,17 +401,30 @@ local function poseOf(m: Mover, now: number): CFrame
 	elseif m.kind == "drift" then
 		return m.cf + Vector3.new(math.cos(t) * a, math.sin(t * 2) * m.extra, math.sin(t) * a * 0.5)
 	end
-	-- fly: round a circle, wings beating. extra 1 and 2 are the left and right wing
+	-- fly and flee beat their wings. extra 1 and 2 are the left and right wing
 	local side = if m.extra == 1 then -1 elseif m.extra == 2 then 1 else 0
+	if m.kind == "flee" then
+		-- three rounds in the air, then back to where it sat
+		local x = math.clamp((now - m.since) / m.period, 0, 1)
+		local up = math.sin(math.pi * x)
+		local flap = if x > 0 and x < 1 then math.rad(30 * math.sin(now * 14)) else 0
+		return m.cf * CFrame.new(0, a * up, 0) * CFrame.Angles(0, -math.pi * 6 * Ease.smooth(x), 0) * CFrame.new(a * 0.7 * up, 0, 0) * CFrame.Angles(0, 0, side * flap)
+	end
 	return m.cf * CFrame.Angles(0, -t, 0) * CFrame.new(a, math.sin(t * 3) * 3, 0) * CFrame.Angles(0, 0, side * math.rad(8 + 34 * math.sin(now * 5 + m.phase)))
 end
 
 local moveParts: { BasePart }, moveTo: { CFrame } = {}, {}
-local function moveAll(now: number, eye: Vector3)
+local function moveAll(now: number, eye: Vector3, me: Vector3)
 	table.clear(moveParts)
 	table.clear(moveTo)
 	local reach = if weak then 140 else SEE
 	for model, m in movers do
+		if m.kind == "flee" and now - m.since > m.period + 0.2 then
+			if now - m.since < m.period + 3 or (m.cf.Position - me).Magnitude > SHY then
+				continue -- it sits still
+			end
+			m.since = now
+		end
 		if model.Parent and (m.cf.Position - eye).Magnitude < (if model.Parent.Parent == home or model:FindFirstAncestor("World") then reach else 2000) then
 			local cf = poseOf(m, now)
 			for d, rel in m.parts do
@@ -453,55 +438,34 @@ local function moveAll(now: number, eye: Vector3)
 	end
 end
 
--- ───────────────────────── scraps in the air ─────────────────────────
+-- ───────────────────────── lanterns ─────────────────────────
 
-type Scrap = { part: Part, at: Vector3, speed: number, spin: Vector3 }
-local scraps: { Scrap } = {}
-local weather: any = nil
-local BOX = Vector3.new(70, 40, 70)
+local flames: { [PointLight]: number } = {} -- lamps near the player, and how bright they are at rest
 
-local function setWeather(id: string)
-	for _, s in scraps do
-		s.part:Destroy()
+-- finds the lamps near the player, every few seconds
+local function findFlames(eye: Vector3)
+	for lamp, rest in flames do
+		lamp.Brightness = rest
 	end
-	table.clear(scraps)
-	local look = moodOf(id)
-	weather = look and look.weather
-	if not weather or weak then
+	table.clear(flames)
+	if weak or not dark then
 		return
 	end
-	for i = 1, weather.count do
-		local p = Instance.new("Part")
-		p.Name = "Scrap"
-		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
-		p.Material = if weather.neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
-		p.Color = hex(weather.colors[(i - 1) % #weather.colors + 1])
-		p.Size = Vector3.new(weather.size[1], weather.size[2], weather.size[3]) * (0.7 + math.random() * 0.6)
-		p.Parent = Workspace.CurrentCamera
-		table.insert(scraps, {
-			part = p, at = Vector3.new(math.random(), math.random(), math.random()) * BOX, speed = 0.7 + math.random() * 0.6,
-			spin = Vector3.new(math.random() * 3, math.random() * 3, math.random() * 3),
-		})
+	local n = 0
+	for d in nightly do
+		if d.Name == "Lamp" and n < 12 and ((d.Parent :: BasePart).CFrame.Position - eye).Magnitude < 90 then
+			flames[d :: PointLight] = (d :: PointLight).Brightness
+			n += 1
+		end
 	end
 end
 
-local function moveScraps(now: number, eye: Vector3)
-	if #scraps == 0 then
-		return
+local function flicker(now: number)
+	local i = 0
+	for lamp, rest in flames do
+		i += 1
+		lamp.Brightness = rest * (0.92 + 0.1 * math.sin(now * 5 + i * 1.7) * math.sin(now * 3.1 + i))
 	end
-	table.clear(moveParts)
-	table.clear(moveTo)
-	for i, s in scraps do
-		local x = s.at.X + math.sin(now * 0.7 + i) * weather.drift + now * weather.wind
-		local y = s.at.Y - now * weather.fall * s.speed
-		-- keep them in a box around the eye
-		local at = Vector3.new(
-			(x - eye.X) % BOX.X + eye.X - BOX.X / 2, (y - eye.Y) % BOX.Y + eye.Y - BOX.Y / 2, (s.at.Z - eye.Z) % BOX.Z + eye.Z - BOX.Z / 2
-		)
-		table.insert(moveParts, s.part)
-		table.insert(moveTo, CFrame.new(at) * CFrame.Angles(s.spin.X * now, s.spin.Y * now, s.spin.Z * now))
-	end
-	Workspace:BulkMoveTo(moveParts, moveTo, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 -- ───────────────────────── coming and going ─────────────────────────
@@ -523,19 +487,25 @@ local function goTo(id: string)
 	here = id
 	skyline(id)
 	repaint(id)
-	setWeather(id)
+	Air.set((require((Areas :: any)[id]) :: any).life, weak)
 	setWall(id)
 end
 
 local function watch(root: Instance, id: (Instance) -> string)
 	local function add(d: Instance)
+		if string.sub(d.Name, 1, 5) == "pane " or d:IsA("PointLight") or d:IsA("ParticleEmitter") then
+			nightly[d] = id(d)
+		end
 		dress(d, id(d))
 		if d:IsA("BasePart") then
 			addMoving(d)
 		end
 	end
 	root.DescendantAdded:Connect(add)
-	root.DescendantRemoving:Connect(dropMoving)
+	root.DescendantRemoving:Connect(function(d)
+		nightly[d] = nil
+		dropMoving(d)
+	end)
 	for _, d in root:GetDescendants() do
 		add(d)
 	end
@@ -557,9 +527,8 @@ local function setWeak(on: boolean)
 	weak = on
 	for _, area in home:GetChildren() do
 		for _, d in area:GetDescendants() do
-			if d:IsA("PointLight") then
-				local _, at = groupOf(d)
-				d.Enabled = not weak and at <= (shown[area.Name] or 0)
+			if d:IsA("PointLight") or d:IsA("ParticleEmitter") then
+				dress(d, area.Name)
 			elseif d:IsA("BasePart") then
 				local group = groupOf(d)
 				if group and isSmall(d, group) then
@@ -568,27 +537,42 @@ local function setWeak(on: boolean)
 			end
 		end
 	end
-	setWeather(here)
-	lit.mix = -1
+	Air.set((require((Areas :: any)[here]) :: any).life, weak)
+	goal = ""
 end
 
-local function step(now: number, dt: number, mix: number): number
-	local camera = Workspace.CurrentCamera
+-- where the player stands, or the camera while there is no character
+local function place(): Vector3
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local eye = camera.CFrame.Position
-	local at = if root then root.CFrame.Position else eye
+	return if root then root.CFrame.Position else Workspace.CurrentCamera.CFrame.Position
+end
+
+local function step(now: number)
+	local at = place()
 	local area = Content.areas[math.clamp(math.round(at.X / 1500) + 1, 1, #Content.areas)]
 	if area.id ~= here and home:FindFirstChild(area.id) then
 		goTo(area.id)
-		mix = wanted(at)
 	end
-	local want = wanted(at)
-	mix = if math.abs(want - mix) < 0.004 then want else mix + (want - mix) * math.min(1, dt * 1.8)
-	shine(here, mix)
+	shine(at, now)
 	soak(now)
 	fall(now)
-	return mix
+end
+
+-- the light can be picked by hand, to look at the presets
+local function handLight()
+	local function read()
+		World.light(tostring(Workspace:GetAttribute("Light") or ""))
+	end
+	Workspace:GetAttributeChangedSignal("Light"):Connect(read)
+	read()
+	if RunService:IsStudio() then
+		UserInputService.InputBegan:Connect(function(input, busy)
+			if not busy and input.KeyCode == Enum.KeyCode.L then
+				World.light(ORDER[(table.find(ORDER, chosen) or 4) % 4 + 1])
+			end
+		end)
+	end
 end
 
 function World.start()
@@ -604,6 +588,7 @@ function World.start()
 	watch(far, areaOf)
 	goTo(HUB)
 	gates()
+	handLight()
 
 	State.ready(function()
 		local function read()
@@ -638,22 +623,24 @@ function World.start()
 		end
 	end)
 
-	local mix, tick, frames, slow, since = 1, 0, 0, 0, os.clock()
+	local tick, frames, slow, since = 0, 0, 0, os.clock()
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
-		mix = step(now, dt, mix)
+		step(now)
 		-- moving scenery needs no more than 30 pictures a second
 		tick += dt
 		if tick >= (if weak then 1 / 15 else 1 / 30) then
 			tick = 0
 			local eye = Workspace.CurrentCamera.CFrame.Position
-			moveAll(now, eye)
-			moveScraps(now, eye)
+			moveAll(now, eye, place())
+			Air.step(now, eye)
+			flicker(now)
 		end
 		frames += 1
 		if now - since > 5 then
 			slow = if frames / (now - since) < 27 then slow + 1 else 0
 			frames, since = 0, now
+			findFlames(Workspace.CurrentCamera.CFrame.Position)
 			local choice = State.view and State.view.settings.effects
 			setWeak(choice == "light" or (choice ~= "full" and (weak or slow >= 3)))
 		end

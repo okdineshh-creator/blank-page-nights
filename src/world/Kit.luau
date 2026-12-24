@@ -25,7 +25,8 @@ export type Shape = {
 	thing: number, -- which object it belongs to
 	mover: number, -- which moving group it belongs to, 0 = none
 }
-export type Light = { at: Vector3, color: Color3, range: number, power: number, fine: boolean, far: boolean, thing: number, mover: number }
+export type Light = { at: Vector3, color: Color3, range: number, power: number, lamp: boolean, fine: boolean, far: boolean, thing: number, mover: number }
+export type Spark = { cf: CFrame, size: Vector3, rate: number, thing: number }
 export type Sign = { cf: CFrame, w: number, h: number, text: string, color: Color3, font: string, thing: number }
 export type Mark = { name: string, cf: CFrame, size: Vector3 }
 export type Mover = { kind: string, name: string?, cf: CFrame, amount: number, period: number, phase: number, extra: number }
@@ -36,7 +37,7 @@ Kit.__index = Kit
 
 export type Kit = typeof(setmetatable(
 	{} :: {
-		shapes: { Shape }, lights: { Light }, signs: { Sign }, marks: { Mark }, movers: { Mover }, things: { Thing },
+		shapes: { Shape }, lights: { Light }, sparks: { Spark }, signs: { Sign }, marks: { Mark }, movers: { Mover }, things: { Thing },
 		colors: { [string]: { color: Color3, slot: string, mat: string } },
 		cf: CFrame, isFine: boolean, isFar: boolean, thing: number, mover: number, seed: number, hub: boolean,
 	},
@@ -47,7 +48,7 @@ local rad = math.rad
 
 function Kit.new(seed: number?): Kit
 	return setmetatable({
-		shapes = {}, lights = {}, signs = {}, marks = {}, movers = {},
+		shapes = {}, lights = {}, sparks = {}, signs = {}, marks = {}, movers = {},
 		things = { { at = Vector3.zero, hub = false, last = false, first = true } },
 		colors = {}, cf = CFrame.new(), isFine = false, isFar = false, thing = 1, mover = 0, seed = seed or 1, hub = false,
 	}, Kit) :: any
@@ -144,6 +145,7 @@ end
 --   swing  rocks like a bell (amount degrees)      spin  turns (period seconds a turn)
 --   bob    floats up and down (amount studs)       drift rides a circle (amount = radius, extra = height wobble)
 --   sway   leans like a hanging lantern            fly   circles and flaps (extra = 1 left wing, 2 right wing)
+--   flee   sits until a player comes near, then flies three rounds (amount = how high, period = how long, extra as fly)
 function Kit.moving(self: Kit, kind: string, amount: number, period: number, fn: () -> (), extra: number?, phase: number?)
 	local keep = self.mover
 	table.insert(self.movers, { kind = kind, cf = self.cf, amount = amount, period = period, phase = phase or self:rand(), extra = extra or 0 })
@@ -273,10 +275,15 @@ function Kit.ring(self: Kit, n: number, radius: number, w: number, h: number, y:
 end
 
 -- ───────────── lights, signs, marks ─────────────
+-- glowing motes that rise inside a box, for ruins and magic places. rate = how many a second
+function Kit.motes(self: Kit, sx: number, sy: number, sz: number, x: number, y: number, z: number, rate: number)
+	table.insert(self.sparks, { cf = self.cf * CFrame.new(x, y, z), size = Vector3.new(sx, sy, sz), rate = rate, thing = self.thing })
+end
+
 function Kit.light(self: Kit, x: number, y: number, z: number, color: string, range: number, power: number)
 	local c = self.colors[color]
 	assert(c, `unknown colour "{color}"`)
-	table.insert(self.lights, { at = (self.cf * CFrame.new(x, y, z)).Position, color = c.color, range = range, power = power, fine = self.isFine, far = self.isFar, thing = self.thing, mover = self.mover })
+	table.insert(self.lights, { at = (self.cf * CFrame.new(x, y, z)).Position, color = c.color, range = range, power = power, lamp = color == "lamp", fine = self.isFine, far = self.isFar, thing = self.thing, mover = self.mover })
 end
 -- words on a flat board facing -z of the current place. font: title label
 function Kit.sign(self: Kit, w: number, h: number, x: number, y: number, z: number, text: string, color: string, font: string?, r: { number }?)

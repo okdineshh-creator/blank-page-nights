@@ -13,12 +13,14 @@ local PAPER: { [string]: { Color3 } } = {
 	cloth = { Color3.fromHex("F1EADB"), Color3.fromHex("FFFFFF") },
 	rock = { Color3.fromHex("E4DCCB"), Color3.fromHex("F6F0E2") },
 	light = { Color3.fromHex("FBF8F0"), Color3.fromHex("FFFFFF") },
+	pane = { Color3.fromHex("DAD6DC"), Color3.fromHex("ECE9EE") },
 	sky2 = { Color3.fromHex("F1EADB"), Color3.fromHex("FBF8F0") },
 }
 -- lines stay ink. wood and water are drawn as ink too
 local LINES = { trim = true, wood = true, water = true }
 
 Paint.INK = INK
+Paint.LIT = Color3.fromHex("FFD98A") -- windows after sunset
 
 function Paint.isLine(slot: string): boolean
 	return LINES[slot] == true

@@ -8,6 +8,7 @@ local roblox = require("@lune/roblox")
 
 local cache = {}
 local load
+local real = { place = nil } -- load.place = a place opened with Lune, for files that need Lighting or Workspace
 
 local PLACES = { ReplicatedStorage = { Shared = "src/shared" }, ServerStorage = { WorldBuild = "src/world" } }
 
@@ -54,6 +55,9 @@ local env = {
 	TweenInfo = { new = function(...) return { ... } end },
 	game = {
 		GetService = function(_, name)
+			if real.place then
+				return real.place:GetService(name)
+			end
 			local function at(_, key)
 				return node(assert(PLACES[name] and PLACES[name][key], `{name}.{key} is not known here`))
 			end
@@ -79,4 +83,8 @@ function load(path)
 	return result
 end
 
-return load
+return setmetatable(real, {
+	__call = function(_, path)
+		return load(path)
+	end,
+})

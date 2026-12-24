@@ -1,28 +1,32 @@
 --!strict
--- Area 1 and the hub. A night city inside a giant open book: book roofs, ink canals, lantern bridges, bells.
+-- Area 1 and the hub. A half-timbered town inside a giant open book: book roofs, blue ink canals, stone bridges, bells.
 -- The square (z above 15) always keeps its colour. The fight ground beyond the barrier starts wiped.
 -- Landmark: the Great Bell. Moves: bells, lanterns, paper boats. Joke: the bell in earmuffs.
 local Kit = require(script.Parent.Kit)
 local Props = require(script.Parent.Props)
+local Stage = require(script.Parent.Stage)
 type W = Kit.Kit
 
 local COVERS = { "roofRed", "roofTeal", "roofPlum", "roofBlue", "roofOchre" }
+local TILES = { "tileA", "tileB", "tileC", "tileA", "roofOchre", "roofTeal" } -- mostly terracotta
 local WALLS = { "wallCream", "wallPeach", "wallRose", "wallBlue" }
 local LAMPS = { "lamp", "lampRose", "lamp", "lampTeal" }
 
 local function colours(w: W)
 	w:palette(Props.palette)
+	w:palette(Stage.palette)
 	w:palette({
-		roofRed = "C23A48 roof", roofTeal = "1E8A8C roof", roofPlum = "8A3A86 roof", roofBlue = "4A48B0 roof", roofOchre = "E0952F roof",
-		wallCream = "F6E6C8 wall", wallPeach = "F2CDA4 wall", wallRose = "EDB9B0 wall", wallBlue = "BFC9EA wall",
-		lampRose = "FF8E8A light neon", lampTeal = "7FF0DC light neon",
-		page = "CDB690 ground", pageLight = "DCC8A2 ground", street = "8779A8 path", streetLight = "A99BC8 path", pave = "BF8F7C path", paveLight = "F0DAB2 path", desk = "3A2348 sky2", altarFloor = "4A3C78 path", bellMetal = "6E4A34 roof", mosaic = "F0DEB6 path", mosaicBlue = "3C5FA8 path",
-		ribbon = "C93348 cloth", ribbonEdge = "F2BE54 trim", text = "4A3A62 trim", initial = "C93348 cloth",
-		featherA = "F6E6C8 cloth", featherB = "8FD0D8 cloth", bark = "4A3048 wood",
-		leafRed = "E0574A leaf", leafPink = "F08FB0 leaf", leafGold = "F0A23C leaf", leafTeal = "3F9E8E leaf",
-		cloudNear = "F2A9B4 sky2", cloudFar = "B07AB8 sky2", cloudEdge = "3A2560 trim", moon = "FFEFC8 light neon", star = "FFE08A light neon",
-		cutNear = "4A3478 sky2", cutMid = "6A4A96 sky2", cutFar = "9468AC sky2",
-		cover = "5A1F3E roof", coverDark = "431530 roof", glowSound = "F5C542 light neon", glowPink = "FF6FAE light neon",
+		roofRed = "C4453C roof", roofTeal = "3F8E88 roof", roofPlum = "8E5478 roof", roofBlue = "4A6DB4 roof", roofOchre = "E2A544 roof",
+		tileA = "CE6A40 roof", tileB = "B9563A roof", tileC = "DB8450 roof",
+		wallCream = "F5E6C8 wall", wallPeach = "EFD2AA wall", wallRose = "E9C0A2 wall", wallBlue = "E4DACB wall",
+		lampRose = "FFA98C light neon", lampTeal = "9BF0DC light neon",
+		meadow = "9CB65C ground", meadowDeep = "7F9E4E ground", lawn = "94B257 path", parchment = "F4E7C8 ground", street = "BFA782 path", streetLight = "D6C09A path",
+		pave = "C9AE86 path", paveLight = "E6D2A8 path", altarFloor = "5C7FC0 path", bellMetal = "96683C roof", mosaic = "F2E2BC path", mosaicBlue = "4C80C8 path",
+		ribbon = "CB3B4C cloth", ribbonEdge = "F4C45C trim", text = "7C7090 trim", cobble = "BBA585 path",
+		featherA = "FFF6E2 cloth", featherB = "8CCBE0 cloth", bark = "7A5238 wood",
+		leafRed = "7FAE4C leaf", leafGold = "A4C658 leaf", leafPink = "F4AFBC leaf", leafTeal = "5F9E58 leaf",
+		rockWarm = "CDBBA4 rock",
+		cover = "7E2F3C roof", coverDark = "5C2030 roof", glowSound = "FFD04A light neon", glowPink = "FF8FBE light neon",
 	})
 end
 
@@ -32,7 +36,7 @@ local function ground(w: W)
 	for ix = -3, 3 do
 		for iz = 0, 4 do
 			w:object(ix * 54, 0, 0 - iz * 54 - 12, 0, function()
-				w:box(54, 2, 54, 0, -1.3, 0, "page", { tint = ((ix + iz) % 2) * 0.05, shade = false })
+				w:box(54, 2, 54, 0, -1.3, 0, "meadow", { tint = ((ix + iz) % 2) * 0.05, shade = false })
 			end)
 		end
 	end
@@ -43,8 +47,8 @@ local function ground(w: W)
 			local a = math.rad(tilt)
 			for part = 0, 1 do
 				w:object(side * (x + wide / 2 * math.cos(a)), y + wide / 2 * math.sin(a), 30 - part * 190 - 60, 0, function()
-					w:box(wide + 1, 2, 190, 0, -1, 0, "pageLight", { r = { 0, 0, side * tilt }, tint = (i % 2) * 0.04, shade = false })
-					for line = 1, 3 do
+					w:box(wide + 1, 2, 190, 0, -1, 0, if i < 3 then "meadowDeep" else "parchment", { r = { 0, 0, side * tilt }, tint = (i % 2) * 0.04, shade = false })
+					for line = 1, if i < 3 then 0 else 3 do
 						local lx = (line - 2) * 14
 						w:box(1.6, 0.5, w:rand(110, 168), side * lx * math.cos(a), lx * math.sin(a) + 0.15, w:rand(-10, 10), "text", { r = { 0, 0, side * tilt }, shade = false })
 					end
@@ -259,6 +263,7 @@ local function altar(w: W)
 				end
 			end
 			w:light(0, 4, 0, "glowSound", 32, 1.7)
+			w:motes(12, 14, 12, 0, 7, 0, 5)
 		end, 22)
 		-- books that circle it
 		w:put(0, 13, 0, 0, function()
@@ -328,6 +333,7 @@ local function library(w: W)
 			w:on(9.8, 5, 0.7, 0, 0, 0.1, "libraryFire")
 			w:on(9.8, 1, 0.72, 0, 5, 0.1, "lampRose")
 			w:light(0, 14, -6, "libraryGlow", 36, 1.7)
+			w:motes(16, 18, 10, 0, 12, -6, 4)
 			w:light(0, 3, -6, "libraryFire", 24, 1.4)
 			for side = -1, 1, 2 do
 				w:put(side * 5.4, 0, 0, side * -66, function()
@@ -449,14 +455,15 @@ local function plaza(w: W)
 		end)
 		-- the terrace around the canal
 		w:object(0, 0, 0, 0, function()
-			w:ring(24, 71, 54, 2, -2.03, "pave", { shade = false }, 42, 318)
-			w:ring(6, 52, 16, 2, -2.03, "pave", { shade = false }, -42, 42)
+			w:ring(24, 73, 50, 2, -2.06, "lawn", { shade = false }, 42, 318)
+			w:ring(6, 56, 16, 2, -2.06, "pave", { shade = false }, -42, 42)
+			w:ring(30, 50, 9, 2, -2.03, "pave", { shade = false })
 			w:ring(30, 45.4, 2.2, 2.3, -2.05, "paveLight", { shade = false })
 			w:ring(30, 33.6, 1, 1.1, -0.95, "paveLight", { shade = false })
 		end)
 	end)
 	-- coloured roads from the star to every place, over lantern bridges
-	for _, s in { { 0, 15, 20, "ribbon", "roofRed" }, { -50, 32, 10, "pathGold", "roofOchre" }, { 54, 31, 10, "pathBlue", "roofBlue" }, { -60, 112, 10, "pathRose", "roofPlum" }, { 47, 126, 10, "pathTeal", "roofTeal" }, { -83, 67, 14, "pathCream", "roofTeal" }, { 84, 71, 14, "pathCream", "roofPlum" } } do
+	for _, s in { { 0, 15, 20, "ribbon" }, { -50, 32, 10, "pathGold" }, { 54, 31, 10, "pathBlue" }, { -60, 112, 10, "pathRose" }, { 47, 126, 10, "pathTeal" }, { -83, 67, 14, "pathCream" }, { 84, 71, 14, "pathCream" } } do
 		local tx, tz, wide = s[1] :: number, s[2] :: number, s[3] :: number
 		local far = math.sqrt((tx - HX) ^ 2 + (tz - HZ) ^ 2)
 		w:object(HX, 0, HZ, Kit.facing(HX, HZ, tx, tz), function()
@@ -468,7 +475,7 @@ local function plaza(w: W)
 				w:box(wide, 0.3, rest, 0, -0.1, -46 - rest / 2, s[4] :: string, { shade = false })
 			end
 			w:put(0, 0, -39.6, 0, function()
-				Props.bridge(w, 14, wide + 1.6, 1.5, "plank", s[5] :: string, true)
+				Props.bridge(w, 14, wide + 1.6, 1.5, "streetLight", "stone", true)
 			end)
 		end)
 	end
@@ -495,7 +502,7 @@ local function hub(w: W)
 			end, 0, 0)
 		end
 	end)
-	for _, t in { { -76, 25, 15 }, { 82, 27, 16 }, { -84, 106, 15 }, { 80, 112, 15 }, { -36, 134, 16 }, { 9, 140, 14 }, { -13, 140, 15 } } do
+	for _, t in { { -76, 25, 17 }, { 82, 27, 18 }, { -84, 106, 15 }, { 80, 112, 15 }, { -36, 134, 16 }, { 9, 140, 14 }, { -13, 140, 15 } } do
 		w:object(t[1], 0, t[2], w:rand(360), function()
 			Props.tree(w, t[3], w:pick({ "leafRed", "leafGold" }), w:pick({ "leafGold", "leafRed", "leafPink" }))
 			w:post(6, 1, 0, 0, 0, "stone", { solid = true })
@@ -522,8 +529,8 @@ end
 -- ───────────── houses ─────────────
 local function house(w: W, sx: number, h: number, sz: number, back: boolean)
 	Props.house(w, {
-		sx = sx, h = h, sz = sz, wall = w:pick(WALLS), roof = w:pick(COVERS), door = w:pick(COVERS), back = back,
-		chimney = w:rand() < 0.5, bell = w:rand() < 0.4,
+		sx = sx, h = h, sz = sz, wall = w:pick(WALLS), roof = w:pick(TILES), door = w:pick(COVERS), back = back,
+		chimney = w:rand() < 0.45, bell = w:rand() < 0.16,
 	})
 end
 
@@ -536,7 +543,7 @@ local function town(w: W)
 			end)
 		end
 		-- around the square
-		for _, h in { { -100, 44, 18 }, { -104, 62, 13 }, { -103, 81, 20 }, { -98, 100, 14 }, { -87, 118, 19 }, { -71, 132, 14 }, { -53, 143, 20 }, { -33, 151, 15 }, { 101, 44, 14 }, { 106, 64, 20 }, { 103, 84, 13 }, { 97, 103, 19 }, { 85, 121, 14 }, { 68, 135, 20 }, { 50, 146, 13 }, { 31, 152, 18 } } do
+		for _, h in { { -100, 44, 18 }, { -104, 63, 13 }, { -103, 84, 20 }, { -96, 106, 14 }, { -78, 128, 19 }, { -56, 143, 14 }, { -33, 151, 18 }, { 101, 44, 14 }, { 106, 64, 20 }, { 103, 86, 13 }, { 96, 108, 19 }, { 78, 129, 14 }, { 56, 143, 20 }, { 33, 152, 15 } } do
 			facing(w, h[1], h[2], function()
 				house(w, w:rand(10, 13), h[3], 10, false)
 			end)
@@ -555,7 +562,7 @@ local function town(w: W)
 		end)
 	end
 	-- towers of books
-	for _, t in { { -106, -172, 5, 21 }, { 170, -14, 4, 18 }, { -180, -100, 5, 19 }, { -82, -230, 4, 19 }, { 30, -246, 4, 18 } } do
+	for _, t in { { -106, -172, 5, 21 }, { 170, -14, 4, 18 }, { -180, -100, 5, 19 }, { 34, -246, 4, 18 } } do
 		w:object(t[1], 0, t[2], w:rand(360), function()
 			local top = Props.stackTower(w, t[3], t[4], t[4] * 0.8, { w:pick(COVERS), w:pick(COVERS), w:pick(COVERS) }, 8)
 			w:put(0, top, 0, 0, function()
@@ -567,14 +574,14 @@ local function town(w: W)
 	end
 	-- houses climbing the pages on both sides
 	for side = -1, 1, 2 do
-		for row, s in { { 214, 2.9 }, { 248, 12 }, { 284, 27 } } do
-			local z = 26 - row * 9
+		for row, s in { { 214, 2.9 }, { 252, 13 } } do
+			local z = 34 - row * 14
 			while z > -250 do
 				local x = side * (s[1] + w:rand(-5, 5))
 				w:object(x, s[2] - 2, z, Kit.facing(x, z, side * 60, z) + w:rand(-14, 14), function()
-					Props.farHouse(w, w:rand(13, 17), w:rand(13, 26), 12, w:pick(WALLS), w:pick(COVERS))
+					Props.farHouse(w, w:rand(13, 17), w:rand(13, 26), 12, w:pick(WALLS), w:pick(TILES))
 				end)
-				z -= w:rand(32, 50)
+				z -= w:rand(30, 46)
 			end
 		end
 	end
@@ -640,7 +647,7 @@ local function canals(w: W)
 			w:box(150, 0.5, 11, side * 22, -0.28, 0, "stone", { r = { 0, side * 6, 0 }, shade = false })
 			w:box(150, 0.5, 9, side * 22, -0.2, 0, "inkWater", { r = { 0, side * 6, 0 }, shade = false })
 			w:put(side * 14, 0, -0.8, side * 6, function()
-				Props.bridge(w, 14, 9, 1.6, "plank", if side < 0 then "roofRed" else "roofTeal", true)
+				Props.bridge(w, 14, 9, 1.6, "streetLight", "stone", true)
 			end)
 			w:put(side * -34, 0, 6, side * 6 + 90, function()
 				w:moving("bob", 0.25, 3.2, function()
@@ -736,70 +743,55 @@ local function gatehouse(w: W)
 			end)
 		end)
 	end)
-	w:mark("barrier", 0, 17, 15, { 60, 34, 3 }, 180)
 end
 
--- ───────────── sky and far away ─────────────
-local function cutTown(w: W, z: number, y: number, color: string, high: number)
-	w:object(0, y, z, 0, function()
-		w:box(900, 24, 2, 0, -12, 0, color, { shade = false })
-		local x = -440
-		while x < 440 do
-			local wide = 30 + w:rand(28)
-			local h = high * (0.4 + w:rand(0.7)) * (0.7 + 0.5 * math.abs(x) / 440)
-			w:on(wide, h, 2, x + wide / 2, 0, 0, color, { shade = false })
-			w:box(wide * 0.74, wide * 0.74, 2, x + wide / 2, h, 0, color, { r = { 0, 0, 45 }, shade = false })
-			if w:rand() < 0.7 then
-				w:box(3, 5, 2.3, x + wide * 0.4, h * 0.62, 0, "glow")
-			end
-			x += wide * w:rand(0.95, 1.35)
-		end
+-- ───────────── cliffs, old trees, grass and cobbles ─────────────
+local function nature(w: W)
+	for _, c in { { -276, 10, 110, 92, 70, -96 }, { -268, -96, 90, 52, 60, -76 }, { 272, -30, 104, 84, 64, 84 }, { 84, -292, 120, 58, 60, 196 }, { -96, -300, 110, 76, 60, 166 } } do
+		w:object(c[1], -2, c[2], c[6], function()
+			Props.cliff(w, c[3], c[4], c[5], "rockWarm", "moss")
+			w:put(c[3] * 0.1, c[4] * 0.98, 0, 0, function()
+				if c[4] > 70 then
+					Props.ruin(w, 1.5, "stone")
+					w:motes(40, 24, 30, 0, 12, 0, 3)
+				else
+					Props.tree(w, 26, "leafTeal", "leafRed")
+				end
+			end)
+		end)
+	end
+	w:alwaysColour(function()
+		w:object(-128, -1, 66, 0, function()
+			Props.oldTree(w, 74, "leafRed", "leafGold")
+		end)
+		w:object(134, -1, 96, 0, function()
+			Props.oldTree(w, 62, "leafTeal", "leafRed")
+		end)
 	end)
-end
-
-local function sky(w: W)
-	w:far(function()
-		w:object(0, -14, -100, 0, function()
-			w:box(1900, 8, 1900, 0, 0, 0, "desk", { shade = false })
+	local function meadow(x: number, z: number, wide: number, deep: number, n: number)
+		Stage.meadow(w, x, z, wide, deep, n, { "bloom", "leafPink", "ribbonEdge" })
+	end
+	for side = -1, 1, 2 do
+		meadow(side * 120, -4, 110, 16, 9)
+		meadow(side * 92, -150, 60, 40, 9)
+		meadow(side * 176, -60, 12, 120, 7)
+		meadow(side * 60, -8, 14, 14, 4)
+		w:alwaysColour(function()
+			meadow(side * 88, 32, 16, 14, 4)
+			meadow(side * 92, 108, 10, 12, 4)
+			meadow(side * 24, 140, 18, 8, 3)
 		end)
-		cutTown(w, -330, 0, "cutNear", 40)
-		cutTown(w, -400, 10, "cutMid", 62)
-		cutTown(w, -480, 24, "cutFar", 88)
-		-- a paper moon on a string, with the palace of the last page in front of it
-		w:object(-640, 262, -640, 42, function()
-			w:colourLast()
-			w:cyl(226, 3, 0, 0, 0, "moon", { r = { 90, 0, 0 } })
-			w:cyl(236, 2, 0, 0, -3, "cloudEdge", { r = { 90, 0, 0 }, shade = false })
-			w:box(1.2, 300, 1.2, 0, 266, 0, "cloudEdge", { shade = false })
-		end)
-		w:object(-570, 186, -566, 42, function()
-			w:colourFirst()
-			w:moving("bob", 5, 14, function()
-				Props.palace(w, 1.1)
-			end)
-		end)
-		for i, c in { { -250, 120, -440, 3.2 }, { -560, 150, -560, 4.2 }, { 90, 176, -520, 3.6 }, { 330, 214, -480, 3.4 }, { 470, 120, -360, 3.4 }, { -520, 250, -300, 3 } } do
-			w:object(c[1], c[2], c[3], Kit.facing(c[1], c[3], 0, 0), function()
-				w:moving("drift", 7, 40 + i * 7, function()
-					Props.cloud(w, c[4], if i % 2 == 0 then "cloudFar" else "cloudNear", "cloudEdge", 260)
-				end, 2)
-			end)
-		end
-		for i = 1, 14 do
-			local a = math.rad(-74 + i * 10)
-			w:object(math.sin(a) * 460, 150 + w:rand(150), -math.cos(a) * 460, Kit.facing(math.sin(a), -math.cos(a), 0, 0), function()
-				w:fine(function()
-					w:box(5, 5, 1, 0, 0, 0, "star", { r = { 0, 0, 45 } })
-					w:box(9.5, 1.7, 1, 0, 0, 0, "star")
-					w:box(1.7, 9.5, 1, 0, 0, 0, "star")
-					w:box(0.35, 200, 0.35, 0, 104, 0, "cloudEdge", { shade = false })
-				end)
-			end)
-		end
-		-- the Sleeping Giant, asleep on the horizon, breathing
-		w:object(560, 0, -520, Kit.facing(560, -520, 0, 0), function()
-			w:colourFirst()
-			Props.giant(w, 1.15)
+	end
+	-- loose cobbles along the main road and in the square
+	w:alwaysColour(function()
+		w:fine(function()
+			for i = 1, 42 do
+				local a, r = i * 2.4, w:rand(50, 86)
+				local x, z = math.sin(a) * r, 70 + math.cos(a) * r
+				if math.abs(x) > 14 or z > 70 then
+					w:cyl(w:rand(1.6, 3), 0.3, x, -0.12, z, "cobble", { shade = false, tint = w:rand(-0.05, 0.08) })
+				end
+			end
 		end)
 	end)
 end
@@ -828,22 +820,12 @@ local function coverWall(w: W)
 	end)
 end
 
--- ───────────── what holds people up and keeps them in ─────────────
-local function floors(w: W)
-	w:mark("floor", 0, -2, -120, { 420, 4, 276 }) -- the fight ground
-	w:mark("floor", 0, -2, 90, { 250, 4, 150 }) -- the square
-	-- round the square
-	w:fence({ { 34, 15 }, { 50, 11 }, { 72, 18 }, { 92, 36 }, { 97, 70 }, { 90, 106 }, { 70, 128 }, { 40, 144 }, { 0, 148 }, { -40, 144 }, { -70, 128 }, { -90, 106 }, { -97, 70 }, { -92, 36 }, { -72, 18 }, { -50, 11 }, { -34, 15 } })
-	-- round the fight ground
-	w:fence({ { 34, 13 }, { 182, 13 }, { 182, -236 }, { -182, -236 }, { -182, 13 }, { -34, 13 } })
-end
-
 return function(w: W)
 	colours(w)
 	w:palette({
-		goldPale = "FFE3A0 light", libraryDark = "33284F wall", libraryGlow = "A9B8FF light neon", libraryFire = "FF8A3C light neon", plank = "B98A5E path",
-		pathGold = "E9B44C path", pathBlue = "5C6FD6 path", pathRose = "E07A9A path", pathCream = "EAD9B0 path", pathTeal = "3FA6A0 path",
-		gateBlack = "2B2430 roof", gateSea = "17506E roof", gateSky = "5E86D8 roof", gateIce = "8FC4E8 roof", gateMoss = "5F7A3A roof",
+		goldPale = "FFE3A0 light", libraryDark = "6A4838 wall", libraryGlow = "A6D0FF light neon", libraryFire = "FF8A3C light neon", plank = "B98A5E path",
+		pathGold = "F2C25C path", pathBlue = "6F9CE4 path", pathRose = "F2A3AC path", pathCream = "FAEFD2 path", pathTeal = "66BFB0 path",
+		gateBlack = "4A3A3E roof", gateSea = "2A6F94 roof", gateSky = "6C96E0 roof", gateIce = "A6D4F0 roof", gateMoss = "7D9A4A roof",
 		gatePaper = "FF6B5E light neon", gateGlass = "FF8A2E light neon", gateWater = "39B6FF light neon", gateStorm = "B08BFF light neon", gateFrost = "BFF4FF light neon", gateEarth = "B8E05A light neon",
 	})
 	ground(w)
@@ -859,6 +841,8 @@ return function(w: W)
 	greatBell(w)
 	canals(w)
 	coverWall(w)
-	sky(w)
-	floors(w)
+	nature(w)
+	Stage.sky(w, { base = "cutNear" })
+	Stage.birds(w, "pages")
+	Stage.marks(w, true)
 end
