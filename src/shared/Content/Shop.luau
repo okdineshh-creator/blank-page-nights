@@ -17,9 +17,9 @@ local list: { any } = {
 	},
 	{
 		id = "doubleXp", kind = "pass", group = "forever", price = 349, icon = "power",
-		name = "Double XP", line = "Twice the XP, forever",
-		detail = "All the XP you earn is doubled, in fights and while you are away.",
-		times = { xp = 2 },
+		name = "Double Growth", line = "Your power grows twice as fast, forever",
+		detail = "All the power you earn is doubled, in fights, in training and while you are away.",
+		times = { gain = 2 },
 	},
 	{
 		id = "secondBeast", kind = "pass", group = "forever", price = 399, icon = "beast",
@@ -47,17 +47,28 @@ local list: { any } = {
 		detail = "Your bag holds 150 more pieces of loot, forever. Adds up with the Big Bag and with places you buy with ink.",
 	},
 	{
+		id = "magnet", kind = "pass", group = "forever", price = 149, icon = "bag",
+		name = "Loot Magnet", line = "Loot flies to you by itself",
+		detail = "Every piece of loot in your fight comes to you, however far away it lies. Auto-farm collects by itself without it, so this helps when you play by hand.",
+	},
+	{
+		id = "doubleLoot", kind = "pass", group = "forever", price = 349, icon = "bag",
+		name = "Double Loot", line = "Twice the loot, forever",
+		detail = "Every enemy leaves twice as many pieces of loot. How good each piece is stays the same, and so do the chances of every beast at the forge.",
+		random = true,
+	},
+	{
 		id = "everything", kind = "pass", group = "forever", price = 799, icon = "gift",
-		name = "Everything Pack", line = "All five passes in one",
-		detail = "Double Ink, Double XP, Second Beast, Extra Ally and VIP.",
+		name = "Hero Pack", line = "Five passes in one",
+		detail = "Double Ink, Double Growth, Second Beast, Extra Ally and VIP. The bags and the loot passes are not part of it.",
 		gives = { "doubleInk", "doubleXp", "secondBeast", "extraAlly", "vip" }, random = true,
 	},
 	-- right away
 	{
 		id = "starter", kind = "product", group = "boost", price = 99, icon = "gift",
-		name = "Starter Pack", line = "10 levels and 30 minutes of double power",
-		detail = "10 levels right away, and twice the damage and health for 30 minutes. The clock only runs while you are in a fight area. One for each player.",
-		levels = 10, seconds = 1800, limit = 1,
+		name = "Starter Pack", line = "Power right away and 30 minutes of double power",
+		detail = "As much power as 20 minutes of fighting brings you now, and twice the damage and health for 30 minutes. The clock only runs while you are in a fight area. One for each player.",
+		minutes = 20, seconds = 1800, limit = 1,
 	},
 	{
 		id = "power30", kind = "product", group = "boost", price = 79, icon = "hourglass",
@@ -67,20 +78,20 @@ local list: { any } = {
 	},
 	{
 		id = "levels10", kind = "product", group = "levels", price = 49, icon = "power",
-		name = "10 Levels", line = "10 levels right away",
-		detail = "Lifts you 10 levels at once. Rebirth opens at level 50.",
-		levels = 10,
+		name = "Power Page", line = "20 minutes of power right away",
+		detail = "Gives you as much power as 20 minutes of fighting brings you now. The stronger you are, the more it gives. A rebirth resets it like all power.",
+		minutes = 20,
 	},
 	{
 		id = "levels30", kind = "product", group = "levels", price = 129, icon = "power",
-		name = "30 Levels", line = "30 levels right away",
-		detail = "Lifts you 30 levels at once. Rebirth opens at level 50.",
-		levels = 30,
+		name = "Power Tome", line = "One hour of power right away",
+		detail = "Gives you as much power as 60 minutes of fighting brings you now. The stronger you are, the more it gives. A rebirth resets it like all power.",
+		minutes = 60,
 	},
 	{
 		id = "catchUp", kind = "product", group = "levels", price = 149, icon = "page",
-		name = "Catch Up", line = "Strong enough for your best area again",
-		detail = "Lifts you to the level your best open area asks for, up to level 49. Good right after a rebirth.",
+		name = "Catch Up", line = "Strong enough for your best level again",
+		detail = "Lifts your power to what your best open level asks for. Good right after a rebirth.",
 	},
 	{
 		id = "luckyInk", kind = "product", group = "luck", price = 99, icon = "luck", random = true,
@@ -99,9 +110,9 @@ local list: { any } = {
 	},
 	{
 		id = "party", kind = "product", group = "server", price = 129, icon = "allies",
-		name = "XP Party", line = "Double XP for everybody here",
-		detail = "Everybody in your server gets double XP for 20 minutes, you too. If you leave, the rest of the time waits for you.",
-		seconds = 1200, times = { xp = 2 },
+		name = "Power Party", line = "Everybody here grows twice as fast",
+		detail = "The power of everybody in your server grows twice as fast for 20 minutes, yours too. If you leave, the rest of the time waits for you.",
+		seconds = 1200, times = { gain = 2 },
 	},
 }
 

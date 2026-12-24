@@ -10,6 +10,7 @@ local Ranks = require(Content.Ranks)
 local Recipes = require(Content.Recipes)
 
 export type List = { [string]: number } -- loot id -> how many
+type Foe = { kind: string, content: string, role: string, captain: boolean } -- what a fallen enemy was, see Runs.Fallen
 
 local Loot = {}
 
@@ -107,13 +108,41 @@ function Loot.add(list: List, id: string, n: number)
 	list[id] = if left > 0 then left else nil
 end
 
-function Loot.has(list: List, needs: List, times: number?): boolean
+function Loot.has(list: List, needs: List): boolean
 	for id, n in needs do
-		if (list[id] or 0) < n * (times or 1) then
+		if (list[id] or 0) < n then
 			return false
 		end
 	end
 	return true
+end
+
+-- What pays a price: the pieces it asks for, and better ones where those run out. Trophies never stand in for others.
+-- Returns what will be taken, nil if it is not enough, and how much of each part is there, for the screens.
+function Loot.cover(list: List, needs: List): (List?, List)
+	local parts = {}
+	for id in needs do
+		table.insert(parts, id)
+	end
+	table.sort(parts, function(a, b) -- the best part first: it has the fewest pieces to choose from
+		return Loot.value(a) > Loot.value(b)
+	end)
+	local taken: List, there: List = {}, {}
+	local enough = true
+	for _, id in parts do
+		local left = needs[id]
+		local rank = Loot.value(id)
+		repeat
+			local from = if rank > #Ranks.list then id else byRank[rank]
+			local some = math.min(left, (list[from] or 0) - (taken[from] or 0))
+			Loot.add(taken, from, some)
+			left -= some
+			rank += 1
+		until left <= 0 or rank > #Ranks.list
+		there[id] = math.max(list[id] or 0, needs[id] - left)
+		enough = enough and left <= 0
+	end
+	return if enough then taken else nil, there
 end
 
 -- The plain piece of a rank, 1 to 8.
@@ -131,6 +160,18 @@ function Loot.value(id: string): number
 	return Ranks.byId[row.rank].order + (if row.trophy then 100 else 0)
 end
 
+-- The same list in rows, the best first.
+function Loot.rows(list: List): { { id: string, n: number } }
+	local out = {}
+	for id, n in list do
+		table.insert(out, { id = id, n = n })
+	end
+	table.sort(out, function(a, b)
+		return Loot.value(a.id) > Loot.value(b.id)
+	end)
+	return out
+end
+
 function Loot.worst(list: List): string?
 	local worst: string? = nil
 	for id in list do
@@ -139,6 +180,18 @@ function Loot.worst(list: List): string?
 		end
 	end
 	return worst
+end
+
+-- Does a piece go into a bag with so many places? A full bag gives up its worst piece for a better one, returned too.
+function Loot.fits(list: List, room: number, id: string): (boolean, string?)
+	if Loot.count(list) < room then
+		return true, nil
+	end
+	local out = Loot.worst(list)
+	if out and Loot.value(out) < Loot.value(id) then
+		return true, out
+	end
+	return false, nil
 end
 
 -- ───────────────────────── lasting levels ─────────────────────────
@@ -169,6 +222,7 @@ function Loot.boost(profile: any, b: { [string]: number })
 	b.timesInk *= now(profile, "power.ink")
 	b.timesGain *= now(profile, "power.gain")
 	b.luck += now(profile, "power.luck") + Loot.killLuck(profile.kills)
+	b.loot = if profile.owned and profile.owned.doubleLoot then 1 else 0 -- twice as many pieces, from the shop
 end
 
 -- Pieces the bag can hold.
@@ -182,8 +236,9 @@ function Loot.room(profile: any): number
 	return room
 end
 
+-- How far away loot is picked up, in studs. With the Loot Magnet from the shop: from everywhere.
 function Loot.reach(profile: any): number
-	return Grind.Drop.reach + now(profile, "power.reach")
+	return if profile.owned and profile.owned.magnet then math.huge else Grind.Drop.reach + now(profile, "power.reach")
 end
 
 -- ───────────────────────── beasts ─────────────────────────
@@ -204,13 +259,13 @@ end
 -- ───────────────────────── drops ─────────────────────────
 
 -- Which row of the drop table an enemy uses.
-function Loot.who(foe: { [string]: any }): string
+function Loot.who(foe: Foe): string
 	if foe.kind == "beast" then
 		return "wild"
 	elseif foe.kind == "boss" then
 		return if foe.captain then "captain" else "mid"
 	end
-	return if Grind.Drop.pieces[foe.role or ""] then foe.role else "light"
+	return if Grind.Drop.pieces[foe.role] then foe.role else "light"
 end
 
 -- The chance of each rank (1 to 8) for one piece, as shares of 1. more: how much likelier a piece climbs, 0.5 = by half.
@@ -237,11 +292,22 @@ function Loot.chances(level: number, who: string, more: number?): { number }
 	return out
 end
 
+-- What a level leaves, in two ranks for the map: what most pieces are, and the best that its captain shows now and then.
+function Loot.range(level: number): (string, string)
+	local plain, captain = Loot.chances(level, "light"), Loot.chances(level, "captain")
+	local usual, best = 1, 1
+	for rank = 1, #Ranks.list do
+		usual = if plain[rank] > plain[usual] then rank else usual
+		best = if captain[rank] >= 0.04 then rank else best
+	end
+	return Ranks.list[usual].id, Ranks.list[best].id
+end
+
 -- What one enemy leaves: a list of loot ids, one entry for each piece. bonus = the run bonus, 0 to 1
-function Loot.drops(level: number, foe: { [string]: any }, bonus: number, boosts: { [string]: number }, rng: () -> number): { string }
+function Loot.drops(level: number, foe: Foe, bonus: number, boosts: { [string]: number }, rng: () -> number): { string }
 	local D = Grind.Drop
 	local who = Loot.who(foe)
-	local many = D.pieces[who] * (1 + D.finds * math.max(0, boosts.torn or 0))
+	local many = D.pieces[who] * (1 + D.finds * math.max(0, boosts.torn or 0)) * (1 + (boosts.loot or 0))
 	local n = math.floor(many) + (if rng() < many % 1 then 1 else 0)
 	local chances = Loot.chances(level, who, D.bonus * bonus + D.luck * math.max(0, boosts.luck or 0))
 	local out = {}
@@ -253,7 +319,7 @@ function Loot.drops(level: number, foe: { [string]: any }, bonus: number, boosts
 		end
 		table.insert(out, Loot.piece(rank))
 	end
-	local trophy = Loot.trophy(foe.content or "")
+	local trophy = Loot.trophy(foe.content)
 	if trophy and who == "captain" then
 		table.insert(out, trophy)
 	end

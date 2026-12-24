@@ -11,8 +11,10 @@ local Draw = require(Shared.Kit.Draw)
 local Ease = require(Shared.Kit.Ease)
 local Look = require(Shared.Looks.Loot)
 local Grind = require(Shared.Content.Grind)
+local Rules = require(Shared.Rules.Loot)
 local Painter = require(script.Parent.Painter)
 local Run = require(script.Parent.RunView)
+local State = require(script.Parent.State)
 local Try = require(Shared.Util.Try)
 
 type Piece = { item: string, from: Vector3, at: Vector3, born: number, seed: number }
@@ -24,8 +26,8 @@ local Drops = {}
 local JUMP, HOP = 0.4, 0.55 -- seconds until the first and the second landing
 local FLOAT = 1.25 -- studs above the ground
 local FADE = 0.35
-local NEAR = 70 -- studs: further away a piece is only its ring
-local RICH = 26 -- pieces drawn in full at once
+local NEAR, CROWD = 60, 28 -- studs within which a piece is drawn in full, and when a lot of it lies around
+local MANY, SHINE = 22, 12 -- pieces that count as a lot, and how many of the newest keep their full light then
 local FLY, POUR = 0.42, 0.75 -- seconds of one flight: to the player, to the chest
 local STREAM = 1.1 -- seconds over which the bag empties at home
 local HOME = 170 -- studs from the chest that count as being home
@@ -37,7 +39,7 @@ local flights: { Flight } = {}
 local ashes: { Ash } = {}
 local pouring: { list: { string }, till: number }? = nil
 local layer: Painter.Layer
-local now = 0
+local now, newest = 0, 0
 
 local function chest(): Vector3?
 	local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
@@ -58,6 +60,7 @@ end
 local function drop(e: any)
 	local from = Vector3.new(e.x or e.list[1].x, 2.4, e.z or e.list[1].z)
 	for i, one in e.list do
+		newest = math.max(newest, one.id)
 		pieces[one.id] = { item = one.item, from = from, at = Vector3.new(one.x, 0, one.z), born = now + (i - 1) * 0.03, seed = one.id * 1.7 }
 	end
 end
@@ -209,8 +212,11 @@ local function burn(d: Draw.Draw)
 end
 
 local function lying(d: Draw.Draw, eye: Vector3)
-	local rich = if d.low then RICH // 2 else RICH
-	local count = 0
+	local crowded = Drops.count() > MANY
+	local near = if crowded then CROWD else NEAR
+	if d.low then
+		near /= 2
+	end
 	for id, piece in pieces do
 		local t = now - piece.born
 		local left = Grind.Drop.lie + 1 - t
@@ -220,14 +226,17 @@ local function lying(d: Draw.Draw, eye: Vector3)
 		end
 		local alpha = math.clamp(left / FADE, 0, 1)
 		local at, size = bodyOf(piece)
-		local far = (at - eye).Magnitude
-		count += 1
+		local full = (at - eye).Magnitude < near + 20 -- the camera hangs about 20 studs behind the player
 		if t > JUMP then
-			Look.glow(d, piece.item, piece.at, now + piece.seed, alpha * math.min(1, (t - JUMP) * 5), d.low or far > NEAR or count > rich)
+			Look.glow(d, piece.item, piece.at, now + piece.seed, alpha * math.min(1, (t - JUMP) * 5), d.low or not full or (crowded and id <= newest - SHINE))
 		end
-		if far <= NEAR * 1.6 and size > 0 and (count <= rich * 2 or t < 1) then
-			local spin = if t < JUMP then t * 14 else now * 1.3 + piece.seed
-			Look.draw(d, piece.item, CFrame.new(at) * CFrame.Angles(0, spin, 0), now + piece.seed, size, alpha)
+		if size > 0 then
+			local turn = CFrame.new(at) * CFrame.Angles(0, if t < JUMP then t * 14 else now * 1.3 + piece.seed, 0)
+			if full then
+				Look.draw(d, piece.item, turn, now + piece.seed, size, alpha)
+			else
+				Look.simple(d, piece.item, turn, size, alpha)
+			end
 		end
 		local rank: number = Content.rank[Content.lootItem[piece.item].rank].order
 		if t > JUMP and t < JUMP + 0.6 and rank >= 5 then
@@ -259,13 +268,26 @@ end
 
 -- ───────────────────────── start ─────────────────────────
 
--- Pieces lying on the ground, for tests.
+-- Pieces lying on the ground.
 function Drops.count(): number
 	local n = 0
 	for _ in pieces do
 		n += 1
 	end
 	return n
+end
+
+-- Where the nearest piece lies that fits into the bag, for auto-farm and for showing the way. nil = nothing to fetch
+function Drops.near(at: Vector3): Vector3?
+	local view = State.view
+	local best: Vector3?, nearest = nil, math.huge
+	for _, piece in pieces do
+		local far = Vector3.new(piece.at.X - at.X, 0, piece.at.Z - at.Z).Magnitude
+		if far < nearest and now >= piece.born + HOP and Rules.fits(view.bag, view.bagRoom, piece.item) then
+			best, nearest = piece.at, far
+		end
+	end
+	return best
 end
 
 function Drops.start()
@@ -282,6 +304,7 @@ function Drops.start()
 	end)
 	Run.on("over", function()
 		table.clear(pieces)
+		newest = 0 -- the server counts from one again
 	end)
 	Run.on("bagLost", lost)
 	Run.on("forged", forged)

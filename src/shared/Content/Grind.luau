@@ -7,6 +7,7 @@ local Grind = {}
 Grind.Drop = {
 	-- pieces an enemy leaves. 0.7 = seven times in ten one piece
 	pieces = { light = 0.7, caster = 0.9, heavy = 2, mid = 5, captain = 9, wild = 9 } :: { [string]: number },
+	sure = 8, -- a new player's first enemies always leave something
 	-- how good they are: a level's own rank, plus this for stronger enemies
 	better = { light = 0, caster = 0.1, heavy = 0.35, mid = 0.6, captain = 1, wild = 1.4 } :: { [string]: number },
 	-- each piece may climb one rank with this chance, and again, and again
@@ -66,9 +67,9 @@ Grind.Beast = {
 	ultraSure = 15, -- the devil beast comes with this many Ultra Lucks at the latest
 	lucky = 2, -- Lucky Ink multiplies luck by this, for one forge
 	-- points a forge adds to the Ultra Luck bar. A full bar (100) is one free Ultra Luck
-	bar = { F = 1, E = 1.3, D = 1.7, C = 2.2, B = 2.8, A = 3.5, S = 4.4, SS = 5.5 } :: { [string]: number },
+	bar = { F = 0.5, E = 0.7, D = 0.9, C = 1.2, B = 1.5, A = 1.8, S = 2.1, SS = 2.5 } :: { [string]: number },
 	barWild = 4, -- and beating a wild beast adds this
-	barExtra = 3, -- so does a beast you already have with every star
+	barExtra = 1, -- so does a beast you already have with every star
 	-- share of your power a beast adds
 	power = { F = 0.25, E = 0.3, D = 0.36, C = 0.43, B = 0.52, A = 0.63, S = 0.8, SS = 1, devil = 1.35 } :: { [string]: number },
 	starPieces = 12, -- a star for a beast costs this many pieces of its rank, times the star it reaches
@@ -84,6 +85,7 @@ Grind.Luck = {
 
 -- ───────────────────────── endless levels ─────────────────────────
 -- Paid with loot: five levels with pieces of each rank, 6 8 10 12 14 of them. After the last rank 7% more every time.
+-- Better pieces count as well, so nobody has to go back to level 1 for scraps.
 Grind.Levels = { each = 5, first = 6, more = 2, growth = 1.07 }
 
 -- What one item from the Robux shop holds

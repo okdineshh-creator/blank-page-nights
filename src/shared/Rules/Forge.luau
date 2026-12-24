@@ -187,7 +187,7 @@ function Forge.needs(profile: any, recipeId: string): Loot.List
 		return { [Loot.piece(Ranks.byId[row.rank :: string].order)] = B.firstPieces }
 	elseif row.needs then
 		return row.needs
-	elseif row.price then
+	elseif row.growth then
 		return {}
 	end
 	local L = Grind.Levels
@@ -200,10 +200,28 @@ function Forge.needs(profile: any, recipeId: string): Loot.List
 	return { [Loot.piece(rank)] = n }
 end
 
+-- What will be taken from the chest for it, nil when there is not enough. Beasts want exactly their own loot, because
+-- it decides the chances. Everything else also takes better pieces. The second list says how much of each part is there.
+function Forge.cost(profile: any, recipeId: string, times: number?): (Loot.List?, Loot.List)
+	local needs = Forge.needs(profile, recipeId)
+	if recipe[recipeId].kind ~= "beast" then
+		return Loot.cover(profile.loot, needs)
+	end
+	local all: Loot.List, there: Loot.List = {}, {}
+	for id, n in needs do
+		all[id], there[id] = n * (times or 1), profile.loot[id] or 0
+	end
+	return if Loot.has(profile.loot, all) then all else nil, there
+end
+
 -- Ink this recipe takes right now.
 function Forge.ink(profile: any, recipeId: string): number
 	local row = recipe[recipeId]
-	return if row.price then math.floor(row.price * (row.growth or 1) ^ Loot.level(profile, recipeId) + 0.5) else 0
+	if not row.growth then
+		return 0
+	end
+	local first = row.price or (row.waves or 0) * Economy.waveInk(profile)
+	return math.floor(first * row.growth ^ Loot.level(profile, recipeId) + 0.5)
 end
 
 -- What a power-up does now and after one more level.
@@ -212,7 +230,7 @@ function Forge.gain(profile: any, recipeId: string): (number, number)
 	return Loot.effect(recipeId, level), Loot.effect(recipeId, level + 1)
 end
 
--- Loot for the next star of a beast, nil when it has them all.
+-- Loot for the next star of a beast, nil when it has them all. Better pieces count here too, see Loot.cover.
 function Forge.starNeeds(profile: any, beastId: string): Loot.List?
 	local owned = profile.beasts[beastId]
 	if not owned or owned.star >= Config.Beast.maxStar then
@@ -246,7 +264,7 @@ function Forge.can(profile: any, recipeId: string, times: number?, charm: string
 		return false, "Not yet"
 	elseif charm and row.kind ~= "beast" then
 		return false, "Luck only helps with beasts"
-	elseif not Loot.has(profile.loot, Forge.needs(profile, recipeId), if row.kind == "beast" then n else 1) then
+	elseif not Forge.cost(profile, recipeId, n) then
 		return false, "Not enough loot"
 	elseif profile.ink < Forge.ink(profile, recipeId) then
 		return false, "Not enough ink"
@@ -262,7 +280,7 @@ end
 function Forge.price(profile: any, id: string, boosts: Boosts?): number
 	local row = Content.lootItem[id]
 	local share = Grind.Price[row.rank] * (if row.trophy then Grind.TrophyPrice else 1)
-	return math.max(1, math.floor((Economy :: any).waveInk(profile) * share * Economy.inkMultiplier(profile, boosts or profile.boosts) + 0.5))
+	return math.max(1, math.floor(Economy.waveInk(profile) * share * Economy.inkMultiplier(profile, boosts or profile.boosts) + 0.5))
 end
 
 function Forge.worth(profile: any, list: Loot.List, boosts: Boosts?): number

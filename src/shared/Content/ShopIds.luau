@@ -10,6 +10,8 @@ return {
 	vip = 0,
 	bigBag = 0,
 	giantBag = 0,
+	magnet = 0,
+	doubleLoot = 0,
 	everything = 0,
 	-- developer products
 	starter = 0,

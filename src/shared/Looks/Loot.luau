@@ -2,6 +2,7 @@
 -- How loot looks. Every piece is drawn fresh each frame from balls, boxes and posts, so the same drawing works on the
 -- ground, in flight, over the forge and in a small picture on a screen.
 --   Loot.draw(d, "gem", CFrame, seconds, size, alpha)    the piece itself, about 1.4 studs high at size 1
+--   Loot.simple(d, "gem", CFrame, size, alpha)           the same in two parts, for far away
 --   Loot.glow(d, "gem", floor, seconds, alpha, plain)    the mark on the ground: the better the rank, the taller the light
 local Shared = script.Parent.Parent
 local Content = require(Shared.Content)
@@ -197,6 +198,13 @@ function Loot.draw(d: Draw, id: string, cf: CFrame, t: number, size: number?, al
 	shape(d, cf, (size or 1) * (if item.trophy then 1.15 else 1), t, p, alpha or 1)
 end
 
+function Loot.simple(d: Draw, id: string, cf: CFrame, size: number?, alpha: number?)
+	local _, p = paint(id)
+	local s = (size or 1) * 0.72
+	d:box(cf * A(rad(45), 0, rad(35.3)), s, p.main, alpha or 1, "smooth")
+	d:box(cf * A(rad(-45), 0, rad(35.3)), s * 0.8, p.light, alpha or 1, "smooth")
+end
+
 -- floor: the spot on the ground. plain: only the ring, for weak phones and for pieces far away.
 function Loot.glow(d: Draw, id: string, floor: Vector3, t: number, alpha: number, plain: boolean?)
 	local item, p = paint(id)
@@ -213,8 +221,10 @@ function Loot.glow(d: Draw, id: string, floor: Vector3, t: number, alpha: number
 	if rank >= 3 or item.trophy then
 		local tall = 1.5 + rank * 1.7
 		local slim = 0.1 + rank * 0.035
-		d:post(floor + V(0, 2.3 + tall / 2, 0), slim * 2.2, tall, p.main, 0.16 * alpha) -- starts above the piece, which stays clear
-		d:post(floor + V(0, 2.5 + tall * 0.4, 0), slim * 0.8, tall * 0.8, p.light, 0.42 * alpha)
+		-- starts above the piece, which stays clear, and thins out toward the top
+		d:post(floor + V(0, 2.4 + tall * 0.5, 0), slim * 1.5, tall, p.main, 0.2 * alpha)
+		d:post(floor + V(0, 2.6 + tall * 0.3, 0), slim * 2.4, tall * 0.6, p.main, 0.14 * alpha)
+		d:post(floor + V(0, 2.8 + tall * 0.36, 0), slim * 0.7, tall * 0.72, p.light, 0.5 * alpha)
 	end
 	if rank >= 6 then
 		for i = 0, 1 do

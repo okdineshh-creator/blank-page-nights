@@ -3,6 +3,7 @@
 --   beast  one for each rank of loot. The only recipe with chances, see Rules/Forge
 --   book   a grimoire, always works
 --   power  a power-up with endless levels, paid with loot, or with ink when it has a price
+--   charm  Lucky Ink and Ultra Luck for ink, one at a time. Each one costs a little more than the last
 local Grind = require(script.Parent.Grind)
 local Loot = require(script.Parent.Loot)
 
@@ -15,6 +16,8 @@ export type Recipe = {
 	times: number?, -- each level multiplies by this
 	adds: number?, -- or adds this much
 	price: number?, growth: number?, -- ink for the first level, and how much more each next one costs
+	waves: number?, -- charm: the price in waves of ink on your best level instead
+	charm: string?, -- charm: "lucky" or "ultra"
 	most: number?, -- the last level, when there is one
 	unit: string?, -- how the screens write the number: "x" 1.3 times, "%" more, "n" plain
 }
@@ -70,7 +73,10 @@ add({ id = "power.life", kind = "power", stat = "life", name = "Life", line = "M
 add({ id = "power.ink", kind = "power", stat = "ink", name = "Rich Ink", line = "More ink from every fight", times = 1.03, unit = "x" })
 add({ id = "power.gain", kind = "power", stat = "gain", name = "Quick Mind", line = "More power from fights and training", times = 1.03, unit = "x" })
 add({ id = "power.luck", kind = "power", stat = "luck", name = "Luck", line = "Better beasts from the forge", adds = Grind.Luck.step, price = 60, growth = 1.6, unit = "%" })
-add({ id = "power.bag", kind = "power", stat = "bag", name = "Bigger Bag", line = "Carry more loot home", adds = Grind.Bag.step, price = 40, growth = 1.5, unit = "n" })
+add({ id = "power.bag", kind = "power", stat = "bag", name = "Bigger Bag", line = "Carry more loot home", adds = Grind.Bag.step, price = 40, growth = 1.7, unit = "n" })
 add({ id = "power.reach", kind = "power", stat = "reach", name = "Long Arms", line = "Pick up loot from farther away", adds = 1, price = 50, growth = 1.7, most = 25, unit = "n" })
+
+add({ id = "charm.lucky", kind = "charm", charm = "lucky", name = "Lucky Ink", line = "Twice the luck for one beast", waves = 20, growth = 1.03 })
+add({ id = "charm.ultra", kind = "charm", charm = "ultra", name = "Ultra Luck", line = "One beast of rank S or SS, for sure", waves = 400, growth = 1.15 })
 
 return list
