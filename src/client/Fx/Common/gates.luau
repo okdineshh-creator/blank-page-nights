@@ -20,8 +20,14 @@ local function flat(at: Vector3, lift: number?): CFrame
 	return CFrame.new(at.X, at.Y + (lift or 0.14), at.Z)
 end
 
--- One broken piece of the wall: dark glass with a lit edge.
+-- One broken piece of the wall: dark glass with a lit edge. The player stands in the rain of pieces, so one that comes too
+-- close to the camera shrinks away before it can cover the view.
 local function pane(d: Draw, cf: CFrame, width: number, height: number, light: Color3, alpha: number)
+	local room = math.clamp(((d.eye.Position - cf.Position).Magnitude - 6) / 13, 0, 1)
+	width, height = width * room, height * room
+	if width < 0.05 then
+		return
+	end
 	d:box(cf, Vector3.new(width, height, 0.34), GLASS, alpha, "smooth")
 	d:box(cf, Vector3.new(width + 0.34, height + 0.34, 0.2), light, alpha)
 	if not d.low then
@@ -100,7 +106,7 @@ local function burst(d: Draw, t: number, c: Cast)
 	S.wave(d, flat(foot, 0.2) * root.Rotation, Ease.at(t, 0.1, 1.2), 4, 62, 8, c.color.main, 1, S.ink, 170)
 	S.wave(d, flat(foot, 0.26) * root.Rotation, Ease.at(t, 0.2, 1.35), 3, 48, 3, c.color.light, 1, nil, 170)
 	S.scraps(d, heart, t - 0.08, { n = 26, seed = c.seed, speed = 60, up = 20, size = 1.6, life = 1.9, color = S.paper, color2 = c.color.light, fall = 7 })
-	S.puffs(d, c, foot, t - 0.1, { n = 12, bunch = 3, size = 7, spread = 26, rise = 4, life = 1.1, color = S.paper:Lerp(c.color.main, 0.25), seed = c.seed })
+	S.puffs(d, c, foot, t - 0.1, { n = 11, bunch = 3, size = 5.4, spread = 26, rise = 4, life = 1, alpha = 0.55, color = S.paper:Lerp(c.color.main, 0.25), seed = c.seed }) -- thin: the player stands in it
 	d:light(heart, c.color.light, 60, 3 * open)
 end
 
