@@ -29,8 +29,8 @@ end
 -- the sign and the words of a boost: a clan's, a knight's or all of yours together
 local BOOST: { [string]: { icon: string, plus: string, words: string } } = {
 	damage = { icon = "power", plus = "+", words = "damage" }, ink = { icon = "ink", plus = "+", words = "ink" },
-	xp = { icon = "xp", plus = "+", words = "XP" }, health = { icon = "health", plus = "+", words = "health" },
-	speed = { icon = "hourglass", plus = "", words = "shorter waits" }, luck = { icon = "altar", plus = "+", words = "luck on books" },
+	gain = { icon = "up", plus = "+", words = "power gain" }, health = { icon = "health", plus = "+", words = "health" },
+	speed = { icon = "hourglass", plus = "", words = "shorter waits" }, luck = { icon = "luck", plus = "+", words = "luck" },
 	torn = { icon = "page", plus = "+", words = "torn pages" }, ultimate = { icon = "burst", plus = "", words = "sooner ultimate" },
 }
 

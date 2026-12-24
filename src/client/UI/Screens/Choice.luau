@@ -6,6 +6,7 @@ local Theme = require(Shared:WaitForChild("Theme"))
 local Parts = script.Parent.Parent.Parts
 local Button = require(Parts.Button)
 local Fit = require(Parts.Fit)
+local Keys = require(Parts.Keys)
 local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
@@ -35,9 +36,15 @@ function Choice.open(title: string, items: { Item }, onTake: (string) -> (), wai
 	Motion.to(paper, "quick", { BackgroundTransparency = 0 })
 
 	local roomy = H > 480
-	local picture = if roomy then math.min(300, W / 5) else 140
-	local top = if roomy then H * 0.16 else 53 -- where the picture starts
-	local low = H - (if roomy then 60 else 34) -- where the strip's words end
+	local picture = if roomy then math.min(300, W / 5, H * 0.36) else 140
+	local top = if roomy then math.max(92, H * 0.16) else 53 -- where the picture starts
+	local low = H - (if H > 620 then 60 elseif roomy then 22 else 34) -- where the strip's words end
+	local longest = 1
+	for _, item in items do
+		longest = math.max(longest, #item.name)
+	end
+	-- the names fit into their strips on every screen
+	local size = if roomy then math.min(78, H * 0.11, W / #items * 3 / longest) else 39
 	local strips: { any } = {}
 	local open: number? = nil
 	local taken = false
@@ -104,8 +111,7 @@ function Choice.open(title: string, items: { Item }, onTake: (string) -> (), wai
 		item.art(art, picture)
 		Motion.sway(art, 1.5 + i * 0.13, { Position = at(0.5, 0, 0, top + picture / 2 - 5) })
 
-		local size = if roomy then 78 else 39
-		local nameY = if roomy then top + picture + 30 else top + picture - 3
+		local nameY = if roomy then top + picture + H * 0.04 - 4 else top + picture - 3
 		local caption = Make.box(words, at(0, 400, 0, size + 38), at(0.5, 0, 0, nameY), { AnchorPoint = Vector2.new(0.5, 0), Name = "Title" })
 		local wordScale = Make.new("UIScale", caption, { Scale = 1 })
 		local name = Make.text(caption, "title", size, item.name, C.white, { Size = at(1, 0, 0, size), TextXAlignment = CENTER })
@@ -164,6 +170,7 @@ function Choice.open(title: string, items: { Item }, onTake: (string) -> (), wai
 	Make.text(head, "title", if roomy then 42 else 29, title, C.parchment, { TextXAlignment = CENTER, ZIndex = 3 })
 	Motion.pop(head, 0.6, "normal")
 	Link.sound("ui.slash")
+	Keys.walk(front)
 
 	return function()
 		back:Destroy()

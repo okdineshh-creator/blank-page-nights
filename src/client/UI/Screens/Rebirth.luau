@@ -14,6 +14,7 @@ local Parts = script.Parent.Parent.Parts
 local Bar = require(Parts.Bar)
 local Burst = require(Parts.Burst)
 local Button = require(Parts.Button)
+local Chapter = require(Parts.Chapter)
 local Fit = require(Parts.Fit)
 local Icon = require(Parts.Icon)
 local Link = require(Parts.Link)
@@ -29,17 +30,6 @@ local RIGHT = Enum.TextXAlignment.Right
 local MIDDLE = Vector2.new(0.5, 0.5)
 local SHOWN = 6 -- chapters side by side
 local STEP = Config.Level.rebirth -- levels for one rebirth
-
--- the sign and the magic of a chapter, and the page where you use it
-local LOOK: { [string]: { icon: string, magic: any, go: string?, word: string? } } = {
-	twin = { icon = "twin", magic = E.glass, go = "book", word = "Pick a book" },
-	notes = { icon = "quill", magic = E.air },
-	colossus = { icon = "giant", magic = E.earth },
-	red = { icon = "ink", magic = E.fire, go = "map", word = "Pick a curse" },
-	slow = { icon = "hourglass", magic = E.frost },
-	pen = { icon = "star", magic = E.sound },
-}
-local BLANK = { icon = "page", magic = E.ink, go = nil, word = nil }
 
 local Rebirth = {}
 
@@ -104,7 +94,7 @@ local function left(page: Frame, spread: any, api: any)
 	end
 	local coming = Chapters.next(view)
 	if coming.at == view.rebirths + 1 then
-		local look = LOOK[coming.id] or BLANK
+		local look = Chapter.look(coming.id)
 		table.insert(cells, { icon = look.icon, word = coming.name, from = "", to = `Power x{coming.times}`, color = look.magic.main })
 	end
 	local each = (w - 8 * (#cells - 1)) / #cells
@@ -153,7 +143,7 @@ end
 -- one chapter as a small seal in the row
 local function seal(page: Frame, view: any, n: number, x: number, y: number, w: number, h: number, on: boolean, fn: () -> ())
 	local chapter = Chapters.get(n)
-	local look = LOOK[chapter.id] or BLANK
+	local look = Chapter.look(chapter.id)
 	local open, coming = view.rebirths >= chapter.at, Chapters.count(view) + 1 == n
 	local b = Button.bare(page, at(0, w, 0, h), at(0, x, 0, y), fn)
 	b.Name = chapter.name
@@ -187,7 +177,7 @@ end
 -- the chosen chapter: what it does, how much stronger it makes you, and the five rebirths that lead to it
 local function chapterPlate(page: Frame, view: any, n: number, y: number, w: number, h: number, roomy: boolean, api: any)
 	local chapter = Chapters.get(n)
-	local look = LOOK[chapter.id] or BLANK
+	local look = Chapter.look(chapter.id)
 	local open = view.rebirths >= chapter.at
 	local plate = Plate.panel(page, at(0, w, 0, h), at(0, Page.pad, 0, y), look.magic.deep:Lerp(C.ink, 0.35), 2.4)
 	plate.ClipsDescendants = true
@@ -234,7 +224,7 @@ local function chapterPlate(page: Frame, view: any, n: number, y: number, w: num
 	Burst.motes(plate, look.magic.light, 5)
 end
 
--- the gifts: the next one and the one after it, on big screens also the last one you got
+-- the gifts: the next one and the one after it, and with enough room also the last one you got
 local function gifts(page: Frame, view: any, spread: any, y: number, w: number, h: number)
 	local pad, roomy = Page.pad, spread.roomy
 	local perks = Config.Rebirth.perks :: { any }
@@ -245,8 +235,8 @@ local function gifts(page: Frame, view: any, spread: any, y: number, w: number, 
 			break
 		end
 	end
-	local count = if roomy then 3 else 2
-	local first = math.clamp(if roomy then coming - 1 else coming, 1, math.max(1, #perks - count + 1))
+	local count = if h > 180 then 3 else 2
+	local first = math.clamp(if count == 3 then coming - 1 else coming, 1, math.max(1, #perks - count + 1))
 	local gap = if roomy then 8 else 5
 	local rowH = (h - gap * (count - 1)) / count
 	for i = first, math.min(#perks, first + count - 1) do

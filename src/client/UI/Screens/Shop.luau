@@ -5,6 +5,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
+local Power = require(Shared:WaitForChild("Rules"):WaitForChild("Power"))
 local Rules = require(Shared:WaitForChild("Rules"):WaitForChild("Shop"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
@@ -31,9 +32,11 @@ local Shop = {}
 -- the sign of each thing and the magic whose colours it wears
 local LOOK: { [string]: { icon: string, magic: string } } = {
 	doubleInk = { icon = "ink", magic = "ink" }, doubleXp = { icon = "xp", magic = "storm" }, secondBeast = { icon = "beast", magic = "earth" },
-	extraAlly = { icon = "allies", magic = "water" }, vip = { icon = "crown", magic = "sound" }, everything = { icon = "gift", magic = "glass" },
+	extraAlly = { icon = "allies", magic = "air" }, vip = { icon = "crown", magic = "sound" }, everything = { icon = "gift", magic = "glass" },
 	starter = { icon = "gift", magic = "earth" }, power30 = { icon = "power", magic = "fire" }, levels10 = { icon = "up", magic = "frost" },
 	levels30 = { icon = "up", magic = "water" }, catchUp = { icon = "map", magic = "air" }, party = { icon = "xp", magic = "sound" },
+	bigBag = { icon = "bag", magic = "earth" }, giantBag = { icon = "bag", magic = "fire" }, magnet = { icon = "reach", magic = "glass" }, doubleLoot = { icon = "chest", magic = "water" },
+	luckyInk = { icon = "luck", magic = "earth" }, ultraLuck = { icon = "luck", magic = "sound" }, ultraLuck5 = { icon = "luck", magic = "fire" },
 }
 local function look(item: any): (string, any)
 	local l = LOOK[item.id]
@@ -85,9 +88,10 @@ local function facts(view: any, item: any): { { icon: string, word: string } }
 	if item.kind == "pass" then
 		table.insert(out, { icon = "crown", word = "Keep it forever" })
 	else
-		local level = Rules.level(view, item)
-		if level > view.level then
-			table.insert(out, { icon = "up", word = `Level {view.level} to {level}` })
+		-- exactly what a power pack does to your own number
+		local before, after = math.floor(Power.steady(view) + 0.5), Rules.power(view, item)
+		if after > before then
+			table.insert(out, { icon = "power", word = `Power {Fmt.number(before)} to {Fmt.number(after)}` })
 		end
 		if item.seconds then
 			table.insert(out, { icon = "hourglass", word = `{item.seconds // 60} minutes` })

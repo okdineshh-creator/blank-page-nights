@@ -149,9 +149,9 @@ local function place(page: Frame, spread: any, clean: any, api: any, n: number)
 	local seal = if roomy then 25 else 18
 	Page.chip(panel, `Level {n}`, C.goldPale, at(1, -seal * 2.5, 0, seal * 1.05), seal, seal * 3.6, { ZIndex = 4 })
 
-	-- the power its first wave asks for
+	-- the power it asks for
 	local y = pad + tall + gap
-	local need = level.base * Config.Steps.first
+	local need = level.base
 	local big = if roomy then 40 else 26
 	Page.label(page, "Power needed", pad + 1, y, w / 2)
 	local number = Make.word(page, "number", big, Fmt.number(need), C.textOnPage, { Position = at(0, pad, 0, y + (if roomy then 18 else 15)) })

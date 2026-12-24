@@ -276,7 +276,7 @@ function draw(n, parent, px, py) {
   const box = clip ? el("div", { position: "absolute", inset: "0", overflow: "hidden", borderRadius: group ? r + "px" : "0" }, e) : e;
   for (const s of strokes) if (!textStroke.includes(s)) strokeBox(e, n, s, r);
   if (n.c === "ImageLabel" || n.c === "ImageButton" || n.c === "ViewportFrame") {
-    const name = n.a && n.a.Preview, link = get(n, "Image", ""), src = pictures[name] || pictures[link] || (link.startsWith("rbxthumb://type=Avatar") ? pictures.player : null);
+    const name = n.a && n.a.Preview, link = get(n, "Image", ""), src = pictures[name] || (name && pictures[name.replace(/_\d+$/, "")]) || pictures[link] || (link.startsWith("rbxthumb://type=Avatar") ? pictures.player : null);
     const a = 1 - get(n, "ImageTransparency", 0);
     if (src && a > 0) { const im = el("img", { position: "absolute", inset: "0", width: "100%", height: "100%", objectFit: get(n, "ScaleType", "Stretch") === "Crop" ? "cover" : "contain", opacity: a, borderRadius: r + "px" }, box); im.src = src; const t = get(n, "ImageColor3", [1, 1, 1]); if (t[0] + t[1] + t[2] < 0.6) im.style.filter = "brightness(0)"; }
   }
@@ -332,7 +332,7 @@ window.device = (root, scene, W, H) => {
   }
   // the chat, open at the start on computers and tablets
   if (W > 900 && !d.noChat) {
-    const chat = el("div", { position: "absolute", left: "8px", top: "66px", width: Math.min(475, W * 0.4) * 0.7 + "px", height: Math.min(275, H * 0.4) * 0.7 + "px", borderRadius: "8px", background: "rgba(25,27,29,.35)", color: "#fff", font: "500 14px Figtree", padding: "10px", boxSizing: "border-box", textShadow: "0 0 2px #000" }, root);
+    const chat = el("div", { position: "absolute", left: "8px", top: "66px", width: Math.min(475, W * 0.4) * (W < 1100 ? 0.6 : 0.7) + "px", height: Math.min(275, H * 0.4) * 0.7 + "px", borderRadius: "8px", background: "rgba(25,27,29,.35)", color: "#fff", font: "500 14px Figtree", padding: "10px", boxSizing: "border-box", textShadow: "0 0 2px #000" }, root);
     chat.textContent = "Chat '/?' or '/help' for a list of chat commands.";
   }
   if (d.left) el("div", { position: "absolute", left: "-14px", top: H / 2 - 80 + "px", width: "42px", height: "160px", borderRadius: "0 20px 20px 0", background: "#000" }, root);

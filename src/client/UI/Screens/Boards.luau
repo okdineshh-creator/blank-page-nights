@@ -132,18 +132,22 @@ local function others(page: Frame, spread: any, rows: { Row }, top: number, from
 		Make.text(page, "body", if roomy then 23 else 17, "Clear waves and grow your power. There is still room on this list.", Page.quiet, { Size = at(0, w, 0, 60), Position = at(0, pad, 0, top + 6), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
 	end
 
-	-- your own place, between the two ways to turn
-	local place: number? = nil
+	-- your own place, between the two ways to turn: in the list, or what the server counted further down
+	local own = (Link.State.boards.mine or {})[kind.id]
+	local place: string? = nil
+	if own then
+		place = if own.rank then Fmt.number(own.rank) elseif own.beyond then `{Fmt.number(own.beyond)}+` else nil
+	end
 	for _, row in rows do
 		if row.id == id then
-			place = row.rank
+			place = tostring(row.rank)
 		end
 	end
 	local y = h + pad - footH
 	local plate = Plate.ink(page, at(0, w, 0, footH), at(0, pad, 0, y), { alpha = 1, inset = 3, gem = 6 })
 	local size = if roomy then 24 else 17
-	Make.text(plate, "number", size, if place then `You are number {place}` else "You, not on the list yet", C.textOnInk, { Size = at(1, 0, 0, size), Position = at(0, 0, 0.5, -size * 0.98), TextXAlignment = CENTER })
-	Make.text(plate, "label", size * 0.84, `{Fmt.number((view :: any)[kind.mine] or 0)} {string.lower(kind.word)}`, C.goldPale, { Size = at(1, 0, 0, size), Position = at(0, 0, 0.5, 0), TextXAlignment = CENTER })
+	Make.text(plate, "number", size, if place then `You are number {place}` else "Not on the list yet", C.textOnInk, { Size = at(1, 0, 0, size), Position = at(0, 0, 0.5, -size * 0.98), TextXAlignment = CENTER })
+	Make.text(plate, "label", size * 0.84, `{Fmt.number(if own then own.value else (view :: any)[kind.mine] or 0)} {string.lower(kind.word)}`, C.goldPale, { Size = at(1, 0, 0, size), Position = at(0, 0, 0.5, 0), TextXAlignment = CENTER })
 	for _, side in { "left", "right" } do
 		local way = if side == "left" then -1 else 1
 		local goal = from + way * count

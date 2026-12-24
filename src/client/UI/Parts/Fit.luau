@@ -30,8 +30,8 @@ local function measure()
 	local w, h = math.max(size.X, 320), math.max(size.Y, 240)
 	Fit.touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 	if Fit.touch then
-		-- phones show 354 to 375 units from top to bottom, tablets about 600
-		Fit.unit = math.clamp(math.min(h / 354, w / 660), 0.72, math.max(1.08, h / 600))
+		-- phones show 354 to 375 units from top to bottom, tablets 720 like a computer
+		Fit.unit = math.clamp(math.min(h / 354, w / 660), 0.72, math.max(1.08, h / 720))
 	else
 		Fit.unit = math.clamp(math.min(h / 720, w / 1000), 0.9, 4) -- never so small that words get hard to read
 	end
@@ -60,6 +60,11 @@ local function later()
 end
 probe:GetPropertyChangedSignal("AbsoluteSize"):Connect(later)
 UserInputService:GetPropertyChangedSignal("MouseEnabled"):Connect(later)
+
+-- how wide something in the middle of the top row can be, between Roblox's buttons and ours
+function Fit.room(ours: number): number
+	return Fit.w - 2 * (math.max(Fit.left, ours) + 8)
+end
 
 -- units to whole pixels
 function Fit.px(units: number): number

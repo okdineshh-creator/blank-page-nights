@@ -7,7 +7,9 @@ local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
-local Power = require(Shared:WaitForChild("Rules"):WaitForChild("Power"))
+local Rules = Shared:WaitForChild("Rules")
+local Levels = require(Rules:WaitForChild("Levels"))
+local Power = require(Rules:WaitForChild("Power"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
 local Fit = require(Parts.Fit)
@@ -22,6 +24,7 @@ local at, px = Fit.at, Fit.px
 local MIDDLE = Vector2.new(0.5, 0.5)
 local WIDE, HIGH = 218, 58
 local WORDS = { Easy = C.easy, Fair = C.fair, Hard = C.hard }
+local SIGN: { [string]: string } = { skills = "star" }
 
 local Prompts = {}
 
@@ -34,11 +37,12 @@ local function wordsOf(go: string, name: string, action: string): (string, strin
 		return name, action, C.goldPale, nil
 	end
 	local view = Link.State and Link.State.view
-	if not area.open then
-		return area.name, "Still sealed", C.oldPage, "lock"
+	local n = if view and area.open then Levels.of(view, area.id) else nil
+	if not n then
+		return area.name, if area.open then "Win the level before it" else "Still sealed", C.oldPage, "lock"
 	end
-	local word = if view then Power.word(view.power, area.base) else "Fair"
-	return area.name, `{action}, power {Fmt.number(area.base)}`, (WORDS :: any)[word] or C.goldPale, Icon.ofElement(area.element)
+	local base = Levels.get(n).base
+	return Levels.name(n), `Level {n}, power {Fmt.number(base)}`, (WORDS :: any)[Power.word(view.power, base)] or C.goldPale, Icon.ofElement(area.element)
 end
 
 -- draws the sign itself. key = what to press, "" on phones
@@ -55,7 +59,7 @@ function Prompts.draw(parent: Instance, go: string, name: string, action: string
 	if key ~= "" then
 		Make.text(seal, "number", if #key > 1 then 17 else 25, key, C.parchment, { TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 })
 	else
-		local sign = Icon.draw(seal, mark or (if Icon.marks[go] then go else "right"), 23, C.parchment, C.ink)
+		local sign = Icon.draw(seal, mark or SIGN[go] or (if Icon.marks[go] then go else "right"), 23, C.parchment, C.ink)
 		sign.AnchorPoint, sign.Position, sign.ZIndex = MIDDLE, UDim2.fromScale(0.5, 0.5), 4
 	end
 	local words = Make.box(box, at(1, -HIGH - 26, 1, 0), at(0, HIGH + 10, 0, 0), { ZIndex = 3, Name = "Words" })

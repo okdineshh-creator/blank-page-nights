@@ -24,6 +24,7 @@ export type Spread = {
 	clear: number, -- how far Roblox's own buttons reach into the top of the left page
 	color: Color3, -- of the chapter that is open
 	left: Frame, right: Frame, -- what is written on the pages. New ones after every turn
+	gui: ScreenGui,
 	turn: (self: Spread, id: string, back: boolean?) -> (),
 	mark: (self: Spread, id: string, on: boolean) -> (),
 	close: (self: Spread) -> (),
@@ -41,7 +42,7 @@ end
 function Spread.open(tabs: { Tab }, first: string, onTab: (string) -> (), onClose: () -> ()): Spread
 	local w, h = Spread.size()
 	local behind = Fit.layer("MenuBack", Theme.Layer.menu - 1, true)
-	local dim = Make.new("TextButton", behind, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.ink, BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Name = "Dim" })
+	local dim = Make.new("TextButton", behind, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.ink, BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Selectable = false, Name = "Dim" })
 	Motion.to(dim, "quick", { BackgroundTransparency = 0.38 })
 	dim.Activated:Connect(onClose)
 	local blur = Make.new("BlurEffect", Lighting, { Name = "MenuBlur", Size = 0 })

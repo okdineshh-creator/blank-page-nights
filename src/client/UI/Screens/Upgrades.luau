@@ -28,11 +28,15 @@ local ELEMENT = Content.element
 
 local Upgrades = {}
 
--- icon and colour of each
-local LOOKS: { [string]: { icon: string, color: Color3 } } = {
-	strength = { icon = "power", color = ELEMENT.fire.main }, life = { icon = "health", color = C.danger }, ink = { icon = "ink", color = ELEMENT.ink.main },
-	gain = { icon = "star", color = ELEMENT.storm.main }, luck = { icon = "luck", color = Content.rank.E.color }, bag = { icon = "bag", color = ELEMENT.earth.main },
-	reach = { icon = "reach", color = ELEMENT.water.main },
+-- icon, colour and what it does in two or three words, so that it fits on every phone
+local LOOKS: { [string]: { icon: string, color: Color3, line: string } } = {
+	strength = { icon = "power", color = ELEMENT.fire.main, line = "Hit harder" },
+	life = { icon = "health", color = C.danger, line = "More health" },
+	ink = { icon = "ink", color = ELEMENT.ink.main, line = "More ink" },
+	gain = { icon = "star", color = ELEMENT.storm.main, line = "Faster power" },
+	luck = { icon = "luck", color = Content.rank.E.color, line = "Better beasts" },
+	bag = { icon = "bag", color = ELEMENT.earth.main, line = "Carry more loot" },
+	reach = { icon = "reach", color = ELEMENT.water.main, line = "Longer reach" },
 }
 local LEFT, RIGHT = { "strength", "life", "ink", "gain" }, { "luck", "bag", "reach" }
 
@@ -68,7 +72,8 @@ local function row(page: Frame, x: number, y: number, w: number, h: number, stat
 	-- name, what it does, and the two numbers
 	local level = Loot.level(view, recipe.id)
 	local now, next_ = Rule.gain(view, recipe.id)
-	local left = stone + (if roomy then 40 else 17)
+	local narrow = w < 430 -- phones and tablets
+	local left = stone + (if not roomy then 17 elseif narrow then 28 else 40)
 	local buyW = if roomy then 126 else 84
 	local room = w - left - buyW - (if roomy then 22 else 11)
 	local big, small = if roomy then 32 else 21, if roomy then 20 else 15
@@ -77,10 +82,10 @@ local function row(page: Frame, x: number, y: number, w: number, h: number, stat
 	local top = (h - block) / 2
 	Page.loud(panel, "title", big, recipe.name, C.white, { Size = at(0, room, 0, big), Position = at(0, left, 0, top), ZIndex = 3 })
 	if tall then
-		Page.loud(panel, "label", small, recipe.line, C.parchment, { Size = at(0, room, 0, small + 2), Position = at(0, left, 0, top + big + 1), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 })
+		Page.loud(panel, "label", small, look.line, C.parchment, { Size = at(0, room, 0, small + 2), Position = at(0, left, 0, top + big + 1), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 })
 	end
 	local line = Make.box(panel, at(0, room, 0, small + 2), at(0, left, 0, top + block - small - 1), { ZIndex = 3 })
-	Make.list(line, true, if roomy then 9 else 6)
+	Make.list(line, true, if narrow then 6 else 9)
 	local most = recipe.most ~= nil and level >= recipe.most
 	for i, words in { `Level {level}`, amount(recipe, now), if most then "" else amount(recipe, next_) } do
 		if words ~= "" then
@@ -186,15 +191,16 @@ function Upgrades.build(spread: any, clean: any, api: any)
 		local y = h + pad - noteH
 		local mark = Page.sign(two, "luck", noteH * 0.52, Content.rank.E.color, at(0, pad + 4, 0, y + noteH * 0.24))
 		mark.Name = "Luck"
-		local words = {}
-		for i, from in view.luckFrom or {} do
-			if i <= 3 and from.amount > 0 then
-				table.insert(words, `{from.words} +{Fmt.percent(from.amount)}`)
+		-- as many of its sources as fit in one line
+		local textX, words = pad + noteH * 0.86, ""
+		for _, from in view.luckFrom or {} do
+			local more = (if words == "" then "" else words .. ", ") .. `{from.words} +{Fmt.percent(from.amount)}`
+			if from.amount > 0 and #more * small * 0.42 < w - noteH then
+				words = more
 			end
 		end
-		local textX = pad + noteH * 0.86
 		Make.text(two, "number", small * 1.2, `Your luck is x{string.format("%.2f", view.luck or 1)}`, C.textOnPage, { Size = at(0, w - noteH, 0, small * 1.2), Position = at(0, textX, 0, y + noteH / 2 - small * 1.2) })
-		Make.text(two, "label", small, if #words > 0 then table.concat(words, ", ") else "Beat enemies and raise Luck", Page.quiet, { Size = at(0, w - noteH * 0.9, 0, small + 2), Position = at(0, textX, 0, y + noteH / 2 + 1), TextTruncate = Enum.TextTruncate.AtEnd })
+		Make.text(two, "label", small, if words ~= "" then words else "Beat enemies and raise Luck", Page.quiet, { Size = at(0, w - noteH * 0.9, 0, small + 2), Position = at(0, textX, 0, y + noteH / 2 + 1), TextTruncate = Enum.TextTruncate.AtEnd })
 	end
 	draw()
 	clean:add(State.on("*", function(_, old)

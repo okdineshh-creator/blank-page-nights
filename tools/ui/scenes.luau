@@ -151,20 +151,26 @@ local function during(settle, more)
 		return { settle = settle, world = out.world }
 	end }
 end
-Scenes.level = during(0.55, function(stage)
-	stage.State.set({ level = 7, xp = 40 })
-end)
-Scenes.spell = during(0.6, function(stage)
-	stage.State.set({ level = 10, xp = 40 })
+Scenes.level = during(1.1, function(stage)
+	stage.State.set({ level = 7 })
 end)
 Scenes.reborn = during(1.6, function(stage)
-	stage.State.set({ rebirths = 3, level = 1, xp = 0 })
+	stage.State.set({ rebirths = 3 })
+end)
+-- the fifth one opens Twin Books: the giant book itself is drawn by the world
+Scenes.chapterOpens = during(1.2, function(stage)
+	stage.State.view.rebirths = 4
+	stage.State.set({ rebirths = 5 })
+end)
+Scenes.chapterOpen = during(4.6, function(stage)
+	stage.State.view.rebirths = 4
+	stage.State.set({ rebirths = 5 })
 end)
 Scenes.pay = during(0.75, function(stage)
-	stage.Run.fire("clear", { ink = 340, xp = 128, torn = 0 })
+	stage.Run.fire("clear", { ink = 340, power = 128, torn = 0 })
 end)
 Scenes.payFly = during(0.5, function(stage)
-	stage.Run.fire("clear", { ink = 340, xp = 128, torn = 2 })
+	stage.Run.fire("clear", { ink = 340, power = 128, torn = 2 })
 	stage.State.set({ ink = 640 })
 	stage.run(1.05)
 	stage.place()
@@ -232,7 +238,7 @@ local function lesson(scene, id, info, settle)
 	end }
 end
 Scenes.guideWalk = lesson("town", "walk", { count = 1, of = 6 })
-Scenes.guideBarrier = lesson("first", "barrier", { count = 2, of = 6 })
+Scenes.guideBarrier = lesson("gateFirst", "barrier", { count = 2, of = 9 })
 Scenes.guideDodge = lesson("first", "dodge", { count = 4, of = 6 })
 Scenes.guideBurst = lesson("first", "burst", { count = 5, of = 6 })
 Scenes.guideLoot = lesson("gate", "loot", { count = 6, of = 9 })
@@ -296,6 +302,29 @@ Scenes.mapNew = page("map", "early")
 Scenes.mapShut = page("map", "mid", nil, 13)
 Scenes.mapLate = page("map", "late")
 
+-- the same with a controller in the hand: the gold frame shows which button is chosen
+local function pad(name, player, after)
+	return { play = function(stage)
+		stage.Input.device = "pad"
+		stage.State.play(player)
+		stage.UI.start()
+		stage.run(0.3)
+		stage.UI.open(name)
+		stage.run(1)
+		if after then
+			after(stage)
+			stage.run(0.4)
+		end
+		local chosen = assert(stage.service("GuiService").SelectedObject, "nothing is chosen")
+		local frame = stage.Keys.frame:Clone()
+		frame.ZIndex = 20
+		frame.Parent = chosen
+		return { settle = 0.7, world = { element = "sound", colour = 0.8 } }
+	end }
+end
+Scenes.padHome = pad("home", "mid")
+Scenes.padForge = pad("forge", "mid")
+
 -- ───────────── the first minute ─────────────
 local function start(name, patch)
 	return { play = function(stage)
@@ -332,6 +361,26 @@ Scenes.train = page("train", "mid")
 Scenes.book = page("book", "mid")
 Scenes.bookEarly = page("book", "early", nil, "blankBook")
 Scenes.bookLate = page("book", "late", nil, "matchbook")
+-- with Twin Books open: the second one, and one more that could be it
+for name, look in { bookTwin = "second", bookOther = "other" } do
+	Scenes[name] = { play = function(stage)
+		local second, other = "", ""
+		stage.State.players.twin = function()
+			local p = stage.State.players.late()
+			for id in p.books do
+				if id ~= p.book and second == "" then
+					second = id
+				elseif id ~= p.book then
+					other = id
+				end
+			end
+			p.chapters = { twin = second, curse = 0, notes = {}, gauge = 0 }
+			return p
+		end
+		stage.State.players.twin()
+		return page("book", "twin", nil, if look == "second" then second else other).play(stage)
+	end }
+end
 Scenes.altar = page("altar", "mid")
 Scenes.altarEarly = page("altar", "early")
 Scenes.chances = page("chances", "mid", nil, "altar")
@@ -402,7 +451,7 @@ Scenes.signs = { play = function(stage)
 	stage.State.play("mid")
 	local Prompts, Fit = stage.need("UI/Screens/Prompts"), stage.need("UI/Parts/Fit")
 	local gui = Fit.layer("Sheet", 1)
-	for i, p in { { "altar", "Altar", "Roll a book", "E" }, { "library", "Endless Library", "Open a vessel", "" }, { "rebirth", "The Blank Page", "Rebirth", "E" }, { "area:chimewick", "", "Enter", "E" }, { "area:saltstair", "", "Break in", "" }, { "area:sleepingGiant", "", "Enter", "E" } } do
+	for i, p in { { "sell", "The Relic Trader", "Sell loot", "E" }, { "forge", "The Forge", "Forge", "" }, { "skills", "The Spell Oak", "Learn", "" }, { "bag", "Your Bag", "Open", "" }, { "train", "Training Yard", "Train a beast", "" }, { "rebirth", "Rebirth Bell", "Be reborn", "" }, { "area:chimewick", "", "Go in", "E" }, { "area:kilnDeep", "", "Go in", "" }, { "area:sleepingGiant", "", "Go in", "E" } } do
 		local cell = stage.need("UI/Parts/Make").box(gui, Fit.at(0, 238, 0, 74), Fit.at(0.5, -370 + ((i - 1) % 3) * 246, 0, 110 + ((i - 1) // 3) * 80))
 		Prompts.draw(cell, p[1], p[2], p[3], p[4])
 	end
@@ -410,6 +459,20 @@ Scenes.signs = { play = function(stage)
 	stage.UI.toast("Not enough ink", "bad")
 	stage.UI.bars(true)
 	return { settle = 0.9, world = { element = "sound", colour = 0.8 } }
+end }
+
+-- what floats above players
+Scenes.tags = { play = function(stage)
+	local out = Scenes.town.play(stage)
+	local Tags, Fit, Make = stage.need("UI/Screens/Tags"), stage.need("UI/Parts/Fit"), stage.need("UI/Parts/Make")
+	local gui = Fit.layer("Sheet", 1)
+	for i, look in {
+		{ name = "Dorin", rank = "Squire", power = 52400, clan = "lanternMoths", vip = false }, { name = "Kestrel_09", rank = "Star Knight", power = 8.4e12, clan = "saltHerons", vip = true },
+		{ name = "Mo", rank = "Rookie", power = 168, clan = "pennyHares", vip = false }, { name = "ThornQueen", rank = "First Quill", power = 6.1e21, clan = "thornOwls", vip = true },
+	} do
+		Tags.draw(Make.box(gui, Fit.at(0, 300, 0, 62), Fit.at(0.5, if i % 2 == 1 then -310 else 10, 0, 90 + (i - 1) // 2 * 76)), look)
+	end
+	return { settle = 0.6, world = out.world }
 end }
 
 -- a film that turns through the book: tour1 opens it, the others turn to the next page

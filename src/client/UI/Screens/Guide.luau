@@ -4,6 +4,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
+local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
 local Parts = script.Parent.Parent.Parts
 local Burst = require(Parts.Burst)
 local Button = require(Parts.Button)
@@ -23,7 +24,7 @@ local MID = Enum.TextXAlignment.Center
 type Step = { text: string, icon: string, spot: string?, press: string?, walk: boolean? }
 local STEPS: { [string]: Step } = {
 	walk = { text = "Follow the gold line", icon = "map", walk = true },
-	barrier = { text = "Break the barrier", icon = "burst", spot = "basic", press = "Hold" },
+	barrier = { text = "Break the wall", icon = "wall", spot = "wall", press = "Tap" },
 	wave = { text = "Clear the wave", icon = "power", spot = "basic", press = "Hold" },
 	dodge = { text = "Dodge out of the red mark", icon = "dodge", spot = "dodge", press = "Tap" },
 	burst = { text = "Use your big spell", icon = "burst", spot = "ultimate", press = "Tap" },
@@ -36,15 +37,24 @@ local STEPS: { [string]: Step } = {
 }
 local DONE = 2.6 -- seconds the last line stays
 
-local Guide = {}
+local Guide = { changed = Signal.new() } -- fires when the line comes, moves or goes
+local HIGH = 66 -- the line with its stones
+local LEAST = 330 -- it goes between the buttons at the top when it has this much room there
+local OURS = 130 -- our own buttons at the top right during a run
 
 type Now = { id: string, info: any }
 local now: Now? = nil
 local redraw: ((fresh: boolean) -> ())? = nil
+local low = 0
 
 -- true while a step is shown, so the goal of the town can wait
 function Guide.on(): boolean
 	return now ~= nil and now.id ~= "done"
+end
+
+-- how far down the line reaches, 0 without one
+function Guide.bottom(): number
+	return low
 end
 
 -- shows a step, or ends the tutorial when id is left out
@@ -89,7 +99,7 @@ end
 local function point(gui: Instance, target: GuiObject, way: Vector2, words: string?): Frame
 	local box = Make.box(gui, UDim2.fromScale(1, 1), nil, { Name = "Pointer" })
 	local place = Burst.placeOf(gui, target)
-	local wide = math.max(target.AbsoluteSize.X, target.AbsoluteSize.Y)
+	local wide = if way.X == 0 then target.AbsoluteSize.Y else math.max(target.AbsoluteSize.X, target.AbsoluteSize.Y)
 	local function off(units: number): UDim2
 		local far = wide / 2 + px(units)
 		return place + UDim2.fromOffset(way.X * far, way.Y * far)
@@ -127,7 +137,7 @@ local function point(gui: Instance, target: GuiObject, way: Vector2, words: stri
 	return box
 end
 local function pointAt(gui: Instance, spot: string, target: GuiObject, step: Step): Frame
-	if spot == "home" then
+	if spot == "home" or spot == "wall" then
 		return point(gui, target, Vector2.new(0, 1), nil) -- from below, the line stands above it
 	elseif not Link.thumbs() then
 		-- a row of buttons: the key stands in the line at the top, the drops fall from above
@@ -173,10 +183,10 @@ local function colorOf(step: Step): Color3
 	return if paint and paint:IsA("GuiObject") then paint.BackgroundColor3 else Content.element.paper.deep
 end
 
-local function banner(gui: Instance, step: Step, info: any, top: number, fresh: boolean, skip: () -> ()): Frame
+local function banner(gui: Instance, step: Step, info: any, top: number, room: number, fresh: boolean, skip: () -> ()): Frame
 	local last = step == STEPS.done
 	local key = keyOf(step)
-	local w = math.min(if last then 260 elseif key ~= "" then 500 else 390, Fit.w - 20)
+	local w = math.min(if last then 260 elseif key ~= "" then 500 else 390, room)
 	local color = if last then C.easy else colorOf(step)
 	local box = Make.box(gui, at(0, w, 0, 60), at(0.5, 0, 0, top), { AnchorPoint = Vector2.new(0.5, 0), Name = "Line" })
 	local blade = Plate.blade(box, w - 40, 46, at(0.5, 0, 0, 25), C.ink, { Name = "Paper" }, if last then C.gold else C.pageWhite)
@@ -237,13 +247,26 @@ function Guide.build(clean: any, api: any): ScreenGui
 		table.clear(shown)
 		local step = now
 		if not step then
+			low = 0
+			Guide.changed:fire()
 			return
 		end
 		local kind: Step = STEPS[step.id] or { text = step.info.text or "", icon = "map" }
-		local fighting = Run ~= nil and Run.area ~= nil
-		-- in the town it takes the place of the goal, or sits under the top row where that is too narrow
-		local top = if fighting then 74 elseif Fit.w < 900 then Fit.top + 5 else math.max(4, (Fit.top - 50) / 2)
-		table.insert(shown, banner(gui, kind, step.info, top, fresh, function()
+		local fighting, wall = Run ~= nil and Run.area ~= nil, Run ~= nil and Run.phase == "gate"
+		local room, above = Fit.w - 20, 0
+		-- in a wave it hangs under the marks, at a wall it takes their place and in the town the place of the goal.
+		-- Where the top row is too narrow for it, it sits below
+		if fighting and not wall then
+			above = 74
+		elseif if wall then Fit.room(OURS) < LEAST else Fit.w < 900 then
+			above = Fit.top + 5
+		else
+			above = math.max(4, (Fit.top - 50) / 2)
+			room = Fit.room(if wall then OURS else 0)
+		end
+		low = above + HIGH
+		Guide.changed:fire()
+		table.insert(shown, banner(gui, kind, step.info, above, room, fresh, function()
 			Guide.show()
 			Link.call(Link.Actions, "skipGuide")
 		end))
@@ -251,7 +274,7 @@ function Guide.build(clean: any, api: any): ScreenGui
 			Link.sound(if step.id == "done" then "ui.good" else "ui.step")
 		end
 		if step.id == "done" then
-			Burst.sparks(gui, at(0.5, 0, 0, top + 24), C.gold, { count = 22, reach = 190, size = 14, seconds = 0.8 })
+			Burst.sparks(gui, at(0.5, 0, 0, above + 24), C.gold, { count = 22, reach = 190, size = 14, seconds = 0.8 })
 			task.delay(DONE, function()
 				if turn == mine then
 					now = nil
@@ -265,18 +288,33 @@ function Guide.build(clean: any, api: any): ScreenGui
 		end
 		local spot = kind.spot
 		if spot and not api.isOpen() then
-			-- the button may still be on its way in, so the pointer waits for it to stand still
-			task.delay(0.6, function()
-				local target = targetOf(spot)
-				if turn == mine and target then
-					table.insert(shown, pointAt(gui, spot, target, kind))
+			-- the button may still be on its way in, or give its place to another one: the drops wait until it
+			-- stands still, and follow it
+			task.spawn(function()
+				local before, marked: Vector2?, drops: Frame? = nil :: Vector2?, nil, nil
+				while turn == mine do
+					task.wait(0.3)
+					local target = if turn == mine then targetOf(spot) else nil
+					local place = if target then target.AbsolutePosition else nil
+					local still = place and before and (place - before).Magnitude < 4
+					if target and still and not (marked and drops and ((place :: Vector2) - marked).Magnitude < 14) then
+						if drops then
+							drops:Destroy()
+						end
+						drops, marked = pointAt(gui, spot, target, kind), place
+						table.insert(shown, drops :: Frame)
+					end
+					before = place
 				end
 			end)
 		end
 	end
 	redraw = draw
+	clean:add(function()
+		turn += 1 -- whatever still waits, stops
+	end)
 	if Run then
-		for _, event in { "enter", "leave" } do
+		for _, event in { "enter", "leave", "gate", "round" } do
 			clean:add(Run.on(event, function()
 				if now then
 					draw(false)

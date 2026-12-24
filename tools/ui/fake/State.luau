@@ -175,9 +175,8 @@ State.boardsOf = function()
 		for i, name in names do
 			table.insert(out, { rank = i, id = 1000 + i, name = name, value = math.floor(top * fall ^ (i - 1)) })
 		end
-		table.insert(out, { rank = 48, id = 101, name = "Dorin", value = math.floor(top * 0.004) })
 		return out
 	end
-	return { power = rows(4.2e9, 0.71), ink = rows(8.8e11, 0.64), waves = rows(48210, 0.88) }
+	return { power = rows(4.2e9, 0.71), ink = rows(8.8e11, 0.64), waves = rows(48210, 0.88), mine = { power = { rank = 212, value = 52400 }, ink = { beyond = 1000, value = 1.2e6 }, waves = { rank = 48, value = 192 } } }
 end
 return State

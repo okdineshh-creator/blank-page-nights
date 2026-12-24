@@ -1,15 +1,20 @@
 --!strict
--- "You got stronger." A star with a ribbon for every new level, a richer one when it brings a spell,
--- and a whole blank page for a rebirth.
+-- "You got stronger." A star with a ribbon for every new level, a whole blank page for a rebirth,
+-- and the name of the chapter around the giant book when a rebirth opens one.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
+local Rules = Shared:WaitForChild("Rules")
+local Chapters = require(Rules:WaitForChild("Chapters"))
+local Levels = require(Rules:WaitForChild("Levels"))
 local Parts = script.Parent.Parent.Parts
 local Burst = require(Parts.Burst)
 local Button = require(Parts.Button)
+local Chapter = require(Parts.Chapter)
 local Fit = require(Parts.Fit)
 local Icon = require(Parts.Icon)
+local Keys = require(Parts.Keys)
 local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
@@ -59,16 +64,6 @@ local function ribbon(parent: Instance, position: UDim2, w: number, h: number, e
 	return blade
 end
 
--- the spell a level brings, if it brings one
-local function gift(view: any, from: number): any
-	for slot, need in Config.Skill :: any do
-		if from < need and view.level >= need and Content.book[view.book] then
-			return (Content.spellsOf(view.book) :: any)[slot]
-		end
-	end
-	return nil
-end
-
 -- ───────────── rebirth: the page goes white and is written anew ─────────────
 local function reborn(view: any)
 	local gui = Fit.layer("Reborn", Theme.Layer.reveal, true)
@@ -116,81 +111,145 @@ local function reborn(view: any)
 		for i, p in Config.Rebirth.perks :: any do
 			perk = if (p.at or i) == view.rebirths then p else perk
 		end
-		local more = Config.Rebirth.damagePer * 100
-		local words = if perk then `{perk.name}: {perk.text}` else `+{more}% damage and ink`
+		local words = if perk then `{perk.name}: {perk.text}` else `Damage and ink x{1 + view.rebirths * Config.Rebirth.damagePer}`
 		Make.text(box, "body", 23, words, C.textOnPage, { Size = at(1, 0, 0, 26), Position = UDim2.fromScale(0.5, 0.755), AnchorPoint = MIDDLE, TextXAlignment = MID })
 		local go = Button.gold(box, "Begin again", at(0, 190, 0, 50), at(0.5, -95, 0.87, -25), close, { text = 23 })
+		Keys.walk(gui)
 		Motion.pop(go, 0.4)
 	end)
 	task.delay(8, close)
 end
 
-function Moment.build(clean: any, _: any): ScreenGui
+-- ───────────── a rebirth that opens a Lost Chapter ─────────────
+-- A giant book opens in the world in front of the player, so the middle of the screen stays free
+local BOOK = 3.4 -- seconds the giant book takes
+local function opened(api: any, view: any)
+	local chapter = Chapters.get(Chapters.count(view))
+	local look = Chapter.look(chapter.id)
+	local magic = look.magic
+	local gui = Fit.layer("Reborn", Theme.Layer.reveal, true)
+	local flash = Make.box(gui, UDim2.fromScale(1, 1), nil, { BackgroundColor3 = C.pageWhite, Name = "Flash" })
+	Motion.over(flash, 0.7, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+	Link.sound("ui.reborn")
+	api.cover("reborn", true)
+	local closed = false
+	local function close()
+		if closed then
+			return
+		end
+		closed = true
+		api.cover("reborn", false)
+		for _, item in gui:GetChildren() do
+			if item:IsA("GuiObject") then
+				Motion.over(Make.new("UIScale", item), 0.2, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+			end
+		end
+		task.delay(0.25, gui.Destroy, gui)
+	end
+	-- above the book: that you are reborn, and which chapter this is
+	ribbon(gui, UDim2.fromScale(0.5, 0.075), 330, 38, C.gold, `Rebirth {view.rebirths}, {view.rank}`, 22, C.goldPale, "rebirth")
+	local name = Make.text(gui, "title", 66, chapter.name, C.white, { Size = at(1, 0, 0, 66), Position = UDim2.fromScale(0.5, 0.19), AnchorPoint = MIDDLE, TextXAlignment = MID, Name = "Chapter" })
+	Make.outline(name, C.ink, 3)
+	Motion.pop(name, 1.9, "big")
+	-- below it, once the book has closed: what the chapter does, how much it gives, and on you go
+	task.delay(BOOK, function()
+		if closed then
+			return
+		end
+		local w = math.min(560, Fit.w - 40)
+		local plate = Plate.panel(gui, at(0, w, 0, 96), UDim2.fromScale(0.5, 0.66), magic.deep:Lerp(C.ink, 0.3), 3)
+		plate.AnchorPoint, plate.Name = MIDDLE, "Gift"
+		plate.ClipsDescendants = true
+		Plate.rays(plate, UDim2.fromScale(2, 6), UDim2.fromScale(-0.86, -2.5), magic.main, 0.3, 9)
+		Plate.gem(plate, at(0, 52, 0.5, 0), 74, C.ink)
+		Plate.gem(plate, at(0, 52, 0.5, 0), 64, magic.main, { ZIndex = 2 })
+		local sign = Icon.draw(plate, look.icon, 38, C.white, magic.main, magic.light)
+		sign.AnchorPoint, sign.Position, sign.ZIndex = MIDDLE, at(0, 52, 0.5, 0), 3
+		Motion.beat(sign, 1.4)
+		local times = Make.text(plate, "number", 38, `All power x{chapter.times}`, C.goldPale, { Size = at(1, -110, 0, 40), Position = at(0, 104, 0, 12), ZIndex = 3 })
+		Make.outline(times, C.ink, 2.4)
+		local text = Make.text(plate, "label", 22, chapter.text, C.white, { Size = at(1, -110, 0, 26), Position = at(0, 104, 0, 54), ZIndex = 3 })
+		Make.outline(text, C.ink, 1.6)
+		Motion.pop(plate, 0.6, "big")
+		Burst.sparks(gui, UDim2.fromScale(0.5, 0.66), magic.main, { count = 26, reach = 280, size = 16, seconds = 0.9 })
+		Link.sound("ui.perfect")
+		local go = Button.gold(gui, "Begin again", at(0, 200, 0, 52), at(0.5, -100, 0.87, -26), close, { text = 24 })
+		Keys.walk(gui)
+		Motion.pop(go, 0.4)
+	end)
+	task.delay(BOOK + 8, close)
+end
+
+-- ───────────── a new level ─────────────
+function Moment.build(clean: any, api: any): ScreenGui
 	local gui = clean:add(Fit.layer("Moment", Theme.Layer.menu - 2))
-	local State = Link.State
+	local State, Run = Link.State, Link.Run
 	if not State then
 		return gui
 	end
-	local now: { box: Frame, label: TextLabel, star: Frame, ends: number }? = nil
+	local shown: Frame? = nil
+	local fell = -10 -- when a captain fell. Its name stands in the middle for a moment
 
-	local function leave(card: any)
-		if now == card then
-			now = nil
+	local function leave(box: Frame)
+		if shown == box then
+			shown = nil
 		end
-		-- it shrinks into the clan sign, where the level is kept
-		local target = Link.spots.you
+		-- it shrinks into the button that opens the level, or else into the clan sign
+		local wall = Link.spots.wall
+		local target = if wall and wall.Parent then wall else Link.spots.you
 		local to = if target and target.Parent then Burst.placeOf(gui, target) else UDim2.fromScale(0.5, 1)
-		Motion.over(card.box, 0.3, { Position = to }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		Motion.over(Make.new("UIScale", card.box), 0.3, { Scale = 0.1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In).Completed:Once(function()
-			card.box:Destroy()
+		Motion.over(box, 0.3, { Position = to }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		Motion.over(Make.new("UIScale", box), 0.3, { Scale = 0.1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In).Completed:Once(function()
+			box:Destroy()
 			if target and target.Parent then
-				Motion.beat(target, 1.3)
+				Motion.beat(target, 1.12)
 			end
 		end)
 	end
-	local function levelUp(view: any, from: number)
-		local spell = gift(view, from)
-		if now and not spell then
-			-- another level while the card is still up: count on
-			now.label.Text = tostring(view.level)
-			now.ends = os.clock() + 1.1
-			Motion.beat(now.star, 1.3)
-			return
-		elseif now then
-			now.box:Destroy()
+	-- a star with the number of the level, beside it where that level is. Flat, so it fits under the strip after a wave
+	local function levelUp(view: any)
+		if shown then
+			shown:Destroy()
 		end
-		local book = Content.book[view.book]
-		local element = if book then Content.element[book.element] else nil
-		local color = if spell and element then element.main else C.gold
-		local box = Make.box(gui, at(0, 10, 0, 10), UDim2.fromScale(0.5, 0.345), { AnchorPoint = MIDDLE, Name = "Level" })
-		local badge, label = star(box, at(0.5, 0, 0.5, -18), 88, color, tostring(view.level))
+		local level = Levels.get(view.level)
+		local magic = Content.element[level.area.element]
+		local box = Make.box(gui, at(0, 300, 0, 92), UDim2.fromScale(Fit.pick(0.4, 0.5, 0.5), Fit.pick(0.57, 0.42, 0.42)), { AnchorPoint = MIDDLE, Name = "Level" })
+		shown = box
+		ribbon(box, at(0, 176, 0.5, -19), 210, 36, C.gold, "New level", 24, C.white)
+		ribbon(box, at(0, 186, 0.5, 18), 230, 34, magic.main, Levels.name(view.level), 21, magic.light)
+		local badge = star(box, at(0, 46, 0.5, 0), 92, magic.main, tostring(view.level))
+		badge.ZIndex = 4
 		Motion.pop(badge, 0.1, "big")
-		Burst.sparks(box, at(0.5, 0, 0.5, -18), color, { count = 18, reach = 120, size = 13, seconds = 0.6, z = 0 })
-		Burst.ring(box, at(0.5, 0, 0.5, -18), color, 70, 230, 0.5)
-		if spell and element then
-			ribbon(box, at(0.5, 0, 0.5, 43), 190, 36, element.main, "New spell", 24, C.white)
-			ribbon(box, at(0.5, 0, 0.5, 80), 230, 34, element.main, spell.name or "", 22, element.light, Icon.ofAttack(spell))
-		else
-			ribbon(box, at(0.5, 0, 0.5, 43), 150, 36, color, "Level up", 24, C.white)
-		end
-		Link.sound(if spell then "ui.spell" else "ui.level")
-		local card = { box = box, label = label, star = badge, ends = os.clock() + (if spell then 2.4 else 1.3) }
-		now = card
-		task.spawn(function()
-			while card.box.Parent and os.clock() < card.ends do
-				task.wait(0.1)
-			end
-			if card.box.Parent then
-				leave(card)
+		Burst.sparks(box, at(0, 46, 0.5, 0), magic.main, { count = 18, reach = 120, size = 13, seconds = 0.6, z = 0 })
+		Burst.ring(box, at(0, 46, 0.5, 0), magic.main, 70, 230, 0.5)
+		Link.sound("ui.level")
+		task.delay(2, function()
+			if box.Parent then
+				leave(box)
 			end
 		end)
 	end
 
+	if Run then
+		clean:add(Run.on("captain", function()
+			fell = os.clock()
+		end))
+	end
 	clean:add(State.on("*", function(view: any, old: any)
 		if old.rebirths ~= nil and view.rebirths > old.rebirths then
-			reborn(view)
+			if Chapters.count(view) > Chapters.count({ rebirths = old.rebirths }) then
+				opened(api, view)
+			else
+				reborn(view)
+			end
 		elseif old.level ~= nil and view.level > old.level and gui.Enabled then
-			levelUp(view, old.level)
+			task.delay(0.1, function()
+				-- first the name of the captain, then the star
+				task.wait(math.max(0, fell + 1.9 - os.clock()))
+				if gui.Parent and gui.Enabled then
+					levelUp(view)
+				end
+			end)
 		end
 	end))
 	return gui

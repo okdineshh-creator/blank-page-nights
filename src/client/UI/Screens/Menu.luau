@@ -6,6 +6,7 @@ local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
 local Parts = script.Parent.Parent.Parts
 local Fit = require(Parts.Fit)
+local Keys = require(Parts.Keys)
 local Link = require(Parts.Link)
 local Ready = require(Parts.Ready)
 local Spread = require(Parts.Spread)
@@ -38,9 +39,38 @@ local FIRST = { home = "home", map = "map", loot = "loot", book = "book", team =
 local ORDER = { "home", "rebirth", "map", "loot", "forge", "pages", "power", "book", "skills", "altar", "library", "chances", "beasts", "train", "allies", "shop", "boards", "collection", "settings" }
 
 local spread: Spread.Spread? = nil
+local letGo: { () -> () } = {} -- gives the controller back when the book closes
 local clean = Clean.new()
 local current: string? = nil
 local detail: any = nil
+
+local function release()
+	for _, fn in letGo do
+		fn()
+	end
+	letGo = {}
+end
+
+-- the chapters of the book. The shop only when it has something to sell
+local function chapters(): { Spread.Tab }
+	local list = {}
+	for _, tab in TABS do
+		if tab.id ~= "shop" or Ready.shop(Link.State and Link.State.view) then
+			table.insert(list, tab)
+		end
+	end
+	return list
+end
+-- the chapter before or after the open one
+local function step(api: any, by: number)
+	local page, list = PAGES[current or ""], chapters()
+	for i, tab in list do
+		if page and tab.id == page.tab then
+			Menu.open(api, (FIRST :: any)[list[(i - 1 + by) % #list + 1].id])
+			return
+		end
+	end
+end
 
 local function marks()
 	if not spread then
@@ -83,6 +113,7 @@ end
 function Menu.close()
 	local s = spread
 	spread, current, detail = nil, nil, nil
+	release()
 	clean:clean()
 	if s then
 		s:close()
@@ -95,8 +126,7 @@ function Menu.open(api: any, name: string, more: any?)
 	if not page or Link.showing() then
 		return
 	end
-	local shop = Ready.shop(Link.State and Link.State.view)
-	if name == "shop" and not shop then
+	if name == "shop" and not Ready.shop(Link.State and Link.State.view) then
 		api.toast("Nothing is for sale yet", "plain")
 		return
 	end
@@ -104,18 +134,16 @@ function Menu.open(api: any, name: string, more: any?)
 	local before = current
 	current = name
 	if not spread then
-		local tabs = table.clone(TABS)
-		if not shop then
-			for i, tab in tabs do
-				if tab.id == "shop" then
-					table.remove(tabs, i)
-					break
-				end
-			end
-		end
-		spread = Spread.open(tabs, page.tab, function(tab)
+		local book = Spread.open(chapters(), page.tab, function(tab)
 			Menu.open(api, (FIRST :: any)[tab])
 		end, Menu.close)
+		spread = book
+		letGo = {
+			Keys.walk(book.gui),
+			Keys.hold(function(by)
+				step(api, by)
+			end, Menu.close),
+		}
 		Menu.changed:fire(true)
 	elseif before ~= name then
 		local back = (table.find(ORDER, before or "") or 0) > (table.find(ORDER, name) or 0)
@@ -131,6 +159,7 @@ function Menu.again(api: any)
 	local name, more = current, detail
 	if name and spread then
 		clean:clean()
+		release()
 		spread:close()
 		spread = nil
 		Menu.open(api, name, more)

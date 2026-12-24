@@ -7,6 +7,7 @@ local Parts = script.Parent.Parent.Parts
 local Button = require(Parts.Button)
 local Fit = require(Parts.Fit)
 local Icon = require(Parts.Icon)
+local Keys = require(Parts.Keys)
 local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
@@ -35,6 +36,11 @@ local SWITCHES = {
 local ON_PHONE = 4 -- switches on one page of a phone
 local NAMES = 0.22 -- how much of the width the names of the two volumes take
 local VOLUMES = { { id = "music", word = "Music" }, { id = "sound", word = "Sounds" } }
+
+local KEYS = {
+	{ slot = "basic", word = "Attack" }, { slot = "skill1", word = "First spell" }, { slot = "skill2", word = "Second spell" }, { slot = "special", word = "Beast" },
+	{ slot = "ultimate", word = "Ultimate" }, { slot = "dodge", word = "Dodge" }, { slot = "wall", word = "Break the wall" }, { slot = "book", word = "This book" },
+}
 
 local function put(name: string, value: string)
 	Link.call(Link.Actions, "setting", name, value)
@@ -103,6 +109,22 @@ local function volume(page: Frame, roomy: boolean, item: any, y: number, h: numb
 	paint()
 end
 
+-- which key does what, in two rows of four. Nothing on phones and in a low window
+local function keys(page: Frame, y: number, w: number, h: number)
+	local rowH = (h - 62) / 4
+	if Keys.name("basic") == "" or rowH < 32 then
+		return
+	end
+	Page.title(page, "Your keys", Page.pad, y, 44, w)
+	local size = math.min(28, rowH * 0.66)
+	for i, key in KEYS do
+		local row = Make.box(page, at(0, w / 2, 0, rowH), at(0, Page.pad + (i - 1) // 4 * w / 2, 0, y + 62 + (i - 1) % 4 * rowH), { Name = key.word })
+		Make.list(row, true, 10)
+		Keys.sign(row, key.slot, size, nil, { LayoutOrder = 1 })
+		Make.word(row, "label", size * 0.82, key.word, C.textOnPage, { LayoutOrder = 2 })
+	end
+end
+
 local function left(page: Frame, spread: any)
 	local pad, roomy = Page.pad, spread.roomy
 	local w = spread.w - 2 * pad
@@ -142,6 +164,8 @@ local function left(page: Frame, spread: any)
 		end
 	end)
 	Button.gold(page, "Use", at(0, w - wide - 8, 0, boxH), at(0, pad + wide + 8, 0, y), use, { text = if roomy then 30 else 22 })
+	y += boxH + 22
+	keys(page, y, w, spread.h - pad - y)
 end
 
 -- all switches on a big screen. On a phone four at a time, with a way to turn at the bottom.
@@ -150,7 +174,7 @@ local function right(page: Frame, spread: any, top: number, part: number, turn: 
 	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
 	local count, foot = if roomy then #SWITCHES else ON_PHONE, if roomy then 0 else 40
 	local rowH = (h + pad - top - foot) / count
-	local size = if roomy then 26 else 18
+	local size = if roomy then math.min(26, rowH * 0.4) else 18
 	for i = 1, count do
 		local item = SWITCHES[(part - 1) * count + i]
 		if not item then

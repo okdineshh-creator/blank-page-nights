@@ -9,6 +9,7 @@ local Content = require(Shared:WaitForChild("Content"))
 local Levels = require(Shared:WaitForChild("Rules"):WaitForChild("Levels"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fit = require(script.Parts.Fit)
+local Keys = require(script.Parts.Keys)
 local Link = require(script.Parts.Link)
 local Guide = require(script.Screens.Guide)
 local Menu = require(script.Screens.Menu)
@@ -18,7 +19,7 @@ local Toast = require(script.Screens.Toast)
 
 local UI = {}
 
-local ALWAYS = { "Bars", "Deck", "Hud", "Fight", "BossBar", "Gate", "RoundCard", "Moment", "RunEnd", "Chapters" }
+local ALWAYS = { "Tags", "Bars", "Deck", "Hud", "Fight", "BossBar", "Gate", "RoundCard", "Moment", "RunEnd", "Chapters" }
 local clean = Clean.new()
 local layers: { ScreenGui } = {}
 local covered: { [string]: boolean } = {} -- who is hiding the health bars and buttons right now
@@ -75,8 +76,11 @@ function UI.enter(id: string)
 		Menu.open(UI, "map", id)
 	end
 end
--- where: a page of the book, "area:<id>", "fight" (your best area), "clan" or "bind"
+-- a stall in the lobby can have a name of its own for a page
+local STALLS = { sell = "loot", bag = "loot" }
+-- where: a page of the book, a stall, "area:<id>" or "fight" (your best area)
 function UI.visit(where: string)
+	where = (STALLS :: any)[where] or where
 	local view = Link.State and Link.State.view
 	local area = string.match(where, "^area:(.+)$")
 	if area then
@@ -88,26 +92,27 @@ function UI.visit(where: string)
 	end
 end
 
-local function cover(who: string, on: boolean)
+-- hides the health bars, buttons and numbers for as long as anybody asks for it
+function UI.cover(who: string, on: boolean)
 	covered[who] = if on then true else nil :: any
 	for _, gui in layers do
 		gui.Enabled = next(covered) == nil
 	end
 	-- the tutorial stays in front of the book, but not in front of a show
 	if tutorial then
-		tutorial.Enabled = not covered.show and not covered.start
+		tutorial.Enabled = not (covered.show or covered.start or covered.reborn)
 	end
 end
--- the health bars, buttons and numbers, all at once. Used by the library and the cutscenes
+-- the same for the library and the cutscenes
 function UI.hud(visible: boolean)
-	cover("show", not visible)
+	UI.cover("show", not visible)
 end
 -- the chat window sits where the open book begins, so it waits until the book is closed
 local function chat(on: boolean)
 	pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.Chat, on)
 end
 Menu.changed:connect(function(open)
-	cover("book", open)
+	UI.cover("book", open)
 	chat(not open)
 	Guide.again()
 end)
@@ -126,10 +131,10 @@ local function build()
 			warn(`UI: {name} could not be shown: {result}`)
 		end
 	end
-	cover("none", false)
+	UI.cover("none", false)
 	tutorial = Guide.build(clean, UI)
 	Start.build(clean, function(on)
-		cover("start", on)
+		UI.cover("start", on)
 	end)
 end
 
@@ -151,9 +156,16 @@ function UI.start()
 	-- the chat may talk, but not over half the screen
 	pcall(function()
 		local window: any = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
-		window.HeightScale, window.WidthScale = 0.7, 0.8
+		window.HeightScale, window.WidthScale = 0.7, if Fit.kind == "tablet" then 0.7 else 0.8
 	end)
 	Prompts.start(UI.visit)
+	Keys.start(function()
+		if Menu.isOpen() then
+			UI.close()
+		elseif next(covered) == nil then
+			UI.open("home")
+		end
+	end)
 	build()
 end
 

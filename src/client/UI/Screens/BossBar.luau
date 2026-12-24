@@ -14,6 +14,7 @@ local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Plate = require(Parts.Plate)
+local Guide = require(script.Parent.Guide)
 
 local C = Theme.Color
 local at = Fit.at
@@ -28,12 +29,7 @@ local function outlined(parent: Instance, kind: string, size: number, text: stri
 	return label
 end
 
--- how much room there is between Roblox's buttons on the left and our three on the right
-local OURS = 54 + 54 + 58 + 2 * 7 + 6
-local function roomWide(): number
-	local half = Fit.w / 2 - math.max(Fit.left, OURS) - 8
-	return math.clamp(half * 2, 250, 560)
-end
+local OURS = 54 + 54 + 58 + 2 * 7 + 6 -- our three buttons on the right
 
 -- ───────────── wave: one mark per round of this area ─────────────
 local MARK = { wave = 14, mid = 21, captain = 30 }
@@ -133,7 +129,7 @@ end
 
 function BossBar.build(clean: any, _: any): ScreenGui
 	local gui = clean:add(Fit.layer("BossBar", Theme.Layer.bossBar))
-	local width = roomWide()
+	local width = math.clamp(Fit.room(OURS), 250, 560)
 	local box = Make.box(gui, at(0, width, 0, 66), at(0.5, 0, 0, 3), { AnchorPoint = Vector2.new(0.5, 0), Name = "Top" })
 	local wave, boss = waveView(box), bossView(box, width)
 	local Run = Link.Run
@@ -213,6 +209,12 @@ function BossBar.build(clean: any, _: any): ScreenGui
 			end
 		end
 	end
+	-- at a wall the tutorial has this place for itself
+	local function room()
+		box.Visible = not (Run.phase == "gate" and Guide.on())
+	end
+	clean:add(Guide.changed:connect(room))
+	room()
 	local on = function(event: string, fn: (any) -> ())
 		clean:add(Run.on(event, fn))
 	end

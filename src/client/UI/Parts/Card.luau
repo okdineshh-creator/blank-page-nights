@@ -30,7 +30,7 @@ export type Options = {
 	tier: number?, wait: number?,
 	still: boolean?, -- stands still: for pages with many cards
 }
-export type Card = { box: TextButton, on: (boolean) -> (), use: (boolean) -> (), beat: () -> () }
+export type Card = { box: TextButton, on: (boolean) -> (), use: (boolean, Color3?) -> (), beat: () -> () }
 
 function Card.new(parent: Instance, clean: any, o: Options, fn: (() -> ())?): Card
 	local b = Button.bare(parent, at(0, o.w, 0, o.h), at(0, o.x, 0, o.y), fn or function() end, nil, "ui.tap")
@@ -86,14 +86,14 @@ function Card.new(parent: Instance, clean: any, o: Options, fn: (() -> ())?): Ca
 			edge.Thickness = math.max(1, (if chosen then 3.4 else 2) * Fit.unit)
 			b.ZIndex = if chosen then 3 else 1
 		end,
-		-- the gold stone on the one you use
-		use = function(yes: boolean)
+		-- the gold stone on the one you use, or one of another colour
+		use = function(yes: boolean, color: Color3?)
 			if mark then
 				mark:Destroy()
 				mark = nil
 			end
 			if yes then
-				local new = Plate.gem(b, at(1, -2, 0, 2), math.clamp(o.w * 0.22, 13, 19), C.gold, { ZIndex = 6, Name = "InUse" })
+				local new = Plate.gem(b, at(1, -2, 0, 2), math.clamp(o.w * 0.22, 13, 19), color or C.gold, { ZIndex = 6, Name = "InUse" })
 				Make.stroke(new, C.ink, 1.6)
 				mark = new
 			end

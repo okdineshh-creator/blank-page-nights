@@ -13,6 +13,7 @@ local Burst = require(Parts.Burst)
 local Button = require(Parts.Button)
 local Fit = require(Parts.Fit)
 local Icon = require(Parts.Icon)
+local Keys = require(Parts.Keys)
 local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
@@ -177,13 +178,8 @@ function Fight.build(clean: any, api: any): ScreenGui
 			else well(row, slot, (WIDE :: any)[slot], at(0.5, 0, 1, -62))
 		wells[slot] = w
 		Link.spots[slot] = w.button
-		local label = Link.call(Input, "label", slot) or ""
-		if not thumbs and label ~= "" then
-			local chip = Make.box(w.holder, at(0, 16, 0, 24), UDim2.fromScale(0.5, 1), { AnchorPoint = MIDDLE, BackgroundColor3 = C.pageWhite, AutomaticSize = Enum.AutomaticSize.X, ZIndex = 6, Name = "Key" })
-			Make.corner(chip, 5)
-			Make.stroke(chip, C.ink, 2.2)
-			Make.pad(chip, 7, 0, 7, 0)
-			Make.word(chip, "number", 18, label, C.ink, { Size = UDim2.new(0, 0, 1, 0) })
+		if not thumbs then
+			Keys.sign(w.holder, slot, 24, UDim2.fromScale(0.5, 1), { AnchorPoint = MIDDLE, ZIndex = 6 })
 		end
 		w.button.InputBegan:Connect(function(input)
 			if input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1 then

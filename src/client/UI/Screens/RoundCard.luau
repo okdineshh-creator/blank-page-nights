@@ -216,7 +216,7 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 	on("wild", function(e)
 		local beast = Content.beast[e.beast]
 		if beast then
-			say(if e.first then `{beast.name} trusts you` else `{beast.name} gave up`, Content.element[beast.element].light, 1.8)
+			say(if e.first then `You found {beast.name}` else `{beast.name} gave up`, Content.element[beast.element].light, 1.8)
 		end
 	end)
 	on("down", function(e)

@@ -26,6 +26,19 @@ local Page = {
 
 type Props = { [string]: any }
 
+-- how many cards go in a row, so that they come out as big as they can: columns, width, height
+function Page.grid(count: number, w: number, h: number, gap: number): (number, number, number)
+	local columns, cw, ch = 1, 0, 0
+	for n = 3, count do
+		local rows = math.ceil(count / n)
+		local wide, high = (w - gap * (n - 1)) / n, (h - gap * (rows - 1)) / rows
+		if math.min(wide, high) > math.min(cw, ch) then
+			columns, cw, ch = n, wide, high
+		end
+	end
+	return columns, cw, ch
+end
+
 -- words with an ink edge, readable on any picture
 function Page.loud(parent: Instance, kind: string, size: number, text: string, color: Color3, props: Props?): TextLabel
 	local label = Make.text(parent, kind, size, text, color, props)

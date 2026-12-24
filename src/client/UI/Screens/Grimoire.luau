@@ -5,7 +5,10 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
-local Economy = require(Shared:WaitForChild("Rules"):WaitForChild("Economy"))
+local Rules = Shared:WaitForChild("Rules")
+local Chapters = require(Rules:WaitForChild("Chapters"))
+local Economy = require(Rules:WaitForChild("Economy"))
+local Skills = require(Rules:WaitForChild("Skills"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
@@ -25,37 +28,37 @@ local C = Theme.Color
 local at = Fit.at
 local MIDDLE = Vector2.new(0.5, 0.5)
 local MAX = Config.Book.maxLevel
+local SECOND = Content.element.glass.main -- the colour of the second book
 
 local Grimoire = {}
 
 -- where a book comes from, in a few words
 local function source(book: any): string
-	if book.starter then
-		return "Found at the altar"
-	end
-	for _, boss in Content.boss do
-		if boss.book == book.id then
-			return `{boss.name} or the altar`
-		end
-	end
-	return "Only at the altar"
+	return if Content.recipe["book." .. book.id] then "From the forge or the altar" else "From the altar"
+end
+-- the book that fights beside yours, once Twin Books is open
+local function second(view: any): any
+	local id = Chapters.open(view, "twin") and view.chapters and view.chapters.twin
+	return if id and id ~= "" and id ~= view.book then Content.book[id] else nil
 end
 
 -- ───────────── left page: the book ─────────────
 -- a line of ink with a stone at every level that gives a new cover
 local function track(page: Frame, x: number, y: number, w: number, level: number, color: Color3): Frame
+	local stops = Config.Book.lookLevels
+	local last = stops[#stops]
 	local line = Make.box(page, at(0, w, 0, 5), at(0, x, 0, y), { BackgroundColor3 = C.ink, Name = "Track" })
 	local fill = Make.box(line, UDim2.new(0, 0, 1, -2), UDim2.fromOffset(0, 1), { BackgroundColor3 = color })
-	Motion.to(fill, "big", { Size = UDim2.new((level - 1) / (MAX - 1), 0, 1, -2) })
-	for _, stop in Config.Book.lookLevels do
-		local spot = UDim2.fromScale((stop - 1) / (MAX - 1), 0.5)
+	Motion.to(fill, "big", { Size = UDim2.new(math.min(1, (level - 1) / (last - 1)), 0, 1, -2) })
+	for _, stop in stops do
+		local spot = UDim2.fromScale((stop - 1) / (last - 1), 0.5)
 		Plate.gem(line, spot, 20, C.ink, { ZIndex = 2 })
 		Plate.gem(line, spot, 14, if level >= stop then C.gold else C.oldPage, { ZIndex = 3 })
 	end
 	return line
 end
 
-local function cover(page: Frame, spread: any, clean: any, book: any)
+local function cover(page: Frame, spread: any, clean: any, api: any, book: any)
 	local view = Link.State.view
 	local pad, roomy = Page.pad, spread.roomy
 	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
@@ -87,19 +90,37 @@ local function cover(page: Frame, spread: any, clean: any, book: any)
 	end
 	Make.text(page, "label", if roomy then 21 else 17, if nextLook then `New cover at level {nextLook}` else "Every cover is yours", Page.quiet, { Size = at(0, w * 0.6, 0, 20), Position = at(0, pad + w * 0.4, 0, y + big * 0.28), TextXAlignment = Enum.TextXAlignment.Right })
 	track(page, pad + 8, y + big + (if roomy then 18 else 11), w - 18, level, magic.main)
+	local twin = second(view)
 	if roomy then
-		local need = Economy.feedNeed(level)
-		Make.text(page, "label", 20, if level >= MAX then "Nothing left to learn" else `Doubles help too: {Fmt.number(view.bookFeed)} of {Fmt.number(need)}`, Page.quiet, { Size = at(0, w, 0, 20), Position = at(0, pad, 0, y + big + 34) })
+		local line = if twin and twin.id == book.id then `Fights beside {Content.book[view.book].name}` elseif twin then `{twin.name} fights beside it` elseif level >= MAX then "Nothing left to learn" else `Doubles help too: {Fmt.number(view.bookFeed)} of {Fmt.number(Economy.feedNeed(level))}`
+		Make.text(page, "label", 20, line, Page.quiet, { Size = at(0, w, 0, 20), Position = at(0, pad, 0, y + big + 34) })
+	end
+	if twin and (using or twin.id == book.id) then
+		-- what the two of them do together
+		local mix = Chapters.mix(Content.book[view.book].element, twin.element)
+		Page.chip(panel, mix.name, SECOND, at(1, if roomy then -86 else -58, 1, if roomy then -28 else -20), if roomy then 24 else 17, if roomy then 130 else 88, { ZIndex = 5 })
 	end
 
 	local spot, box = at(0, pad, 0, h + pad - buttonH), at(0, w, 0, buttonH)
 	local text = if roomy then 30 else 22
 	if not mine then
-		Button.enable(Button.ink(page, "Not yours yet", box, spot, function() end, { text = text * 0.85, icon = "lock" }), false)
+		local forged = Content.recipe["book." .. book.id] ~= nil
+		Button.color(page, if forged then "Forge this book" else "Go to the altar", box, spot, magic.main, function()
+			api.open(if forged then "pages" else "altar", if forged then book.id else nil)
+		end, { text = text, icon = if forged then "forge" else "altar", sound = "ui.page" })
 	elseif not using then
-		Button.gold(page, "Use this book", box, spot, function()
+		-- one book to fight with, and a second one beside it when that chapter is open
+		local both = Chapters.open(view, "twin")
+		local half = at(0, (w - 8) / 2, 0, buttonH)
+		Button.gold(page, if both then "Use it" else "Use this book", if both then half else box, spot, function()
 			Link.call(Link.Actions, "equipBook", book.id)
 		end, { text = text, sound = "ui.take" })
+		if both then
+			local beside = twin ~= nil and twin.id == book.id
+			Button.color(page, if beside then "Put it away" else "Second book", half, spot + at(0, (w + 8) / 2, 0, 0), SECOND, function()
+				Link.call(Link.Actions, "ask", "Twin", if beside then "" else book.id)
+			end, { text = text * 0.92, icon = if beside then nil else "twin", sound = "ui.take" })
+		end
 	elseif level >= MAX then
 		Button.ink(page, "Highest level", box, spot, function() end, { text = text * 0.85, icon = "check", color = C.gold }).Active = false
 	else
@@ -115,14 +136,18 @@ end
 
 -- ───────────── right page: spells and all books ─────────────
 local SLOTS = { "basic", "skill1", "skill2", "burst" }
-local function spells(page: Frame, roomy: boolean, x: number, y: number, w: number, h: number, book: any)
+local function spells(page: Frame, roomy: boolean, api: any, x: number, y: number, w: number, h: number, book: any)
 	local magic = Content.element[book.element]
 	local set: any = Content.spellsOf(book.id)
 	local gap = if roomy then 10 else 6
 	local cw, ch = (w - gap) / 2, (h - gap) / 2
+	-- a tap leads to the page where spells are learned
+	local all = Button.bare(page, at(0, w, 0, h), at(0, x, 0, y), function()
+		api.open("skills")
+	end, nil, "ui.page")
+	all.Name = "Skills"
 	for i, slot in SLOTS do
-		local opens = (Config.Skill :: any)[slot] or 1
-		Spell.cell(page, roomy, slot, set[slot], magic, x + (i - 1) % 2 * (cw + gap), y + (i - 1) // 2 * (ch + gap), cw, ch, if Link.State.view.level < opens then opens else nil)
+		Spell.cell(all, roomy, slot, set[slot], magic, (i - 1) % 2 * (cw + gap), (i - 1) // 2 * (ch + gap), cw, ch, if Skills.rank(Link.State.view, slot) == 0 then "Learn it first" else nil)
 	end
 end
 
@@ -149,19 +174,23 @@ function Grimoire.build(spread: any, clean: any, api: any, detail: any?)
 		inner:clean()
 		local book = Content.book[chosen]
 		local page = inner:add(Make.box(spread.left, UDim2.fromScale(1, 1), nil, { Name = "Cover" }))
-		cover(page, spread, inner, book)
+		cover(page, spread, inner, api, book)
 		if again then
 			page.Position = at(0, 0, 0, 7)
 			Motion.to(page, "normal", { Position = UDim2.new() })
 		end
 		spellBox = inner:add(Make.box(right, UDim2.fromScale(1, 1), nil, { Name = "Spells" }))
-		spells(spellBox :: Frame, roomy, pad, top, w, spellH, book)
+		spells(spellBox :: Frame, roomy, api, pad, top, w, spellH, book)
+		local view = State.view
+		local twin = second(view)
 		for id, card in cards do
 			card.on(id == chosen)
+			local beside = twin ~= nil and twin.id == id
+			card.use(id == view.book or beside, if beside then SECOND else nil)
 		end
 	end
 
-	-- every book, five in a row
+	-- every book there is
 	local listY = top + spellH + (if roomy then 18 else 8)
 	local count = 0
 	for _ in State.view.books do
@@ -170,12 +199,11 @@ function Grimoire.build(spread: any, clean: any, api: any, detail: any?)
 	Page.label(right, `Your books, {count} of {#Content.books}`, pad + 1, listY, w, if roomy then { TextSize = Fit.px(20) } else nil)
 	local gridY = listY + (if roomy then 26 else 18)
 	local gap = if roomy then 9 else 6
-	local rows = math.ceil(#Content.books / 5)
-	local cw, ch = (w - 4 * gap) / 5, (h + pad - gridY - gap * (rows - 1)) / rows
+	local columns, cw, ch = Page.grid(#Content.books, w, h + pad - gridY, gap)
 	for i, book in Content.books do
 		local owned = State.view.books[book.id]
 		local card = Card.new(right, clean, {
-			kind = "Grimoires", id = book.id, x = pad + (i - 1) % 5 * (cw + gap), y = gridY + (i - 1) // 5 * (ch + gap), w = cw, h = ch,
+			kind = "Grimoires", id = book.id, x = pad + (i - 1) % columns * (cw + gap), y = gridY + (i - 1) // columns * (ch + gap), w = cw, h = ch,
 			magic = Content.element[book.element], rarity = book.rarity, met = owned ~= nil, wait = 0.15 + 0.03 * i, still = true, tier = if owned then Show.tier(State.view.bookLevel) else 0,
 		}, function()
 			if chosen ~= book.id then
@@ -184,23 +212,19 @@ function Grimoire.build(spread: any, clean: any, api: any, detail: any?)
 			end
 		end)
 		cards[book.id] = card
-		card.use(State.view.book == book.id)
 	end
 	draw(false)
 
 	local level, using = State.view.bookLevel, State.view.book
 	clean:add(State.on("*", function(view, old)
+		if view.book ~= using or old.bookLevel ~= nil or old.ink ~= nil or old.bookFeed ~= nil or old.skills ~= nil or old.chapters ~= nil then
+			draw(false)
+		end
 		if view.book ~= using then
 			using = view.book
-			for id, card in cards do
-				card.use(id == using)
-				if id == using then
-					card.beat()
-				end
+			if cards[using] then
+				cards[using].beat()
 			end
-			draw(false)
-		elseif old.bookLevel ~= nil or old.ink ~= nil or old.bookFeed ~= nil or old.level ~= nil then
-			draw(false)
 		end
 		if view.bookLevel > level then
 			level = view.bookLevel

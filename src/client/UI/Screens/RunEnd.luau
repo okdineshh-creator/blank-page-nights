@@ -13,6 +13,7 @@ local Parts = script.Parent.Parent.Parts
 local Burst = require(Parts.Burst)
 local Button = require(Parts.Button)
 local Fit = require(Parts.Fit)
+local Keys = require(Parts.Keys)
 local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
@@ -64,6 +65,13 @@ local function shelf(parent: Instance, heaps: { Piece.Heap }, w: number, h: numb
 	return cards
 end
 
+-- a point on the screen for a page to hang on. The page grows with a big screen
+local function spot(gui: ScreenGui, y: number): Frame
+	local point = Make.box(gui, UDim2.new(), UDim2.fromScale(0.5, y), { ZIndex = 3, Name = "Spot" })
+	Make.new("UIScale", point, { Scale = math.clamp(math.min(Fit.h / 470, Fit.w / 860), 1, 1.36) })
+	return point
+end
+
 -- ───────────── you fell ─────────────
 local function fell(gui: ScreenGui, e: any, api: any, close: () -> ())
 	local Run = Link.Run
@@ -76,7 +84,7 @@ local function fell(gui: ScreenGui, e: any, api: any, close: () -> ())
 	local heaps, bag = heapsOf(e)
 	local view = Link.State and Link.State.view
 	local w, h = math.min(Fit.w - 24, 700), math.min(Fit.h - 16, 420)
-	local box = Make.box(gui, at(0, w, 0, h), UDim2.fromScale(0.5, 0.5), { AnchorPoint = MIDDLE, ZIndex = 3, Name = "Fell" })
+	local box = Make.box(spot(gui, 0.5), at(0, w, 0, h), nil, { AnchorPoint = MIDDLE, Name = "Fell" })
 	local big = h > 360
 	local size = if big then 74 else 56
 	-- a torn sign on both sides of the title
@@ -160,7 +168,7 @@ local function home(gui: ScreenGui, e: any, api: any, close: () -> ())
 	local view = Link.State and Link.State.view
 	local n = Loot.count(bag)
 	local w, h = math.min(Fit.w - 24, 430), if n > 0 then 268 else 158
-	local box = Make.box(gui, at(0, w, 0, h), UDim2.fromScale(0.5, 0.54), { AnchorPoint = MIDDLE, Active = true, Name = "Home" })
+	local box = Make.box(spot(gui, 0.54), at(0, w, 0, h), nil, { AnchorPoint = MIDDLE, Active = true, Name = "Home" })
 	local page = Plate.page(box, UDim2.fromScale(1, 1), UDim2.new())
 	Make.stroke(page, C.ink, 3)
 	local ribbon = Plate.blade(box, 230, 44, at(0.5, 0, 0, 3), C.ink, { ZIndex = 4 }, C.easy)
@@ -216,6 +224,7 @@ function RunEnd.build(clean: any, api: any): ScreenGui
 	if not Run then
 		return gui
 	end
+	clean:add(Keys.walk(gui))
 	local turn = 0
 	local function wipe()
 		turn += 1

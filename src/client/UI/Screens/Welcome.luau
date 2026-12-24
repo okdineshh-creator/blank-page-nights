@@ -50,7 +50,7 @@ function Welcome.build(spread: any, clean: any, api: any)
 		Motion.sway(star, 0.9 + i * 0.3, { BackgroundTransparency = 0.7 })
 	end
 	local hours = if Boosts.perk(view, "longSleep") then Config.Offline.longHours else Config.Offline.hours
-	Make.text(spread.left, "body", if roomy then 24 else 17, `Your squad kept fighting. They work for up to {hours} hours while you rest.`, C.textOnPage, {
+	Make.text(spread.left, "body", if roomy then 24 else 17, `Your squad fought on. They work up to {hours} hours while you rest.`, C.textOnPage, {
 		Size = at(0, w, 0, h - tall - 10), Position = at(0, pad, 0, pad + tall + 8), TextWrapped = true,
 	})
 

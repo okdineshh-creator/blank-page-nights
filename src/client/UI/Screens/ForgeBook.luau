@@ -26,7 +26,6 @@ local C = Theme.Color
 local at = Fit.at
 local MIDDLE = Vector2.new(0.5, 0.5)
 local CENTER, RIGHT = Enum.TextXAlignment.Center, Enum.TextXAlignment.Right
-local COLUMNS = 5
 
 local ForgeBook = {}
 
@@ -172,14 +171,13 @@ function ForgeBook.build(spread: any, clean: any, api: any, detail: any?)
 		local view = State.view
 		local page = grid:add(Make.box(spread.right, UDim2.fromScale(1, 1), nil, { Name = "Shelf" }))
 		local gap = if roomy then 9 else 6
-		local rows = math.ceil(#list / COLUMNS)
-		local cw, ch = (w - gap * (COLUMNS - 1)) / COLUMNS, (h + pad - top - gap * (rows - 1)) / rows
+		local columns, cw, ch = Page.grid(#list, w, h + pad - top, gap)
 		local text = if roomy then 20 else 15
 		for i, recipe in list do
 			local book = Content.book[recipe.book]
 			local owned, far = view.books[book.id] ~= nil, share(view, recipe)
 			local card = Card.new(page, grid, {
-				kind = "Grimoires", id = book.id, x = pad + (i - 1) % COLUMNS * (cw + gap), y = top + (i - 1) // COLUMNS * (ch + gap), w = cw, h = ch,
+				kind = "Grimoires", id = book.id, x = pad + (i - 1) % columns * (cw + gap), y = top + (i - 1) // columns * (ch + gap), w = cw, h = ch,
 				magic = Content.element[book.element], rarity = book.rarity, met = true, wait = 0.06 + 0.03 * i, still = true,
 			}, function()
 				if chosen ~= recipe.id then

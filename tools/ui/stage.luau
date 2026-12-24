@@ -111,10 +111,10 @@ local function moveTweens(now)
 			end
 			local e = Sim.ease(x, info.EasingStyle.Name, info.EasingDirection.Name)
 			for name, goal in job.goals do
-				if job.from[name] == nil then
-					job.from[name] = job.instance[name]
-				end
-				pcall(function()
+				pcall(function() -- what it moves may be gone already
+					if job.from[name] == nil then
+						job.from[name] = job.instance[name]
+					end
 					job.instance[name] = lerp(job.from[name], goal, e)
 				end)
 			end
@@ -369,7 +369,11 @@ local stage = {
 	later = function(seconds, fn)
 		sim.env.task.delay(seconds, fn)
 	end,
+	service = function(name)
+		return sim.game:GetService(name)
+	end,
 	State = need("Controllers/State"), Run = need("Controllers/RunView"), Actions = need("Controllers/Actions"), Input = need("Controllers/Input"),
+	Keys = need("UI/Parts/Keys"),
 }
 local frames = {}
 local step = 1 / 30

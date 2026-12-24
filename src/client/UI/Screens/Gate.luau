@@ -15,6 +15,7 @@ local Parts = script.Parent.Parent.Parts
 local Button = require(Parts.Button)
 local Fit = require(Parts.Fit)
 local Icon = require(Parts.Icon)
+local Keys = require(Parts.Keys)
 local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
@@ -59,11 +60,15 @@ local function clock(parent: Instance, size: number, wait: number): (number) -> 
 	end
 end
 
+local function keep(n: number): string
+	return if n > 0 then `Keep {n} {if n == 1 then "piece" else "pieces"}` else "End the run"
+end
+
 -- what a fall would cost: the best pieces in the bag and what all of them are worth
 local function risk(parent: Instance, view: any, y: number)
 	local heaps = Piece.heaps(view.bag or {})
-	if #heaps == 0 then
-		return
+	if #heaps == 0 or Guide.bottom() > 100 then
+		return -- nothing to lose, or no room for it on a small phone in the tutorial
 	end
 	local row = Make.box(parent, at(0, 0, 0, 30), at(0.5, 0, 0, y), { AnchorPoint = Vector2.new(0.5, 0), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = C.ink, BackgroundTransparency = 0.12, Name = "Risk" })
 	Make.corner(row, 6)
@@ -106,15 +111,15 @@ function Gate.build(clean: any, _: any): ScreenGui
 			return -- the cards of a new chapter come first
 		end
 		local first = e.back == nil
-		local w, h, middle = Fit.pick(178, 220, 230), Fit.pick(56, 64, 64), if first then 0 else Fit.pick(62, 72, 72)
+		local w, h, middle = Fit.pick(178, 178, 230), Fit.pick(56, 60, 64), if first then 0 else Fit.pick(62, 68, 72) -- narrow enough to stay beside the chat
 		local function rest(): UDim2 -- under the marks, or under the line of the tutorial
-			return at(0.5, 0, 0, if Guide.on() then 128 else 70)
+			return at(0.5, 0, 0, math.max(70, Guide.bottom() + 5))
 		end
 		local home = rest()
 		local box = Make.box(gui, at(0, 2 * w + middle + 20, 0, h + 40), home - at(0, 0, 0, 170), { AnchorPoint = Vector2.new(0.5, 0), Name = "Gate" })
 		strip = box
 		local bar = Make.box(box, at(1, 0, 0, h), nil, { Name = "Buttons" })
-		local text = Fit.pick(24, 27, 27)
+		local text = Fit.pick(24, 25, 27)
 
 		local function onward()
 			Link.call(Actions, "breakWall")
@@ -123,6 +128,10 @@ function Gate.build(clean: any, _: any): ScreenGui
 			local size, place = at(0, w, 0, h), at(0.5, x, 0, 0)
 			local b = if gold then Button.gold(bar, "", size, place, fn, { sound = "ui.slash" }) else Button.color(bar, "", size, place, color, fn)
 			Button.lines(b, words, sub, text, { icon = icon })
+			if gold then
+				Link.spots.wall = b
+				Keys.sign(b, "wall", 24, at(1, -9, 0, 1), { AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 6 })
+			end
 			return b
 		end
 		-- onward
@@ -145,7 +154,7 @@ function Gate.build(clean: any, _: any): ScreenGui
 		end
 		if not first then
 			local n = Loot.count(view.bag)
-			Link.spots.home = button(false, -middle / 2 - 8 - w, HOME, "Go home", if n > 0 then `Keep {n} pieces` else "End the run", "leave", function()
+			Link.spots.home = button(false, -middle / 2 - 8 - w, HOME, "Go home", keep(n), "leave", function()
 				Link.call(Actions, "leave")
 			end)
 			local tick = clock(bar, middle, wait)

@@ -248,7 +248,7 @@ local function chanceRow(page: Frame, x: number, y: number, w: number, h: number
 	if devil then
 		Burst.motes(box, rank.light, 5)
 		Piece.rank(box, "devil", stone, at(0, stone * 0.66, 0.5, 0), { ZIndex = 3 })
-		Page.loud(box, "title", size * 1.1, "Devil beast", rank.light, { Size = at(0.6, 0, 1, 0), Position = at(0, stone * 1.34, 0, 0), ZIndex = 4 })
+		Page.loud(box, "title", size * 1.1, "Devil", rank.light, { Size = at(0.6, 0, 1, 0), Position = at(0, stone * 1.34, 0, 0), ZIndex = 4 })
 	else
 		Piece.rank(box, rankId, stone, at(0, stone * 0.66, 0.5, 0), { ZIndex = 3 })
 	end
@@ -273,7 +273,7 @@ local function hint(view: any): string
 	elseif (view.forges or 0) == 0 then
 		return "Your first beast is rank D or better"
 	end
-	return "A beast you have gains a star"
+	return "A beast you have grows closer to you"
 end
 
 -- the recipe on the anvil and the charm beside it, for the long list of chances
@@ -428,7 +428,7 @@ function Forge.build(spread: any, clean: any, api: any)
 			local lack = need - (view.loot[id] or 0)
 			Button.lines(Button.gold(page, "", at(0, w, 0, buttonH), at(0, pad, 0, y), function()
 				api.fight()
-			end, { sound = "ui.slash" }), "Fight for more", if lack == 1 then "1 more piece for a beast" else `{lack} more pieces for a beast`, text)
+			end, { sound = "ui.slash" }), "Fight for more", `{lack} more {if lack == 1 then "piece" else "pieces"} for a beast`, text)
 			return
 		end
 		local half = (w - 8) / 2

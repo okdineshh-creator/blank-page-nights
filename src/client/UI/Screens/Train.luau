@@ -171,8 +171,9 @@ local function cell(page: Frame, view: any, one: Yard.Target, x: number, y: numb
 	local deep = if open then magic.deep else C.night
 	local panel = Plate.panel(b, UDim2.fromScale(1, 1), UDim2.new(), deep, 2)
 	panel.ClipsDescendants = true
-	local stone = math.min(h * 0.72, if roomy then 74 else 34)
-	local mid = at(0, stone * 0.66 + (if roomy then 10 else 3), 0.5, 0)
+	local narrow = roomy and w < 215 -- a tablet
+	local stone = math.min(h * 0.72, if narrow then 54 elseif roomy then 74 else 34)
+	local mid = at(0, stone * 0.66 + (if narrow then 5 elseif roomy then 10 else 3), 0.5, 0)
 	Plate.rays(panel, at(0, w * 2, 0, w * 2), mid - at(0, w, 0, w), magic.main, if open then 0.32 else 0.08, 8)
 	local edge = panel:FindFirstChildOfClass("UIStroke") :: UIStroke
 	if one.id == target then
@@ -186,7 +187,7 @@ local function cell(page: Frame, view: any, one: Yard.Target, x: number, y: numb
 		Motion.sway(sign, 0.45, { Rotation = 9 })
 	end
 	local big, small = if roomy then 29 else 19, if roomy then 21 else 16
-	local textX = stone * 1.32 + (if roomy then 20 else 7)
+	local textX = stone * 1.32 + (if narrow then 11 elseif roomy then 20 else 7)
 	local room = w - textX - 4
 	Page.loud(panel, "title", math.min(big, room / #one.name / 0.42), one.name, if open then C.white else C.parchment, { Size = at(0, room, 0, big), Position = at(0, textX, 0.5, -big), ZIndex = 3 })
 	Page.loud(panel, "label", small, if training then "Training now" elseif open then string.format("x%.3g power", one.gain) else lock, if training then C.goldPale else C.parchment, { Size = at(0, room, 0, small + 1), Position = at(0, textX, 0.5, 2), ZIndex = 3 })

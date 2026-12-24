@@ -59,8 +59,9 @@ local function chest(page: Frame, spread: any, view: any, onTap: (string) -> ())
 	local head = if roomy then 58 else 36
 	local x = math.max(pad, if spread.clear > 0 then spread.clear + 8 else 0)
 	local size = if roomy then 44 else 29
-	Page.title(page, "Your chest", x, pad - 3, size, w)
-	Make.text(page, "number", if roomy then 25 else 18, `{Fmt.number(Loot.count(view.loot))} pieces`, Page.quiet, { Size = at(0, w, 0, size), Position = at(0, pad, 0, pad - 3), TextXAlignment = RIGHT })
+	local narrow = w + pad - x < 170 -- a small phone
+	Page.title(page, if narrow then "Chest" else "Your chest", x, pad - 3, size, w)
+	Make.text(page, "number", if roomy then 25 else 18, Fmt.number(Loot.count(view.loot)) .. (if narrow then "" else " pieces"), Page.quiet, { Size = at(0, w, 0, size), Position = at(0, pad, 0, pad - 3), TextXAlignment = RIGHT })
 	local gap = if roomy then 10 else 6
 	local cw, ch = (w - gap * (COLUMNS - 1)) / COLUMNS, (h - head - gap * (ROWS - 1)) / ROWS
 	local cards: { [string]: Piece.Card } = {}
@@ -83,12 +84,12 @@ local function chest(page: Frame, spread: any, view: any, onTap: (string) -> ())
 end
 
 -- the piece you tapped
-local function detail(page: Frame, spread: any, view: any, id: string, top: number)
+local function detail(page: Frame, spread: any, view: any, id: string, top: number, free: number)
 	local pad, roomy = Page.pad, spread.roomy
 	local w = spread.w - 2 * pad
 	local item, n = Content.lootItem[id], view.loot[id] or 0
 	local rank = Content.rank[item.rank]
-	local high = if roomy then 176 else 92
+	local high = if roomy then math.clamp(free - 72, 116, 176) else 92 -- 72 is the row of buttons below it
 	local wide = high * 0.86
 	local card = Piece.card(page, id, nil, pad, top, wide, high)
 	Motion.pop(card.box, 0.86)
@@ -213,6 +214,8 @@ function Sell.build(spread: any, clean: any, api: any, wanted: any?)
 		if not chosen or not view.loot[chosen] then
 			chosen = heaps[#heaps].id -- the one you have least use for
 		end
+		local autoH = if spread.roomy then 74 else 50
+		local autoY = h + pad - (if spread.roomy then 72 + 18 else 50 + 7) - autoH
 		local cards: { [string]: Piece.Card } = {}
 		local side: Frame? = nil
 		local function choose(id: string)
@@ -225,12 +228,12 @@ function Sell.build(spread: any, clean: any, api: any, wanted: any?)
 			end
 			local new = Make.box(right, UDim2.fromScale(1, 1), nil, { Name = "Piece" })
 			side = new
-			detail(new, spread, view, id, top + (if spread.roomy then 8 else 2))
+			local y = top + (if spread.roomy then 8 else 2)
+			detail(new, spread, view, id, y, autoY - 16 - y)
 		end
 		cards = chest(left, spread, view, choose)
 		choose(chosen :: string)
-		local autoH = if spread.roomy then 74 else 50
-		auto(right, spread, view, h + pad - (if spread.roomy then 72 + 18 else 50 + 7) - autoH, autoH)
+		auto(right, spread, view, autoY, autoH)
 		all(right, spread, view)
 	end
 	draw()

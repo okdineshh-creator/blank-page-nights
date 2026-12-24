@@ -65,9 +65,10 @@ local function forge(view: any): List
 	local recipe, charm = Anvil.now(view)
 	local rows: { Row } = {}
 	for _, entry in Rule.odds(view, recipe, charm) do
-		local rank = if entry.devil then Content.devil else Content.rank[entry.rank]
+		-- a great devil brings its own grimoire
+		local rank, book = if entry.devil then Content.devil else Content.rank[entry.rank], if entry.book then Content.book[entry.book] else nil
 		table.insert(rows, {
-			name = Content.beast[entry.id].name, word = if entry.devil then "Devil" else `Rank {rank.name}`, color = rank.color, order = rank.order, share = entry.units / Odds.Total,
+			name = Content.beast[entry.id].name, word = if book then `With {book.name}` elseif entry.devil then "Devil" else `Rank {rank.name}`, color = rank.color, order = rank.order, share = entry.units / Odds.Total,
 		})
 	end
 	local with = if charm == "ultra" then "Ultra Luck" elseif charm == "lucky" then "Lucky Ink" else ""
