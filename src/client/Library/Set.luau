@@ -81,14 +81,14 @@ end
 local COAL = Color3.fromHex("0A070C")
 for _, id in Ranks.devils do
 	local look = Ranks.look(id)
-	local c, deep = look.color, look.deep
+	local c, deep = look.haze, look.deep
 	local function dark(code: string, x: number): { color: Color3, neon: boolean? }
 		return coat(Color3.fromHex(code):Lerp(deep, x))
 	end
 	Set.Paints[look.paint] = {
 		stone = dark("1C181F", 0.22), stoneB = dark("141117", 0.18), trimStone = dark("29232B", 0.3), glass = coat(c:Lerp(COAL, 0.22), true), iron = coat(COAL),
 		case = dark("0E0A10", 0.12), back1 = coat(deep:Lerp(COAL, 0.45), true), back2 = coat(c:Lerp(COAL, 0.76), true), back3 = coat(c:Lerp(COAL, 0.38), true), back4 = coat(COAL),
-		board = dark("171119", 0.2), trim = coat(c:Lerp(COAL, 0.62)), lamp = coat(look.flame, true), band = coat(c:Lerp(COAL, 0.4)),
+		board = dark("171119", 0.2), trim = coat(c:Lerp(COAL, 0.62)), lamp = coat(if c == look.color then look.flame else look.color:Lerp(c, 0.3), true), band = coat(c:Lerp(COAL, 0.4)),
 		b1 = dark("110C14", 0.1), b2 = dark("1A1018", 0.3), b3 = dark("0F0D15", 0.1), b4 = dark("201319", 0.35), b5 = dark("0B090E", 0.1), b6 = dark("251720", 0.45), b7 = dark("17121B", 0.2),
 	}
 end
@@ -599,8 +599,8 @@ for _, id in Ranks.devils do
 	}
 	Set.BurnPaints[look.paint] = {
 		stone = coat(Color3.fromHex("1E1A21"):Lerp(deep, 0.2)), stoneB = coat(Color3.fromHex("151218"):Lerp(deep, 0.15)), base = coat(Color3.fromHex("262028"):Lerp(deep, 0.25)),
-		trimStone = coat(Color3.fromHex("302832"):Lerp(deep, 0.3)), hole = coat(look.flame, true), iron = coat(COAL), gold = coat(c:Lerp(COAL, 0.6)), glow = coat(c, true),
-		pages = coat(deep:Lerp(COAL, 0.3)), crust = coat(Color3.fromHex("17131A"):Lerp(deep, 0.12)), lava = coat(c:Lerp(COAL, 0.66)), fire = coat(c:Lerp(COAL, 0.2), true), fireDeep = coat(c:Lerp(COAL, 0.5), true),
+		trimStone = coat(Color3.fromHex("302832"):Lerp(deep, 0.3)), hole = coat(look.flame, true), iron = coat(COAL), gold = coat(look.haze:Lerp(COAL, 0.6)), glow = coat(look.haze, true),
+		pages = coat(deep:Lerp(COAL, 0.3)), crust = coat(Color3.fromHex("17131A"):Lerp(deep, 0.12)), lava = coat(look.haze:Lerp(COAL, 0.66)), fire = coat(look.haze:Lerp(COAL, 0.2), true), fireDeep = coat(look.haze:Lerp(COAL, 0.5), true),
 	}
 end
 

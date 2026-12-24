@@ -13,7 +13,7 @@ const pw = require("/opt/node-tools/node_modules/playwright");
     page.on("console", (m) => { if (m.type() === "error") console.error("page:", m.text()); });
     await page.goto("file://" + path.join(__dirname, "page.html") + (process.env.LAMP ? "?lamp=" + process.env.LAMP : ""));
     await page.waitForFunction("window.ready");
-    await page.evaluate((s) => { window.load(JSON.parse(s)); }, text); // as one piece of text: handing over a long film as an object takes minutes
+    await page.evaluate((s) => window.load(JSON.parse(s)), text); // waits for the fonts. As one piece of text: handing over a long film as an object takes minutes
     return page;
   };
   const bytes = (url) => Buffer.from(url.split(",")[1], "base64");

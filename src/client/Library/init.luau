@@ -729,6 +729,35 @@ function Library.stop()
 	end
 end
 
+-- For the check of the whole game in Studio (Controllers/Checkup): plays one of these by itself, up to its card and away
+-- again, and says what went wrong, if anything did. Nothing is won. It waits until the show is over.
+Library.checks = { "First forge", "Devil", "Vessel", "Grimoire" } -- a devil comes out of the usual forge, so that one is in it
+function Library.check(name: string): string?
+	local result = require(script.Samples).named(name)
+	if not result then
+		return "its look is missing"
+	elseif running then
+		return "something else is playing"
+	end
+	Library.play(result)
+	local since, cards = os.clock(), 0
+	while running do
+		task.wait(0.3)
+		local now = show
+		if os.clock() - since > 70 then
+			Library.stop()
+			return `it stood still in "{if now then now.phase else "the dark"}"`
+		elseif now and now:done() then
+			cards += 1
+			task.wait(1.5)
+			press("close")
+		else
+			tap()
+		end
+	end
+	return if cards > 0 then nil else "it never came to its card"
+end
+
 -- K plays a sample, J the long version that a player sees once
 local function studioKeys()
 	UserInputService.InputBegan:Connect(function(input: InputObject, typing: boolean)

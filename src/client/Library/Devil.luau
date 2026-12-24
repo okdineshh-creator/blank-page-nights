@@ -46,7 +46,7 @@ function Devil.tone(look: Look): Fire
 	end
 	local made: any = Blaze.hellTone
 	if look.id ~= "overlord" then
-		local c, deep = look.color, look.deep
+		local c, deep = look.haze, look.deep
 		made = {
 			edge = { c:Lerp(BLACK, 0.4), deep, deep:Lerp(BLACK, 0.6), BLACK },
 			body = { look.flame, c, c:Lerp(BLACK, 0.45), deep:Lerp(BLACK, 0.4) },
@@ -77,8 +77,16 @@ end
 local function eye(d: Draw, cf: CFrame, w: number, lid: number, look: Look, side: number, alpha: number)
 	local sign = look.sign
 	if sign == "swarm" then -- round, and full of cells
-		d:ball(cf, V3(0.94, 0.98 * lid, 0.3) * w, look.color:Lerp(look.deep, 0.35), alpha)
-		d:ball(cf * CF(-side * 0.09 * w, 0.06 * w * lid, -0.1 * w), V3(0.56, 0.6 * lid, 0.24) * w, look.flame, alpha)
+		d:ball(cf, V3(0.96, 1 * lid, 0.3) * w, look.deep:Lerp(look.color, 0.3), alpha)
+		if d.low or w < 1.4 then
+			d:ball(cf * CF(-side * 0.09 * w, 0.06 * w * lid, -0.1 * w), V3(0.56, 0.6 * lid, 0.24) * w, look.color, alpha)
+		else
+			for i = 0, 6 do -- one in the middle, six around it, brighter on the side of the light
+				local a = i / 6 * 2 * pi
+				local far = if i == 0 then 0 else 0.3
+				d:ball(cf * CF(far * sin(a) * w, far * cos(a) * w * lid, -0.12 * w), V3(0.25, 0.25 * lid, 0.12) * w, look.color:Lerp(look.hot, if i == 0 then 0.1 else 0.3 + 0.3 * cos(a)), alpha)
+			end
+		end
 	elseif sign == "feather" then -- the eye of an owl
 		d:ball(cf, V3(0.86, 0.86 * lid, 0.28) * w, look.flame, alpha)
 		d:ball(cf * CF(0, 0, -0.1 * w), V3(0.42, 0.42 * lid, 0.26) * w, BLACK, alpha, "smooth")
@@ -154,9 +162,10 @@ function Devil.stare(d: Draw, root: CFrame, t: number, clock: number, look: Look
 			-- the cells that see you go dark, the light runs away from them
 			local px, py = cell[1] * 2.7, cell[2] * 1.9
 			local far = math.sqrt((px - x) ^ 2 + (py - y) ^ 2)
-			local lit = math.clamp(far / 1.5 - 0.35, 0, 1) * (0.55 + 0.45 * sin(far * 3 - clock * 6))
+			local lit = math.clamp(far / 1.3 - 0.4, 0, 1) * (0.72 + 0.28 * sin(far * 3 - clock * 6))
 			local z = -0.5 * math.sqrt(math.max(0, 1 - cell[3] ^ 2))
-			d:ball(mid * CF(px, py * open, z), V3(0.68, 0.6 * open, 0.3) * (if d.low then 1.3 else 1), look.deep:Lerp(color, floor(lit * 6) / 6 * (0.75 + 0.25 * beat)), 1)
+			local bright = floor(lit * 6) / 6 * (0.85 + 0.15 * beat)
+			d:ball(mid * CF(px, py * open, z), V3(0.68, 0.6 * open, 0.3) * (if d.low then 1.3 else 1), look.deep:Lerp(color, bright):Lerp(hot, 0.35 * bright ^ 4), 1)
 		end
 	elseif sign == "feather" then
 		d:ball(mid, V3(4.6, 4.5 * open, 0.9), color, 1)
@@ -526,10 +535,10 @@ function SUN.fire(d: Draw, c: Vector3, r: number, clock: number, x: number, look
 	d:emit("embers", CF(c + V3(0, 0, 1.4)), V3(r * 2.2, r * 1.6, 1), 1.8, 1.6 * x)
 end
 
--- the eye of a fly, as big as a house. Light runs through its cells
+-- the eye of a fly, as big as a house. Light runs through its cells, brightest in the middle: something black stands there
 function SUN.swarm(d: Draw, c: Vector3, r: number, clock: number, x: number, look: Look)
 	d:disc(face(c + V3(0, 0, 1)), r * 1.1, BLACK:Lerp(look.deep, 0.2), x)
-	d:disc(face(c + V3(0, 0, 0.6)), r * 1.01, look.color:Lerp(look.deep, 0.25), x)
+	d:disc(face(c + V3(0, 0, 0.6)), r * 1.01, look.deep:Lerp(look.color, 0.16), x)
 	local cells = if d.low then 2 else 4
 	local size = r / (cells + 0.6) * 0.47
 	for _, cell in comb(cells) do
@@ -539,7 +548,8 @@ function SUN.swarm(d: Draw, c: Vector3, r: number, clock: number, x: number, loo
 			-- the cells lie on a dome: closer together and smaller near the edge
 			local k = 1 - 0.1 * f * f
 			local lit = (0.5 + 0.5 * sin(f * 7 - clock * 2.6 + cell[4] * 1.4)) ^ 3
-			d:disc(face(c + V3(cell[1] * r * k, cell[2] * r * k, 0)), size * (1 - 0.22 * f * f) * open, look.deep:Lerp(BLACK, 0.45):Lerp(look.color, 0.1 + 0.8 * floor(lit * 6) / 6), 1)
+			local near = math.min(1, math.sqrt(cell[1] ^ 2 + (cell[2] - 0.3) ^ 2)) -- to the place behind its head
+			d:disc(face(c + V3(cell[1] * r * k, cell[2] * r * k, 0)), size * (1 - 0.22 * f * f) * open, look.deep:Lerp(look.color, 0.85 - 0.55 * near):Lerp(look.color:Lerp(look.hot, 0.7 * (1 - near)), floor(lit * 6) / 6), 1)
 		end
 	end
 	local n = if d.low then 10 else 26
@@ -633,18 +643,19 @@ function SUN.window(d: Draw, c: Vector3, r: number, clock: number, x: number, lo
 	for i = 1, n do
 		local open = Ease.back(at(x, 0.05 * i, 0.05 * i + 0.4))
 		if open > 0.02 then
-			local frame = CF(c + V3(0, 0, 1.4 - 0.1 * i)) * ANG(0, 0, turned)
+			local frame = CF(c + V3(0, 0, 2.4 - 0.2 * i)) * ANG(0, 0, turned) -- far enough apart that they never flicker
 			local s = side * open
 			-- night outside, and lighter with every room. A slow wave of light runs inwards
 			local f = math.clamp((i - 1) / (n * 0.45) + 0.1 * sin(clock * 2.2 - i * 0.8), 0, 1)
 			local wall = if f < 0.45 then look.deep:Lerp(look.color, f / 0.45) else look.color:Lerp(look.hot, (f - 0.45) / 0.55)
 			d:box(frame, V3(s, s, 0.08), if i == 1 then look.flame else look.deep:Lerp(BLACK, 0.3), 1, if i == 1 then nil else "smooth")
-			d:box(frame * CF(0, 0, -0.05), V3(s - r * 0.045, s - r * 0.045, 0.08), wall, 1)
+			d:box(frame * CF(0, 0, -0.1), V3(s - r * 0.045, s - r * 0.045, 0.08), wall, 1)
 		end
 		side, turned = side * near * 0.985, turned + twist
 	end
-	local last = CF(c + V3(0, 0, 1.4 - 0.1 * n - 0.1)) * ANG(0, 0, turned)
-	d:box(last, V3(side, side, 0.1) * x, look.hot, x)
+	if x > 0.05 then
+		d:box(CF(c + V3(0, 0, 2.2 - 0.2 * n)) * ANG(0, 0, turned), V3(side * x, side * x, 0.08), look.hot, x)
+	end
 	glow(d, c, r * 0.8, look.color, 0.6 * x)
 	-- stars around it, and somebody has drawn lines between them
 	local stars, before = if d.low then 7 else 15, nil :: Vector3?
@@ -665,11 +676,11 @@ function Devil.sun(d: Draw, c: Vector3, r: number, clock: number, x: number, loo
 		return
 	end
 	-- light without an edge around all of it, and long soft beams that turn
-	glow(d, c + V3(0, 0, 6), r * 2.5 * x, look.color, 0.5 * x)
+	glow(d, c + V3(0, 0, 6), r * 2.5 * x, look.haze, 0.5 * x)
 	local n = if d.low then 4 else 9
 	for i = 1, n do
 		local a = i / n * 2 * pi + clock * 0.07 * (if i % 2 == 0 then 1 else -0.7)
-		Bits.ray(d, rim(c, a, r * 0.8, 5), rim(c, a, r * (2.8 + 0.9 * rand(i * 5.9)) * x, 7), r * 0.3, r * 0.9, look.color, (0.2 + 0.07 * sin(clock * 1.6 + i * 2.1)) * x)
+		Bits.ray(d, rim(c, a, r * 0.8, 5), rim(c, a, r * (2.8 + 0.9 * rand(i * 5.9)) * x, 7), r * 0.3, r * 0.9, look.haze, (0.2 + 0.07 * sin(clock * 1.6 + i * 2.1)) * x)
 	end
 	local grow = Ease.back(math.min(1, x * 1.4))
 	;(SUN[look.sign] or SUN.fire)(d, c, r * grow, clock, x, look)
@@ -698,7 +709,7 @@ end
 function AIR.swarm(d: Draw, o: Place, look: Look)
 	local on = Ease.outCubic(at(o.s, 0, 0.7))
 	swarm(d, V3(0, o.y + o.top * 0.55, 0), if d.low then 9 else 26, o.r * lerp(0.5, 1.7, on), o.top * 1.15, 0.5, o.clock, look, math.min(1, on * 3))
-	d:emit("mist", CF(0, o.y + 0.5, 0), V3(o.r * 3, 0.6, o.r * 2), 1.7, 1.5 * on, run(look.color:Lerp(BLACK, 0.35), look.deep))
+	d:emit("mist", CF(0, o.y + 0.5, 0), V3(o.r * 3, 0.6, o.r * 2), 1.7, 1.5 * on, run(look.haze:Lerp(BLACK, 0.35), look.deep))
 	d:motes(CF(0, o.y, 0), o.clock, { n = 14, radius = o.r * 1.2, height = o.top * 0.9, color = look.flame, size = 0.24, period = 2.2, spin = 0.3, alpha = on, seed = 6 })
 end
 function AIR.feather(d: Draw, o: Place, look: Look)

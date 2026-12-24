@@ -4,9 +4,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Kit = require(Shared.Kit)
 local Content = require(Shared.Content)
-local Grind = require(Shared.Content.Grind)
 local Config = require(Shared.Config)
 local Bond = require(Shared.Rules.Bond)
+local Loot = require(Shared.Rules.Loot)
 local Bits = require(script.Parent.Bits)
 local Devil = require(script.Parent.Devil)
 local Ranks = require(script.Parent.Ranks)
@@ -20,6 +20,7 @@ export type Item = {
 	from: string?, -- the rank it had before this double made it better
 	ultra: number?, -- what a double gave to the Ultra Luck bar
 	factor: number?, -- the forge factor of a beast, before the player's own hand
+	level: number?, -- the level its emblems came from: a higher one makes it stronger
 }
 -- sign = its ink drawing and paint = its colours, the same as on the fight buttons. wide = needs the whole line
 export type Power = { label: string, text: string, sign: string, paint: string, big: boolean?, wide: boolean? }
@@ -275,8 +276,10 @@ function Wins.read(item: Item): Win
 		win.name, win.line, rarity, win.element = beast.name, beast.about, beast.rarity, beast.element
 		win.what = elementName(beast.element) .. " beast"
 		win.maxStar = Config.Beast.maxStar
-		local own = if devil then Grind.Beast.power.devil elseif item.rank then Grind.Beast.power[item.rank] else Config.Power.beast[beast.rarity]
-		win.share = (own or 0) * Bond.strength(win.star)
+		-- counted by the same rule as in the fight, so the card never promises anything else
+		win.share = if devil or item.rank
+			then Loot.beastShare(item.id, { rank = item.rank, star = win.star, level = item.level, factor = 1 })
+			else (Config.Power.beast[beast.rarity] or 0) * Bond.strength(win.star)
 		win.powers = { cast("Attack", beast.basic, "main"), cast("Special", beast.special, "light"), cast("Ultimate", beast.ultimate, "gold") }
 		win.powers[3].wide = true
 		win.worth = `+{Wins.percent((win.share :: number) * win.factor)} power`

@@ -149,7 +149,7 @@ local function devilMoods(look: Ranks.Look?): (Mood, Mood)
 	if not look then
 		return MOODS.void, MOODS.hell
 	end
-	local c, deep = look.color, look.deep
+	local c, deep = look.haze, look.deep
 	local void, hell = table.clone(MOODS.void), table.clone(MOODS.hell)
 	void.ambient, void.sun, void.back = Theme.hex("17111F"):Lerp(deep, 0.35), c:Lerp(INK, 0.5), Theme.hex("030204"):Lerp(deep, 0.06)
 	hell.ambient, hell.sun, hell.back = Theme.hex("241E2B"):Lerp(c, 0.1), WHITE:Lerp(c, 0.36), Theme.hex("040306"):Lerp(deep, 0.2)
@@ -2459,7 +2459,7 @@ function Show.devil(self: Show, d: Draw, vessel: CFrame?)
 				d:emit("burst", CF(0, 16, z - 1), V3(2, 20, 1), 1.8, 1, Devil.tone(look).pour)
 			end
 			d:sparks(V3(0, 16, z - 1), t - Devil.Rip, { n = 24, seed = 43, color = PAGE, color2 = OLD, speed = 34, gravity = 14, drag = 1, size = 1.4, life = 1.4, kind = "box", mat = "smooth" })
-			d:light(V3(0, 14, z - 7), color, 44, 2.6 * open)
+			d:light(V3(0, 14, z - 7), look.haze, 44, 2.6 * open)
 		end
 	end
 	if phase ~= "climb" and phase ~= "gift" and phase ~= "card" and phase ~= "list" then
@@ -2494,7 +2494,7 @@ function Show.devil(self: Show, d: Draw, vessel: CFrame?)
 			Devil.hands(d, edge, 1 - at(s, Devil.Jump, Devil.Jump + 0.3), clock, look)
 			Devil.lurk(d, V3(0, 23, z - 0.7), 1 - at(s, 0, Devil.Jump), 1.5, look)
 		end
-		d:light(V3(0, 14, z - 5), color, 44, 2.2 * (1 - shut))
+		d:light(V3(0, 14, z - 5), look.haze, 44, 2.2 * (1 - shut))
 	end
 	if s < Devil.Slam + 1.6 then
 		on(d, "ground")
@@ -2536,10 +2536,10 @@ function Show.devil(self: Show, d: Draw, vessel: CFrame?)
 		on(d, "main")
 		d:motes(CF(0, Set.BookTop, 0), clock, { n = 22, radius = size * 1.4, height = self.win.tall * 1.9, color = color, size = 0.3, period = 2.6, spin = 0.5, alpha = at(q, 0, 0.8), seed = 4 })
 		d:light(V3(-9, top + self.win.tall + 5, -13), WHITE:Lerp(color, 0.25), 34, 2.5)
-		d:light(V3(8, top + 3, -10), color, 30, 1.6)
+		d:light(V3(8, top + 3, -10), look.haze, 30, 1.6)
 	else
 		-- only a rim of light while it is a shape
-		d:light(V3(0, top + self.win.tall * 0.8, 6), color, 24, 1.8)
+		d:light(V3(0, top + self.win.tall * 0.8, 6), look.haze, 24, 1.8)
 	end
 
 	-- its grimoire

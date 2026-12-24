@@ -41,6 +41,7 @@ export type Look = {
 	hot: Color3, -- the hottest edge of everything
 	flame: Color3, -- between the two
 	deep: Color3, -- its colour in the dark
+	haze: Color3, -- its light where it fills the whole hall: never so bright that the dark shape in front of it drowns
 	sign: string,
 	title: string,
 }
@@ -54,6 +55,14 @@ local DEVILS: { [string]: { string } } = {
 }
 -- a devil that has no entry yet goes by its element
 local SIGNS: { [string]: string } = { fire = "fire", earth = "scale", water = "scale", storm = "blade", glass = "blade", frost = "feather", air = "feather", ink = "swarm", sound = "swarm", paper = "feather" }
+local FILL = 0.46 -- how bright the light of the hall may be, 0 to 1
+local function weight(c: Color3): number
+	return 0.299 * c.R + 0.587 * c.G + 0.114 * c.B
+end
+local function hazeOf(color: Color3, deep: Color3): Color3
+	local over = weight(color) - FILL
+	return if over > 0 then color:Lerp(deep, math.min(0.7, over / math.max(0.1, weight(color) - weight(deep)))) else color
+end
 local looks: { [string]: Look } = {}
 function Ranks.look(id: string): Look
 	if looks[id] then
@@ -62,12 +71,14 @@ function Ranks.look(id: string): Look
 	local own, beast = DEVILS[id], Content.beast[id]
 	local look: Look
 	if own then
-		look = { id = id, paint = "devil" .. id, color = Theme.hex(own[1]), hot = Theme.hex(own[2]), flame = Theme.hex(own[3]), deep = Theme.hex(own[4]), sign = own[5], title = own[6] }
+		local color, deep = Theme.hex(own[1]), Theme.hex(own[4])
+		look = { id = id, paint = "devil" .. id, color = color, hot = Theme.hex(own[2]), flame = Theme.hex(own[3]), deep = deep, haze = hazeOf(color, deep), sign = own[5], title = own[6] }
 	else
 		local element = beast and beast.element or "fire"
 		local tone = Content.element[element] or Content.element.fire
+		local deep = tone.deep:Lerp(Theme.Color.ink, 0.4)
 		look = {
-			id = id, paint = "devil" .. id, color = tone.main, hot = tone.light:Lerp(Theme.Color.white, 0.5), flame = tone.light, deep = tone.deep:Lerp(Theme.Color.ink, 0.4),
+			id = id, paint = "devil" .. id, color = tone.main, hot = tone.light:Lerp(Theme.Color.white, 0.5), flame = tone.light, deep = deep, haze = hazeOf(tone.main, deep),
 			sign = SIGNS[element] or "fire", title = `Devil of {string.lower(tone.name)}`,
 		}
 	end

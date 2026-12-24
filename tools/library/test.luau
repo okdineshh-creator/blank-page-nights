@@ -360,6 +360,13 @@ run("real", function()
 		local own, points = p.profile().beasts[show.win.id], show.work and show.work.points
 		check("the blows were counted", points and points > 0 and points <= 100, points)
 		check("and made it stronger", points and math.abs((own.factor or 0) - (show.work.factor + Mix.worked(points))) < 1e-6, own.factor)
+		p.sim:run(2) -- until the number has stopped climbing
+		local Loot, Wins = p.sim:need("ReplicatedStorage/Shared/Rules/Loot"), p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Wins")
+		local worth = `+{Wins.percent(Loot.beastShare(show.win.id, own))} power`
+		check("the card promises what the fight counts", p.words()[worth], worth)
+		local far = { rank = "D", star = 2, level = 7, factor = 1.3 }
+		local win = Wins.read({ kind = "beast", id = "cairnhorn", rank = far.rank, star = far.star, level = far.level, factor = far.factor })
+		check("on a far level too", math.abs(win.share * win.factor - Loot.beastShare("cairnhorn", far)) < 1e-9, win.share)
 		check("from there the way leads to the first wall", not p.words()["Forge another"] and not p.press("again"))
 		p.press("close")
 		p.sim:run(1)
@@ -1047,6 +1054,29 @@ for half, name in { "samples", "samples2" } do
 		errors(p)
 	end)
 end
+
+run("check", function()
+	-- what the check of the whole game in Studio does with the show: one of each kind, by itself
+	local p = phone()
+	p.sim:run(3)
+	local before = p.look()
+	for _, name in p.Library.checks do
+		local over, wrong, t = false, nil :: string?, 0
+		p.sim.env.task.spawn(function()
+			wrong = p.Library.check(name)
+			over = true
+		end)
+		while not over and t < 80 do
+			p.sim:run(0.5)
+			t += 0.5
+		end
+		print(string.format("  %s: %.1f s", name, t))
+		check(name .. " plays by itself", over and wrong == nil, wrong)
+		check(name .. ": free again", not p.Library.busy())
+	end
+	p.same("after the check", before)
+	errors(p)
+end)
 
 run("early", function()
 	-- a result before the set is built and before the save has arrived

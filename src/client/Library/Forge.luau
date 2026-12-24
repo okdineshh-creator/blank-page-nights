@@ -113,6 +113,12 @@ export type Options = {
 
 -- ───────────────────────── colours ─────────────────────────
 local PLAIN: Bits.Tone = { main = Theme.hex("FF7A1C"), light = Theme.hex("FFC968"), deep = Theme.hex("8A2408"), glow = Theme.hex("FF8A34") }
+-- the magics whose own colour is nearly white: a fire of that would only be a white hole in the picture
+local BOLD: { [string]: Bits.Tone } = {
+	frost = { main = Theme.hex("4FA9E0"), light = Theme.hex("A9DDF7"), deep = Theme.hex("1F4F8C"), glow = Theme.hex("6FC0F0") },
+	paper = { main = Theme.hex("E3A24E"), light = Theme.hex("FFDFA6"), deep = Theme.hex("9A2F33"), glow = Theme.hex("F0BC72") },
+	air = { main = Theme.hex("3FC7A0"), light = Theme.hex("A8F0D8"), deep = Theme.hex("14625A"), glow = Theme.hex("62DDBA") },
+}
 local fires: { [string]: Fire } = {}
 local function blaze(name: string, tone: Bits.Tone): Fire
 	local old = fires[name]
@@ -134,7 +140,7 @@ local function blaze(name: string, tone: Bits.Tone): Fire
 end
 -- the fire of an element: white, its light, its colour, black
 local function fireOf(id: string?): (Bits.Tone, Fire, string?)
-	local tone = if id then Content.element[id] else nil
+	local tone = if id then BOLD[id] or Content.element[id] else nil
 	if not id or not tone or id == "fire" then
 		return PLAIN, Blaze.fireTone, nil
 	end

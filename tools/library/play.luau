@@ -5,6 +5,7 @@
 --          forge = first long usual quick (first = four bowls and nothing goes on by itself; opens = seconds of the two taps on the lid), lean = element, factor = 1.1, errors = { seconds off for each blow }, pump = seconds between two breaths, still = nobody taps,
 --          calls = { { 0.4, "lift", 2 }, { 0.7, "move", 0.5, 0.4 }, ... } starts with the open forge: what the screens do to its handle (Handle.luau) and when,
 --                  places as shares of the screen. { 6, "reveal" } lights the fire; without it that happens 0.25 s after { t, "strain", 1 },
+--          count = { before = 7, after = 6, most = 10 } the counter in the corner (the game shows none since beasts are forged),
 --          sounds = a file for everything that is heard: mix.py lays it under the film,
 --          from, to, wipe = strokes of ink at both ends, hold = seconds on the last card, listAt = when the page turns: a devil's grimoire, then the list (film; fps must divide 60) or shots = { { at = seconds, label } } (stills) }
 local fs = require("@lune/fs")
@@ -371,7 +372,7 @@ else
 	show = perform(nil)
 end
 local card = {
-	sure = if win.kind == "book" or win.letter then nil else { before = 7, after = 6, most = 10 }, again = win.kind ~= "book" and plan.again ~= false,
+	sure = plan.count, again = win.kind ~= "book" and plan.again ~= false and plan.forge ~= "first", -- after the first beast the way leads to the first wall
 	device = plan.device or "touch", source = plan.source or (if win.letter then "forge" elseif win.kind == "book" then "altar" else "vessel"), all = all, luck = plan.luck,
 }
 
