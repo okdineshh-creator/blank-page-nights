@@ -43,6 +43,40 @@ function Steps.beyond(c: any, turn: number, far: number): Vector3
 	return Vector3.new(focus.X + dir.X * far, c.home.Y, focus.Z + dir.Z * far)
 end
 
+-- where a giant really stands when an attack begins. c.root is the player, and nobody should attack from inside him
+function Steps.own(c: any): CFrame
+	return c.start or c.root
+end
+
+-- A giant's way to its place for an attack: on a bow round the enemies to their back, on the side where it already is. least and
+-- most: degrees from straight behind them. near: how far away it stops. span: how long after the last hit it stays there
+function Steps.behind(least: number, most: number, near: number, span: number): (number, any) -> CFrame?
+	return function(t: number, c: any): CFrame?
+		local list = c.hits
+		local last = if list and #list > 0 then list[#list].t else c.hit
+		if t > last + span then
+			return nil
+		end
+		local to: Vector3, from = c.to, Steps.own(c)
+		local way = c.way
+		if not way then
+			c.home = c.home or from
+			Steps.beyond(c, 0, 1)
+			local back: Vector3 = c.out
+			local side = Vector3.new(from.X - to.X, 0, from.Z - to.Z)
+			local zero = math.atan2(back.Z, back.X)
+			local gap = (math.atan2(side.Z, side.X) - zero + math.pi) % (2 * math.pi) - math.pi
+			local goal = (if gap < 0 then -1 else 1) * math.clamp(math.abs(gap), math.rad(least), math.rad(most))
+			way = { zero = zero, gap = gap, goal = goal, far = side.Magnitude, near = math.clamp(side.Magnitude, near, near + 5) }
+			c.way = way
+		end
+		local x = Ease.smooth(Ease.at(t, 0, c.hit * 0.66))
+		local a = way.zero + Ease.lerp(way.gap, way.goal, x)
+		local far = Ease.lerp(way.far, way.near, x)
+		return Steps.facing(Vector3.new(to.X + math.cos(a) * far, c.root.Y, to.Z + math.sin(a) * far), to, from)
+	end
+end
+
 -- ground under the enemies in a cutscene, looking away from the caster. The beast stands on its +z side
 function Steps.stage(c: any): CFrame
 	return Steps.facing(c.to, c.to + (c.to - c.root.Position), c.root)

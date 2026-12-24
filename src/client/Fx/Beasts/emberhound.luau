@@ -241,8 +241,9 @@ Emberhound["emberhound.ultimate"] = {
 		local on = 1 - Ease.at(t, long - 0.7, long)
 		Blaze.char(d, mid, 8, on * Ease.at(t, 0, 0.15), 3)
 		Blaze.veins(d, mid + UP * 0.04, 10, 1.2 * Ease.at(t, 0, 0.25), { arms = if d.low then 6 else 9, seed = 5, heat = 1 - 0.7 * Ease.at(t, 0.6, long), alpha = on, t = t })
-		if t > OVER - HIT then
-			gate(d, CFrame.new(mid) * f.Rotation * CFrame.new(0, -1.1 - 14 * Ease.inCubic(Ease.at(t, long - 0.8, long)), 0), 1 - 0.8 * Ease.at(t, 0.8, long - 0.6), 1, t)
+		-- it is gone before anybody walks here to pick things up, so its bars never fill the screen
+		if t > OVER - HIT and t < 1.7 then
+			gate(d, CFrame.new(mid) * f.Rotation * CFrame.new(0, -1.1 - 14 * Ease.inCubic(Ease.at(t, 0.9, 1.7)), 0), 1 - 0.8 * Ease.at(t, 0.6, 1.5), 1, t)
 		end
 		for i = 1, if d.low then 4 else 9 do
 			local a = i * 2.4

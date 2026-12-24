@@ -403,8 +403,8 @@ Gatewarden["gatewarden.ultimate"] = {
 		local floor = CFrame.new(mid) * f.Rotation
 		local long = if depth then depth.after else 8
 		local on = Ease.at(t, 0.5, 1) * (1 - Ease.at(t, long - 1.4, long))
-		if t > OVER - HIT and t < 3.2 then
-			local up = 1 - Ease.inCubic(Ease.at(t, 1.9, 3.1))
+		if t > OVER - HIT and t < 2.8 then
+			local up = 1 - Ease.inCubic(Ease.at(t, 1.8, 2.7))
 			gate(d, floor * CFrame.new(0, 0, AT), up, 0, 0.3, t)
 			d:emit("dust", floor * CFrame.new(0, 1, AT + 3), Vector3.new(26, 1, 5), 2, 1.2 * Ease.at(t, 1.9, 2.3))
 		end

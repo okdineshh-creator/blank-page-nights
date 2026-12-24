@@ -1,0 +1,94 @@
+-- Two additions for src/shared/Kit/Sheet.luau, asked for by the beasts thread. Paste after Sheet.wedge.
+
+-- Pointed shape: horns, teeth, icicles, flames. Base at `at`, point along its own +y.
+function Sheet.cone(self: Builder, bone: string, radius: number, height: number, at: V?, color: string, o: Opts?)
+	add(self, "cone", bone, { radius, height, radius }, at, color, o)
+end
+
+-- Flat triangle through three points, made of two thin ramps back to back: sails, wings, petals, crystal faces.
+function Sheet.tri(self: Builder, bone: string, a: V, b: V, c: V, thick: number, color: string, o: Opts?)
+	local p1, p2, p3 = Vector3.new(a[1], a[2], a[3]), Vector3.new(b[1], b[2], b[3]), Vector3.new(c[1], c[2], c[3])
+	local ab, bc, ca = (p2 - p1).Magnitude, (p3 - p2).Magnitude, (p1 - p3).Magnitude
+	-- the longest side is the base, so the foot of the height always falls inside it
+	if bc >= ab and bc >= ca then
+		p1, p2, p3 = p2, p3, p1
+	elseif ca >= ab and ca >= bc then
+		p1, p2, p3 = p3, p1, p2
+	end
+	local base = (p2 - p1).Unit
+	local foot = p1 + base * (p3 - p1):Dot(base)
+	local up = p3 - foot
+	for _, corner in { p1, p2 } do
+		local run = foot - corner
+		if run.Magnitude > 0.01 and up.Magnitude > 0.01 then
+			add(self, "wedge", bone, { thick, up.Magnitude, run.Magnitude }, nil, color, o)
+			local y, z = up.Unit, run.Unit
+			self.shapes[#self.shapes].offset = CFrame.fromMatrix((corner + p3) / 2, y:Cross(z), y, z)
+		end
+	end
+end
+
+-- Smooth bent bar along a spline: horns, necks, tails, arms. points = { { x, y, z, thickness }, ... },
+-- n = how many ovals it is made of (more = smoother), color = one colour or a list from start to end.
+function Sheet.curve(self: Builder, bone: string, points: { V }, n: number, color: any, o: Opts?)
+	local function at(i: number): (Vector3, number)
+		local p = points[math.clamp(i, 1, #points)]
+		return Vector3.new(p[1], p[2], p[3]), p[4]
+	end
+	local spots, thick, far = {}, {}, { 0 }
+	local steps = (#points - 1) * 12
+	for k = 0, steps do
+		local u = k / 12
+		local i = math.min(math.floor(u) + 1, #points - 1)
+		local x = u - (i - 1)
+		local p0, p1, p2, p3 = at(i - 1), at(i), at(i + 1), at(i + 2)
+		local _, d1 = at(i)
+		local _, d2 = at(i + 1)
+		spots[k + 1] = p1 + ((p2 - p0) * x + (p0 * 2 - p1 * 5 + p2 * 4 - p3) * x ^ 2 + (p1 * 3 - p0 - p2 * 3 + p3) * x ^ 3) / 2
+		thick[k + 1] = d1 + (d2 - d1) * x
+		if k > 0 then
+			far[k + 1] = far[k] + (spots[k + 1] - spots[k]).Magnitude
+		end
+	end
+	local gap = far[#far] / n
+	local k = 1
+	for i = 1, n do
+		local want = (i - 0.5) * gap
+		while k < #far - 1 and far[k + 1] < want do
+			k += 1
+		end
+		local x = (want - far[k]) / math.max(1e-4, far[k + 1] - far[k])
+		local mid = spots[k]:Lerp(spots[k + 1], x)
+		local d = thick[k] + (thick[k + 1] - thick[k]) * x
+		local up = (spots[math.min(#spots, k + 4)] - spots[math.max(1, k - 3)]).Unit
+		local side = if math.abs(up.X) > 0.9 then Vector3.new(0, 0, 1) else Vector3.new(1, 0, 0)
+		local z = side:Cross(up).Unit
+		local name = if type(color) == "table" then color[math.clamp(math.ceil(i / n * #color), 1, #color)] else color
+		add(self, "ball", bone, { d, math.max(gap * 2.5, d * 0.9), d }, nil, name, o)
+		self.shapes[#self.shapes].offset = CFrame.fromMatrix(mid, up:Cross(z).Unit, up, z)
+	end
+end
+
+-- Patch of another colour lying on an oval: shine, spots, cheeks, bellies, masks. Give it the oval's own size, at and rot,
+-- which way from its middle (dir), and how wide and high the patch should look. lift = how far it stands out.
+function Sheet.patch(self: Builder, bone: string, size: V, at: V, rot: V?, dir: V, look: V, color: string, o: Opts?, lift: number?)
+	local cf = turn(rot)
+	local e = Vector3.new(4 / size[1] ^ 2, 4 / size[2] ^ 2, 4 / size[3] ^ 2)
+	local u = cf:VectorToObjectSpace(Vector3.new(dir[1], dir[2], dir[3]).Unit)
+	local p = u / math.sqrt((u * u):Dot(e)) -- where that direction leaves the oval
+	local slope = p * e
+	local normal = slope.Unit
+	local up = cf:VectorToObjectSpace(if math.abs((cf * normal).Y) > 0.95 then Vector3.new(0, 0, -1) else Vector3.new(0, 1, 0))
+	local x = up:Cross(normal).Unit
+	local y = normal:Cross(x)
+	local out = lift or 0.03
+	-- curved a little more than the oval, so its edge dips under the surface exactly at the wanted size
+	local function bend(way: Vector3, wide: number): number
+		return 1 / ((way * way):Dot(e) / slope.Magnitude + 8 * out / wide ^ 2)
+	end
+	local w = look[1] * 0.64
+	local deep = w * w / bend(x, look[1])
+	local h = math.sqrt(deep * bend(y, look[2]))
+	add(self, "ball", bone, { w * 2, h * 2, deep * 2 }, nil, color, o)
+	self.shapes[#self.shapes].offset = CFrame.new(at[1], at[2], at[3]) * cf * CFrame.fromMatrix(p + normal * (out - deep), x, y, normal)
+end

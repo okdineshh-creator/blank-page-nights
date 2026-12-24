@@ -999,7 +999,7 @@ Overlord["overlord.ultimate"] = {
 	cues = {
 		{ 0.02, "sound", "overlord.burn" }, { 0.1, "shake", 0.25 }, { 0.3, "sound", "overlord.rumble" }, { 0.6, "sound", "overlord.wings" }, { 0.62, "shake", 0.6 }, { 0.62, "haze", 0.3 },
 		{ 0.8, "vignette", 0.5, "4A060C" }, { 0.98, "sound", "overlord.breath" }, { 1.5, "sound", "overlord.roar" }, { 1.5, "shake", 0.8 }, { 1.52, "split", 1 }, { 1.52, "haze", 0.6 },
-		{ "hit", "sound", "overlord.boom" }, { "hit", "impact", 0.07 }, { "hit", "stop", 0.09 }, { "hit", "shake", 1 }, { "hit", "split", 0.7 }, { "hit", "haze", 0.6 },
+		{ HIT - 0.22, "sound", "hush" }, { "hit", "sound", "overlord.boom" }, { "hit", "impact", 0.07 }, { "hit", "stop", 0.09 }, { "hit", "shake", 1 }, { "hit", "split", 0.7 }, { "hit", "haze", 0.6 },
 		{ SHOCK, "sound", "overlord.wave" }, { SHOCK, "shake", 0.6 }, { LAST - 0.36, "sound", "overlord.write" },
 		{ LAST, "sound", "overlord.hand" }, { LAST, "sound", "overlord.slam" }, { LAST, "stop", 0.06 }, { LAST, "shake", 1 }, { LAST, "split", 0.6 },
 		{ SHUT, "sound", "overlord.blast" }, { SHUT, "sound", "overlord.boom" }, { SHUT, "impact", 0.07 }, { SHUT, "stop", 0.1 }, { SHUT, "shake", 1 }, { SHUT, "split", 1 }, { SHUT, "haze", 0.6 },
