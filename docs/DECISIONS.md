@@ -49,7 +49,7 @@
 | F22 | Leaderboards | IN | all | Best power ever, total ink ever earned, waves cleared. A wave counts only if it is at least a quarter of your power |
 | F23 | Trading | OUT | all | Scams and copied items |
 | F24 | Duels | OUT | all | A second combat system |
-| F25 | Robux items | OUT | all | Ink stays earned-only, which keeps the altar and vessel outside the paid random item rules |
+| F25 | Robux items | IN, reversed 24 December | council said OUT, the person said IN | Six passes (149 to 799) and six repeat buys (49 to 149), listed in RULES.md. Ink, torn pages, vessels, rolls and luck are never sold, so nothing random is sold. Double Ink and the Everything Pack are hidden where Roblox restricts paid random items |
 | F26 | Boss lines | IN | all | Text only, eight words at most, never stops the fight |
 | F27 | Clan war | LATER | all | Needs players first |
 | F28 | Friends bonus | IN | all | +10% ink per friend in the server, up to three |

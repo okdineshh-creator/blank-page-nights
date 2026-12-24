@@ -191,12 +191,37 @@ Certain by: epic 30 rolls, legendary 100, mythic 500. A captain drops its own bo
 - Only beasts you have beaten can appear. Between them, rare counts 60, epic 30, legendary 9.
 - A double makes the one you have stronger, up to five stars.
 
+## Robux shop
+Optional. Everything in the game can be reached without paying, and one tap always closes the shop.
+
+| Pass, bought once | Robux | What it does |
+|---|---|---|
+| Double Ink | 249 | twice the ink, in fights and while away |
+| Double XP | 349 | twice the XP, in fights and while away |
+| Second Beast | 399 | the best of your other beasts joins in at half strength. Free for everybody at rebirth 5 |
+| Extra Ally | 199 | one more place in your squad |
+| VIP | 149 | looks only: gold aura, title and chat name |
+| Everything Pack | 799 | all of the above |
+
+| Bought as often as you like | Robux | What it does |
+|---|---|---|
+| Starter Pack, once | 99 | 10 levels and 30 minutes of double power |
+| Double Power | 79 | twice the damage and health for 30 minutes, counted only inside a fight area |
+| 10 Levels or 30 Levels | 49 or 129 | right away |
+| Catch Up | 149 | lifts you to the level your best open area asks for, 49 at most |
+| XP Party | 129 | double XP for everybody in the server for 20 minutes |
+
+- **Never sold:** ink, torn pages, vessels, rolls or luck. Pages and rolls are only ever earned by playing.
+- No countdowns, no "only today", no window that opens by itself.
+- An item without its Roblox number in `src/shared/Content/ShopIds.luau` is hidden in the live game. In Studio it can be tried for free.
+- Double Ink and the Everything Pack are hidden where Roblox says paid random items are restricted, because ink pays for altar rolls.
+
 ## What the council kept, cut and added
 **Kept:** clans, one free starter grimoire, the breakable barrier, waves with a boss after every second one, automatic aim, a dodge, ultimates with a cutscene, beasts at your side, the altar, book levels, rebirth at 50, auto-farm, offline pay, colour that comes back for good, ranks, codes, three leaderboards (power, ink earned, waves cleared), friends bonus, an effects setting for weak phones.
 
 **Changed:** you pick the magic of your first book and luck only decides common or uncommon. Everyone fights their own waves, so nobody steals kills. The briar maze became a sleeping giant. The ice boss breaks into shards instead of making copies.
 
-**Cut:** trading (scams), duels (a second combat system), skill trees (homework), potions (timers), anything sold for Robux.
+**Cut:** trading (scams), duels (a second combat system), skill trees (homework), potions (timers). The council also cut the Robux shop. That was reversed on 24 December, see above.
 
 **Later:** daily reward, clan war, joining a friend's fight, the last two areas.
 

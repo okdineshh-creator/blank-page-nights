@@ -5,6 +5,8 @@ One page. Every thread follows it. Values live in `src/shared/Theme.luau` and `s
 ## The idea
 A premium storybook drawn in ink. Dark ink plates, aged parchment, thin gold trim, and one strong glow colour for whatever magic is on screen. A wiped place is a clean manga page: white with black ink edges, never grey. Colour is the reward, so spend it on purpose.
 
+The world around it is a painted storybook in clear daylight: warm stone and timber, cool violet-blue shadows, a vivid sky, cloth banners and gold. (New on 24 December, from the person's own art direction. It replaces the night city.)
+
 ## Colours
 | Name | Hex | Use |
 |---|---|---|
@@ -21,6 +23,18 @@ A premium storybook drawn in ink. Dark ink plates, aged parchment, thin gold tri
 Magic (main / light / deep): fire `#FF7A1A #FFD27A #A8320A`, water `#1FA2FF #A6E6FF #0B4A9E`, air `#7FE3C4 #E3FFF4 #1F7F74`, earth `#9CBF3B #E3F29A #5B4A22`, sound `#F5C542 #FFF0B3 #8A5A12`, paper `#FFF1D0 #FFFFFF #C8324B`, glass `#FF5FA8 #FFE0F0 #8A1D6B`, storm `#9B6BFF #E0D0FF #3A1E8A`, frost `#9FE8FF #F2FDFF #3C7FB8`, ink `#5A43B8 #FFE08A #0B0910`.
 
 Rarity: Common `#B9B2A3`, Uncommon `#6CC24A`, Rare `#3E9BFF`, Epic `#A95CFF`, Legendary `#FFB627`, Mythic `#FF4F81` with a moving shine. Always write the word too.
+
+## World
+Every number (light presets, haze, clouds, ground colours) and the building checklist are in [WORLD_LOOK.md](/mnt/project-files/world-look/WORLD_LOOK.md). In code: `src/shared/Looks/Areas/Light.luau`.
+- **Clear day is the baseline** and the square always has it. Sunset and night are presets: the attribute `Light` on Workspace switches them, each area picks one and changes a few numbers. Look files use `light`, `square` and `life`.
+- Base colours: cream walls, brown timber `#6E4A34`, terracotta book roofs with a few in teal, blue and ochre, meadow greens, blue ink canals `#2F86CC`, gold `#F2BE4E`. Shadows are violet-blue. Dark lines are plum brown, never black.
+- Flat painted colour on SmoothPlastic, no gritty textures. Big outlines first: a building reads from 300 studs by its shape alone.
+- Three steps of wealth: humble (Chimewick, Paperwood), prosperous (Kiln Deep, Saltstair Harbor), grand (Kite Reach, Mirrorwinter, The Last Page). Each area is richer than the one before.
+- Page scraps, seeds and ink motes drift in the air. Lanterns flicker after sunset.
+- Wiped places stay clean white manga pages in any light.
+- Our own places and signs only: no clovers, no town, tier or crest from any show.
+- Effects must read in daylight: a dark edge or a deep colour under every pale glow, and Neon only for the bright core.
+- World owns the Lighting children named `WorldAtmosphere`, `WorldBloomEffect`, `WorldColorCorrectionEffect` and so on. Effects add their own objects and never change those.
 
 ## Type
 - **Grenze Gotisch** for names only: areas, bosses, reveals, big titles. 28 px or larger.
@@ -49,7 +63,7 @@ Rarity: Common `#B9B2A3`, Uncommon `#6CC24A`, Rare `#3E9BFF`, Epic `#A95CFF`, Le
 | Knight | 110 | 55 |
 | Boss | 190 | 90 |
 | Beast | 140 | 70 |
-| Grimoire | 90 | 36 |
+| Grimoire | 90 | 40 |
 
 ## Animation
 - Nothing is ever still. Idle has breathing plus one habit that belongs to that character.
