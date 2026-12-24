@@ -24,8 +24,8 @@ Grind.Drop = {
 	reach = 7, -- walk this close to pick one up
 	lie = 90, -- seconds they stay on the ground
 	most = 60, -- pieces on the ground at once, the oldest go first
-	-- The last boss of a level leaves a Devil Emblem in this many of 100 fights. The same for everybody: no luck, no skill
-	-- and no pass moves it.
+	-- The last boss of a level leaves a Devil Emblem in this many of 100 fights, from level Beast.devilFrom on. The same for
+	-- everybody: no luck, no skill and no pass moves it.
 	devil = 2,
 }
 
@@ -75,6 +75,9 @@ Grind.Beast = {
 	-- and Devil Ink is poured in. All three together make it this many percent, 1 in 10. Without Devil Ink five Devil Emblems
 	-- change nothing, and ten forges in a row still promise nothing.
 	rite = { chance = 10, luck = 20 },
+	-- Devils are locked in the levels below this one. With emblems from there the chance is exactly 0, whatever luck, ink or
+	-- Robux anybody has, no boss there leaves a Devil Emblem, and Devil Ink is not sold before the player has got this far.
+	devilFrom = 2,
 	born = {} :: { [string]: { [string]: number } }, -- rank -> who comes with it, and how they share its chance. Filled below
 	devils = {} :: { [string]: boolean }, -- everyone who counts as a devil. Filled below
 	books = Born.books, -- devil -> the grimoire it brings

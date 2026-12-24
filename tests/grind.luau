@@ -14,6 +14,9 @@ local sim = Harness.new({ quiet = true })
 local function shared(name)
 	return sim:need("ReplicatedStorage/Shared/" .. name)
 end
+for _, file in sim.game:GetService("ReplicatedStorage").Shared.Content.Tiers:GetChildren() do
+	shared("Content/Tiers/" .. file.Name).open = true -- the pace has to fit with all of them, finished or not
+end
 local Config, Content, Loot = shared("Config"), shared("Content"), shared("Rules/Loot")
 
 local function climb(hours) -- the best open level after so many hours of play
@@ -35,7 +38,8 @@ end
 
 local when = {} -- what -> { hours, one for each player that got it }
 local sum = { pieces = 0, forges = 0, ultras = 0, trips = 0, away = 0 }
-local made, ups = {}, {}
+local made, ups, tame = {}, {}, {}
+local best = { hours = 0, forged = 0 } -- how often the strongest beast a player has is one from the forge
 
 for player = 1, PLAYERS do
 	local p = Loot.fresh()
@@ -67,6 +71,15 @@ for player = 1, PLAYERS do
 			local rebirths = (level - 1) // 6
 			p.ultra += rebirths - p.rebirths
 			p.rebirths = rebirths
+			local id, top = nil, 0
+			for beast, own in p.beasts do
+				local share = Loot.beastShare(beast, own)
+				if share > top then
+					id, top = beast, share
+				end
+			end
+			best.hours += (seconds - left) / 3600
+			best.forged += if id and not Content.beast[id].tier then (seconds - left) / 3600 else 0
 			seconds += HOME
 			left, bonus = seconds, 0
 		else
@@ -82,17 +95,20 @@ for player = 1, PLAYERS do
 	for id, n in p.ups do
 		ups[id] = (ups[id] or 0) + n
 	end
+	for tier, n in looter.tame do
+		tame[tier] = (tame[tier] or 0) + n
+	end
 end
 
 print(`{PLAYERS} players, {HOURS} hours of play each`)
-local ORDER = { "beast", "F", "E", "D", "C", "B", "A", "S", "SS", "ultra", "devil" }
+local ORDER = { "beast", "F", "E", "D", "C", "B", "A", "S", "SS", "ultra", "devil", "common", "uncommon", "rare", "legendary" }
 local half = {}
 for _, what in ORDER do
 	local list = when[what] or {}
 	table.sort(list)
 	half[what] = if #list * 2 >= PLAYERS then list[math.ceil(PLAYERS / 2)] else math.huge
 	if #list > 0 then
-		print(string.format("  %-6s %3d%% got it, half of them within %5.2f h, first %5.2f h, last %5.2f h",
+		print(string.format("  %-9s %3d%% got it, half of them within %5.2f h, first %5.2f h, last %5.2f h",
 			what, #list / PLAYERS * 100, list[math.ceil(#list / 2)], list[1], list[#list]))
 	end
 end
@@ -105,6 +121,15 @@ for _, what in ORDER do
 	end
 end
 print("  forged: " .. table.concat(words, "  "))
+local follows = 0
+words = {}
+for _, tier in Content.tiers do
+	local n = tame[tier.id] or 0
+	follows += n
+	table.insert(words, string.format("%s %.2f", tier.name, n / PLAYERS / HOURS))
+end
+print(string.format("  followed them home, each hour: %s, together %.2f. The best beast is a forged one in %.0f%% of the time",
+	table.concat(words, "  "), follows / PLAYERS / HOURS, best.forged / best.hours * 100))
 words = {}
 for _, row in Content.recipes do
 	if ups[row.id] then
@@ -127,6 +152,10 @@ if HOURS >= 30 then
 	need(half.S > 1 and half.S < 5, "the first S within 1 to 5 hours")
 	need(half.SS > 1.5 and half.SS < 12, "the first SS within 1.5 to 12 hours")
 	need((made.devil or 0) / sum.forges < 0.001, "a devil stays rarer than 1 in 1,000")
+	need(half.common < 1, "the first beast that follows within the first hour")
+	need(half.legendary > 2 and half.legendary < 15, "the first legendary one within 2 to 15 hours")
+	need(follows / sum.forges < 0.2, "far more beasts from the forge than from bosses")
+	need(best.forged / best.hours > 0.7, "forging stays worth it: most of the time the best beast is a forged one")
 	print(if bad == 0 then "grind: the pace fits" else `grind: {bad} numbers are off`)
 	process.exit(if bad == 0 then 0 else 1)
 end

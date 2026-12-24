@@ -6,6 +6,7 @@ local Grind = require(script.Parent.Parent.Content.Grind)
 local Items = require(script.Parent.Parent.Content.Loot)
 local Ranks = require(script.Parent.Parent.Content.Ranks)
 local Recipes = require(script.Parent.Parent.Content.Recipes)
+local Tiers = require(script.Parent.Parent.Content.Tiers)
 local Bond = require(script.Parent.Bond)
 
 export type List = { [string]: number } -- loot id -> how many
@@ -43,6 +44,7 @@ function Loot.fresh(): { [string]: any }
 		ups = {}, -- power-up -> level
 		kills = 0,
 		forges = 0, -- beasts forged so far
+		follows = 0, -- beasts that followed home from a boss so far
 		lucky = 0, ultra = 0, -- Lucky Ink and Ultra Luck won by playing
 		used = {}, -- how many bought ones are spent; how many were bought is in profile.bought
 		ultraBar = 0, -- 0 to 100
@@ -81,15 +83,26 @@ for id in Grind.Beast.devils do
 	usual[id] = Grind.Beast.devil.rank
 end
 
+local tierOf: { [string]: Tiers.Tier } = {} -- of the beasts that follow a player home
+for _, beast in Tiers.beasts do
+	tierOf[beast.id] = Tiers.byId[beast.tier]
+end
+
 -- The rank of a beast somebody owns. One that came without a rank, like those of the TEST tab, has the usual one of its kind.
 function Loot.rankOf(id: string, owned: any): string
-	return if Ranks.byId[owned.rank] then owned.rank else usual[id] or "F"
+	local tier = tierOf[id]
+	return if tier then tier.rank elseif Ranks.byId[owned.rank] then owned.rank else usual[id] or "F"
+end
+
+-- What a beast shows on every screen: its tier, "Devil", or its rank. All three have a name, three colours and an order.
+function Loot.grade(id: string, owned: any): Tiers.Tier | Ranks.Rank
+	return if Loot.isDevil(id) then Ranks.devil else tierOf[id] or Ranks.byId[Loot.rankOf(id, owned)]
 end
 
 function Loot.repair(profile: any)
 	profile.bag, profile.loot = clean(profile.bag, item), clean(profile.loot, item)
 	profile.ups = clean(profile.ups, recipe)
-	for _, key in { "kills", "forges", "lucky", "ultra", "ultraFrom" } do
+	for _, key in { "kills", "forges", "follows", "lucky", "ultra", "ultraFrom" } do
 		profile[key] = whole(profile[key], 1e12)
 	end
 	local bar = profile.ultraBar
@@ -333,7 +346,8 @@ end
 -- bond has grown. The star is the stage of the bond.
 function Loot.beastShare(id: string, owned: any): number
 	local power = Grind.Beast.power
-	local share = if Loot.isDevil(id) then power.devil else power[Loot.rankOf(id, owned)]
+	local tier = tierOf[id]
+	local share = if Loot.isDevil(id) then power.devil elseif tier then tier.power else power[Loot.rankOf(id, owned)]
 	return share * (owned.factor or 1) * Loot.levelTimes(owned.level) * Bond.strength(owned.star or 0)
 end
 
@@ -439,7 +453,7 @@ function Loot.drops(level: number, foe: Foe, bonus: number, boosts: { [string]: 
 	if trophy and who == "captain" then
 		table.insert(out, Loot.at(trophy, level))
 	end
-	if who == "captain" and rng() < D.devil / 100 then
+	if who == "captain" and level >= Grind.Beast.devilFrom and rng() < D.devil / 100 then
 		table.insert(out, DEVIL)
 	end
 	return out

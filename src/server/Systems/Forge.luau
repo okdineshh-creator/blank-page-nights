@@ -46,7 +46,8 @@ end
 
 -- Gives a beast. One you already have rises to the better rank, or gets a star, or fills the Ultra Luck bar, and it
 -- keeps the better forge factor and the higher level.
-local function giveBeast(person: Person, got: Mix.Outcome, factor: number, level: number): Item
+-- got: { id, rank, devil? }. Also for the beasts that follow a player home, see Tiers
+function Forge.give(person: Person, got: { id: string, rank: string, devil: boolean? }, factor: number, level: number): Item
 	local profile = person.profile :: any
 	local item: Item = { kind = "beast", id = got.id, rank = got.rank, devil = got.devil, isNew = false, star = 0 }
 	local own = profile.beasts[got.id]
@@ -122,13 +123,14 @@ local function beasts(person: Person, mix: Mix.Mix, times: number, charm: string
 	end
 	local luck, factor, lean = Rules.luck(profile, person.boosts), Mix.factor(mix), Mix.toward(mix, profile)
 	local level = Mix.level(mix) or Levels.top(profile) -- five Devil Emblems work on your best level
+	local inked = not first and Mix.devilOpen(profile, mix) -- Devil Ink is never used up where no devil can come
 	local items: { Item }, ids: { string } = {}, {}
 	for n = 1, times do
-		local ink = not first and Rules.spend(profile, "devil", 1, paid) -- Devil Ink from the shop, while there is some
+		local ink = inked and Rules.spend(profile, "devil", 1, paid) -- Devil Ink from the shop, while there is some
 		local got = Mix.pick(Mix.odds(profile, mix, charm, luck, ink), Pay.rng())
 		profile.forges += 1
 		ids[n] = got.id
-		table.insert(items, giveBeast(person, got, factor, level))
+		table.insert(items, Forge.give(person, got :: any, factor, level))
 		if got.book then
 			table.insert(items, Pay.book(person.profile, got.book))
 		end

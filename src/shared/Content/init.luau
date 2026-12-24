@@ -3,7 +3,8 @@
 --   Content.area.chimewick, Content.areas (in order), Content.knight, Content.boss, Content.beast,
 --   Content.beasts (what players can own, in order), Content.wilds (what fights against them),
 --   Content.book, Content.spells, Content.element, Content.clan, Content.shop (in order), Content.shopItem,
---   Content.rank, Content.ranks, Content.devil, Content.loot (in order), Content.lootItem, Content.recipes, Content.recipe,
+--   Content.rank, Content.ranks, Content.devil, Content.tier, Content.tiers (of the beasts that follow you home),
+--   Content.loot (in order), Content.lootItem, Content.recipes, Content.recipe,
 --   Content.grind (the numbers of loot, forge and luck)
 -- Looks (models and animation) live in Shared/Looks and are only loaded by clients and tools.
 
@@ -12,6 +13,7 @@ local Grind = require(script.Grind)
 local Loot = require(script.Loot)
 local Ranks = require(script.Ranks)
 local Recipes = require(script.Recipes)
+local Tiers = require(script.Tiers)
 
 local Content = {
 	grind = Grind, -- every number of loot, bag, forge and luck
@@ -36,6 +38,8 @@ local Content = {
 	ranks = Ranks.list,
 	rank = Ranks.byId,
 	devil = Ranks.devil,
+	tiers = Tiers.list,
+	tier = Tiers.byId,
 	loot = Loot,
 	lootItem = {} :: { [string]: Loot.Item },
 	recipes = Recipes,
@@ -92,17 +96,20 @@ for _, area in Content.areas do
 end
 
 -- Players own the devils once their list is open, and the animals until then. An id in both lists counts where it is owned.
+-- The beasts that follow a player home stand between the ranks of the forge and the devils.
 local file = script:FindFirstChild("Devils")
 local devils = if file then (require :: any)(file) else { open = false, list = {} }
 local animals = require(script.Beasts) :: { any }
-for i, list in if devils.open then { devils.list, animals } else { animals, devils.list } do
+local place: { [string]: number } = {}
+for i, list in if devils.open then { devils.list, Tiers.beasts, animals } else { animals, Tiers.beasts, devils.list } do
 	for _, beast in list do
 		if Content.beast[beast.id] then
 			continue
 		end
 		Content.beast[beast.id] = beast
-		if i == 1 then
+		if i < 3 then
 			table.insert(Content.beasts, beast)
+			place[beast.id] = #Content.beasts + (if beast.rank == "DEVIL" then 1000 else 0)
 		end
 		beast.special.clip = beast.special.clip or "special"
 		beast.ultimate.clip = beast.ultimate.clip or "ultimate"
@@ -120,6 +127,9 @@ for i, list in if devils.open then { devils.list, animals } else { animals, devi
 		end
 	end
 end
+table.sort(Content.beasts, function(a: Types.Beast, b: Types.Beast)
+	return place[a.id] < place[b.id]
+end)
 
 for _, book in require(script.Grimoires) :: { any } do
 	Content.book[book.id] = book

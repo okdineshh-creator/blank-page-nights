@@ -45,7 +45,7 @@ return function(w, need)
 	w(`- Level 1 leaves mostly rank F, and every level is a little better. Strong enemies leave more: a small knight about {D.pieces.light}, a heavy one {D.pieces.heavy}, a boss {D.pieces.mid}, a captain or a wild beast {D.pieces.captain}. Any piece can jump a rank, and again.`)
 	w("- Every captain always leaves a **trophy**. That captain's own grimoire is forged from those.")
 	w(`- **Loot belongs to the level it dropped on.** Emblems from level 1 only forge at level 1, emblems from level 2 at level 2. You can always go back to an earlier level for more. Beasts fight on every level, and every emblem can be sold.`)
-	w(`- The last boss of a level leaves a **Devil Emblem** in {D.devil}% of fights. No luck and no item changes that. It is the only emblem that fits every level.`)
+	w(`- From level {G.Beast.devilFrom} on, the last boss of a level leaves a **Devil Emblem** in {D.devil}% of fights. No luck and no item changes that. It is the only emblem that fits every level.`)
 	w(`- **The bag holds {G.Bag.base} pieces.** Ink buys {G.Bag.step} more places as often as you like. When it is full, a better piece takes the place of the worst one.`)
 	w("- **Go home and the bag is safe in your chest. Fall and everything in it is lost.** The chest itself has no limit and is never touched.")
 	w("- The merchant in the lobby buys loot for ink. The price follows the level the loot is from. You can let the lower ranks sell by themselves.")
@@ -67,9 +67,9 @@ return function(w, need)
 	w("")
 	w(`**The very first beast is sure.** Right after the grimoire and the clan the chest holds {G.First.emblems} Paper Scraps, and the forge has only {G.First.emblems} sockets open, one scrap each. It takes four steps by hand: lay in, heat, strike, open. The beast belongs to your grimoire: {firsts()}. It always starts with rank {G.First.rank}, so nobody has a better start than anybody else.`)
 	w("")
-	local start = { forges = 1, beasts = {} }
+	local start = { forges = 1, beasts = {}, cleared = B.devilFrom - 1 }
 	local ranks = { "F", "E", "D", "C", "B", "A", "S", "SS" }
-	w("Chances with luck 1, before any boost:")
+	w(`Chances with luck 1, before any boost, with emblems from level {B.devilFrom} or higher. With emblems from level 1 the chance of a devil is 0%, and the ranks share the rest:`)
 	w("")
 	w("| Five emblems | Luck | " .. table.concat(ranks, " | ") .. " | Devil |")
 	w("|---|---|" .. string.rep("---|", #ranks + 1))
@@ -88,12 +88,12 @@ return function(w, need)
 	end
 	for _, item in Content.loot do
 		if not item.trophy then
-			row(item.name, Mix.same(item.rank), nil, 1)
+			row(item.name, Mix.same(item.rank, nil, B.devilFrom), nil, 1)
 		end
 	end
-	row("One of each from Gear Tooth to Dawn Gem", { "gear", "bone", "feather", "horn", "gem" }, nil, 1)
-	row("**Ultra Luck**, luck 1", Mix.same("F"), "ultra", 1)
-	row("**Ultra Luck**, very high luck", Mix.same("SS"), "ultra", 1000)
+	row("One of each from Gear Tooth to Dawn Gem", { "gear.2", "bone.2", "feather.2", "horn.2", "gem.2" }, nil, 1)
+	row("**Ultra Luck**, luck 1", Mix.same("F", nil, B.devilFrom), "ultra", 1)
+	row("**Ultra Luck**, very high luck", Mix.same("SS", nil, B.devilFrom), "ultra", 1000)
 	w("")
 	w("| Beast | Rank | Called by |")
 	w("|---|---|---|")
@@ -139,18 +139,41 @@ return function(w, need)
 	local plain, ink = Forge.devil(false) / Total, Forge.devil(true) / Total
 	w("Devils are a rank of their own, above SS. Nobody messes with them.")
 	w("")
+	w(`**Devils are locked in level 1.** Emblems from level 1 never bring one. No luck, no Devil Ink, no Devil Emblem, no rebirth and no Robux changes that, not even for a strong player who comes back to level 1.`)
+	w("")
 	w("| | Chance of a devil on every forge |")
 	w("|---|---|")
-	w(`| Everybody, always | **{Chance(plain)}** |`)
+	w("| With emblems from level 1, whatever else is used | **0%** |")
+	w(`| From level {B.devilFrom} on: everybody, always | **{Chance(plain)}** |`)
 	w(`| With Devil Ink from the Robux shop, for {B.devilInk.forges} forges | **{Chance(ink)}** |`)
 	w(`| With five Devil Emblems in the forge, {commas(B.rite.luck * 100)}% luck or more, and Devil Ink | **{Chance(B.rite.chance / 100)}** |`)
 	w("")
 	w(`- All three must come together: five Devil Emblems, {commas(B.rite.luck * 100)}% luck on the dial, and Devil Ink. Without Devil Ink the emblems change nothing. {B.devilInk.forges} such forges bring a devil in about {math.floor((1 - (1 - B.rite.chance / 100) ^ B.devilInk.forges) * 1000 + 0.5) / 10}% of cases.`)
 	w("- Nothing you earn or get for free changes this chance by itself: no emblem, luck skill, Lucky Ink, Ultra Luck, hammer work, clan, ally, rebirth or gift. Nothing counts up to a devil and nothing promises one. The tests in tests/loot.luau prove it.")
 	w(`- Devil Ink costs Robux and is never given away. All {B.devilInk.forges} forges together bring a devil in about {math.floor((1 - (1 - ink) ^ B.devilInk.forges) * 1000 + 0.5) / 10}% of cases. The shop says so before you pay, and the forge shows the chance that counts right now.`)
+	w(`- Nobody pays for nothing: Devil Ink is not sold before a player has reached level {B.devilFrom}, and a forge with emblems from level 1 never uses one up. Five Devil Emblems belong to no level, so for them the highest level a player has reached counts.`)
 	w("- In countries that forbid paid random items it is hidden, and everybody there keeps the normal chance.")
 	w(`- A devil adds {B.power.devil} times your own power straight from the forge, a beast of rank SS once. It needs no upgrade: even at the last stage of its bond an SS beast adds {B.power.SS * need("Rules/Bond").strength(need("Config").Beast.maxStar)} times.`)
 	w(`- So far: {table.concat(names, ", ")}. You never get one twice until you have them all.`)
+	w("")
+	w("### Beasts that follow you home")
+	local often = need("Content/Tiers").chance
+	w(`When a boss falls, a beast can follow you home. In the middle of a level that happens in {often.mid}% of fights, after the last boss in {often.captain}%. The first last boss you ever beat always brings one. Who it is:`)
+	w("")
+	w("| Tier | Chance | Beasts | Fights with this share of your power |")
+	w("|---|---|---|---|")
+	for _, tier in Content.tiers do
+		local who = {}
+		for _, one in need("Rules/Tiers").shares() do
+			if one.tier == tier.id then
+				table.insert(who, `**{Content.beast[one.id].name}** {percent(one.units)}`)
+			end
+		end
+		w(`| {tier.name} | {tier.share}% | {if #who > 0 then table.concat(who, ", ") else "opens when every tier has a finished beast"} | {math.floor(tier.power * 100 + 0.5)}% |`)
+	end
+	w("")
+	w("- Luck, inks, clans, passes and Robux change none of these chances, and none of these beasts is a devil. The server decides, and the beast is saved at once.")
+	w("- A second one of the same kind makes yours stronger, as in the forge.")
 	w("")
 	w("### Grimoires")
 	w("These always work, no luck needed.")

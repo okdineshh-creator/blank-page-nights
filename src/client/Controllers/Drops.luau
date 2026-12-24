@@ -12,6 +12,7 @@ local Ease = require(Shared.Kit.Ease)
 local Look = require(Shared.Looks.Loot)
 local Grind = require(Shared.Content.Grind)
 local Rules = require(Shared.Rules.Loot)
+local Follow = require(script.Parent.Follow)
 local Painter = require(script.Parent.Painter)
 local Run = require(script.Parent.RunView)
 local State = require(script.Parent.State)
@@ -314,6 +315,7 @@ function Drops.start()
 		pouring = { list = spread(e.list), till = now + WAIT }
 	end)
 	Painter.each(4, frame)
+	Follow.start()
 end
 
 return Drops

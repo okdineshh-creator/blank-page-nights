@@ -3,6 +3,7 @@
 -- random = true: it touches chances (rolls, luck, or money that buys them). Roblox treats that as a paid random item, so
 -- the shop hides it where the law forbids it, its text must give the exact numbers, and the forge shows all chances first.
 -- Never sell ink, torn pages or loot.
+-- from = the first level that sells it: nobody pays for something that does nothing yet.
 -- price = what we set in Creator Hub. The screens show the price Roblox reports and use this one until it has answered.
 local Chance = require(script.Parent.Parent.Util.Chance)
 local Types = require(script.Parent.Parent.Types)
@@ -12,7 +13,7 @@ local Ids = require(script.Parent.ShopIds)
 -- The chances in these texts come from Content/Grind, so a changed number never leaves a wrong promise behind.
 local B = Grind.Beast
 local ULTRA = `SS has {B.ultra.ss}% to {B.ultra.ssMost}%, higher the more luck you have, and the rest is S.`
-local SAME = `It does not change the chance of a devil, that stays {Chance(B.devilChance / 100)}.`
+local SAME = `It does not change the chance of a devil: {Chance(B.devilChance / 100)}, and 0% with emblems from level 1.`
 local before, after, forges = B.devilChance / 100, B.devilChance / 100 * B.devilInk.times, B.devilInk.forges
 local function any(chance: number): number -- percent, for all the forges of one Devil Ink together
 	return math.floor((1 - (1 - chance) ^ forges) * 1000 + 0.5) / 10
@@ -111,11 +112,11 @@ local list: { any } = {
 		detail = "Lifts your power to what your best open level asks for. Good right after a rebirth.",
 	},
 	{
-		id = "devilInk", kind = "product", group = "luck", price = 100, icon = "devil", random = true,
+		id = "devilInk", kind = "product", group = "luck", price = 100, icon = "devil", random = true, from = B.devilFrom,
 		name = "Devil Ink", line = `{B.devilInk.times} times the chance of a devil, for {forges} forges`,
-		detail = `Your chance of a devil is {Chance(before)}. With Devil Ink it is {Chance(after)}, on each of your next {forges} forges. All {forges} together bring one in about {any(after)}% of cases, so most people get none. `
-			.. `With five Devil Emblems in the forge and {B.rite.luck * 100}% luck or more it is {Chance(rite)}, and {forges} such forges bring one in about {any(rite)}% of cases. The last boss of a level leaves a Devil Emblem in {Grind.Drop.devil}% of fights. `
-			.. "Nothing promises a devil. The forge shows the exact chance all the time.",
+		detail = `The chance of a devil is {Chance(before)}. With this ink it is {Chance(after)}. All {forges} forges together: about {any(after)}%, so most people get none. `
+			.. `With five Devil Emblems and {B.rite.luck * 100}% luck it is {Chance(rite)}. `
+			.. "Devils are locked in level 1: 0%, and no ink is used up. The forge always shows the exact chance.",
 	},
 	{
 		id = "luckyInk", kind = "product", group = "luck", price = 99, icon = "luck", random = true,
