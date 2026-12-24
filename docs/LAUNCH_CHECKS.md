@@ -24,6 +24,7 @@ By hand, once the game is published and still private: join from the Roblox app,
 ## 3. Shop
 
 - Every item has its number in `Content/ShopIds`. The list to copy from is `CREATOR-HUB-ITEMS.md` in the play folder.
+- Auto-farm on, hands off for 19 minutes in the private game: the player lands in a fresh server and farming goes on. If it does not, turn it off with the flag `autoRejoin` (see Systems/Flags); offline pay still takes over.
 - One test purchase of a pass and of a product in the private game: it arrives once, and it is still there after a rejoin.
 - Items that touch chances show their exact chances before anybody pays, and are hidden where they are not allowed.
 

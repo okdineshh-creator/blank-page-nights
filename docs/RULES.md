@@ -72,10 +72,13 @@ Your very first beast is at least a D.
 | Beast | Rank | Called by |
 |---|---|---|
 | **Ember Hound** | F | Bright Feather |
-| **Smokestack** | E | Bright Feather |
-| **Puddle** | D | Deep Scale, Anchor Ring |
-| **Amberhorn** | C | Bent Gear |
-| **Candlehorn** | B | Bright Feather |
+| **Tollwing** | E | Bell Tongue |
+| **Cairnhorn** | D | Bent Gear |
+| **Shardtail** | C | Dawn Gem, Glass Fang |
+| **Drownlight** | B | Deep Scale, Anchor Ring |
+| **Hollow Stag** | A | Old Bone, Frost Tear |
+| **Gatewarden** | S | Storm Horn, Duke's Feather |
+| **Duskwyrm** | SS | Ink Shard |
 
 - **Ultra Luck** gives S or SS for sure.
 - You earn Ultra Luck by playing: every rebirth brings one, and every beast you forge fills a bar that gives one when it is full.
@@ -188,17 +191,15 @@ One beast walks at your side and fights by itself. Its special and its ultimate 
 
 | Beast | Rarity | Magic |  | Special | Ultimate |
 |---|---|---|---|---|---|
-| **Ember Hound** | Uncommon | Fire | Every paper tree here has one scorched root | Three Barks | Flare Leap |
-| **Amberhorn** | Rare | Earth | Grass follows wherever it walks | Toss | Flower Bed |
-| **Smokestack** | Rare | Fire | A crab that rents out its furnace | Coal Lob | Open the Door |
-| **Candlehorn** | Epic | Fire | It has never once been dark | Eight Flames | Lights Out |
-| **Infernal Overlord** | Mythic | Fire | Waits far below the last kiln | Crown | Burn the Page |
-| **Puddle** | Rare | Water | Swims in the only water it trusts | Bubble Trap | The Whole Sea |
-| **Porthole** | Epic | Water | Keeps a whole tide behind the glass | Whirl | Tipped Helmet |
-| **Ribbonray** | Epic | Air | Half kite, half fish, all weather | Tail Sweep | Above the Clouds |
-| **Stormtrunk** | Legendary | Storm | Rains on whoever it misses | Spark Stomp | Pick Up, Put Down |
-| **Stillwing** | Legendary | Frost | Brings its own lake | Feather Fan | Black Reflection |
-| **Droptooth** | Epic | Frost | Sleeps upside down, wakes up worse | Icicle Row | Falling Ceiling |
+| **Ember Hound** | Uncommon | Fire | Its fire never went out. It is not sure who it is guarding now | Three Barks | Gatefall |
+| **Tollwing** | Uncommon | Sound | The bell fell out of its tower at night. In the morning it had wings | Three Strokes | Midnight |
+| **Cairnhorn** | Rare | Earth | Travellers put one stone on it each. Nobody asked it first | Raise the Stones | The Old Circle |
+| **Shardtail** | Rare | Glass | It wears the windows now | Shard Storm | The Last Window |
+| **Drownlight** | Epic | Water | The lamp belonged to a ship once | Undertow | Under the Lamp |
+| **Hollow Stag** | Epic | Frost | Hunters shot it a hundred years ago. It came back for the arrows | Ghost Herd | The Last Winter |
+| **Gatewarden** | Legendary | Storm | It stood at the wall for a thousand years and counted everyone who went through | Portcullis | Nobody Passes |
+| **Duskwyrm** | Mythic | Ink | It wrote the first evening. It has been angry about every morning since | Falling Night | The First Night |
+| **Infernal Overlord** | Mythic | Fire | They crowned it for the fire. The crown broke. The fire did not go out. | Crown of Cinders | Burn the Page |
 
 ### The rarer the beast, the bigger the ultimate
 
