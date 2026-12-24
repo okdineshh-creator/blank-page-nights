@@ -150,7 +150,7 @@ w(`Levels go on without end. Levels 1 to {#Content.openAreas} are the areas belo
 for i, area in Content.openAreas do
 	local list = {}
 	for n = 1, #area.rounds do
-		table.insert(list, Rounds.get(area, n).recommended)
+		table.insert(list, Rounds.get(i, n).recommended)
 	end
 	head(3, `Level {i}: {area.name}`)
 	w(`*{area.line}.* {cap(area.element)} magic. Power asked: {Fmt.number(math.min(table.unpack(list)))} to {Fmt.number(math.max(table.unpack(list)))}.`)

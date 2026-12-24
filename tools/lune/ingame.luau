@@ -525,6 +525,138 @@ elseif mode == "party" then
 		scene.focus = { 0, 0, 60 }
 		shoot(if film then "" else string.format("%.2f", t), camera(t))
 	end
+elseif mode == "change" then
+	-- a devil in the real game code: the Kid flies behind its player, the fight begins, it changes, and changes back
+	--   lune run tools/lune/ingame -- change <scene.json> overlord film | 1.2 3 5        (seconds)
+	-- 0 runs, 1.2 stands and is looked at, 4 the change through the player's own camera, 6.6 the Adult at his side, 9 back again
+	local Rigs = sim:need(CLIENT .. "Controllers/Rigs")
+	local Pose = sim:need(CLIENT .. "Controllers/Pose")
+	local Stage = sim:need(CLIENT .. "Controllers/Stage")
+	local Fx = sim:need(CLIENT .. "Fx")
+	local Content = sim:need("ReplicatedStorage/Shared/Content")
+	local Standin = sim:need("ReplicatedStorage/Shared/Kit/Standin")
+	local id = args[3]
+	local film = args[#args] == "film"
+	local watcher = process.env.OTHER == "1" -- as another player sees it
+	for _, name in { "Play", "Stop" } do
+		roblox.implementMethod("HapticEffect", name, function() end)
+	end
+	local grown = Rigs.sheet("Beasts", id, 0)
+	if (grown.info.side or 1) * grown.height < 7 then -- not the finished Adult yet: show it at the size it will have
+		grown.info.side = 11 / grown.height
+	end
+	sim:need(CLIENT .. "Controllers/Screen").start()
+	Fx.start()
+	Stage.start()
+	scene.world = serde.decode("json", fs.readFile("out/world/evening.json"))
+	scene.shadow, scene.fps = 60, 24
+	local STOP = tonumber(process.env.STOP or "") or 74
+	local START = STOP + 19
+	local owner = me
+	if watcher then
+		owner = sim:join("Friend", 2)
+	end
+	local root = owner.Character.HumanoidRootPart
+	root.CFrame = CFrame.new(0, 3, START)
+	owner:SetAttribute("Beast", id)
+	owner:SetAttribute("Book", process.env.BOOK or "matchbook")
+	owner:SetAttribute("BookLevel", 20)
+	owner:SetAttribute("Form", "kid")
+	if watcher then
+		me.Character.HumanoidRootPart.CFrame = CFrame.new(-14, 3, STOP + 16)
+	end
+	local color = Content.element[Content.beast[id].element]
+	local player = Rigs.build(Standin(color.main, { clan = "lanternMoths", rank = 7, fine = 3 }), { at = CFrame.new(0, 0, START), detail = 3, colour = 1 })
+	Pose.start()
+	local running, stage = nil, 0
+	local function act(t)
+		local z = math.max(STOP, START - t * 16)
+		root.CFrame = CFrame.new(0, 3, z)
+		player:move(CFrame.new(0, 0, z))
+		if (z > STOP) ~= running then
+			running = z > STOP
+			player:play(if running then "walk" else "idle")
+		end
+		if t >= 4 and stage == 0 then
+			stage = 1
+			owner:SetAttribute("Form", "adult")
+		elseif t >= 9 and stage == 1 then
+			stage = 2
+			owner:SetAttribute("Form", "kid")
+		end
+		return z
+	end
+	local eye, look, wide = nil, nil, 60
+	local function camera(t, dt, z)
+		if Stage.busy() then
+			return
+		end
+		local wantEye, wantLook = Vector3.new(0, 7, z + 12.5), Vector3.new(0, 4.4, z)
+		if watcher then
+			wantEye, wantLook = Vector3.new(-13, 6.5, STOP + 17), Vector3.new(3, 5, STOP)
+		elseif t > 1.7 and t < 4 then -- a look at the Kid, which turns round to whoever looks at it
+			wantEye, wantLook = Vector3.new(2.6 - 0.7 * (t - 1.7), 4.4, z + 10.2), Vector3.new(1.7, 3.6, z + 3)
+		elseif t > 6.6 then
+			wantEye, wantLook = Vector3.new(-3, 7.4, z + 17), Vector3.new(3.4, 5, z - 2)
+		end
+		local k = if eye then 1 - math.exp(-dt * 3.2) else 1
+		eye, look = if k == 1 then wantEye else eye:Lerp(wantEye, k), if k == 1 then wantLook else look:Lerp(wantLook, k)
+		sim.camera.CFrame, sim.camera.FieldOfView = CFrame.lookAt(eye, look), wide
+	end
+	local function see(label)
+		local cf = sim.camera.CFrame
+		local at, ahead = cf.Position, cf.Position + cf.LookVector * 10
+		local flatRight = cf.LookVector:Cross(Vector3.new(0, 1, 0)).Unit
+		scene.focus = { 0, 0, STOP }
+		shoot(label, {
+			p = { round(at.X), round(at.Y), round(at.Z) }, l = { round(ahead.X), round(ahead.Y), round(ahead.Z) }, f = round(sim.camera.FieldOfView),
+			roll = round(math.deg(math.atan2(cf.RightVector.Y, cf.RightVector:Dot(flatRight)))),
+		})
+		local f = scene.frames[#scene.frames]
+		local gui = me.PlayerGui:FindFirstChild("Cutscene")
+		if gui and gui.Enabled then
+			local flash, words = nil, {}
+			for _, label2 in gui:GetChildren() do
+				if label2.ClassName == "Frame" then
+					flash = label2
+				elseif label2.ClassName == "TextLabel" then
+					table.insert(words, label2)
+				end
+			end
+			local title, under = words[1], words[2]
+			f.hud = {
+				flash = round(1 - flash.BackgroundTransparency), flashColor = "#" .. flash.BackgroundColor3:ToHex(), bars = 1,
+				name = title.Text, write = round((title:FindFirstChildOfClass("UIGradient").Offset.X + 0.6) / 1.2), nameAlpha = round(1 - title.TextTransparency),
+				sub = under.Text, color = "#" .. under.TextColor3:ToHex(),
+			}
+		end
+		pictureOf(f)
+	end
+	scene.size = if film then { 1280, 720 } else { 960, 540 }
+	scene.columns = 2
+	if film then
+		scene.cells = nil
+	end
+	local stills, want, dt = {}, 1, 1 / 24
+	for i = 4, #args do
+		table.insert(stills, tonumber(args[i]))
+	end
+	act(0)
+	camera(0, 1, START)
+	sim:run(0.7, dt)
+	local last = if film then 11.2 else stills[#stills]
+	for i = 0, math.floor(last / dt + 0.5) do
+		local t = i * dt
+		camera(t, dt, act(t))
+		sim:run(dt, dt)
+		Shots.step(dt)
+		if film then
+			see("")
+		elseif stills[want] and t >= stills[want] - 1e-6 then
+			see(string.format("%.2f", t))
+			want += 1
+		end
+	end
 elseif mode == "many" then
 	-- how long one frame takes with a full fight on screen
 	local Rigs = sim:need(CLIENT .. "Controllers/Rigs")

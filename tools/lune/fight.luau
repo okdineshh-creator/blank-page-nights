@@ -50,7 +50,7 @@ end, implementMethod = function(...)
 	pcall(roblox.implementMethod, ...)
 end }, { __index = roblox })
 local Harness = open(fs.readFile("tests/harness.luau"), "harness", { ["../tools/lune/sim"] = screens.Sim, ["@lune/roblox"] = calm })
-local Bot = open(fs.readFile("tests/bot.luau"), "bot", { ["../tools/lune/sim"] = screens.Sim })
+local Bot = open(fs.readFile("tests/bot.luau"), "bot", { ["../tools/lune/sim"] = screens.Sim, ["./looter"] = open(fs.readFile("tests/looter.luau"), "looter", {}) })
 
 local sim = Harness.server({ viewport = Vector2.new(W, H), strict = false })
 sim.camera.ViewportSize = Vector2.new(W, H)
@@ -187,17 +187,24 @@ local function step()
 	sim:run(dt, dt)
 end
 
--- walk in, wait for the round
-me.Character.HumanoidRootPart.CFrame = CFrame.new(area.origin.x + area.rings[1].x, 3, area.origin.z + area.rings[1].z + 40)
+-- go to the level, break its walls and win the waves before the one the film wants
+local level = table.find(Content.openAreas, area)
+Cheats.run(person, "visit", tostring(level))
 sim:run(0.5)
-Runs.enter(person, area.id)
-local waited = 0
-while bot.phase ~= "fight" and waited < 40 do
+local waited, wanted = 0, tonumber(set.round)
+while waited < 90 do
+	local run = person.run
+	if run and bot.phase == "fight" and run.phase == "fight" then
+		if run.index >= wanted then
+			break
+		end
+		Cheats.run(person, "win")
+	end
 	step()
 	waited += dt
 end
 assert(bot.phase == "fight", "no fight started, phase " .. tostring(bot.phase))
-print(string.format("round %s started after %.1f s", tostring(bot.round and bot.round.number), waited))
+print(string.format("wave %d started after %.1f s", person.run.index, waited))
 
 -- the place around the fight: everything that stands still comes from the world's own tool, what moves is watched here
 local ring = area.rings[1]
