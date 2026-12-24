@@ -217,6 +217,9 @@ function Fx.play(id: string, c: any, scene: any?): () -> ()
 			table.insert(cues, { at = at, kind = "split", value = 0.6 })
 		end
 	end
+	if depth and #depth.blows >= 3 and c.hit > 1 then -- the great ones: everything holds its breath before the blow
+		table.insert(cues, { at = c.hit - 0.22, kind = "sound", value = "hush" })
+	end
 	if depth and depth.burn > 0 and after then
 		table.insert(cues, { at = c.hit + 0.4, kind = "ground", value = stay })
 	end

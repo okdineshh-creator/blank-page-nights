@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Kit = require(Shared.Kit)
+local Paint = require(Shared.Looks.Areas.Paint)
 local PoseModule = require(Shared.Kit.Pose)
 local SheetModule = require(Shared.Kit.Sheet)
 local Try = require(Shared.Util.Try)
@@ -114,10 +115,14 @@ local function makeShell(sheet: Sheet, detail: number, scale: number, parent: In
 	model.Name = sheet.id
 	local items: { Item } = {}
 	local shadows = detail >= 2 and not Painter.low
+	local world = parent:IsDescendantOf(Workspace)
 
 	local function add(shape: string, s: SheetModule.Shape, size: Vector3, offset: CFrame)
 		local part = newPart(shape, s.mat)
 		local full = SheetModule.color(sheet, s.color)
+		if world and s.mat == "neon" then -- comes out brighter than its colour there
+			full = Paint.glow(full)
+		end
 		part.CastShadow = shadows and s.shadow
 		part.Transparency = 1 - s.a
 		part.Size = size * scale
@@ -310,15 +315,15 @@ local function step(dt: number, eye: CFrame)
 			rig:Destroy()
 			continue
 		end
-		rig.wait += dt
+		rig.wait += if rig.worn then Painter.real else dt -- a robe follows a real body, which no hit-stop holds
 		local to = rig.at.Position - eyeAt
 		local far = to.Magnitude
 		local reach = math.max(rig.radius, rig.height)
 		local ahead = to:Dot(look) > -reach - 2
 		-- how often: what is far away or behind you moves less. A robe has to keep up with a running body
 		local every = if not rig.shown then 8 elseif not ahead then 10 elseif far > 180 then 6 elseif far > 100 then 3 elseif far > 45 and (Painter.low or rig.worn) then 2 else 1
-		if rig.worn and rig.detail < 3 and not rig.runs then
-			every *= 3
+		if rig.worn and rig.detail < 3 and not rig.runs then -- a cape that only breathes needs less, but nobody near may see steps
+			every *= if far < 30 and rig.detail == 2 then 1 elseif far < 45 then 2 else 3
 		end
 		local weight = #rig.shell.items + rig.pieces
 		parts += weight

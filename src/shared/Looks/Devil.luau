@@ -474,4 +474,55 @@ function Devil.wire(d: any, cf: CFrame, size: number, thick: number, color: Colo
 	end
 end
 
+-- ───────────── honeycomb and flies ─────────────
+local HALF_WIDE = math.sqrt(3) / 2 -- from the middle of a hexagon to its sides, when its corners are 1 away
+-- a hexagon, y is up out of it. r: from the middle to a corner. Three pieces
+function Devil.comb(d: any, cf: CFrame, r: number, thick: number, color: Color3, alpha: number, mat: string?)
+	if r < 0.03 or alpha <= 0.02 then
+		return
+	end
+	for i = 0, 2 do
+		d:box(cf * CFrame.Angles(0, i * math.pi / 3, 0), Vector3.new(r, thick * (1 + 0.012 * i), r * HALF_WIDE * 2), color, alpha, mat)
+	end
+end
+
+-- only its six sides
+function Devil.comb6(d: any, cf: CFrame, r: number, wide: number, tall: number, color: Color3, alpha: number, mat: string?)
+	if r < 0.03 or alpha <= 0.02 then
+		return
+	end
+	for i = 0, 5 do
+		d:box(cf * CFrame.Angles(0, i * math.pi / 3, 0) * CFrame.new(0, 0, -r * HALF_WIDE), Vector3.new(r + wide * 0.58, tall, wide), color, alpha, mat)
+	end
+end
+
+export type Flies = { n: number, near: number, far: number, low: number, high: number, size: number, dark: Color3, glow: Color3, seed: number?, speed: number?, rise: number? }
+-- flies: each has its own way round, and it goes in jerks. Every third carries a light. rise: 0 none are there, 1 all of them
+function Devil.flies(d: any, at: CFrame, t: number, o: Flies)
+	local seed, up, speed = o.seed or 1, o.rise or 1, o.speed or 1
+	if up <= 0.02 then
+		return
+	end
+	for i = 1, if d.low then math.ceil(o.n / 2) else o.n do
+		local a, b, c = Ease.rand(i * 7.1 + seed), Ease.rand(i * 13.3 + seed), Ease.rand(i * 29.7 + seed)
+		local own = math.clamp(up * 1.4 - 0.4 * a, 0, 1)
+		if own > 0.02 then
+			local w = speed * (0.8 + 1.5 * a) * (if i % 3 == 0 then -1 else 1)
+			local function place(q: number): Vector3
+				local turn = q * w + i * 2.4 + 0.6 * math.sin(q * speed * (2 + 2 * b) + i)
+				local far = o.near + (o.far - o.near) * (0.5 + 0.5 * math.sin(q * speed * (0.7 + a) + i * 1.7))
+				local high = o.low + (o.high - o.low) * (0.5 + 0.5 * math.sin(q * speed * (0.5 + 0.8 * c) + i * 2.9)) + o.size * math.sin(q * speed * (7 + 5 * b) + i)
+				return Vector3.new(math.cos(turn) * far, high, math.sin(turn) * far)
+			end
+			local p, q = at * place(t), at * place(t + 0.03)
+			local cf = if (q - p).Magnitude > 1e-4 then CFrame.lookAt(p, q) else CFrame.new(p)
+			local size = o.size * (0.6 + 0.8 * c) * own
+			d:box(cf, Vector3.new(size * 0.62, size * 0.52, size * 1.3), o.dark, 1, "smooth")
+			if i % 3 == 0 then
+				d:box(cf * CFrame.new(0, size * 0.08, size * 0.5), Vector3.new(size * 0.5, size * 0.42, size * 0.5), o.glow, 1)
+			end
+		end
+	end
+end
+
 return Devil

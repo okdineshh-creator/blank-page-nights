@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DrawModule = require(Shared.Kit.Draw)
 local Emits = require(Shared.Kit.Emits)
+local Paint = require(Shared.Looks.Areas.Paint)
 local Try = require(Shared.Util.Try)
 
 local Painter = {}
@@ -30,6 +31,7 @@ Painter.room = ROOM.full[2]
 type Slot = {
 	key: string, thing: any, x: number, y: number, z: number, r: number, g: number, b: number, a: number, away: boolean, colors: any?,
 	extra: { any }?, -- the two ends of a ribbon
+	shines: boolean?, -- neon in the world comes out brighter than its colour, see Paint.glow
 }
 type Fields = {
 	low: boolean, home: Instance?, own: boolean, lists: { [string]: { Slot } }, used: { [string]: number },
@@ -200,6 +202,7 @@ end
 
 local function make(self: Layer, key: string, kind: string, mat: string): Slot
 	local thing: any
+	local shines = false
 	if kind == "ribbon" then
 		local beam, ends = makeRibbon(mat)
 		return { key = key, thing = beam, x = -1, y = -1, z = -1, r = -1, g = -1, b = -1, a = -1, away = true, extra = ends }
@@ -238,8 +241,9 @@ local function make(self: Layer, key: string, kind: string, mat: string): Slot
 	else
 		thing = Painter.part(kind, mat)
 		thing.Parent = self.home or Painter.home()
+		shines = mat == "neon" and not self.own
 	end
-	return { key = key, thing = thing, x = -1, y = -1, z = -1, r = -1, g = -1, b = -1, a = -1, away = true }
+	return { key = key, thing = thing, x = -1, y = -1, z = -1, r = -1, g = -1, b = -1, a = -1, away = true, shines = shines }
 end
 
 local function take(self: Layer, kind: string, mat: string): Slot?
@@ -333,7 +337,7 @@ local function tint(slot: Slot, color: Color3, alpha: number)
 	local thing = slot.thing
 	if math.abs(r - slot.r) + math.abs(g - slot.g) + math.abs(b - slot.b) > 0.02 then
 		slot.r, slot.g, slot.b = r, g, b
-		thing.Color = color
+		thing.Color = if slot.shines then Paint.glow(color) else color
 	end
 	local a = math.floor(alpha * 24 + 0.5) / 24
 	if a ~= slot.a then
@@ -761,6 +765,7 @@ local said: { [any]: boolean } = {}
 local function frame(dt: number)
 	local pass = Painter.pass(dt)
 	passed = nil
+	Painter.real = math.min(dt, 0.25)
 	measure(dt)
 	local camera = Workspace.CurrentCamera
 	if not camera then
