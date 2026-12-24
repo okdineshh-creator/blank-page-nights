@@ -9,7 +9,7 @@
 -- play=fall   enemies that are too strong: the bag burns
 -- play=battle from the foot of a wall through one round after the other, as long as the film lasts. Used by tools/battle.sh
 -- Settings: level=1 step=1 seconds=20 lead=0 (seconds the story runs before the film starts)
---   times=1 (the player's power, times what the step asks for) bag=scrap:9,gem.7:2 (the number is the level it is from) charm=ultra open=forge forges=9 (beasts made before)
+--   times=1 (the player's power, times what the step asks for) bond=0 (1 to 4: how far the bond with the beast is) bag=scrap:9,gem.7:2 (the number is the level it is from) charm=ultra open=forge forges=9 (beasts made before)
 --   book=tideAtlas booklevel=12 rank=4 (how fine the robe is) beast=emberhound element=water clan=saltHerons seed=4 look=0 (camera turn) back=21 up=9.5
 --   stills="2 5 8" (a sheet of these moments instead of a film)
 local fs = require("@lune/fs")
@@ -23,7 +23,7 @@ local CFrame, Vector2, Vector3 = roblox.CFrame, roblox.Vector2, roblox.Vector3
 local set = {
 	play = "loot", level = "1", step = "1", seconds = "20", lead = "0", times = "1", bag = "", charm = "", open = "forge",
 	book = "tideAtlas", booklevel = "12", rank = "4", beast = "emberhound", element = "water", clan = "saltHerons",
-	mix = "feather,feather,gem,feather,frostTear", forges = "9", seed = "4", ultimate = "999", look = "0", back = "21", up = "9.5", stills = "",
+	mix = "feather,feather,gem,feather,frostTear", forges = "9", seed = "4", ultimate = "999", look = "0", back = "21", up = "9.5", stills = "", bond = "0",
 }
 local args = { table.unpack(process.args) }
 if args[1] == "--" then
@@ -103,6 +103,10 @@ for _, cheat in { "level", "book", "booklevel", "beast" } do -- somebody who has
 	Cheats.run(person, cheat, set[cheat])
 end
 Cheats.run(person, "power", tostring(info.recommended * tonumber(set.times)))
+local star = tonumber(set.bond) -- the stage of the bond with the beast: horns, armour and wings on the player
+if star > 0 then
+	profile.beasts[set.beast].star = star
+end
 for id, n in string.gmatch(set.bag, "([%w%.]+):(%d+)") do
 	assert(Content.lootItem[id], "no such loot: " .. id)
 	profile.bag[id] = tonumber(n)
@@ -128,7 +132,9 @@ local Shots = require("./shots")(sim, me)
 local scene, round = Shots.scene, Shots.round
 
 -- The player's own body: the machine only has a bare root, so a figure walks along with it.
-local robed = sim:need(SHARED .. "Kit/Standin")(Content.element[set.element].main, { clan = set.clan, rank = tonumber(set.rank), fine = 3 })
+local fires = Content.element[Content.beast[set.beast].element]
+local bond = if star > 0 then { stage = star, main = fires.main, light = fires.light, wing = "skin" } else nil
+local robed = sim:need(SHARED .. "Kit/Standin")(Content.element[set.element].main, { clan = set.clan, rank = tonumber(set.rank), fine = 3, bond = bond })
 local you = Rigs.build(robed, { at = CFrame.new(0, 0, 0), detail = 3, colour = 1 })
 local was, clip, castAt, lie = nil, "idle", -9, 0
 local function body(dt)
@@ -173,6 +179,7 @@ function bot:ask(name, ...)
 	if name == "Cast" and Run.phase == "fight" then
 		castAt = sim.now
 		you:play("cast")
+		you.pose:kick("wings", 9) -- as Controllers/Marks does it
 	end
 	if name ~= "Rebirth" and name ~= "ClaimOffline" then
 		return ask(self, name, ...)
@@ -634,7 +641,12 @@ for _, e in sim.errors do
 end
 local reel = string.gsub(output, "%.json$", "")
 local _, file = string.match(reel, "^(.*/)([^/]+)$")
-fs.writeFile(reel .. ".frames", table.concat(scene.frames, "\n"))
+local parts = {} -- a long film is more than one text can hold, so it is written in pieces that are glued together outside
+for from = 1, #scene.frames, 150 do
+	table.insert(parts, `{reel}.part{#parts + 1}`)
+	fs.writeFile(parts[#parts], table.concat(scene.frames, "\n", from, math.min(from + 149, #scene.frames)) .. "\n")
+end
+assert(process.exec("sh", { "-c", `cat {table.concat(parts, " ")} > {reel}.frames && rm {table.concat(parts, " ")}` }).ok, "the pictures were not written")
 fs.writeFile(reel .. ".screens", table.concat(pages, "\n"))
 fs.writeFile(reel .. ".sounds", serde.encode("json", { began = round(began), length = length }) .. "\n" .. table.concat(heard, "\n"))
 scene.count, scene.frames = #pages, file .. ".frames"
