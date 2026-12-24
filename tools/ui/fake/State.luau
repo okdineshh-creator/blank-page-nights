@@ -21,7 +21,7 @@ if not Economy.trained then
 	end
 end
 
-local State = { view = nil, boards = { power = {}, ink = {}, waves = {} } }
+local State = { view = nil, boards = { time = {}, power = {}, robux = {} } }
 local listeners, waiting = {}, {}
 
 function State.on(key, fn)
@@ -170,13 +170,16 @@ end
 
 State.boardsOf = function()
 	local names = { "inkwell_dan", "Morrowbird", "ZaraZephyr", "quietcomet", "PaperTiger04", "MossyBoots", "LanternJo", "kettlefish", "oakandink", "BriskWren", "tomatobandit", "SixthPage" }
-	local function rows(top, fall)
+	-- rebirths and the greatest deed, as Rules/Titles packs them
+	local feats = { 6230, 2221, 1506, 1006, 3121, 620, 305, 104, 303, 1, 2, 0 }
+	local function rows(top, fall, from)
 		local out = {}
-		for i, name in names do
-			table.insert(out, { rank = i, id = 1000 + i, name = name, value = math.floor(top * fall ^ (i - 1)) })
+		for i in names do
+			local who = (i + from) % #names + 1
+			table.insert(out, { rank = i, id = 1000 + who, name = names[who], value = math.floor(top * fall ^ (i - 1)), feat = feats[who] })
 		end
 		return out
 	end
-	return { power = rows(4.2e9, 0.71), ink = rows(8.8e11, 0.64), waves = rows(48210, 0.88), mine = { power = { rank = 212, value = 52400 }, ink = { beyond = 1000, value = 1.2e6 }, waves = { rank = 48, value = 192 } } }
+	return { time = rows(1.93e6, 0.78, 3), power = rows(4.2e9, 0.71, -1), robux = rows(18450, 0.62, 6), mine = { time = { rank = 212, value = 45720 }, power = { rank = 48, value = 52400 }, robux = { beyond = 500, value = 99 } } }
 end
 return State

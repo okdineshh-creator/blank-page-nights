@@ -1,10 +1,11 @@
 --!strict
--- The best players. Left page: the top three, and the choice between power, ink and waves.
--- Right page: everybody after them, and your own place.
+-- The best players. Left page: the top three, and the choice between time played, power and support.
+-- Right page: everybody after them with face, name and achievement, and always your own place.
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
+local Titles = require(Shared:WaitForChild("Rules"):WaitForChild("Titles"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
@@ -27,12 +28,11 @@ local CUT = Enum.TextTruncate.AtEnd
 
 local Boards = {}
 
-type Row = { rank: number, id: number, name: string, value: number }
--- mine = the number of your own save this board counts
+type Row = { rank: number, id: number, name: string, value: number, feat: number } -- feat = title and deed, see Rules/Titles
 local KINDS = {
-	{ id = "power", word = "Power", icon = "power", title = "Strongest", mine = "powerBest", color = Content.element.fire.main },
-	{ id = "ink", word = "Ink", icon = "ink", title = "Richest", mine = "inkEver", color = Content.element.storm.main },
-	{ id = "waves", word = "Waves", icon = "burst", title = "Most waves", mine = "waves", color = Content.element.water.main },
+	{ id = "time", word = "Time", icon = "hourglass", title = "Most time played", color = Content.element.water.main },
+	{ id = "power", word = "Power", icon = "power", title = "Strongest", color = Content.element.fire.main },
+	{ id = "robux", word = "Support", icon = "crown", title = "Top supporters", color = Content.element.storm.main },
 }
 local kind = KINDS[1] -- stays chosen until you leave the game
 
@@ -47,7 +47,7 @@ end
 
 -- ───────────── left page: the top three ─────────────
 local PLACES = {
-	{ x = 0.5, tall = 0.46, size = 0.34, color = C.gold }, { x = 0.19, tall = 0.35, size = 0.28, color = C.parchment }, { x = 0.81, tall = 0.3, size = 0.26, color = C.goldDeep },
+	{ x = 0.5, tall = 0.5, size = 0.34, color = C.gold }, { x = 0.18, tall = 0.42, size = 0.29, color = C.parchment }, { x = 0.82, tall = 0.38, size = 0.27, color = C.goldDeep },
 }
 local function best(page: Frame, spread: any, rows: { Row }, pick: (any) -> ())
 	local pad, roomy = Page.pad, spread.roomy
@@ -63,7 +63,7 @@ local function best(page: Frame, spread: any, rows: { Row }, pick: (any) -> ())
 	for place = 3, 1, -1 do
 		local spot = PLACES[place]
 		local row = rows[place]
-		local width = w * 0.3
+		local width = w * 0.31
 		local column = Make.box(panel, at(0, width, 0, 0), at(spot.x, 0, 1, 0), { AnchorPoint = Vector2.new(0.5, 1), BackgroundColor3 = spot.color, ZIndex = 2, Name = `Place {place}` })
 		Make.stroke(column, C.ink, 2)
 		Motion.over(column, 0.5, { Size = at(0, width, spot.tall, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0.06 * (3 - place))
@@ -76,9 +76,15 @@ local function best(page: Frame, spread: any, rows: { Row }, pick: (any) -> ())
 			local face = photo(panel, row.id, size, at(spot.x, 0, 1 - spot.tall, -size / 2 - 3), spot.color)
 			face.ZIndex = 3
 			Motion.pop(face, 0.7)
-			local text = if roomy then 21 else 16
-			Page.loud(column, "number", text, row.name, C.white, { Size = at(1, -4, 0, text + 2), Position = at(0, 2, 1, -2.35 * text - 4), TextXAlignment = CENTER, TextTruncate = CUT })
-			Page.loud(column, "number", text * 1.1, Fmt.number(row.value), C.goldPale, { Size = at(1, 0, 0, text * 1.15), Position = at(0, 0, 1, -1.2 * text - 4), TextXAlignment = CENTER })
+			local text = if roomy then 23 else 16
+			local y = -text * 3.1 - 5
+			local function word(font: string, size: number, words: string, color: Color3)
+				Page.loud(column, font, size, words, color, { Size = at(1, -4, 0, size + 2), Position = at(0, 2, 1, y), TextXAlignment = CENTER, TextTruncate = CUT })
+				y += size + 1
+			end
+			word("label", text, row.name, C.white)
+			word("label", text * 0.72, (Titles.read(row.feat)), C.parchment)
+			word("number", text * 1.1, Titles.score(kind.id, row.value), C.goldPale)
 		end
 	end
 	if #rows == 0 then
@@ -100,7 +106,7 @@ end
 
 -- ───────────── right page: the others and you ─────────────
 local function line(page: Frame, roomy: boolean, row: Row, x: number, y: number, w: number, h: number, me: boolean)
-	local size = if roomy then 23 else 17
+	local size = if roomy then 24 else 16
 	local box = Make.box(page, at(0, w, 0, h), at(0, x, 0, y), { Name = row.name })
 	if me then
 		Plate.ink(box, UDim2.fromScale(1, 1), nil, { alpha = 1, inset = 2, gem = 5 })
@@ -108,18 +114,22 @@ local function line(page: Frame, roomy: boolean, row: Row, x: number, y: number,
 		Make.box(box, at(1, 0, 0, 1), at(0, 0, 1, 0), { BackgroundColor3 = C.goldDeep, BackgroundTransparency = 0.7 })
 	end
 	local dark = if me then C.textOnInk else C.textOnPage
-	Make.text(box, "number", size, tostring(row.rank), if me then C.gold else Page.quiet, { Size = at(0, h * 1.1, 1, 0), Position = at(0, 4, 0, 0), TextXAlignment = CENTER })
-	photo(box, row.id, h * 0.8, at(0, h * 1.75, 0.5, 0), C.oldPage)
-	Make.text(box, "label", size, row.name, dark, { Size = at(1, -h * 2.4 - w * 0.3, 1, 0), Position = at(0, h * 2.4, 0, 0), TextTruncate = CUT })
-	Make.text(box, "number", size, Fmt.number(row.value), dark, { Size = at(0, w * 0.3, 1, 0), Position = at(1, -w * 0.3 - 7, 0, 0), TextXAlignment = RIGHT })
+	Make.text(box, "number", size, tostring(row.rank), if me then C.gold else Page.quiet, { Size = at(0, h, 1, 0), Position = at(0, 2, 0, 0), TextXAlignment = CENTER })
+	photo(box, row.id, h * 0.84, at(0, h * 1.5, 0.5, 0), C.oldPage)
+	local left, room = h * 2.06, w * 0.27
+	local title, deed = Titles.read(row.feat)
+	Make.text(box, "label", size, row.name, dark, { Size = at(1, -left - room, 0, size), Position = at(0, left, 0.5, -size * 1.02), TextTruncate = CUT })
+	Make.text(box, "body", size * 0.72, `{title}, {string.lower(string.sub(deed, 1, 1))}{string.sub(deed, 2)}`, if me then C.goldPale else Page.quiet, {
+		Size = at(1, -left - room, 0, size * 0.76), Position = at(0, left, 0.5, size * 0.1), TextTruncate = CUT,
+	})
+	Make.text(box, "number", size, Titles.score(kind.id, row.value), dark, { Size = at(0, room, 1, 0), Position = at(1, -room - 7, 0, 0), TextXAlignment = RIGHT })
 end
 
 local function others(page: Frame, spread: any, rows: { Row }, top: number, from: number, turn: (number) -> ())
-	local view = Link.State.view
 	local pad, roomy = Page.pad, spread.roomy
 	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
 	local footH = if roomy then 58 else 44
-	local rowH = if roomy then 44 else 26
+	local rowH = if roomy then 58 else 36
 	local count = math.floor((h + pad - top - footH - 8) / rowH)
 	local id = Players.LocalPlayer.UserId
 	for i = 0, count - 1 do
@@ -129,7 +139,7 @@ local function others(page: Frame, spread: any, rows: { Row }, top: number, from
 		end
 	end
 	if #rows <= 3 then
-		Make.text(page, "body", if roomy then 23 else 17, "Clear waves and grow your power. There is still room on this list.", Page.quiet, { Size = at(0, w, 0, 60), Position = at(0, pad, 0, top + 6), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+		Make.text(page, "body", if roomy then 23 else 17, "There is still room on this list. Play, win and your name comes here.", Page.quiet, { Size = at(0, w, 0, 60), Position = at(0, pad, 0, top + 6), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
 	end
 
 	-- your own place, between the two ways to turn: in the list, or what the server counted further down
@@ -147,7 +157,7 @@ local function others(page: Frame, spread: any, rows: { Row }, top: number, from
 	local plate = Plate.ink(page, at(0, w, 0, footH), at(0, pad, 0, y), { alpha = 1, inset = 3, gem = 6 })
 	local size = if roomy then 24 else 17
 	Make.text(plate, "number", size, if place then `You are number {place}` else "Not on the list yet", C.textOnInk, { Size = at(1, 0, 0, size), Position = at(0, 0, 0.5, -size * 0.98), TextXAlignment = CENTER })
-	Make.text(plate, "label", size * 0.84, `{Fmt.number(if own then own.value else (view :: any)[kind.mine] or 0)} {string.lower(kind.word)}`, C.goldPale, { Size = at(1, 0, 0, size), Position = at(0, 0, 0.5, 0), TextXAlignment = CENTER })
+	Make.text(plate, "label", size * 0.84, Titles.score(kind.id, if own then own.value else 0), C.goldPale, { Size = at(1, 0, 0, size), Position = at(0, 0, 0.5, 0), TextXAlignment = CENTER })
 	for _, side in { "left", "right" } do
 		local way = if side == "left" then -1 else 1
 		local goal = from + way * count
