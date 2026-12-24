@@ -28,6 +28,7 @@ Yard.point = 0.7 -- training points a beast earns in a second
 Yard.step = 25 -- points for the first training level. Every level asks for as much more
 Yard.perLevel = 0.03 -- what one training level adds to a beast's strength
 Yard.away = 0.25 -- a beast goes on training at this pace while its player is away
+Yard.early = 2 -- the first levels pay more, so that a new player sees the yard work: 1 + this / highest open level
 -- The golden mark: how often it shows, how long it stays, and the seconds of training a tap is worth in a streak.
 Yard.mark = { first = 5, gap = 8, stay = 3.2, late = 0.6, worth = { 1.5, 2, 2.5 } }
 
@@ -142,9 +143,27 @@ function Yard.waves(targetId: string, beasts: number, seconds: number): number
 	return Economy.pace * target.share * (if beasts == 0 then Yard.bookShare else 1 + Yard.helper * (beasts - 1)) * seconds
 end
 
+-- What the pay is multiplied by on the first levels.
+function Yard.boost(view: any): number
+	return 1 + Yard.early / Levels.top(view)
+end
+
 -- Power a minute while nobody else trains here. beastId "" = the grimoire alone.
 function Yard.rate(view: any, targetId: string, beastId: string): number
-	return Economy.trained(view, view.boosts, Yard.waves(targetId, #Yard.team(view, beastId), 60))
+	return Economy.trained(view, view.boosts, Yard.waves(targetId, #Yard.team(view, beastId), 60) * Yard.boost(view))
+end
+
+-- Has a beast, and no beast of this player ever trained: time to see the yard. The gold line leads there.
+function Yard.unseen(profile: any): boolean
+	if profile.yard.target ~= "" or not next(profile.beasts) then
+		return false
+	end
+	for _, owned in profile.beasts do
+		if (owned.train or 0) > 0 then
+			return false
+		end
+	end
+	return true
 end
 
 -- ───────────── how a beast grows ─────────────

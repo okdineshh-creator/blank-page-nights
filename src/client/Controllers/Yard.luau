@@ -268,6 +268,18 @@ local function onTraining(view: any)
 	end
 end
 
+-- The very first training: the book closes, so that the player sees the beast run off to its target.
+local function seeOff(view: any, old: any)
+	local training = view.training
+	local owned = if training and not old then view.beasts[training.beast] else nil
+	if owned and (owned.train or 0) == 0 and view.yard.marks == 0 then
+		local UI = Try.load(script.Parent.Parent, "UI")
+		if UI then
+			UI.close()
+		end
+	end
+end
+
 -- A beast of ours reaches its next training level.
 local function onBeasts(view: any, old: any)
 	local t = drawn[me]
@@ -428,6 +440,7 @@ function Yard.start()
 	layer, paint = own, { d = own:draw(), busy = false }
 	Painter.each(0, step)
 	State.on("training", onTraining)
+	State.on("training", seeOff)
 	State.on("beasts", onBeasts)
 end
 

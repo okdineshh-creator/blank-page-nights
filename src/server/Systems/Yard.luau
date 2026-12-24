@@ -83,9 +83,14 @@ local function learned(t: Trainer)
 	wear(t)
 end
 
+-- What so many seconds of training are worth, counted in won waves.
+local function worth(t: Trainer, seconds: number): number
+	return Rules.waves(t.target.id, #t.team, seconds) * Rules.together(count()) * Rules.boost(t.person.profile)
+end
+
 local function pay(t: Trainer, seconds: number)
 	local person = t.person
-	local got = Pay.train(person, Rules.waves(t.target.id, #t.team, seconds) * Rules.together(count()))
+	local got = Pay.train(person, worth(t, seconds))
 	t.earned += got
 	total[person] = (total[person] or 0) + got
 	t.points += Rules.point * t.target.learn * seconds
@@ -163,12 +168,12 @@ local function hit(person: Person, id: number)
 	if not t or not mark or mark.id ~= id then
 		return
 	end
-	local worth = Rules.mark.worth
+	local streaks = Rules.mark.worth
 	t.mark, t.nextMark = nil, Workspace:GetServerTimeNow() + Rules.mark.gap
-	t.streak = math.min(t.streak + 1, #worth)
+	t.streak = math.min(t.streak + 1, #streaks)
 	local yard = (person.profile :: any).yard
 	yard.marks += 1
-	pay(t, worth[t.streak])
+	pay(t, streaks[t.streak])
 end
 
 -- ───────────── every moment ─────────────
@@ -240,7 +245,7 @@ local function view(person: Person, out: { [string]: any })
 	out.training = if t
 		then {
 			target = t.target.id, beast = t.team[1] or "", team = t.team, place = t.place, since = t.since,
-			rate = Economy.trained(person.profile, person.boosts, Rules.waves(t.target.id, #t.team, 60) * Rules.together(count())),
+			rate = Economy.trained(person.profile, person.boosts, worth(t, 60)),
 			earned = math.floor(t.earned), streak = t.streak, mark = t.mark,
 		}
 		else nil

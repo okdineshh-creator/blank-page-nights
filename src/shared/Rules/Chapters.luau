@@ -9,6 +9,7 @@ local Chapters = {}
 
 Chapters.every = 5 -- rebirths between two chapters
 local GROWTH = 1.6 -- how much more each blank chapter gives than the last one
+local MOST = 1e300 -- power counts no further, see Rules/Power
 
 Chapters.list = {
 	{ id = "twin", at = 5, name = "Twin Books", text = "A second grimoire fights beside the first", big = true, times = 3, sealed = false },
@@ -26,6 +27,9 @@ end
 
 local TENS, ONES = { "X", "XX", "XXX", "XL", "L", "LX", "LXX", "LXXX", "XC" }, { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX" }
 function Chapters.roman(n: number): string
+	if n > 999 then
+		return tostring(n)
+	end
 	return string.rep("C", n // 100) .. (TENS[n % 100 // 10] or "") .. (ONES[n % 10] or "")
 end
 
@@ -38,7 +42,7 @@ function Chapters.get(n: number): Chapter
 	local last = #Chapters.list
 	return {
 		id = `blank{n}`, at = n * Chapters.every, name = `Chapter {Chapters.roman(n)}`, text = "Blank. Yours to write", big = true,
-		times = math.floor(Chapters.list[last].times * GROWTH ^ (n - last) + 0.5), sealed = true,
+		times = math.min(MOST, math.floor(Chapters.list[last].times * GROWTH ^ (n - last) + 0.5)), sealed = true,
 	}
 end
 
@@ -62,6 +66,9 @@ function Chapters.times(view: any): number
 	local times = 1
 	for n = 1, Chapters.count(view) do
 		times *= Chapters.get(n).times
+		if times >= MOST then
+			return MOST
+		end
 	end
 	return times
 end
