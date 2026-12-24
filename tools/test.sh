@@ -4,7 +4,7 @@
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p dist out/tests
 tools/bin/rojo build default.project.json -o dist/game.rbxl >/dev/null || exit 1
-TESTS="${*:-rules save shop loot yard bond forms live phone deep weeks grind crowd}"
+TESTS="${*:-rules save shop loot yard bond forms live checkup phone deep weeks grind crowd hostile shutdown}"
 run() {
   tools/bin/lune run "tests/$1" >"out/tests/$1.log" 2>&1
   echo $? >"out/tests/$1.code"

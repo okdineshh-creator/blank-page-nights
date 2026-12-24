@@ -46,6 +46,7 @@ export type Foe = {
 	attacks: { Attack }, ready: { [string]: number }, nextAt: number, last: string,
 	phase: number, phases: { number }, busyUntil: number, strikeAt: number, stunUntil: number, slowUntil: number, slow: number,
 	dash: { Shapes.Piece }?, helper: boolean, chain: number, liftAt: number,
+	side: number, sideAt: number, backTill: number, rushAt: number, rushTill: number, -- how it moves between two attacks
 	post: { number }, dreadAt: number, dreadTill: number, strollAt: number, strollTo: { number }?, look: number, -- what it does while nobody is there
 }
 
@@ -84,6 +85,7 @@ export type Fight = typeof(setmetatable({} :: {
 	x: number, z: number, radius: number, now: number, rng: () -> number, emit: Emit,
 	fighters: { [number]: Fighter }, foes: { [number]: Foe }, actives: { Active }, flights: { Flight },
 	patches: { Patch }, strikes: { Struck }, nextId: number, holdUntil: number, awaySince: number?, attackers: number, kind: string, foePower: number,
+	pourAt: number, pourFew: number, pourMost: number, smallHp: number, -- the small ones that pour in: when, how many, how strong
 	wallFrom: number, -- a wall that has just gone up cannot be hit before this moment
 	fell: ((Foe, boolean) -> ())?, struck: ((Foe, number, string) -> ())?, -- for whoever pays: an enemy fell, an enemy was hit
 }, Fight))
@@ -99,6 +101,7 @@ function Fight.new(o: { x: number, z: number, radius: number, emit: Emit, rng: (
 		x = o.x, z = o.z, radius = o.radius, now = o.now, rng = o.rng, emit = o.emit,
 		fighters = {}, foes = {}, actives = {}, flights = {}, patches = {}, strikes = {}, nextId = 0, holdUntil = 0, awaySince = nil :: number?,
 		attackers = o.attackers or F.attackers, kind = "none", foePower = 0, wallFrom = 0,
+		pourAt = math.huge, pourFew = 0, pourMost = 0, smallHp = 1,
 		fell = nil :: ((Foe, boolean) -> ())?, struck = nil :: ((Foe, number, string) -> ())?,
 	}, Fight)
 end
@@ -263,7 +266,7 @@ function Fight.target(self: Fight, f: Fighter, wanted: number?): Foe?
 	for _, foe in self.foes do
 		local d = touchable(foe, f.x, f.z)
 		if d <= C.reach then
-			local score = d - (if foe.boss then 1000 else 0)
+			local score = d - (if foe.boss then 1000 else 0) + (if foe.role == "swarm" then 500 else 0)
 			if score < bestScore then
 				best, bestScore = foe, score
 			end
@@ -495,7 +498,7 @@ local function spawnFoe(self: Fight, o: { [string]: any }): Foe
 		boss = o.boss == true, captain = o.captain == true, damage = self.foePower, attacks = o.attacks or {}, ready = {},
 		nextAt = now + (o.wait or 1), last = "", phase = o.phase or 1, phases = o.phases or {},
 		busyUntil = now + (o.enter or 0.5), strikeAt = 0, stunUntil = 0, slowUntil = 0, slow = 1, dash = nil, helper = o.helper == true,
-		chain = 0, liftAt = 0, post = { o.x, o.z }, dreadAt = 0, dreadTill = 0, strollAt = 0, strollTo = nil, look = 0,
+		chain = 0, liftAt = 0, side = 1, sideAt = 0, backTill = 0, rushAt = 0, rushTill = 0, post = { o.x, o.z }, dreadAt = 0, dreadTill = 0, strollAt = 0, strollTo = nil, look = 0,
 	}
 	self.foes[foe.id] = foe
 	return foe
@@ -563,11 +566,38 @@ local function farSide(self: Fight): number
 	return -math.pi / 2
 end
 
+-- Small ones out of the edge of the circle: a stream from the left or the right, where nothing hides them.
+local function pour(self: Fight, count: number)
+	local small, list = Content.swarm.blot, {}
+	local way = if self.rng() < 0.5 then -1 else 1
+	local side = farSide(self) + way * (0.8 + self.rng() * 0.6)
+	for i = 1, count do
+		local x, z = around(self, side + way * i * 0.09, self.radius * (0.92 - 0.1 * (i % 3)))
+		table.insert(list, card(spawnFoe(self, {
+			kind = "swarm", content = small.id, x = x, z = z, hp = self.smallHp, body = small.body, speed = small.speed * (0.85 + self.rng() * 0.3),
+			reach = small.reach, role = "swarm", helper = true, attacks = { small.attack }, enter = 0.4 + i * 0.09,
+		})))
+	end
+	self.emit("swarm", list)
+end
+
+local function smallOnes(self: Fight): number
+	local n = 0
+	for _, foe in self.foes do
+		n += if foe.role == "swarm" then 1 else 0
+	end
+	return n
+end
+
 -- Puts the enemies of a round into the circle. health and recommended come from Runs.
-function Fight.begin(self: Fight, info: { kind: string, knights: { [string]: number }?, beasts: { [string]: number }?, boss: string?, beast: string?, enraged: boolean? }, recommended: number, health: number)
+function Fight.begin(self: Fight, info: { kind: string, level: number?, index: number?, knights: { [string]: number }?, beasts: { [string]: number }?, boss: string?, beast: string?, enraged: boolean? }, recommended: number, health: number)
 	self:clear()
 	self.kind = info.kind
 	self.foePower = recommended * Config.Power.healthPerPower * F.enemyDamage
+	local W, level = F.swarm, info.level or 1
+	self.smallHp = max(1, math.floor(health * Content.swarm.blot.health))
+	self.pourFew, self.pourMost = W.few[min(level, #W.few)], W.most[min(level, #W.most)]
+	self.pourAt = if info.kind == "wave" and (level > 1 or (info.index or 1) > 1) then self.now + W.wait else math.huge
 	local list = {}
 	local side = farSide(self)
 	if info.kind == "wave" and info.knights then
@@ -617,7 +647,7 @@ function Fight.clear(self: Fight)
 	table.clear(self.actives)
 	table.clear(self.flights)
 	table.clear(self.strikes)
-	self.holdUntil = 0
+	self.holdUntil, self.pourAt = 0, math.huge
 	self.awaySince = nil
 	self.kind = "none"
 	for _, f in self.fighters do
@@ -646,6 +676,15 @@ local function drop(self: Fight, foe: Foe)
 		if self.actives[i].foe == foe then
 			table.remove(self.actives, i)
 		end
+	end
+end
+
+-- A small one is gone. by: who burst it (0 = it burst by itself), n: with how much damage.
+local function pop(self: Fight, foe: Foe, by: number, n: number?)
+	drop(self, foe)
+	self.emit("pop", { id = foe.id, by = by, n = n, x = foe.x, z = foe.z })
+	if by ~= 0 and self.fell then
+		self.fell(foe, false)
 	end
 end
 
@@ -694,6 +733,10 @@ local function hitFoe(self: Fight, blow: Blow, foe: Foe, x: number, z: number, s
 	local now, f, attack = self.now, blow.fighter, blow.attack
 	local n = max(1, math.floor(blow.amount * (share or 1) * (0.94 + 0.12 * self.rng()) + 0.5))
 	foe.hp = max(0, foe.hp - n)
+	if foe.role == "swarm" and foe.hp <= 0 then
+		pop(self, foe, f.id, n)
+		return n
+	end
 	local stun, lift, stagger = nil, nil, nil
 	if foe.kind ~= "barrier" and not burn then
 		stun, lift, stagger = shake(self, blow, foe)
@@ -705,7 +748,7 @@ local function hitFoe(self: Fight, blow: Blow, foe: Foe, x: number, z: number, s
 	if foe.kind == "barrier" then
 		self.emit("barrier", { id = foe.id, x = foe.x, z = foe.z, hp = foe.hp, max = foe.max, crack = Fight.crack(foe) })
 	else
-		if self.struck then
+		if self.struck and not foe.helper then
 			self.struck(foe, n, blow.source)
 		end
 		if attack.slow then
@@ -740,8 +783,9 @@ local function hitFoe(self: Fight, blow: Blow, foe: Foe, x: number, z: number, s
 			if last then
 				for id, helper in self.foes do
 					self.foes[id] = nil
-					self.emit("die", { id = id, by = f.id, last = false, x = helper.x, z = helper.z })
+					self.emit(if helper.role == "swarm" then "pop" else "die", { id = id, by = f.id, last = false, x = helper.x, z = helper.z })
 				end
+				self.pourAt = math.huge
 				table.clear(self.actives)
 			end
 		end
@@ -757,6 +801,7 @@ local function hitFoe(self: Fight, blow: Blow, foe: Foe, x: number, z: number, s
 			end
 		end
 		self.emit("phase", { id = foe.id, n = foe.phase })
+		pour(self, F.swarm.phase)
 	end
 	return n
 end
@@ -911,7 +956,8 @@ local function strike(self: Fight, foe: Foe, attack: Attack, f: Fighter)
 		foe.nextAt = foe.busyUntil
 	else
 		foe.busyUntil = ends + (if foe.boss then F.settle else 0.45)
-		foe.nextAt = foe.busyUntil + (if foe.boss then F.bossRest + F.chainRest * (foe.chain - 1) else 0.3)
+		foe.backTill = foe.busyUntil + (if foe.boss or foe.role == "heavy" then 0 else F.hop)
+		foe.nextAt = if foe.boss then foe.busyUntil + F.bossRest + F.chainRest * (foe.chain - 1) else foe.backTill + 0.2
 		foe.chain = 0
 	end
 	foe.last = attack.id
@@ -922,7 +968,7 @@ end
 local function windups(self: Fight): number
 	local n = 0
 	for _, foe in self.foes do
-		if foe.state == S.windup then
+		if foe.state == S.windup and foe.role ~= "swarm" then
 			n += 1
 		end
 	end
@@ -1003,9 +1049,67 @@ local function shies(self: Fight, foe: Foe, f: Fighter, far: number): boolean
 	return now < foe.dreadTill
 end
 
+-- A small one: straight at the player in a wobbly line, a jump, and it bursts.
+local function scurry(self: Fight, foe: Foe, dt: number)
+	local now = self.now
+	if now < max(foe.busyUntil, foe.stunUntil) then
+		return
+	elseif foe.strikeAt > 0 then
+		pop(self, foe, 0)
+		return
+	end
+	local f, far = prey(self, foe)
+	if not f then
+		foe.state = S.idle
+	elseif far <= foe.reach then
+		strike(self, foe, foe.attacks[1], f)
+		foe.busyUntil = foe.strikeAt + C.mercy + 0.1
+	else
+		local way = math.atan2(f.z - foe.z, f.x - foe.x) + math.sin(now * 5 + foe.id) * 0.7
+		local pace = foe.speed * (if now < foe.slowUntil then foe.slow else 1) * dt
+		local x, z = foe.x + math.cos(way) * pace, foe.z + math.sin(way) * pace
+		foe.face, foe.state = Shapes.faceTo(foe.x, foe.z, x, z), S.walk
+		foe.x, foe.z = x, z
+		keepInside(self, foe)
+	end
+end
+
+-- Where to go between two attacks: toward the player (1 to -1) and sideways around them.
+local function roam(self: Fight, foe: Foe, far: number, shy: boolean): (number, number)
+	local now, O = self.now, F.circle
+	if now >= foe.sideAt then
+		foe.side = if self.rng() < 0.5 then -1 else 1
+		foe.sideAt = now + O.change * (0.6 + self.rng() * 0.8)
+	end
+	local across = foe.side * (if foe.boss then O.boss else O.pace)
+	if shy then
+		return -0.7, 0
+	elseif now < foe.backTill then
+		return -1.2, 0
+	elseif far > foe.reach * 0.8 then
+		return 1, across * 0.7
+	elseif foe.role == "caster" and far < foe.reach * 0.45 then
+		return -0.7, across
+	end
+	return 0, across
+end
+
+-- Light ones storm in from far away now and then.
+local function storms(self: Fight, foe: Foe, far: number): boolean
+	local now, R = self.now, F.rush
+	if now >= foe.rushAt and far > foe.reach + R.from and foe.role ~= "caster" and foe.role ~= "heavy" and not foe.boss then
+		foe.rushAt, foe.rushTill = now + R.every * (0.7 + self.rng() * 0.8), now + R.time
+		self.emit("rush", { id = foe.id })
+	end
+	return now < foe.rushTill
+end
+
 local function think(self: Fight, foe: Foe, dt: number)
 	local now = self.now
 	if foe.kind == "barrier" then
+		return
+	elseif foe.role == "swarm" then
+		scurry(self, foe, dt)
 		return
 	end
 	if foe.dash then
@@ -1048,19 +1152,12 @@ local function think(self: Fight, foe: Foe, dt: number)
 			end
 		end
 	end
-	-- walk: into reach, a caster also backs away when crowded, and nobody stands inside anybody
 	local toX, toZ = (f.x - foe.x) / max(far, 0.01), (f.z - foe.z) / max(far, 0.01)
-	local want = 0
-	if shy then
-		want = -0.7
-	elseif far > foe.reach * 0.8 then
-		want = 1
-	elseif foe.role == "caster" and far < foe.reach * 0.45 then
-		want = -0.7
-	end
-	local mx, mz = toX * want, toZ * want
+	local want, across = roam(self, foe, far, shy)
+	local fast = if storms(self, foe, far) then F.rush.pace elseif want < -1 then 1.4 else 1
+	local mx, mz = toX * want - toZ * across, toZ * want + toX * across
 	for _, other in self.foes do
-		if other ~= foe and other.kind ~= "barrier" then
+		if other ~= foe and other.kind ~= "barrier" and other.role ~= "swarm" then -- nobody stands inside anybody
 			local dx, dz = foe.x - other.x, foe.z - other.z
 			local d = sqrt(dx * dx + dz * dz)
 			local room = foe.body + other.body + 1.6
@@ -1076,7 +1173,7 @@ local function think(self: Fight, foe: Foe, dt: number)
 	end
 	local len = sqrt(mx * mx + mz * mz)
 	if len > 0.12 then
-		local pace = foe.speed * (if now < foe.slowUntil then foe.slow else 1) * min(1, len)
+		local pace = foe.speed * (if now < foe.slowUntil then foe.slow else 1) * min(1, len) * fast
 		foe.x += mx / len * pace * dt
 		foe.z += mz / len * pace * dt
 		keepInside(self, foe)
@@ -1303,8 +1400,24 @@ function Fight.step(self: Fight, now: number, dt: number)
 			strikeNow(self, table.remove(self.strikes, i) :: Struck)
 		end
 	end
-	for _, foe in self.foes do
+	for _, foe in table.clone(self.foes) do -- a small one may burst meanwhile
 		think(self, foe, dt)
+	end
+	if now >= self.pourAt then
+		self.pourAt = now + F.swarm.every * (0.8 + self.rng() * 0.4)
+		local room = self.pourMost - smallOnes(self)
+		if anyone and room > 0 then
+			pour(self, min(room, self.pourFew))
+		end
+	end
+	for _, f in self.fighters do -- a dash goes right through the small ones
+		if now - f.dodgedAt < F.swarm.dashTime then
+			for _, foe in table.clone(self.foes) do
+				if foe.role == "swarm" and gap(f.x, f.z, foe.x, foe.z) < F.swarm.dash then
+					pop(self, foe, f.id)
+				end
+			end
+		end
 	end
 
 	for i = #self.flights, 1, -1 do

@@ -14,7 +14,7 @@ local Plain = require(script.Parent.Plain)
 
 -- An attack that carries the beast with it: where it is comes from the effect's own `move`.
 export type Act = { fx: string, at: number, c: any, last: CFrame?, left: number? }
-type Pet = { id: string, bond: number, side: Vector3, rig: any, at: CFrame, clip: string, act: Act?, fight: number, c: any, small: number, size: number }
+type Pet = { id: string, bond: number, side: Vector3, rig: any, at: CFrame, shown: CFrame?, clip: string, act: Act?, fight: number, c: any, small: number, size: number }
 type Joints = { right: Motor6D?, left: Motor6D?, waist: Motor6D? }
 type Style = { right: number, left: number, out: number, turn: number, lean: number, time: number, push: number }
 type Body = {
@@ -216,6 +216,7 @@ function Pose.cast(player: Player, source: string, attack: Types.Attack, c: any)
 		local pet = b.pets[if source == "second" then 2 else 1]
 		if pet then
 			pet.rig:play(attack.clip or "attack", { hit = c.hit })
+			c.start = pet.shown or pet.at -- where it really stands. c.root is the player
 			pet.act = { fx = attack.fx or attack.id, at = os.clock(), c = c }
 		end
 		if ultimate then
@@ -298,7 +299,7 @@ local function dress(b: Body, near: boolean)
 				local at = if grown and pet then pet.at else root.CFrame * CFrame.new(if i == 1 then side.X else -side.X, -3, side.Z)
 				local small = petScale(id)
 				local rig = spawn("Beasts", id, { at = at, detail = if player == me then 2 else 1, colour = 1, scale = small, tier = bond, player = player })
-				b.pets[i] = { id = id, bond = bond, side = side, at = at, clip = "idle", act = nil, fight = 0, c = nil, rig = rig, small = small, size = small }
+				b.pets[i] = { id = id, bond = bond, side = side, at = at, shown = nil, clip = "idle", act = nil, fight = 0, c = nil, rig = rig, small = small, size = small }
 				if grown then
 					bonded(player, id, bond)
 				end
@@ -397,6 +398,7 @@ local function carryPet(b: Body, pet: Pet, i: number, frame: CFrame, dt: number,
 		pet.rig:play(clip)
 	end
 	swell(pet, dt, if i == 1 then Pose.times[b.player] or 1 else 1)
+	pet.shown = at
 	pet.rig:move(at)
 end
 

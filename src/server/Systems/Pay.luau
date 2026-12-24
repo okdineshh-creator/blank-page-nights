@@ -142,6 +142,11 @@ local function wild(person: Person, info: Rounds.RoundInfo, won: Won)
 end
 
 -- One won round. bonus = what the run adds, 0 to 1. Changes the save and returns what happened.
+-- Ink out of a burst small enemy: a small share of what the wave pays.
+function Pay.drop(person: Person, info: Rounds.RoundInfo): number
+	return Pay.ink(person.profile, math.max(1, Economy.roundInk(person.profile, person.boosts, info, 0) * Config.Fight.swarm.ink))
+end
+
 function Pay.round(person: Person, info: Rounds.RoundInfo, bonus: number, now: number): Won
 	local profile, boosts = person.profile, person.boosts
 	local level = Levels.get(info.level)

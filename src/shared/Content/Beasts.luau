@@ -53,11 +53,17 @@ return {
 		} },
 	},
 	{
-		id = "overlord", name = "Infernal Overlord", title = "Burnt the first library", element = "fire", rarity = "mythic", area = "kilnDeep", fromLoop = 3,
-		about = "Waits far below the last kiln",
-		basic = { id = "overlord.basic", name = "Black Claw", shape = "bolt", speed = 90, damage = 0.8, cooldown = 1.2 },
-		special = { id = "overlord.special", name = "Crown", shape = "burst", radius = 11, count = 2, gap = 0.45, damage = 2.4, stun = 1, warn = 0.8, cooldown = 13 },
-		ultimate = { id = "overlord.ultimate", name = "Burn the Page", shape = "burst", radius = 60, damage = 32, cooldown = 80, clip = "ultimate" },
+		id = "overlord", name = "Infernal Overlord", title = "Burnt the first library", element = "fire", rarity = "mythic", rank = "DEVIL", area = "kilnDeep", fromLoop = 3,
+		about = "They crowned it for the fire. The crown broke. The fire did not go out.",
+		basic = { id = "overlord.basic", name = "Black Claw", shape = "bolt", speed = 90, damage = 0.95, warn = 0.5, cooldown = 1.3 },
+		chain = { -- a devil goes through these one after the other instead of repeating the basic one
+			{ id = "overlord.claw", fx = "overlord.basic", name = "Black Claw", shape = "bolt", speed = 90, damage = 0.95, warn = 0.5, cooldown = 1.3 },
+			{ id = "overlord.wingstorm", name = "Wings of Ash", shape = "fan", range = 40, angle = 110, damage = 1.25, push = 10, warn = 0.68, cooldown = 2, clip = "wingstorm" },
+			{ id = "overlord.furnace", name = "Furnace", shape = "line", range = 46, radius = 6, damage = 1.6, warn = 0.7, cooldown = 2.4, clip = "furnace" },
+			{ id = "overlord.crownfall", name = "Falling Crown", shape = "rain", count = 5, gap = 0.14, range = 13, radius = 6, damage = 0.5, warn = 0.86, cooldown = 2.4, clip = "crownfall" },
+		},
+		special = { id = "overlord.special", name = "Crown of Cinders", shape = "burst", radius = 12, count = 2, gap = 0.7, damage = 2.6, stun = 1.2, warn = 0.8, cooldown = 11 },
+		ultimate = { id = "overlord.ultimate", name = "Burn the Page", shape = "burst", radius = 60, damage = 45, cooldown = 75, clip = "ultimate" },
 		wild = { speed = 13, reach = 24, attacks = {
 			{ id = "overlord.wild1", name = "Crown", shape = "burst", radius = 12, count = 2, gap = 0.8, damage = 0.18, warn = 1.1, cooldown = 6, clip = "special" },
 			{ id = "overlord.wild2", name = "Black Claw", shape = "fan", range = 24, angle = 140, damage = 0.22, warn = 0.95, cooldown = 5, clip = "attack" },

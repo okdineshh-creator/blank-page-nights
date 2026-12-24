@@ -17,7 +17,7 @@ Config.Flags = {
 	boards = true,
 	codes = true,
 	joinRuns = false, -- turn on after a test with two real players
-	autoRejoin = false, -- see docs/DECISIONS.md, not settled
+	autoRejoin = true, -- idle players on auto-farm move to a fresh server before Roblox's 20 minutes are over
 	colourSplit = true,
 	selfTest = true, -- only ever runs in Studio
 }
@@ -117,6 +117,14 @@ Config.Fight = {
 	bossRest = 1.1,
 	chainRest = 0.7, -- longer rest for each extra attack in the row
 	liftEvery = 3, -- heavy hits throw knights into the air, each knight at most this often
+	-- between two attacks nobody waits in place: they circle the player at this share of their speed, and turn round
+	-- about this often. A boss prowls.
+	circle = { pace = 0.45, boss = 0.3, change = 1.8 },
+	hop = 0.4, -- after its own attack a light enemy springs back this long
+	rush = { from = 9, pace = 1.9, time = 0.55, every = 3 }, -- from this far beyond its reach it storms in now and then
+	-- small ones that pour in from the edge while a wave is fought, see Content/Swarm. From the second wave of the game on.
+	-- most = alive at once, by level. phase = how many come when a boss changes its phase
+	swarm = { wait = 1.5, every = 4, few = { 3, 4, 5, 6, 7, 8 }, most = { 5, 8, 10, 12, 14, 16 }, phase = 6, dash = 5, dashTime = 0.35, ink = 0.005 },
 	strollFar = 13, -- while nobody is in the circle, enemies walk up to this many studs from their post
 	strollPace = 0.5, -- at this share of their speed
 }
@@ -255,6 +263,7 @@ Config.Auto = {
 	late = 0.6, -- and a skill this many seconds after it is ready
 	yours = 1.4, -- after you press a button, that side waits this many seconds for you
 	unlockCaptains = 1, -- captains beaten before the auto-farm switch appears
+	rejoin = 18 * 60, -- idle seconds before the player is sent into a fresh server, see Systems/Stay
 	-- auto-farm takes a round only with this many times its recommended power
 	need = { wave = 0.85, mid = 1.05, captain = 1.25, wild = 1.15 } :: { [string]: number },
 	care = 1.15, -- after a fall it asks for this many times more

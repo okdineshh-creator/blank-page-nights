@@ -92,4 +92,34 @@ for _, item in live.Content.shop do
 	end
 end
 check("the live game hides items without a number", hidden)
+
+-- idle players on auto-farm go on in a fresh server before Roblox disconnects them
+local function idle(g, seconds)
+	Sim.signalOf(g.player, "Idled"):Fire(seconds)
+	g.sim:run(1)
+	return #Harness.teleports
+end
+check("without auto-farm nobody is moved", idle(live, 1100) == 0)
+live.person.profile.stats.captains = 1
+live.Actions.setAuto(true)
+live.sim:run(12) -- it sets out by itself
+check("the phone knows that auto-farm is on", live.sim:need("StarterPlayer/StarterPlayerScripts/Client/Controllers/RunView").auto == true)
+check("ten idle minutes are fine", idle(live, 600) == 0)
+check("an idle player on auto-farm is moved in time", idle(live, 1100) == 1)
+local move = Harness.teleports[1]
+check("into the same game, with a note", move ~= nil and move.players[1] == live.player and move.data.auto == true)
+
+local fresh = Harness.server({ quiet = true, strict = false, flags = { IsStudio = false } })
+fresh:need("ServerScriptService/Server/Systems/Stay").came = function()
+	return true
+end
+local back = fresh:join("Tester", 101)
+fresh:run(0.5)
+local person = fresh:need("ServerScriptService/Server/Systems/People").get(back)
+local profile = person.profile
+profile.book, profile.clan, profile.stats.captains = "matchbook", "saltHerons", 1
+Harness.client(fresh, back)
+fresh:run(12)
+check("auto-farm is on again there", person.auto)
+check("and sets out by itself", person.run ~= nil)
 done()

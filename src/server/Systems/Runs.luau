@@ -178,7 +178,10 @@ end
 local function listen(run: Run)
 	local person = run.person
 	run.fight.fell = function(foe, last)
-		if foe.helper then
+		if foe.helper then -- a small one that somebody burst: a drop of ink
+			if run.info and foe.role == "swarm" then
+				run.ink += Pay.drop(person, run.info)
+			end
 			return
 		end
 		local fallen: Fallen = {
@@ -343,6 +346,7 @@ local function start(run: Run, n: number, walk: boolean?)
 	person.profile.area = area.id
 	push(run, "enter", {
 		level = n, area = area.id, tier = level.tier, x = run.x, z = run.z, radius = area.ringRadius, hp = f.hp, max = f.max, bonus = run.bonus,
+		auto = person.auto,
 	})
 	flush(run)
 	local function here()

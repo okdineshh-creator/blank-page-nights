@@ -2,6 +2,8 @@
 -- Shortcuts for testing in Studio only. The remote does not exist in the live game.
 -- The TEST tab on the left edge of the screen has the useful ones (Controllers/Tester). All of them work from the
 -- client command bar too: Actions.cheat("level", "7").
+local LogService = game:GetService("LogService")
+local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Content = require(Shared.Content)
@@ -14,6 +16,7 @@ local Blank = require(script.Parent.Blank)
 local Library = require(script.Parent.Library)
 local Pay = require(script.Parent.Pay)
 local People = require(script.Parent.People)
+local Profiles = require(script.Parent.Profiles)
 local Runs = require(script.Parent.Runs)
 
 type Person = People.Person
@@ -34,6 +37,29 @@ end
 local function setPower(person: Person, power: number)
 	person.profile.might = math.max(1, power * person.profile.might / math.max(1, person.steady))
 end
+
+local function copy(value: any): any
+	if type(value) ~= "table" then
+		return value
+	end
+	local out = {}
+	for key, part in value do
+		out[key] = copy(part)
+	end
+	return out
+end
+
+-- puts another save in place of this one
+local function become(person: Person, save: any)
+	Runs.leave(person)
+	local profile = person.profile :: any
+	table.clear(profile)
+	for key, value in save do
+		profile[key] = value
+	end
+end
+
+local kept: { [Player]: any } = {} -- saves from before the check of the TEST tab
 
 local DO: { [string]: (Person, string) -> () } = {
 	-- opens every level up to this one, with the rebirths that takes
@@ -128,12 +154,29 @@ local DO: { [string]: (Person, string) -> () } = {
 	end,
 	-- a new save: the first choices, the tutorial, everything from the start
 	fresh = function(person)
-		Runs.leave(person)
-		local profile = person.profile :: any
-		table.clear(profile)
-		for key, value in Blank.new(os.time()) :: any do
-			profile[key] = value
+		become(person, Blank.new(os.time()))
+	end,
+	-- the check of the TEST tab puts the player's own save aside and brings it back at the end
+	keep = function(person)
+		kept[person.player] = copy(person.profile)
+	end,
+	restore = function(person)
+		local save = kept[person.player]
+		if save then
+			kept[person.player] = nil
+			become(person, save)
 		end
+	end,
+	-- errors and warnings of the server so far, for the same check
+	report = function()
+		local lines = {}
+		for _, entry in LogService:GetLogHistory() do
+			if #lines < 20 and (entry.messageType == Enum.MessageType.MessageError or entry.messageType == Enum.MessageType.MessageWarning) then
+				table.insert(lines, (string.gsub(entry.message, "%s+", " ")))
+			end
+		end
+		Workspace:SetAttribute("Saving", Profiles.mode)
+		Workspace:SetAttribute("Report", table.concat(lines, "\n"))
 	end,
 	win = function(person)
 		local run = person.run :: Runs.Run?

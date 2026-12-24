@@ -20,6 +20,7 @@ Net.Requests = {
 	Cast = { args = { "id", "int:0:65535?" }, rate = 12, burst = 14 }, -- slot, enemy id tapped (or nothing)
 	Dodge = { args = {}, rate = 2, burst = 3 },
 	SetAuto = { args = { "bool" }, rate = 2, burst = 4 },
+	Stay = { args = {}, rate = 0.1, burst = 2 }, -- auto-farm is on and nobody has touched anything for 18 minutes
 	JoinRun = { args = { "int:1:9007199254740991" }, rate = 1, burst = 2 }, -- user id
 	EquipBook = { args = { "id" }, rate = 3, burst = 5 },
 	EquipBeast = { args = { "id" }, rate = 3, burst = 5 },

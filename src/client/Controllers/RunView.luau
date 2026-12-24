@@ -43,6 +43,7 @@ local Run = {
 	barrier = nil :: any, -- that wall: { id, hp, max, crack, pos }
 	round = nil :: any, me = { hp = 1, max = 1 },
 	enemies = {} :: { [number]: Foe }, boss = nil :: Foe?,
+	small = {} :: { [number]: Foe }, -- the little ones that pour in: not counted, no bar, nothing to aim at
 	cool = {} :: { [string]: { ready: number, length: number } }, auto = false,
 	centre = nil :: Vector3?, radius = 48, -- the circle that is fought in
 }
@@ -51,7 +52,7 @@ local origin = Vector3.zero -- enemy places arrive relative to this
 local listeners: { [string]: { (any) -> () } } = {}
 local Rigs: any, Fx: any, Stage: any, Screen: any = nil, nil, nil, nil
 local late = 0 -- seconds the picture has fallen behind in a hit-stop
-local KIND = { knight = "Knights", boss = "Bosses", beast = "Beasts" }
+local KIND = { knight = "Knights", boss = "Bosses", beast = "Beasts", swarm = "Knights" }
 local ANIMAL = 1.25 -- size of an animal that runs with the knights
 
 function Run.on(event: string, fn: (any) -> ()): () -> ()
@@ -122,9 +123,16 @@ local function spawnRig(foe: Foe, at: CFrame): any
 end
 
 local function facts(kind: string, id: string): (string, Types.Element)
+	if kind == "swarm" then -- they have the colour of the place
+		return Content.swarm[id].name, Content.element[Content.area[Run.area or "chimewick"].element]
+	end
 	local thing = if kind == "knight" then Content.knight[id] elseif kind == "boss" then Content.boss[id] else Content.beast[id]
 	local element = (thing :: any).element or Content.area[(thing :: any).area].element
 	return thing.name, Content.element[element]
+end
+
+local function foeOf(id: number?): Foe?
+	return Run.enemies[id or 0] or Run.small[id or 0]
 end
 
 local function addFoe(e: any)
@@ -135,14 +143,15 @@ local function addFoe(e: any)
 	}
 	foe.rig = spawnRig(foe, stand(foe.pos, foe.face))
 	foe.rig:play(if foe.boss then "intro" else "spawn")
-	Run.enemies[foe.id] = foe
+	local list = if e.kind == "swarm" then Run.small else Run.enemies
+	list[foe.id] = foe
 	if foe.boss then
 		Run.boss = foe
 	end
 end
 
 local function removeFoe(foe: Foe, fell: boolean)
-	Run.enemies[foe.id] = nil
+	Run.enemies[foe.id], Run.small[foe.id] = nil, nil
 	if Run.boss == foe then
 		Run.boss = nil
 	end
@@ -162,8 +171,10 @@ local function removeFoe(foe: Foe, fell: boolean)
 end
 
 local function clearFoes()
-	for _, foe in table.clone(Run.enemies) do
-		removeFoe(foe, false)
+	for _, list in { Run.enemies, Run.small } do
+		for _, foe in table.clone(list) do
+			removeFoe(foe, false)
+		end
 	end
 	Run.boss = nil
 end
@@ -176,7 +187,7 @@ local function readSnap(b: buffer)
 	local now = clock()
 	local t = now - ((now * 1000 - snap.time * 1000) % 4294967296) / 1000
 	for _, s in snap.list do
-		local foe = Run.enemies[s.id]
+		local foe = foeOf(s.id)
 		if foe then
 			local track = foe.track
 			local last = track[#track]
@@ -352,7 +363,7 @@ local function onCast(e: any)
 end
 
 local function onWarn(e: any)
-	local attack, foe = Content.attack[e.attack], Run.enemies[e.id]
+	local attack, foe = Content.attack[e.attack], foeOf(e.id)
 	if not attack or not foe then
 		return
 	end
@@ -403,6 +414,27 @@ local function onSeen(userId: number, attackId: string, x: number, z: number, fa
 	end
 end
 
+-- An effect that is no attack, at a place on the ground, in the colours of this level.
+local function splash(id: string, at: { x: number, z: number }, seed: number)
+	local to = flat(at.x, at.z)
+	local color = Content.element[Content.area[Run.area or "chimewick"].element]
+	if Fx then
+		local ok, why = pcall(Fx.play, id, {
+			attack = { id = id, damage = 0 }, color = color, root = CFrame.new(to), from = CFrame.new(to), to = to, hit = 0, hits = {}, seed = seed, power = 0.3,
+			enemy = true, mine = false, low = low(), calm = calm(),
+			socket = function()
+				return CFrame.new(to)
+			end,
+			target = function()
+				return to
+			end,
+		})
+		if not ok then
+			warn(`[Blank Page Nights] effect {id}: {why}`)
+		end
+	end
+end
+
 local function nearest(from: Vector3): Vector3?
 	local best: Vector3?, far = nil, math.huge
 	for _, foe in Run.enemies do
@@ -437,6 +469,7 @@ function handle.enter(e)
 	Run.round, Run.gate, Run.barrier = nil, nil, nil
 	Run.centre, Run.radius = origin, e.radius
 	Run.me = { hp = e.hp, max = e.max }
+	Run.auto = e.auto
 end
 -- The run is over. "leave" follows when the player is back in the lobby, after a fall three seconds later.
 function handle.over(e)
@@ -476,6 +509,23 @@ end
 function handle.spawn(e)
 	for _, one in e do
 		addFoe(one)
+	end
+end
+-- The little ones come out of puddles, and are gone with a splash.
+function handle.swarm(e)
+	for i, one in e do
+		addFoe(one)
+		splash("blot.come", one, i)
+	end
+end
+function handle.pop(e)
+	local foe = e.foe
+	if foe then
+		removeFoe(foe, false)
+		splash("blot.pop", { x = foe.pos.X, z = foe.pos.Z }, foe.id)
+		if e.n and Screen then
+			Screen.number(foe.id, foe.pos + Vector3.new(0, 3, 0), e.n, { color = foe.color.light })
+		end
 	end
 end
 handle.warn = onWarn
@@ -621,7 +671,7 @@ local function take(list: { any })
 	for _, item in list do
 		local e = item.fields
 		if e.id then
-			e.foe = Run.enemies[e.id]
+			e.foe = foeOf(e.id)
 		end
 		if e.foe then
 			e.pos = e.foe.pos
@@ -655,6 +705,9 @@ function Run.start()
 		late = if speed < 1 then math.min(late + dt * (1 - speed), 0.3) else late * math.exp(-10 * dt)
 		local t = clock() - BEHIND - late
 		for _, foe in Run.enemies do
+			follow(foe, t)
+		end
+		for _, foe in Run.small do
 			follow(foe, t)
 		end
 	end)

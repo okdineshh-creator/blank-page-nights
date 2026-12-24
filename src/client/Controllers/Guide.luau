@@ -16,7 +16,7 @@ local State = require(script.Parent.State)
 
 local C = Theme.Color
 local HUB = Content.areas[1]
-local STEPS = { "walk", "barrier", "wave", "dodge", "burst", "loot", "choice", "forgeHome", "forge", "done" }
+local STEPS = { "walk", "barrier", "wave", "dodge", "burst", "loot", "choice", "forgeHome", "forge", "train", "mark", "done" }
 
 local GAP = 3.6 -- studs between two arrows
 local FLOW = 8 -- studs a second they run
@@ -35,6 +35,7 @@ local strength = 0 -- 0 hidden, 1 fully there
 local target: Vector3? = nil
 local goalPlace, showUntil = "", 0
 local lastPlace, movedAt = Vector3.zero, 0
+local step: string? = nil -- of the first run
 
 -- ───────────────────────── where to go ─────────────────────────
 
@@ -76,7 +77,8 @@ local function aim(at: Vector3, view: any): (Vector3?, boolean)
 	elseif Run.phase == "fight" and centre then
 		return if apart(at, centre) > Run.radius - 2 then centre else nil, true -- outside the circle: back into it
 	elseif Run.phase == "hub" then
-		return signs[view.goal.go] or wall(), false
+		local go = if step == "mark" and view.training then string.format("Train%02d", view.training.place) else view.goal.go
+		return signs[go] or wall(), false
 	end
 	return nil, true
 end
@@ -138,14 +140,13 @@ end
 
 -- ───────────────────────── the first run ─────────────────────────
 
-local step: string? = nil
 local stepAt = 0
 local did: { [string]: boolean } = {}
 local waves, dodges = 0, 0
 
--- From the first step until the first beast is forged, or until the player clearly knows the way without it.
+-- From the first step until the first beast is forged and trains, or until the player clearly knows the way without it.
 local function learned(view: any): boolean
-	return view.cleared >= 3 or (view.cleared >= 1 and view.forges > 0)
+	return view.cleared >= 3 or (view.cleared >= 1 and view.forges > 0 and view.goal.go ~= "train")
 end
 
 local function learning(): boolean
@@ -204,12 +205,24 @@ local function inFight(): string?
 	return if waves < 2 then "wave" else nil
 end
 
+local function atHome(view: any): string
+	local go = view.goal.go
+	if go == "forge" or go == "train" then
+		did.train = go == "train"
+		return go
+	elseif did.train and view.yard.target ~= "" and view.yard.marks == 0 then -- the beast has just begun to train
+		did.train = step ~= "mark" or fresh("mark", 25)
+		return "mark"
+	end
+	return if view.forges > 0 then "done" else "walk"
+end
+
 -- Which step fits what is happening. nil = say nothing.
 local function lesson(view: any): string?
 	if view.book == "" or view.clan == "" or (Library and Library.busy()) or (UI and UI.isOpen()) then
 		return nil
 	elseif Run.phase == "hub" then
-		return if view.goal.go == "forge" then "forge" elseif view.forges > 0 then "done" else "walk"
+		return atHome(view)
 	elseif Run.phase == "gate" then
 		return atWall(view)
 	end

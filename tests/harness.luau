@@ -12,6 +12,9 @@ local Harness = {}
 -- restricted = their country forbids paid random items, receipt = what the game set as ProcessReceipt
 Harness.market = { owned = {}, prompts = {}, restricted = false, receipt = nil, asked = 0 }
 
+Harness.teleports = {} -- players the game has sent to another server
+Harness.log = {} -- what the Output window of Studio would show
+
 local ready = false
 local function install()
 	if ready then
@@ -62,6 +65,25 @@ local function install()
 		return { ArePaidRandomItemsRestricted = market.restricted }
 	end)
 	roblox.implementMethod("AnalyticsService", "LogOnboardingFunnelStepEvent", function() end)
+	-- auto-farm walks for the player: here they get there at 16 studs a second
+	roblox.implementMethod("Player", "Move", function(self, way)
+		local root = self.Character and self.Character:FindFirstChild("HumanoidRootPart")
+		if root and way.Magnitude > 0.1 then
+			root.CFrame += way.Unit * 16 / 20
+		end
+	end)
+	roblox.implementMethod("TeleportOptions", "SetTeleportData", function(self, data)
+		Sim.extraOf(self).data = data
+	end)
+	roblox.implementMethod("TeleportService", "TeleportAsync", function(_, place, players, options)
+		table.insert(Harness.teleports, { place = place, players = players, data = Sim.extraOf(options).data })
+	end)
+	roblox.implementMethod("Stats", "GetTotalMemoryUsageMb", function()
+		return 900
+	end)
+	roblox.implementMethod("LogService", "GetLogHistory", function()
+		return Harness.log
+	end)
 	for i, name in { "GetSunDirection", "GetMoonDirection" } do
 		pcall(roblox.implementMethod, "Lighting", name, function(self) -- a test may bring its own
 			local turn = self.ClockTime / 24 * 2 * math.pi + (i - 1) * math.pi
@@ -107,6 +129,9 @@ function Harness.new(options)
 	local sim = Sim.new("dist/game.rbxl", options)
 	install()
 	sim.game.JobId = options.jobId or "server-1"
+	sim.game.PlaceId = 1
+	local stats = sim.game:GetService("Stats")
+	stats.SceneDrawcallCount, stats.SceneTriangleCount = 700, 300000
 	if options.storeLag then
 		slowStores(sim, options.storeLag)
 	end

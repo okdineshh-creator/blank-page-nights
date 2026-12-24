@@ -145,7 +145,8 @@ check("old save: levels became power", math.abs(fixed.might - 1000 * 1.07 ^ 22) 
 check("old save: captains became levels", fixed.cleared == 2 and Levels.top(fixed) == 3, fixed.cleared)
 check("old save: spells stay learned", fixed.skills.skill1 == 1 and fixed.skills.skill2 == 1)
 check("old save: everything earned is there", fixed.ink == 1234 and fixed.torn == 7 and fixed.rebirths == 1 and fixed.bookLevel == 9 and fixed.book == "hearthbook" and fixed.books.gone == nil
-	and fixed.beasts.amberhorn.star == 1 and fixed.beast == "amberhorn" and fixed.allies.ringer.star == 2 and fixed.squad[1] == "ringer" and fixed.waves == 88)
+	and fixed.allies.ringer.star == 2 and fixed.squad[1] == "ringer" and fixed.waves == 88)
+check("old save: the animal turned into the beast that names it", fixed.beasts.amberhorn == nil and fixed.beasts.cairnhorn.star == 1 and fixed.beast == "cairnhorn")
 check("old save: what was paid for is there", fixed.owned.doubleXp and fixed.bought.starter == 1 and fixed.receipts.a == 1 and fixed.timers.power == 30)
 check("old save: settings", fixed.settings.music == "25" and fixed.settings.tutorial == "done" and fixed.settings.bookAuto == "on")
 check("old save: best power for the board", fixed.powerBest == 50000)
@@ -258,9 +259,9 @@ do
 	end
 	check("nothing after the last", Bond.grow(pet, 1e9) == nil and pet.star == most and Bond.progress(pet) == nil)
 	local q = Blank.new(1)
-	q.beasts = { puddle = { star = 9, bond = 0 / 0, aspect = "bright" }, amberhorn = { star = 1, bond = 12, aspect = "bright" } } :: any
+	q.beasts = { emberhound = { star = 9, bond = 0 / 0, aspect = "bright" }, cairnhorn = { star = 1, bond = 12, aspect = "bright" } } :: any
 	q = Blank.repair(q, 1)
-	check("broken bonds are mended", q.beasts.puddle.star == most and q.beasts.puddle.bond == 0 and q.beasts.amberhorn.bond == 12)
+	check("broken bonds are mended", q.beasts.emberhound.star == most and q.beasts.emberhound.bond == 0 and q.beasts.cairnhorn.bond == 12)
 
 	-- the day the new beasts open: every animal in a save becomes one, with its stage and its training
 	local animals, byId = Content.beasts, Content.beast

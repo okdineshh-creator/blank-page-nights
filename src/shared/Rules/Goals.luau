@@ -1,10 +1,11 @@
 --!strict
 -- Where the gold line in the lobby leads: the next useful place. No tasks and no texts, the player decides.
--- go: "bind" "clan" (first choices), "rebirth", "forge", "skills", "seller", or "wall", the door to a run
+-- go: "bind" "clan" (first choices), "rebirth", "forge", "train", "skills", "seller", or "wall", the door to a run
 local Economy = require(script.Parent.Economy)
 local Loot = require(script.Parent.Loot)
 local Mix = require(script.Parent.Mix)
 local Skills = require(script.Parent.Skills)
+local Yard = require(script.Parent.Yard)
 
 local Goals = {}
 
@@ -19,6 +20,8 @@ local function place(profile: any): string
 		return "rebirth"
 	elseif profile.forges == 0 and Mix.ready(profile) then
 		return "forge" -- the first beast
+	elseif Yard.unseen(profile) then
+		return "train" -- it has never been to the training yard
 	end
 	for _, slot in { "skill1", "skill2" } do
 		if Skills.rank(profile, slot) == 0 and profile.ink >= Skills.price(profile, slot) then
