@@ -10,6 +10,8 @@ export type Entry = {
 	weight: number?, -- important sounds push out light ones when it gets crowded, usually 1
 	gap: number?, -- not again within this many seconds, usually 0.03
 	climb: boolean?, -- fast repeats walk up the scale
+	chain: number?, -- many at once come one after the other, `gap` apart. No more than this many seconds may be waiting
+	pitch: number?, -- its own pitch, usually 1
 	long: boolean?, -- made to go round and round, see `seconds` in Sound.play
 	tune: boolean?, -- a clean note, so its pitch does not wander
 	reach: number?, -- heard this many times further than others
@@ -121,6 +123,8 @@ local effects1: Rows = {
 	["old.up"] = { file = "bpn-effects-1", cuts = { { 46.35, 47.67 } }, most = 1, weight = 5 },
 	["old.heal"] = { file = "bpn-effects-1", cuts = { { 47.79, 48.71 } } },
 	["old.sound.scale"] = { file = "bpn-effects-1", cuts = { { 84.01, 84.48 } }, climb = true, most = 5, tune = true },
+	["blot.wet"] = { file = "bpn-effects-1", cuts = { { 140.91, 141.35 }, { 141.47, 141.91 }, { 142.03, 142.47 }, { 142.59, 143.03 } }, pitch = 1.3, volume = 0.6, most = 2, gap = 0.13 }, -- pieces of ink.splat
+	["blot.pop"] = { file = "bpn-effects-1", cuts = { { 106.43, 106.81 }, { 106.93, 107.31 }, { 107.43, 107.81 } }, volume = 1.15, climb = true, most = 5, gap = 0.066, chain = 0.5, weight = 2 }, -- pieces of glass.bubble
 }
 local effects2: Rows = {
 	["any.clang"] = { file = "bpn-effects-2", cuts = { { 1, 1.82 }, { 1.94, 2.76 }, { 2.88, 3.7 } }, most = 3 },
@@ -293,6 +297,8 @@ local effects2: Rows = {
 	["old.rimeSkater.end"] = { file = "bpn-effects-2", cuts = { { 278.89, 280.11 } }, most = 1, weight = 6 },
 	["old.ladyFrostpane.voice"] = { file = "bpn-effects-2", cuts = { { 280.23, 282.25 } }, most = 1, weight = 6 },
 	["old.ladyFrostpane.end"] = { file = "bpn-effects-2", cuts = { { 282.37, 284.59 } }, most = 1, weight = 6 },
+	["blot.come"] = { file = "bpn-effects-2", cuts = { { 61.44, 61.96 }, { 62.08, 62.6 }, { 62.72, 63.24 } }, volume = 0.8, most = 4, gap = 0.099, chain = 0.5 }, -- pieces of any.bubble
+	["blot.bite"] = { file = "bpn-effects-2", cuts = { { 46.88, 47.4 }, { 47.52, 48.04 } }, pitch = 1.5, volume = 0.6, most = 2, gap = 0.099 }, -- pieces of any.bite
 }
 local effects3: Rows = {
 	["chest.fill"] = { file = "bpn-effects-3", cuts = { { 9.61, 11.33 } }, most = 1, weight = 3 },
@@ -498,6 +504,8 @@ local effects4: Rows = {
 	["mammon.kid"] = { file = "bpn-effects-4", cuts = { { 374.31, 375.73 }, { 375.85, 377.27 } }, most = 1, gap = 2 },
 	["imp.kid"] = { file = "bpn-effects-4", cuts = { { 377.39, 378.81 }, { 378.93, 380.35 } }, most = 1, gap = 2 },
 	["gargoyle.kid"] = { file = "bpn-effects-4", cuts = { { 380.47, 381.89 }, { 382.01, 383.43 } }, most = 1, gap = 2 },
+	["blot.chirp"] = { file = "bpn-effects-4", cuts = { { 377.39, 378.81 }, { 378.93, 380.35 } }, pitch = 1.6, volume = 1.1, most = 1, gap = 1.2 }, -- pieces of imp.kid
+	["blot.jump"] = { file = "bpn-effects-4", cuts = { { 287.73, 288.25 }, { 288.37, 288.89 }, { 289.01, 289.53 } }, pitch = 1.4, volume = 0.5, most = 2, gap = 0.099 }, -- pieces of imp.dart
 }
 local effects5: Rows = {
 	launch = { file = "bpn-effects-5", cuts = { { 2.68, 3.4 }, { 3.52, 4.24 }, { 4.36, 5.08 } }, most = 2, weight = 2, spare = "old.launch" },

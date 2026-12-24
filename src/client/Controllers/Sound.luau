@@ -15,9 +15,10 @@ type Options = {
 	step: number?, heavy: boolean?, -- combo step: the second is higher, the heavy one deep with a thump under it
 	seconds: number?, -- only for sounds made to go on, like fire.crackle: this long, then they fade out
 }
-type Voice = { sound: Sound, spot: Attachment, name: string, free: number, weight: number, at: any?, long: number?, pitch: number, loud: number, high: number }
+type Voice = { sound: Sound, spot: Attachment, id: string, name: string, free: number, weight: number, at: any?, long: number?, pitch: number, loud: number, high: number, held: number }
 type Deck = { name: string, layers: { [string]: Sound }, loud: { [string]: number }, mood: string, on: boolean, going: boolean }
 type Air = { name: string, sound: Sound, loud: number }
+type Kept = { sound: Sound, there: boolean, lost: boolean, since: number }
 
 local LOUD = 0.66 -- how loud a normal sound is, before the player's own setting
 local SONG = 1.25 -- how loud the music is next to that
@@ -29,6 +30,8 @@ local FADE = 0.9 -- seconds for one music to become another, and for a long soun
 local FAR = 220 -- studs. Nothing is heard from further away
 local NEAR = 34 -- full loudness up to here
 local AIR = 0.75 -- how loud the background life of a place is
+local OPEN = 36 -- voices that are kept, each with the file it played last. To open another file costs a moment, and a hit cannot wait
+local LATEST = 25 -- seconds. If a file has not said by then that it has arrived, its sounds are played all the same
 
 local Sound = {}
 local voices: { Voice } = {}
@@ -36,7 +39,7 @@ local decks: { Deck } = {}
 local airs: { Air } = {}
 local effects: SoundGroup, music: SoundGroup
 local home, homeMood = "", "calm" -- the music of the place you are in
-local quietTill, stillTill, still = 0, 0, 1
+local quietTill, stillTill, breathTill, still = 0, 0, 0, 1
 local levels: { [string]: { volume: number, pitch: number } } = {} -- see Sound.level
 
 -- ───────────────────────── settings and files ─────────────────────────
@@ -67,11 +70,48 @@ local function idOf(file: string): string
 	return id
 end
 
+local kept: { [string]: Kept } = {} -- one silent sound for each file: it holds the file in memory from now on
+local function keep(id: string): Kept
+	local got = kept[id]
+	if got then
+		return got
+	end
+	local sound = Instance.new("Sound")
+	sound.Name, sound.Volume, sound.SoundId = "Kept", 0, id
+	local new: Kept = { sound = sound, there = false, lost = false, since = os.clock() }
+	kept[id] = new
+	sound.Loaded:Connect(function()
+		new.there = true
+	end)
+	sound.Parent = SoundService
+	task.spawn(function()
+		ContentProvider:PreloadAsync({ sound }, function(_, status)
+			new.lost = status == Enum.AssetFetchStatus.Failure
+		end)
+		new.there = new.there or not new.lost
+		if new.lost then
+			warn(`[Blank Page Nights] The sound file {id} cannot be played here. Was it uploaded by the owner of this game?`)
+		end
+	end)
+	return new
+end
+
+-- Can this file of ours be heard on this device now? While it is still loading, a plain sound right on the blow is
+-- better than the real one seconds too late, and all the late ones together.
+local function ready(id: string): boolean
+	if id == "" then
+		return false
+	end
+	local one = keep(id)
+	return one.there or not one.lost and os.clock() - one.since > LATEST
+end
+
 -- ───────────────────────── effects ─────────────────────────
 
 local lastPlayed: { [string]: number } = {}
 local climbs: { [string]: number } = {}
 local lastCut: { [string]: number } = {}
+local turns: { [string]: number } = {} -- when the next of a sound with a `chain` may begin
 
 -- The sound behind a name, its own pitch and loudness. "dob.boom.big" is not in the list, but "boom" is a word any
 -- creature may use: it gets the sound of that word, a little higher or lower for each creature, and deeper when it is
@@ -111,33 +151,51 @@ local function newVoice(): Voice
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
 	sound.SoundGroup = effects
 	sound.Parent = spot
-	return { sound = sound, spot = spot, name = "", free = 0, weight = 0, at = nil, long = nil, pitch = 1, loud = 1, high = 1 }
+	local voice: Voice = { sound = sound, spot = spot, id = "", name = "", free = 0, weight = 0, at = nil, long = nil, pitch = 1, loud = 1, high = 1, held = 0 }
+	table.insert(voices, voice)
+	return voice
 end
 
--- A free voice, or the least important one that is nearly over.
-local function pickVoice(name: string, most: number, weight: number): Voice?
+-- A free voice, if possible one that has this file open. When too many are heard already, the least important one stops for it.
+local function pickVoice(name: string, id: string, most: number, weight: number): Voice?
 	local now = os.clock()
-	local limit = if light() then 8 else 14
-	local same, best = 0, nil :: Voice?
-	for i, v in voices do
-		if v.free > now and v.name == name then
-			same += 1
-		end
-		if i <= limit then
-			local better = best == nil or (v.free <= now and best.free > now) or (best.free > now and (v.weight < best.weight or (v.weight == best.weight and v.free < best.free)))
-			if better then
-				best = v
+	local same, busy = 0, 0
+	local open, free, worst = nil :: Voice?, nil :: Voice?, nil :: Voice?
+	for _, v in voices do
+		if v.free > now then
+			busy += 1
+			if v.name == name then
+				same += 1
 			end
+			if not worst or v.weight < worst.weight or v.weight == worst.weight and v.free < worst.free then
+				worst = v
+			end
+		elseif v.id == id then
+			open = v
+		elseif not free or v.free < free.free then
+			free = v
 		end
 	end
 	if same >= most then
 		return nil
 	end
-	if #voices < limit and (not best or best.free > now) then
-		best = newVoice()
-		table.insert(voices, best :: Voice)
+	if worst and busy >= (if light() then 8 else 14) then
+		if worst.weight > weight then
+			return nil
+		end
+		worst.sound:Stop()
+		worst.free, worst.long = 0, nil
+		if worst.id == id then
+			open = worst
+		end
 	end
-	return if best and (best.free <= now or best.weight <= weight) then best else nil
+	return open or (if #voices < OPEN then newVoice() else free or worst)
+end
+
+local function openFile(voice: Voice, id: string)
+	if voice.id ~= id then
+		voice.id, voice.sound.SoundId = id, id
+	end
 end
 
 local function placeOf(at: any): Vector3?
@@ -156,7 +214,7 @@ end
 
 -- How much higher or lower this time: combo steps, quick repeats, and a little chance.
 local function pitchOf(name: string, entry: Sounds.Entry, o: Options, since: number): number
-	local pitch = o.pitch or 1
+	local pitch = (o.pitch or 1) * (entry.pitch or 1)
 	if entry.climb then
 		climbs[name] = if since < CLIMB_GAP then math.min((climbs[name] or 0) + 1, #CLIMB) else 1
 		pitch *= CLIMB[climbs[name]]
@@ -175,7 +233,7 @@ end
 -- for blows, a splash for water, a rush of air for casts, a rustle for pages. The first row with a word of the name counts.
 type Plain = { words: { string }, file: string, pitch: number, volume: number, gap: number }
 local PLAIN: { Plain } = {
-	{ words = { "water", "splash", "tide", "bubble", "flood", "sizzle", "ink." }, file = "impact_water.mp3", pitch = 0.9, volume = 0.45, gap = 0.3 },
+	{ words = { "water", "splash", "tide", "bubble", "flood", "sizzle", "ink.", "blot." }, file = "impact_water.mp3", pitch = 0.9, volume = 0.45, gap = 0.3 },
 	{ words = { "heavy", "slam", "boom", "quake", "break", "burst", "finish", "crack", "thud", "stomp", "crush" }, file = "action_jump_land.mp3", pitch = 0.5, volume = 1.3, gap = 0.07 },
 	{ words = { "hit", "hurt", "strike", "claw", "fist", "bite", "fall", "drop", "stick", "punch", "groan", "rivet" }, file = "action_jump_land.mp3", pitch = 0.95, volume = 0.7, gap = 0.07 },
 	{ words = { "cast", "launch", "swing", "flap", "whirl", "dash", "poof", "spawn", "leap", "fly" }, file = "action_jump.mp3", pitch = 0.75, volume = 0.5, gap = 0.2 },
@@ -209,14 +267,14 @@ local function playPlain(name: string, o: Options): boolean
 	if row.file == "" or now - (lastPlayed[row.file] or -9) < row.gap or place and camera and (camera.CFrame.Position - place).Magnitude > FAR then
 		return false
 	end
-	local voice = pickVoice(row.file, 3, 1)
+	local voice = pickVoice(row.file, "rbxasset://sounds/" .. row.file, 3, 1)
 	if not voice then
 		return false
 	end
 	lastPlayed[row.file] = now
 	local sound = voice.sound
 	sound:Stop()
-	sound.SoundId = "rbxasset://sounds/" .. row.file
+	openFile(voice, "rbxasset://sounds/" .. row.file)
 	sound.PlaybackRegion, sound.Looped = NumberRange.new(0, 60000), false
 	sound.RollOffMinDistance, sound.RollOffMaxDistance = NEAR, FAR
 	sound.PlaybackSpeed = row.pitch * (o.pitch or 1) * (0.9 + math.random() * 0.2) * (if o.heavy or o.step == 3 then 0.7 elseif o.step == 2 then 1.1 else 1)
@@ -231,18 +289,17 @@ local function playPlain(name: string, o: Options): boolean
 	return true
 end
 
--- name: from Content/Sounds, "<creature>.<word>" or "<word>". Returns false if nothing is played.
-function Sound.play(name: string, options: Options?): boolean
+local function start(name: string, options: Options?): boolean
 	local what = find(name)
 	local real = what.name
 	local entry = Sounds.list[real or ""]
-	if entry and entry.spare and idOf(entry.file) == "" then -- its file is not there yet: the closest older sound
+	if entry and entry.spare and not ready(idOf(entry.file)) then -- its file is not there yet: the closest older sound
 		real = entry.spare
 		entry = Sounds.list[real or ""]
 	end
-	local id = if entry then idOf(entry.file) else ""
 	local o: Options = options or {}
-	if not real or id == "" then
+	local id = if entry then idOf(entry.file) else ""
+	if not real or not ready(id) then
 		return playPlain(name, o)
 	end
 	local now = os.clock()
@@ -250,11 +307,14 @@ function Sound.play(name: string, options: Options?): boolean
 	local place = placeOf(o.at)
 	local camera = Workspace.CurrentCamera
 	local reach = entry.reach or 1
-	if since < (entry.gap or 0.03) or place and camera and (camera.CFrame.Position - place).Magnitude > FAR * reach then
+	if since < (if entry.chain then 0 else entry.gap or 0.03) or place and camera and (camera.CFrame.Position - place).Magnitude > FAR * reach then
+		return false
+	end
+	if now < breathTill and (entry.weight or 1) <= 1 then -- nothing small may break the silence before a great blow
 		return false
 	end
 	local heavy = o.heavy or o.step == 3
-	local voice = pickVoice(name, entry.most or 4, entry.weight or 1)
+	local voice = pickVoice(name, id, entry.most or 4, entry.weight or 1)
 	if not voice then
 		return false
 	end
@@ -265,7 +325,7 @@ function Sound.play(name: string, options: Options?): boolean
 	local from = cut[1] + (if late then late[take] or 0 else 0) -- this one is only played on a blow, so its run-up is left out
 	local sound = voice.sound
 	sound:Stop()
-	sound.SoundId = id
+	openFile(voice, id)
 	sound.PlaybackRegion = NumberRange.new(from, cut[2])
 	sound.LoopRegion = sound.PlaybackRegion
 	sound.Looped = entry.long == true
@@ -275,7 +335,7 @@ function Sound.play(name: string, options: Options?): boolean
 	sound.Parent = if place then voice.spot else SoundService
 	voice.name, voice.weight, voice.at = name, entry.weight or 1, if type(o.at) == "function" then o.at else nil
 	voice.free = now + (if entry.long and o.seconds then o.seconds else (cut[2] - from) / pitch + 0.03)
-	voice.long = nil
+	voice.long, voice.held = nil, 0
 	if entry.long then
 		local level = levels[name]
 		voice.long, voice.pitch = sound.Volume, pitch
@@ -290,6 +350,33 @@ function Sound.play(name: string, options: Options?): boolean
 		Sound.play("heavy", { at = o.at })
 	end
 	return true
+end
+
+-- name: from Content/Sounds, "<creature>.<word>" or "<word>". Returns false if nothing is played.
+-- "hush" is a breath of silence before a great blow, see Sound.breath, only for the player whose blow it is. "hush.long"
+-- lasts twice as long, for one dry sound in the middle of it, like a door that shuts.
+function Sound.play(name: string, options: Options?): boolean
+	if name == "hush" or name == "hush.long" then
+		if options and (options.volume or 1) < 1 then
+			return false
+		end
+		Sound.breath(options and options.seconds or if name == "hush" then 0.22 else 0.42)
+		return true
+	end
+	local entry = Sounds.list[name]
+	if entry and entry.chain and ready(idOf(entry.file)) then -- five at once are a run of five, not one loud one
+		local now, gap = os.clock(), entry.gap or 0.05
+		local wait = (turns[name] or 0) - now
+		if wait > entry.chain then
+			return false
+		end
+		turns[name] = math.max(now, turns[name] or 0) + gap
+		if wait > 0 then
+			task.delay(wait, start, name, options)
+			return true
+		end
+	end
+	return start(name, options)
 end
 
 -- Ends a sound that goes on, before its seconds are over.
@@ -324,6 +411,20 @@ function Sound.hush(seconds: number)
 	end
 	table.clear(levels)
 	stillTill = math.max(stillTill, os.clock() + seconds)
+end
+
+-- The world holds its breath before a great blow: all is silent, but sounds that go on, and the music, come back after it.
+function Sound.breath(seconds: number)
+	local now = os.clock()
+	for _, v in voices do
+		if v.long then
+			v.held = now + seconds
+		elseif v.free > now then
+			v.sound:Stop()
+			v.free = 0
+		end
+	end
+	stillTill, breathTill = math.max(stillTill, now + seconds), now + seconds - 0.03
 end
 
 -- ───────────────────────── music ─────────────────────────
@@ -373,13 +474,17 @@ local function newDeck(name: string, mood: string): Deck?
 end
 
 local function fadeDecks(dt: number)
+	local top = decks[#decks]
+	local late = top ~= nil and top.on and not top.going -- the new music is still loading: the one before it goes on until then
 	for i = #decks, 1, -1 do
 		local deck = decks[i]
+		local on = deck.going and (deck.on or late)
+		late = late and not deck.going
 		local track = Sounds.music[deck.name]
 		local wanted = LAYERS[deck.mood] or LAYERS.calm
 		local heard = false
 		for layer, sound in deck.layers do
-			local goal = if deck.on and deck.going then wanted[layer] or 0 else 0
+			local goal = if on then wanted[layer] or 0 else 0
 			local loud = deck.loud[layer]
 			loud += math.clamp(goal - loud, -dt / FADE, dt / FADE)
 			deck.loud[layer] = loud
@@ -487,7 +592,7 @@ local function every(dt: number)
 			local near = 1 - math.exp(-dt * 12)
 			v.loud += ((if level then level.volume else 1) - v.loud) * near
 			v.high += ((if level then level.pitch else 1) - v.high) * near
-			v.sound.Volume = v.long * v.loud * math.clamp((v.free - now) / FADE, 0, 1)
+			v.sound.Volume = v.long * v.loud * math.clamp((v.free - now) / FADE, 0, 1) * math.clamp((now - v.held) / 0.4, 0, 1)
 			v.sound.PlaybackSpeed = v.pitch * v.high
 			if v.free <= now then
 				v.sound:Stop()
@@ -501,13 +606,17 @@ end
 function Sound.start()
 	effects, music = group("Effects"), group("Music")
 	RunService.Heartbeat:Connect(every)
-	for _, file in { "bpn-effects-1", "bpn-effects-5", "bpn-effects-6", "bpn-effects-2", "bpn-effects-4", "bpn-effects-3" } do -- so that the first hit is not silent
+	for _, file in { "bpn-effects-1", "bpn-effects-5", "bpn-effects-6", "bpn-effects-2", "bpn-effects-4", "bpn-effects-3" } do -- the most needed first
 		local id = idOf(file)
 		if id ~= "" then
-			local first = Instance.new("Sound")
-			first.SoundId = id
-			ContentProvider:PreloadAsync({ first })
-			first:Destroy()
+			local one = keep(id)
+			while not one.lost and not ready(id) do
+				task.wait(0.1)
+			end
+			for _ = 1, if one.lost then 0 elseif light() then 2 else 4 do -- a few voices that have it open already
+				openFile(newVoice(), id)
+				task.wait()
+			end
 		end
 	end
 end
