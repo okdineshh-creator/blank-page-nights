@@ -18,6 +18,9 @@ def names():
     import fires  # noqa: F401
     import dark  # noqa: F401
     import loop  # noqa: F401
+    import tide  # noqa: F401
+    import ice  # noqa: F401
+    import devils  # noqa: F401
 
     return effects.LIST
 

@@ -1,0 +1,130 @@
+{
+ "paperwood": {
+  "file": "bpn-music-6",
+  "volume": 0.5,
+  "place": true,
+  "layers": {
+   "calm": [
+    0.9,
+    44.5364
+   ],
+   "fight": [
+    45.9364,
+    89.5727
+   ],
+   "boss": [
+    90.9727,
+    134.6091
+   ]
+  }
+ },
+ "kilnDeep": {
+  "file": "bpn-music-6",
+  "volume": 0.5,
+  "place": true,
+  "layers": {
+   "calm": [
+    136.0091,
+    181.7234
+   ],
+   "fight": [
+    183.1234,
+    228.8377
+   ],
+   "boss": [
+    230.2377,
+    275.952
+   ]
+  }
+ },
+ "library": {
+  "file": "bpn-music-6",
+  "volume": 0.5,
+  "place": false,
+  "layers": {
+   "calm": [
+    277.352,
+    304.0186
+   ]
+  }
+ },
+ "libraryBright": {
+  "file": "bpn-music-6",
+  "volume": 0.5,
+  "place": false,
+  "layers": {
+   "calm": [
+    305.4186,
+    326.2882
+   ]
+  }
+ },
+ "libraryBurning": {
+  "file": "bpn-music-6",
+  "volume": 0.5,
+  "place": false,
+  "layers": {
+   "calm": [
+    327.6882,
+    348.5578
+   ]
+  }
+ },
+ "saltstair": {
+  "file": "bpn-music-7",
+  "volume": 0.5,
+  "place": true,
+  "layers": {
+   "calm": [
+    0.9,
+    44.5364
+   ],
+   "fight": [
+    45.9364,
+    89.5727
+   ],
+   "boss": [
+    90.9727,
+    134.6091
+   ]
+  }
+ },
+ "kiteReach": {
+  "file": "bpn-music-7",
+  "volume": 0.5,
+  "place": true,
+  "layers": {
+   "calm": [
+    136.0091,
+    178.0091
+   ],
+   "fight": [
+    179.4091,
+    221.4091
+   ],
+   "boss": [
+    222.8091,
+    264.8091
+   ]
+  }
+ },
+ "mirrorwinter": {
+  "file": "bpn-music-7",
+  "volume": 0.5,
+  "place": true,
+  "layers": {
+   "calm": [
+    266.2091,
+    307.9483
+   ],
+   "fight": [
+    309.3483,
+    351.0874
+   ],
+   "boss": [
+    352.4874,
+    394.2265
+   ]
+  }
+ }
+}

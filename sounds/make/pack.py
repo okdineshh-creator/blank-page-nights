@@ -86,6 +86,10 @@ def main(project):
         cuts |= pack(new)
         home |= {name: NEW for name in new}
     tracks, places = DONE["music"], DONE["places"]
+    for name, t in (json.load(open("music67.json")) if os.path.exists("music67.json") else {}).items():
+        old = tracks[name]
+        if old["file"] != t["file"]:  # the song that is there now plays while the new file is not uploaded
+            tracks[name] = t | {"spare": {"file": old["file"], "layers": old["layers"]}}
     files = sorted(set(home.values())) + ["bpn-places"] + sorted({f["file"] for t in tracks.values() for f in (t, t.get("spare", t))})
     rows = []
     for name, e in render.names().items():
@@ -118,6 +122,8 @@ export type Entry = {{
 	climb: boolean?, -- fast repeats walk up the scale
 	long: boolean?, -- made to go round and round, see `seconds` in Sound.play
 	tune: boolean?, -- a clean note, so its pitch does not wander
+	reach: number?, -- heard this many times further than others
+	spare: string?, -- the sound that plays while the file above is not uploaded
 }}
 export type Track = {{
 	file: string, volume: number,

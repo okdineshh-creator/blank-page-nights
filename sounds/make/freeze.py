@@ -9,9 +9,10 @@ for line in open(sys.argv[1]):
     if m and m[3] not in ("bpn-effects-1", "bpn-effects-2"):
         cuts = [[float(a), float(b)] for a, b in re.findall(r"\{ ([\d.]+), ([\d.]+) \}", line)]
         done["effects"].setdefault(m[3], {})[m[1] or m[2]] = cuts
-for name, t in json.load(open("music5.json")).items():
-    old = done["music"][name]
-    if old["file"] != t["file"]:
-        done["music"][name] = t | {"spare": {"file": old["file"], "layers": old["layers"]}}
+for new in ("music5.json", "music67.json"):
+    for name, t in json.load(open(new)).items():
+        old = done["music"][name]
+        if old["file"] != t["file"]:
+            done["music"][name] = t | {"spare": {"file": old["file"], "layers": old["layers"]}}
 json.dump(done, open("uploaded.json", "w"))
 print({f: len(s) for f, s in done["effects"].items()}, {n: t["file"] for n, t in done["music"].items()})
