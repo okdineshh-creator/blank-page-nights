@@ -4,75 +4,59 @@
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
 local Ink = require(script.Parent.Shared.Ink)
+local Sketch = require(script.Parent.Shared.Sketch)
 local Ease = Kit.Ease
 
-local INK, VIOLET, LILAC, GOLD, PAPER = Color3.fromHex("1A1526"), Color3.fromHex("8E75FF"), Color3.fromHex("C9BBFF"), Color3.fromHex("FFD25E"), Color3.fromHex("F2EEE4")
+local INK, VIOLET, LILAC, GOLD, PAPER = Color3.fromHex("1A1526"), Color3.fromHex("8E75FF"), Color3.fromHex("C9BBFF"), Color3.fromHex("FFD25E"), Color3.fromHex("C9C3D6")
+local SHADE, DEEP, LINE, STEEL, GLOW = Color3.fromHex("5A4CA3"), Color3.fromHex("7962DA"), Color3.fromHex("7A6AC6"), Color3.fromHex("BDB4D8"), Color3.fromHex("3A2C86")
 
 -- ───── what the pages show ─────
--- somebody drew an ink knight in the margin. The knight has been busy ever since
-local function doodle(p: Ink.Pen, k: number, t: number)
-	local x = (t / 1.8) % 1
-	local cut = math.clamp((x - 0.42) / 0.1, 0, 1) -- the blow falls
-	local back = math.clamp((x - 0.76) / 0.2, 0, 1)
-	local lunge = 0.2 * (cut - back)
-	local a = math.rad(118 - 150 * (cut - back) + math.sin(t * 5) * 6)
-	local kx, up = -0.4 + lunge, math.abs(math.sin(t * 6)) * 0.05
-	p:line(-0.95, -0.9, 0.95, -0.9, 0.09, LILAC, k)
-	p:petal(kx - 0.04, 0.24 + up, 0.95 * k, 0.42, 218 + math.sin(t * 7) * 9 - lunge * 60, VIOLET, 1, 0.006)
-	p:line(kx - 0.06, -0.3 + up, kx - 0.22 - lunge, -0.84, 0.17, INK, k, 0.012)
-	p:line(kx + 0.06, -0.3 + up, kx + 0.2 + lunge * 0.6, -0.84, 0.17, INK, k, 0.012)
-	p:oval(kx, -0.06 + up, 0.44 * k, 0.72 * k, 0, INK, 1, 0.014)
-	p:petal(kx - 0.04, 0.66 + up, 0.62 * k, 0.24, 138 + math.sin(t * 8) * 12, VIOLET, 1, 0.012)
-	p:oval(kx + 0.02, 0.5 + up, 0.54 * k, 0.52 * k, 0, INK, 1, 0.02)
-	p:line(kx + 0.04, 0.5 + up, kx + 0.24, 0.5 + up, 0.1, GOLD, k, 0.045, "neon")
-	-- the sword, and the stroke it leaves
-	local hx, hy = kx + 0.22, 0.02 + up
-	local cx, sy = math.cos(a), math.sin(a)
-	if x > 0.42 and x < 0.72 then
-		p:arc(hx, hy, 0.82, 110, -28, 5, 0.2, VIOLET, cut, 1 - math.clamp((x - 0.52) / 0.2, 0, 1), 0.018, "neon")
+-- an ink knight keeps watch. The shadow behind the knight already wears the crown, and lifts its sword a little earlier
+local function vigil(p: Ink.Pen, k: number, t: number)
+	local own, first = math.sin(t * 1.2), math.sin(t * 1.2 + 0.5)
+	-- the shadow
+	p:petal(0, -1.02, 1.62 * k, 1.5, 90, SHADE, 1, 0.002)
+	p:oval(0, 0.44, 0.6 * k, 0.66 * k, 0, SHADE, 1, 0.006)
+	for i = -2, 2 do
+		p:petal(i * 0.13, 0.64, (0.5 - math.abs(i) * 0.08) * k, 0.12, 90 - i * 15, VIOLET, 1, 0.012)
 	end
-	p:line(hx, hy, hx + cx * 0.95 * k, hy + sy * 0.95 * k, 0.12, INK, 1, 0.026)
-	p:line(hx + cx * 0.2 - sy * 0.15, hy + sy * 0.2 + cx * 0.15, hx + cx * 0.2 + sy * 0.15, hy + sy * 0.2 - cx * 0.15, 0.1, GOLD, k, 0.03)
-	-- the blot jumps, falls in two, and drips together again
-	if x < 0.46 then
-		local go = x / 0.46
-		local jump = math.sin(go * math.pi * 2) * 0.24
-		local bx, by = 0.78 - 0.34 * go, -0.62 + math.max(0, jump)
-		local fat = 1 + jump * 0.6
-		p:oval(bx, by, 0.52 / fat * k, 0.5 * fat * k, 0, INK, 1, 0.012)
-		for i = -1, 1, 2 do
-			p:oval(bx - 0.06 + i * 0.09, by + 0.07, 0.1, 0.14, 0, PAPER, k, 0.04)
-		end
-	else
-		local go = (x - 0.46) / 0.54
-		for i = -1, 1, 2 do
-			local far = math.sin(math.min(go * 1.5, 1) * math.pi) * 0.34
-			p:oval(0.56 + 0.22 * go + i * far * 0.6, -0.68 + far * (1.2 + i * 0.3), 0.32 * k, 0.36 * k, i * 40 * go, INK, 1, 0.012)
-		end
+	for side = -1, 1, 2 do
+		p:line(side * 0.07, 0.42, side * 0.24, 0.5, 0.09, LILAC, k * (0.75 + 0.25 * first), 0.03, "neon")
+		p:trace({ { side * 0.2, 0.16 }, { side * 0.62, 0.02 }, { side * 0.78, -0.5 } }, 0.07, LINE, k, 1, 0.014)
 	end
+	Sketch.sword(p, 0.74, -0.32 + 0.1 * first, 1.24, 88 + 9 * first, SHADE, LINE, VIOLET, k)
+	-- the knight
+	local y = -0.98
+	p:line(-0.95 * k, y, 0.95 * k, y, 0.08, LINE, 1, 0.02)
+	p:petal(-0.06, y + 0.52, 0.72 * k, 0.32, 224 + math.sin(t * 2.6) * 8, DEEP, 1, 0.03)
+	p:petal(0, y + 0.02, 0.62 * k, 0.32, 90, STEEL, 1, 0.034)
+	p:oval(0, y + 0.62, 0.24 * k, 0.27 * k, 0, STEEL, 1, 0.044)
+	p:line(-0.09, y + 0.62, 0.09, y + 0.62, 0.045, INK, k, 0.06)
+	Sketch.sword(p, 0.24, y + 0.4 + 0.04 * own, 0.66, 86 + 9 * own, STEEL, GOLD, LILAC, k)
 end
 
 -- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
 local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number, rank: number)
-	-- blots, dried in gold at level 15
-	local color = if rank >= 3 then GOLD elseif rank >= 2 then VIOLET else INK
-	p:oval(x - out * 0.06, y - up * 0.06, 0.4, 0.36, 0, color)
-	p:oval(x - out * 0.4, y - up * 0.02, 0.22, 0.2, 0, INK)
-	p:oval(x - out * 0.02, y - up * 0.38, 0.17, 0.2, 0, INK)
+	-- a stroke of the pen on each side and a drop between them, gold from level 15
+	local color = if rank >= 3 then GOLD elseif rank >= 2 then VIOLET else LINE
+	local turn = math.deg(math.atan2(-up, -out))
+	p:petal(x + out * 0.05, y + up * 0.02, 0.74, 0.13, if out > 0 then 180 else 0, color, 1, 0.01)
+	p:petal(x + out * 0.02, y + up * 0.05, 0.74, 0.13, -90 * up, color, 1, 0.01)
+	p:petal(x - out * 0.06, y - up * 0.06, 0.34, 0.16, turn, STEEL, 1, 0.016)
 end
 local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
 	-- letters that would rather be read aloud
-	Ink.letter(d, at * CFrame.Angles(0, 0, math.sin(t * 2 + i) * 0.3), i * 3 + 1, w * 1.2, if i % 2 == 0 then VIOLET else INK, a, if i % 2 == 0 then nil else "smooth")
+	Ink.letter(d, at * CFrame.Angles(0, 0, math.sin(t * 2 + i) * 0.3), i * 3 + 1, w * 1.2, if i % 2 == 0 then VIOLET else LILAC, a)
 end
 
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local inked, trimmed, gilded, done = rank >= 1, rank >= 2, rank >= 3, rank >= 4
 	s:palette({
-		white = "DDD8CC", whitePale = "E9E5DB", whiteShade = "BEB7AA", pencil = "7F99CC", ink = "1A1526", inkPale = "4A3D73", gold = "E3A22F", goldPale = "FFE08E", violet = "7B5FE8", fill = "2B2162",
+		white = "B7B0A4", whitePale = "CBC5B9", whiteShade = "8C857A", pencil = "6E7FB8", ink = "1A1526", inkPale = "4A3D73", gold = "E3A22F", goldPale = "FFE08E", violet = "7B5FE8", fill = "2B2162",
 		line = if gilded then "F0B43A" elseif inked then "1A1526" else "7F99CC", trim = if gilded then "E3A22F" else "1A1526", nib = if gilded then "F0B43A" elseif inked then "1A1526" else "7F99CC",
-		feather = "E4DFD8", featherShade = "B9B1C9",
-		page = "DDD6C6", pageEdge = "B8AE98", pageLine = "C3BAA8",
+		feather = "C9C2D2", featherShade = "8F87A6",
+		page = "17132B", pageEdge = "4A4080", pageLine = "3E3670",
 	})
 	local b = Binding.new(s, { w = 1.72, thick = 0.5, pw = 1.42, ph = 2.12, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 	local flat: any = { shadow = false, line = false }
@@ -309,20 +293,20 @@ return function(s: Kit.Builder, tier: number?)
 		local spine, book = c.bone("Spine"), c.bone("Book")
 		local tip = c.bone("Quill").Position
 		local words = book:PointToObjectSpace(c.bone("Word").Position).X
-		-- the knight in the margin, and what has been written so far. The next page is always blank
+		-- the knight and the shadow, and what has been written so far. The next page is always blank
 		local old = true
 		Ink.show(b, d, t, c, { function(l: Ink.Pen, r: Ink.Pen, k: number, at: number)
-			doodle(l, k, at)
-			l:words(1.42, k * 2, 3, INK)
-			l:words(-1.36, k * 2 - 1, 8, INK)
+			vigil(l, k, at)
+			l:words(1.42, k * 2, 3, LINE)
+			l:words(-1.36, k * 2 - 1, 8, LINE)
 			for row, points in if old then LINES else {} do
 				local done2 = math.clamp(words - row + 1, 0, 1)
 				if done2 > 0.01 then
-					r:trace(points, 0.12, INK, done2)
+					r:trace(points, 0.08, if gilded then GOLD else VIOLET, done2, 1, 0.02, "neon")
 				end
 			end
 			old = false
-		end }, { rank = rank, corner = corner, sign = sign, hot = ink, shine = VIOLET })
+		end }, { rank = rank, corner = corner, sign = sign, hot = ink, shine = GLOW, frame = LINE })
 		-- ink falls up from the ring
 		local round = c.bone("Ring")
 		for i = 1, if d.low then 3 else 6 + math.floor(math.min(ink, 3) * 2) do

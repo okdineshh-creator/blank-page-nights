@@ -4,64 +4,66 @@
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
 local Ink = require(script.Parent.Shared.Ink)
+local Sketch = require(script.Parent.Shared.Sketch)
 local Ease = Kit.Ease
 
 local ICE, SNOW, BLUE, FRESH = Color3.fromHex("9FE8FF"), Color3.fromHex("E8F6FC"), Color3.fromHex("3C7FB8"), Color3.fromHex("6FD8FF")
 local TEAL, DUSK = Color3.fromHex("63E6C8"), Color3.fromHex("9A86F5")
 
-local INK, DEEP, LINE = Color3.fromHex("2B5C9A"), Color3.fromHex("2F8FD0"), Color3.fromHex("8BA7BE")
+local INK, DEEP, LINE = Color3.fromHex("4393D8"), Color3.fromHex("4AA8DC"), Color3.fromHex("579EDA")
+local STEEL, DEPTH, GLOW = Color3.fromHex("9DB8D0"), Color3.fromHex("2A5E8C"), Color3.fromHex("17507C")
 
 -- ───── what the pages show ─────
--- 1: a snowflake grows arm by arm, somebody skates an eight
-local EIGHT: { { number } } = {}
-for i = 0, 12 do
-	local a = i / 12 * math.pi * 2
-	EIGHT[i + 1] = { math.sin(a) * 0.72, -0.3 + math.sin(a * 2) * 0.4 }
-end
-local function skate(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	local x = (t / 4.2) % 1
+-- 1: a crystal grows arm by arm. Five candles of ice burn blue, a breath puts them out and they light themselves again
+local function vigil(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local x = (t / 5) % 1
 	local size = math.min(1, k * 1.2)
 	for i = 0, 5 do
 		local grown = math.clamp(x * 9 - i, 0, 1) * math.clamp((1 - x) * 9, 0, 1) * size
 		if grown > 0.03 then
-			local a = math.rad(i * 60 + 30 + t * 9)
-			local cx, sy = math.cos(a), math.sin(a)
-			l:line(0, 0, cx * 0.92 * grown, sy * 0.92 * grown, 0.15, if i % 2 == 0 then INK else DEEP)
+			local c, n = Sketch.way(i * 60 + 30 + t * 6)
+			l:petal(0, 0, 0.98 * grown, 0.15, i * 60 + 30 + t * 6, INK, 1, 0.006)
+			l:line(c * 0.12, n * 0.12, c * 0.88 * grown, n * 0.88 * grown, 0.045, ICE, 1, 0.03, "neon")
 			for side = -1, 1, 2 do
-				local b2 = a + side * 0.9
-				l:line(cx * 0.52 * grown, sy * 0.52 * grown, (cx * 0.52 + math.cos(b2) * 0.32) * grown, (sy * 0.52 + math.sin(b2) * 0.32) * grown, 0.12, DEEP, 1, 0.01)
+				for j = 1, 2 do
+					local c2, n2 = Sketch.way(i * 60 + 30 + t * 6 + side * 52)
+					local far, long = 0.24 + j * 0.2, 0.38 - j * 0.08
+					l:line(c * far * grown, n * far * grown, (c * far + c2 * long) * grown, (n * far + n2 * long) * grown, 0.07, DEEP, 1, 0.014)
+				end
 			end
 		end
 	end
-	l:oval(0, 0, 0.26 * k, 0.26 * k, 0, INK, 1, 0.03)
-	-- the skater
-	local go = (t / 3.4) % 1
-	r:trace(EIGHT, 0.05, LINE, k)
-	r:part(EIGHT, go - 0.3, go, 0.12, DEEP, k)
-	local a = go * math.pi * 2
-	local px, py = math.sin(a) * 0.72, -0.3 + math.sin(a * 2) * 0.4
-	local way = if math.cos(a) >= 0 then 1 else -1
-	local lean = way * 0.12
-	local swing = math.sin(t * 5) * 0.08
-	r:line(px, py + 0.04, px + lean, py + 0.42, 0.13, INK, k, 0.02)
-	r:line(px + lean, py + 0.42, px - way * 0.42, py + 0.3 + swing, 0.12, INK, k, 0.02)
-	r:line(px + lean, py + 0.42, px + lean * 2, py + 0.8, 0.22, INK, k, 0.024)
-	r:line(px + lean * 2 - 0.36, py + 0.74 + swing, px + lean * 2 + 0.36, py + 0.74 - swing, 0.11, INK, k, 0.028)
-	r:petal(px + lean * 2, py + 0.84, 0.52 * k, 0.15, (if way > 0 then 170 else 10) + swing * 200, Color3.fromHex("F0566B"), 1, 0.034)
-	r:oval(px + lean * 2.4, py + 1.0, 0.32 * k, 0.32 * k, 0, INK, 1, 0.03)
+	l:box(0, 0, 0.2 * k, 0.2 * k, 45 + t * 6, SNOW, 1, 0.04)
+	-- the candles
+	r:line(-0.95 * k, -0.98, 0.95 * k, -0.98, 0.09, LINE)
+	for i = -2, 2 do
+		local cx, high = i * 0.38, 0.46 + 0.24 * (2 - math.abs(i))
+		local out = math.clamp(math.sin(t * 1.25 - i * 0.55) * 4 - 2.9, 0, 1)
+		local lean = 90 + math.sin(t * 4.4 + i * 1.3) * 6 - out * 40
+		r:line(cx, -0.97, cx, -0.97 + high * k, 0.18, DEPTH, 1, 0.004)
+		r:line(cx - 0.05, -0.95, cx - 0.05, -1.0 + high * k, 0.04, STEEL, k, 0.012)
+		r:petal(cx + 0.09, -0.96 + high * k, 0.26 * k, 0.07, -90, STEEL, 1, 0.014) -- wax that froze as it ran
+		local burn = (1 - out) * k
+		if burn > 0.04 then
+			r:petal(cx, -0.95 + high, (0.62 - 0.05 * math.abs(i)) * burn, 0.23, lean, DEEP, 1, 0.016)
+			r:petal(cx, -0.93 + high, (0.36 - 0.03 * math.abs(i)) * burn, 0.12, lean, ICE, 1, 0.034, "neon")
+		else
+			r:trace({ { cx, -0.9 + high }, { cx + 0.08, -0.72 + high }, { cx - 0.04, -0.52 + high } }, 0.04, STEEL, k, 0.7, 0.02)
+		end
+	end
 end
 -- 2: the page fogs over, and somebody writes in it with a finger
 local function frosted(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	for n, p in { l, r } do
-		p:oval(math.sin(t * 0.7 + n) * 0.2, 0, 1.9 * k, 1.8 * k, 0, SNOW, 0.55, 0.004)
+		p:oval(math.sin(t * 0.7 + n) * 0.12, 0, 1.76 * k, 1.8 * k, 0, DEPTH, 0.8, 0.004)
 		for i = 0, 5 do
 			local x, y = -0.62 + (i % 3) * 0.62, 0.48 - math.floor(i / 3) * 0.98
 			-- one after the other: written, shining, gone
 			local at = (t / 4.4 - (i + (n - 1) * 6) / 15) % 1
 			local stays = math.clamp((0.86 - at) * 7, 0, 1) * k
 			if stays > 0.03 then
-				local fresh = math.clamp(1 - at * 5, 0, 1)
-				p:letter(i * 3 + n * 5, x, y, 0.78, INK:Lerp(FRESH, fresh), math.clamp(at * 7, 0, 1), stays, 0.02, if fresh > 0.4 then "neon" else nil)
+				local fresh = math.clamp(1 - at * 3, 0, 1)
+				p:letter(i * 3 + n * 5, x, y, 0.78, STEEL:Lerp(FRESH, fresh), math.clamp(at * 7, 0, 1), stays, 0.02, if fresh > 0.2 then "neon" else nil)
 			end
 		end
 	end
@@ -87,10 +89,10 @@ return function(s: Kit.Builder, tier: number?)
 	local lit = rank >= 2
 	local top = rank >= 4
 	s:palette({
-		night = if top then "2C2F86" else "234A85", nightPale = if top then "4A4FB8" else "3A6CB0", ice = "93D3EE", icePale = "C9E9F5", iceDeep = "5AA3D2", core = if lit then "7FDBFF" else "A6DBF0",
+		night = if top then "26296E" else "17345E", nightPale = if top then "4448A6" else "284F80", ice = "6FAFCE", icePale = "A6CEE0", iceDeep = "3C7CA8", core = if lit then "7FDBFF" else "A6DBF0",
 		silver = if rank >= 1 then "AFC6DA" else "8FA9C2", silverDeep = if rank >= 1 then "8AA3BC" else "6E8AA8", amber = "F5A03C", amberPale = "FFD27A",
 		teal = if top then "5CDCC2" else "7CC3E6", dusk = if top then "8F7CF0" else "5AA3D2",
-		page = "BCD0DA", pageEdge = "94AFC2", pageLine = "8BA7BE", ink = "2B5C9A",
+		page = "10233A", pageEdge = "3A628A", pageLine = "3F78A8", ink = "2F6FA6",
 	})
 	local b = Binding.new(s, { w = 1.62, thick = 0.5, pw = 1.26, ph = 1.6, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 	local ice: any = { mat = "ice" }
@@ -260,7 +262,7 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	s:aura(function(d, t, c)
 		local cold, ring, breath = Binding.drive(c)
-		Ink.show(b, d, t, c, { skate, frosted }, { rank = rank, corner = corner, sign = sign, hot = cold, shine = ICE, words = LINE })
+		Ink.show(b, d, t, c, { vigil, frosted }, { rank = rank, corner = corner, sign = sign, hot = cold, shine = GLOW, words = LINE, frame = INK })
 		local power = c.power
 		local spine = c.bone("Spine")
 		-- breath rolls out of the gutter, or through the seam when shut

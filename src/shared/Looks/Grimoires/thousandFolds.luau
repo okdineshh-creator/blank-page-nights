@@ -4,24 +4,26 @@
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
 local Ink = require(script.Parent.Shared.Ink)
+local Sketch = require(script.Parent.Shared.Sketch)
 local Ease = Kit.Ease
 
 local WHITE, RED, GOLD = Color3.fromHex("FFF6E2"), Color3.fromHex("E8415C"), Color3.fromHex("FFCB52")
 local PALE, LEAF = Color3.fromHex("EFE5D2"), Color3.fromHex("F0B23C")
 
-local INK, LINE = Color3.fromHex("98203A"), Color3.fromHex("A98F6B")
+local INK, LINE = Color3.fromHex("A4314C"), Color3.fromHex("BF7F64")
+local STEEL, GLOW = Color3.fromHex("CBB9A6"), Color3.fromHex("7A1E2C")
 
 -- ───── what the pages show ─────
--- one sheet, eight corners: a square, a boat, a fish, a star
+-- one sheet, eight corners: a square, a dagger, a bird, a star
 local FOLDS: { { { number } } } = {
 	{ { -0.66, -0.66 }, { 0, -0.66 }, { 0.66, -0.66 }, { 0.66, 0 }, { 0.66, 0.66 }, { 0, 0.66 }, { -0.66, 0.66 }, { -0.66, 0 } },
-	{ { -0.46, -0.6 }, { 0, -0.6 }, { 0.46, -0.6 }, { 0.9, 0 }, { 0.34, 0 }, { 0, 0.82 }, { -0.34, 0 }, { -0.9, 0 } },
-	{ { -0.9, -0.46 }, { -0.36, -0.1 }, { 0.2, -0.54 }, { 0.88, 0 }, { 0.2, 0.54 }, { -0.36, 0.1 }, { -0.9, 0.46 }, { -0.66, 0 } },
-	{ { -0.22, -0.22 }, { 0, -0.92 }, { 0.22, -0.22 }, { 0.9, 0 }, { 0.22, 0.22 }, { 0, 0.92 }, { -0.22, 0.22 }, { -0.9, 0 } },
+	{ { -0.13, -0.5 }, { 0, -0.96 }, { 0.13, -0.5 }, { 0.54, -0.42 }, { 0.17, -0.26 }, { 0, 0.98 }, { -0.17, -0.26 }, { -0.54, -0.42 } },
+	{ { -0.22, -0.3 }, { 0, -0.86 }, { 0.22, -0.3 }, { 0.96, 0.46 }, { 0.26, 0.16 }, { 0, 0.52 }, { -0.26, 0.16 }, { -0.96, 0.46 } },
+	{ { -0.2, -0.2 }, { 0, -0.96 }, { 0.2, -0.2 }, { 0.94, 0 }, { 0.2, 0.2 }, { 0, 0.96 }, { -0.2, 0.2 }, { -0.94, 0 } },
 }
--- 1: the sheet folds itself into one thing after another, a crane tries its wings
+-- 1: the sheet folds itself into one thing after another. On the other page a crane, every feather a blade
 local function folding(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	local x = t / 1.15
+	local x = t / 1.3
 	local n = math.floor(x)
 	local f = math.clamp((x - n) * 2.6, 0, 1)
 	f = f * f * (3 - 2 * f)
@@ -32,41 +34,50 @@ local function folding(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 		local p, q = a[(i - 1) % 8 + 1], z[(i - 1) % 8 + 1]
 		now[i] = { (p[1] + (q[1] - p[1]) * f) * fat, (p[2] + (q[2] - p[2]) * f) * fat }
 	end
-	l:trace({ now[2], now[6] }, 0.08, GOLD, k, 1, 0.004)
-	l:trace({ now[8], now[4] }, 0.08, GOLD, k, 1, 0.004)
-	l:trace(now, 0.17, if n % 2 == 0 then RED else INK, k, 1, 0.012)
-
-	local beat = math.sin(t * 5.2)
-	local y = -0.06 + beat * 0.1
-	r:line(-0.1, y - 0.2, -0.86, y + 0.24, 0.17, INK, k)
-	r:line(0.12, y - 0.2, 0.6, y + 0.44, 0.15, INK, k)
-	r:line(0.6, y + 0.44, 0.88, y + 0.24, 0.12, GOLD, k, 0.01)
-	r:oval(0.0, y - 0.24, 0.62 * k, 0.32 * k, 0, INK, 1, 0.012)
-	r:petal(0.06, y - 0.16, 1.0 * k, 0.4, 96 + beat * 34, GOLD, 1, 0.016)
-	r:petal(-0.02, y - 0.16, 1.0 * k, 0.42, 112 + beat * 40, RED, 1, 0.026)
-end
--- 2: a pinwheel spins, paper dolls dance hand in hand
-local function party(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	l:line(0, 0.15, 0.06, -1.05, 0.12, INK, k)
 	for i = 1, 4 do
-		local a = i * 90 - t * 170
-		l:petal(0, 0.18, 0.86 * k, 0.44, a, if i % 2 == 0 then RED else GOLD, 1, 0.012 + 0.003 * i)
-		l:petal(0, 0.18, 0.8 * k, 0.12, a + 20, INK, 1, 0.034)
+		l:trace({ now[i], now[i + 4] }, 0.05, LINE, k, 1, 0.006 + i * 0.001)
 	end
-	l:oval(0, 0.18, 0.22, 0.22, 0, WHITE, k, 0.05)
+	l:trace(now, 0.12, INK, k, 1, 0.014)
+	l:trace(now, 0.045, if n % 2 == 0 then GOLD else RED, k, 1, 0.034, "neon")
+	local run = (t * 0.8) % 1.3
+	l:part(now, run - 0.2, run, 0.09, GOLD, k, 0.044, "neon")
+
+	local beat = math.sin(t * 3.4)
+	local y = -0.1 + beat * 0.08
+	for i = 0, 4 do
+		r:petal(-0.04 + i * 0.03, y - 0.1, (1.16 - i * 0.12) * k, 0.17, 158 - i * 13 + beat * (26 - i * 3), if i % 2 == 0 then STEEL else INK, 1, 0.012 + i * 0.003)
+		r:petal(0.06 + i * 0.03, y - 0.1, (1.1 - i * 0.12) * k, 0.17, 30 + i * 13 - beat * (26 - i * 3), if i % 2 == 0 then RED else INK, 1, 0.012 + i * 0.003)
+	end
+	r:petal(0.02, y - 0.5, 0.86 * k, 0.24, 90, STEEL, 1, 0.034)
+	r:trace({ { 0.02, y + 0.2 }, { 0.1, y + 0.52 }, { -0.04, y + 0.76 } }, 0.09, STEEL, k, 1, 0.036)
+	r:petal(-0.02, y + 0.78, 0.36 * k, 0.1, 204, GOLD, 1, 0.044)
 	for i = -1, 1 do
-		local hop = math.abs(math.sin(t * 4.4 + i * 1.3)) * 0.2
-		local x, y = i * 0.62, -0.32 + hop
-		local color = if i == 0 then INK else RED
-		local kick = math.sin(t * 4.4 + i * 1.3) * 0.1
-		r:oval(x, y + 0.72, 0.36 * k, 0.36 * k, 0, color)
-		r:line(x, y + 0.5, x - 0.17, y - 0.1, 0.18, color, k)
-		r:line(x, y + 0.5, x + 0.17, y - 0.1, 0.18, color, k)
-		r:line(x - 0.1, y - 0.1, x - 0.14 + kick, y - 0.42, 0.1, color, k)
-		r:line(x + 0.1, y - 0.1, x + 0.14 + kick, y - 0.42, 0.1, color, k)
-		if i < 1 then
-			r:line(x + 0.08, y + 0.3, x + 0.54, -0.02 + math.abs(math.sin(t * 4.4 + (i + 1) * 1.3)) * 0.2, 0.1, color, k)
-		end
+		r:petal(0.02, y - 0.42, 0.56 * k, 0.1, -90 + i * 17 + beat * 5, INK, 1, 0.03)
+	end
+end
+-- 2: a fan of blades opens and shuts, three folded guards stand watch
+local function guards(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local open = 0.5 + 0.5 * math.sin(t * 1.7)
+	for i = -3, 3 do
+		local a = 90 + i * (5 + 19 * open)
+		local c, n = Sketch.way(a)
+		l:petal(0, -0.72, 1.62 * k, 0.24, a, if i % 2 == 0 then RED else INK, 1, 0.012 + 0.003 * (i + 3))
+		l:line(c * 0.3, -0.72 + n * 0.3, c * 1.4 * k, -0.72 + n * 1.4 * k, 0.035, GOLD, 1, 0.044, "neon")
+	end
+	l:petal(0, -0.7, 0.4 * k, 0.16, -90, STEEL, 1, 0.05)
+	l:box(0, -0.72, 0.2 * k, 0.2 * k, 45, STEEL, 1, 0.056)
+	r:line(-0.95 * k, -1.0, 0.95 * k, -1.0, 0.08, LINE)
+	for i = -1, 1 do
+		local breath = math.sin(t * 2 + i * 1.4) * 0.02
+		local x, y = i * 0.62, if i == 0 then 0.12 else -0.06
+		local color = if i == 0 then RED else INK
+		r:petal(x, -1.0, (1.3 + y + breath) * k, 0.62, 90, color, 1, 0.01)
+		r:line(x, -0.94, x, 0.02 + y, 0.035, LINE, k, 0.024)
+		r:box(x, 0.3 + y + breath, 0.3 * k, 0.3 * k, 45, STEEL, 1, 0.028)
+		r:line(x - 0.1, 0.29 + y + breath, x + 0.1, 0.29 + y + breath, 0.05, GOLD, k * (0.7 + 0.3 * math.sin(t * 3 + i)), 0.044, "neon")
+		local sx = x + 0.25
+		r:line(sx, -1.0, sx, 0.62 + y + breath, 0.05, LINE, k, 0.032)
+		r:petal(sx, 0.56 + y + breath, 0.4 * k, 0.14, 90, STEEL, 1, 0.038)
 	end
 end
 
@@ -90,8 +101,8 @@ return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local gilded = rank >= 4
 	s:palette({
-		paper = "EFE5D2", paperShade = "D9CBB2", crease = "BDAE93", lining = if gilded then "F6B93B" else "CE3650", liningDeep = if gilded then "C98A1E" else "98203A", gold = "E5A733", goldPale = "FFE6A2", seal = "F2B83F", eye = "2A1B22",
-		page = "EADDBF", pageEdge = "C4AF85", pageLine = "A98F6B", ink = "98203A",
+		paper = "CFC4B0", paperShade = "A99C86", crease = "8A7C66", lining = if gilded then "F6B93B" else "CE3650", liningDeep = if gilded then "C98A1E" else "98203A", gold = "E5A733", goldPale = "FFE6A2", seal = "F2B83F", eye = "2A1B22",
+		page = "2A1016", pageEdge = "8A4240", pageLine = "93604A", ink = "7E2238",
 	})
 	local b = Binding.new(s, { w = 1.5, thick = 0.5, pw = 1.34, ph = 1.94, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 
@@ -236,7 +247,7 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	s:aura(function(d, t, c)
 		local magic, ring, flock = Binding.drive(c)
-		Ink.show(b, d, t, c, { folding, party }, { rank = rank, corner = corner, sign = sign, hot = magic, shine = GOLD, words = LINE })
+		Ink.show(b, d, t, c, { folding, guards }, { rank = rank, corner = corner, sign = sign, hot = magic, shine = GLOW, words = LINE, frame = INK })
 		local power = c.power
 		local spine = c.bone("Spine")
 		for i = 1, if d.low then 2 else 5 do

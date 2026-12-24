@@ -8,10 +8,11 @@ local Ink = require(script.Parent.Shared.Ink)
 local Ease, Water = Kit.Ease, Kit.Water
 
 local MAIN, LIGHT, DEEP, FOAM = Water.Main, Water.Light, Water.Deep, Water.Foam
-local MOON, GOLD, SAIL, NIGHT = Color3.fromHex("FFCF70"), Color3.fromHex("F2A62E"), Color3.fromHex("FFF3DC"), Color3.fromHex("10305E")
-local ISLE, SAND, WOOD, FLAG = Color3.fromHex("5BBF7A"), Color3.fromHex("F1D28C"), Color3.fromHex("8A5230"), Color3.fromHex("E8483F")
+local MOON, GOLD, SAIL, NIGHT = Color3.fromHex("FFCF70"), Color3.fromHex("F2A62E"), Color3.fromHex("BFD8E8"), Color3.fromHex("1C4470")
+local ISLE, SAND, WOOD, FLAG = Color3.fromHex("4F8E78"), Color3.fromHex("B7A888"), Color3.fromHex("6A4430"), Color3.fromHex("CC4030")
 local WARM = Color3.fromHex("F6C06A")
-local INK, SHOAL, PALM, DUNE, LINE = Color3.fromHex("173F73"), Color3.fromHex("3E9BD6"), Color3.fromHex("2F8557"), Color3.fromHex("B97F38"), Color3.fromHex("9A7643")
+local INK, SHOAL, PALM, DUNE, LINE = Color3.fromHex("5FAFF4"), Color3.fromHex("2B7AC0"), Color3.fromHex("8FA6B4"), Color3.fromHex("678394"), Color3.fromHex("51A3DA")
+local GLOW = Color3.fromHex("175A86")
 
 -- ───── what the pages show ─────
 -- a row of waves running along a page
@@ -31,50 +32,100 @@ local function pool(p: Ink.Pen, low: number, high: number, color: Color3, alpha:
 		from += p.long[i]
 	end
 end
--- 1: the way to an island nobody has found yet, and what lives at the edge of the map. It ducks when a ship comes
-local function chart(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	l:oval(-0.1, 0.36, 1.5 * k, 0.86 * k, 0, SHOAL, 0.85, 0.002)
-	l:oval(-0.1, 0.36, 1.12 * k, 0.56 * k, 0, DUNE, 1, 0.014)
-	l:oval(-0.16, 0.44, 0.7 * k, 0.32 * k, 0, PALM, 1, 0.026)
-	local wind = math.sin(t * 1.7) * 6
-	l:line(-0.1, 0.42, 0.04, 0.96 * k, 0.12, WOOD, k, 0.04)
-	for i, a in { 196, 148, 34, -16 } do
-		l:petal(0.04, 0.98, 0.5 * k, 0.19, a + wind * (if i % 2 == 0 then 1 else 0.6), PALM, 1, 0.05)
+-- the ship: a raised bow and stern, two square sails, a light at the top of the mast
+local function ship(p: Ink.Pen, x: number, y: number, rock: number, k: number)
+	local a = math.rad(rock)
+	local c, n = math.cos(a), math.sin(a)
+	local function to(u: number, v: number): { number }
+		return { x + u * c - v * n, y + u * n + v * c }
 	end
+	local foot, top = to(0, 0), to(0, 0.74)
+	p:line(foot[1], foot[2], top[1], top[2], 0.05, SAIL, k, 0.05)
+	for i = 0, 1 do
+		local at = to(0.02, 0.28 + i * 0.27)
+		p:box(at[1], at[2], 0.44 - i * 0.13, 0.21 - i * 0.03, rock, FLAG, k, 0.056)
+	end
+	p:trace({ to(-0.3, 0.13), to(-0.19, -0.03), to(0.19, -0.03), to(0.33, 0.17) }, 0.12, INK, 1, k, 0.07)
+	p:oval(top[1], top[2], 0.1, 0.1, 0, GOLD, k, 0.07, "neon")
+end
+-- 1: the way to an island nobody has found yet, and what lives at the edge of the map. It goes under when a ship comes
+local SEA = -0.56
+local function chart(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	-- the shallows run out from the island in rings
+	for i = 0, 9 do
+		local a = i * math.pi / 5 + 0.2
+		local wide, high = 0.8 + 0.05 * math.sin(t * 1.6), 0.5 + 0.03 * math.sin(t * 1.6)
+		local x0, y0 = -0.08 + math.cos(a) * wide, 0.36 + math.sin(a) * high
+		local x1, y1 = -0.08 + math.cos(a + 0.36) * wide, 0.36 + math.sin(a + 0.36) * high
+		l:line(x0, y0, x1, y1, 0.05, LINE, 0.8 * k, 0.004)
+	end
+	l:oval(-0.08, 0.36, 1.2 * k, 0.7 * k, 0, SHOAL, 0.85, 0.002)
+	l:oval(-0.08, 0.36, 0.9 * k, 0.46 * k, 0, DUNE, 1, 0.014)
+	l:oval(-0.14, 0.43, 0.58 * k, 0.27 * k, 0, PALM, 1, 0.026)
+	-- a tower stands on it, and somebody has left a light on
+	l:line(-0.12, 0.4, -0.12, 0.4 + 0.6 * k, 0.26, PALM, 1, 0.04)
+	for i = -1, 1 do
+		l:box(-0.12 + i * 0.12, 0.42 + 0.62 * k, 0.08, 0.15, 0, PALM, 1, 0.044)
+	end
+	l:oval(-0.12, 0.78, 0.1, 0.18, 0, GOLD, k * (0.75 + 0.25 * math.sin(t * 2.3)), 0.06, "neon")
 	-- the ship draws the dotted way behind it
 	local s = (t / 7) % 1
 	local function way(x: number): (Ink.Pen, number, number)
 		local gx = -0.78 + x * 3.7
-		return if gx < 1.05 then l else r, if gx < 1.05 then gx else gx - 2.1, -0.62 + 0.13 * math.sin(gx * 2.3)
+		return if gx < 1.05 then l else r, if gx < 1.05 then gx else gx - 2.1, -0.62 + 0.1 * math.sin(gx * 2.3)
 	end
 	local fade = math.clamp((1 - s) * 9, 0, 1) * k
 	for i = 0, 7 do
 		if i / 8 < s - 0.05 then
 			local p, x, y = way(i / 8)
-			p:box(x, y, 0.23, 0.11, 14 * math.cos((i / 8 * 3.7 - 0.78) * 2.3), FLAG, fade, 0.02)
+			p:box(x, y, 0.2, 0.08, 12 * math.cos((i / 8 * 3.7 - 0.78) * 2.3), FLAG, fade, 0.02)
 		end
 	end
 	local p, x, y = way(s)
-	if x > -0.86 and x < 0.86 then
-		local rock = math.sin(t * 2.6) * 9
-		p:petal(x - 0.02, y + 0.08, 0.6, 0.36, 90 + rock, FLAG, fade, 0.05)
-		p:petal(x + 0.18, y + 0.08, 0.38, 0.22, 90 + rock, SAIL, fade, 0.056)
-		p:oval(x, y, 0.66, 0.25, rock, INK, fade, 0.07)
+	if x > -0.8 and x < 0.8 then
+		ship(p, x, y + 0.08, math.sin(t * 2.6) * 7, fade)
 	end
-	-- the one at the edge of the map
-	local up = (1 - 0.85 * Ease.bump(math.clamp((s - 0.5) / 0.42, 0, 1))) * k
-	for i = 0, 2 do
-		local x2, high = -0.14 + i * 0.46, (0.72 - i * 0.13 + 0.16 * math.sin(t * 1.8 - i * 1.2)) * up
-		r:oval(x2, 0, 0.6 - i * 0.09, high, 0, INK, k, 0.01)
-		r:petal(x2, high * 0.42, 0.24, 0.14, 62, FLAG, k * up, 0.004)
+	-- the one at the edge of the map: a horned head on a long neck, and its back in the waves behind it
+	local up = (1 - 0.92 * Ease.bump(math.clamp((s - 0.46) / 0.5, 0, 1))) * k
+	local function rise(y0: number): number
+		return SEA + (y0 - SEA) * up
 	end
-	local nod = 0.07 * math.sin(t * 1.8 + 1.2)
-	r:line(-0.66, 0.02, -0.6, 0.06 + (0.62 + nod) * up, 0.24, INK, k, 0.012)
-	r:petal(-0.54, 0.1 + (0.62 + nod) * up, 0.36, 0.16, 58, FLAG, k * up, 0.01)
-	r:oval(-0.7, 0.08 + (0.66 + nod) * up, 0.56, 0.3, -12, INK, k, 0.02)
-	r:oval(-0.68, 0.12 + (0.68 + nod) * up, 0.13, 0.13, 0, GOLD, k * up, 0.05)
-	pool(r, -0.42, 0, SHOAL, k, 0.05)
-	swell(r, 0, t, 0.06, 0.18, SHOAL, k, 0.06)
+	for i = 0, 1 do
+		local cx, wide, high = 0.42 + i * 0.4, 0.21 - i * 0.05, 0.46 - i * 0.14 + 0.07 * math.sin(t * 1.8 - i * 1.4)
+		local back = {}
+		for j = 0, 4 do
+			local a = math.pi * j / 4
+			back[j + 1] = { cx - math.cos(a) * wide, rise(SEA + math.sin(a) * high) }
+		end
+		r:trace(back, 0.2 - i * 0.05, SHOAL, 1, k, 0.01)
+		for j = 2, 4 do
+			r:petal(back[j][1], back[j][2] + 0.04 * up, 0.25 - i * 0.05, 0.1, 116 - j * 14, FLAG, k * up, 0.006)
+		end
+	end
+	local neck = {}
+	for i, at in { { 0.02, SEA }, { 0.08, -0.2 }, { -0.02, 0.14 }, { -0.2, 0.42 }, { -0.24, 0.74 } } do
+		neck[i] = { at[1] + math.sin(t * 1.5 - i * 0.6) * 0.022 * i, rise(at[2]) }
+	end
+	for i = 1, 4 do
+		local a, b, w = neck[i], neck[i + 1], 0.38 - i * 0.04
+		r:line(a[1], a[2], b[1], b[2], w, SHOAL, k, 0.014)
+		r:line(a[1] + w * 0.4, a[2], b[1] + w * 0.36, b[2], 0.07, INK, k * up, 0.026) -- light along its back
+		r:line(a[1] - w * 0.42, (a[2] + b[2]) / 2 - 0.02, a[1] - w * 0.02, (a[2] + b[2]) / 2 - 0.05, 0.05, INK, k * up, 0.026)
+		r:petal(b[1] + w * 0.3, b[2] - 0.08 * up, 0.32, 0.12, 24 + i * 9, FLAG, k * up, 0.008)
+	end
+	local hx, hy = neck[5][1] - 0.04, neck[5][2] + 0.1 * up
+	r:petal(hx + 0.08, hy + 0.08, 0.62, 0.11, 34, SAIL, k * up, 0.02)
+	r:petal(hx - 0.02, hy + 0.1, 0.46, 0.1, 62, SAIL, k * up, 0.02)
+	r:petal(hx + 0.18, hy - 0.02, 0.6, 0.17, 208 + 7 * math.sin(t * 1.8), INK, k * up, 0.03) -- its mouth is open
+	r:petal(hx + 0.24, hy + 0.04, 0.84, 0.28, 178, INK, k * up, 0.034)
+	r:petal(hx - 0.44, hy + 0.0, 0.17, 0.07, 256, SAIL, k * up, 0.044)
+	r:petal(hx - 0.27, hy - 0.02, 0.14, 0.06, 256, SAIL, k * up, 0.044)
+	r:petal(hx - 0.2, hy + 0.07, 0.2, 0.08, 24, GOLD, k * up, 0.056, "neon")
+	-- the sea it lives in
+	pool(r, -1.36, SEA, GLOW, 0.9 * k)
+	swell(r, SEA, t, 0.05, 0.13, INK, k, 0.06)
+	swell(r, SEA - 0.3, t + 1.2, 0.04, 0.06, LINE, k, 0.012)
+	swell(r, SEA - 0.56, t + 2.1, 0.03, 0.05, SHOAL, k, 0.012)
 end
 -- 2: the tide table. The moon goes over, the sea climbs after it, and a lighthouse looks round for the ship
 local function tides(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
@@ -99,7 +150,7 @@ local function tides(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	local look = math.cos(t * 1.1)
 	for i, side in { 1, -1 } do
 		local reach = look * side
-		r:petal(0.06, 0.66, (0.35 + 0.6 * math.abs(look)) * k, 0.4, if side == 1 then 6 else 174, GOLD, if reach > 0 then 0.75 else 0.2, 0.002 * i, "neon")
+		r:petal(0.06, 0.64, (0.3 + 0.7 * math.abs(look)) * k, 0.2, if side == 1 then 8 else 172, GOLD, if reach > 0 then 1 else 0.25, 0.002 * i, "neon")
 	end
 	r:oval(0.06, -0.66, 1.3 * k, 0.56, 0, NIGHT, 1, 0.01)
 	r:line(0.06, -0.52, 0.06, -0.52 + 0.98 * k, 0.4, INK, 1, 0.02)
@@ -108,7 +159,7 @@ local function tides(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	end
 	r:line(-0.2, 0.48, 0.32, 0.48, 0.1, INK, k, 0.036)
 	r:oval(0.06, 0.64, 0.26, 0.26, 0, GOLD, k, 0.03, "neon")
-	r:petal(0.06, 0.78, 0.3 * k, 0.4, 90, FLAG, 1, 0.034)
+	r:petal(0.06, 0.74, 0.34 * k, 0.26, 90, PALM, 1, 0.034)
 	for i = 0, 3 do
 		local w = 0.13 * (0.7 + 0.3 * math.sin(t * 3 + i * 2)) * k
 		r:box(-0.74 + i * 0.5, 1.02 - 0.24 * (i % 2), w, w, 45, INK, 1, 0.01)
@@ -125,17 +176,17 @@ local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number,
 	p:petal(x + out * 0.06, y + up * 0.06, 0.5, 0.2, turn, FLAG, 1, 0.01)
 end
 local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
-	-- paper boats
+	-- drops that rise
 	local cf = at * CFrame.Angles(0, 0, math.sin(t * 2.4 + i * 2) * 0.24)
-	d:box(cf * CFrame.new(0, w * 0.2, -0.02) * CFrame.Angles(0, 0, math.rad(45)), Vector3.new(w * 0.6, w * 0.6, 0.03), SAIL, a, "smooth")
-	d:ball(cf, Vector3.new(w * 1.25, w * 0.44, 0.1), if i % 2 == 0 then FLAG else GOLD, a, "smooth")
+	d:ball(cf, Vector3.new(w * 0.46, w * 1.0, w * 0.3), if i % 2 == 0 then MAIN else LIGHT, a)
+	d:ball(cf * CFrame.new(0, -w * 0.16, w * 0.1), Vector3.new(w * 0.2, w * 0.44, w * 0.2), FOAM, a)
 end
 
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	s:palette({
-		skin = "12478F", mid = "1E6FD0", bright = "49A7F5", deep = "0A2653", foam = if rank >= 4 then "F6BE4A" else "DDF1FA", brass = if rank >= 4 then "FFCF5C" else "E2A93E", brassPale = "FFE7A6", brassDeep = "8C5A16",
-		glow = "7FE0FF", page = "E2C68B", pageEdge = "BC9A5E", pageLine = "8C6A38", red = "D8432F", rope = "C99A5B", glass = "BFE9FF", moon = "FFF3C9",
+		skin = "0E3468", mid = "1A5AA8", bright = "2F86CC", deep = "0A2653", foam = if rank >= 4 then "F6BE4A" else "DDF1FA", brass = if rank >= 4 then "FFCF5C" else "E2A93E", brassPale = "FFE7A6", brassDeep = "8C5A16",
+		glow = "7FE0FF", page = "0F2742", pageEdge = "3A6C94", pageLine = "3A7CA8", red = "A83226", rope = "8E7450", glass = "BFE9FF", moon = "E8D9A8",
 	})
 	local b = Binding.new(s, { w = 2.0, thick = 0.5, pw = 1.72, ph = 2.24, py = -0.18, lean = 20, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 
@@ -284,7 +335,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── aura: the small sea ─────
 	s:aura(function(d, t, c)
 		local tide, ring, wild = Binding.drive(c)
-		Ink.show(b, d, t, c, { chart, tides }, { rank = rank, corner = corner, sign = sign, hot = math.clamp((tide - TIDE) * 0.8, 0, 1), shine = WARM, words = LINE })
+		Ink.show(b, d, t, c, { chart, tides }, { rank = rank, corner = corner, sign = sign, hot = math.clamp((tide - TIDE) * 0.8, 0, 1), shine = GLOW, words = LINE, frame = LINE })
 		local power = c.power
 		local spine: CFrame = c.bone("Spine")
 		local mouth: CFrame = c.socket("Mouth")

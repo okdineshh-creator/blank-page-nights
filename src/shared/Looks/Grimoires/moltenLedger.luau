@@ -4,56 +4,68 @@
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
 local Ink = require(script.Parent.Shared.Ink)
+local Sketch = require(script.Parent.Shared.Sketch)
 local Ease = Kit.Ease
 
 local PINK, HOT, GOLD, WINE, BLUSH = Color3.fromHex("FF5FA8"), Color3.fromHex("FF8A2B"), Color3.fromHex("FFC04A"), Color3.fromHex("B02A86"), Color3.fromHex("FF9CC8")
 local PANES = { PINK, HOT, Color3.fromHex("A85BE0"), GOLD }
 
-local LINE = Color3.fromHex("A3736C")
+local LINE = Color3.fromHex("B36381")
+local STEEL, DARK, GLOW = Color3.fromHex("B79AAE"), Color3.fromHex("632E54"), Color3.fromHex("7A2A1C")
 
 -- ───── what the pages show ─────
--- 1: a glass bubble is blown and lets go, a round window turns its colours
-local function blow(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	local x = (t / 2.6) % 1
-	local grow = math.clamp(x / 0.72, 0, 1)
-	grow = grow * grow * (3 - 2 * grow)
-	local free = math.clamp((x - 0.76) / 0.24, 0, 1)
-	local size = (0.24 + 0.86 * grow) * k
-	local wob = math.sin(t * 9) * 0.05
-	l:line(-0.95, -0.95, -0.24, -0.24, 0.15, WINE, k)
-	l:line(-0.95, -0.95, -0.74, -0.74, 0.24, LINE, k, 0.01)
-	local bx, by = -0.2 + size * 0.36, -0.2 + size * 0.36 + free * 0.8
-	l:oval(bx, by, size * (1 + wob), size * (1 - wob), 45, HOT:Lerp(PINK, grow), 1 - free, 0.016, if grow < 0.6 then "neon" else nil)
-	l:oval(bx + size * 0.06, by - size * 0.06, size * 0.66, size * 0.66, 45, GOLD:Lerp(BLUSH, grow), 1 - free, 0.024)
-	l:oval(bx - size * 0.24, by + size * 0.24, size * 0.26, size * 0.16, 45, Color3.new(1, 1, 1), 1 - free, 0.04)
-	for i = 0, 5 do
-		r:petal(0, 0, 0.84 * k, 0.5, i * 60 + t * 30, PANES[i % 4 + 1], 1, 0.01 + 0.002 * i)
+-- 1: the pot tips, the glass runs over the fold into a mould, and a blade cools in it
+local function pour(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local x = (t / 4.6) % 1
+	local run = math.clamp(x * 6, 0, 1) * math.clamp((0.66 - x) * 9, 0, 1)
+	local level = math.clamp((x - 0.2) / 0.46, 0, 1)
+	local cool = math.clamp((x - 0.68) / 0.2, 0, 1)
+	local gone = math.clamp((x - 0.93) / 0.07, 0, 1)
+	-- the pot on its chain, over the fire
+	l:line(-0.3, 1.08, -0.3, 0.74, 0.06, LINE, k)
+	l:trace({ { -0.78, 0.7 }, { -0.3, 0.78 }, { 0.18, 0.6 } }, 0.07, LINE, k, 1, 0.01)
+	l:trace({ { -0.78, 0.66 }, { -0.66, 0.16 }, { -0.04, 0.1 }, { 0.2, 0.54 } }, 0.15, STEEL, k, 1, 0.026)
+	l:oval(-0.3, 0.36, 0.66 * k, 0.4 * k, 0, HOT, 1, 0.012, "neon")
+	l:oval(-0.3, 0.44, 0.4 * k, 0.16 * k, 0, GOLD, 1, 0.022, "neon")
+	l:flame(-0.32, -0.58, 0.56 * k, t, WINE, HOT, GOLD)
+	-- what runs out of it
+	if run > 0.02 then
+		l:line(0.24, 0.52, 0.3, 0.52 - 1.2 * run, 0.1, HOT, k, 0.034, "neon")
+		l:part({ { 0.3, -0.7 }, { 1.04, -0.74 } }, 0, run, 0.1, HOT, k, 0.034, "neon")
+		r:part({ { -1.04, -0.74 }, { 0, -0.74 } }, 0, run, 0.1, HOT, k, 0.034, "neon")
 	end
-	r:arc(0, 0, 0.92, 0, 360, 10, 0.12, WINE, k, 1, 0.024)
-	r:oval(0, 0, 0.36 * k, 0.36 * k, 0, WINE, 1, 0.03)
-	r:oval(0, 0, 0.2 * k, 0.2 * k, 0, GOLD, 1, 0.04)
+	l:line(-0.9 * k, -0.84, 1.04, -0.84, 0.07, LINE, k, 0.01)
+	r:line(-1.04, -0.84, 0.9 * k, -0.84, 0.07, LINE, k, 0.01)
+	-- the mould
+	r:trace({ { -0.2, -0.56 }, { -0.2, 0.52 }, { 0, 1.0 }, { 0.2, 0.52 }, { 0.2, -0.56 } }, 0.07, STEEL, k, 1, 0.024)
+	r:line(-0.5 * k, -0.6, 0.5 * k, -0.6, 0.13, STEEL, 1, 0.03)
+	r:line(0, -0.66, 0, -1.08, 0.1, LINE, k, 0.02)
+	if level > 0.03 then
+		r:line(0, -0.52, 0, -0.52 + 1.32 * level, 0.22, HOT:Lerp(PINK, cool), k * (1 - gone), 0.014, "neon")
+	end
+	for i = 1, 5 do
+		local go = (t * 0.9 + i * 0.21) % 1
+		r:petal(-0.8 + i * 0.27, -0.4 + go * 1.3, 0.14, 0.05, 90 + math.sin(go * 6 + i) * 30, if i % 2 == 0 then HOT else GOLD, k * math.sin(go * math.pi) * (1 - cool), 0.03, "neon")
+	end
 end
--- 2: a vase fills with colour, drop by drop, over the fire that melts it
-local VASE: { { number } } = { { -0.36, 0.78 }, { -0.2, 0.5 }, { -0.62, 0.02 }, { -0.56, -0.5 }, { -0.28, -0.92 }, { 0.28, -0.92 }, { 0.56, -0.5 }, { 0.62, 0.02 }, { 0.2, 0.5 }, { 0.36, 0.78 } }
-local function fill(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	local x = (t / 3.6) % 1
-	local level = math.clamp(x * 1.25, 0, 1)
-	for i, w in { 0.66, 0.98, 1.12, 1.12, 0.74 } do
-		local full = math.clamp(level * 5.5 - i + 1, 0, 1)
-		if full > 0.05 then
-			l:box(math.sin(t * 3 + i) * 0.02, -0.96 + (i - 1) * 0.26 + 0.14 * full, w * k, 0.28 * full, 0, PANES[(i - 1) % 4 + 1], 1, 0.004)
-		end
+-- 2: the same round window twice. On one page it is whole, on the other it breaks and mends itself
+local function window(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local wave = math.clamp(math.sin(t * 1.4) * 1.6, 0, 1)
+	for i = 0, 11 do
+		local a = i * 30 + t * 7
+		local c, n = Sketch.way(a)
+		local lit = 0.5 + 0.5 * math.sin(t * 2.2 - i * 0.524)
+		local color = PANES[i % 4 + 1]:Lerp(DARK, 0.5 * (1 - lit))
+		l:petal(c * 0.17, n * 0.17, 0.68 * k, 0.18, a, color, 1, 0.012 + 0.002 * (i % 2))
+		local far = 0.17 + wave * (0.16 + 0.3 * Ease.rand(i * 3.3))
+		r:petal(c * far, n * far, (0.68 - 0.2 * wave) * k, 0.18, a + wave * 150 * (Ease.rand(i * 7.1) - 0.5), color, 1, 0.012 + 0.002 * (i % 2))
 	end
-	l:trace(VASE, 0.13, WINE, k, 1, 0.02)
-	local drip = (t * 1.6) % 1
-	l:oval(0, 1.16 - drip * drip * 1.5, 0.17, 0.27, 0, HOT, k * (1 - level * 0.5), 0.03, "neon")
-	r:flame(0, -0.62, 1.35 * k, t, PINK, HOT, GOLD)
-	r:line(-0.62, -0.8, 0.62, -0.74, 0.17, WINE, k, 0.02)
-	r:line(-0.62, -0.74, 0.62, -0.8, 0.17, LINE, k, 0.026)
-	for i = 1, 3 do
-		local go = (t * 0.7 + i * 0.33) % 1
-		r:oval(math.sin(go * 5 + i * 2) * 0.42, 0.1 + go * 0.95, 0.12, 0.12, 0, HOT, k * math.sin(go * math.pi), 0.03, "neon")
+	l:arc(0, 0, 0.95, 0, 360, 12, 0.08, STEEL, k, 1, 0.026)
+	l:box(0, 0, 0.2 * k, 0.2 * k, 45 + t * 20, GOLD, 1, 0.04, "neon")
+	for i = 0, 3 do
+		r:arc(0, 0, 0.95 + 0.06 * wave, i * 90 + 8 + wave * 9, i * 90 + 82 + wave * 9, 3, 0.08, STEEL, k, 1, 0.026)
 	end
+	r:box(0, 0, (0.2 + 0.2 * wave) * k, (0.2 + 0.2 * wave) * k, 45 - t * 20, HOT, 1, 0.04, "neon")
 end
 
 -- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
@@ -65,9 +77,10 @@ local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number,
 	end
 end
 local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
-	-- beads that have not cooled yet
-	d:ball(at, w * (0.62 + 0.05 * math.sin(t * 6 + i)), PANES[i % 4 + 1], a)
-	d:ball(at * CFrame.new(-w * 0.12, w * 0.14, w * 0.24), w * 0.2, Color3.new(1, 1, 1), a)
+	-- splinters that have not cooled yet
+	local cf = at * CFrame.Angles(math.sin(t * 2 + i) * 0.5, 0, t * 0.8 + i * 1.9)
+	d:ball(cf, Vector3.new(w * 0.36, w * 1.25, 0.06), PANES[i % 4 + 1], a)
+	d:ball(cf, Vector3.new(w * 0.12, w * 0.8, 0.09), GOLD, a)
 end
 
 return function(s: Kit.Builder, tier: number?)
@@ -75,10 +88,10 @@ return function(s: Kit.Builder, tier: number?)
 	local lit = rank >= 2
 	local top = rank >= 4
 	s:palette({
-		iron = "33263A", ironPale = "57435F", trim = if rank >= 1 then "F2B144" else "7B5F74", trimPale = if rank >= 1 then "FFD98A" else "9C7E92", wood = "8A5238",
+		iron = "2A2030", ironPale = "4A3A52", trim = if rank >= 1 then "F2B144" else "7B5F74", trimPale = if rank >= 1 then "FFD98A" else "9C7E92", wood = "5E3828",
 		back = "3B1238", rose = if lit then "D8327F" else "D9407F", wine = if lit then "8E2375" else "95306F", flame = if lit then "EA6A20" else "E0723A", honey = if lit then "F0A22E" else "E7AE4C", violet = if lit then "7433B8" else "7C48AE", blush = if lit then "E070A6" else "DE84AC",
 		hot = "FF962E", hotPale = "FFD061",
-		page = "E6D5C2", pageEdge = "BF9C86", pageLine = "A3736C", ink = if lit then "F07A2A" else "9A2F6A",
+		page = "281126", pageEdge = "7A3A58", pageLine = "8A4A62", ink = if lit then "F07A2A" else "9A2F6A",
 	})
 	local b = Binding.new(s, { w = 1.72, thick = 0.5, pw = 1.36, ph = 1.62, py = -0.24, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 	local metal: any = { mat = "metal" }
@@ -227,7 +240,7 @@ return function(s: Kit.Builder, tier: number?)
 	local UP = CFrame.Angles(math.pi / 2, 0, 0)
 	s:aura(function(d, t, c)
 		local heat, ring, many = Binding.drive(c)
-		Ink.show(b, d, t, c, { blow, fill }, { rank = rank, corner = corner, sign = sign, hot = heat, shine = HOT, words = LINE })
+		Ink.show(b, d, t, c, { pour, window }, { rank = rank, corner = corner, sign = sign, hot = heat, shine = GLOW, words = LINE, frame = LINE })
 		local power = c.power
 		local spine = c.bone("Spine")
 		-- drops gather under both sills, stretch, and let go

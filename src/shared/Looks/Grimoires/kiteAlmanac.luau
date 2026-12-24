@@ -4,72 +4,83 @@
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
 local Ink = require(script.Parent.Shared.Ink)
+local Sketch = require(script.Parent.Shared.Sketch)
 
 local VIOLET, LILAC, DEEP, BOLT = Color3.fromHex("9B6BFF"), Color3.fromHex("D9C8FF"), Color3.fromHex("5B3FC4"), Color3.fromHex("FFD84F")
 local CORD, CLOUD, SHADE = Color3.fromHex("E9DEC6"), Color3.fromHex("B9ACE0"), Color3.fromHex("6A5B9C")
 
-local INK, LINE, RED = Color3.fromHex("43318C"), Color3.fromHex("8A7A9E"), Color3.fromHex("F0566B")
+local INK, LINE, RED = Color3.fromHex("7863E8"), Color3.fromHex("9280D3"), Color3.fromHex("F0566B")
+local STEEL, DARK, GLOW = Color3.fromHex("A79CC8"), Color3.fromHex("584AA0"), Color3.fromHex("3C2C82")
 
 -- ───── what the pages show ─────
--- 1: it rains and flashes on one page, a kite enjoys itself on the other
-local function rain(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	local drift = math.sin(t * 0.9) * 0.08
-	for i = 1, 5 do
-		local go = (t * 1.5 + i * 0.37) % 1
-		local x, y = -0.95 + i * 0.32 + drift, 0.12 - go * 0.95
-		l:line(x, y, x - 0.09, y - 0.28, 0.1, VIOLET, k * math.sin(go * math.pi))
+-- 1: lightning has picked a tower. On the other page a gauntlet holds the kite that brings it down
+local function tether(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local drift = math.sin(t * 0.7) * 0.06
+	for i = 1, 6 do
+		local go = (t * 1.7 + i * 0.37) % 1
+		local x, y = -1.05 + i * 0.31 + drift, 0.24 - go * 1.1
+		l:line(x, y, x - 0.08, y - 0.24, 0.06, STEEL, k * math.sin(go * math.pi))
 	end
-	local flash = (t * 1.1) % 1
-	if flash < 0.42 then
-		local a = (1 - flash) * k
-		l:trace({ { 0.12, 0.2 }, { -0.16, -0.24 }, { 0.16, -0.26 }, { -0.12, -0.92 } }, 0.2, BOLT, math.min(1, flash * 9), a, 0.03, "neon")
+	l:line(0.24, -1.02, 0.24, -1.02 + 0.74 * k, 0.4, DARK, 1, 0.012)
+	for i = -1, 1 do
+		l:box(0.24 + i * 0.15, -0.22, 0.1 * k, 0.14 * k, 0, DARK, 1, 0.014)
 	end
-	l:oval(drift, 0.4, 1.7 * k, 0.56 * k, 0, INK, 1, 0.014)
-	l:oval(-0.34 + drift, 0.58, 0.8 * k, 0.66 * k, 0, INK, 1, 0.016)
-	l:oval(0.3 + drift, 0.66, 0.92 * k, 0.8 * k, 0, INK, 1, 0.018)
-	l:oval(0.34 + drift, 0.76, 0.5 * k, 0.36 * k, 0, VIOLET, 1, 0.034)
+	l:oval(0.24, -0.5, 0.09, 0.17, 0, BOLT, k, 0.03, "neon")
+	l:line(-0.95 * k, -1.02, 0.95 * k, -1.02, 0.08, LINE, 1, 0.02)
+	for i, m in { { -0.5, 0.56, 0.98, 0.46 }, { 0.48, 0.6, 1.06, 0.5 }, { -0.04, 0.78, 1.36, 0.56 } } do
+		l:oval(m[1] + drift * i, m[2], m[3] * k, m[4] * k, 0, if i == 3 then INK else DARK, 1, 0.014 + i * 0.003)
+	end
+	l:trace({ { -0.86, 0.42 }, { -0.4, 0.34 }, { 0.1, 0.44 }, { 0.5, 0.35 }, { 0.88, 0.46 } }, 0.075, VIOLET, k, 1, 0.034, "neon")
+	local n = math.floor(t * 0.9)
+	local beat = t * 0.9 - n
+	if beat < 0.45 then
+		Sketch.bolt(l, -0.2 + 0.3 * math.sin(n * 2.1), 0.36, 0.24, -0.16, 4, n, 0.1, BOLT, k * math.min(1, beat * 9), 1 - beat * 2.2)
+	end
 
-	local x, y = 0.2 + math.sin(t * 1.3) * 0.24, 0.42 + math.sin(t * 2.1) * 0.16
-	local a = math.sin(t * 1.7) * 20 - 14
-	r:trace({ { -0.9, -1.02 }, { -0.5, -0.62 }, { x - 0.08, y - 0.3 } }, 0.06, INK, k)
-	local lx, ly = x, y - 0.42
-	for i = 1, 4 do
-		local nx, ny = x + 0.13 * i + math.sin(t * 6 - i * 1.1) * 0.13, y - 0.42 - i * 0.24
-		r:line(lx, ly, nx, ny, 0.07, INK, k)
-		r:oval(nx, ny, 0.3, 0.14, math.sin(t * 6 - i) * 40, if i % 2 == 0 then RED else BOLT, k, 0.016)
-		lx, ly = nx, ny
-	end
-	r:box(x, y, 0.78 * k, 0.78 * k, 45 + a, RED, 1, 0.014)
-	r:box(x, y, 0.56 * k, 0.56 * k, 45 + a, BOLT, 1, 0.022)
-	local cx, sy = math.cos(math.rad(90 + a)) * 0.5, math.sin(math.rad(90 + a)) * 0.5
-	r:line(x - cx, y - sy, x + cx, y + sy, 0.09, INK, k, 0.034)
-	r:line(x + sy, y - cx, x - sy, y + cx, 0.09, INK, k, 0.034)
-end
--- 2: the storm seen from above, and a weathercock that has given up
-local function whirl(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
-	local points = {}
-	for i = 0, 13 do
-		local a = i * 0.66 - t * 3.2
-		local far = 0.1 + i * 0.062
-		points[i + 1] = { math.cos(a) * far, math.sin(a) * far }
-	end
-	l:trace(points, 0.17, INK, k)
+	local x, y = 0.22 + math.sin(t * 1.3) * 0.14, 0.46 + math.sin(t * 2.1) * 0.1
+	local a = math.sin(t * 1.7) * 12 - 12
+	local line = { { x - 0.04, y - 0.5 }, { x - 0.24, y - 0.7 }, { -0.12, -0.42 }, { -0.36, -0.56 }, { -0.52, -0.7 } }
+	r:trace(line, 0.06, STEEL, k, 1, 0.01)
+	local go = (t * 1.1) % 1.5
+	r:part(line, go - 0.35, go, 0.08, BOLT, k, 0.03, "neon")
 	for i = 1, 3 do
-		local a = i * 2.09 - t * 2.2
-		l:petal(math.cos(a) * 0.86, math.sin(a) * 0.86, 0.32, 0.15, math.deg(a) + 70, if i == 2 then RED else VIOLET, k, 0.024)
+		r:petal(x + 0.1 * i, y - 0.42 - i * 0.12, 0.5 * k, 0.12, -62 + math.sin(t * 5 - i) * 16, if i == 2 then VIOLET else STEEL, 1, 0.012 + i * 0.002)
 	end
-	local half = math.cos(t * 2.4) * 0.8
-	r:line(0, -1.02, 0, 0.42, 0.14, INK, k)
-	r:line(-0.4, -0.2, 0.4, -0.2, 0.1, LINE, k, 0.01)
-	r:oval(-0.42, -0.2, 0.2, 0.2, 0, VIOLET, k, 0.02)
-	r:oval(0.42, -0.2, 0.2, 0.2, 0, VIOLET, k, 0.02)
-	if math.abs(half) > 0.05 then
-		r:line(-half * k, 0.44, half * k, 0.44, 0.15, RED, 1, 0.024)
-		r:line(half, 0.44, half * 0.58, 0.68, 0.15, RED, k, 0.024)
-		r:line(half, 0.44, half * 0.58, 0.2, 0.15, RED, k, 0.024)
-		r:box(-half * 0.84, 0.44, math.abs(half) * 0.42, 0.42, 0, RED, k, 0.02)
+	r:box(x, y, 0.84 * k, 0.84 * k, 45 + a, INK, 1, 0.022)
+	r:box(x, y, 0.66 * k, 0.66 * k, 45 + a, DARK, 1, 0.028)
+	local c, s = Sketch.way(90 + a)
+	r:line(x - c * 0.56, y - s * 0.56, x + c * 0.56, y + s * 0.56, 0.075, BOLT, k, 0.042, "neon")
+	r:line(x + s * 0.56, y - c * 0.56, x - s * 0.56, y + c * 0.56, 0.075, VIOLET, k, 0.042, "neon")
+	-- the gauntlet
+	r:line(-1.0, -1.06, -0.66, -0.82, 0.32, INK, k, 0.012)
+	r:line(-0.8, -0.72, -0.56, -1.02, 0.09, STEEL, k, 0.03)
+	r:oval(-0.54, -0.74, 0.36 * k, 0.3 * k, 40, STEEL, 1, 0.024)
+	for i = -1, 1 do
+		r:line(-0.6 + i * 0.07, -0.62 - i * 0.08, -0.44 + i * 0.07, -0.7 - i * 0.08, 0.035, DARK, k, 0.04)
 	end
-	r:oval(0, 0.44, 0.24, 0.24, 0, BOLT, k, 0.04)
+end
+-- 2: the storm seen from above. Below it a row of spears, struck one after the other
+local function spears(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	Sketch.whirl(l, 0, 0, 0.96, -t * 70, 3, 0.11, VIOLET, k)
+	l:oval(0, 0, 0.3 * k, 0.3 * k, 0, DARK, 1, 0.03)
+	l:oval(0, 0, 0.13 * k, 0.13 * k, 0, BOLT, 1, 0.044, "neon")
+	for i = 1, 4 do
+		local a = i * 90 - t * 60
+		local c, n = Sketch.way(a)
+		l:petal(c * 0.86, n * 0.86, 0.34, 0.1, a + 78, STEEL, k, 0.024)
+	end
+	r:line(-0.95 * k, -1.0, 0.95 * k, -1.0, 0.08, LINE)
+	local n = math.floor(t * 1.3)
+	local f = t * 1.3 - n
+	local hit = (n * 2) % 5 - 2
+	for i = -2, 2 do
+		local x, high = i * 0.37, 0.24 + 0.12 * (i % 2)
+		local hot = if i == hit then 1 - f else 0
+		r:line(x, -1.0, x + i * 0.03, high * k, 0.07, LINE:Lerp(BOLT, hot), 1, 0.01, if hot > 0.4 then "neon" else nil)
+		r:petal(x + i * 0.03, high - 0.05, 0.44 * k, 0.17, 90 - i * 2, STEEL, 1, 0.018)
+		r:petal(x + i * 0.02, high - 0.16, 0.4 * k, 0.12, -64 + math.sin(t * 3 + i) * 10, INK, 1, 0.022)
+	end
+	Sketch.bolt(r, hit * 0.24, 1.12, hit * 0.4, 0.6, 3, n, 0.09, BOLT, k * math.min(1, f * 8), 1 - f)
 end
 
 -- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
@@ -93,10 +104,10 @@ return function(s: Kit.Builder, tier: number?)
 	local lit = rank >= 2
 	local top = rank >= 4
 	s:palette({
-		sail = if top then "4A2BB0" else "4C3A9C", sailPale = if top then "9A72FF" else "7E67D8", sailDeep = "2B2059", hem = if lit then "9A6CF0" elseif rank >= 1 then "F2BE45" else "BBA8EE",
-		spar = if rank >= 1 then "F2BE45" else "8E5B3C", sparPale = if rank >= 1 then "FFDF8E" else "B47C54", brass = "E9AE3C", cord = "E9DEC6",
-		cloud = "D3C8EE", cloudDeep = "8E80BE", bolt = "FFC93A", moon = "E6DBF5", rose = "EE5D74", lilac = "C6B3F2",
-		page = "E2D8C4", pageEdge = "B5A58C", pageLine = "8A7A9E", ink = "43318C",
+		sail = if top then "3C2396" else "3A2C7C", sailPale = if top then "8058E8" else "5E4CB0", sailDeep = "1E1745", hem = if lit then "9A6CF0" elseif rank >= 1 then "F2BE45" else "BBA8EE",
+		spar = if rank >= 1 then "F2BE45" else "8E5B3C", sparPale = if rank >= 1 then "FFDF8E" else "B47C54", brass = "E9AE3C", cord = "A89E88",
+		cloud = "8E82B8", cloudDeep = "51477C", bolt = "FFC93A", moon = "C6BBDD", rose = "EE5D74", lilac = "C6B3F2",
+		page = "1A1632", pageEdge = "4A3F7E", pageLine = "5C4F9A", ink = "4E3FA0",
 	})
 	local b = Binding.new(s, { w = 1.9, thick = 0.5, pw = 1.08, ph = 1.5, py = 0.16, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 	local spar: any = if rank >= 1 then { mat = "metal" } else { mat = "wood" }
@@ -239,7 +250,7 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	s:aura(function(d, t, c)
 		local storm, ring, clouds = Binding.drive(c)
-		Ink.show(b, d, t, c, { rain, whirl }, { rank = rank, corner = corner, sign = sign, hot = storm, shine = VIOLET, words = LINE })
+		Ink.show(b, d, t, c, { tether, spears }, { rank = rank, corner = corner, sign = sign, hot = storm, shine = GLOW, words = LINE, frame = INK })
 		local power = c.power
 		local spine = c.bone("Spine")
 		local flick = math.floor(t * 16)
