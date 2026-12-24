@@ -17,8 +17,13 @@ local MATERIAL: { [string]: Enum.Material } = {
 
 type Item = { part: BasePart, size: Vector3, color: Color3, clear: number }
 type Pool = { kind: string, mat: string, list: { Item }, used: number, shown: number }
-type Flat = { thing: any, on: boolean }
-type Lamp = { light: PointLight, spot: Attachment, on: boolean }
+type Flat = { thing: any, on: boolean, radius: number, more: number, arc: number, color: Color3, clear: number }
+type Lamp = { light: PointLight, spot: Attachment, on: boolean, power: number }
+
+-- A lamp in Roblox does not fade with distance: it is at full strength out to 70% of its range and then drops to
+-- nothing, so a few of them side by side turn paper pure white. Powers in the show are written for a soft lamp
+-- seen from ten studs. They are brought down here, and all lamps together never pass a limit.
+local LAMP, MOST = 0.085, 0.9
 
 local Canvas = {}
 Canvas.__index = Canvas
@@ -38,9 +43,11 @@ export type Canvas = typeof(setmetatable(
 		ring_: number,
 		lamps: { Lamp },
 		lamp_: number,
+		power: number, -- of all lamps asked for in this frame
 		parts: { BasePart },
 		frames: { CFrame },
 		n: number,
+		sets: number, -- how many properties were changed since the start, for tests
 	},
 	Canvas
 ))
@@ -86,7 +93,7 @@ function Canvas.new(folder: Instance, origin: Vector3, low: boolean): Canvas
 	base.Parent = folder
 	local self = setmetatable({
 		folder = folder, base = base, origin = origin, low = low, pools = {}, cones = {}, cone_ = 0, rings = {}, ring_ = 0,
-		lamps = {}, lamp_ = 0, parts = {}, frames = {}, n = 0,
+		lamps = {}, lamp_ = 0, power = 0, parts = {}, frames = {}, n = 0, sets = 0,
 	}, Canvas) :: any
 	return self
 end
@@ -95,7 +102,7 @@ function Canvas.begin(self: Canvas)
 	for _, pool in self.pools do
 		pool.used = 0
 	end
-	self.cone_, self.ring_, self.lamp_, self.n = 0, 0, 0, 0
+	self.cone_, self.ring_, self.lamp_, self.n, self.power = 0, 0, 0, 0, 0
 end
 
 -- move any part of ours together with the rest, once per frame. cf is measured from the middle of the stage
@@ -124,9 +131,11 @@ function Canvas.finish(self: Canvas)
 			flat.thing.Visible = false
 		end
 	end
-	for i = self.lamp_ + 1, #self.lamps do
-		local lamp = self.lamps[i]
-		if lamp.on then
+	local level = Canvas.level(self.power)
+	for i, lamp in self.lamps do
+		if i <= self.lamp_ then
+			lamp.light.Brightness = lamp.power * level
+		elseif lamp.on then
 			lamp.on = false
 			lamp.light.Enabled = false
 		end
@@ -159,15 +168,18 @@ local function put(self: Canvas, kind: string, mat: string, cf: CFrame, size: Ve
 		pool.list[n] = item
 	end
 	if item.size ~= size then
+		self.sets += 1
 		item.size = size
 		item.part.Size = size
 	end
 	if item.color ~= color then
+		self.sets += 1
 		item.color = color
 		item.part.Color = color
 	end
 	local clear = math.floor((1 - alpha) * 40 + 0.5) / 40
 	if item.clear ~= clear then
+		self.sets += 1
 		item.clear = clear
 		item.part.Transparency = clear
 	end
@@ -183,7 +195,8 @@ function Canvas.post(self: Canvas, cf: CFrame, width: number, height: number, co
 	put(self, "cyl", mat, cf * LIE, Vector3.new(height, width, width), color, alpha)
 end
 
-local function flat(self: Canvas, list: { Flat }, n: number, class: string): any
+-- a cone or a ring. Only what changed is passed on to the engine
+local function flat(self: Canvas, list: { Flat }, n: number, class: string, cf: CFrame, radius: number, color: Color3, alpha: number): Flat
 	local item = list[n]
 	if not item then
 		local thing = (Instance.new :: any)(class)
@@ -191,37 +204,70 @@ local function flat(self: Canvas, list: { Flat }, n: number, class: string): any
 		thing.AlwaysOnTop = false
 		thing.AdornCullingMode = Enum.AdornCullingMode.Never -- the part it hangs on is often behind the camera
 		thing.ZIndex = 0
+		if class == "CylinderHandleAdornment" then
+			thing.Height = 0.06
+		end
 		thing.Parent = self.base
-		item = { thing = thing, on = true }
+		item = { thing = thing, on = true, radius = -1, more = -1, arc = -1, color = Color3.new(), clear = -1 }
+		thing.Color3 = item.color
 		list[n] = item
 	end
+	local thing = item.thing
 	if not item.on then
+		self.sets += 1
 		item.on = true
-		item.thing.Visible = true
+		thing.Visible = true
 	end
-	return item.thing
+	self.sets += 1
+	thing.CFrame = cf * STAND
+	if item.radius ~= radius then
+		self.sets += 1
+		item.radius = radius
+		thing.Radius = radius
+	end
+	if item.color ~= color then
+		self.sets += 1
+		item.color = color
+		thing.Color3 = color
+	end
+	local clear = math.floor((1 - alpha) * 40 + 0.5) / 40
+	if item.clear ~= clear then
+		self.sets += 1
+		item.clear = clear
+		thing.Transparency = clear
+	end
+	return item
 end
 
 function Canvas.cone(self: Canvas, cf: CFrame, radius: number, height: number, color: Color3, alpha: number)
 	self.cone_ += 1
-	local thing = flat(self, self.cones, self.cone_, "ConeHandleAdornment")
-	thing.CFrame = cf * STAND
-	thing.Radius = radius
-	thing.Height = height
-	thing.Color3 = color
-	thing.Transparency = 1 - alpha
+	local item = flat(self, self.cones, self.cone_, "ConeHandleAdornment", cf, radius, color, alpha)
+	if item.more ~= height then
+		self.sets += 1
+		item.more = height
+		item.thing.Height = height
+	end
 end
 
 function Canvas.ring(self: Canvas, cf: CFrame, radius: number, inner: number, color: Color3, alpha: number, arc: number)
 	self.ring_ += 1
-	local thing = flat(self, self.rings, self.ring_, "CylinderHandleAdornment")
-	thing.CFrame = cf * STAND
-	thing.Radius = radius
-	thing.InnerRadius = radius * inner
-	thing.Height = 0.06
-	thing.Angle = arc
-	thing.Color3 = color
-	thing.Transparency = 1 - alpha
+	local item = flat(self, self.rings, self.ring_, "CylinderHandleAdornment", cf, radius, color, alpha)
+	local hole = radius * inner
+	if item.more ~= hole then
+		self.sets += 1
+		item.more = hole
+		item.thing.InnerRadius = hole
+	end
+	if item.arc ~= arc then
+		self.sets += 1
+		item.arc = arc
+		item.thing.Angle = arc
+	end
+end
+
+-- how much of its power each lamp really gets, when all of them together ask for this much
+function Canvas.level(power: number): number
+	return math.min(LAMP, MOST / math.max(power, 0.001))
 end
 
 function Canvas.light(self: Canvas, at: Vector3, color: Color3, range: number, power: number)
@@ -237,7 +283,7 @@ function Canvas.light(self: Canvas, at: Vector3, color: Color3, range: number, p
 		local light = Instance.new("PointLight")
 		light.Shadows = false
 		light.Parent = spot
-		lamp = { light = light, spot = spot, on = true }
+		lamp = { light = light, spot = spot, on = true, power = 0 }
 		self.lamps[n] = lamp
 	end
 	if not lamp.on then
@@ -247,7 +293,8 @@ function Canvas.light(self: Canvas, at: Vector3, color: Color3, range: number, p
 	lamp.spot.Position = at
 	lamp.light.Color = color
 	lamp.light.Range = math.min(range, 60)
-	lamp.light.Brightness = power
+	lamp.power = power
+	self.power += power
 end
 
 -- ───────────────────────── a magnifying glass ─────────────────────────

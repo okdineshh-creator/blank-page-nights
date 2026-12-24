@@ -18,7 +18,7 @@ type Limb = { part: BasePart, bone: number, offset: CFrame, shape: any, color: C
 type Body = { sheet: Sheet, limbs: { Limb }, model: Model, line: Highlight?, away: boolean }
 
 -- Tuning for the real engine in one place. Change these after the first look in Studio, not the show.
-local TUNE = { sun = 1.15, ambient = 1, bloom = 0.7, bloomSize = 26, bloomFrom = 1.35, lamps = 1.1 }
+local TUNE = { sun = 1.15, ambient = 1, bloom = 0.7, bloomSize = 26, bloomFrom = 1.35 }
 
 local ORIGIN = Vector3.new(0, 3000, 0)
 local HIDE = Canvas.Away
@@ -59,6 +59,7 @@ export type Stage = typeof(setmetatable(
 		shake: boolean, -- the player's setting
 		calm: boolean,
 		flash: { color: Color3, alpha: number, at: number }?,
+		flashes: { number }, -- when the last ones were
 		onCue: ((kind: string, a: any, b: any) -> ())?, -- sounds and screen effects
 	},
 	Stage
@@ -72,7 +73,7 @@ function Stage.new(low: boolean, detail: number): Stage
 	return setmetatable({
 		low = low, detail = detail, folder = folder, canvas = canvas, draw = Kit.Draw.new(canvas :: any), zoom = zoom, near = Kit.Draw.new(zoom :: any), ready = false, building = false, broken = nil, open = false, budget = 0.002,
 		rings = {}, pieces = {}, bottle = nil, actor = nil, pose = nil, power = 0, colour = 0, root = nil, kind = "ally", walls = {}, undo = {},
-		grade = nil, glow = nil, shaking = 0, shake = true, calm = false, flash = nil, onCue = nil,
+		grade = nil, glow = nil, shaking = 0, shake = true, calm = false, flash = nil, flashes = {}, onCue = nil,
 	}, Stage) :: any
 end
 
@@ -361,7 +362,15 @@ function Stage.cue(self: Stage, kind: string, a: any, b: any)
 	elseif kind == "shake" then
 		self.shaking = math.max(self.shaking, a)
 	elseif kind == "flash" then
-		self.flash = { color = a, alpha = b, at = os.clock() }
+		-- never more than three in one second, whatever the show asks for
+		local now, times = os.clock(), self.flashes
+		while times[1] and now - times[1] > 1 do
+			table.remove(times, 1)
+		end
+		if #times < 3 then
+			table.insert(times, now)
+			self.flash = { color = a, alpha = b, at = now }
+		end
 	end
 	if self.onCue then
 		self.onCue(kind, a, b)
@@ -372,16 +381,20 @@ end
 -- turns the sun until it shines over the camera's left shoulder, whatever the place's own settings are
 local function aimSun()
 	local want = Vector3.new(-30, 64, -52).Unit
-	local best, clock, lat = -2, 14, 0
+	local best, worst, clock, lat = -2, 2, 14, 0
 	for _, c in { 12.6, 13.2, 13.8, 10.2, 10.8, 11.4 } do
 		for l = -70, 70, 10 do
 			Lighting.ClockTime = c
 			Lighting.GeographicLatitude = l
 			local dot = Lighting:GetSunDirection():Dot(want)
+			worst = math.min(worst, dot)
 			if dot > best then
 				best, clock, lat = dot, c, l
 			end
 		end
+	end
+	if best - worst < 0.01 then
+		clock, lat = 14, 0 -- the sun did not answer: plain afternoon light
 	end
 	Lighting.ClockTime = clock
 	Lighting.GeographicLatitude = lat
@@ -435,15 +448,15 @@ local function takeLight(self: Stage)
 	end)
 end
 
-local function light(self: Stage, mood: Show.Mood)
+local function light(self: Stage, mood: Show.Mood, contrast: number, saturation: number)
 	Lighting.Ambient = mood.ambient
 	Lighting.OutdoorAmbient = mood.ambient
 	Lighting.Brightness = mood.sunPower * TUNE.sun
 	Lighting.ColorShift_Top = Color3.new():Lerp(mood.sun, 0.3)
 	local grade, glow = self.grade, self.glow
 	if grade then
-		grade.Contrast = mood.contrast
-		grade.Saturation = mood.saturation
+		grade.Contrast = contrast
+		grade.Saturation = saturation
 		grade.TintColor = mood.tint
 	end
 	if glow then
@@ -529,7 +542,7 @@ function Stage.frame(self: Stage, show: Show.Show, dt: number)
 		end
 	end
 	canvas:finish()
-	light(self, show.mood)
+	light(self, show.mood, show:picture())
 	aim(self, show.shot, dt)
 end
 

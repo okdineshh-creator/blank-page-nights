@@ -188,6 +188,19 @@ function Show.color(self: Show, order: number?): Color3
 	return RARITY[ORDER[order or self.win.order]].color
 end
 
+-- When a great find arrives the picture is only ink and paper for a blink, then the colour hits.
+local function blink(self: Show): number
+	return if self.win.order >= 4 and not self.calm then 0.085 else 0 -- seconds
+end
+-- contrast and saturation of the picture right now
+function Show.picture(self: Show): (number, number)
+	local from = self.len.climb * 0.62
+	if self.phase == "climb" and self.t >= from and self.t < from + blink(self) then
+		return if self.bright then -6 else 5, -1 -- white lines on black, in every wing
+	end
+	return self.mood.contrast, self.mood.saturation
+end
+
 -- true in the one frame where the phase clock passes `time`
 local function passed(self: Show, time: number): boolean
 	return self.before < time and self.t >= time
@@ -449,7 +462,9 @@ function Show.update(self: Show, dt: number)
 			if passed(self, gateTime(self, g)) then
 				hand:cue("sound", "library.gate", 0.85 + g * 0.11)
 				hand:cue("shake", 0.18 + g * 0.09)
-				hand:cue("flash", self:color(g), 0.12 + g * 0.05)
+				if g == self:gates() or not self.short then -- a quick pull passes them too fast to flash for each
+					hand:cue("flash", self:color(g), 0.12 + g * 0.05)
+				end
 				if g >= 4 then
 					hand:cue("split", 0.2 + g * 0.08)
 				end
@@ -490,11 +505,13 @@ function Show.update(self: Show, dt: number)
 			end
 			hand:cue("clip", "climb", len.climb * 0.62)
 		end
+		if passed(self, len.climb * 0.62 + blink(self)) then
+			hand:cue("flash", self:color(), 0.2 + self.win.order * 0.06)
+		end
 		if passed(self, len.climb * 0.62) then
 			hand:cue("clip", "arrive", 0)
 			hand:cue("sound", "library.colour", 1)
 			hand:cue("sound", "library." .. self.win.rarity, 1)
-			hand:cue("flash", self:color(), 0.2 + self.win.order * 0.06)
 			hand:cue("shake", 0.2 + self.win.order * 0.06)
 		end
 		if self.t >= len.climb then
@@ -1017,8 +1034,8 @@ local function clouds(self: Show, d: Draw, alpha: number)
 			d:box(cf * CF(0, 0, -0.5), V3(0.34, 0.3, 2.3), OLD, alpha, "smooth")
 		end
 	else
-		-- the fire burns in the colour of a rare find
-		local k0, own = awe(self), self:color()
+		-- from epic on the fire burns in the colour of the find. A little of it would only turn the flames to mud
+		local k0, own = if self.win.order >= 4 then awe(self) else 0, self:color()
 		local deep, mid, hot = EMBER:Lerp(own:Lerp(INK, 0.25), k0), FIRE:Lerp(own, k0), HOT:Lerp(own:Lerp(WHITE, 0.6), k0)
 		d:sparks(CF(0, -18, 0), (self.clock * 0.5) % 1 * 2.6, { n = 16, seed = math.floor(self.clock * 0.5), color = hot, color2 = deep, speed = 17, spread = 0.35, gravity = -3, size = 0.4, life = 2.6, from = 0 })
 		d:motes(CF(0, -14, 0), self.clock, { n = 46, radius = 30, height = 48, color = mid, size = 0.42, period = 4.4, spin = 0.12, alpha = alpha })

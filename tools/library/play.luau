@@ -2,7 +2,7 @@
 -- Plays the real summon show without Roblox and writes what is on stage to a scene file for view.js.
 --   lune run tools/library/play -- <plan.json> <scene.json>
 -- plan = { win = { kind, id, isNew, star } or items = { several of them }, source, device, bright, short, calm, low, size = {w,h}, fps, taps = seconds between taps,
---          from, to (film) or shots = { { at = seconds, label } } (stills) }
+--          from, to, wipe = strokes of ink at both ends, hold = seconds on the card, listAt = when the list of ten opens (film; fps must divide 60) or shots = { { at = seconds, label } } (stills) }
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -43,7 +43,7 @@ end
 local Recorder = {}
 Recorder.__index = Recorder
 function Recorder.new(low)
-	return setmetatable({ list = {}, low = low == true }, Recorder)
+	return setmetatable({ list = {}, low = low == true, lamps = {}, power = 0 }, Recorder)
 end
 function Recorder:shape(k, cf, size, color, alpha, mat)
 	table.insert(self.list, { k = k, p = cfList(cf), s = { round(size.X), round(size.Y), round(size.Z) }, c = hex(color), a = round(alpha), m = mat })
@@ -58,7 +58,19 @@ function Recorder:ring(cf, radius, inner, color, alpha, arc)
 	table.insert(self.list, { k = "ring", p = cfList(cf), r = round(radius), i = round(inner), c = hex(color), a = round(alpha), arc = math.floor(arc) })
 end
 function Recorder:light(at, color, range, power)
-	table.insert(self.list, { k = "light", p = { round(at.X), round(at.Y), round(at.Z) }, c = hex(color), r = range, power = round(power) })
+	if #self.lamps < 8 then
+		local lamp = { k = "light", p = { round(at.X), round(at.Y), round(at.Z) }, c = hex(color), r = math.min(range, 60), power = power }
+		table.insert(self.lamps, lamp)
+		table.insert(self.list, lamp)
+		self.power += power
+	end
+end
+-- the same limit on all lamps as in the game
+function Recorder:finish()
+	local level = Canvas.level(self.power)
+	for _, lamp in self.lamps do
+		lamp.power = round(lamp.power * level)
+	end
 end
 
 local detail = if plan.low then 1 else 3
@@ -202,6 +214,8 @@ function Pen:zone(name, x, y, w, h)
 end
 
 local dt = 1 / 60
+local WIPE = 0.3
+local ending -- when the closing strokes of ink began
 local nextTap = 0.9
 local flashLeft = 0
 local most, mostAt = 0, 0
@@ -288,13 +302,19 @@ local function capture()
 	else
 		hide(actor)
 	end
+	rec:finish()
 	frame.fx = rec.list
 	local s = show.shot
 	frame.cam = { p = { round(s.pos.X), round(s.pos.Y), round(s.pos.Z) }, l = { round(s.look.X), round(s.look.Y), round(s.look.Z) }, f = round(s.fov), roll = round(s.roll) }
 	local m = show.mood
-	frame.env = { ambient = hex(m.ambient), sun = hex(m.sun), sunPower = round(m.sunPower), back = hex(m.back), bloom = round(m.bloom), contrast = round(m.contrast), saturation = round(m.saturation), tint = hex(m.tint) }
+	local contrast, saturation = show:picture()
+	frame.env = { ambient = hex(m.ambient), sun = hex(m.sun), sunPower = round(m.sunPower), back = hex(m.back), bloom = round(m.bloom), contrast = round(contrast), saturation = round(saturation), tint = hex(m.tint) }
 	local p = pen()
 	Card.draw(p, show, card)
+	if plan.wipe then
+		-- how the game opens and closes the show
+		Card.wipe(p, if ending then (clock - ending) / WIPE else 1 - clock / WIPE, not ending)
+	end
 	frame.ui = p.list
 	frame.uik = p.k
 	if flash and not plan.calm and clock - flash.at < 0.32 then
@@ -342,8 +362,14 @@ else
 		if ticks % every == 0 and clock >= (plan.from or 0) then
 			table.insert(scene.frames, capture())
 		end
-		if show.phase == "card" and show.t > (plan.hold or 3.5) then
-			break
+		if plan.listAt and show.phase == "card" and show.t > plan.listAt then
+			show:list()
+		end
+		if (show.phase == "card" and not plan.listAt or show.phase == "list") and show.t > (plan.hold or 3.5) then
+			if not plan.wipe or ending and clock - ending > WIPE + 0.1 then
+				break
+			end
+			ending = ending or clock
 		end
 	end
 end

@@ -69,6 +69,13 @@ local function phone(options)
 	air.Density = 0.4
 	air.Parent = lighting
 	local p = { sim = sim, me = me, remotes = remotes, lighting = lighting, bloom = bloom, air = air }
+	if options.detail then -- 1 weak phone, 2 phone, 3 computer
+		local Stage = sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Stage")
+		local new = Stage.new
+		Stage.new = function()
+			return new(options.detail == 1, options.detail)
+		end
+	end
 	p.get = Harness.client(sim, me)
 	p.Library = sim:need("StarterPlayer/StarterPlayerScripts/Client/Library")
 	p.Actions = p.get("Actions")
@@ -103,10 +110,24 @@ local function phone(options)
 		list.gui = me.PlayerGui:FindFirstChild("LibraryShow") == nil or me.PlayerGui.LibraryShow.Enabled == false
 		return list
 	end
+	-- the world may still be fading its own light, so numbers only have to be very close
+	local function near(a, b)
+		if type(a) ~= "string" or type(b) ~= "string" then
+			return a == b
+		end
+		local x, y = string.split(a, ", "), string.split(b, ", ")
+		for i, one in x do
+			local m, n = tonumber(one), tonumber(y[i] or "")
+			if not (m and n and math.abs(m - n) < 0.002) and one ~= y[i] then
+				return false
+			end
+		end
+		return #x == #y
+	end
 	function p.same(what, before)
 		local now = p.look()
 		for name, value in before do
-			check(`{what}: {name} is put back`, now[name] == value, `{value} became {now[name]}`)
+			check(`{what}: {name} is put back`, near(now[name], value), `{value} became {now[name]}`)
 		end
 	end
 	-- words on the screen now
@@ -271,6 +292,54 @@ run("skip", function()
 	errors(p)
 end)
 
+-- the Studio keys, and with them every finished beast, knight and book in the real show. Two halves, side by side
+for half, name in { "samples", "samples2" } do
+	run(name, function()
+		local p = phone()
+		p.sim:run(3)
+		local before = p.look()
+		local Samples = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Samples")
+		local Wins = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Wins")
+		local real, last = Samples.next, nil
+		Samples.next = function(long)
+			last = real(long)
+			return last
+		end
+		local input = Sim.signalOf(p.sim.game:GetService("UserInputService"), "InputBegan")
+		local all, done = Samples.count(), 0
+		for i = 1, all do
+			if i % 2 ~= half % 2 then
+				real(false) -- the other half
+				continue
+			end
+			local long = i == half
+			input:Fire({ UserInputType = Enum.UserInputType.Keyboard, KeyCode = if long then Enum.KeyCode.J else Enum.KeyCode.K }, false)
+			p.sim:run(if long then 1.2 else 0.5)
+			check("the key starts it", p.Library.busy() and last ~= nil)
+			local title, button = "ten at once", `See all {#last.items}`
+			if #last.items == 1 then
+				title, button = Wins.read(last.items[1]).name, "Continue"
+			end
+			p.press("skip")
+			local time = wait(p, button, false, 12)
+			check(`{title}: reaches the card`, time < 12, time)
+			check(`{title}: the name is on it`, #last.items > 1 or p.words()[title])
+			for _ = 1, 3 do -- ten books show a list first
+				p.press("close")
+				p.sim:run(0.8)
+				if not p.Library.busy() then
+					break
+				end
+			end
+			check(`{title}: closes`, not p.Library.busy())
+			done += 1
+		end
+		print(`  {done} of {all} samples`)
+		p.same("after the samples", before)
+		errors(p)
+	end)
+end
+
 run("early", function()
 	-- a result before the set is built and before the save has arrived
 	local p = phone()
@@ -301,6 +370,92 @@ run("ten", function()
 	p.press("close")
 	p.sim:run(1)
 	check("free again", not p.Library.busy())
+	errors(p)
+end)
+
+-- how much work the heaviest shows are for the engine: parts moved and properties changed in one frame
+run("speed", function()
+	for detail, kind in { "weak phone", "phone", "computer" } do
+		local p = phone({ detail = detail })
+		p.sim:run(9)
+		local Stage = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Stage")
+		local real, frames, moved, sets, mostMoved, mostSets, when, last = Stage.frame, 0, 0, 0, 0, 0, "", 0
+		local set, flash, flashes, together = nil, nil, {}, 0
+		Stage.frame = function(self, show, dt)
+			real(self, show, dt)
+			set = self
+			if self.flash and self.flash ~= flash then
+				flash = self.flash
+				table.insert(flashes, flash.at)
+				local n = 0
+				for _, at in flashes do
+					n += if flash.at - at < 1 then 1 else 0
+				end
+				together = math.max(together, n)
+			end
+			local canvas = self.canvas
+			local now = canvas.sets - last
+			last = canvas.sets
+			if show.clock > 0.1 then -- the first frame fills the pools behind the curtain
+				frames += 1
+				moved += canvas.n
+				sets += now
+				mostMoved = math.max(mostMoved, canvas.n)
+				if now > mostSets then
+					mostSets, when = now, string.format("%s %.2f", show.phase, show.t)
+				end
+			end
+		end
+		for _, result in { BEAST, ALLY } do
+			p.reveal(result)
+			local name = if result == BEAST then "Puddle" else "Ringer"
+			wait(p, name, true, 60)
+			wait(p, "Continue", false, 5)
+			p.press("close")
+			p.sim:run(1.5)
+		end
+		Stage.frame = real
+		local parts = 0
+		for _, thing in set.folder:GetDescendants() do
+			parts += if thing:IsA("BasePart") then 1 else 0
+		end
+		print(string.format("  %s: %d parts, %.0f moved and %.0f values changed per frame, at most %d and %d (%s)", kind, parts, moved / frames, sets / frames, mostMoved, mostSets, when))
+		check("light enough", mostMoved < 260 + detail * 240 and mostSets < 300 + detail * 300)
+		check("never more than three flashes in a second", #flashes > 3 and together <= 3, together)
+		errors(p)
+	end
+end)
+
+run("scene", function()
+	-- the scene of an ultimate still has the camera when a result arrives
+	local p = phone()
+	p.sim:run(3)
+	local Scene = p.get("Stage")
+	local asked, free = false, false
+	local busy, release = Scene.busy, Scene.release
+	Scene.busy = function()
+		return not free
+	end
+	Scene.release = function()
+		asked = true
+	end
+	p.reveal(ALLY)
+	p.sim:run(0.5)
+	check("asks for the camera", asked)
+	check("waits for it", p.sim.camera.CameraType.Name ~= "Scriptable")
+	free = true
+	p.sim:run(0.3)
+	check("takes it once it is free", p.sim.camera.CameraType.Name == "Scriptable")
+	free = false
+	p.press("skip")
+	wait(p, "Continue", false, 5)
+	p.press("close")
+	p.sim:run(1)
+	p.reveal(ALLY)
+	p.sim:run(1.6)
+	check("does not wait for ever", p.sim.camera.CameraType.Name == "Scriptable")
+	Scene.busy, Scene.release = busy, release
+	p.Library.stop()
 	errors(p)
 end)
 

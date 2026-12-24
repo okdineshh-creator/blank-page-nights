@@ -22,10 +22,12 @@ local Show = require(script.Show)
 local Stage = require(script.Stage)
 local Wins = require(script.Wins)
 
-export type Result = { source: string, items: { Wins.Item }, aspect: string?, before: number?, pity: number? }
+-- long is only set by the samples in Studio
+export type Result = { source: string, items: { Wins.Item }, aspect: string?, before: number?, pity: number?, long: boolean? }
 
 local STEP = "LibraryShow"
 local PATIENCE = 20 -- seconds the finished card waits before it closes by itself
+local CLOSE, OPEN = 0.26, 0.32 -- seconds the strokes of ink need to cover the screen and to leave it
 local KEYS = {
 	Enum.KeyCode.Space, Enum.KeyCode.E, Enum.KeyCode.Return, Enum.KeyCode.F, Enum.KeyCode.ButtonA, Enum.KeyCode.ButtonR2,
 	Enum.KeyCode.X, Enum.KeyCode.Q, Enum.KeyCode.Backspace, Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonB, Enum.KeyCode.R, Enum.KeyCode.ButtonY,
@@ -41,11 +43,12 @@ local queue: { Result } = {}
 local running = false
 local turn = 0 -- goes up whenever a show ends, so a stopped one never carries on
 local undo: { () -> () } = {}
+local held = false -- the show has the buttons, the camera and the light
 local show: Show.Show? = nil
 local info: Card.Info? = nil
 local answer: string? = nil -- the button that was pressed: close again
 local asked = 0 -- when another vessel was asked for
-local veil = { alpha = 0, from = 0, to = 0, t = 0, time = 0 } -- the black curtain
+local veil = { alpha = 0, from = 0, to = 0, t = 0, time = 0 } -- the curtain of ink: 0 open, 1 closed
 local slow = 0 -- seconds of bad frame rate in a row
 local seen = false -- the long version has played on this visit
 
@@ -69,6 +72,15 @@ end
 local function view(): any
 	local State = part("State")
 	return (State and State.view) or {}
+end
+-- is a cutscene using the camera?
+local function filming(): boolean
+	local scene = part("Stage")
+	if not scene or not scene.busy then
+		return false
+	end
+	local ok, on = pcall(scene.busy)
+	return ok and on == true
 end
 local function setting(name: string): string?
 	local settings = view().settings
@@ -147,6 +159,7 @@ local function still(): Enum.ContextActionResult
 end
 
 local function hold()
+	held = true
 	local UI = screens()
 	tell(UI, "close")
 	tell(UI, "hud", false)
@@ -194,6 +207,19 @@ local function release()
 	undo = {}
 end
 
+-- gives everything back. Safe to call twice
+local function leave()
+	if stage then
+		stage:close()
+	end
+	if held then
+		held = false
+		tell(part("Sound"), "music", nil)
+		release()
+		tell(part("World"), "refresh") -- the area may have changed meanwhile, and its light with it
+	end
+end
+
 -- ───────────────────────── every frame ─────────────────────────
 local function cue(kind: string, a: any, b: any)
 	if kind == "sound" then
@@ -204,6 +230,8 @@ local function cue(kind: string, a: any, b: any)
 		tell(part("Sound"), "duck", a)
 	elseif kind == "split" and not isCalm() then
 		tell(part("Screen"), "split", a)
+	elseif kind == "shake" and a > 0.15 then
+		tell(part("Screen"), "buzz", a) -- in the hand
 	end
 end
 
@@ -230,7 +258,7 @@ local function frame(dt: number)
 			veil.time = 0
 		end
 	end
-	pen:curtain(veil.alpha)
+	pen:curtain(if set.calm or veil.alpha >= 1 then veil.alpha else 0)
 	pen:begin()
 	local now, words = show, info
 	if now and words and set.open then
@@ -246,6 +274,9 @@ local function frame(dt: number)
 			set.canvas.low, set.draw.low = true, true -- fewer sparks and pages from here on
 		end
 	end
+	if not set.calm and veil.alpha < 1 then
+		Card.wipe(pen :: any, veil.alpha, veil.to < veil.from)
+	end
 	pen:finish()
 end
 
@@ -260,7 +291,7 @@ local function step(dt: number)
 	end
 end
 
--- draws the black curtain. Returns false if the show was stopped meanwhile
+-- draws the curtain. Returns false if the show was stopped meanwhile
 local function curtain(to: number, time: number): boolean
 	local mine = turn
 	veil.from, veil.to, veil.t, veil.time = veil.alpha, to, 0, time
@@ -291,10 +322,11 @@ local function perform(result: Result, set: Stage.Stage, pen: Overlay.Overlay)
 	local own = view()
 	local vessel = result.source == "vessel"
 	-- the long version once: the very first vessel, and the very first book
-	local first = if vessel then (own.vessels or 1) <= 1 else result.source == "starter"
-	local short = seen or not first
-	if first then
-		seen = seen or vessel
+	local long = result.long
+	if long == nil then
+		local first = if vessel then (own.vessels or 1) <= 1 else result.source == "starter"
+		long = first and not seen
+		seen = seen or (first and vessel)
 	end
 	local mine = turn
 	show, answer = nil, nil -- the last winner leaves behind the curtain
@@ -313,8 +345,8 @@ local function perform(result: Result, set: Stage.Stage, pen: Overlay.Overlay)
 		all = if #wins > 1 then wins else nil,
 		waiting = false,
 	}
-	veil.from, veil.to, veil.t, veil.time = 1, 0, 0, 0.12
-	show = Show.new(set :: any, win, { bright = result.aspect ~= "burning", short = short, calm = set.calm, aspect = pen.w / pen.h, others = if #wins > 1 then wins else nil })
+	veil.from, veil.to, veil.t, veil.time = 1, 0, 0, OPEN
+	show = Show.new(set :: any, win, { bright = result.aspect ~= "burning", short = not long, calm = set.calm, aspect = pen.w / pen.h, others = if #wins > 1 then wins else nil })
 	local ended = 0
 	while true do
 		local dt = task.wait()
@@ -347,11 +379,7 @@ local function finish()
 	turn += 1
 	RunService:UnbindFromRenderStep(STEP)
 	show, info, answer = nil, nil, nil
-	if stage then
-		stage:close()
-	end
-	tell(part("Sound"), "music", nil)
-	release()
+	leave()
 	if overlay then
 		overlay:show(false)
 	end
@@ -383,24 +411,35 @@ end
 local function run()
 	local pen, set = overlay :: Overlay.Overlay, stage :: Stage.Stage
 	veil.alpha, veil.time, slow = 0, 0, 0
+	set.calm = isCalm()
 	pen:show(true)
 	RunService:BindToRenderStep(STEP, Enum.RenderPriority.Camera.Value + 1, step)
 	hold()
-	if not curtain(1, 0.16) then
+	tell(part("Stage"), "release") -- the scene of an ultimate may still have the camera
+	if not curtain(1, CLOSE) then
 		return
 	end
-	local mine = turn
+	local mine, since = turn, os.clock()
+	while filming() and os.clock() - since < 1 do
+		task.wait()
+		if turn ~= mine then
+			return
+		end
+	end
 	-- usually built long ago; if not, hurry
 	set.budget = 0.014
 	set:prepare()
 	if turn ~= mine then
 		return
 	end
+	if isLow() then
+		set.canvas.low, set.draw.low = true, true -- the setting may have changed since the set was built
+	end
 	pen:measure()
 	set:begin()
 	local opening = true
 	while queue[1] do
-		if not opening and not curtain(1, 0.12) then
+		if not opening and not curtain(1, CLOSE) then
 			return
 		end
 		opening = false
@@ -409,12 +448,10 @@ local function run()
 			return
 		end
 	end
-	if curtain(1, 0.18) then
+	if curtain(1, CLOSE) then
 		show, info = nil, nil
-		set:close()
-		tell(part("Sound"), "music", nil)
-		release()
-		if curtain(0, 0.25) then
+		leave()
+		if curtain(0, OPEN) then
 			finish()
 			if queue[1] then
 				Library.play(nil) -- something came in while the curtain opened
@@ -451,9 +488,23 @@ function Library.stop()
 	end
 end
 
+-- K plays a sample, J the long version that a player sees once
+local function studioKeys()
+	UserInputService.InputBegan:Connect(function(input: InputObject, typing: boolean)
+		local long = input.KeyCode == Enum.KeyCode.J
+		if not typing and not running and (long or input.KeyCode == Enum.KeyCode.K) then
+			Library.play(require(script.Samples).next(long))
+		end
+	end)
+	print("[Endless Library] Only in Studio: K plays a sample summon, a different one every time. J plays the long first one.")
+end
+
 function Library.start()
 	if stage then
 		return
+	end
+	if RunService:IsStudio() then
+		studioKeys()
 	end
 	local pen = Overlay.new(Players.LocalPlayer:WaitForChild("PlayerGui"))
 	pen.onTap = tap

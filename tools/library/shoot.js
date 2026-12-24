@@ -10,7 +10,7 @@ const pw = require("/opt/node-tools/node_modules/playwright");
     const page = await browser.newPage({ viewport: { width: scene.size[0], height: scene.size[1] } });
     page.on("pageerror", (e) => { console.error("page error:", e.message); process.exitCode = 1; });
     page.on("console", (m) => { if (m.type() === "error") console.error("page:", m.text()); });
-    await page.goto("file://" + path.join(__dirname, "page.html"));
+    await page.goto("file://" + path.join(__dirname, "page.html") + (process.env.LAMP ? "?lamp=" + process.env.LAMP : ""));
     await page.waitForFunction("window.ready");
     await page.evaluate((s) => window.load(s), scene);
     return page;

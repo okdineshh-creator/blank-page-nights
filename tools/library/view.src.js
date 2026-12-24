@@ -7,6 +7,14 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
+// Roblox lamps shine at full strength out to about 70% of their range and only then fall to nothing.
+// The strength is matched to a picture of the game in Studio.
+const LAMP = Number(new URLSearchParams(location.search).get("lamp") || 2.5);
+THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replace(
+  /float getDistanceAttenuation\([^)]*\) \{[\s\S]*?\n\}/,
+  "float getDistanceAttenuation( const in float lightDistance, const in float cutoffDistance, const in float decayExponent ) {\n\treturn clamp( cutoffDistance * cutoffDistance / max( lightDistance * lightDistance, 0.01 ) - 1.0, 0.0, 1.0 );\n}",
+);
+
 const canvas = document.createElement("canvas");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.shadowMap.enabled = true;
@@ -166,8 +174,8 @@ function drawFx(items) {
     fx.add(mesh);
   }
   // always the same number of lights, or every change would rebuild the shaders
-  for (let i = 0; i < 6; i++) {
-    const f = lights[i], l = new THREE.PointLight(f ? f.c : "#000", f ? f.power * 26 : 0, f ? f.r * 1.4 : 1, 1.6);
+  for (let i = 0; i < 8; i++) {
+    const f = lights[i], l = new THREE.PointLight(f ? f.c : "#000", f ? f.power * LAMP * Math.PI : 0, f ? f.r : 1);
     if (f) l.position.set(...f.p);
     fx.add(l);
   }

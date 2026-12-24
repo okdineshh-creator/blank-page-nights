@@ -60,7 +60,7 @@ function Overlay.new(parent: Instance): Overlay
 	catch.Size = UDim2.fromScale(1, 1)
 	catch.ZIndex = 1
 	catch.Parent = gui
-	-- black curtain for the first and last moment
+	-- closes the picture for good once the strokes of ink have covered it
 	local cover = Instance.new("Frame")
 	cover.Name = "Curtain"
 	cover.BackgroundColor3 = Theme.Color.ink

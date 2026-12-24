@@ -248,6 +248,31 @@ local function list(pen: Pen, show: any, info: Info)
 	end
 end
 
+-- Strokes of ink sweep over the screen (x from 0 to 1), or off it again when `off`. Between the game and the show.
+local WIPES: { { color: Color3, lead: number } } = { { color = C.gold, lead = 30 }, { color = C.night, lead = 22 }, { color = C.ink, lead = 0 } } -- a gold line runs in front of every stroke
+local TURN = { 3, 6, 1, 5, 2, 7, 4 } -- which stroke comes when
+function Card.wipe(pen: Pen, x: number, off: boolean)
+	if x <= 0 then
+		return
+	end
+	local w, h = pen.w, pen.h
+	local a = math.rad(-16)
+	local cos, sin = math.cos(a), math.sin(a)
+	local long = w * cos + h * math.abs(sin) + 90
+	local step = (w * math.abs(sin) + h * cos) / #TURN
+	for _, layer in WIPES do
+		for i, turn in TURN do
+			local p = at(if off then 1 - x else x, (turn - 1) / #TURN * 0.42, (turn - 1) / #TURN * 0.42 + 0.58)
+			local side = if i % 2 == 0 then 1 else -1
+			-- comes in from one side and leaves on the other
+			local go = if off then Ease.inQuad(p) * (long + 40) else -(1 - Ease.outQuad(p)) * (long + 40)
+			local along = (go + (if off then -layer.lead else layer.lead)) * side
+			local across = (i - (#TURN + 1) / 2) * step
+			pen:box(w / 2 + cos * along - sin * across, h / 2 + sin * along + cos * across, long, step * 1.34, layer.color, 1, { rot = -16 })
+		end
+	end
+end
+
 function Card.draw(pen: Pen, show: any, info: Info)
 	local phase, t, len = show.phase, show.t, show.len
 	local w, h = pen.w, pen.h
@@ -268,9 +293,9 @@ function Card.draw(pen: Pen, show: any, info: Info)
 		size = 24
 	end
 	bars(pen, size)
-	-- comes up out of black
+	-- comes up out of the dark
 	if phase == "enter" then
-		pen:box(w / 2, h / 2, w + 4, h + 4, C.ink, 1 - at(t, 0, 0.45))
+		pen:box(w / 2, h / 2, w + 4, h + 4, C.ink, 0.6 * (1 - at(t, 0, 0.6)))
 	end
 
 	-- title
