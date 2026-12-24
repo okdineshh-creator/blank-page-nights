@@ -33,9 +33,11 @@ Config.Power = {
 	healthPerPower = 5,
 }
 
+-- Levels are places now: 1 to 6 are the six areas, 7 and up the same areas again, stronger. See Rules/Levels.
+-- The lines from max on belong to the old character levels and go away with them.
 Config.Level = {
-	max = 200, -- rebirth is offered at 50; levels keep going for those who wait
-	rebirth = 50,
+	base = 100, early = 2.7, later = 1.5, rebirth = 6,
+	max = 200,
 	xpFirst = 14,
 	xpGrowth = 1.09,
 	-- every rebirth asks for more XP: (1 + rebirths / ease) ^ climb. Steep at first and gentle later, so somebody
@@ -45,6 +47,16 @@ Config.Level = {
 }
 
 Config.Skill = { skill1 = 3, skill2 = 10 } -- level that unlocks each
+
+-- The four spells and their ranks, bought with ink in the lobby. Rules/Skills
+Config.Skills = {
+	start = { basic = 1, skill1 = 0, skill2 = 0, burst = 1 } :: { [string]: number }, -- 0 = has to be learned
+	price = { basic = 50, skill1 = 30, skill2 = 240, burst = 120 } :: { [string]: number }, -- ink for the first rank you buy
+	growth = 1.6, -- each further rank costs this many times more
+	gain = 0.1, -- and makes the spell hit this much harder
+	weight = { basic = 0.5, skill1 = 0.15, skill2 = 0.2, burst = 0.15 } :: { [string]: number }, -- share of all book damage
+	beast = { special = 0.3, ultimate = 0.3 }, -- share of a beast's damage
+}
 
 Config.Cast = {
 	ultimate = 60,
@@ -117,6 +129,7 @@ Config.Fight = {
 
 -- Recommended power inside an area = base x step. Later loops keep climbing.
 Config.Steps = {
+	first = 0.8, -- the easiest round of a level
 	short = { 0.8, 0.9, 1.0, 1.1, 1.25, 1.6 }, -- six rounds
 	long = { 1.0, 1.1, 1.25, 1.4, 1.6, 1.8, 2.0, 2.2, 2.5 }, -- nine rounds
 	wild = 1.15, -- wild beast = captain's step times this
