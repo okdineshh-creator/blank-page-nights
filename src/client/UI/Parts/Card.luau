@@ -1,0 +1,75 @@
+--!strict
+-- A small manga panel with a live model in it: a book, a beast, a knight or a boss. Only a shadow until you have met it.
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Theme = require(Shared:WaitForChild("Theme"))
+local Fit = require(script.Parent.Fit)
+local Button = require(script.Parent.Button)
+local Make = require(script.Parent.Make)
+local Motion = require(script.Parent.Motion)
+local Page = require(script.Parent.Page)
+local Plate = require(script.Parent.Plate)
+local Show = require(script.Parent.Show)
+
+local C = Theme.Color
+local at = Fit.at
+
+local Card = {}
+
+export type Options = {
+	kind: string, id: string, -- Knights Bosses Beasts Grimoires
+	x: number, y: number, w: number, h: number,
+	magic: any, -- the element that colours it
+	name: string?, -- left out on very small cards
+	rarity: string?,
+	met: boolean, -- false = a dark shape on old paper
+	star: number?, mostStars: number?,
+	tier: number?, wait: number?,
+	still: boolean?, -- stands still: for pages with many cards
+}
+export type Card = { box: TextButton, on: (boolean) -> (), beat: () -> () }
+
+function Card.new(parent: Instance, clean: any, o: Options, fn: (() -> ())?): Card
+	local b = Button.bare(parent, at(0, o.w, 0, o.h), at(0, o.x, 0, o.y), fn or function() end, nil, "ui.tap")
+	b.Name = o.name or o.id
+	b.Active = fn ~= nil
+	local met = o.met
+	local panel = Plate.panel(b, UDim2.fromScale(1, 1), UDim2.new(), if met then o.magic.deep else C.oldPage, 2)
+	panel.ClipsDescendants = true
+	local edge = panel:FindFirstChildOfClass("UIStroke") :: UIStroke
+	if met then
+		Plate.rays(panel, UDim2.fromScale(1.4, 1.4), UDim2.fromScale(-0.2, -0.2), o.magic.main, 0.35, 7)
+	else
+		Plate.hatch(panel, UDim2.fromScale(1, 1), UDim2.new(), C.goldDeep, 0.2, 6, 45)
+	end
+	local words = if o.name then math.clamp(o.h * 0.17, 13, 19) else 0
+	clean:add(Show.model(panel, o.kind, o.id, at(1, -4, 1, -4 - words * 0.7), at(0, 2, 0, 2), {
+		tier = o.tier, wait = o.wait, dark = not met, fade = 0.35, still = o.still,
+	}))
+	if o.name then
+		local shade = Make.box(panel, UDim2.fromScale(1, 0.45), UDim2.fromScale(0, 0.55), { BackgroundColor3 = C.ink, ZIndex = 2 })
+		Make.fade(shade, 90, { 0, 0, 1, if met then 0.85 else 0.55 })
+		Page.loud(panel, "label", words, if met then o.name else "Not met", if met then C.white else C.parchment, {
+			Size = at(1, -8, 0, words + 3), Position = at(0, 4, 1, -words - 6), TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3,
+		})
+	end
+	if o.rarity and met then
+		local gem = Plate.gem(panel, at(0, 11, 0, 11), 11, (Theme.Rarity :: any)[o.rarity].color, { ZIndex = 4, Name = "Rarity" })
+		Make.stroke(gem, C.ink, 1.6)
+	end
+	if o.star and o.star > 0 then
+		Page.stars(panel, o.star, o.mostStars or o.star, at(0, 5, 0, if o.rarity then 25 else 10), 8)
+	end
+	return {
+		box = b,
+		on = function(chosen: boolean)
+			edge.Color = if chosen then C.gold else C.ink
+			edge.Thickness = math.max(1, (if chosen then 3.4 else 2) * Fit.unit)
+			b.ZIndex = if chosen then 3 else 1
+		end,
+		beat = function()
+			Motion.beat(b, 1.1)
+		end,
+	}
+end
+
+return Card

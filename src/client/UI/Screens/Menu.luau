@@ -1,0 +1,124 @@
+--!strict
+-- Opens the book at the right page and keeps track of where the player is.
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
+local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
+local Parts = script.Parent.Parent.Parts
+local Fit = require(Parts.Fit)
+local Link = require(Parts.Link)
+local Ready = require(Parts.Ready)
+local Spread = require(Parts.Spread)
+
+local Menu = { changed = Signal.new() } -- fires with true when the book opens and false when it closes
+
+local TABS = {
+	{ id = "home", word = "You", icon = "power" },
+	{ id = "map", word = "Map", icon = "map" },
+	{ id = "book", word = "Book", icon = "book" },
+	{ id = "team", word = "Team", icon = "beast" },
+	{ id = "shop", word = "Shop", icon = "crown" },
+	{ id = "more", word = "More", icon = "settings" },
+}
+-- which file draws a page, which tab it belongs to, and the page a tab opens
+local PAGES: { [string]: { file: string, tab: string } } = {
+	home = { file = "Home", tab = "home" }, rebirth = { file = "Rebirth", tab = "home" }, welcome = { file = "Welcome", tab = "home" },
+	map = { file = "Map", tab = "map" },
+	book = { file = "Grimoire", tab = "book" }, altar = { file = "Altar", tab = "book" }, library = { file = "Vessel", tab = "book" },
+	beasts = { file = "Beasts", tab = "team" }, allies = { file = "Allies", tab = "team" },
+	shop = { file = "Shop", tab = "shop" },
+	settings = { file = "Settings", tab = "more" }, boards = { file = "Boards", tab = "more" }, collection = { file = "Collection", tab = "more" },
+}
+local FIRST = { home = "home", map = "map", book = "book", team = "beasts", shop = "shop", more = "boards" }
+local ORDER = { "home", "rebirth", "map", "book", "altar", "library", "beasts", "allies", "shop", "boards", "collection", "settings" }
+
+local spread: Spread.Spread? = nil
+local clean = Clean.new()
+local current: string? = nil
+local detail: any = nil
+
+local function marks()
+	if not spread then
+		return
+	end
+	local r = Ready.of(Link.State and Link.State.view)
+	spread:mark("home", r.rebirth == true)
+	spread:mark("book", r.book or r.library or false)
+	spread:mark("team", r.allies or r.beasts or false)
+end
+
+local function draw(api: any)
+	clean:clean()
+	local page = PAGES[current :: string]
+	local module = script.Parent:FindFirstChild(page.file)
+	if not module or not spread then
+		warn(`UI: there is no page called {page.file} yet`)
+		return
+	end
+	local ok, problem = pcall(function()
+		(require :: any)(module).build(spread, clean, api, detail)
+	end)
+	if not ok then
+		warn(`UI: {page.file} could not be drawn: {problem}`)
+	end
+	if Link.State then
+		clean:add(Link.State.on("*", marks))
+	end
+	marks()
+end
+
+function Menu.isOpen(): boolean
+	return spread ~= nil
+end
+function Menu.current(): string?
+	return current
+end
+
+function Menu.close()
+	local s = spread
+	spread, current, detail = nil, nil, nil
+	clean:clean()
+	if s then
+		s:close()
+		Menu.changed:fire(false)
+	end
+end
+
+function Menu.open(api: any, name: string, more: any?)
+	local page = PAGES[name]
+	if not page or Link.showing() then
+		return
+	end
+	detail = more
+	local before = current
+	current = name
+	if not spread then
+		spread = Spread.open(TABS, page.tab, function(tab)
+			Menu.open(api, (FIRST :: any)[tab])
+		end, Menu.close)
+		Menu.changed:fire(true)
+	elseif before ~= name then
+		local back = (table.find(ORDER, before or "") or 0) > (table.find(ORDER, name) or 0)
+		spread:turn(page.tab, back)
+	else
+		return
+	end
+	draw(api)
+end
+
+-- the screen changed size: build the same page again
+function Menu.again(api: any)
+	local name, more = current, detail
+	if name and spread then
+		clean:clean()
+		spread:close()
+		spread = nil
+		Menu.open(api, name, more)
+	end
+end
+
+Menu.pages = PAGES
+Menu.compact = function(): boolean
+	return Fit.kind == "phone"
+end
+
+return Menu
