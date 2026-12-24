@@ -56,6 +56,20 @@ local function fill(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	end
 end
 
+-- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
+local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number, rank: number)
+	-- three panes of glass
+	for i = 0, 2 do
+		local color = if rank >= 4 and i ~= 1 then GOLD else PANES[(i + (if up > 0 then 0 else 2)) % 4 + 1]
+		p:box(x - out * (if i == 2 then 0.32 else 0.04), y - up * (if i == 1 then 0.32 else 0.04), 0.23, 0.23, 45, color)
+	end
+end
+local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
+	-- beads that have not cooled yet
+	d:ball(at, w * (0.62 + 0.05 * math.sin(t * 6 + i)), PANES[i % 4 + 1], a)
+	d:ball(at * CFrame.new(-w * 0.12, w * 0.14, w * 0.24), w * 0.2, Color3.new(1, 1, 1), a)
+end
+
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local lit = rank >= 2
@@ -213,7 +227,7 @@ return function(s: Kit.Builder, tier: number?)
 	local UP = CFrame.Angles(math.pi / 2, 0, 0)
 	s:aura(function(d, t, c)
 		local heat, ring, many = Binding.drive(c)
-		Ink.show(b, d, t, c, { blow, fill }, { hot = heat, shine = HOT, words = LINE })
+		Ink.show(b, d, t, c, { blow, fill }, { rank = rank, corner = corner, sign = sign, hot = heat, shine = HOT, words = LINE })
 		local power = c.power
 		local spine = c.bone("Spine")
 		-- drops gather under both sills, stretch, and let go

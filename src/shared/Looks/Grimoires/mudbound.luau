@@ -76,12 +76,28 @@ local function paws(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	end
 end
 
+-- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
+local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number, rank: number)
+	-- a small mushroom grows in every corner
+	local cap = if rank >= 4 then Color3.fromHex("FFC83F") else CAP
+	local px, py = x - out * 0.14, y - (if up > 0 then 0.36 else 0.04)
+	p:line(px, py, px, py + 0.24, 0.15, BONE)
+	p:oval(px, py + 0.3, 0.52, 0.34, 0, cap, 1, 0.012)
+	p:oval(px - 0.08, py + 0.33, 0.12, 0.1, 0, BONE, 1, 0.04)
+end
+local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
+	-- spores
+	local size = w * (0.42 + 0.1 * math.sin(t * 6 + i * 2))
+	d:ball(at, size, LIME, a)
+	d:ball(at * CFrame.new(w * 0.5, -w * 0.4, 0), size * 0.5, PALE, a)
+end
+
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	s:palette({
 		stone = "8F8270", stoneLight = "B3A68E", stoneDeep = "5C5146", mud = "6B4328", mudDeep = "472B1B", root = "93653A", rootPale = "C69A5E", moss = "7FA636", mossLight = "B4D653", mossPale = "E9F5B4", bone = "F1E4C0", boneDeep = "C9B083",
-		cap = "E8663A", capPale = "FFF0D6", stem = "F4E3C2", worm = "F08F86", wormPale = "FFC0B2", page = "EBD7A6", pageEdge = "B7935C", pageLine = "8A6538", ink = "6B4328", lime = "C6E85A",
-		copper = if rank >= 4 then "FFC23C" else "C9783C", crystal = "D8F27A", crystalDeep = "8FBF3A", petal = "FFE27A",
+		cap = "E8663A", capPale = "FFF0D6", stem = "F4E3C2", worm = "F08F86", wormPale = "FFC0B2", page = "DFCA96", pageEdge = "B7935C", pageLine = "8A6538", ink = "6B4328", lime = "C6E85A",
+		copper = if rank >= 4 then "FFC23C" else "C9783C", crystal = "B5DA4C", crystalDeep = "82B234", petal = "FFE27A",
 	})
 	local b = Binding.new(s, { w = 2.0, thick = 0.66, pw = 1.6, ph = 1.96, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 
@@ -273,7 +289,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── aura: crumbs, pebbles and glow worms ─────
 	s:aura(function(d, t, c)
 		local strong, ring, dirt = Binding.drive(c)
-		Ink.show(b, d, t, c, { snail, patch, paws }, { hot = strong, shine = LIME, words = LINE })
+		Ink.show(b, d, t, c, { snail, patch, paws }, { rank = rank, corner = corner, sign = sign, hot = strong, shine = LIME, words = LINE })
 		local power = c.power
 		local spine = c.bone("Spine")
 		-- crumbs keep falling off the foot

@@ -72,6 +72,22 @@ local function whirl(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	r:oval(0, 0.44, 0.24, 0.24, 0, BOLT, k, 0.04)
 end
 
+-- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
+local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number, rank: number)
+	-- a bolt in every corner
+	local color = if rank >= 4 then RED else BOLT
+	p:line(x, y, x - out * 0.34, y - up * 0.1, 0.17, color, 1, 0.01)
+	p:line(x - out * 0.34, y - up * 0.1, x - out * 0.2, y - up * 0.32, 0.15, color, 1, 0.01)
+	p:line(x - out * 0.2, y - up * 0.32, x - out * 0.62, y - up * 0.5, 0.13, color, 1, 0.01)
+end
+local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
+	local cf = at * CFrame.Angles(0, 0, math.sin(t * 4 + i) * 0.2)
+	local bright = if (t * 3 + i * 0.37) % 1 < 0.7 then a else a * 0.3
+	d:box(cf * CFrame.new(w * 0.1, w * 0.28, 0) * CFrame.Angles(0, 0, -0.5), Vector3.new(w * 0.24, w * 0.74, 0.05), BOLT, bright)
+	d:box(cf * CFrame.new(-w * 0.1, -w * 0.28, 0) * CFrame.Angles(0, 0, -0.5), Vector3.new(w * 0.24, w * 0.74, 0.05), BOLT, bright)
+	d:box(cf * CFrame.Angles(0, 0, 0.35), Vector3.new(w * 0.62, w * 0.2, 0.05), BOLT, bright)
+end
+
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local lit = rank >= 2
@@ -223,7 +239,7 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	s:aura(function(d, t, c)
 		local storm, ring, clouds = Binding.drive(c)
-		Ink.show(b, d, t, c, { rain, whirl }, { hot = storm, shine = VIOLET, words = LINE })
+		Ink.show(b, d, t, c, { rain, whirl }, { rank = rank, corner = corner, sign = sign, hot = storm, shine = VIOLET, words = LINE })
 		local power = c.power
 		local spine = c.bone("Spine")
 		local flick = math.floor(t * 16)

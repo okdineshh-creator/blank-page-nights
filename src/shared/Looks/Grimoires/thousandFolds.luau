@@ -70,11 +70,27 @@ local function party(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	end
 end
 
+-- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
+local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number, rank: number)
+	-- the corner is folded over
+	local color = if rank >= 4 then GOLD else RED
+	p:line(x, y - up * 0.56, x - out * 0.56, y, 0.12, INK)
+	p:line(x, y - up * 0.3, x - out * 0.3, y, 0.24, color, 1, 0.004)
+	p:oval(x - out * 0.03, y - up * 0.03, 0.22, 0.22, 0, color, 1, 0.006)
+end
+local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
+	-- paper stars
+	local cf = at * CFrame.Angles(0, math.sin(t * 2 + i) * 0.7, t * 0.9 + i)
+	local color = if i % 2 == 0 then GOLD else RED
+	d:ball(cf, Vector3.new(w * 1.15, w * 0.32, 0.06), color, a)
+	d:ball(cf, Vector3.new(w * 0.32, w * 1.15, 0.06), color, a)
+end
+
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local gilded = rank >= 4
 	s:palette({
-		paper = "EFE5D2", paperShade = "D9CBB2", crease = "BDAE93", lining = if gilded then "F6B93B" else "CE3650", liningDeep = if gilded then "C98A1E" else "98203A", gold = "F2B83F", goldPale = "FFE6A2", seal = "F2B83F", eye = "2A1B22",
+		paper = "EFE5D2", paperShade = "D9CBB2", crease = "BDAE93", lining = if gilded then "F6B93B" else "CE3650", liningDeep = if gilded then "C98A1E" else "98203A", gold = "E5A733", goldPale = "FFE6A2", seal = "F2B83F", eye = "2A1B22",
 		page = "EADDBF", pageEdge = "C4AF85", pageLine = "A98F6B", ink = "98203A",
 	})
 	local b = Binding.new(s, { w = 1.5, thick = 0.5, pw = 1.34, ph = 1.94, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 } })
@@ -88,7 +104,7 @@ return function(s: Kit.Builder, tier: number?)
 			for _, q in { a, c } do
 				local dx, dy = tip[1] - q[1], tip[2] - q[2]
 				local n = math.sqrt(dx * dx + dy * dy)
-				s:box(bone, { n, 0.055, 0.09 }, { (q[1] + tip[1]) / 2, (q[2] + tip[2]) / 2, 0 }, "gold", { mat = "metal", rot = { 0, 0, math.deg(math.atan2(dy, dx)) }, shadow = false, d = if glow then 1 else 2 })
+				s:box(bone, { n, 0.055, 0.09 }, { (q[1] + tip[1]) / 2, (q[2] + tip[2]) / 2, 0 }, "gold", { rot = { 0, 0, math.deg(math.atan2(dy, dx)) }, shadow = false, d = if glow then 1 else 2 })
 			end
 		end
 	end
@@ -220,7 +236,7 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	s:aura(function(d, t, c)
 		local magic, ring, flock = Binding.drive(c)
-		Ink.show(b, d, t, c, { folding, party }, { hot = magic, shine = GOLD, words = LINE })
+		Ink.show(b, d, t, c, { folding, party }, { rank = rank, corner = corner, sign = sign, hot = magic, shine = GOLD, words = LINE })
 		local power = c.power
 		local spine = c.bone("Spine")
 		for i = 1, if d.low then 2 else 5 do

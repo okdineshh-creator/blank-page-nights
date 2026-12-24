@@ -81,11 +81,6 @@ function Pen.tongue(self: Pen, x0: number, y0: number, x1: number, y1: number, w
 	self:oval(mx, my, x1, y1, width * 0.56, z, depth * 0.8, color, o)
 end
 
--- spike, icicle or candle flame: round foot at the first point, sharp at the second
-function Pen.spike(self: Pen, x0: number, y0: number, x1: number, y1: number, d: number, z: number, color: string, o: Opts?)
-	local len, _, a = line(self, x0, y0, x1, y1)
-	self.s:cone(self.bone, d / 2, len, { x0 * self.side, y0, z }, color, with(o, { 0, 0, a - 90 }))
-end
 -- smooth bent bar through { x, y, z, thickness } points, made of n ovals: roots, gusts, vines, staves
 function Pen.vine(self: Pen, points: { { number } }, n: number, color: any, o: Opts?)
 	local out = {}
@@ -130,6 +125,19 @@ function Pen.tri(self: Pen, a: P2, b: P2, c: P2, z: number, th: number, color: s
 	local fx, fy = p[1] + dx * f, p[2] + dy * f
 	half(self, fx, fy, p[1], p[2], r[1], r[2], z, th, color, o)
 	half(self, fx, fy, q[1], q[2], r[1], r[2], z, th, color, o)
+end
+-- blade, icicle or crown point: a foot `d` wide at the first point, sharp at the second. Two parts, while a cone
+-- costs seven in Roblox
+function Pen.spike(self: Pen, x0: number, y0: number, x1: number, y1: number, d: number, z: number, color: string, o: Opts?, th: number?)
+	local dx, dy = x1 - x0, y1 - y0
+	local k = d / 2 / math.max(0.001, math.sqrt(dx * dx + dy * dy))
+	self:tri({ x0 - dy * k, y0 + dx * k }, { x0 + dy * k, y0 - dx * k }, { x1, y1 }, z, th or d * 0.62, color, o)
+end
+-- half a blade, one part: small barbs and rays. The sign of `d` picks the side that is cut off
+function Pen.shard(self: Pen, x0: number, y0: number, x1: number, y1: number, d: number, z: number, color: string, o: Opts?)
+	local dx, dy = x1 - x0, y1 - y0
+	local k = d / math.max(0.001, math.sqrt(dx * dx + dy * dy))
+	self:corner({ x0, y0 }, { x1, y1 }, { x0 - dy * k, y0 + dx * k }, z, math.abs(d) * 0.8, color, o)
 end
 -- any flat shape without dents, corner by corner
 function Pen.poly(self: Pen, points: { P2 }, z: number, th: number, color: string, o: Opts?)
@@ -555,7 +563,7 @@ function Binding.glow(d: any, c: any, color: Color3, strong: number, power: numb
 	local cover = c.bone("CoverF")
 	local open = Binding.ajar(c)
 	local at = (cover * CFrame.new(1, 0, 1.8)).Position:Lerp((c.bone("Spine") * CFrame.new(0, 0.1, -2.1)).Position, open)
-	d:light(at, color, 8, (0.14 + math.min(strong, 3) * 0.09) * power)
+	d:light(at, color, 8, (0.12 + math.min(strong, 3) * 0.06) * power)
 end
 
 -- a wave of magic leaving the open book. x runs 0 to 1

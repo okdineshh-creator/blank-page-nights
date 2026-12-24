@@ -85,14 +85,28 @@ local function sing(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	end
 end
 
+-- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
+local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number, rank: number)
+	local color = if rank >= 4 then GOLD else BRASS
+	p:petal(x, y, 0.6, 0.18, if out > 0 then 180 else 0, color)
+	p:petal(x, y, 0.6, 0.18, -90 * up, color)
+	p:oval(x - out * 0.08, y - up * 0.08, 0.24, 0.24, 0, ROSE, 1, 0.03)
+end
+local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
+	-- little bells
+	local cf = at * CFrame.Angles(0, 0, math.sin(t * 7 + i * 2) * 0.4)
+	d:ball(cf, Vector3.new(w * 0.66, w * 0.9, w * 0.5), GOLD, a, "smooth")
+	d:box(cf * CFrame.new(0, -w * 0.34, 0), Vector3.new(w * 0.94, w * 0.18, w * 0.5), DEEP, a, "smooth")
+end
+
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local bright = rank >= 2
 	local top = rank >= 4
 	s:palette({
-		bell = if top then "F2B32E" else "D39A45", bellPale = if top then "FFD566" else "E6B560", bellDeep = if top then "BF7C1C" else "966430", lip = if rank >= 1 then "FFC94A" else "A8712F", band = if bright then "F5A93A" elseif rank >= 1 then "FFD468" else "E8C07A", dark = "2B1A2E",
-		wood = "7A3F4F", woodPale = "9C5566", iron = "3A3144", rope = "F3E2C0", red = "C23A55", pipe = if rank >= 1 then "FFE29A" else "E6C68A",
-		page = "EADDBB", pageEdge = "C2A974", pageLine = "9B7F55", note = if bright then "F09A28" else "5A2F55", ink = "5A2F55",
+		bell = if top then "E8A828" else "D39A45", bellPale = if top then "F5C24E" else "E6B560", bellDeep = if top then "BF7C1C" else "966430", lip = if rank >= 1 then "ECB037" else "A8712F", band = if bright then "F5A93A" elseif rank >= 1 then "FFD468" else "E8C07A", dark = "2B1A2E",
+		wood = "7A3F4F", woodPale = "9C5566", iron = "3A3144", rope = "F3E2C0", red = "C23A55", pipe = if rank >= 1 then "EEC66A" else "E6C68A",
+		page = "DFD0A9", pageEdge = "C2A974", pageLine = "9B7F55", note = if bright then "F09A28" else "5A2F55", ink = "5A2F55",
 	})
 	local b = Binding.new(s, { w = 1.9, thick = 0.54, pw = 1.36, ph = 1.68, py = -0.12, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 	local metal: any = { mat = "metal" }
@@ -241,7 +255,7 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	s:aura(function(d, t, c)
 		local loud, ring, many = Binding.drive(c)
-		Ink.show(b, d, t, c, { tune, sing }, { hot = loud, shine = GOLD, words = LINE })
+		Ink.show(b, d, t, c, { tune, sing }, { rank = rank, corner = corner, sign = sign, hot = loud, shine = GOLD, words = LINE })
 		local power, open = c.power, Binding.ajar(c)
 		local spine = c.bone("Spine")
 		-- the mouth of the bell rings outward, flat like water

@@ -66,6 +66,22 @@ local function cat(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	end
 end
 
+-- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
+local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number, rank: number)
+	-- bricks
+	local color = if rank >= 4 then Color3.fromHex("FFC04A") else MUG
+	p:box(x - out * 0.16, y, 0.4, 0.19, 0, color)
+	p:box(x - out * 0.52, y, 0.24, 0.19, 0, INK)
+	p:box(x - out * 0.03, y - up * 0.24, 0.19, 0.22, 0, INK)
+end
+local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
+	-- it is fond of its reader
+	local cf = at * CFrame.Angles(0, 0, math.sin(t * 3 + i) * 0.25)
+	d:box(cf * CFrame.Angles(0, 0, math.pi / 4), Vector3.new(w * 0.5, w * 0.5, w * 0.3), FIRE, a)
+	d:ball(cf * CFrame.new(-w * 0.19, w * 0.2, 0), Vector3.new(w * 0.54, w * 0.54, w * 0.3), FIRE, a)
+	d:ball(cf * CFrame.new(w * 0.19, w * 0.2, 0), Vector3.new(w * 0.54, w * 0.54, w * 0.3), FIRE, a)
+end
+
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local gold = rank >= 4
@@ -138,7 +154,7 @@ return function(s: Kit.Builder, tier: number?)
 			s:bone(name, p.bone, { side * 2.3, 0.7, 0.14 })
 			s:sway({ name }, { stiff = 40, damp = 3, lift = 40, wind = 7 })
 			s:cyl(name, 0.05, 0.2, { 0, -0.1, 0 }, "brass", { mat = "metal", d = 2 })
-			s:cone(name, 0.2, 0.2, { 0, -0.24, 0 }, "brass", { mat = "metal" })
+			s:ball(name, { 0.38, 0.24, 0.38 }, { 0, -0.24, 0 }, "brass", { mat = "metal" })
 			s:cyl(name, 0.26, 0.34, { 0, -0.42, 0 }, "lamp", { mat = "neon", shadow = false })
 			s:cyl(name, 0.34, 0.08, { 0, -0.62, 0 }, "brass", { mat = "metal" })
 		end
@@ -160,7 +176,7 @@ return function(s: Kit.Builder, tier: number?)
 		for i = 0, 5 do
 			local a = math.rad(i * 60 + 30)
 			local x, z = math.cos(a), math.sin(a)
-			s:cone("Spine", 0.09, 0.5, { x * 0.4, 1.96, 0.22 + z * 0.36 }, "brass", { mat = "metal", rot = { z * 16, 0, -x * 16 } })
+			s:ball("Spine", { 0.16, 0.62, 0.16 }, { x * 0.46, 2.18, 0.22 + z * 0.42 }, "brass", { mat = "metal", rot = { z * 16, 0, -x * 16 } })
 			s:ball("Spine", { 0.13, 0.13, 0.13 }, { x * 0.55, 2.5, 0.22 + z * 0.51 }, "ember", { mat = "neon", d = 2, shadow = false })
 		end
 	end
@@ -183,7 +199,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- chain with a poker; from level 10 a kettle hangs on it
 	local chain = s:chain("Chain", "Spine", 4, { 0, -1.3, 0.1 }, { 0, -0.21, 0 })
 	for i, bone in chain do
-		s:ball(bone, { if i % 2 == 0 then 0.15 else 0.07, 0.25, if i % 2 == 0 then 0.07 else 0.15 }, { 0, -0.1, 0 }, "iron", { mat = "metal", d = if i % 2 == 0 then 2 else 1, shadow = false })
+		s:ball(bone, { if i % 2 == 0 then 0.15 else 0.07, 0.25, if i % 2 == 0 then 0.07 else 0.15 }, { 0, -0.1, 0 }, "iron", { mat = "metal", shadow = false })
 	end
 	if rank >= 2 then
 		s:ball("Chain4", { 0.6, 0.5, 0.6 }, { 0, -0.5, 0 }, "iron", { mat = "metal" })
@@ -191,8 +207,8 @@ return function(s: Kit.Builder, tier: number?)
 		s:tube("Chain4", { { 0.24, -0.55, 0 }, { 0.44, -0.42, 0 }, { 0.5, -0.28, 0 } }, 0.13, 0.1, "iron", { mat = "metal", d = 2 })
 	else
 		s:cyl("Chain4", 0.07, 0.42, { 0, -0.36, 0 }, "iron", { mat = "metal" })
-		s:cone("Chain4", 0.06, 0.2, { 0, -0.56, 0 }, "iron", { mat = "metal", rot = { 180, 0, 0 } })
-		s:cone("Chain4", 0.05, 0.17, { 0.02, -0.5, 0 }, "iron", { mat = "metal", rot = { 0, 0, -65 }, d = 2 })
+		s:ball("Chain4", { 0.11, 0.3, 0.11 }, { 0, -0.62, 0 }, "iron", { mat = "metal" })
+		s:ball("Chain4", { 0.2, 0.09, 0.09 }, { 0.1, -0.47, 0 }, "iron", { mat = "metal", rot = { 0, 0, 25 }, d = 2 })
 	end
 	s:sway(chain, { stiff = 44, damp = 4.4, lift = 44, wind = 6 })
 
@@ -235,7 +251,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── aura: fire in three places and smoke above ─────
 	s:aura(function(d, t, c)
 		local heat, ring, breath = Binding.drive(c)
-		Ink.show(b, d, t, c, { supper, cat }, { hot = heat, shine = HEART, words = LINE })
+		Ink.show(b, d, t, c, { supper, cat }, { rank = rank, corner = corner, sign = sign, hot = heat, shine = HEART, words = LINE })
 		local power, open = c.power, Binding.ajar(c)
 		local spine, grate = c.bone("Spine"), c.bone("Grate")
 		local main, light = if gold then Color3.fromHex("FFA11A") else FIRE, if gold then Color3.fromHex("FFF0B8") else HEART
@@ -257,11 +273,14 @@ return function(s: Kit.Builder, tier: number?)
 				end
 			end
 		end
-		-- fire in both walls
+		-- fire in both walls. Whoever reads the open pages cannot see it
+		local reading = open > 0.6 and spine:PointToObjectSpace(d.eye.Position).Z < -1
 		for _, side in { 1, -1 } do
 			local cf = c.bone(if side == 1 then "CoverF" else "CoverB") * CFrame.new(side * 0.98, -0.96, 0.26)
-			Binding.flame(d, cf.Position, (0.74 + 0.16 * math.min(heat, 2)) * size, t, 2 + side, main, light, power)
-			if not d.low then
+			if not reading then
+				Binding.flame(d, cf.Position, (0.74 + 0.16 * math.min(heat, 2)) * size, t, 2 + side, main, light, power)
+			end
+			if not d.low and not reading then
 				Binding.flame(d, (cf * CFrame.new(side * 0.22, 0, 0)).Position, (0.44 + 0.14 * math.min(heat, 2)) * size, t, 9 + side, main, light, power)
 			end
 			if rank >= 3 then

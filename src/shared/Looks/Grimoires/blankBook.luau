@@ -52,12 +52,29 @@ local function doodle(p: Ink.Pen, k: number, t: number)
 	end
 end
 
+-- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
+local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number, rank: number)
+	-- blots, dried in gold at level 15
+	local color = if rank >= 3 then GOLD elseif rank >= 2 then VIOLET else INK
+	p:oval(x - out * 0.06, y - up * 0.06, 0.4, 0.36, 0, color)
+	p:oval(x - out * 0.4, y - up * 0.02, 0.22, 0.2, 0, INK)
+	p:oval(x - out * 0.02, y - up * 0.38, 0.17, 0.2, 0, INK)
+end
+local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
+	-- letters that would rather be read aloud
+	local cf = at * CFrame.Angles(0, 0, math.sin(t * 2 + i) * 0.3)
+	local color, mat = if i % 2 == 0 then VIOLET else INK, if i % 2 == 0 then nil else "smooth"
+	d:box(cf, Vector3.new(w * 0.2, w, 0.05), color, a, mat)
+	d:box(cf * CFrame.new(w * 0.24, w * (0.4 - 0.3 * (i % 3)), 0), Vector3.new(w * 0.52, w * 0.18, 0.05), color, a, mat)
+	d:box(cf * CFrame.new(-w * 0.16, -w * 0.42 + w * 0.3 * (i % 2), 0), Vector3.new(w * 0.42, w * 0.18, 0.05), color, a, mat)
+end
+
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local inked, trimmed, gilded, done = rank >= 1, rank >= 2, rank >= 3, rank >= 4
 	s:palette({
-		white = "DDD8CC", whitePale = "E9E5DB", whiteShade = "BEB7AA", pencil = "7F99CC", ink = "1A1526", inkPale = "4A3D73", gold = "F0B43A", goldPale = "FFE08E", violet = "7B5FE8", fill = "2B2162",
-		line = if gilded then "F0B43A" elseif inked then "1A1526" else "7F99CC", trim = if gilded then "F0B43A" else "1A1526", nib = if gilded then "F0B43A" elseif inked then "1A1526" else "7F99CC",
+		white = "DDD8CC", whitePale = "E9E5DB", whiteShade = "BEB7AA", pencil = "7F99CC", ink = "1A1526", inkPale = "4A3D73", gold = "E3A22F", goldPale = "FFE08E", violet = "7B5FE8", fill = "2B2162",
+		line = if gilded then "F0B43A" elseif inked then "1A1526" else "7F99CC", trim = if gilded then "E3A22F" else "1A1526", nib = if gilded then "F0B43A" elseif inked then "1A1526" else "7F99CC",
 		feather = "E4DFD8", featherShade = "B9B1C9",
 		page = "DDD6C6", pageEdge = "B8AE98", pageLine = "C3BAA8",
 	})
@@ -98,7 +115,7 @@ return function(s: Kit.Builder, tier: number?)
 			for i = 0, 11 do
 				local a = math.rad(i * 30 + 15)
 				local far = if i % 2 == 0 then 1.02 else 0.86
-				p:spike(x + math.cos(a) * 0.6, y + math.sin(a) * 0.6, x + math.cos(a) * math.min(far, 0.6 / math.max(0.01, math.abs(math.cos(a)))), y + math.sin(a) * far, 0.1, 0.19, "goldPale", { mat = "neon", shadow = false, d = 2 })
+				p:shard(x + math.cos(a) * 0.6, y + math.sin(a) * 0.6, x + math.cos(a) * math.min(far, 0.6 / math.max(0.01, math.abs(math.cos(a)))), y + math.sin(a) * far, 0.1, 0.19, "goldPale", { mat = "neon", shadow = false, d = 2 })
 			end
 		end
 		-- circle, then the nib of a pen inside it
@@ -161,7 +178,7 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	if done then
 		stroke(0, 1, R, 0.34, 0.34, -0.05, 0.1, "ink", { mat = "metal", d = 2 })
-		stroke(0, 1, R, 0.15, 0.15, -0.075, 0.15, "gold", { mat = "metal", shadow = false })
+		stroke(0, 1, R, 0.15, 0.15, -0.075, 0.15, "gold", { shadow = false })
 		stroke(0, 1, R, 0.035, 0.035, -0.09, 0.18, "goldPale", { mat = "neon", shadow = false, line = false, d = 2 })
 	else
 		stroke(0, 0.66, R, 0.46, 0.34, -0.05, 0.1, "ink", wet)
@@ -169,7 +186,7 @@ return function(s: Kit.Builder, tier: number?)
 			stroke(0.64, h[2], R + h[1], h[3], 0.03, -0.045, 0.09, "ink", if h[1] == 0 then wet else { mat = "metal", d = 2, shadow = false })
 		end
 		if gilded then
-			stroke(0.03, 0.97, R, 0.09, 0.05, -0.07, 0.14, "gold", { mat = "metal", shadow = false, d = 2 })
+			stroke(0.03, 0.97, R, 0.09, 0.05, -0.07, 0.14, "gold", { shadow = false, d = 2 })
 		else
 			-- a violet shine on the wet edge, so the ring shows at night
 			stroke(0.01, 0.62, R - 0.215, 0.035, 0.015, -0.06, 0.12, "violet", { mat = "neon", shadow = false, line = false, d = 2 })
@@ -309,7 +326,7 @@ return function(s: Kit.Builder, tier: number?)
 				end
 			end
 			old = false
-		end }, { hot = ink, shine = VIOLET })
+		end }, { rank = rank, corner = corner, sign = sign, hot = ink, shine = VIOLET })
 		-- ink falls up from the ring
 		local round = c.bone("Ring")
 		for i = 1, if d.low then 3 else 6 + math.floor(math.min(ink, 3) * 2) do

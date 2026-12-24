@@ -67,11 +67,24 @@ local function hopper(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	end
 end
 
+-- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
+local function corner(p: Ink.Pen, _x: number, _y: number, out: number, up: number, rank: number)
+	-- pearls along the rim
+	local px, py = out * (if up > 0 then 0.52 else 0.86), if up > 0 then 0.62 else -0.5
+	p:oval(px, py, 0.27, 0.27, 0, if rank >= 4 then Color3.fromHex("FFD25E") else WHITE, 1, 0.02)
+	p:oval(px - 0.05, py + 0.05, 0.1, 0.1, 0, BLUE, 1, 0.05)
+	p:oval(px + (if up > 0 then out * 0.17 else -out * 0.14), py - 0.26, 0.17, 0.17, 0, if rank >= 4 then Color3.fromHex("FFD25E") else WHITE, 1, 0.02)
+end
+local function sign(d: any, at: CFrame, w: number, a: number, i: number, _t: number)
+	d:ball(at, Vector3.new(w * 0.66, w * 0.78, w * 0.5), if i % 2 == 0 then BLUE else LIGHT, a * 0.9, "smooth")
+	d:ball(at * CFrame.new(-w * 0.14, w * 0.16, w * 0.2), w * 0.2, WHITE, a)
+end
+
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	s:palette({
-		skin = "174B8F", deep = "0D2C5E", rim = if rank >= 4 then "FFD98A" else "BFD6EA", rimDeep = "7C9DC0", gem = "2E9BF0", gemLight = "7CD0FF", shine = "F4FDFF",
-		page = "C9E4F4", pageEdge = "8DB9DA", pageLine = "4A86B8", film = "7CC4EC", ink = "2B6FB5", cloth = "F2554A", cloth2 = "FBE9D0", stick = "7A4A32", cloud = "F3F8FF", cloudLow = "AFC6E4",
+		skin = "174B8F", deep = "0D2C5E", rim = if rank >= 4 then "F0B94A" else "9CBBD9", rimDeep = "7C9DC0", gem = "2E9BF0", gemLight = "7CD0FF", shine = "F4FDFF",
+		page = "9ECBE6", pageEdge = "6FA6D0", pageLine = "4A86B8", film = "57B0E2", ink = "2B6FB5", cloth = "F2554A", cloth2 = "FBE9D0", stick = "7A4A32", cloud = "F3F8FF", cloudLow = "AFC6E4",
 	})
 	local b = Binding.new(s, { w = 2.1, thick = 0.44, pw = 1.8, ph = 1.8, lean = 20, leaves = { 0.985, 0.9, -0.9, -0.985 }, plain = true, flat = true })
 
@@ -86,7 +99,7 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	b:both(function(p, side)
 		local metal = { mat = "metal" }
-		drop(p, R + 0.07, 1.74, 0.05, 0.1, "rim", metal)
+		drop(p, R + 0.07, 1.74, 0.05, 0.1, "rim") -- dull on purpose: polished it blinds the reader in daylight
 		drop(p, R - 0.02, 1.56, 0.1, 0.14, "skin")
 		p:plate(-0.02, -1.0, 0.4, 0.42, 0.08, 0.15, "skin")
 		p:dome(X, 1.74, 0.2, 0.05, 0.1, "rim", metal)
@@ -141,7 +154,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- loose pages are films of water
 	for i = 1, 4 do
 		local p = Binding.pen(s, "Leaf" .. i, 1)
-		local o = { mat = "glass", a = 0.86, d = if i < 4 then 1 else 3, shadow = false, line = false }
+		local o = { mat = "smooth", a = 0.82, d = if i < 4 then 1 else 3, shadow = false, line = false }
 		drop(p, 0.78, 1.04, 0, 0.03, "film", o, 0.2)
 		if i == 2 then
 			p:arc(X + 0.2, Y, 0.78, -80, 50, 5, 0.04, 0, 0.05, "gemLight", { mat = "neon", d = 3, shadow = false, line = false })
@@ -229,7 +242,7 @@ return function(s: Kit.Builder, tier: number?)
 	s:aura(function(d, t, c)
 		local rain, ring, spray = Binding.drive(c)
 		local wet = CFrame.new(0, Y, 0)
-		Ink.show(b, d, t, c, { boat, hopper }, { hot = rain, pen = function(name: string, side: number): Ink.Pen
+		Ink.show(b, d, t, c, { boat, hopper }, { rank = rank, corner = corner, sign = sign, hot = rain, pen = function(name: string, side: number): Ink.Pen
 			return Ink.flat(d, c.bone(name) * wet, side, X + 0.2, 0.7)
 		end })
 		local power = c.power

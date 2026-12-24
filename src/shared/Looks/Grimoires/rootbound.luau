@@ -61,14 +61,27 @@ local function visitors(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	r:oval(0.0 + math.sin(t * 1.9 + 4) * 0.12 * climb, -1.05 + climb * 0.5, 0.26, 0.3, 0, BLOOM, k, 0.024)
 end
 
+-- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
+local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number, rank: number)
+	local color = if rank >= 4 then PETAL else LEAF
+	p:petal(x, y, 0.64, 0.28, if out > 0 then 180 else 0, color)
+	p:petal(x, y, 0.64, 0.28, -90 * up, color)
+	p:oval(x - out * 0.08, y - up * 0.08, 0.24, 0.24, 0, BLOOM, 1, 0.03)
+end
+local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
+	local cf = at * CFrame.Angles(math.sin(t * 2 + i) * 0.6, 0, i + math.sin(t * 1.7 + i) * 0.9)
+	d:ball(cf, Vector3.new(w * 0.5, w * 0.95, 0.06), if i % 2 == 0 then BLOOM else PETAL, a, "smooth")
+	d:ball(cf * CFrame.new(0, -w * 0.36, 0.02), w * 0.2, LIME, a)
+end
+
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local fine = rank >= 4
 	local puffs = if rank >= 3 then 7 else 5
 	s:palette({
-		clay = if fine then "D9CFBB" else "CE6F47", clayPale = if fine then "E6DCC8" else "E48A5E", clayDeep = if fine then "B5A78C" else "A24F33", paint = if fine then "2C6FA8" else "FFE9C4", can = if fine then "2C6FA8" else "2F7F8F", canPale = "6FC2C8", gold = "F2B437", goldPale = "FFE7A8",
+		clay = if fine then "CDBF9F" else "CE6F47", clayPale = if fine then "DACDAF" else "E48A5E", clayDeep = if fine then "B5A78C" else "A24F33", paint = if fine then "2C6FA8" else "FFE9C4", can = if fine then "2C6FA8" else "2F7F8F", canPale = "6FC2C8", gold = "F2B437", goldPale = "FFE7A8",
 		soil = "5A3A28", soilPale = "7A5238", bark = "8A5E3C", barkPale = "B07F52", root = "A9784C", leaf = "6FA83A", leafMid = "85BE45", leafDeep = "43752F", leafPale = if fine then "FFE36B" else "B9E268", petal = "FFD94A", heart = "FFF6CF", fruit = if fine then "FFC83F" else "FF9E3D", label = "F2DDB0",
-		page = "E9D8AC", pageEdge = "B9995F", pageLine = "8E7440", ink = "43752F",
+		page = "DDCB9B", pageEdge = "B9995F", pageLine = "8E7440", ink = "43752F",
 	})
 	local b = Binding.new(s, { w = 1.96, thick = 0.56, pw = 1.42, ph = 1.86, py = -0.1, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 
@@ -252,7 +265,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── aura: falling leaves, blossoms that open for magic, and roots of light ─────
 	s:aura(function(d, t, c)
 		local life, ring, dirt = Binding.drive(c)
-		Ink.show(b, d, t, c, { garden, visitors }, { hot = life, shine = LIME, words = LINE })
+		Ink.show(b, d, t, c, { garden, visitors }, { rank = rank, corner = corner, sign = sign, hot = life, shine = LIME, words = LINE })
 		local power = c.power
 		local spine, crown = c.bone("Spine"), c.bone("Puff1")
 		-- a leaf lets go now and then

@@ -97,6 +97,21 @@ local function planes(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	end
 end
 
+-- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
+local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number, rank: number)
+	-- a dog-ear with a paper clip
+	local color = if rank >= 4 then Color3.fromHex("FFC94D") else TEAL
+	p:line(x, y - up * 0.5, x - out * 0.5, y, 0.17, color)
+	p:line(x, y, x - out * 0.36, y, 0.13, color)
+	p:line(x, y, x, y - up * 0.36, 0.13, color)
+end
+local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
+	-- scraps of paper on their way out
+	local cf = at * CFrame.Angles(math.sin(t * 3 + i) * 0.7, math.cos(t * 2.3 + i * 2) * 0.8, i + t * 0.8)
+	d:box(cf, Vector3.new(w * 0.8, w * 1.05, 0.02), if i % 3 == 0 then MINT else WHITE, a, "smooth")
+	d:box(cf * CFrame.new(0, 0, 0.012), Vector3.new(w * 0.5, w * 0.12, 0.02), INK, a, "smooth")
+end
+
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local tucked = if rank >= 3 then 5 else 3
@@ -274,7 +289,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── aura: the wind that binds it ─────
 	s:aura(function(d, t, c)
 		local wind, ring, tight = Binding.drive(c)
-		Ink.show(b, d, t, c, { escape, fall, planes }, { hot = wind, shine = MINT, words = LINE })
+		Ink.show(b, d, t, c, { escape, fall, planes }, { rank = rank, corner = corner, sign = sign, hot = wind, shine = MINT, words = LINE })
 		local power = c.power
 		local spine = c.bone("Spine")
 		local bright = if rank >= 2 then LIGHT else MINT

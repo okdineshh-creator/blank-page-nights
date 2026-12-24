@@ -76,13 +76,28 @@ local function gusts(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	end
 end
 
+-- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
+local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number, rank: number)
+	-- a feather
+	local color = if rank >= 4 then Color3.fromHex("FFC94D") else TEAL
+	local turn = if out > 0 then 180 + up * 24 else -up * 24
+	p:petal(x + out * 0.04, y, 0.78, 0.27, turn, color)
+	p:petal(x + out * 0.04, y - up * 0.02, 0.44, 0.17, turn, AIR, 1, 0.012)
+	p:petal(x + out * 0.04, y, 0.3, 0.2, turn - up * out * 52, color, 1, 0.004)
+end
+local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
+	local cf = at * CFrame.Angles(0.3, math.sin(t * 2 + i) * 0.6, math.sin(t * 2.4 + i * 1.7) * 0.8)
+	d:ball(cf, Vector3.new(w * 0.42, w * 1.3, 0.05), WHITE, a, "smooth")
+	d:ball(cf * CFrame.new(0, w * 0.42, 0.02), Vector3.new(w * 0.3, w * 0.46, 0.05), AIR, a)
+end
+
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local bright = rank >= 2
 	s:palette({
-		plume = "EDF3F3", plume2 = "CFE6EC", plume3 = "A6D2DF", tip = if rank >= 1 then "F6BE4E" else "5CC4C6", tip2 = if rank >= 1 then "FFE09A" else "8EDBDA", quill = if bright then "7FE3C4" else "9CC9D6",
+		plume = "D9E6E8", plume2 = "B9D9E2", plume3 = "94C7D8", tip = if rank >= 1 then "F6BE4E" else "5CC4C6", tip2 = if rank >= 1 then "FFE09A" else "8EDBDA", quill = if bright then "7FE3C4" else "9CC9D6",
 		board = "35527E", boardDeep = "223A5E", gold = if rank >= 4 then "FFC83F" else "E3A63C", goldPale = "FFE7A8", gem = "7FE3C4", wood = "B98350", red = "FF7466", cream = "FFF3D2",
-		page = "DDD5B8", pageEdge = "B9B79F", pageLine = "6F93A8", ink = "35527E", sash = "FF7466",
+		page = "D6CCAB", pageEdge = "B9B79F", pageLine = "6F93A8", ink = "35527E", sash = "FF7466",
 	})
 	local b = Binding.new(s, { w = 1.9, thick = 0.5, pw = 1.46, ph = 1.84, py = -0.06, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 
@@ -232,7 +247,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── aura: down feathers, thin lines of wind, and wings of light when it gives everything ─────
 	s:aura(function(d, t, c)
 		local wind, ring, down = Binding.drive(c)
-		Ink.show(b, d, t, c, { mill, clockFlower, gusts }, { hot = wind, shine = AIR, words = LINE })
+		Ink.show(b, d, t, c, { mill, clockFlower, gusts }, { rank = rank, corner = corner, sign = sign, hot = wind, shine = AIR, words = LINE })
 		local power = c.power
 		local spine, wheel0 = c.bone("Spine"), c.bone("Wheel")
 		-- lines of wind bend round the wings

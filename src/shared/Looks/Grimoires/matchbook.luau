@@ -80,6 +80,20 @@ local function rocket(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	end
 end
 
+-- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
+local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number, rank: number)
+	local color = if rank >= 4 then LIGHT else FIRE
+	p:petal(x, y, 0.66, 0.26, if out > 0 then 180 else 0, color)
+	p:petal(x, y, 0.66, 0.26, -90 * up, color)
+	p:oval(x - out * 0.08, y - up * 0.08, 0.24, 0.24, 0, HOT, 1, 0.03, "neon")
+end
+local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
+	-- embers
+	local cf = at * CFrame.Angles(0, 0, math.sin(t * 5 + i) * 0.3)
+	d:ball(cf, Vector3.new(w * 0.62, w, w * 0.4), FIRE, a)
+	d:ball(cf * CFrame.new(0, -w * 0.12, w * 0.1), Vector3.new(w * 0.34, w * 0.56, w * 0.4), LIGHT, a)
+end
+
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local matches = if rank >= 2 then 7 else 5
@@ -271,7 +285,7 @@ return function(s: Kit.Builder, tier: number?)
 	s:aura(function(d, t, c)
 		local all, heat, bits = Binding.drive(c)
 		local power = c.power
-		Ink.show(b, d, t, c, { strike, sun, rocket }, { hot = all, shine = LIGHT, words = BROWN })
+		Ink.show(b, d, t, c, { strike, sun, rocket }, { rank = rank, corner = corner, sign = sign, hot = all, shine = LIGHT, words = BROWN })
 		local turn = t / 2.6
 		local now, x = math.floor(turn) % 5 + 1, turn % 1
 		for i = 1, matches do

@@ -14,8 +14,8 @@ local INK, DEEP, LINE = Color3.fromHex("2B5C9A"), Color3.fromHex("2F8FD0"), Colo
 -- ───── what the pages show ─────
 -- 1: a snowflake grows arm by arm, somebody skates an eight
 local EIGHT: { { number } } = {}
-for i = 0, 16 do
-	local a = i / 16 * math.pi * 2
+for i = 0, 12 do
+	local a = i / 12 * math.pi * 2
 	EIGHT[i + 1] = { math.sin(a) * 0.72, -0.3 + math.sin(a * 2) * 0.4 }
 end
 local function skate(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
@@ -76,15 +76,30 @@ local function runes(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	end
 end
 
+-- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
+local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number, rank: number)
+	-- ice grows in from the edge
+	local color = if rank >= 4 then TEAL else DEEP
+	p:line(x, y, x - out * 0.6, y, 0.13, color)
+	p:line(x, y, x, y - up * 0.6, 0.13, color)
+	p:line(x, y, x - out * 0.42, y - up * 0.42, 0.13, INK, 1, 0.01)
+end
+local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
+	local cf = at * CFrame.Angles(0.2, math.sin(t + i) * 0.5, t * 0.7 + i)
+	for k = 0, 2 do
+		d:box(cf * CFrame.Angles(0, 0, k * 1.0472), Vector3.new(w * 1.1, w * 0.16, 0.04), if k == 0 then SNOW else ICE, a)
+	end
+end
+
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local lit = rank >= 2
 	local top = rank >= 4
 	s:palette({
 		night = if top then "2C2F86" else "234A85", nightPale = if top then "4A4FB8" else "3A6CB0", ice = "93D3EE", icePale = "C9E9F5", iceDeep = "5AA3D2", core = if lit then "7FDBFF" else "A6DBF0",
-		silver = if rank >= 1 then "D9E4EE" else "8FA9C2", silverDeep = if rank >= 1 then "A9BACB" else "6E8AA8", amber = "F5A03C", amberPale = "FFD27A",
+		silver = if rank >= 1 then "AFC6DA" else "8FA9C2", silverDeep = if rank >= 1 then "8AA3BC" else "6E8AA8", amber = "F5A03C", amberPale = "FFD27A",
 		teal = if top then "5CDCC2" else "7CC3E6", dusk = if top then "8F7CF0" else "5AA3D2",
-		page = "CAD8DF", pageEdge = "94AFC2", pageLine = "8BA7BE", ink = "2B5C9A",
+		page = "BCD0DA", pageEdge = "94AFC2", pageLine = "8BA7BE", ink = "2B5C9A",
 	})
 	local b = Binding.new(s, { w = 1.62, thick = 0.5, pw = 1.26, ph = 1.6, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 	local ice: any = { mat = "ice" }
@@ -103,7 +118,7 @@ return function(s: Kit.Builder, tier: number?)
 			for _, turn in { 60, -60 } do
 				local n = math.rad(degrees + turn)
 				local reach = long * (0.46 - 0.16 * i)
-				q:spike(x * long * f, y * long * f, x * long * f + math.cos(n) * reach, y * long * f + math.sin(n) * reach, 0.17 - 0.03 * i, 0, if i == 1 then "icePale" else "ice", { mat = "ice", d = if i == 1 then 1 else 2, shadow = i == 1 })
+				q:shard(x * long * f, y * long * f, x * long * f + math.cos(n) * reach, y * long * f + math.sin(n) * reach, (0.17 - 0.03 * i) * math.sign(turn), 0, if i == 1 then "icePale" else "ice", { mat = "ice", d = if i == 1 then 1 else 2, shadow = i == 1 })
 			end
 		end
 	end
@@ -164,7 +179,7 @@ return function(s: Kit.Builder, tier: number?)
 					p:spike(q[1], q[2], q[1] + x * q[4], q[2] + y * q[4], 0.2, 0.1, "icePale", ice)
 					for _, turn in { 60, -60 } do
 						local n = math.rad(q[3] + turn)
-						p:spike(q[1] + x * q[4] * 0.36, q[2] + y * q[4] * 0.36, q[1] + x * q[4] * 0.36 + math.cos(n) * 0.26, q[2] + y * q[4] * 0.36 + math.sin(n) * 0.26, 0.11, 0.1, "ice", { mat = "ice", d = 2, shadow = false })
+						p:shard(q[1] + x * q[4] * 0.36, q[2] + y * q[4] * 0.36, q[1] + x * q[4] * 0.36 + math.cos(n) * 0.26, q[2] + y * q[4] * 0.36 + math.sin(n) * 0.26, 0.11 * math.sign(turn), 0.1, "ice", { mat = "ice", d = 2, shadow = false })
 					end
 				end
 			end
@@ -254,7 +269,7 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	s:aura(function(d, t, c)
 		local cold, ring, breath = Binding.drive(c)
-		Ink.show(b, d, t, c, { skate, runes }, { hot = cold, shine = ICE, words = LINE })
+		Ink.show(b, d, t, c, { skate, runes }, { rank = rank, corner = corner, sign = sign, hot = cold, shine = ICE, words = LINE })
 		local power = c.power
 		local spine = c.bone("Spine")
 		-- breath rolls out of the gutter, or through the seam when shut
@@ -304,12 +319,12 @@ return function(s: Kit.Builder, tier: number?)
 			end
 			d:ring(mid * UP, 2.4 * great, 0.05, SNOW, 0.7 * power)
 			-- curtains of cold light above it
-			local n = if d.low then 10 else 26
+			local n = if d.low then 8 else 15
 			for i = 1, n do
 				local u = (i - 0.5) / n * 2 - 1
 				local at = spine.Position + Vector3.new(u * 3.2, 2.1 + 0.3 * math.sin(u * 3 + t * 0.8) - 0.4 * u * u, 0.6 * math.sin(u * 4 - t * 0.5))
 				local tall = (0.8 + 0.5 * math.sin(i * 1.3 + t * 1.1) + 0.5 * Ease.rand(i * 3.7)) * great
-				d:beam(at, at + Vector3.new(0.1 * math.sin(u * 5 + t), math.max(0.2, tall), 0), 0.13, TEAL:Lerp(DUSK, 0.5 + 0.5 * math.sin(u * 2.6 + t * 0.35)), 0.36 * (1 - u * u * 0.8) * power)
+				d:beam(at, at + Vector3.new(0.1 * math.sin(u * 5 + t), math.max(0.2, tall), 0), 0.22, TEAL:Lerp(DUSK, 0.5 + 0.5 * math.sin(u * 2.6 + t * 0.35)), 0.36 * (1 - u * u * 0.8) * power)
 			end
 		end
 		Binding.seal(d, spine * CFrame.new(0, 0, 1.05), 2.7, t * 0.3, math.clamp((cold - 1.9) / 1.1, 0, 1), BLUE, ICE, 6)

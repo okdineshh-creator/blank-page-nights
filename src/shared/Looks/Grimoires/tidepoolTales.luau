@@ -70,6 +70,22 @@ local function whale(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	end
 end
 
+-- what it earns, seen from the page side: corners from level 5, small things that rise from level 10
+local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number, rank: number)
+	-- a scallop shell
+	local color = if rank >= 4 then Color3.fromHex("FFC94D") else CORAL
+	local turn = math.deg(math.atan2(-up, -out))
+	for i = -1, 1 do
+		p:petal(x + out * 0.04, y + up * 0.04, if i == 0 then 0.6 else 0.52, 0.25, turn + i * 34, if i == 0 then PINK else color, 1, 0.004 * i)
+	end
+end
+local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
+	-- bubbles
+	local size = w * (0.8 + 0.08 * math.sin(t * 5 + i))
+	d:ball(at, size, PALE, a * 0.5, "smooth")
+	d:ball(at * CFrame.new(-w * 0.16, w * 0.18, w * 0.3), size * 0.26, Color3.new(1, 1, 1), a)
+end
+
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local lit = rank >= 2
@@ -77,7 +93,7 @@ return function(s: Kit.Builder, tier: number?)
 	s:palette({
 		rib = "FF9C86", ribPale = "FFC4AE", shine = "FFE9DC", tip = if rank >= 4 then "FFD067" else "F4745F", shellDeep = "D9604F", ear = "FFB39C", deep = "123A63", pearl = "FFF8F2", gold = "F5BE4C", goldPale = "FFE7A8",
 		star = "FFB52E", starDeep = "F08A1C", barnacle = "F3E3D3", skin = "2B7FE3", skinPale = "5FB2FF", sucker = if lit then "8FE6FF" else "C9ECFF", eye = if lit then "FFE45C" else "FFF3B8", pupil = "10162E", coral = "FF5D7A", coralPale = "FF9DB0",
-		page = "CFE6E2", pageEdge = "86B8BC", pageLine = "3D8AA0", ink = "1F6FA8", foam = "F2FDFF", leafA = "3F9E63", leafB = "2B7C5B",
+		page = "A9D2D8", pageEdge = "77ACB4", pageLine = "3D8AA0", ink = "1F6FA8", foam = "F2FDFF", leafA = "3F9E63", leafB = "2B7C5B",
 	})
 	local b = Binding.new(s, { w = 2.0, thick = 0.6, pw = 1.48, ph = 1.7, lean = 20, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 
@@ -115,7 +131,7 @@ return function(s: Kit.Builder, tier: number?)
 			-- a starfish holds on to the back
 			for i = 0, 4 do
 				local a = math.rad(i * 72 + 34)
-				p:spike(1.3, -0.24, 1.3 + math.cos(a) * 0.5, -0.24 + math.sin(a) * 0.5, 0.3, 0.38, "star", { d = 2, shadow = false })
+				p:oval(1.3, -0.24, 1.3 + math.cos(a) * 0.52, -0.24 + math.sin(a) * 0.52, 0.25, 0.38, 0.17, "star", { d = 2, shadow = false })
 			end
 			p:dome(1.3, -0.24, 0.3, 0.38, 0.16, "starDeep", { d = 2 })
 		else
@@ -163,7 +179,7 @@ return function(s: Kit.Builder, tier: number?)
 		s:cyl("Den", 0.56, 0.12, { 0, 0.76, 0 }, "gold", { mat = "metal" })
 		for i = 0, 4 do
 			local a = math.rad(i * 72 - 90)
-			s:cone("Den", 0.09, 0.26, { math.cos(a) * 0.25, 0.8, math.sin(a) * 0.25 }, "gold", { mat = "metal" })
+			s:ball("Den", { 0.17, 0.36, 0.17 }, { math.cos(a) * 0.26, 0.92, math.sin(a) * 0.26 }, "gold", { mat = "metal" })
 			s:ball("Den", { 0.13, 0.13, 0.13 }, { math.cos(a) * 0.27, 1.08, math.sin(a) * 0.27 }, "pearl", { d = 2, shadow = false })
 		end
 	end
@@ -263,7 +279,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── aura: bubbles, spray and little lights that swim ─────
 	s:aura(function(d, t, c)
 		local tide, ring, spray = Binding.drive(c)
-		Ink.show(b, d, t, c, { shoal, whale }, { hot = tide, shine = WATER, words = LINE })
+		Ink.show(b, d, t, c, { shoal, whale }, { rank = rank, corner = corner, sign = sign, hot = tide, shine = WATER, words = LINE })
 		local power, open = c.power, Binding.ajar(c)
 		local spine = c.bone("Spine")
 		local n = if d.low then 4 else 8 + rank

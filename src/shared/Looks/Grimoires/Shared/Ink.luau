@@ -146,16 +146,17 @@ function Pen.flame(self: Pen, x: number, y: number, tall: number, t: number, a: 
 end
 
 -- a row of handwriting that writes itself: dashes with gaps, different for every seed
-function Pen.words(self: Pen, y: number, k: number, seed: number, color: Color3)
-	local x, i = -0.92, 0
-	while x < 0.86 do
+function Pen.words(self: Pen, y: number, k: number, seed: number, color: Color3, from: number?, upto: number?)
+	local x, i = from or -0.92, 0
+	local last = upto or 0.92
+	while x < last - 0.06 do
 		i += 1
 		local long = 0.3 + 0.42 * ((math.sin(seed * 12.9 + i * 78.2) * 43758.5) % 1)
-		local upto = math.min(x + long, 0.92, -0.92 + 1.84 * k)
-		if upto - x < 0.05 then
+		local to = math.min(x + long, last, -0.92 + 1.84 * k)
+		if to - x < 0.05 then
 			break
 		end
-		self:line(x, y, upto, y, 0.1, color)
+		self:line(x, y, to, y, 0.1, color)
 		x += long + 0.16
 	end
 end
@@ -210,18 +211,25 @@ export type Show = {
 	words: Color3?, -- colour of the handwriting above and below the drawings
 	shine: Color3?, -- light on the pages
 	pen: ((name: string, side: number) -> Pen)?, -- for a book with pages of its own
+	-- what the book earns, seen from the page side. rank 0 to 4 is level 1, 5, 10, 15, 20
+	rank: number?,
+	-- from level 5: an ornament in the outer corners of both pages. out, up: which way that corner points
+	corner: ((page: Pen, x: number, y: number, out: number, up: number, rank: number) -> ())?,
+	-- from level 10: small things that rise off the pages. at looks to the reader, w is their size
+	sign: ((d: any, at: CFrame, w: number, alpha: number, i: number, t: number) -> ())?,
 }
 -- Draws what the open pages show. The bone Ink says which drawing (y), how far the next one has come (z)
 -- and how many pages are turning over on the way to it (x, 0 for one). See turning.
 function Ink.show(b: Book, d: any, t: number, c: any, drawings: { Drawing }, o: Show?)
 	local book = c.bone("Book")
-	if Binding.ajar(c) < 0.6 or (d.eye.Position - book.Position).Magnitude > 70 then
+	-- on somebody else's book the drawings are too small to see from far away
+	if Binding.ajar(c) < 0.6 or (d.eye.Position - book.Position).Magnitude > (if d.low then 34 else 70) then
 		return
 	end
 	local opts: Show = o or {}
 	local hot = math.clamp(opts.hot or 0, 0, 1)
 	if opts.shine then
-		Ink.shine(b, d, c, opts.shine, (0.11 + 0.03 * math.sin(t * 2.3) + 0.3 * hot) * c.power)
+		Ink.shine(b, d, c, opts.shine, (0.11 + 0.03 * math.sin(t * 2.3) + 0.17 * hot) * c.power)
 	end
 	local pen = opts.pen or function(name: string, side: number): Pen
 		return Ink.pen(b, d, c, name, side)
@@ -230,14 +238,44 @@ function Ink.show(b: Book, d: any, t: number, c: any, drawings: { Drawing }, o: 
 	local function place(i: number): number
 		return -book:VectorToObjectSpace(c.bone("Leaf" .. i .. "c").RightVector).X
 	end
+	local rank = opts.rank or 0
+	local corner, sign = opts.corner, opts.sign
 	local function show(n: number, left: Pen, right: Pen, k: number)
 		left.hot, right.hot = hot, hot
 		drawings[n % #drawings + 1](left, right, k, t)
-		if opts.words and not d.low then
-			for i, page in { left, right } do
-				page:words(1.3, k * 2, n % #drawings * 5 + i, opts.words)
-				page:words(-1.32, k * 2 - 1, n % #drawings * 5 + i + 2, opts.words)
+		if d.low then
+			return
+		end
+		local dressed = corner ~= nil and rank >= 1
+		for i, page in { left, right } do
+			if page.alpha < 0.02 then
+				continue
 			end
+			local words = opts.words
+			if words and hot < 0.7 then
+				-- the corners take the outer end of the row
+				local from, upto = if dressed and i == 1 then -0.34 else -0.92, if dressed and i == 2 then 0.34 else 0.92
+				page:words(1.3, k * 2, n % #drawings * 5 + i, words, from, upto)
+				if not dressed then
+					page:words(-1.32, k * 2 - 1, n % #drawings * 5 + i + 2, words)
+				end
+			end
+			if corner and dressed then
+				local out, high = if i == 1 then -1 else 1, b.size.ph * 0.47 / page.unit - 0.14
+				corner(page, out * 0.92, high, out, 1, rank)
+				corner(page, out * 0.92, -high, out, -1, rank)
+			end
+		end
+	end
+	if sign and rank >= 2 and not d.low then
+		local across, up, near = -book.RightVector, book.UpVector, book.LookVector
+		local many = if rank >= 4 then 5 else 4
+		for i = 1, many do
+			local x = (t * (0.26 + 0.3 * hot) + i / many) % 1
+			local side = if i % 2 == 0 then 1 else -1
+			local from = book.Position + across * side * (0.35 + 1.0 * ((i * 0.618) % 1)) * b.size.pw * 0.8 + up * b.size.ph * (0.62 * ((i * 0.382) % 1) - 0.3)
+			local p = from + near * (0.5 + 0.35 * x) + up * (1.5 * x * x + 0.3 * x) + across * math.sin(t * 2 + i * 2) * 0.12 * x
+			sign(d, CFrame.fromMatrix(p, across, up, near), 0.34 + 0.14 * ((i * 0.77) % 1), math.sin(x * math.pi) ^ 0.7 * c.power, i, t)
 		end
 	end
 	local state = book:PointToObjectSpace(c.bone("Ink").Position)
