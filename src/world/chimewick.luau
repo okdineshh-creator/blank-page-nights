@@ -4,6 +4,7 @@
 -- Angles on the square: 0 is toward the great seal, 90 is right. The middle is at 0, 70.
 local Content = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Content)
 local Kit = require(script.Parent.Kit)
+local Names = require(script.Parent.Names)
 local Plot = require(script.Parent.Lands.chimewick)
 local Realm = require(script.Parent.Realm)
 local Relic = require(script.Parent.Relic)
@@ -95,39 +96,6 @@ local function walls(w: W)
 end
 
 -- ───────────── places ─────────────
--- the Wall of Names: who is strongest, richest and has come furthest
-local function names(w: W)
-	w:on(42, 2, 12, 0, -0.6, 1, "base", { solid = true })
-	w:on(38, 27, 4, 0, 1, 2, "stoneB", { solid = true })
-	w:on(40, 1.6, 5.4, 0, 1.2, 2, "trimStone")
-	for _, x in { -19.4, -6.5, 6.5, 19.4 } do
-		w:on(2.6, 28, 3, x, 1, -0.4, "stone")
-		w:on(3.4, 1.6, 3.8, x, 1.2, -0.4, "trimStone")
-		w:on(3.4, 1.4, 3.8, x, 18.4, -0.4, "trimStone")
-		w:spire(3, 5, 3, x, 29, -0.4, "slateRoof")
-	end
-	w:on(41, 2, 6, 0, 28, 1.6, "trimStone")
-	w:gable(41, 8, 7, 0, 30, 1.6, "slateRoof")
-	for i, x in { -13, 0, 13 } do
-		w:put(x, 0, -0.3, 0, function()
-			w:box(12.6, 10.6, 0.8, 0, 10.4, 0, "gold")
-			w:box(11.8, 9.6, 1, 0, 10.4, 0, "hole", { shade = false })
-			w:put(0, 22.2, 0, 0, function()
-				Stone.window(w, 0, 0, 0.2, 5.4, 5, "lit")
-			end)
-		end)
-		w:mark(({ "boardInk", "boardPower", "boardWaves" })[i], x, 10.4, -0.9, { 11.6, 9.4, 0.2 })
-		w:box(9.4, 2.2, 0.8, x, 16.9, -0.7, "plank")
-		w:sign(9, 1.8, x, 16.9, -1.15, ({ "Ink", "Power", "Waves" })[i], "goldText", "title")
-	end
-	for side = -1, 1, 2 do
-		w:put(side * 24.4, 0, -5, 0, function()
-			Stone.brazier(w, 7, side == 1)
-		end)
-	end
-	w:light(0, 13, -9, "lamp", 34, 0.9)
-end
-
 -- the Endless Library: a tall front with an open door full of light, and pages that fly out of it
 local function library(w: W)
 	w:on(46, 3, 22, 0, -1.4, 10, "base", { solid = true })
@@ -700,7 +668,7 @@ local function town(w: W)
 			end)
 		end)
 	end
-	for i, t in { { -84, 122, 34 }, { 82, 136, 30 }, { -30, 158, 28 }, { 32, 160, 31 }, { -88, 44, 30 } } do
+	for i, t in { { -84, 122, 34 }, { 82, 136, 30 }, { -30, 158, 28 }, { 32, 160, 31 } } do
 		w:object(t[1], -0.4, t[2], i * 70, function()
 			Wild.oak(w, t[3], i)
 		end)
@@ -981,8 +949,8 @@ return function(w: W)
 	w:alwaysColour(function()
 		square(w)
 		walls(w)
-		w:object(-73, 0, 36, Kit.facing(-73, 36, -4, 74), function()
-			names(w)
+		w:object(-75, 0, 40, Kit.facing(-75, 40, -4, 74), function()
+			Names.hall(w)
 		end)
 		w:object(73, 0, 35, Kit.facing(73, 35, 4, 74), function()
 			library(w)
