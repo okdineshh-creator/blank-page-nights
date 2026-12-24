@@ -44,6 +44,7 @@ export type Rig = typeof(setmetatable({} :: {
 	layer: Painter.Layer, d: any, context: any, own: boolean, shown: boolean, alive: boolean, wait: number, turn: number,
 	dust: { at: Vector3, t: number, size: number }?, thrown: boolean, order: number,
 	eyes: any, -- where it was told to look: a place, false for nowhere, nil to decide for itself
+	lens: CFrame?, -- the camera of the screen it stands in
 }, Rig))
 
 -- ───────────── sheets ─────────────
@@ -223,7 +224,18 @@ local function put(self: Rig)
 	end
 end
 
-local function paintAura(self: Rig, dt: number)
+local function away(self: Rig) -- out of the picture
+	for _, item in self.shell.items do
+		if self.own then
+			item.part.CFrame = HIDDEN
+		else
+			Painter.put(item.part, HIDDEN)
+		end
+	end
+	self.layer:clear()
+end
+
+local function paintAura(self: Rig, dt: number, eye: CFrame, light: boolean?)
 	local layer, pose, sheet = self.layer, self.pose, self.sheet
 	local d = self.d
 	layer:open()
@@ -231,7 +243,10 @@ local function paintAura(self: Rig, dt: number)
 	local c = self.context
 	local at = self.at
 	c.root = if sheet.info.floats then at else CFrame.new(at.X, at.Y, at.Z) * at.Rotation
-	c.low, c.face, c.big = layer.low, pose.face, pose.big
+	c.face, c.big = pose.face, pose.big
+	-- who looks, and from where. Other people's books and everything else in low detail gets the light version
+	c.eye, c.low = self.lens or eye, light or layer.low or self.detail < 2
+	d.eye, d.low = c.eye, c.low
 	c.power = 0.35 + 0.65 * self.colourNow
 	for _, fn in sheet.auras do
 		fn(d, pose.clock, c)
@@ -255,6 +270,7 @@ local live: { Rig } = {}
 local frames, orders = 0, 0
 local SEES = { Knights = 48, Bosses = 120, Beasts = 60 } -- from how far they notice you
 local spectacle: Vector3? = nil -- something so big that everybody looks at it
+local room = 0 -- studs around the camera that enemies leave free
 
 -- What this body looks at: what it was told to, the spectacle, or the player when he is near. Friends look around.
 local function watch(rig: Rig, you: Vector3?)
@@ -303,12 +319,14 @@ local function step(dt: number, eye: CFrame)
 			if rig.pose.face ~= rig.face or rig.pose.big ~= rig.big or (rig.colourNow >= 0.5) ~= rig.full then
 				reveal(rig)
 			end
-			if rig.shown then
+			if rig.shown and room > 0 and (rig.kind == "Knights" or rig.kind == "Bosses") and not rig.own and Vector2.new(to.X, to.Z).Magnitude < room + rig.radius * 0.5 then
+				away(rig)
+			elseif rig.shown then
 				put(rig)
 				-- a weak phone leaves out the glow of the many, not the one of a beast, a boss or a book
 				local draws = far < 130 and ahead and (rig.detail >= 2 or far < 45) and (not Painter.low or rig.detail >= 3 or rig.kind ~= "Knights" and far < 60)
 				if draws or rig.dust then
-					paintAura(rig, passed)
+					paintAura(rig, passed, eye)
 				else
 					rig.layer:clear()
 				end
@@ -440,14 +458,7 @@ function Rig.show(self: Rig, on: boolean)
 	end
 	self.shown = on
 	if not on then
-		for _, item in self.shell.items do
-			if self.own then
-				item.part.CFrame = HIDDEN
-			else
-				Painter.put(item.part, HIDDEN)
-			end
-		end
-		self.layer:clear()
+		away(self)
 	end
 	local glow = self.shell.glow
 	if glow then
@@ -505,20 +516,21 @@ end
 
 -- ───────────── making them ─────────────
 local function onCue(self: Rig, name: string, value: any)
+	local say = if self.own then nil else soundOf -- models on a screen make no noise
 	if name == "land" and self.thrown then
 		self.thrown = false -- a throw ends in Common/Feel's slam
 	elseif name == "land" and type(value) == "number" then
 		local at = self.at.Position
 		self.dust = { at = Vector3.new(at.X, at.Y, at.Z), t = 0, size = math.clamp(self.radius * 0.8, 0.8, 3) }
-		if soundOf then
-			soundOf(if value > 6 then "hit.land.big" else "hit.land", { at = at })
+		if say then
+			say(if value > 6 then "hit.land.big" else "hit.land", { at = at })
 		end
 	elseif name == "shake" and type(value) == "number" then
-		if shakeOf and self.detail >= 2 then
+		if shakeOf and self.detail >= 2 and not self.own then
 			shakeOf(value)
 		end
-	elseif soundOf and self.detail >= 2 then
-		soundOf(if name == "sound" then tostring(value) else name, { at = self.at.Position })
+	elseif say and self.detail >= 2 then
+		say(if name == "sound" then tostring(value) else name, { at = self.at.Position })
 	end
 end
 
@@ -563,6 +575,11 @@ end
 -- While something enormous goes on, every head near it turns there. nil: over.
 function Rigs.spectacle(at: Vector3?)
 	spectacle = at
+end
+
+-- While a scene has the camera, enemies closer to it than this are not drawn: nobody's helmet in the lens. 0: over.
+function Rigs.room(studs: number)
+	room = studs
 end
 
 -- From now on it moves with every frame.
@@ -624,10 +641,18 @@ function Rigs.show(kind: string, id: string, view: ViewportFrame, options: Optio
 	camera.CFrame = CFrame.lookAt(from, Vector3.new(0, middle, 0))
 	camera.Parent = view
 	view.CurrentCamera = camera
+	rig.lens = camera.CFrame
 	view.Ambient = Color3.fromHex("9A92B8")
 	view.LightColor = Color3.fromHex("FFF3DC")
 	view.LightDirection = Vector3.new(0.5, -0.9, 0.75)
-	return if o.still then rig else wake(rig)
+	if o.still then
+		-- one picture: what glows and moves around it is painted once
+		if not Painter.low then
+			paintAura(rig, 0, camera.CFrame, true)
+		end
+		return rig
+	end
+	return wake(rig)
 end
 
 function Rigs.start()

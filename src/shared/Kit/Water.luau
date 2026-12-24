@@ -76,10 +76,14 @@ end
 
 -- One tongue of water: thick at the foot, thin at the tip, dark below and white where it tears off.
 -- foot stands on the water, its front (-z) is the way the tongue leans. curl: 0 straight up, 1 hangs over.
-function Water.tongue(d: Draw, foot: CFrame, tall: number, wide: number, curl: number, alpha: number, seed: number)
+-- colors: { deep, main, light, foam } for something else than water
+local BLUE = { DEEP, MAIN, LIGHT, FOAM }
+function Water.tongue(d: Draw, foot: CFrame, tall: number, wide: number, curl: number, alpha: number, seed: number, colors: { Color3 }?)
 	if alpha <= 0.02 or tall < 0.2 then
 		return
 	end
+	local paint = colors or BLUE
+	local DEEP, MAIN, LIGHT, FOAM = paint[1], paint[2], paint[3], paint[4]
 	local n = if d.low then 3 else 5
 	local side = (Ease.rand(seed) - 0.5) * tall * 0.24
 	local function at(x: number): Vector3
@@ -103,7 +107,7 @@ function Water.tongue(d: Draw, foot: CFrame, tall: number, wide: number, curl: n
 end
 
 -- The crown of a big splash. x: 0 it stands up, 1 it is gone. size: how far it reaches. tall: its highest tongues.
-function Water.crown(d: Draw, floor: CFrame, x: number, size: number, tall: number, seed: number, n: number?)
+function Water.crown(d: Draw, floor: CFrame, x: number, size: number, tall: number, seed: number, n: number?, colors: { Color3 }?)
 	if x <= 0 or x >= 1 then
 		return
 	end
@@ -119,7 +123,7 @@ function Water.crown(d: Draw, floor: CFrame, x: number, size: number, tall: numb
 		local own = 0.5 + 0.5 * r1 + (if i % 3 == 0 then 0.28 else 0)
 		local out = size * (0.34 + 0.52 * Ease.outQuad(x) * (0.8 + 0.4 * r2))
 		local foot = floor * CFrame.Angles(0, (i + 0.5 * (r1 - 0.5)) / many * 2 * math.pi, 0) * CFrame.new(0, -0.3, -out)
-		Water.tongue(d, foot, tall * own * up, size * (0.15 + 0.1 * r2) * (1 - 0.35 * x), 0.25 + 0.75 * x + 0.2 * r2, gone, s)
+		Water.tongue(d, foot, tall * own * up, size * (0.15 + 0.1 * r2) * (1 - 0.35 * x), 0.25 + 0.75 * x + 0.2 * r2, gone, s, colors)
 	end
 end
 

@@ -58,7 +58,7 @@ export type Attack = {
 }
 
 -- ───────────────────────── content ─────────────────────────
-export type Stat = string -- damage ink xp health speed luck torn ultimate
+export type Stat = string -- damage ink gain health speed luck torn ultimate
 
 export type Perk = { stat: Stat, amount: number, text: string }
 
@@ -124,7 +124,7 @@ export type Beast = {
 	special: Attack,
 	ultimate: Attack,
 	wild: { speed: number, reach: number, attacks: { Attack } }, -- how it fights you
-	fromLoop: number?, -- shows itself in the wild only from this loop on
+	fromLoop: number?, -- shows itself in the wild only from this tier on (tier 2 = the second time through the areas)
 }
 
 export type Grimoire = {
@@ -172,14 +172,14 @@ export type AreaSave = {
 	open: boolean, -- barrier broken
 	colour: number, -- 0 to 100
 	captain: number, -- captain falls
-	depth: number, -- deepest loop reached
+	depth: number, -- highest tier reached
 	bookPity: number, -- captain falls since its book last dropped
 }
 
 -- Something in the Robux shop. The list is Content.shop, in order.
 export type ShopItem = {
 	id: string, kind: string, name: string, line: string, detail: string, icon: string, group: string, order: number,
-	productId: number, price: number, seconds: number?, levels: number?, limit: number?,
+	productId: number, price: number, seconds: number?, minutes: number?, limit: number?,
 	times: { [string]: number }?, gives: { string }?, random: boolean?,
 }
 
@@ -187,8 +187,10 @@ export type Profile = {
 	version: number,
 	clan: string,
 	clanSwaps: number,
-	level: number,
-	xp: number,
+	might: number, -- the trained part of power. 100 for a new player and after a rebirth
+	cleared: number, -- the highest level whose captain was beaten
+	place: number, -- the level chosen last
+	skills: { [string]: number }, -- rank of basic skill1 skill2 burst, 0 = not learned
 	ink: number,
 	inkEver: number,
 	torn: number,
@@ -212,7 +214,7 @@ export type Profile = {
 	seen: { [string]: boolean },
 	codes: { [string]: boolean },
 	settings: { [string]: any },
-	farm: { ink: number, xp: number, at: number },
+	farm: { ink: number, power: number, at: number }, -- pay per second, measured while playing
 	stats: { [string]: number },
 	owned: { [string]: boolean }, -- shop passes
 	timers: { [string]: number }, -- seconds left of each bought boost
@@ -227,13 +229,15 @@ export type View = Profile & {
 	power: number,
 	bookPower: number,
 	health: number,
-	xpNeed: number,
+	level: number, -- the highest level this player may enter
+	powerNext: number, -- recommended power of the first wave of the next level
+	rebirthAt: number, -- the level at which the next rebirth waits
 	rank: string,
 	bookPrice: number,
 	rollPrice: number,
 	canRebirth: boolean,
 	goal: { text: string, share: number, go: string },
-	offline: { seconds: number, ink: number, xp: number }?,
+	offline: { seconds: number, ink: number, power: number }?,
 	boosts: { [string]: number },
 	sale: { [string]: boolean }, -- shop items this player can buy right now
 }

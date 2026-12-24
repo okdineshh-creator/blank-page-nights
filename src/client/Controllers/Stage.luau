@@ -194,6 +194,7 @@ local function openCurtain(show: Show)
 	under.TextColor3 = show.c.color.light
 	screen.Enabled = true
 	steer(false)
+	Rigs.room(5)
 	call(UI, "hud", false)
 	call(UI, "bars", true)
 	call(Sound, "duck", show.hold)
@@ -202,6 +203,7 @@ end
 local function closeCurtain()
 	held = nil
 	steer(true)
+	Rigs.room(0)
 	call(UI, "bars", false)
 	call(UI, "hud", true)
 	if gui then
@@ -420,6 +422,9 @@ local function look(show: Show, view: any, camera: Camera, heat: number)
 	end
 	local now = os.clock()
 	local cf = CFrame.lookAt(eye, view.look) * CFrame.Angles(0, 0, math.rad(view.roll + 0.5 * heat * math.sin(now * 31)))
+	if k > 0 and (own.Position - eye).Magnitude > 150 then
+		k = if k > 0.4 then 1 else 0 -- the player was taken to another place meanwhile: cut, do not fly through the houses
+	end
 	camera.CFrame = if k > 0 then cf:Lerp(own, k) else cf
 	camera.FieldOfView = view.fov + (lens - view.fov) * k + 1.3 * heat * math.sin(now * 23)
 	local calm = Screen ~= nil and Screen.calm()
@@ -544,6 +549,11 @@ function Stage.ultimate(c: any, info: any): boolean
 			return c[key]
 		end,
 	})
+	if info.bookRig then
+		rawset(c, "pages", function(): Vector3 -- where the book floats, for the camera
+			return info.bookRig:socket("Pages").Position
+		end)
+	end
 	local show: Show = {
 		c = c, book = book, info = ours, entry = entry, line = line, depth = depth, t = 0, camera = camera, hold = info.hold or depth.hold, back = nil, left = false,
 		beast = nil, began = false, away = false, layer = layer, d = layer:draw(), cue = 1, realm = scene.realm, place = nil, rolls = 0, things = {},
@@ -552,6 +562,11 @@ function Stage.ultimate(c: any, info: any): boolean
 	table.insert(shows, show)
 	if camera then
 		held = show
+		local character = me.Character
+		local body = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if body and body:IsA("BasePart") then -- the camera is set for somebody who looks at the enemy
+			body.CFrame = c.root.Rotation + body.CFrame.Position
+		end
 		if show.realm and not Painter.low then
 			show.place = placeFor(c)
 			gather(show)

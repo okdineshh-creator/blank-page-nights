@@ -89,6 +89,14 @@ local function lens(t: number, c: any, side: number): Look
 	local eye = Vector3.new(side * (3.6 - 1.2 * x), 1.2 + 3.4 * x, -5.4 - 2.2 * x)
 	local look = Vector3.new(side * -0.9, 3.2 + 0.7 * x, 0.4)
 	local from, to = (root * CFrame.new(eye)).Position, (root * CFrame.new(look)).Position
+	local up = Ease.smooth(Ease.at(t, 0.12, 0.42))
+	local pages: (() -> Vector3)? = c.pages
+	if up < 1 and pages then -- the book first, the camera climbs from there
+		local book = pages()
+		local by = if (root:Inverse() * book).X < 0 then -1 else 1 -- it floats at this side
+		from = (book + root:VectorToWorldSpace(Vector3.new(by * 1.2, -1.1, -4.8))):Lerp(from, up)
+		to = (book + root:VectorToWorldSpace(Vector3.new(by * -0.9, 0.3, 0))):Lerp(to, up)
+	end
 	local go = (to - from).Unit
 	return { eye = from + go * 1.9 * dive, look = to, fov = 58 - 6 * x + 34 * dive, roll = side * (9 - 7 * x) }
 end
@@ -115,7 +123,7 @@ function Cutscene.opening(d: Draw, now0: number, c: any, side: number?, long: nu
 	local mouth: Vector3 = c.from.Position
 	local pop = Ease.at(now, 0.03, 0.26)
 	if pop > 0 and pop < 1 then
-		d:ball(mouth, 0.6 + 4.6 * Ease.outQuint(pop), WHITE, 0.9 * (1 - pop) ^ 2)
+		d:ball(mouth, 0.3 + 1.7 * Ease.outQuint(pop), WHITE, 0.8 * (1 - pop) ^ 2)
 		for i = 1, if d.low then 5 else 12 do
 			local a = i / 12 * TAU + 0.4
 			local dir = (root.RightVector * math.cos(a) + UP * math.sin(a) + root.LookVector * 0.5).Unit
