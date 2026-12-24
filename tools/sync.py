@@ -149,7 +149,8 @@ def put(home, owner):
     base = Base(home)
     if base.fresh:
         sys.exit("run tools/get.sh first, it notes what is on the master now")
-    sent, stopped = 0, []
+    sent, stopped, gone = 0, [], []
+    fetched = base.index.stat().st_mtime
     for path in dict.fromkeys(owned(home, owner)):
         mine, target, row = (home / path).read_bytes(), MASTER / path, base.rows.get(path)
         if row and digest(mine) == row["h"]:
@@ -157,6 +158,9 @@ def put(home, owner):
         theirs = target.read_bytes() if target.exists() else None
         if theirs is not None and theirs != mine and (row is None or digest(theirs) != row["h"]):
             stopped.append(path)
+            continue
+        if theirs is None and (row or (home / path).stat().st_mtime < fetched):
+            gone.append(path)  # it was there once, so its owner took it away
             continue
         if theirs != mine:
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -168,6 +172,8 @@ def put(home, owner):
         base.note(path, mine, info.st_mtime_ns, info.st_size)
     base.close()
     print(f"{sent} files copied back for {owner}")
+    if gone:
+        print("left out, the master does not have them and they are older than your last tools/get.sh, so somebody deleted them there. If one is new after all, touch it and put again: " + ", ".join(gone))
     if stopped:
         sys.exit("NOT copied, somebody changed them on the master after your last tools/get.sh. Run it (it brings both changes together), test, then put again: " + ", ".join(stopped))
 

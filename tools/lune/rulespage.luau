@@ -253,7 +253,7 @@ w("- **Training** goes on in the lobby for as long as you are in the game.")
 w(`- **Offline pay** is {percent(Config.Offline.share)} of your farm speed for up to {Config.Offline.hours} hours. Roblox disconnects idle players after 20 minutes, so this takes over from there.`)
 
 head(2, "Leaderboards and ranks")
-w("Three boards stand in the lobby: power, ink earned and waves cleared.")
+w("Three big boards stand in the lobby: most time played, most power and most Robux spent. Each shows the best eight with face, name, title and greatest deed, and statues of the first three stand in front.")
 w("")
 do
 	local t = {}
