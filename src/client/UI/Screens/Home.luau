@@ -1,11 +1,16 @@
 --!strict
--- The dashboard. Left page: you. Right page: your next goal, then a manga page whose panels show how far everything is.
+-- The first page of the book. Left: you, your power and what you hold. Right: the lobby as a manga page. The big panel
+-- is the next fight, the six below it are everything you can do between two runs.
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
-local Boosts = require(Shared:WaitForChild("Rules"):WaitForChild("Boosts"))
+local Rules = Shared:WaitForChild("Rules")
+local Boosts = require(Rules:WaitForChild("Boosts"))
+local Levels = require(Rules:WaitForChild("Levels"))
+local Loot = require(Rules:WaitForChild("Loot"))
+local Power = require(Rules:WaitForChild("Power"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
 local Bar = require(Parts.Bar)
@@ -106,8 +111,8 @@ local function you(spread: any, clean: any, api: any)
 	local power = Make.text(page, "number", big, Fmt.number(view.power), C.textOnPage, { Size = at(0, w * 0.58, 0, big), Position = at(0, pad, 0, y + 7) })
 	Make.text(page, "label", 17, "Power", Page.quiet, { Size = at(0, 100, 0, 18), Position = at(0, pad + 1, 0, y) })
 	local levelBox = Make.box(page, at(0, w * 0.44, 0, 64), at(0, pad + w * 0.56, 0, y + (if spread.roomy then 14 else 0)), { Name = "Level" })
-	local level = Make.text(levelBox, "number", 24, `Level {view.level}`, C.textOnPage, { Size = at(1, 0, 0, 26) })
-	local xp = Bar.new(levelBox, w * 0.44, 12, at(0, 0, 0, 29), { color = C.gold, light = C.goldPale })
+	local level = Make.text(levelBox, "number", 24, "", C.textOnPage, { Size = at(1, 0, 0, 26) })
+	local way = Bar.new(levelBox, w * 0.44, 12, at(0, 0, 0, 29), { color = C.gold, light = C.goldPale })
 	local need = Make.text(levelBox, "label", 16, "", Page.quiet, { Size = at(1, 0, 0, 17), Position = at(0, 2, 0, 43) })
 
 	-- what you hold. Each one opens the place that uses it
@@ -116,8 +121,8 @@ local function you(spread: any, clean: any, api: any)
 	Plate.rule(page, at(0, pad, 0, rowY - 2), w)
 	local cells = {}
 	for i, item in {
-		{ icon = "ink", word = "Ink", go = "altar", color = MAGIC.ink.main }, { icon = "page", word = "Torn pages", go = "library", color = MAGIC.paper.deep },
-		{ icon = "rebirth", word = "Rebirths", go = "rebirth", color = MAGIC.air.deep },
+		{ icon = "ink", word = "Ink", go = "skills", color = MAGIC.ink.main }, { icon = "page", word = "Torn pages", go = "library", color = MAGIC.paper.deep },
+		{ icon = "luck", word = "Luck", go = "power", color = C.easy },
 	} do
 		local cw = w / 3
 		local b = Button.bare(page, at(0, cw, 0, rowH), at(0, pad + (i - 1) * cw, 0, rowY), function()
@@ -141,155 +146,164 @@ local function you(spread: any, clean: any, api: any)
 	local lastLevel = 0
 	local function update(v: any)
 		Motion.roll(power, v.power, nil, 0.8, 0)
+		-- how far your power is on the way to the level after the best open one
+		local asks = v.powerNext or v.power
 		level.Text = `Level {v.level}`
-		xp:set(v.xp / math.max(1, v.xpNeed), v.level ~= lastLevel)
+		way:set(v.power / math.max(1, asks), v.level ~= lastLevel)
 		lastLevel = v.level
-		need.Text = `{Fmt.number(v.xpNeed - v.xp)} XP to go`
+		need.Text = `Level {v.level + 1} asks {Fmt.number(asks)}`
 		Motion.roll(cells[1], v.ink, nil, 0.8, 0)
 		cells[2].Text = `{v.torn} / {Config.Vessel.pages}`
-		cells[3].Text = tostring(v.rebirths)
+		cells[3].Text = string.format("x%.2f", v.luck or 1)
 	end
 	update(view)
 	clean:add(Link.State.on("*", update))
 end
 
--- ───────────── right page: goal and panels ─────────────
+-- ───────────── right page: the lobby ─────────────
 -- paper between two panels, a little slanted like in a comic
 local function gutter(page: Frame, x: number, y: number, h: number, paper: Color3)
-	local bar = Make.box(page, at(0, 12, 0, h + 9), at(0, x, 0, y + h / 2), { AnchorPoint = Vector2.new(0.5, 0.5), Rotation = math.deg(math.atan(9 / h)), BackgroundColor3 = paper, ZIndex = 5, Name = "Gutter" })
+	local bar = Make.box(page, at(0, 11, 0, h + 9), at(0, x, 0, y + h / 2), { AnchorPoint = MIDDLE, Rotation = math.deg(math.atan(8 / h)), BackgroundColor3 = paper, ZIndex = 5, Name = "Gutter" })
 	Make.smooth(bar)
 	for _, side in { 0, 1 } do
-		local line = Make.box(bar, at(0, 2.4, 1, -7), UDim2.fromScale(side, 0.5), { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = C.ink })
+		local line = Make.box(bar, at(0, 2.4, 1, -7), UDim2.fromScale(side, 0.5), { AnchorPoint = MIDDLE, BackgroundColor3 = C.ink })
 		Make.smooth(line)
 	end
 end
 
 type Panel = { box: TextButton, art: Frame, note: TextLabel, gem: Frame }
+-- a panel that opens a page: its name on top, how far you are at the bottom
 local function panel(page: Frame, x: number, y: number, w: number, h: number, color: Color3, name: string, fn: () -> ()): Panel
-	local size = if h > 150 then 23 else 18
+	local size = if h > 130 then 25 else 19
 	local b = Button.bare(page, at(0, w, 0, h), at(0, x, 0, y), fn)
 	b.Name = name
 	b.ClipsDescendants = true
 	b.BackgroundTransparency, b.BackgroundColor3 = 0, color
 	local art = Make.box(b, UDim2.fromScale(1, 1), nil, { Name = "Art" })
+	Motion.turn(Plate.rays(art, UDim2.fromScale(1.4, 1.4), UDim2.fromScale(-0.2, -0.2), color:Lerp(C.white, 0.42), 0.4, 7), 60)
 	local shade = Make.box(b, UDim2.fromScale(1, 0.5), UDim2.fromScale(0, 0.5), { BackgroundColor3 = C.ink, ZIndex = 2 })
-	Make.fade(shade, 90, { 0, 0, 1, 0.72 })
-	Page.loud(b, "number", size, name, C.white, { Size = at(1, -30, 0, size + 2), Position = at(0, 14, 0, 6), ZIndex = 3 })
-	local note = Page.loud(b, "label", size - 2, "", C.goldPale, { Size = at(1, -24, 0, size), Position = at(0, 10, 1, -size - 5), ZIndex = 3 })
+	Make.fade(shade, 90, { 0, 0, 1, 0.75 })
+	Page.loud(b, "number", size, name, C.white, { Size = at(1, -26, 0, size + 2), Position = at(0, 11, 0, 4), ZIndex = 3 })
+	local small = math.min(size - 2, 21)
+	local note = Page.loud(b, "label", small, "", C.goldPale, { Size = at(1, -14, 0, small + 2), Position = at(0, 9, 1, -small - 6), ZIndex = 3 })
 	-- beats while there is something to do behind this panel
-	local gem = Plate.gem(b, at(1, -18, 0, 16), 13, C.gold, { ZIndex = 4, Visible = false })
+	local gem = Plate.gem(b, at(1, -17, 0, 15), 13, C.gold, { ZIndex = 4, Visible = false })
 	Make.stroke(gem, C.ink, 1.8)
 	Motion.sway(Make.new("UIScale", gem), 0.45, { Scale = 1.3 })
 	return { box = b, art = art, note = note, gem = gem }
 end
+-- the sign in the middle of a panel. It is never quite still
+local function sign(p: Panel, icon: string, size: number, color: Color3, behind: Color3, i: number)
+	local mark = Icon.draw(p.art, icon, size, color, behind, C.white)
+	mark.AnchorPoint, mark.Position = MIDDLE, UDim2.fromScale(0.5, 0.52)
+	if Motion.idle() then
+		mark.Rotation = -4
+		Motion.sway(mark, 1.1 + 0.17 * i, { Rotation = 5, Position = at(0.5, 0, 0.52, -5) })
+	end
+end
 
-local function tonight(spread: any, clean: any, api: any)
-	local page = spread.right
-	local pad = Page.pad
-	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
-	local State = Link.State
-	local view = State.view
-
-	-- the next goal carries the one gold button of this screen
-	local goalH = math.clamp(h * 0.23, 62, 96)
-	local goal = Plate.ink(page, at(0, w, 0, goalH), at(0, pad, 0, pad), { alpha = 1, inset = 4, gem = 8 })
-	Make.text(goal, "label", 16, "Next", C.gold, { Size = at(0, 60, 0, 17), Position = at(0, 14, 0, 7) })
-	local textSize = if spread.roomy then 28 else 21
-	local words = Make.text(goal, "number", textSize, "", C.textOnInk, { Size = at(1, -112, 0, textSize + 2), Position = at(0, 14, 0.5, -textSize * 0.5 + 2), TextTruncate = Enum.TextTruncate.AtEnd })
-	local bar = Bar.new(goal, w - 118, 8, at(0, 12, 1, -17), { color = C.gold, back = C.night, border = 1.4 })
-	Button.gold(goal, "Go", at(0, 78, 0, math.min(48, goalH - 16)), at(1, -88, 0.5, -math.min(48, goalH - 16) / 2), function()
-		api.go()
-	end, { text = 24 })
-
-	-- panels
-	local top = pad + goalH + 11
-	local rows = (h + pad - top - 10) / 2
-	local paper = C.parchment
-	local split = math.floor(w * 0.6)
-	local area = Content.area[view.area ~= "" and view.area or "chimewick"] or Content.areas[1]
-	local magic = Content.element[area.element]
-
-	local map = panel(page, pad, top, split, rows, magic.deep, "Map", function()
+-- the next fight, with the one gold button of this page
+local function fight(page: Frame, api: any, view: any, w: number, h: number)
+	local n = Levels.top(view)
+	local level = Levels.get(n)
+	local magic = Content.element[level.area.element]
+	local box = Button.bare(page, at(0, w, 0, h), at(0, Page.pad, 0, Page.pad), function()
 		api.open("map")
 	end)
-	Make.blend(map.box, 90, C.white, C.oldPage)
-	Motion.turn(Plate.rays(map.art, UDim2.fromScale(1.5, 1.8), UDim2.fromScale(-0.02, -0.4), magic.main, 0.36, 6), 60)
-	Burst.motes(map.art, magic.light, 6)
-	local big = Icon.draw(map.art, Icon.ofElement(area.element), rows * 0.62, magic.light, magic.deep, magic.main)
-	big.AnchorPoint, big.Position, big.Rotation = MIDDLE, at(1, -22 - rows * 0.31, 0.5, -2), -5
-	Motion.sway(big, 2.1, { Rotation = 7, Position = at(1, -22 - rows * 0.31, 0.5, -6) })
-	local nameSize = if spread.roomy then 42 else 27
-	Page.loud(map.box, "title", nameSize, area.name, C.white, { Size = at(1, -16, 0, nameSize), Position = at(0, 10, 1, -nameSize - (if spread.roomy then 27 else 22)), ZIndex = 3 })
+	box.Name, box.ClipsDescendants = "Level", true
+	box.BackgroundTransparency, box.BackgroundColor3 = 0, magic.deep
+	Make.blend(box, 90, C.white, C.oldPage)
+	Motion.turn(Plate.rays(box, UDim2.fromScale(1.5, 2), UDim2.fromScale(-0.02, -0.5), magic.main, 0.36, 6), 60)
+	Burst.motes(box, magic.light, 8)
+	local mark = h * 0.92
+	local big = Icon.draw(box, Icon.ofElement(level.area.element), mark, magic.deep:Lerp(magic.main, 0.6), magic.deep, magic.main)
+	big.AnchorPoint, big.Position, big.Rotation = MIDDLE, at(1, -mark * 0.62, 0.5, 0), -5
+	Motion.sway(big, 2.1, { Rotation = 6, Position = at(1, -mark * 0.62, 0.5, -6) })
+	local shade = Make.box(box, UDim2.fromScale(1, 0.6), UDim2.fromScale(0, 0.4), { BackgroundColor3 = C.ink, ZIndex = 2 })
+	Make.fade(shade, 90, { 0, 0, 1, 0.75 })
+	local roomy = h > 120
+	local name, small = if roomy then 54 else 33, if roomy then 26 else 19
+	Page.loud(box, "number", small, `Level {n}`, C.white, { Size = at(0.6, 0, 0, small + 2), Position = at(0, 14, 0, 6), ZIndex = 3 })
+	Page.loud(box, "title", name, Levels.name(n), C.white, { Size = at(1, -20, 0, name), Position = at(0, 11, 1, -name - small - 9), ZIndex = 3 })
+	local word = Power.word(view.power, level.base)
+	Page.loud(box, "label", small, `Power {Fmt.number(level.base)}, {word}`, if word == "Hard" then C.hard else C.goldPale, { Size = at(1, -20, 0, small + 2), Position = at(0, 12, 1, -small - 8), ZIndex = 3 })
+	local gw, gh = if roomy then 150 else 104, if roomy then 60 else 46
+	local go = Button.gold(box, "Fight", at(0, gw, 0, gh), at(1, -gw - 9, 1, -gh - 8), function()
+		api.fight()
+	end, { text = if roomy then 32 else 25, sound = "ui.slash" })
+	go.ZIndex = 4
+end
 
+local function lobby(spread: any, clean: any, api: any)
+	local page, view = spread.right, Link.State.view
+	local pad = Page.pad
+	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
+	local top = math.floor(h * 0.34)
+	fight(page, api, view, w, top)
+
+	local gap = 9
+	local rows = (h - top - 2 * gap) / 2
+	local a, b = math.floor(w / 3 + 5), math.floor(w * 2 / 3 - 4)
 	local book = Content.book[view.book]
-	local bookMagic = Content.element[if book then book.element else "ink"]
-	local grimoire = panel(page, pad + split, top, w - split, rows, bookMagic.deep, "Grimoire", function()
-		api.open("book")
-	end)
-	Motion.turn(Plate.rays(grimoire.art, UDim2.fromScale(1.4, 1.4), UDim2.fromScale(-0.2, -0.2), bookMagic.main, 0.36, 6), 60)
-	if book then
-		local float = Make.box(grimoire.art, at(1, -10, 1, -18), at(0, 6, 0, 17), { Name = "Float" })
-		clean:add(Show.model(float, "Grimoires", book.id, UDim2.fromScale(1, 1), UDim2.new(), { tier = Show.tier(view.bookLevel) }))
-		Motion.sway(float, 1.6, { Position = at(0, 6, 0, 11) })
+	local ink = Content.element[if book then book.element else "ink"]
+	local y1, y2 = pad + top + gap, pad + top + 2 * gap + rows
+	local function open(name: string): () -> ()
+		return function()
+			api.open(name)
+		end
 	end
+	local green, sky, violet = MAGIC.earth, MAGIC.water, MAGIC.storm
+	local train = panel(page, pad, y1, a, rows, green.deep, "Train", open("train"))
+	local sell = panel(page, pad + a, y1, b - a, rows, C.goldDeep, "Sell", open("loot"))
+	local forge = panel(page, pad + b, y1, w - b, rows, MAGIC.fire.deep, "Forge", open("forge"))
+	local enhance = panel(page, pad, y2, a, rows, ink.deep, "Enhance", open("book"))
+	local skills = panel(page, pad + a, y2, b - a, rows, sky.deep, "Skills", open("skills"))
+	local again = panel(page, pad + b, y2, w - b, rows, violet.deep, "Rebirth", open("rebirth"))
 
-	local second = top + rows + 10
-	local a, b = math.floor(w * 0.38), math.floor(w * 0.69)
+	-- your beast at the training post, your book on its page, signs for the rest
+	local size = rows * 0.52
 	local beast = Content.beast[view.beast]
-	local beastMagic = Content.element[if beast then beast.element else "ink"]
-	local pet = panel(page, pad, second, a, rows, if beast then beastMagic.main else C.night, "Beast", function()
-		api.open("beasts")
-	end)
 	if beast then
-		Motion.turn(Plate.rays(pet.art, UDim2.fromScale(1.4, 1.4), UDim2.fromScale(-0.2, -0.2), beastMagic.light, 0.35, 7), 60)
-		clean:add(Show.model(pet.art, "Beasts", beast.id, at(1, -8, 1, -14), at(0, 4, 0, 12)))
+		clean:add(Show.model(train.art, "Beasts", beast.id, at(1, -6, 1, -14), at(0, 3, 0, 10)))
 	else
-		local none = Icon.draw(pet.art, "beast", rows * 0.42, C.textQuiet, C.night)
-		none.AnchorPoint, none.Position = MIDDLE, UDim2.fromScale(0.5, 0.48)
+		sign(train, "train", size, green.light, green.deep, 1)
 	end
-	local altar = panel(page, pad + a, second, b - a, rows, C.goldDeep, "Altar", function()
-		api.open("altar")
-	end)
-	Motion.turn(Plate.rays(altar.art, UDim2.fromScale(1.4, 1.4), UDim2.fromScale(-0.2, -0.2), C.gold, 0.4, 7), 60)
-	Burst.motes(altar.art, C.goldPale, 5)
-	local candle = Icon.draw(altar.art, "altar", rows * 0.46, C.goldPale, C.goldDeep)
-	candle.AnchorPoint, candle.Position = MIDDLE, UDim2.fromScale(0.5, 0.5)
-	local storm = MAGIC.storm
-	local again = panel(page, pad + b, second, w - b, rows, storm.deep, "Rebirth", function()
-		api.open("rebirth")
-	end)
-	Motion.turn(Plate.rays(again.art, UDim2.fromScale(1.4, 1.4), UDim2.fromScale(-0.2, -0.2), storm.main, 0.4, 7), 60)
-	local loop = Icon.draw(again.art, "rebirth", rows * 0.44, C.white, storm.deep)
-	loop.AnchorPoint, loop.Position = MIDDLE, UDim2.fromScale(0.5, 0.5)
+	sign(sell, "chest", size, C.goldPale, C.goldDeep, 2)
+	sign(forge, "forge", size, MAGIC.fire.light, MAGIC.fire.deep, 3)
+	Burst.motes(forge.art, MAGIC.fire.light, 5)
+	if book then
+		local float = Make.box(enhance.art, at(1, -8, 1, -16), at(0, 4, 0, 13), { Name = "Float" })
+		clean:add(Show.model(float, "Grimoires", book.id, UDim2.fromScale(1, 1), UDim2.new(), { tier = Show.tier(view.bookLevel) }))
+		Motion.sway(float, 1.6, { Position = at(0, 4, 0, 8) })
+	end
+	sign(skills, "burst", size, sky.light, sky.deep, 4)
+	local loop = Icon.draw(again.art, "rebirth", size, C.white, violet.deep)
+	loop.AnchorPoint, loop.Position = MIDDLE, UDim2.fromScale(0.5, 0.52)
 	if Motion.idle() then
 		Motion.spin(loop, 9, { Rotation = 360 })
 	end
 
-	for i, y in { top, second } do
-		Make.stroke(Make.box(page, at(0, w, 0, rows), at(0, pad, 0, y), { ZIndex = 4, Name = "Border" }), C.ink, 2.6)
-		if i == 1 then
-			gutter(page, pad + split, y, rows, paper)
-		else
-			gutter(page, pad + a, y, rows, paper)
-			gutter(page, pad + b, y, rows, paper)
+	for i, y in { pad, y1, y2 } do
+		Make.stroke(Make.box(page, at(0, w, 0, if i == 1 then top else rows), at(0, pad, 0, y), { ZIndex = 4, Name = "Border" }), C.ink, 2.6)
+		if i > 1 then
+			gutter(page, pad + a, y, rows, C.parchment)
+			gutter(page, pad + b, y, rows, C.parchment)
 		end
 	end
 
 	local function update(v: any)
-		words.Text = v.goal.text
-		bar:set(v.goal.share)
-		local save = v.areas[area.id]
-		map.note.Text = if save then `{math.floor(save.colour)}% in colour` else "Locked"
-		grimoire.note.Text = `Level {v.bookLevel}`
-		local owned = v.beasts[v.beast]
-		pet.note.Text = if beast then (if owned and owned.star > 0 then `{beast.name}, star {owned.star}` else beast.name) else "Not yet"
-		altar.note.Text = `{Fmt.number(v.rollPrice)} ink`
-		again.note.Text = `Level {math.min(v.level, Config.Level.rebirth)} / {Config.Level.rebirth}`
 		local ready = Ready.of(v)
-		grimoire.gem.Visible, altar.gem.Visible, again.gem.Visible, pet.gem.Visible = ready.book, ready.altar, ready.rebirth, ready.beasts
+		local n = Loot.count(v.loot)
+		train.note.Text = if v.training then `+{Fmt.number(v.training.rate or 0)} a minute` else "Gain power here"
+		sell.note.Text = if n > 0 then `{Fmt.number(n)} pieces` else "Chest is empty"
+		forge.note.Text = if ready.forge then "Ready" else "Beasts, F to SS"
+		enhance.note.Text = `Level {v.bookLevel}`
+		skills.note.Text = if ready.skills then "Ready" else "Four spells"
+		again.note.Text = if v.canRebirth then "Ready" else `Level {v.level} / {v.rebirthAt or 6}`
+		forge.gem.Visible, enhance.gem.Visible, again.gem.Visible, skills.gem.Visible = ready.forge == true, ready.book, ready.rebirth, ready.skills == true
 	end
 	update(view)
-	clean:add(State.on("*", update))
+	clean:add(Link.State.on("*", update))
 end
 
 function Home.build(spread: any, clean: any, api: any)
@@ -298,7 +312,7 @@ function Home.build(spread: any, clean: any, api: any)
 		return
 	end
 	you(spread, clean, api)
-	tonight(spread, clean, api)
+	lobby(spread, clean, api)
 end
 
 return Home

@@ -139,6 +139,24 @@ function Button.gold(parent: Instance?, words: string, size: UDim2, position: UD
 	return b
 end
 
+-- two lines on a button that was made without words: what it does, and under it what that costs or brings.
+-- Returns both, so they can change later. options: icon (beside the first line), subIcon (beside the second)
+function Button.lines(b: TextButton, words: string, sub: string, size: number, options: Options?): (TextLabel, TextLabel)
+	local o: { [string]: any } = options or {}
+	local face = b:FindFirstChild("Paint", true) :: Frame
+	local behind = face.BackgroundColor3
+	local color = Make.over(behind)
+	local function line(y: number, high: number, icon: string?, text: string, kind: string): TextLabel
+		local row = Make.box(face, at(1, 0, 0, high), at(0, 0, 0.5, y), { Name = "Row", ZIndex = 2 })
+		Make.list(row, true, high * 0.3, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
+		if icon then
+			Icon.draw(row, icon, high * 0.86, color, behind)
+		end
+		return Make.word(row, kind, high, text, color, { Name = "Words" })
+	end
+	return line(-size, size, o.icon, words, "number"), line(1, size * 0.72, o.subIcon, sub, "label")
+end
+
 -- a gold button that has to be held. It fills with light and empties again when you let go too early
 function Button.hold(parent: Instance?, words: string, size: UDim2, position: UDim2, seconds: number, fn: () -> (), options: Options?): TextButton
 	local b = Button.gold(parent, words, size, position, function() end, options)

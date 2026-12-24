@@ -17,6 +17,7 @@ local MAGIC = Content.element
 local TABS: { Spread.Tab } = {
 	{ id = "home", word = "You", icon = "power", color = MAGIC.storm.main },
 	{ id = "map", word = "Map", icon = "map", color = MAGIC.air.main },
+	{ id = "loot", word = "Loot", icon = "chest", color = MAGIC.fire.main },
 	{ id = "book", word = "Book", icon = "book", color = MAGIC.paper.deep },
 	{ id = "team", word = "Team", icon = "beast", color = MAGIC.water.main },
 	{ id = "shop", word = "Shop", icon = "crown", color = MAGIC.glass.main },
@@ -26,14 +27,15 @@ local TABS: { Spread.Tab } = {
 local PAGES: { [string]: { file: string, tab: string } } = {
 	home = { file = "Home", tab = "home" }, rebirth = { file = "Rebirth", tab = "home" }, welcome = { file = "Welcome", tab = "home" },
 	map = { file = "Map", tab = "map" },
-	book = { file = "Grimoire", tab = "book" }, altar = { file = "Altar", tab = "book" }, library = { file = "Vessel", tab = "book" },
+	loot = { file = "Sell", tab = "loot" }, forge = { file = "Forge", tab = "loot" }, pages = { file = "ForgeBook", tab = "loot" }, power = { file = "Upgrades", tab = "loot" },
+	book = { file = "Grimoire", tab = "book" }, skills = { file = "Spells", tab = "book" }, altar = { file = "Altar", tab = "book" }, library = { file = "Vessel", tab = "book" },
 	chances = { file = "Chances", tab = "book" },
-	beasts = { file = "Beasts", tab = "team" }, allies = { file = "Allies", tab = "team" },
+	beasts = { file = "Beasts", tab = "team" }, train = { file = "Train", tab = "team" }, allies = { file = "Allies", tab = "team" },
 	shop = { file = "Shop", tab = "shop" },
 	settings = { file = "Settings", tab = "more" }, boards = { file = "Boards", tab = "more" }, collection = { file = "Collection", tab = "more" },
 }
-local FIRST = { home = "home", map = "map", book = "book", team = "beasts", shop = "shop", more = "boards" }
-local ORDER = { "home", "rebirth", "map", "book", "altar", "library", "chances", "beasts", "allies", "shop", "boards", "collection", "settings" }
+local FIRST = { home = "home", map = "map", loot = "loot", book = "book", team = "beasts", shop = "shop", more = "boards" }
+local ORDER = { "home", "rebirth", "map", "loot", "forge", "pages", "power", "book", "skills", "altar", "library", "chances", "beasts", "train", "allies", "shop", "boards", "collection", "settings" }
 
 local spread: Spread.Spread? = nil
 local clean = Clean.new()
@@ -46,7 +48,8 @@ local function marks()
 	end
 	local r = Ready.of(Link.State and Link.State.view)
 	spread:mark("home", r.rebirth == true)
-	spread:mark("book", r.book or r.library or false)
+	spread:mark("loot", r.forge or r.power or false)
+	spread:mark("book", r.book or r.skills or r.library or false)
 	spread:mark("team", r.allies or r.beasts or false)
 end
 
@@ -103,7 +106,12 @@ function Menu.open(api: any, name: string, more: any?)
 	if not spread then
 		local tabs = table.clone(TABS)
 		if not shop then
-			table.remove(tabs, 5) -- the shop
+			for i, tab in tabs do
+				if tab.id == "shop" then
+					table.remove(tabs, i)
+					break
+				end
+			end
 		end
 		spread = Spread.open(tabs, page.tab, function(tab)
 			Menu.open(api, (FIRST :: any)[tab])

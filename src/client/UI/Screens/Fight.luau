@@ -1,19 +1,22 @@
 --!strict
 -- The fight buttons. Every one has its own strong colour, sinks when pressed and answers every cast.
 -- Under the right thumb on phones (Theme.Buttons), in a row with key names when there is a keyboard or pad.
--- Only what you can cast is shown, plus the next one to earn.
+-- Only what you can cast is shown, plus the next spell to learn. The book and the beast cast by themselves:
+-- a small switch beside each of the two turns that off.
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Config = require(Shared:WaitForChild("Config"))
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
+local Skills = require(Shared:WaitForChild("Rules"):WaitForChild("Skills"))
 local Parts = script.Parent.Parent.Parts
 local Burst = require(Parts.Burst)
+local Button = require(Parts.Button)
 local Fit = require(Parts.Fit)
 local Icon = require(Parts.Icon)
 local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
+local Plate = require(Parts.Plate)
 local Ring = require(Parts.Ring)
 local Stamp = require(Parts.Stamp)
 
@@ -53,8 +56,7 @@ local function slotOf(view: any, slot: string): (any, any, string?)
 		end
 		return spells.burst, element, nil
 	end
-	local need = (Config.Skill :: any)[slot]
-	return spells[slot], element, if need and view.level < need then `Level {need}` else nil
+	return spells[slot], element, if Skills.rank(view, slot) == 0 then "Learn" else nil
 end
 
 -- the three spells of a book share its magic but not their colour: main, deep and light.
@@ -130,6 +132,30 @@ local function dress(w: Well, view: any): boolean
 	return fresh
 end
 
+-- a small switch on the edge of a button: gold while the book or the beast casts by itself
+local function auto(w: Well, setting: string, who: string, api: any)
+	local reach = w.size * 0.42
+	local b = Button.bare(w.button, at(0, 44, 0, 44), at(0.5, -reach - 22, 0.5, -reach - 22), function()
+		local on = Link.setting(setting, "on") ~= "on"
+		Link.call(Link.Actions, "setting", setting, if on then "on" else "off")
+		api.toast(if on then `{who} attacks by itself` else `{who} waits for you`, "plain")
+	end)
+	b.Name, b.ZIndex = "Auto", 7
+	Plate.gem(b, CENTER, 33, C.ink)
+	local stone = Plate.gem(b, CENTER, 27, C.gold, { ZIndex = 2 })
+	local sign: Frame? = nil
+	return function()
+		local on = Link.setting(setting, "on") == "on"
+		stone.BackgroundColor3 = if on then C.gold else C.night
+		if sign then
+			sign:Destroy()
+		end
+		local new = Icon.draw(b, "auto", 14, if on then C.ink else C.textQuiet, stone.BackgroundColor3)
+		new.AnchorPoint, new.Position, new.ZIndex = MIDDLE, CENTER, 3
+		sign = new
+	end
+end
+
 local function earned(w: Well)
 	Motion.pop(w.holder, 0.2, "big")
 	Burst.ring(w.button, CENTER, w.color, w.size, w.size * 2.6, 0.6)
@@ -165,7 +191,7 @@ function Fight.build(clean: any, api: any): ScreenGui
 			end
 			Stamp.press(w.round, true)
 			if w.locked then
-				api.toast(if slot == "special" then "Beat a wild beast to earn one" else `Opens at level {(Config.Skill :: any)[slot]}`, "plain")
+				api.toast(if slot == "special" then "Forge a beast to fight with you" else "Learn this spell in the lobby", "plain")
 				Motion.shake(w.holder, px(4))
 				return
 			end
@@ -190,6 +216,9 @@ function Fight.build(clean: any, api: any): ScreenGui
 			end
 		end)
 	end
+
+	local showBook = auto(wells.basic, "bookAuto", "Your grimoire", api)
+	local showBeast = auto(wells.special, "beastAuto", "Your beast", api)
 
 	-- with a keyboard the row stays in the middle, however many buttons there are
 	local function spread(now: boolean?)
@@ -219,6 +248,9 @@ function Fight.build(clean: any, api: any): ScreenGui
 		if not view then
 			return
 		end
+		Link.spots.beast = if Content.beast[view.beast] then wells.special.button else nil
+		showBook()
+		showBeast()
 		local waiting, changed = false, false
 		for _, slot in SLOTS do
 			local w = wells[slot]

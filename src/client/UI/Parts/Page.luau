@@ -18,8 +18,9 @@ local Page = {
 	pad = 18, -- space between the edge of a page and what is written on it
 	quiet = C.goldDeep:Lerp(C.ink, 0.4), -- small brown words on paper, dark enough to read on a phone
 	-- pages that share a tab
-	bookTabs = { { id = "book", word = "Grimoire" }, { id = "altar", word = "Altar" }, { id = "library", word = "Vessel" } },
-	teamTabs = { { id = "beasts", word = "Beasts" }, { id = "allies", word = "Knights" } },
+	lootTabs = { { id = "loot", word = "Sell" }, { id = "forge", word = "Forge" }, { id = "pages", word = "Books" }, { id = "power", word = "Power" } },
+	bookTabs = { { id = "book", word = "Grimoire" }, { id = "skills", word = "Skills" }, { id = "altar", word = "Altar" }, { id = "library", word = "Vessel" } },
+	teamTabs = { { id = "beasts", word = "Beasts" }, { id = "train", word = "Train" }, { id = "allies", word = "Knights" } },
 	moreTabs = { { id = "boards", word = "Leaders" }, { id = "collection", word = "Found" }, { id = "settings", word = "Settings" } },
 }
 
@@ -56,9 +57,9 @@ function Page.rarity(panel: Instance, id: string, roomy: boolean)
 	Page.chip(panel, rarity.name, rarity.color, at(1, -wide / 2 - size, 0, size * 1.1), size, wide, { ZIndex = 3 })
 end
 
--- stars and what something is worth to you, under the rarity in the right corner of a picture
-function Page.worth(panel: Instance, roomy: boolean, star: number, most: number, number: string, words: string, yours: boolean)
-	local size, top = if roomy then 15 else 11, if roomy then 58 else 41
+-- stars and what something is worth to you, under the rarity in the right corner of a picture. from = where it starts
+function Page.worth(panel: Instance, roomy: boolean, star: number, most: number, number: string, words: string, yours: boolean, from: number?)
+	local size, top = if roomy then 15 else 11, from or (if roomy then 58 else 41)
 	Page.stars(panel, star, most, at(1, -size * 1.25 * most - (if roomy then 14 else 10), 0, top), size)
 	local big, right = if roomy then 32 else 22, Enum.TextXAlignment.Right
 	Page.loud(panel, "number", big, number, if yours then C.goldPale else C.parchment, { Size = at(0, 120, 0, big), Position = at(1, -132, 0, top + size), TextXAlignment = right, ZIndex = 3 })
@@ -88,6 +89,9 @@ export type Tab = { id: string, word: string }
 -- a row of words across the top of a page, the chosen one on a ribbon in the colour of the chapter. Returns where the space below starts
 function Page.tabs(parent: Instance, list: { Tab }, current: string, width: number, color: Color3, fn: (string) -> ()): number
 	local each, size = width / #list, if width > 340 then 24 else 18
+	if #list > 3 then
+		size *= 0.94 -- four words have to fit
+	end
 	for i, tab in list do
 		local on = tab.id == current
 		local b = Button.bare(parent, at(0, each, 0, size + 22), at(0, Page.pad + (i - 1) * each, 0, if size > 20 then 10 else 7), function()
@@ -97,7 +101,7 @@ function Page.tabs(parent: Instance, list: { Tab }, current: string, width: numb
 		end, nil, "ui.page")
 		b.Name = tab.word
 		if on then
-			local ribbon = Plate.blade(b, each - size * 1.7, size * 1.5, UDim2.fromScale(0.5, 0.5), C.ink, nil, color)
+			local ribbon = Plate.blade(b, each - size * (if #list > 3 then 1.35 else 1.7), size * 1.5, UDim2.fromScale(0.5, 0.5), C.ink, nil, color)
 			Motion.pop(ribbon, 0.8)
 		end
 		Make.text(b, "number", size, tab.word, if on then Make.over(color) else Page.quiet, { TextXAlignment = CENTER, ZIndex = 3 })

@@ -27,9 +27,11 @@ local STEPS: { [string]: Step } = {
 	wave = { text = "Clear the wave", icon = "power", spot = "basic", press = "Hold" },
 	dodge = { text = "Dodge out of the red mark", icon = "dodge", spot = "dodge", press = "Tap" },
 	burst = { text = "Use your big spell", icon = "burst", spot = "ultimate", press = "Tap" },
-	boss = { text = "Beat the boss", icon = "crown" },
-	book = { text = "Open your book", icon = "book", spot = "book", press = "Tap" },
-	upgrade = { text = "Level up your grimoire", icon = "up" },
+	loot = { text = "Walk over the loot", icon = "bag" },
+	choice = { text = "Go on, or take your loot home", icon = "wall" },
+	home = { text = "Your bag is full. Go home", icon = "leave", spot = "home", press = "Tap" },
+	forgeHome = { text = "Go home and forge a beast", icon = "forge", spot = "home", press = "Tap" },
+	forge = { text = "Forge your first beast", icon = "forge", walk = true },
 	done = { text = "You are ready", icon = "check" },
 }
 local DONE = 2.6 -- seconds the last line stays
@@ -55,6 +57,15 @@ function Guide.show(id: string?, info: any?)
 	if redraw then
 		redraw(not again)
 	end
+end
+
+-- the button a step points at. Home sits in the strip after a wave, or else in the corner
+local function targetOf(spot: string): GuiObject?
+	local target = Link.spots[spot]
+	if spot == "home" and not (target and target.Parent) then
+		target = Link.spots.leave
+	end
+	return if target and target.Parent and target.Visible then target else nil
 end
 
 -- ───────────── the pointer ─────────────
@@ -116,8 +127,8 @@ local function point(gui: Instance, target: GuiObject, way: Vector2, words: stri
 	return box
 end
 local function pointAt(gui: Instance, spot: string, target: GuiObject, step: Step): Frame
-	if spot == "book" then
-		return point(gui, target, Vector2.new(0, 1), order(step))
+	if spot == "home" then
+		return point(gui, target, Vector2.new(0, 1), nil) -- from below, the line stands above it
 	elseif not Link.thumbs() then
 		-- a row of buttons: the key stands in the line at the top, the drops fall from above
 		return point(gui, target, Vector2.new(0, -1), nil)
@@ -156,7 +167,7 @@ end
 -- ───────────── the line at the top ─────────────
 -- the colour of the button it is about, so the eye finds it
 local function colorOf(step: Step): Color3
-	local target = if step.spot and step.spot ~= "book" then Link.spots[step.spot] else nil
+	local target = if step.spot then targetOf(step.spot) else nil
 	local face = if target then target:FindFirstChild("Face", true) else nil
 	local paint = if face then face:FindFirstChild("Face") else nil
 	return if paint and paint:IsA("GuiObject") then paint.BackgroundColor3 else Content.element.paper.deep
@@ -224,7 +235,6 @@ function Guide.build(clean: any, api: any): ScreenGui
 			item:Destroy()
 		end
 		table.clear(shown)
-		Link.changed()
 		local step = now
 		if not step then
 			return
@@ -257,8 +267,8 @@ function Guide.build(clean: any, api: any): ScreenGui
 		if spot and not api.isOpen() then
 			-- the button may still be on its way in, so the pointer waits for it to stand still
 			task.delay(0.6, function()
-				local target = Link.spots[spot]
-				if turn == mine and target and target.Parent and target.Visible then
+				local target = targetOf(spot)
+				if turn == mine and target then
 					table.insert(shown, pointAt(gui, spot, target, kind))
 				end
 			end)

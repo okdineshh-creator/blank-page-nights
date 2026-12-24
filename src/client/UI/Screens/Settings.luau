@@ -2,6 +2,7 @@
 -- Settings and gift codes. Every change works at once.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Theme = require(Shared:WaitForChild("Theme"))
+local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Parts = script.Parent.Parent.Parts
 local Button = require(Parts.Button)
 local Fit = require(Parts.Fit)
@@ -22,12 +23,16 @@ local Settings = {}
 type Choice = { value: string, word: string }
 local ON_OFF: { Choice } = { { value = "on", word = "On" }, { value = "off", word = "Off" } }
 local SWITCHES = {
+	{ id = "bookAuto", word = "Book fights alone", line = "Off: you cast every spell", start = "on", list = ON_OFF },
+	{ id = "beastAuto", word = "Beast fights alone", line = "Off: it waits for you", start = "on", list = ON_OFF },
+	{ id = "robe", word = "Robe and cape", line = "Shown over your own clothes", start = "on", list = ON_OFF },
+	{ id = "guide", word = "Guide line", line = "The gold line to your next goal", start = "on", list = ON_OFF },
 	{ id = "effects", word = "Effects", line = "Light runs better on old phones", start = "auto", list = { { value = "auto", word = "Auto" }, { value = "light", word = "Light" }, { value = "full", word = "Full" } } },
 	{ id = "flashes", word = "Bright flashes", line = "Turn off if flashing light hurts", start = "on", list = ON_OFF },
 	{ id = "shake", word = "Camera shake", line = "The screen jumps on big hits", start = "on", list = ON_OFF },
 	{ id = "buzz", word = "Buzz", line = "Your phone or pad shakes along", start = "on", list = ON_OFF },
-	{ id = "guide", word = "Guide line", line = "The gold line to your next goal", start = "on", list = ON_OFF },
 }
+local ON_PHONE = 4 -- switches on one page of a phone
 local NAMES = 0.22 -- how much of the width the names of the two volumes take
 local VOLUMES = { { id = "music", word = "Music" }, { id = "sound", word = "Sounds" } }
 
@@ -139,12 +144,18 @@ local function left(page: Frame, spread: any)
 	Button.gold(page, "Use", at(0, w - wide - 8, 0, boxH), at(0, pad + wide + 8, 0, y), use, { text = if roomy then 30 else 22 })
 end
 
-local function right(page: Frame, spread: any, top: number)
+-- all switches on a big screen. On a phone four at a time, with a way to turn at the bottom.
+local function right(page: Frame, spread: any, top: number, part: number, turn: (number) -> ())
 	local pad, roomy = Page.pad, spread.roomy
 	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
-	local rowH = (h + pad - top) / #SWITCHES
+	local count, foot = if roomy then #SWITCHES else ON_PHONE, if roomy then 0 else 40
+	local rowH = (h + pad - top - foot) / count
 	local size = if roomy then 26 else 18
-	for i, item in SWITCHES do
+	for i = 1, count do
+		local item = SWITCHES[(part - 1) * count + i]
+		if not item then
+			break
+		end
 		local y = top + (i - 1) * rowH
 		if i > 1 then
 			Make.box(page, at(0, w, 0, 1), at(0, pad, 0, y), { BackgroundColor3 = C.goldDeep, BackgroundTransparency = 0.65 })
@@ -157,12 +168,40 @@ local function right(page: Frame, spread: any, top: number)
 			put(item.id, value)
 		end)
 	end
+	if roomy then
+		return
+	end
+	local pages = math.ceil(#SWITCHES / count)
+	local bar = Make.box(page, at(0, w, 0, foot), at(0, pad, 0, h + pad - foot + 4), { Name = "Turn" })
+	for i = 1, pages do
+		Plate.gem(bar, at(0.5, (i - (pages + 1) / 2) * 18, 0.5, 0), 11, if i == part then spread.color else C.oldPage)
+	end
+	for i, side in { "left", "right" } do
+		local goal = part + (if i == 1 then -1 else 1)
+		if goal >= 1 and goal <= pages then
+			local b = Button.bare(bar, at(0, 70, 1, 0), if i == 1 then UDim2.new() else at(1, -70, 0, 0), function()
+				turn(goal)
+			end, nil, "ui.page")
+			b.Name = side
+			Plate.gem(b, at(if i == 1 then 0 else 1, if i == 1 then 18 else -18, 0.5, 0), 30, C.ink)
+			local sign = Icon.draw(b, side, 14, C.gold, C.ink)
+			sign.AnchorPoint, sign.Position, sign.ZIndex = MIDDLE, at(if i == 1 then 0 else 1, if i == 1 then 18 else -18, 0.5, 0), 3
+		end
+	end
 end
 
-function Settings.build(spread: any, _: any, api: any)
+function Settings.build(spread: any, clean: any, api: any)
 	local top = Page.tabs(spread.right, Page.moreTabs, "settings", spread.w - 2 * Page.pad, spread.color, api.open)
 	left(spread.left, spread)
-	right(spread.right, spread, top)
+	local inner = Clean.new()
+	clean:add(function()
+		inner:clean()
+	end)
+	local function turn(part: number)
+		inner:clean()
+		right(inner:add(Make.box(spread.right, UDim2.fromScale(1, 1), nil, { Name = "Switches" })), spread, top, part, turn)
+	end
+	turn(1)
 end
 
 return Settings

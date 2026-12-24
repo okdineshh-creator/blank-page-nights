@@ -91,7 +91,7 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 		local element = Content.element[if area then area.element else "sound"]
 		-- short, so the health and buttons at the sides stay in sight
 		local strip = Plate.blade(box, Fit.pick(204, 236, 236), 78, UDim2.fromScale(0.5, 0.33), element.main, { Rotation = TURN })
-		local title = Make.text(strip, "title", 52, `Wave {e.number}`, C.parchment, { Size = at(1, 0, 0, 50), Position = at(0, 0, 0, 3), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
+		local title = Make.text(strip, "title", 52, `Wave {e.index}`, C.parchment, { Size = at(1, 0, 0, 50), Position = at(0, 0, 0, 3), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
 		local power = powerLine(strip, e, 19)
 		power.AnchorPoint, power.Position, power.ZIndex = Vector2.new(0.5, 0), at(0.5, 0, 0, 48), 3
 		sweep(strip, { title, power })
@@ -130,15 +130,12 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 	end
 
 	-- what the round paid: it counts up under the bar at the top, then flies to where it is kept
-	local function pay(e: any, words: string?)
+	local function pay(e: any)
 		local place = at(0.5, 0, 0, 92)
 		local row = Make.box(gui, at(0, 360, 0, 36), place, { AnchorPoint = Vector2.new(0.5, 0), Name = "Pay" })
 		Make.list(row, true, 8, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
-		if words then
-			Make.outline(Make.word(row, "number", 22, words, C.parchment), C.ink, 2)
-		end
 		local parts: { any } = {}
-		local function part(icon: string, amount: number, color: Color3, spot: string, word: string?)
+		local function part(icon: string, amount: number, color: Color3, spot: string)
 			if amount <= 0 then
 				return
 			end
@@ -146,7 +143,7 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 			local label = Make.word(row, "number", 28, "+0", C.white)
 			Make.outline(label, C.ink, 2.4)
 			local function write(n: number): string
-				return "+" .. Fmt.number(n) .. (word or "")
+				return "+" .. Fmt.number(n)
 			end
 			Motion.roll(label, 0, write)
 			Motion.roll(label, amount, write, 0.5)
@@ -154,7 +151,7 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 			table.insert(parts, { label = label, icon = icon, color = color, spot = spot })
 		end
 		part("ink", e.ink or 0, Content.element.ink.glow, "ink")
-		part("xp", e.xp or 0, C.goldPale, "xp", " XP")
+		part("power", e.power or 0, C.goldPale, "power")
 		part("page", e.torn or 0, C.goldPale, "torn")
 		if #parts == 0 then
 			row:Destroy()
@@ -162,12 +159,12 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 		end
 		Motion.pop(row, 0.6)
 		Link.sound("ui.pay")
-		task.delay(if words then 1.7 else 1.1, function()
+		task.delay(1.1, function()
 			for _, p in parts do
 				local target = Link.spots[p.spot]
 				if target and target.Parent and p.label.Parent and gui.Enabled then
-					Burst.fly(gui, Burst.placeOf(gui, p.label), Burst.placeOf(gui, target), if p.spot == "xp" then nil else p.icon, p.color, if p.spot == "torn" then math.min(5, e.torn) else 9, function(i)
-						Motion.beat(target, if p.spot == "xp" then 1.06 else 1.35)
+					Burst.fly(gui, Burst.placeOf(gui, p.label), Burst.placeOf(gui, target), if p.spot == "power" then nil else p.icon, p.color, if p.spot == "torn" then math.min(5, e.torn) else 9, function(i)
+						Motion.beat(target, if p.spot == "power" then 1.12 else 1.35)
 						if i % 2 == 1 then
 							Link.sound(if p.spot == "ink" then "ui.drop" else "ui.spark")
 						end
@@ -194,12 +191,13 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 			boss(e)
 		end
 	end)
+	-- the last enemy falls first, then the reward comes
 	on("clear", function(e)
-		pay(e)
-	end)
-	-- a lost try still pays a little
-	on("try", function(e)
-		pay(e, "You keep")
+		task.delay(0.6, function()
+			if gui.Parent and gui.Enabled then
+				pay(e)
+			end
+		end)
 	end)
 	on("miss", function(e)
 		if e.perfect then

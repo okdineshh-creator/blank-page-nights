@@ -8,6 +8,7 @@ local Icon = require(script.Parent.Icon)
 local Make = require(script.Parent.Make)
 local Motion = require(script.Parent.Motion)
 local Page = require(script.Parent.Page)
+local Piece = require(script.Parent.Piece)
 local Plate = require(script.Parent.Plate)
 local Show = require(script.Parent.Show)
 
@@ -22,6 +23,7 @@ export type Options = {
 	magic: any, -- the element that colours it
 	name: string?, -- left out on very small cards
 	rarity: string?,
+	rank: string?, -- F to SS or "devil", on a stone in the corner
 	met: boolean, -- false = a dark shape on old paper
 	veil: boolean?, -- met, but not yours yet
 	star: number?, mostStars: number?,
@@ -65,8 +67,13 @@ function Card.new(parent: Instance, clean: any, o: Options, fn: (() -> ())?): Ca
 		local gem = Plate.gem(panel, at(0, 11, 0, 11), 11, (Theme.Rarity :: any)[o.rarity].color, { ZIndex = 4, Name = "Rarity" })
 		Make.stroke(gem, C.ink, 1.6)
 	end
+	local seal = math.clamp(o.w * 0.3, 20, 34)
+	if o.rank then
+		Piece.rank(panel, o.rank, seal, at(0, seal / 2 + 1, 0, seal / 2 + 1), { ZIndex = 4 })
+	end
 	if o.star and o.star > 0 then
-		Page.stars(panel, o.star, o.mostStars or o.star, at(0, 5, 0, if o.rarity then 25 else 10), 8)
+		local x, y = if o.rank then seal + 3 else 5, if o.rank then 9 elseif o.rarity then 25 else 10
+		Page.stars(panel, o.star, o.mostStars or o.star, at(0, x, 0, y), 8)
 	end
 	if o.wait then
 		Motion.arrive(b, o.wait * 0.7)

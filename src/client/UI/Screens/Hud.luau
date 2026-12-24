@@ -1,12 +1,12 @@
 --!strict
--- The top of the screen. In the middle of the town: the next goal, one tap to go there. Top right: leave, auto and
--- your book, and what you own. In a fight the purse stays away until something lands in it.
+-- The top right corner. In the town: your book and what you own. In a run: the bag, go home, auto and the book, and
+-- the purse stays away until something lands in it.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
+local Loot = require(Shared:WaitForChild("Rules"):WaitForChild("Loot"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
-local Button = require(Parts.Button)
 local Fit = require(Parts.Fit)
 local Icon = require(Parts.Icon)
 local Link = require(Parts.Link)
@@ -16,77 +16,23 @@ local Plate = require(Parts.Plate)
 local Ready = require(Parts.Ready)
 local Stamp = require(Parts.Stamp)
 local Timers = require(Parts.Timers)
-local Guide = require(script.Parent.Guide)
+local Satchel = require(script.Parent.Satchel)
 
 local C = Theme.Color
 local at, px = Fit.at, Fit.px
-local MIDDLE = Vector2.new(0.5, 0.5)
 local E = Content.element
 local PLAIN = { main = C.parchment, deep = C.oldPage, sign = C.ink }
 local GREEN = { main = C.easy, deep = E.earth.deep, sign = C.white }
+local RED = { main = C.danger, deep = C.danger:Lerp(C.ink, 0.5), sign = C.white }
 local BOOK = { main = E.paper.deep, deep = E.glass.deep, sign = C.pageWhite }
 local STAY = 2.8 -- seconds the purse stays after a change in a fight
+local ASK = 4 -- seconds a second press on Home counts
 local HIGH = 50 -- the buttons in the corner
+local function under(): number -- where the space below them starts
+	return math.max(4, (Fit.top - HIGH) / 2) + HIGH + 7
+end
 
 local Hud = {}
-
--- ───────────── the next goal ─────────────
-local function goalRibbon(gui: Instance, clean: any, api: any): (boolean) -> ()
-	local most = Fit.w - 2 * math.max(Fit.left + 14, 240)
-	local w = math.clamp(most, 220, 340)
-	local home = at(0.5, 0, 0, math.max(6, (Fit.top - 42) / 2) + 21)
-	local ribbon = Button.bare(gui, at(0, w, 0, 48), home, function()
-		api.go()
-	end)
-	ribbon.Position, ribbon.Name = home, "Goal"
-	local blade = Plate.blade(ribbon, w - 40, 42, UDim2.fromScale(0.5, 0.5), C.ink, { Name = "Edge" }, C.gold)
-	local words = Make.text(blade, "number", 21, "", C.ink, { Size = at(1, -26, 1, -6), TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
-	local arrow = Icon.draw(blade, "right", 18, C.ink, C.gold)
-	arrow.AnchorPoint, arrow.Position, arrow.ZIndex = MIDDLE, at(1, -4, 0.5, 0), 3
-	Motion.sway(arrow, 0.55, { Position = at(1, 3, 0.5, 0) })
-	-- how far along you are
-	local track = Make.box(blade, at(1, -26, 0, 4), at(0, 0, 1, -9), { BackgroundColor3 = C.goldDeep, BackgroundTransparency = 0.35, ZIndex = 3, Name = "Track" })
-	Make.round(track)
-	local fill = Make.box(track, UDim2.fromScale(0, 1), nil, { BackgroundColor3 = C.danger, Name = "Fill" })
-	Make.round(fill)
-	Link.spots.goal = ribbon
-
-	local shown, last = false, ""
-	ribbon.Visible = false
-	local function update(view: any)
-		if view.goal.text ~= last then
-			local first = last == ""
-			last = view.goal.text
-			words.Text = last
-			if not first then
-				Motion.beat(ribbon, 1.12)
-			end
-		end
-		local share = math.clamp(view.goal.share, 0, 1)
-		track.Visible = share > 0 and share < 1
-		Motion.to(fill, "big", { Size = UDim2.fromScale(share, 1) })
-	end
-	local State = Link.State
-	if State then
-		clean:add(State.on("*", update))
-		if State.view then
-			update(State.view)
-		end
-	end
-	return function(on: boolean)
-		if on == shown then
-			return
-		end
-		shown = on
-		ribbon.Visible = true
-		if on then
-			ribbon.Position = home - at(0, 0, 0, 80)
-		end
-		Motion.to(ribbon, if on then "normal" else "leave", { Position = if on then home else home - at(0, 0, 0, 90) }).Completed:Once(function()
-			ribbon.Visible = shown
-		end)
-	end
-end
 
 -- ───────────── what you own ─────────────
 local function purse(gui: Instance, clean: any): (boolean) -> ()
@@ -104,7 +50,7 @@ local function purse(gui: Instance, clean: any): (boolean) -> ()
 
 	local hub, turn, lastInk, lastTorn = false, 0, -1, -1
 	local function show(on: boolean, now: boolean?)
-		local to = if hub then at(1, -72, 0, (Fit.top - 34) / 2 + 3) else at(1, if on then -6 else 220, 0, Fit.top + 4)
+		local to = if hub then at(1, -72, 0, (Fit.top - 34) / 2 + 3) else at(1, if on then -71 else 220, 0, under())
 		if now then
 			box.Position = to
 		else
@@ -158,7 +104,7 @@ end
 
 -- ───────────── running boosts ─────────────
 local function boosts(gui: Instance, clean: any)
-	local row = Make.box(gui, at(0, 200, 0, 30), at(1, -6, 0, Fit.top + 44), { AnchorPoint = Vector2.new(1, 0), Name = "Boosts" })
+	local row = Make.box(gui, at(0, 200, 0, 30), at(1, -71, 0, under() + 40), { AnchorPoint = Vector2.new(1, 0), Name = "Boosts" })
 	Make.list(row, true, 6, { HorizontalAlignment = Enum.HorizontalAlignment.Right })
 	local chips: { [string]: { box: Frame, words: TextLabel } } = {}
 	for i, kind in { { "power", "power", C.gold }, { "party", "ink", E.ink.main } } do
@@ -194,8 +140,24 @@ local function corner(gui: Instance, clean: any, api: any): (boolean) -> ()
 	local row = Make.box(gui, at(0, 260, 0, HIGH), at(1, -6, 0, math.max(4, (Fit.top - HIGH) / 2)), { AnchorPoint = Vector2.new(1, 0), Name = "Buttons" })
 	Make.list(row, true, 7, { HorizontalAlignment = Enum.HorizontalAlignment.Right })
 	local State, Run, Actions = Link.State, Link.Run, Link.Actions
-	local leave = Stamp.square(row, 54, HIGH, UDim2.new(), "leave", "Leave", PLAIN, function()
-		if Actions then
+	local bag = Satchel.build(gui, clean, under(), HIGH, function()
+		api.open("loot")
+	end)
+	local sure = 0 -- until when a second press counts
+	local leave: Stamp.Stamp
+	leave = Stamp.square(row, 54, HIGH, UDim2.new(), "leave", "Home", PLAIN, function()
+		local view = State and State.view
+		-- in the middle of a fight the bag stays behind, so it asks once
+		local n = if Run and Run.phase == "fight" and view then Loot.count(view.bag) else 0
+		if n > 0 and os.clock() > sure then
+			sure = os.clock() + ASK
+			leave.paint(RED)
+			api.toast(`You lose {n} {if n == 1 then "piece" else "pieces"}. {if Link.thumbs() then "Tap" else "Press"} again to go`, "bad")
+			task.delay(ASK, function()
+				leave.paint(PLAIN)
+			end)
+		elseif Actions then
+			sure = 0
 			Actions.leave()
 		end
 	end)
@@ -216,6 +178,7 @@ local function corner(gui: Instance, clean: any, api: any): (boolean) -> ()
 	local function update()
 		local view = State and State.view
 		leave.button.Visible = Run ~= nil and Run.area ~= nil
+		bag(Run ~= nil and Run.area ~= nil)
 		auto.button.Visible = Run ~= nil and Run.area ~= nil and Ready.auto(view)
 		local now = Run ~= nil and Run.auto == true
 		if now ~= on then
@@ -260,12 +223,11 @@ end
 
 function Hud.build(clean: any, api: any): ScreenGui
 	local gui = clean:add(Fit.layer("Hud", Theme.Layer.hud))
-	local goal, own, buttons = goalRibbon(gui, clean, api), purse(gui, clean), corner(gui, clean, api)
+	local own, buttons = purse(gui, clean), corner(gui, clean, api)
 	boosts(gui, clean)
 	local Run = Link.Run
 	local function place()
 		local hub = not (Run ~= nil and Run.area ~= nil)
-		goal(hub and not Guide.on())
 		own(hub)
 		buttons(hub)
 	end
@@ -274,7 +236,6 @@ function Hud.build(clean: any, api: any): ScreenGui
 			clean:add(Run.on(event, place))
 		end
 	end
-	Link.changed = place
 	place()
 	return gui
 end

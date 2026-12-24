@@ -2,22 +2,36 @@
 -- What the player can do right now, for the gold marks on buttons and tabs. One place, so every screen agrees.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
-local Boosts = require(Shared:WaitForChild("Rules"):WaitForChild("Boosts"))
+local Content = require(Shared:WaitForChild("Content"))
+local Rules = Shared:WaitForChild("Rules")
+local Boosts = require(Rules:WaitForChild("Boosts"))
+local Forge = require(Rules:WaitForChild("Forge"))
+local Odds = require(Rules:WaitForChild("Odds"))
+local Skills = require(Rules:WaitForChild("Skills"))
 
 local Ready = {}
+
+-- enough loot for a beast or a grimoire you do not have, or enough for a power-up
+local function forge(view: any): (boolean, boolean)
+	local beast, power = false, false
+	for _, recipe in Content.recipes do
+		if recipe.kind == "power" then
+			power = power or Forge.can(view, recipe.id)
+		elseif recipe.kind ~= "charm" and not (recipe.book and view.books[recipe.book]) then
+			beast = beast or Forge.can(view, recipe.id)
+		end
+	end
+	return beast, power
+end
 
 function Ready.of(view: any): { [string]: boolean }
 	if not view then
 		return {}
 	end
-	local met = false
-	for _, n in view.wild do
-		met = met or n > 0
-	end
 	local ready = {
 		book = view.book ~= "" and view.bookLevel < Config.Book.maxLevel and view.ink >= view.bookPrice,
 		altar = view.book ~= "" and view.ink >= view.rollPrice,
-		library = view.torn >= Config.Vessel.pages and met,
+		library = view.torn >= Config.Vessel.pages and Odds.canOpen(view),
 		rebirth = view.canRebirth == true,
 		welcome = view.offline ~= nil,
 	}
@@ -30,6 +44,12 @@ function Ready.of(view: any): { [string]: boolean }
 	end
 	ready.allies = slots < math.min(allies, Boosts.allySlots(view))
 	ready.beasts = next(view.beasts) ~= nil and view.beast == ""
+	if view.loot then
+		ready.forge, ready.power = forge(view)
+	end
+	for slot in view.skills or {} do
+		ready.skills = ready.skills or view.ink >= Skills.price(view, slot)
+	end
 	return ready
 end
 

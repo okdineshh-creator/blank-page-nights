@@ -62,7 +62,7 @@ function Welcome.build(spread: any, clean: any, api: any)
 	local top = pad + title + (if roomy then 24 else 12)
 	local gap = if roomy then 16 else 9
 	local rowH = (h + pad - top - buttonH - 2 * gap) / 2
-	for i, line in { { icon = "ink", word = "Ink", count = pay.ink }, { icon = "xp", word = "XP", count = pay.xp } } do
+	for i, line in { { icon = "ink", word = "Ink", count = pay.ink }, { icon = "power", word = "Power", count = pay.power or 0 } } do
 		local plate = Plate.ink(page, at(0, w, 0, rowH), at(0, pad, 0, top + (i - 1) * (rowH + gap)), { alpha = 1, inset = 4, gem = 8 })
 		local gem = rowH * 0.72
 		local spot = at(0, rowH * 0.62, 0.5, 0)

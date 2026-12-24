@@ -1,5 +1,6 @@
 --!strict
--- Top centre. In a wave: how far you are in this area and how many are left. With a boss: name, health and power needed.
+-- Top centre. In a wave: how far you are in this level and how many are left. Between waves: the level and what comes next.
+-- With a boss: name, health and power needed.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
@@ -158,8 +159,8 @@ function BossBar.build(clean: any, _: any): ScreenGui
 			alive += if foe.hp > 0 then 1 else 0
 		end
 		local round = Run.round
-		if mode == "wave" and round then
-			wave.title.Text = `Wave {round.number}`
+		if mode == "wave" and round and not Run.gate then
+			wave.title.Text = `Wave {round.index}`
 			wave.left.Text = if alive > 0 then `{alive} left` else ""
 			if wave.left.Visible and alive < shownAlive and alive > 0 then
 				Motion.beat(wave.left, 1.4)
@@ -168,6 +169,18 @@ function BossBar.build(clean: any, _: any): ScreenGui
 			wave.left.Visible = alive > 0
 		end
 	end
+	-- a wall stands: which level this is and what waits behind it
+	local function gate(e: any)
+		local area = Content.area[Run.area]
+		if not area or not e then
+			return
+		end
+		show("wave")
+		drawMarks(wave, area, e.index or 1)
+		wave.title.Text = `Level {Run.level or e.level or 1}`
+		wave.left.Text = if e.shut then "Cleared" elseif e.next then `Level {e.level} next` elseif e.boss or e.beast then "Boss next" else `Wave {e.index} next`
+		wave.left.Visible, shownAlive = true, 0
+	end
 	local function round(e: any)
 		local area = Content.area[Run.area]
 		if not area or not e then
@@ -175,7 +188,7 @@ function BossBar.build(clean: any, _: any): ScreenGui
 		end
 		if e.kind == "wave" then
 			show("wave")
-			drawMarks(wave, area, (e.number - 1) % math.max(1, #area.rounds) + 1)
+			drawMarks(wave, area, e.index)
 			count()
 			return
 		end
@@ -204,6 +217,7 @@ function BossBar.build(clean: any, _: any): ScreenGui
 		clean:add(Run.on(event, fn))
 	end
 	on("round", round)
+	on("gate", gate)
 	on("spawn", count)
 	on("hit", hurt)
 	on("die", function(e)
@@ -225,7 +239,7 @@ function BossBar.build(clean: any, _: any): ScreenGui
 			return
 		end
 		if mode ~= "barrier" then
-			dressBoss(boss, "The barrier", Content.element[area.element], { 0.66, 0.33 }, Run.round)
+			dressBoss(boss, "The wall", Content.element[area.element], { 0.66, 0.33 }, nil)
 			show("barrier")
 		end
 		boss.bar:set(e.hp / math.max(1, e.max))
@@ -238,7 +252,9 @@ function BossBar.build(clean: any, _: any): ScreenGui
 			show("none")
 		end
 	end)
-	if Run.area and Run.round then
+	if Run.area and Run.gate then
+		gate(Run.gate)
+	elseif Run.area and Run.round then
 		round(Run.round)
 		if Run.boss then
 			boss.bar:set(Run.boss.hp / math.max(1, Run.boss.max), true)

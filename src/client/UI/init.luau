@@ -5,7 +5,8 @@
 local StarterGui = game:GetService("StarterGui")
 local TextChatService = game:GetService("TextChatService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Economy = require(Shared:WaitForChild("Rules"):WaitForChild("Economy"))
+local Content = require(Shared:WaitForChild("Content"))
+local Levels = require(Shared:WaitForChild("Rules"):WaitForChild("Levels"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fit = require(script.Parts.Fit)
 local Link = require(script.Parts.Link)
@@ -17,7 +18,7 @@ local Toast = require(script.Screens.Toast)
 
 local UI = {}
 
-local ALWAYS = { "Bars", "Deck", "Hud", "Fight", "BossBar", "RoundCard", "Moment" }
+local ALWAYS = { "Bars", "Deck", "Hud", "Fight", "BossBar", "Gate", "RoundCard", "Moment", "RunEnd", "Chapters" }
 local clean = Clean.new()
 local layers: { ScreenGui } = {}
 local covered: { [string]: boolean } = {} -- who is hiding the health bars and buttons right now
@@ -42,15 +43,37 @@ UI.guide = Guide.show
 -- the two dark bands of a cutscene
 UI.bars = Toast.bars
 
--- takes the player into an area
-function UI.enter(id: string)
-	if Link.Run and Link.Run.area == id then
-		Menu.close()
-		Toast.say("You are here", "plain")
+-- starts a run in a level, the highest one when n is left out
+function UI.fight(n: number?)
+	local view, Run = Link.State and Link.State.view, Link.Run
+	Menu.close()
+	if not view then
+		return
+	elseif Run and Run.area then
+		Toast.say("Go home first", "plain")
 		return
 	end
-	Menu.close()
-	Link.call(Link.Actions, "enterArea", id)
+	Link.call(Link.Actions, "enterLevel", n or Levels.top(view))
+end
+-- the best open level in an area
+local function levelIn(view: any, id: string): number?
+	local best: number? = nil
+	for n = 1, Levels.top(view) do
+		if Levels.get(n).area.id == id then
+			best = n
+		end
+	end
+	return best
+end
+-- takes the player into an area
+function UI.enter(id: string)
+	local view = Link.State and Link.State.view
+	local n = if view then levelIn(view, id) else nil
+	if n then
+		UI.fight(n)
+	elseif Content.area[id] then
+		Menu.open(UI, "map", id)
+	end
 end
 -- where: a page of the book, "area:<id>", "fight" (your best area), "clan" or "bind"
 function UI.visit(where: string)
@@ -59,16 +82,9 @@ function UI.visit(where: string)
 	if area then
 		UI.enter(area)
 	elseif where == "fight" and view then
-		UI.enter(Economy.bestArea(view).id)
+		UI.fight()
 	elseif Menu.pages[where] then
 		Menu.open(UI, where)
-	end
-end
--- goes where the next goal is
-function UI.go()
-	local view = Link.State and Link.State.view
-	if view then
-		UI.visit(view.goal.go)
 	end
 end
 

@@ -118,27 +118,28 @@ function Deck.build(clean: any, _: any): ScreenGui
 	local x, room = 66, wide - 50
 
 	local words = Make.box(box, at(1, -x, 0, 24), at(0, x, 0, -3), { Name = "Words" })
-	local level = outlined(words, "number", 20, "Level 1", C.white, { Position = at(0, 0, 0, 2) })
-	local right = Make.box(words, UDim2.fromScale(1, 1), nil, { Name = "Power" })
-	Make.list(right, true, 5, { HorizontalAlignment = Enum.HorizontalAlignment.Right })
-	Icon.draw(right, "power", 17, C.gold, C.ink)
-	local power = outlined(right, "number", 25, "0", C.goldPale, {})
+	local mine = Make.box(words, UDim2.fromScale(1, 1), nil, { Name = "Power" })
+	Make.list(mine, true, 5)
+	Icon.draw(mine, "power", 18, C.gold, C.ink)
+	local power = outlined(mine, "number", 27, "0", C.goldPale, {})
+	-- the power that the next level asks for
+	local level = outlined(words, "label", Fit.pick(16, 18, 19), "", C.white, { AnchorPoint = Vector2.new(1, 0), Position = at(1, 0, 0, 5) })
 
 	local health = Bar.new(box, room, 21, at(0, 50, 0, 22), { color = C.health, light = C.white, ghost = true, border = 2.4 })
 	local healthText = Make.text(health.frame, "number", 17, "", C.white, { TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 8 })
 	Make.outline(healthText, C.ink, 1.8)
-	local xp = Bar.new(box, room, 12, at(0, 50, 0, 45), { color = C.gold, light = C.goldPale, border = 2 })
-	local shine = Make.box(xp.frame, UDim2.fromScale(1, 1), nil, { BackgroundColor3 = C.white, BackgroundTransparency = 1, ZIndex = 8, Name = "Shine" })
+	local way = Bar.new(box, room, 12, at(0, 50, 0, 45), { color = C.gold, light = C.goldPale, border = 2 })
+	local shine = Make.box(way.frame, UDim2.fromScale(1, 1), nil, { BackgroundColor3 = C.white, BackgroundTransparency = 1, ZIndex = 8, Name = "Shine" })
 	Make.corner(shine, 4)
 	local edge = edges(clean)
-	Link.spots.xp, Link.spots.power, Link.spots.you = xp.frame, power, sign
+	Link.spots.power, Link.spots.you = power, sign
 
-	-- ───────────── level and power ─────────────
+	-- ───────────── power, and the way to the next level ─────────────
 	local lastLevel, lastPower, lastRise = 0, 0, 0
-	local function levelUp(view: any, share: number)
+	local function opened(view: any, share: number)
 		local clan = Content.clan[view.clan]
 		local color = if clan then clan.trim else C.gold
-		xp:set(1)
+		way:set(1)
 		shine.BackgroundTransparency = 0.1
 		Motion.over(shine, 0.5, { BackgroundTransparency = 1 })
 		Motion.beat(sign, 1.45)
@@ -146,20 +147,22 @@ function Deck.build(clean: any, _: any): ScreenGui
 		Burst.sparks(box, at(0, 32, 0, 32), color, { count = 14, reach = 78, size = 11 })
 		Burst.ring(box, at(0, 32, 0, 32), color, 50, 150, 0.5)
 		task.delay(0.3, function()
-			xp:set(0, true)
-			xp:set(share)
+			way:set(0, true)
+			way:set(share)
 		end)
 	end
 	local function update(view: any)
 		local first = lastLevel == 0
 		dress(Content.clan[view.clan])
-		level.Text = `Level {view.level}`
 		Motion.roll(power, view.power)
-		local share = view.xp / math.max(1, view.xpNeed)
+		local need = view.powerNext or view.power
+		local share = math.clamp(view.power / math.max(1, need), 0, 1)
+		level.Text = if view.canRebirth then "Rebirth ready" elseif share >= 1 then `Ready for level {view.level + 1}` else `{if wide < 400 then "Next" else `Level {view.level + 1}`} at {Fmt.number(need)}`
+		level.TextColor3 = if view.canRebirth or share >= 1 then C.goldPale else C.white
 		if not first and view.level > lastLevel then
-			levelUp(view, share)
+			opened(view, share)
 		else
-			xp:set(share, first)
+			way:set(share, first)
 		end
 		local more = view.power - lastPower
 		if not first and more > lastPower * 0.004 and gui.Enabled then
@@ -188,7 +191,7 @@ function Deck.build(clean: any, _: any): ScreenGui
 		inFight = fight
 		health.frame.Visible = fight
 		words.Position = at(0, x, 0, if fight then -3 else 9)
-		xp.frame.Position = at(0, 50, 0, if fight then 45 else 35)
+		way.frame.Position = at(0, 50, 0, if fight then 45 else 35)
 		local to = at(0, middle, 1, if fight and not thumbs then -ROW else -8)
 		if fight and beside then
 			to = at(0, middle - HALF - wide / 2 - 10, 1, -26)

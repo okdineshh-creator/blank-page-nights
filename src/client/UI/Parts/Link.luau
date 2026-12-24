@@ -53,9 +53,6 @@ end
 -- buttons other screens want to point at or fly things to: spots.ink = the purse. Set again after every rebuild
 Link.spots = {} :: { [string]: GuiObject }
 
--- the tutorial tells the town's goal when to wait: Link.changed is replaced by the screen that listens
-Link.changed = function() end :: () -> ()
-
 -- true while the Endless Library show is on screen
 function Link.showing(): boolean
 	local module = Client:FindFirstChild("Library")
