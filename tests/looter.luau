@@ -1,17 +1,17 @@
 --!nocheck
--- A pretend player for the long pace tests: picks up what enemies leave, goes home when the bag is full, and spends
--- the loot the way most people would: 40% on power-ups, the rest on beasts, Ultra Luck as soon as there is one.
+-- A pretend player for the long pace tests: picks up what enemies leave, goes home when the bag is full, forges beasts
+-- from all of it, Ultra Luck as soon as there is one, sells what is too little for a beast on an old level, and buys the
+-- cheapest skill as long as there is ink.
 -- Only the game's own rules are used, no server. tests/grind uses it, and tests/weeks can. The bot in tests/bot asks
 -- it what to make next and lets the server do it.
 --   local looter = Looter.new(sim, profile, rng)
 --   looter:round(level, row, bonus)     after every won round. row = one entry of area.rounds. true = the bag is full
 --   looter:home(ink)                    back in the lobby. ink = the share of the player's ink it may spend, 0 to 1
 --   looter.said = function(what)        "beast", "ultra", "devil" or a rank, each time it happens
---   looter:plan()                       the next thing it would make: recipe id or five emblems, how many, "ultra" "lucky" or nil
+--   looter:plan()                       the next beast it would forge: five emblems, how many, "ultra" "lucky" or nil
+--   looter:power(ink)                   the cheapest skill for this much ink, nil if there is none
 local Looter = {}
 Looter.__index = Looter
-
-local FOR_POWER = 0.4
 
 function Looter.new(sim, profile, rng)
 	local function shared(name)
@@ -21,7 +21,7 @@ function Looter.new(sim, profile, rng)
 	self.Config, self.Content = shared("Config"), shared("Content")
 	self.Loot, self.Forge, self.Mix = shared("Rules/Loot"), shared("Rules/Forge"), shared("Rules/Mix")
 	self.p, self.rng = profile, rng
-	self.pieces, self.spent = 0, 0
+	self.pieces = 0
 	self.made, self.ultras = {}, 0
 	self.said = function() end
 	return self
@@ -122,28 +122,18 @@ function Looter:beast(mix)
 	self.said(name)
 end
 
--- The power-up with the lowest level, as long as loot for power-ups is left. Counts it as spent.
-function Looter:power()
-	local p, low = self.p, nil
+function Looter:power(ink)
+	local p, best, price = self.p, nil, ink
 	for _, row in self.Content.recipes do
-		if row.kind == "power" and not row.price and (not low or self.Loot.level(p, row.id) < self.Loot.level(p, low)) then
-			low = row.id
+		if row.kind == "power" and self.Forge.can(p, row.id) and self.Forge.ink(p, row.id) <= price then
+			best, price = row.id, self.Forge.ink(p, row.id)
 		end
 	end
-	local cost = self.Forge.cost(p, low)
-	if not cost or p.forges == 0 or self.spent + self.Loot.count(cost) > self.pieces * FOR_POWER then
-		return nil
-	end
-	self.spent += self.Loot.count(cost)
-	return low
+	return best
 end
 
 function Looter:plan()
 	local p = self.p
-	local power = self:power()
-	if power then
-		return power, 1
-	end
 	local charm = if p.ultra > 0 then "ultra" elseif p.lucky > 0 then "lucky" else nil
 	local mix = self.Mix.best(p)
 	if self.Mix.can(p, mix, 1, charm) then
@@ -158,22 +148,24 @@ function Looter:home(ink)
 		self.Loot.add(p.loot, id, n)
 	end
 	p.bag = {}
-	for _, id in { "power.luck", "power.bag" } do
-		while self.Forge.ink(p, id) <= p.ink * (ink or 0) do
-			p.ink -= self.Forge.ink(p, id)
-			p.ups[id] = self.Loot.level(p, id) + 1
-		end
-	end
-	repeat
-		local power = self:power()
-		if power then
-			self:pay(self.Forge.cost(p, power))
-			p.ups[power] = self.Loot.level(p, power) + 1
-		end
-	until not power
 	while self.Mix.ready(p) do
 		self:beast(self.Mix.best(p))
 	end
+	-- what is left over from an old level will never be enough there, so it is sold
+	local levels = self.Loot.levels(p.loot)
+	for id, n in table.clone(p.loot) do
+		if self.Content.lootItem[id].level < levels[#levels] and not self.Content.lootItem[id].trophy then
+			p.ink += self.Forge.price(p, id, self:boosts()) * n
+			p.loot[id] = nil
+		end
+	end
+	repeat
+		local power = self:power(p.ink * (ink or 0))
+		if power then
+			p.ink -= self.Forge.ink(p, power)
+			p.ups[power] = self.Loot.level(p, power) + 1
+		end
+	until not power
 end
 
 return Looter

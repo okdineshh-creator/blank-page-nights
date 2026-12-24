@@ -43,7 +43,7 @@ Net.Events = {
 	"Run", -- (list of { name, fields }) everything that happens in a fight, in order. See docs/INTERFACES.md
 	"Reveal", -- (result) what the altar or vessel gave. Play the show, the result is already saved
 	"Toast", -- (text, tone) small message. tone: good bad plain
-	"Boards", -- ({ power = rows, ink = rows, waves = rows, mine = { [kind] = { rank?, value, beyond } } }), a row is { rank, id, name, value }
+	"Boards", -- ({ time = rows, power = rows, robux = rows, mine = { [kind] = { rank?, value, beyond } } }), a row is { rank, id, name, value, feat }. Rules/Titles puts feat and value into words
 }
 -- What others wear are attributes on the Player: Book, BookLevel, Beast, BeastStar, Aspect, Second, Clan, Rank, Power, Area, Level, Vip.
 -- A Power Party is on while Workspace has the attribute PartyBy (a name); PartyEnds is the server time it stops.

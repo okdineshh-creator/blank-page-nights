@@ -19,14 +19,17 @@ type Joints = { right: Motor6D?, left: Motor6D?, waist: Motor6D? }
 type Style = { right: number, left: number, out: number, turn: number, lean: number, time: number, push: number }
 type Body = {
 	player: Player, root: BasePart?, joints: Joints,
-	book: any, bookId: string, tier: number, bookAt: CFrame,
+	book: any, bookId: string, tier: number, bookAt: CFrame, bookSide: number, bookX: number, bookHop: number, bookEye: Vector3,
 	pets: { Pet? }, castAt: number, castTo: Vector3?, style: Style,
 }
 
 local FAR = 160 -- studs beyond which others are not dressed
 local LOST = 80 -- a beast this far behind, after a jump to another place, is set down beside its player at once
 -- The open book floats at chest height, a little in front and beside the arm: small, below the enemies, pages to the reader.
-local BOOK = { scale = 0.5, at = Vector3.new(-3.2, 1.05, -1.9), tip = 22, reach = 1.4 }
+-- For its own reader it keeps its place on the screen instead: `side` studs beside the body as the camera sees it, whatever way
+-- player and camera turn, so it is never hidden behind the robe. Seen from far away it is a little larger (scale to far).
+local BOOK = { scale = 0.42, far = 0.64, at = Vector3.new(-3.2, 1.05, -1.9), side = 3.7, high = 1.4, ahead = 1.0, reach = 1.4 }
+local TILT = 11 -- degrees the books lean back by themselves, in their own idle
 -- Beasts trot behind, one on each side, about half as tall as the player. Among the enemies they grow.
 local PET = { tall = 2.7, big = 0.85, at = Vector3.new(4.6, 0, 2.6) }
 local DEVIL = Vector3.new(5.5, 0, 3.5) -- devils are taller than the player and look over the shoulder
@@ -105,7 +108,7 @@ local function body(player: Player): Body
 		return b
 	end
 	local fresh: Body = {
-		player = player, root = nil, joints = {}, book = nil, bookId = "", tier = 0, bookAt = CFrame.new(),
+		player = player, root = nil, joints = {}, book = nil, bookId = "", tier = 0, bookAt = CFrame.new(), bookSide = -1, bookX = -1, bookHop = 0, bookEye = Vector3.zero,
 		pets = {}, castAt = -10, castTo = nil, style = STYLE.quick1,
 	}
 	bodies[player] = fresh
@@ -281,7 +284,7 @@ local function dress(b: Body, near: boolean)
 		b.bookId, b.tier = want, tier
 		if want ~= "" then
 			b.bookAt = root.CFrame * CFrame.new(BOOK.at)
-			b.book = spawn("Grimoires", want, { at = b.bookAt, tier = tier, detail = if player == me then 3 else 1, colour = 1, scale = BOOK.scale })
+			b.book = spawn("Grimoires", want, { at = b.bookAt, tier = tier, detail = if player == me then 3 else 1, colour = 1, scale = if player == me then BOOK.scale else 0.5 })
 		end
 	end
 	for i = 1, 2 do
@@ -410,21 +413,43 @@ local function carryBook(b: Body, frame: CFrame, dt: number, now: number)
 	local style = b.style
 	local out = Ease.bump(math.clamp((now - b.castAt) / (style.time * 1.4), 0, 1)) * style.push * BOOK.reach
 	local rise = if style.push == 0 then Ease.bump(math.clamp((now - b.castAt) / 1.6, 0, 1)) * 1.6 else 0
-	local side = if style.left > style.right then out * 0.9 else 0 -- the left hand sends it past the front
 	local sway = Vector3.new(math.sin(now * 1.3) * 0.12, math.sin(now * 2.1) * 0.16, 0)
-	local at = frame * (BOOK.at + sway + Vector3.new(side, rise, -out))
 	local camera = Workspace.CurrentCamera
-	local reader = if b.player == me and camera then camera.CFrame.Position else frame * Vector3.new(0, 3, 9)
+	local at: Vector3, reader: Vector3
+	local quick = false
+	if b.player == me and camera then
+		reader = camera.CFrame.Position
+		local right = camera.CFrame.RightVector * Vector3.new(1, 0, 1)
+		right = if right.Magnitude > 0.01 then right.Unit else frame.RightVector
+		-- it stays on the side the player turns their back to, so what they run at is never behind the pages
+		local front = frame.LookVector * Vector3.new(1, 0, 1)
+		local turned = front:Dot(right)
+		if math.abs(turned) > 0.62 and math.sign(turned) == math.sign(b.bookSide) and now > b.bookHop then
+			b.bookSide, b.bookHop = -math.sign(turned), now + 2.5
+		end
+		b.bookX += (b.bookSide - b.bookX) * (1 - math.exp(-5 * dt))
+		local hop = 2.6 * (1 - math.min(1, b.bookX * b.bookX)) -- it changes sides over the head
+		at = frame.Position + right * (b.bookX * BOOK.side + sway.X) + (front - right * turned) * BOOK.ahead
+			+ frame.LookVector * out + Vector3.new(0, BOOK.high + sway.Y + rise + hop, 0)
+		quick = (reader - b.bookEye).Magnitude > 9 -- the picture was cut: no flying across the screen
+		b.bookEye = reader
+		b.book:resize(BOOK.scale + (BOOK.far - BOOK.scale) * Ease.smooth(math.clamp(((reader - at).Magnitude - 11) / 15, 0, 1)))
+	else
+		local side = if style.left > style.right then out * 0.9 else 0 -- the left hand sends it past the front
+		at = frame * (BOOK.at + sway + Vector3.new(side, rise, -out))
+		reader = frame * Vector3.new(0, 3, 9)
+	end
 	local toward = reader - at
 	local flat = Vector3.new(toward.X, 0, toward.Z)
 	if flat.Magnitude < 0.5 then
 		flat = -frame.LookVector
 	end
-	local lean = math.rad(BOOK.tip + math.sin(now * 1.7) * 3)
+	-- square to the eye: as far up or down as the eye is, less what the book leans by itself
+	local lean = math.clamp(math.atan2(toward.Y, flat.Magnitude), -0.7, 1.05) - math.rad(TILT + math.sin(now * 1.7) * 2)
 	-- on a skill or a burst it whips once all the way round, on plain spells the pages stay with the reader
 	local whirl = if style == STYLE.skill or style == STYLE.call then Ease.outCubic(math.clamp((now - b.castAt) / 0.6, 0, 1)) * math.pi * 2 else 0
 	local goal = CFrame.lookAt(at, at + flat) * CFrame.Angles(0, whirl, 0) * CFrame.Angles(lean, 0, math.sin(now * 1.3) * 0.05)
-	b.bookAt = b.bookAt:Lerp(goal, 1 - math.exp(-16 * dt))
+	b.bookAt = if quick then goal else b.bookAt:Lerp(goal, 1 - math.exp(-16 * dt))
 	b.book:move(b.bookAt)
 end
 

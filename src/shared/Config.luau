@@ -300,7 +300,7 @@ Config.Ranks = {
 }
 Config.TopRank = "First Quill" -- the ten strongest players
 
-Config.Boards = { writeEvery = 180, readEvery = 120, rows = 50, pages = 5 } -- a page is 100 players: we know the rank of the best 500
+Config.Boards = { showEvery = 30, readEvery = 120, writeEvery = 180, rows = 50, pages = 5 } -- seconds, and a page is 100 players: we know the rank of the best 500
 Config.Save = { every = 90, lockStale = 240 }
 
 -- Milestones the test bot checks, in minutes of active play. Fails if off by more than the margin.

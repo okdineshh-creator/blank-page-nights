@@ -8,7 +8,7 @@ type Listener = (view: any, old: any) -> ()
 
 local State = {}
 State.view = nil :: any -- Types.View once loaded
-State.boards = { power = {}, ink = {}, waves = {}, mine = {} } :: { [string]: any } -- mine[kind] = { rank?, value, beyond }
+State.boards = { time = {}, power = {}, robux = {}, mine = {} } :: { [string]: any } -- mine[kind] = { rank?, value, beyond }
 
 local listeners: { [string]: { Listener } } = {}
 

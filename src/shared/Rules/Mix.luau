@@ -2,6 +2,7 @@
 -- The emblems in the forge. A mix is what lies in its five sockets, for example { "shard", "shard", "gear", "bone", "gem" },
 -- and an empty socket is nil. The emblems and the player's luck decide the rank, their elements call a kind of beast
 -- within that rank, and how well they fit together makes the beast stronger. Each of the three moves nothing else.
+-- Only the very first forge is different: four emblems, and the beast is sure (Grind.First).
 -- The list from Mix.odds is the list on screen and the list the server rolls, and it always adds up to exactly 100%.
 -- Roblox asks for this wherever Robux can buy luck. One unit is a thousandth of a percent; Util/Chance puts it in words.
 local Content = require(script.Parent.Parent.Content)
@@ -11,7 +12,7 @@ local Loot = require(script.Parent.Loot)
 local Luck = require(script.Parent.Luck)
 local Odds = require(script.Parent.Odds)
 
-local B, F = Grind.Beast, Grind.Forge
+local B, F, First = Grind.Beast, Grind.Forge, Grind.First
 local STEP = 1 / 64 -- of a unit. Fine enough to share the chance of a devil fairly, and computers add such parts without error
 local LOW = 0.01 -- luck of an empty forge, so that nothing is divided by zero
 local Mix = {}
@@ -23,15 +24,37 @@ type Share = { key: string, weight: number }
 
 -- ───────────────────────── the emblems ─────────────────────────
 
--- Five emblems of one rank: what the recipe of that rank stands for.
-function Mix.same(rank: string): Mix
-	return table.create(F.sockets, Loot.piece(Ranks.byId[rank].order))
+-- How many sockets are open for this player.
+function Mix.sockets(profile: any): number
+	return if profile.forges == 0 then First.emblems else F.sockets
 end
 
--- Every socket filled with something that belongs there?
-function Mix.full(mix: Mix): boolean
+-- The level the emblems are from. nil = none yet, or only Devil Emblems, which belong to every level. The second answer
+-- is false when they are from different levels: those do not work together.
+function Mix.level(mix: Mix): (number?, boolean)
+	local level: number? = nil
 	for i = 1, F.sockets do
-		if not Content.lootItem[mix[i]] then
+		local item = Content.lootItem[mix[i]]
+		if item and not item.devil then
+			if level and level ~= item.level then
+				return nil, false
+			end
+			level = item.level
+		end
+	end
+	return level, true
+end
+
+-- Emblems of one rank in every socket: what the recipe of that rank stands for. Five of them, unless a player is named.
+function Mix.same(rank: string, profile: any, level: number?): Mix
+	return table.create(if profile then Mix.sockets(profile) else F.sockets, Loot.piece(Ranks.byId[rank].order, level))
+end
+
+-- Every open socket filled with something that belongs there, and nothing in the others?
+function Mix.full(mix: Mix, profile: any): boolean
+	local open = Mix.sockets(profile)
+	for i = 1, F.sockets do
+		if (Content.lootItem[mix[i]] ~= nil) ~= (i <= open) then
 			return false
 		end
 	end
@@ -40,7 +63,7 @@ end
 
 -- Pieces of loot one emblem is pressed from.
 function Mix.pieces(profile: any, id: string): number
-	return if Content.lootItem[id].trophy then 1 else (if profile.forges == 0 then B.firstPieces else B.pieces) // F.sockets
+	return if Content.lootItem[id].trophy or profile.forges == 0 then 1 else B.pieces // F.sockets
 end
 
 function Mix.needs(profile: any, mix: Mix): Loot.List
@@ -54,15 +77,27 @@ function Mix.needs(profile: any, mix: Mix): Loot.List
 	return out
 end
 
--- The five best emblems the chest can pay for, for people in a hurry. Trophies stay: the great books want them.
--- Fewer than five when there is not enough loot.
-function Mix.best(profile: any): Mix
+-- The best emblems of one level that the chest can pay for, for people in a hurry. Trophies stay: the great books want
+-- them. Fewer than there are sockets when there is not enough loot. Without a level: the highest one that has enough, or
+-- the one that comes closest.
+function Mix.best(profile: any, level: number?): Mix
+	if not level then
+		local most: Mix = {}
+		local levels = Loot.levels(profile.loot)
+		for i = #levels, 1, -1 do
+			local mix = Mix.best(profile, levels[i])
+			if #mix > #most then
+				most = mix
+			end
+		end
+		return most
+	end
 	local out: Mix = {}
-	local n = 0
+	local n, open = 0, Mix.sockets(profile)
 	for order = #Ranks.list, 1, -1 do
-		local id = Loot.piece(order)
+		local id = Loot.piece(order, level)
 		local each = Mix.pieces(profile, id)
-		for _ = 1, math.min(F.sockets - n, (profile.loot[id] or 0) // each) do
+		for _ = 1, math.min(open - n, (profile.loot[id] or 0) // each) do
 			n += 1
 			out[n] = id
 		end
@@ -93,7 +128,7 @@ function Mix.strength(luck: number, mix: Mix, charm: string?): number
 end
 
 -- What F to SS weigh against each other.
-local function ranked(profile: any, strength: number, charm: string?): { Share }
+local function ranked(strength: number, charm: string?): { Share }
 	if charm == "ultra" then
 		local U = B.ultra
 		local ss = U.ssMost - (U.ssMost - U.ss) * math.max(1, strength) ^ -U.pull -- it grows toward the most, the luckier you are
@@ -101,21 +136,39 @@ local function ranked(profile: any, strength: number, charm: string?): { Share }
 	end
 	local out = {}
 	for _, row in B.odds do
-		-- the very first beast is at least a D
-		if profile.forges > 0 or not (row.rank == "F" or row.rank == "E") then
-			table.insert(out, { key = row.rank, weight = row.chance * math.max(LOW, strength) ^ row.pull })
-		end
+		table.insert(out, { key = row.rank, weight = row.chance * math.max(LOW, strength) ^ row.pull })
 	end
 	return out
 end
 
--- The chance of a devil in units. It takes no luck, no emblem and no charm on purpose: only Devil Ink from the Robux
--- shop moves it.
-function Mix.devil(ink: boolean): number
+-- How many Devil Emblems lie in the sockets.
+function Mix.devils(mix: Mix): number
+	local n = 0
+	for i = 1, F.sockets do
+		local item = Content.lootItem[mix[i]]
+		n += if item and item.devil then 1 else 0
+	end
+	return n
+end
+
+-- The chance of a devil in units. No luck, no emblem and no charm moves it on purpose: only Devil Ink from the Robux shop
+-- does. The Devil Emblems are for that ink: five of them and enough luck on the dial make it a real chance (B.rite), and
+-- without the ink they do nothing either. strength: what the luck dial shows, 1 = 100%
+function Mix.devil(ink: boolean, mix: Mix?, strength: number?): number
+	if ink and mix and Mix.devils(mix) == F.sockets and (strength or 0) >= B.rite.luck then
+		return Odds.Total * B.rite.chance / 100
+	end
 	return Odds.Total * B.devilChance / 100 * (if ink then B.devilInk.times else 1)
 end
 
 -- ───────────────────────── which beast ─────────────────────────
+
+-- The very first beast: the one that belongs to the player's grimoire.
+function Mix.first(profile: any): string
+	local book = Content.book[profile.book]
+	local id = if book then First.beast[book.element] else nil
+	return if id and Content.beast[id] then id else First.beast.fire
+end
 
 -- How strongly each element is called, 0 to 1. A trophy calls twice as loud.
 function Mix.lean(mix: Mix): { [string]: number }
@@ -135,7 +188,16 @@ function Mix.lean(mix: Mix): { [string]: number }
 end
 
 -- The element that is called the loudest, of those that have a beast, and how loud. nil = no beast listens.
-function Mix.toward(mix: Mix): (string?, number)
+-- The very first beast is called by the grimoire, louder with every emblem.
+function Mix.toward(mix: Mix, profile: any?): (string?, number)
+	if profile and profile.forges == 0 then
+		local n = 0
+		for i = 1, First.emblems do
+			n += if mix[i] then 1 else 0
+		end
+		local book = Content.book[profile.book]
+		return if n > 0 then (if book then book.element else "fire") else nil, n / First.emblems
+	end
 	local lean = Mix.lean(mix)
 	local best: string?, most = nil, 0
 	for _, rank in Ranks.list do
@@ -187,6 +249,9 @@ end
 -- Every single thing that can come out, best last. charm: nil, "lucky" or "ultra". ink: this forge has Devil Ink. A phone
 -- leaves luck and ink out, its view knows both.
 function Mix.odds(profile: any, mix: Mix, charm: string?, luck: number?, ink: boolean?): { Outcome }
+	if profile.forges == 0 then
+		return { { kind = "beast", id = Mix.first(profile), rank = First.rank, units = Odds.Total } }
+	end
 	local out: { Outcome } = {}
 	local function add(units: number, who: { Share }, rank: string, devil: boolean?)
 		for i, n in share(units, who) do
@@ -194,8 +259,9 @@ function Mix.odds(profile: any, mix: Mix, charm: string?, luck: number?, ink: bo
 			table.insert(out, { kind = "beast", id = id, rank = rank, units = n, book = if devil then B.books[id] else nil, devil = devil })
 		end
 	end
-	local top = if next(B.born.devil) then Mix.devil(if ink == nil then (profile.devil or 0) > 0 else ink) else 0
-	local ranks = ranked(profile, Mix.strength(luck or profile.luck or 1, mix, charm), charm)
+	local strength = Mix.strength(luck or profile.luck or 1, mix, charm)
+	local top = if next(B.born.devil) then Mix.devil(if ink == nil then (profile.devil or 0) > 0 else ink, mix, strength) else 0
+	local ranks = ranked(strength, charm)
 	local lean, new = Mix.lean(mix), devils(profile)
 	for i, units in share(Odds.Total - top, ranks) do
 		local rank = ranks[i].key
@@ -311,8 +377,12 @@ end
 -- May this be forged now? If not, why, in words for the player. Works from the chest at home.
 function Mix.can(profile: any, mix: Mix, times: number?, charm: string?, paid: boolean?): (boolean, string?)
 	local n = times or 1
-	if not Mix.full(mix) then
-		return false, "Fill all five sockets"
+	if not Mix.full(mix, profile) then
+		return false, if profile.forges == 0 then "Fill all four sockets" else "Fill all five sockets"
+	elseif charm and profile.forges == 0 then
+		return false, "Your first beast needs no ink"
+	elseif not select(2, Mix.level(mix)) then
+		return false, "All emblems must be from one level"
 	end
 	for id, needs in Mix.needs(profile, mix) do
 		if (profile.loot[id] or 0) < needs * n then
@@ -327,7 +397,9 @@ end
 
 -- Is there enough loot for any beast at all?
 function Mix.ready(profile: any): boolean
-	return Mix.full(Mix.best(profile))
+	return Mix.full(Mix.best(profile), profile)
 end
+
+Mix.levelTimes = Loot.levelTimes -- how much stronger a beast from this level is
 
 return Mix

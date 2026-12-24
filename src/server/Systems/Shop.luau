@@ -12,6 +12,7 @@ local Config = require(Shared.Config)
 local Content = require(Shared.Content)
 local Rules = require(Shared.Rules.Shop)
 local Types = require(Shared.Types)
+local Boards = require(script.Parent.Boards)
 local Flags = require(script.Parent.Flags)
 local Link = require(script.Parent.Link)
 local People = require(script.Parent.People)
@@ -123,6 +124,7 @@ function Shop.receipt(info: { [string]: any }): Enum.ProductPurchaseDecision
 	local id = tostring(info.PurchaseId)
 	if not person.profile.receipts[id] then
 		remember(person.profile.receipts, id)
+		Boards.paid(person, info.CurrencySpent)
 		hand(person, item)
 	end
 	return if Profiles.now(person.player) then Enum.ProductPurchaseDecision.PurchaseGranted else later
@@ -150,6 +152,7 @@ local function finished(player: Player, number: number, paid: boolean)
 		if not person or Boosts.owns(person.profile, item.id) then
 			break
 		elseif owns(player, item) and People.get(player) == person then
+			Boards.paid(person, item.price)
 			hand(person, item)
 			Profiles.soon(player)
 			break
@@ -170,6 +173,7 @@ function Shop.join(person: Person)
 			if People.get(player) ~= person then
 				return
 			end
+			Boards.paid(person, item.price)
 			hand(person, item)
 		end
 	end
