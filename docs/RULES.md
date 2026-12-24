@@ -155,7 +155,7 @@ Skill 1 opens at level 3, skill 2 at level 10. The burst is your ultimate until 
 - **Power** is the one big number: level x book x book level x rebirths x boosts x beast. It is exactly the damage you do.
 - Each level adds 7%. Book rarity multiplies: common 1, uncommon 1.2, rare 1.6, epic 2.3, legendary 3.5, mythic 6.
 - Each round shows its recommended power as **Easy**, **Fair** or **Hard**.
-- Book levels go to 20 and belong to you, so a new book is never weaker. The cover changes at 5, 10, 15 and 20.
+- Book levels go to 50 and belong to you, so a new book is never weaker. The cover changes at 5, 10, 15 and 20.
 - Losing costs nothing. You are up again in three seconds, same round.
 - The ultimate waits 60 seconds; every hit makes it shorter.
 
@@ -169,10 +169,18 @@ At level 50, always. You lose your level and ink. You keep books, book level, be
 5. **Second beast.** Two beasts fight beside you.
 6. **Deep sleep.** Offline pay is doubled.
 
-Ranks: Rookie, Squire (1), Knight (3), High Knight (6), Star Knight (10), Crown Knight (20). The ten strongest are called First Quill.
+After that a gift comes now and then:
+
+- At 8, **Head start.** You start again at level 10.
+- At 10, **Page hunter.** Twice as many torn pages.
+- At 15, **Quick study.** 50% more XP.
+- At 20, **Old friends.** Your allies help twice as much.
+- At 30, **The calling.** Ultimates come back 25% sooner.
+
+Ranks: Rookie, Squire (1), Knight (3), High Knight (6), Star Knight (10), Crown Knight (20), Dawn Knight (30), Night Sovereign (45), Living Legend (60), Endless (80). The ten strongest are called First Quill.
 
 ## Farming while away
-- **Auto-farm** opens after your first captain. Full pay. It never dodges and saves the ultimate for bosses, so playing yourself is still faster.
+- **Auto-farm** opens after your first captain. Full pay. It only takes rounds it can win and starts its best loop again before one that is too strong. It never dodges and saves the ultimate for bosses, so playing yourself is still faster.
 - **Offline pay** is 25% of your farm speed for up to 8 hours. Roblox disconnects idle players after 20 minutes, so this takes over from there.
 
 ## Chances, shown in the game too
@@ -184,7 +192,7 @@ Ranks: Rookie, Squire (1), Knight (3), High Knight (6), Star Knight (10), Crown 
 
 Certain by: epic 30 rolls, legendary 100, mythic 500. A captain drops its own book 4% of the time, and always by the 30th win.
 
-**Endless Library** (20 torn pages fill one vessel). Captains from area 2 give 1, a wild beast gives 3, the first win over each wild beast gives 6.
+**Endless Library** (20 torn pages fill one vessel). Captains from area 2 give 1, a wild beast gives 3, the first win over each wild beast gives 6. Later areas and deeper loops give more.
 
 - Your **first vessel always holds a beast**. After that a beast comes 12% of the time and always by the 10th vessel. The counter is on screen.
 - Otherwise an ally knight climbs out. Allies follow you home and give the boosts listed above. Three at a time.
