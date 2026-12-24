@@ -461,11 +461,11 @@ do
 	local L = C.grind.Beast.devils
 	check("three devils", L.overlord and L.lilith and L.beelzebub and not L.duskwyrm)
 
-	C, F = open({ { "emberhound", "F" }, { "tollwing", "E", "sound", "no look" }, { "gatewarden", "S" }, { "overlord", "DEVIL" } })
+	C, F = open({ { "emberhound", "F" }, { "notYet", "E", "sound", "no look" }, { "gatewarden", "S" }, { "overlord", "DEVIL" } })
 	chances(C, F)
 	born = C.grind.Beast.born
 	check("a rank without a beast takes the nearest below", born.C.emberhound == 1 and born.C.gatewarden == nil and born.A.emberhound == 1)
-	check("one without a look stays out", born.E.tollwing == nil and born.E.emberhound == 1)
+	check("one without a look stays out", born.E.notYet == nil and born.E.emberhound == 1)
 	C, F = open({ { "cairnhorn", "D" }, { "overlord", "DEVIL" } })
 	check("with none below it takes the nearest above", C.grind.Beast.born.F.cairnhorn == 1)
 

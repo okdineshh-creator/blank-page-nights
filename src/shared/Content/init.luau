@@ -22,6 +22,7 @@ local Content = {
 	areas = {} :: { Types.Area },
 	openAreas = {} :: { Types.Area },
 	knight = {} :: { [string]: Types.Knight },
+	swarm = {} :: { [string]: any }, -- small ones that come along with a wave, see Swarm
 	boss = {} :: { [string]: Types.Boss },
 	beast = {} :: { [string]: Types.Beast },
 	beasts = {} :: { Types.Beast },
@@ -76,6 +77,10 @@ for _, module in script.Areas:GetChildren() do
 			note(attack)
 		end
 	end
+end
+for _, small in require(script.Swarm) :: { any } do
+	Content.swarm[small.id] = small
+	note(small.attack)
 end
 table.sort(Content.areas, function(a: Types.Area, b: Types.Area)
 	return a.order < b.order
