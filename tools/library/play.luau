@@ -2,6 +2,7 @@
 -- Plays the real summon show without Roblox and writes what is on stage to a scene file for view.js.
 --   lune run tools/library/play -- <plan.json> <scene.json>
 -- plan = { win = { kind, id, isNew, star, rank, devil } or items = { several of them }, loot = { "gem", "horn" }, luck, sure = "S", source, device, bright, short, calm, low, size = {w,h}, fps, taps = seconds between taps,
+--          forge = long usual quick, lean = element, factor = 1.1, errors = { seconds off for each blow }, pump = seconds between two breaths, still = nobody taps,
 --          from, to, wipe = strokes of ink at both ends, hold = seconds on the last card, listAt = when the page turns: a devil's grimoire, then the list (film; fps must divide 60) or shots = { { at = seconds, label } } (stills) }
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -22,6 +23,7 @@ local Library = "StarterPlayer/StarterPlayerScripts/Client/Library/"
 local Set = sim:need(Library .. "Set")
 local Show = sim:need(Library .. "Show")
 local Wins = sim:need(Library .. "Wins")
+local Forge = sim:need(Library .. "Forge")
 local Card = sim:need(Library .. "Card")
 local Canvas = sim:need(Library .. "Canvas")
 local Pieces = sim:need(Library .. "Pieces")
@@ -249,7 +251,10 @@ group("hall", Set.hall())
 group("book", Set.book(false))
 group("altar", Set.book(true), Set.BookPaints)
 group("bright", Set.bright())
-group("burning", Set.burning())
+group("burning", Set.burning(), Set.BurnPaints)
+group("forge", Set.forge(), Set.ForgePaints)
+group("hammer", Set.hammer())
+group("core", Set.core())
 group("tearup", Set.tear(true))
 group("teardown", Set.tear(false))
 print("set parts: " .. parts)
@@ -333,9 +338,20 @@ if plan.loot then
 	end
 	loot = Wins.loot(list)
 end
-local show = Show.new(hand, win, { bright = plan.bright ~= false, short = plan.short == true, calm = plan.calm == true, aspect = scene.size[1] / scene.size[2], all = all, gift = gift, luck = plan.luck, sure = if plan.sure then table.find({ "F", "E", "D", "C", "B", "A", "S", "SS" }, plan.sure) else nil, loot = loot })
+local work = nil
+if (plan.source == "forge" or win.letter) and win.kind ~= "book" and not plan.vessel then
+	local list = {}
+	for i, id in plan.loot or {} do
+		list[i] = { id = id }
+	end
+	work = {
+		kind = plan.forge or (if all then "quick" elseif plan.short then "usual" else "long"), lean = plan.lean, things = Wins.emblems(list), factor = plan.factor or 1.1,
+		most = if plan.uncounted then nil else 0.25, share = nil,
+	}
+end
+local show = Show.new(hand, win, { work = work, same = plan.same, bright = plan.bright ~= false, short = plan.short == true, calm = plan.calm == true, aspect = scene.size[1] / scene.size[2], all = all, gift = gift, luck = plan.luck, sure = if plan.sure then table.find({ "F", "E", "D", "C", "B", "A", "S", "SS" }, plan.sure) else nil, loot = loot })
 local card = {
-	sure = if win.kind == "book" or win.letter and plan.luck ~= "ultra" then nil elseif win.letter then { before = 12, after = if win.devil then 15 else 11, most = 15, devil = true } else { before = 7, after = 6, most = 10, devil = false }, again = win.kind ~= "book" and plan.again ~= false,
+	sure = if win.kind == "book" or win.letter then nil else { before = 7, after = 6, most = 10 }, again = win.kind ~= "book" and plan.again ~= false,
 	device = plan.device or "touch", source = plan.source or (if win.letter then "forge" elseif win.kind == "book" then "altar" else "vessel"), all = all, luck = plan.luck,
 }
 
@@ -374,6 +390,22 @@ local function advance()
 	if not plan.short and clock >= nextTap and (show.phase == "enter" and show.t > 1.5 or show.phase == "fill") then
 		show:tap()
 		nextTap = clock + (plan.taps or 0.42)
+	end
+	local job = show.work
+	if job and not plan.still then
+		-- a hand that works the forge
+		if show.phase == "heat" then
+			local last = job.pumped[#job.pumped]
+			if #job.pumped < job.kind.pumps and job.queued == 0 and (if last then show.clock - last else show.t - 0.3) >= (plan.pump or 0.36) then
+				show:tap()
+			end
+		elseif show.phase == "strike" then
+			local ring = Forge.ring(show)
+			local off = (plan.errors or { 0.02, -0.1, 0.03, 0.12, 0 })[#job.struck + 1] or 0
+			if ring and (ring - 1) * job.kind.pace >= off then
+				show:tap()
+			end
+		end
 	end
 	show:update(dt)
 	for _, who in { actor, extra } do
@@ -491,7 +523,7 @@ local function capture()
 	return out
 end
 
-local ORDER = { "enter", "fill", "hush", "split", "pull", "land", "crack", "dread", "tear", "climb", "gift", "card", "book", "list" }
+local ORDER = { "enter", "fill", "melt", "heat", "strike", "hush", "split", "pull", "land", "crack", "dread", "tear", "climb", "gift", "card", "book", "list" }
 -- the phase, where the card of a devil's grimoire counts as one of its own
 local function now()
 	return if show.phase == "card" and gift and show.front == gift then "book" else show.phase
@@ -505,7 +537,17 @@ if plan.shots then
 			guard += 1
 			if type(shot.at) == "table" then
 				local want = shot.at[1]
-				if want == "pour" then
+				if want == "pump" or want == "blow" then
+					local list = if not show.work then {} elseif want == "pump" then show.work.pumped else show.work.struck
+					if list[shot.at[2]] and show.clock - list[shot.at[2]] >= shot.at[3] or table.find(ORDER, now()) > table.find(ORDER, "strike") then
+						break
+					end
+				elseif want == "ring" then
+					-- { "ring", blow, how far it has closed }
+					if show.work and #show.work.struck == shot.at[2] - 1 and (Forge.ring(show) or 0) >= shot.at[3] or table.find(ORDER, now()) > table.find(ORDER, "strike") then
+						break
+					end
+				elseif want == "pour" then
 					if #show.pours >= shot.at[2] and clock - show.pours[shot.at[2]] >= (shot.at[3] or 0.2) then
 						break
 					end

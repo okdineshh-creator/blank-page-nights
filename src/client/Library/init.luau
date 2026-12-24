@@ -32,11 +32,14 @@ export type Result = {
 	source: string, -- forge vessel altar starter captain
 	items: { Wins.Item }, -- a devil's grimoire comes right after the devil
 	aspect: string?, before: number?, pity: number?,
-	loot: { { id: string, n: number? } }?, -- what was forged, best first
+	loot: { { id: string, n: number? } }?, -- what was forged, best first; for a beast the five sockets in their order
+	lean: string?, -- the element the emblems lean to
+	factor: number?, -- the forge factor the emblems give, 1 and up
+	work: { id: number, most: number }?, -- a beast was forged: the player heats and strikes, and says how well it went (ForgeWork)
 	luck: string?, -- none lucky ultra
 	sure: string?, -- the rank that was promised
 	first: boolean?, -- the first forge of this player: the long version plays
-	again: { recipe: string, count: number, charm: string? }?, -- the same forge can be paid once more
+	again: { recipe: any, count: number, charm: string? }?, -- the same forge can be paid once more: a recipe or five emblems
 	long: boolean?, -- only set by the samples in Studio
 }
 
@@ -63,7 +66,8 @@ local show: Show.Show? = nil
 local info: Card.Info? = nil
 local answer: string? = nil -- the button that was pressed: close again
 local asked = 0 -- when another vessel was asked for
-local more: { recipe: string, count: number, charm: string? }? = nil -- what "Forge another" pays for
+local more: { recipe: any, count: number, charm: string? }? = nil -- what "Forge another" pays for
+local job: number? = nil -- the number of the forge that is being worked by hand, until the server knows how well it went
 local veil = { alpha = 0, from = 0, to = 0, t = 0, time = 0 } -- the curtain of ink: 0 open, 1 closed
 local slow = 0 -- seconds of bad frame rate in a row
 local seen = false -- the long version has played on this visit
@@ -277,6 +281,16 @@ local function cue(kind: string, a: any, b: any)
 		else
 			tell(part("Sound"), "play", other[1], { pitch = (b or 1) * other[2] })
 		end
+	elseif kind == "loop" then
+		tell(part("Sound"), "play", a, { seconds = b })
+	elseif kind == "quiet" then
+		tell(part("Sound"), "stop", a)
+	elseif kind == "worked" then
+		-- the hammer has fallen for the last time. This only makes what came out stronger
+		if job then
+			tell(part("Actions"), "ask", "ForgeWork", job, a)
+			job = nil
+		end
 	elseif kind == "music" then
 		tell(part("Sound"), "music", a)
 	elseif kind == "duck" then
@@ -366,6 +380,18 @@ local function perform(result: Result, set: Stage.Stage, pen: Overlay.Overlay)
 		long = first and not seen
 		seen = seen or (first and result.source ~= "starter")
 	end
+	-- a beast is forged by hand: all of it the first time, in a few blows later, with a single one when the same forge is
+	-- paid again or ten come out at once
+	local work: any = nil
+	if result.source == "forge" and win.kind ~= "book" then
+		local mix = Try.load(Shared:FindFirstChild("Rules"), "Mix")
+		work = {
+			kind = if long then "long" elseif answer == "again" or all then "quick" else "usual",
+			lean = result.lean, things = Wins.emblems(result.loot), factor = result.factor,
+			most = if result.work then result.work.most else nil, share = if mix then mix.worked else nil,
+		}
+	end
+	job = if work and result.work then result.work.id else nil
 	local mine = turn
 	show, answer = nil, nil -- the last winner leaves behind the curtain
 	set:cast(win, gift)
@@ -379,7 +405,7 @@ local function perform(result: Result, set: Stage.Stage, pen: Overlay.Overlay)
 	info = {
 		-- how long until a certain beast. Nothing is shown for a counter that does not move, and a devil is never certain
 		sure = if result.pity and result.before and result.pity ~= result.before
-			then { before = result.before, after = result.pity, most = Config.Vessel.beastSure, devil = false }
+			then { before = result.before, after = result.pity, most = Config.Vessel.beastSure }
 			else nil,
 		again = again,
 		device = device(),
@@ -392,6 +418,7 @@ local function perform(result: Result, set: Stage.Stage, pen: Overlay.Overlay)
 	show = Show.new(set :: any, win, {
 		bright = result.aspect ~= "burning", short = not long, calm = set.calm, aspect = pen.w / pen.h, all = all :: any, gift = gift,
 		sure = if result.sure and win.letter then Ranks.find(Ranks.beast, result.sure) else nil, loot = Wins.loot(result.loot), luck = result.luck,
+		work = work,
 	})
 	local ended = 0
 	while true do

@@ -206,7 +206,8 @@ function Pieces.horns(pen: Pen, x: number, y: number, size: number, color: Color
 	end
 end
 
--- The mark of a find in a diamond of its colour: the letter of its rank, or a sign. A devil's has horns.
+-- The mark of a find in a diamond of its colour: the letter of its rank, or a sign. A devil has no letter: the diamond has
+-- horns, and in it is the devils' sign from the other screens.
 -- hit = seconds since it slammed down
 function Pieces.stamp(pen: Pen, x: number, y: number, mark: Mark, color: Color3, size: number, hit: number, alpha: number)
 	if hit < 0 or alpha <= 0 then
@@ -222,7 +223,9 @@ function Pieces.stamp(pen: Pen, x: number, y: number, mark: Mark, color: Color3,
 	diamond(pen, x, y, k * 1.05, color:Lerp(C.ink, 0.45), a)
 	diamond(pen, x, y - k * 0.035, k * 0.98, color, a)
 	diamond(pen, x, y - k * 0.035, k * 0.84, color, a, color:Lerp(C.white, 0.6), 1.4)
-	if mark.letter then
+	if mark.devil then
+		Pieces.sign(pen, "devil", x, y - k * 0.02, k * 0.7, on, color, on, a)
+	elseif mark.letter then
 		pen:text(x, y - k * 0.05, mark.letter, { size = k * (if #mark.letter > 1 then 0.74 else 0.94), color = on, font = "number", alpha = a })
 	elseif mark.sign then
 		Pieces.sign(pen, mark.sign, x, y - k * 0.03, k * 0.7, on, color, color, a)

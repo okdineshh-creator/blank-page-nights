@@ -161,7 +161,8 @@ end
 local BEAST = { source = "vessel", aspect = "bright", before = 4, pity = 10, items = { { kind = "beast", id = "puddle", isNew = true, star = 0 } } }
 -- the biggest result there is
 local DEVIL = {
-	source = "forge", aspect = "burning", luck = "ultra", sure = "S", before = 4, pity = 15, loot = { { id = "gem", n = 20 } },
+	source = "forge", aspect = "burning", luck = "ultra", sure = "S", lean = "fire", factor = 1.25, work = { id = 7, most = 0.25 },
+	loot = { { id = "gem", n = 4 }, { id = "gem", n = 4 }, { id = "horn", n = 4 }, { id = "gem", n = 4 }, { id = "gem", n = 4 } },
 	items = { { kind = "beast", id = "overlord", rank = "SS", devil = true, isNew = true, star = 0 }, { kind = "book", id = "cinderbound", isNew = true, star = 0 } },
 }
 local function forged(rank, id, more)
@@ -169,7 +170,7 @@ local function forged(rank, id, more)
 	for name, value in more or {} do
 		item[name] = value
 	end
-	return { source = "forge", aspect = "bright", luck = "none", loot = { { id = "shard", n = 20 } }, items = { item } }
+	return { source = "forge", aspect = "bright", luck = "none", loot = { { id = "shard", n = 20 } }, lean = "water", factor = 1.1, work = { id = 3, most = 0.25 }, items = { item } }
 end
 local ALLY = { source = "vessel", aspect = "burning", before = 7, pity = 6, items = { { kind = "ally", id = "ringer", isNew = false, star = 2 } } }
 
@@ -296,7 +297,7 @@ run(name, function()
 	for _, phase in plan.phases do
 		p.reveal(plan.result)
 		box.show = nil
-		for _ = 1, 500 do
+		for _ = 1, 800 do
 			p.sim:run(0.05)
 			if box.show and box.show.phase == phase and box.show.t > 0.1 then
 				break
@@ -345,10 +346,15 @@ run("real", function()
 		check("its promise was kept", show.win.step >= 3 and show.sure == 3)
 		check("the loot was paid", p.profile().loot.scrap < have, p.profile().loot.scrap)
 		check("the beast is saved", p.profile().beasts[show.win.id] ~= nil)
+		local Mix = p.sim:need("ReplicatedStorage/Shared/Rules/Mix")
+		local own, points = p.profile().beasts[show.win.id], show.work and show.work.points
+		check("the blows were counted", points and points > 0 and points <= 100, points)
+		check("and made it stronger", points and math.abs((own.factor or 0) - (show.work.factor + Mix.worked(points))) < 1e-6, own.factor)
 		box.show = nil
 		check("the same can be forged again", p.press("again"))
 		p.sim:run(1.6)
 		check("and the server does it", box.show ~= nil and box.show.short)
+		check("this time with a single blow", box.show and box.show.work and box.show.work.kind.strikes == 1)
 		finish("the same again", "Continue")
 		p.press("close")
 		p.sim:run(1)
@@ -383,11 +389,16 @@ run("real", function()
 		check("Ultra Luck gives S or better", show.win.step >= 7, show.win.letter)
 		away(show.win.devil)
 	end
-	p.save({ ultraDry = 14 })
-	show = forge("the devil", "beast.S", 1, "ultra")
+	-- one in ten thousand by itself, so the odds are turned up for this one forge
+	local Grind = p.sim:need("ReplicatedStorage/Shared/Content/Grind")
+	local odds = Grind.Beast.devilChance
+	Grind.Beast.devilChance = 100
+	show = forge("the devil", "beast.F", 1, "none") -- out of the poorest forge there is
+	Grind.Beast.devilChance = odds
 	if show then
 		print(string.format("  the devil: %.1f s", finish("the devil", "See its grimoire")))
-		check("the devil has to come", show.win.devil and show.win.id == "overlord", show.win.id)
+		check("the devil has to come", show.win.devil and Grind.Beast.devils[show.win.id] ~= nil, show.win.id)
+		check("nothing gives it away before", show.luck ~= "ultra" and not show.sure)
 		check("and brings its grimoire", show.gift and show.gift.id == "cinderbound")
 		check("Cinderbound is saved", p.profile().books.cinderbound ~= nil)
 		away(true)
@@ -463,6 +474,114 @@ run("forge", function()
 	errors(p)
 end)
 
+run("hands", function()
+	-- the player heats and strikes: a perfect hand, one that never taps, Skip on the way, and the calm version
+	local p = phone()
+	p.sim:run(3)
+	local before = p.look()
+	local box = watch(p)
+	local Forge = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Forge")
+	local asked = {}
+	p.Actions.ask = function(...)
+		table.insert(asked, { ... })
+	end
+	-- plays one forge. hand(show) is asked every frame if it taps now
+	local function play(result, hand, button)
+		asked, box.show = {}, nil
+		p.reveal(result)
+		local order, seen, last = {}, {}, nil
+		for _ = 1, 1600 do
+			p.sim:run(1 / 40)
+			local show = box.show
+			if show and show.phase ~= last then
+				last = show.phase
+				table.insert(order, last)
+			end
+			for word in p.words() do
+				seen[word] = true
+			end
+			if show and hand and hand(show) then
+				p.tap()
+			end
+			if seen[button or "Continue"] then
+				break
+			end
+		end
+		return table.concat(order, " "), seen, box.show
+	end
+	local function close()
+		p.press("close")
+		p.sim:run(1)
+	end
+	local function good(show)
+		if show.phase == "strike" then
+			return (Forge.ring(show) or 0) >= 1
+		end
+		return show.phase == "heat"
+	end
+	local ALL = "melt heat strike hush split pull land crack climb card"
+
+	local result = forged("A")
+	result.first = true
+	local order, seen, show = play(result, good)
+	check("the first forge has every part", order == "enter " .. ALL, order)
+	check("five blows, all of them perfect", #show.work.struck == 5 and #show.work.pumped == 6 and seen.Perfect and not seen.Late and not seen.Early, table.concat(show.work.words, " "))
+	check("the forge factor is on the screen", seen["Forge factor"] and seen["x1.35"])
+	check("the server hears of it once", #asked == 1 and asked[1][1] == "ForgeWork" and asked[1][2] == 3 and asked[1][3] >= 98, asked[1] and asked[1][3])
+	check("the card shows what it became", seen["x1.35"] and seen["Rank A"])
+	local best = show.win.step
+	close()
+
+	order, seen, show = play(forged("A"), nil)
+	check("nobody taps: it still gets there", order == "enter " .. ALL, order)
+	check("only a little weaker", #asked == 1 and asked[1][3] > 15 and asked[1][3] < 45, asked[1] and asked[1][3])
+	check("and never another rank", show.win.step == best)
+	check("the later ones are shorter", #show.work.struck == 3 and #show.work.pumped == 3)
+	close()
+
+	for _, phase in { "enter", "melt", "heat", "strike", "hush" } do
+		asked, box.show = {}, nil
+		p.reveal(forged("S"))
+		for _ = 1, 600 do
+			p.sim:run(0.05)
+			if box.show and box.show.phase == phase and box.show.t > 0.1 then
+				break
+			end
+		end
+		check("reached " .. phase, box.show and box.show.phase == phase)
+		check("Skip in " .. phase, p.press("skip"))
+		check("card after Skip in " .. phase, wait(p, "Continue", false, 4) < 4 and p.words()["Rank S"])
+		check("Skip in " .. phase .. " still counts once", #asked == 1 and asked[1][1] == "ForgeWork" and (phase == "hush" or asked[1][3] == 50), asked[1] and asked[1][3])
+		close()
+	end
+
+	-- a server that does not count the work, and several at once
+	result = forged("C")
+	result.work, result.factor, result.lean = nil, nil, nil
+	order, seen = play(result, good)
+	check("without a number nothing is sent", #asked == 0 and not seen["Forge factor"])
+	close()
+	result = forged("B")
+	for i = 2, 5 do
+		result.items[i] = { kind = "beast", id = "amberhorn", rank = "E", isNew = i == 2, star = 0, ultra = if i == 2 then nil else 1 }
+	end
+	order, seen, show = play(result, good, "See all 5")
+	check("several at once: one blow", #show.work.struck == 1 and #show.work.pumped == 0 and order == "enter melt strike hush split pull land crack climb card", order)
+	close()
+	check("the list knows the factor", wait(p, "5 beasts", false, 3) < 3 and p.words()["Forge factor x1.35"])
+	close()
+
+	-- flashes off: no slow blink, no shaking, no flash
+	p.sim.game:GetService("GuiService").ReducedMotionEnabled = true
+	order, seen, show = play(forged("SS"), good)
+	check("the calm version is complete", order == "enter " .. ALL and show.calm and seen["Rank SS"], order)
+	close()
+	p.sim.game:GetService("GuiService").ReducedMotionEnabled = false
+	check("free at the end", not p.Library.busy())
+	p.same("after working the forge", before)
+	errors(p)
+end)
+
 run("devil", function()
 	local p = phone()
 	p.sim:run(3)
@@ -490,7 +609,7 @@ run("devil", function()
 			break
 		end
 	end
-	check("every part in order", table.concat(order, " ") == "enter fill hush split pull land dread tear climb gift card", table.concat(order, " "))
+	check("every part in order", table.concat(order, " ") == "enter melt heat strike hush split pull land dread tear climb gift card", table.concat(order, " "))
 	check("words of the devil", seen.heard and seen.with)
 	check("its card", p.words()["Infernal Overlord"] and p.words()["Devil"])
 	p.press("close")
@@ -608,7 +727,7 @@ for detail, kind in { "weak phone", "phone", "computer" } do
 		local p = phone({ detail = detail })
 		p.sim:run(9)
 		local Stage = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Stage")
-		local real, frames, moved, sets, mostMoved, mostSets, when, last = Stage.frame, 0, 0, 0, 0, 0, "", 0
+		local real, frames, moved, sets, mostMoved, mostSets, when, where, last = Stage.frame, 0, 0, 0, 0, 0, "", "", 0
 		local set, flash, flashes, together = nil, nil, {}, 0
 		Stage.frame = function(self, show, dt)
 			real(self, show, dt)
@@ -629,15 +748,19 @@ for detail, kind in { "weak phone", "phone", "computer" } do
 				frames += 1
 				moved += canvas.n
 				sets += now
-				mostMoved = math.max(mostMoved, canvas.n)
+				if canvas.n > mostMoved then
+					mostMoved, where = canvas.n, string.format("%s %.2f", show.phase, show.t)
+				end
 				if now > mostSets then
 					mostSets, when = now, string.format("%s %.2f", show.phase, show.t)
 				end
 			end
 		end
-		for _, result in { DEVIL, ALLY } do
+		local long = Sim.copy(DEVIL)
+		long.first = true
+		for _, result in { long, ALLY } do
 			p.reveal(result)
-			if result == DEVIL then
+			if result == long then
 				wait(p, "See its grimoire", true, 60)
 				p.press("close")
 			end
@@ -650,7 +773,7 @@ for detail, kind in { "weak phone", "phone", "computer" } do
 		for _, thing in set.folder:GetDescendants() do
 			parts += if thing:IsA("BasePart") then 1 else 0
 		end
-		print(string.format("  %s: %d parts, %.0f moved and %.0f values changed per frame, at most %d and %d (%s)", kind, parts, moved / frames, sets / frames, mostMoved, mostSets, when))
+		print(string.format("  %s: %d parts, %.0f moved and %.0f values changed per frame, at most %d (%s) and %d (%s)", kind, parts, moved / frames, sets / frames, mostMoved, where, mostSets, when))
 		check("light enough", mostMoved < 260 + detail * 240 and mostSets < 300 + detail * 300)
 		check("never more than three flashes in a second", #flashes > 3 and together <= 3, together)
 		errors(p)

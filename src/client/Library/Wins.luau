@@ -6,6 +6,7 @@ local Kit = require(Shared.Kit)
 local Content = require(Shared.Content)
 local Grind = require(Shared.Content.Grind)
 local Config = require(Shared.Config)
+local Bond = require(Shared.Rules.Bond)
 local Bits = require(script.Parent.Bits)
 local Devil = require(script.Parent.Devil)
 local Ranks = require(script.Parent.Ranks)
@@ -18,6 +19,7 @@ export type Item = {
 	devil: boolean?,
 	from: string?, -- the rank it had before this double made it better
 	ultra: number?, -- what a double gave to the Ultra Luck bar
+	factor: number?, -- the forge factor of a beast, before the player's own hand
 }
 -- sign = its ink drawing and paint = its colours, the same as on the fight buttons. wide = needs the whole line
 export type Power = { label: string, text: string, sign: string, paint: string, big: boolean?, wide: boolean? }
@@ -36,6 +38,7 @@ export type Win = {
 	letter: string?, -- its rank, if it has one
 	grade: string, -- the word for it on the card
 	devil: boolean,
+	look: Ranks.Look?, -- the light and the sign of a devil
 	from: string?,
 	ultra: number?,
 	element: string,
@@ -44,6 +47,8 @@ export type Win = {
 	maxStar: number,
 	powers: { Power },
 	worth: string?, -- how strong it makes you
+	share: number?, -- the same as a number, before the forge factor: 0.4 = 40% more power
+	factor: number, -- how well it was forged, 1 and up
 	feed: number?, -- what a double gave the book, and the levels it gained from it
 	levels: number?,
 	tall: number,
@@ -58,8 +63,16 @@ local Wins = {}
 local FOLDER: { [string]: string } = { beast = "Beasts", ally = "Knights", book = "Grimoires" }
 local sheets: { [string]: Sheet } = {}
 
-local function percent(x: number): string
-	return `{math.floor(x * 100 + 0.5)}%`
+-- 0.04 is "4%", 25 is "2,500%"
+function Wins.percent(x: number): string
+	local words = tostring(math.floor(x * 100 + 0.5))
+	while true do
+		local more, n = string.gsub(words, "^(%d+)(%d%d%d)", "%1,%2")
+		words = more
+		if n == 0 then
+			return words .. "%"
+		end
+	end
 end
 
 local function elementName(id: string): string
@@ -156,7 +169,8 @@ local function entrance(sheet: Sheet): number
 	if entrances[sheet] then
 		return entrances[sheet]
 	end
-	local clip, from = sheet.clips.appear, 0
+	local own = if sheet.clips.appear then "appear" else "rise"
+	local clip, from = sheet.clips[own], 0
 	if clip then
 		local function middle(pose: any): Vector3
 			local sum, all = Vector3.zero, 0
@@ -173,7 +187,7 @@ local function entrance(sheet: Sheet): number
 		pose:play("idle", { fade = 0 })
 		pose:update(CFrame.new(), 1 / 60)
 		local home = middle(pose)
-		pose:play("appear", { fade = 0 })
+		pose:play(own, { fade = 0 })
 		for i = 1, math.floor(clip.length / 0.05) do
 			pose:update(CFrame.new(), 0.05)
 			if (middle(pose) - home).Magnitude > sheet.height * 0.15 then
@@ -201,7 +215,7 @@ function Wins.clip(kind: string, moment: string, sheet: Sheet): (string?, number
 	elseif kind == "ally" then
 		return "cheer", 0
 	end
-	return "appear", if kind == "book" then 0.5 else entrance(sheet) -- a book skips its own entrance and just opens
+	return if sheet.clips.appear then "appear" else "rise", if kind == "book" then 0.5 else entrance(sheet) -- a book skips its own entrance and just opens
 end
 
 -- The finished model sheet. Loaded once, shared by every show.
@@ -247,11 +261,13 @@ local function pale(sheet: Sheet): number
 end
 
 function Wins.read(item: Item): Win
+	local devil = item.kind == "beast" and (item.devil == true or item.rank == "DEVIL")
+	local look = if devil then Ranks.look(item.id) else nil
 	local win: Win = {
 		kind = item.kind, id = item.id, name = item.id, line = "", what = "", element = "ink",
-		order = 1, steps = Ranks.rarity, step = 1, color = Ranks.rarity[1].color, paint = "", sting = "library.common", letter = nil, grade = "", devil = item.devil == true,
+		order = 1, steps = Ranks.rarity, step = 1, color = Ranks.rarity[1].color, paint = "", sting = "library.common", letter = nil, grade = "", devil = devil, look = look,
 		isNew = item.isNew ~= false, star = item.star or 0, maxStar = 0, powers = {}, feed = item.feed, levels = item.levels, from = item.from, ultra = item.ultra,
-		tall = 5.5, wide = 2.5, lift = 0, scale = 1, pale = 0.5, tone = Content.element.ink,
+		factor = math.max(1, item.factor or 1), tall = 5.5, wide = 2.5, lift = 0, scale = 1, pale = 0.5, tone = Content.element.ink,
 	}
 	local rarity = "common"
 	if item.kind == "beast" and Content.beast[item.id] then
@@ -259,11 +275,11 @@ function Wins.read(item: Item): Win
 		win.name, win.line, rarity, win.element = beast.name, beast.about, beast.rarity, beast.element
 		win.what = elementName(beast.element) .. " beast"
 		win.maxStar = Config.Beast.maxStar
-		local own = if item.devil then Grind.Beast.power.devil elseif item.rank then Grind.Beast.power[item.rank] else Config.Power.beast[beast.rarity]
-		local share = (own or 0) * (1 + Config.Power.beastStar * win.star)
+		local own = if devil then Grind.Beast.power.devil elseif item.rank then Grind.Beast.power[item.rank] else Config.Power.beast[beast.rarity]
+		win.share = (own or 0) * Bond.strength(win.star)
 		win.powers = { cast("Attack", beast.basic, "main"), cast("Special", beast.special, "light"), cast("Ultimate", beast.ultimate, "gold") }
 		win.powers[3].wide = true
-		win.worth = `+{percent(share)} power`
+		win.worth = `+{Wins.percent((win.share :: number) * win.factor)} power`
 	elseif item.kind == "ally" and Content.knight[item.id] then
 		local knight = Content.knight[item.id]
 		local area = Content.area[knight.area]
@@ -284,18 +300,22 @@ function Wins.read(item: Item): Win
 		local times = Config.Power.rarity[book.rarity] or 1
 		win.worth = if times > 1 then `x{times} power` else nil
 	end
-	if item.rank or item.devil then
-		win.steps, win.step = Ranks.beast, if item.devil then #Ranks.beast else Ranks.find(Ranks.beast, item.rank :: string)
+	if item.rank or devil then
+		win.steps, win.step = Ranks.beast, if devil then #Ranks.beast else Ranks.find(Ranks.beast, item.rank :: string)
 	else
 		win.step = Ranks.find(Ranks.rarity, rarity)
 	end
-	local step = if item.devil then Ranks.devil else win.steps[win.step]
-	win.order, win.color, win.grade = step.order, step.color, if item.rank and not item.devil then "Rank " .. step.name else step.name
-	win.letter = if item.rank or item.devil then step.name else nil
+	local step = if devil then Ranks.devil else win.steps[win.step]
+	win.order, win.color, win.grade = step.order, step.color, if item.rank and not devil then "Rank " .. step.name else step.name
+	win.letter = if item.rank or devil then step.name else nil
 	win.paint = if step.order >= 4 then step.id else ""
-	win.sting = if item.devil then "library.devil" else "library." .. Ranks.rarity[step.order].id
+	win.sting = if devil then "library.devil" else "library." .. Ranks.rarity[step.order].id
 	local sheet = Wins.sheet(win)
 	win.tone = Content.element[win.element] or win.tone
+	if look then
+		win.color, win.paint, win.what = look.color, look.paint, look.title
+		win.tone = { main = look.color, light = look.flame, deep = look.deep, glow = look.color }
+	end
 	win.pale = pale(sheet)
 	if win.kind == "book" then
 		-- a book hangs in the air around its middle, and is shown larger than you carry it
@@ -338,6 +358,18 @@ function Wins.loot(list: { { id: string, n: number? } }?): { Bits.Loot }?
 		end
 		pick.used += 1
 		out[i] = pick.loot
+	end
+	return out
+end
+
+-- The emblems in the five bowls of the forge, in their order.
+function Wins.emblems(list: { { id: string, n: number? } }?): { Bits.Loot }
+	local out: { Bits.Loot } = {}
+	for _, entry in list or {} do
+		local item = Content.lootItem[entry.id]
+		if item and #out < 5 then
+			table.insert(out, { id = entry.id, light = item.light })
+		end
 	end
 	return out
 end

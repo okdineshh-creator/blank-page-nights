@@ -7,13 +7,15 @@ local Shared = ReplicatedStorage.Shared
 local Content = require(Shared.Content)
 local Kit = require(Shared.Kit)
 local Theme = require(Shared.Theme)
+local Forge = require(script.Parent.Forge)
 local Pieces = require(script.Parent.Pieces)
-local Ranks = require(script.Parent.Ranks)
+local Wins = require(script.Parent.Wins)
 
 local Ease = Kit.Ease
 local C = Theme.Color
 local STAMP = 0.42 -- when the letter of its rank slams down on the card
 local LIFT = 2.05 -- when a better rank takes the place of the old one
+local FORGED = 0.95 -- when the forge factor lands on the power of a beast
 local LEAN = 5 -- how far the edge of the card leans over, in degrees
 local at, lerp, bump = Ease.at, Ease.lerp, Ease.bump
 local diamond, plate, tag, wide = Pieces.diamond, Pieces.plate, Pieces.tag, Pieces.wide
@@ -23,7 +25,7 @@ export type BoxStyle = Pieces.BoxStyle
 export type Pen = Pieces.Pen
 type Paint = Pieces.Paint
 export type Info = {
-	sure: { before: number, after: number, most: number, devil: boolean }?, -- how many more until a certain beast, or a certain devil
+	sure: { before: number, after: number, most: number }?, -- how many more until a certain beast
 	again: boolean?, -- there are enough torn pages for another vessel
 	waiting: boolean?, -- another vessel was asked for and is on its way
 	device: string?, -- touch keys pad
@@ -67,7 +69,7 @@ local function sticker(pen: Pen, x: number, y: number, words: string, size: numb
 	pen:text(x, y, words, { size = size, color = Pieces.over(color), font = "number", alpha = alpha, rot = turn })
 end
 
--- Counts down to a certain beast, or with Ultra Luck to a certain devil: one more drop filled every time.
+-- Counts down to a certain beast: one more drop filled every time.
 -- Bottom left, because Roblox keeps its own buttons at the top left.
 local function counter(pen: Pen, show: any, info: Info, alpha: number)
 	local sure = info.sure
@@ -76,11 +78,10 @@ local function counter(pen: Pen, show: any, info: Info, alpha: number)
 	end
 	local shown = show.phase == "card" and show.t + show.cardFrom > 1.9
 	local n = if shown then sure.after else sure.before
-	local won = shown and (if sure.devil then show.win.devil else show.win.kind == "beast")
+	local won = shown and show.win.kind == "beast"
 	local x, y = 100 + (pen.edge or 0), pen.h - 36
 	plate(pen, x, y, 160, 46, alpha)
-	local words = if sure.devil then (if won then "The devil answered" else "Sure devil in") elseif won then "A beast answered" else "Sure beast in"
-	pen:text(x - 68, y - 8, words, { size = 14, color = C.textOnInk, alpha = alpha, align = -1 })
+	pen:text(x - 68, y - 8, if won then "A beast answered" else "Sure beast in", { size = 14, color = C.textOnInk, alpha = alpha, align = -1 })
 	if not won then
 		local pop = if shown then 1 + 0.5 * (1 - at(show.t + show.cardFrom, 1.9, 2.15)) else 1
 		pen:text(x + 66, y - 8, if n <= 1 then (if shown then "the next" else "this one") else tostring(n), { size = (if n <= 1 then 14 else 18) * pop, color = C.goldPale, alpha = alpha, align = 1 })
@@ -88,7 +89,7 @@ local function counter(pen: Pen, show: any, info: Info, alpha: number)
 	local most = sure.most
 	local filled = if won then most else most - n
 	for i = 1, most do
-		diamond(pen, x - 63 + (i - 1) / (most - 1) * 126, y + 10, math.min(6, 58 / most), if i > filled then C.night elseif sure.devil then Ranks.devil.color else C.gold, alpha, C.goldDeep)
+		diamond(pen, x - 63 + (i - 1) / (most - 1) * 126, y + 10, math.min(6, 58 / most), if i > filled then C.night else C.gold, alpha, C.goldDeep)
 	end
 end
 
@@ -149,7 +150,7 @@ local function winner(pen: Pen, show: any, info: Info)
 	local a = at(t, 0.08, 0.24)
 	local tone = win.tone
 	Pieces.seal(pen, left + 14, top + 5, 29, { main = tone.main, deep = tone.deep, sign = C.white }, a)
-	Pieces.sign(pen, if win.element == "ink" then "inkMagic" else win.element, left + 14, top + 3.6, 16, C.white, tone.main, tone.light, a)
+	Pieces.sign(pen, if win.devil then "devil" elseif win.element == "ink" then "inkMagic" else win.element, left + 14, top + 3.6, 16, C.white, tone.main, tone.light, a)
 	pen:text(left + 36, top + 4.5, win.what, { size = 18, color = tone.light:Lerp(C.white, 0.25), alpha = a, align = -1 })
 
 	-- name
@@ -165,16 +166,32 @@ local function winner(pen: Pen, show: any, info: Info)
 		pen:text(left + 15 + long / 2, y, win.grade, { size = 20, color = Pieces.over(color), font = "number", alpha = b })
 		if win.worth then
 			local x = left + long + 52
-			Pieces.sign(pen, "up", x, y, 17, C.gold, C.ink, C.gold, b)
-			pen:text(x + 14, y, win.worth, { size = 20, color = C.goldPale, font = "number", alpha = b, align = -1 })
+			local words, factor = win.worth, win.factor
+			local work = show.work
+			if work and win.kind == "beast" then
+				factor = math.max(factor, Forge.factor(work) or 1)
+			end
+			local land = if win.share and factor > 1.004 then at(t, FORGED, FORGED + 0.16) else 0
+			if win.share then
+				-- the number climbs as soon as the forge factor has hit it
+				words = `+{Wins.percent(win.share * lerp(1, factor, Ease.outCubic(at(t, FORGED + 0.1, FORGED + 0.75))))} power`
+			end
+			if land > 0 then
+				local size2 = lerp(2.2, 1, Ease.outCubic(land))
+				local chip = `x{string.format("%.2f", factor)}`
+				pen:box(x + 9, y, 54 * size2, 25 * size2, C.ink, land, { round = 5, rot = -4 })
+				pen:box(x + 9, y, 51 * size2, 22 * size2, C.goldPale, land, { round = 4, rot = -4 })
+				pen:text(x + 9, y, chip, { size = 17 * size2, color = C.ink, font = "number", alpha = land, rot = -4 })
+			else
+				Pieces.sign(pen, "up", x, y, 17, C.gold, C.ink, C.gold, b)
+			end
+			local from = x + 14 + 27 * Ease.outCubic(land)
+			pen:text(from, y, words, { size = Pieces.fit(words, 20 * (1 + 0.12 * bump(at(t, FORGED + 0.1, FORGED + 0.7))), w - from - 12 - (pen.edge or 0)), color = C.goldPale, font = "number", alpha = b, align = -1 })
 		end
 	end
 
 	-- its mark slams down on the ribbon. After a double that made it better, the new letter lands on top of the old one
 	local mark: Pieces.Mark = { letter = win.letter, sign = SIGN[win.kind], devil = win.devil }
-	if win.devil then
-		mark.letter = "SS"
-	end
 	local size = if win.devil then 60 else 48 + win.order * 2
 	local new = if win.from then t - LIFT else t - STAMP
 	if win.from and new < 0 then
@@ -313,6 +330,10 @@ local function list(pen: Pen, show: any, info: Info)
 	if fed > 0 then
 		pen:text(w / 2 + across / 2 - 20, top + 26, if levels > 0 then `Doubles fed your book: +{levels} {if levels == 1 then "level" else "levels"}` else "Doubles fed your book", { size = 15, color = C.textOnInk, alpha = x, align = 1 })
 	end
+	local factor = if show.work and fed == 0 then Forge.factor(show.work) else nil
+	if factor and factor > 1.004 then
+		pen:text(w / 2 + across / 2 - 20, top + 26, `Forge factor x{string.format("%.2f", factor)}`, { size = 17, color = C.goldPale, font = "number", alpha = x, align = 1 })
+	end
 	for i, win in all do
 		local a = at(t, 0.12 + i * 0.035, 0.27 + i * 0.035)
 		if a > 0 then
@@ -331,8 +352,10 @@ local function list(pen: Pen, show: any, info: Info)
 			end
 			diamond(pen, from + 18, y, (gem + 3) * pop, C.ink, a)
 			diamond(pen, from + 18, y, gem * pop, color, a)
-			if win.letter then
-				local letter = if win.devil then "SS" else win.letter
+			if win.devil then
+				Pieces.sign(pen, "devil", from + 18, y, gem * 0.72 * pop, C.ink, color, C.ink, a)
+			elseif win.letter then
+				local letter = win.letter
 				pen:text(from + 18, y, letter, { size = gem * (if #letter > 1 then 0.74 else 0.92) * pop, color = Pieces.over(color), font = "number", alpha = a })
 			end
 			local tail, room = "", long - 48
@@ -384,12 +407,12 @@ function Card.wipe(pen: Pen, x: number, off: boolean)
 	end
 end
 
--- every rank in a row, painted as far as the vessel has come
-local function ladder(pen: Pen, steps: { any }, step: number, since: number, alpha: number)
+-- Every rank in a row, painted as far as the vessel has come. out = how many have gone dark again, from both ends
+local function ladder(pen: Pen, steps: { any }, step: number, since: number, alpha: number, out: number?)
 	local n = #steps
 	for i, s in steps do
 		local x, y = pen.w / 2 + (i - (n + 1) / 2) * 39, pen.h - 34
-		local on = i <= step
+		local on = i <= step and i > (out or 0)
 		local punch = if i == step then 1 + 0.7 * math.exp(-since * 11) else 1
 		if i < n then
 			pen:box(x + 19.5, y, 12, 5, C.ink, alpha)
@@ -401,13 +424,108 @@ local function ladder(pen: Pen, steps: { any }, step: number, since: number, alp
 	end
 end
 
+-- How well a blow was timed, over the mould; the rings that close around it; and what it all adds up to at the top.
+local MARKS: { [string]: Color3 } = { Perfect = C.goldPale, Great = C.white, Good = C.textOnInk }
+local function anvil(pen: Pen, show: any, info: Info)
+	local work: Forge.Work = show.work
+	local phase, t, clock = show.phase, show.t, show.clock
+	local w, h = pen.w, pen.h
+	local tone = work.tone
+	local n, since = #work.struck, Forge.since(show)
+
+	-- what the player is asked to do, and how much of it is done
+	local y = h - 40
+	if phase == "heat" then
+		local many = work.kind.pumps
+		local how = if info.device == "keys" then "Click" elseif info.device == "pad" then "Press A" else "Tap"
+		local a = at(t, 0, 0.15)
+		plate(pen, w / 2, y, 232, 50, a)
+		pen:text(w / 2, y - 8, how .. " to raise the fire", { size = 19 * (1 + 0.05 * math.sin(clock * 6)), color = C.textOnInk, alpha = a })
+		for i = 1, many do
+			local fresh = if work.pumped[i] then math.exp(-(clock - work.pumped[i]) * 6) else 0
+			diamond(pen, w / 2 + (i - (many + 1) / 2) * 20, y + 12, 8 + 8 * fresh, if i <= #work.pumped then tone.light else C.night, a, C.gold)
+		end
+	end
+	if phase ~= "strike" then
+		return
+	end
+
+	local x, my, k = Forge.spot(show.shot, w, h, Vector3.new(0, 5, 0))
+	local r = math.clamp(4.4 * k, 44, 86)
+	local ring = Forge.ring(show)
+	local function circle(size: number, thick: number, color: Color3, alpha: number)
+		pen:box(x, my, size * 2, size * 2, color, 0, { round = size, line = color, width = thick, lineAlpha = alpha })
+	end
+	if ring then
+		local near = math.clamp(1 - math.abs(ring - 1) * work.kind.pace / 0.12, 0, 1) -- 1 while a blow would be perfect
+		local a = at(ring, 0, 0.12)
+		circle(r, 4 + 3 * near, C.ink, 0.5 * a)
+		circle(r, 2.4 + 2.4 * near, C.goldPale:Lerp(C.white, near), a)
+		local far = if ring < 1 then r * lerp(2.7, 1, ring) else r * (1 - (ring - 1) * 0.5)
+		local alpha = a * (1 - at(ring, 1.12, 1.4))
+		circle(far, 6, C.ink, 0.45 * alpha)
+		circle(far, 3.6, tone.light:Lerp(C.white, 0.25 + 0.75 * near), alpha)
+		if clock - work.early < 0.3 then
+			pen:text(x, my - r - 18, "Wait for it", { size = 20, color = C.textOnInk, font = "number", alpha = 1 - at(clock - work.early, 0.15, 0.3), line = C.ink, width = 2.4 })
+		end
+	end
+	-- what to do is said once, how far it has come stays
+	local many = work.kind.strikes
+	local over = 1 - (if n >= many then at(since, 0.3, 0.5) else 0)
+	local told = if n == 0 then 1 elseif n == 1 then 1 - at(since, 0.1, 0.3) else 0
+	if told > 0 then
+		plate(pen, w / 2, y, 262, 50, told)
+		pen:text(w / 2, y - 8, "Strike when the rings meet", { size = 19, color = C.textOnInk, alpha = told })
+	end
+	for i = 1, many do
+		local mark = work.words[i]
+		local fresh = if work.struck[i] then math.exp(-(clock - work.struck[i]) * 6) else 0
+		local low = y + 12 + 6 * (1 - told)
+		if told < 1 then
+			diamond(pen, w / 2 + (i - (many + 1) / 2) * 24, low, 18, C.ink, 0.7 * over)
+		end
+		diamond(pen, w / 2 + (i - (many + 1) / 2) * 24, low, 10 + 9 * fresh, if mark then MARKS[mark] or C.textQuiet else C.night, over, C.gold)
+	end
+	-- the word for the blow
+	local word = work.words[n]
+	if word and since < 0.8 then
+		local color = MARKS[word] or C.textQuiet
+		local big = if word == "Perfect" then 52 elseif word == "Great" then 44 else 36
+		local a = 1 - at(since, 0.5, 0.75)
+		if a > 0 then
+			circle(r * (1 + 1.5 * Ease.outCubic(at(since, 0, 0.4))), 5 * (1 - at(since, 0, 0.4)) + 0.2, color, 1 - at(since, 0.05, 0.4))
+			pen:text(x, math.max(104, my - r - 8) - 14 * Ease.outCubic(at(since, 0, 0.7)), word, { size = big * lerp(1.7, 1, Ease.outCubic(at(since, 0, 0.13))), color = color, font = "title", alpha = a * at(since, 0, 0.05), line = C.ink, width = 4, rot = -4 })
+		end
+	end
+	-- the forge factor, growing with every blow
+	local factor = Forge.factor(work)
+	if factor and work.most then
+		local before = factor
+		if n > 0 and not work.points or n >= work.kind.strikes then
+			before = factor - (work.marks[n] or 0) * (if work.kind.pumps > 0 then 0.7 else 1) / work.kind.strikes * work.most
+		end
+		local now = lerp(before, factor, Ease.outCubic(at(since, 0.08, 0.4)))
+		local done = n >= work.kind.strikes
+		local punch = 1 + (if done then 0.4 else 0.25) * math.exp(-math.max(0, since - 0.08) * 7) * at(since, 0.08, 0.12)
+		local a = at(t, 0, 0.25)
+		pen:box(w / 2, 40, 260, 72, C.ink, 0.62 * a, { fade = "both" })
+		pen:text(w / 2, 18, "Forge factor", { size = 16, color = C.oldPage, font = "number", alpha = a, line = C.ink, width = 2 })
+		pen:text(w / 2, 50, `x{string.format("%.2f", now)}`, { size = 40 * punch, color = C.goldPale:Lerp(C.white, math.exp(-since * 5)), font = "number", alpha = a, line = C.ink, width = 3 })
+	end
+end
+
 function Card.draw(pen: Pen, show: any, info: Info)
 	local phase, t, len = show.phase, show.t, show.len
 	local w, h = pen.w, pen.h
 
 	-- cinema bars while the story is running
 	local size = 0
-	if phase == "enter" then
+	local work: Forge.Work? = show.work
+	if phase == "melt" then
+		size = 24 * (1 - at(t, 0, 0.3))
+	elseif phase == "heat" or phase == "strike" or phase == "lay" then
+		size = 0
+	elseif phase == "enter" then
 		size = 24 * Ease.outCubic(at(t, 0, 0.5))
 	elseif phase == "fill" then
 		size = 24 * (1 - at(show.clock - (show.pours[1] or show.clock), 0, 0.25))
@@ -433,7 +551,7 @@ function Card.draw(pen: Pen, show: any, info: Info)
 	-- title
 	if not show.short and (phase == "enter" or (phase == "fill" and #show.pours == 0)) then
 		local a = if phase == "enter" then at(t, 0.5, 0.9) else 1
-		pen:text(w / 2, 74, if info.source == "starter" then "Your first grimoire" else "The Endless Library", { size = lerp(52, 46, Ease.outCubic(a)), color = C.goldPale, font = "title", alpha = a, line = C.ink, width = 3 })
+		pen:text(w / 2, 74, if work then "The Ink Forge" elseif info.source == "starter" then "Your first grimoire" else "The Endless Library", { size = lerp(52, 46, Ease.outCubic(a)), color = C.goldPale, font = "title", alpha = a, line = C.ink, width = 3 })
 		pen:box(w / 2, 104, 230 * a, 1.6, C.gold, a, { fade = "both" })
 	end
 
@@ -473,20 +591,28 @@ function Card.draw(pen: Pen, show: any, info: Info)
 	end
 
 	-- a promise that was made before the show
-	if show.sure and not show.short and (phase == "fill" or phase == "hush") or show.sure and phase == "fill" then
-		local x = Ease.back(at(show.clock, 0.5, 0.9))
+	if show.sure and (phase == "melt" or phase == "heat" or phase == "fill" or phase == "hush" and not show.short and not work) then
+		local s = if work then (if phase == "melt" then t else 9) else show.clock - 0.4
+		local x = Ease.back(at(s, 0.1, 0.5))
 		local sure = show.win.steps[show.sure]
-		pen:box(w / 2, 51, 300, 62, C.ink, 0.62 * at(show.clock, 0.4, 0.7), { fade = "both" })
-		pen:text(w / 2, 40, if info.luck == "ultra" then "Ultra Luck" else "Lucky forge", { size = 32 * x, color = C.goldPale, font = "title", alpha = at(show.clock, 0.5, 0.7), line = C.ink, width = 3 })
-		pen:text(w / 2, 66, if show.sure >= #show.win.steps then `{sure.name} for sure` else `{sure.name} or better for sure`, { size = 16, color = sure.color, alpha = at(show.clock, 0.7, 0.9), line = C.ink, width = 2 })
+		pen:box(w / 2, 51, 300, 62, C.ink, 0.62 * at(s, 0, 0.3), { fade = "both" })
+		pen:text(w / 2, 40, if info.luck == "ultra" then "Ultra Luck" elseif work then "Your first forge" else "Lucky forge", { size = 32 * x, color = C.goldPale, font = "title", alpha = at(s, 0.1, 0.3), line = C.ink, width = 3 })
+		pen:text(w / 2, 66, if show.sure >= #show.win.steps then `{sure.name} for sure` else `{sure.name} or better for sure`, { size = 16, color = sure.color, alpha = at(s, 0.3, 0.5), line = C.ink, width = 2 })
+	end
+	if work and Forge.runs(phase) then
+		anvil(pen, show, info)
 	end
 
 	-- a devil
 	if show.win.devil then
+		local steps = show.win.steps
 		if phase == "land" then
-			local x = at(t, 0, 0.25)
-			ladder(pen, show.win.steps, #show.win.steps, 9, 1 - at(t, 1.1, 1.4))
-			pen:text(w / 2, h - 92, "SS", { size = 82, color = show.win.steps[#show.win.steps].color, font = "label", alpha = x * (1 - at(t, 1.1, 1.4)), line = C.ink, width = 4 })
+			ladder(pen, steps, #steps, 9, 1)
+			pen:text(w / 2, h - 92, "SS", { size = 82, color = steps[#steps].color, font = "label", alpha = at(t, 0, 0.25), line = C.ink, width = 4 })
+		elseif phase == "dread" and t < 2.4 then
+			-- every rank there is goes out, one after the other: this one is not on the list
+			ladder(pen, steps, #steps, 9, 1 - at(t, 1.9, 2.3), math.floor(at(t, 0.35, 1.5) * #steps + 0.01))
+			pen:text(w / 2, h - 92, "SS", { size = 82, color = steps[#steps].color:Lerp(C.night, at(t, 0.2, 0.5)), font = "label", alpha = 1 - at(t, 0.3, 0.6), line = C.ink, width = 4 })
 		elseif phase == "dread" then
 			local a = at(t, 2.55, 2.75) * (1 - at(t, len.dread - 0.2, len.dread))
 			pen:text(w / 2, h - 72, "A devil heard you", { size = lerp(46, 40, Ease.outCubic(at(t, 2.55, 2.8))), color = show.win.color:Lerp(C.white, 0.35), font = "title", alpha = a, line = C.ink, width = 3 })
@@ -494,8 +620,9 @@ function Card.draw(pen: Pen, show: any, info: Info)
 			local s = t - len.climb * 0.62
 			if s > 0.08 then
 				local k = lerp(2.4, 1, Ease.outCubic(at(s, 0.08, 0.24)))
-				pen:text(w / 2, h - 74, "Devil", { size = 62 * k, color = C.white, font = "title", alpha = at(s, 0.08, 0.16), line = show.win.color:Lerp(C.ink, 0.8), width = 5 })
-				pen:box(w / 2, h - 42, 260 * at(s, 0.2, 0.5), 2, show.win.color, 1, { fade = "both" })
+				pen:text(w / 2, h - 84, "Devil", { size = 66 * k, color = C.white, font = "title", alpha = at(s, 0.08, 0.16), line = show.win.color:Lerp(C.ink, 0.8), width = 5 })
+				pen:box(w / 2, h - 51, 300 * at(s, 0.2, 0.5), 2, show.win.color, 1, { fade = "both" })
+				pen:text(w / 2, h - 34, `Above every rank. {show.win.what}`, { size = 18, color = show.win.color:Lerp(C.white, 0.55), font = "number", alpha = at(s, 0.45, 0.7), line = C.ink, width = 2 })
 			end
 		elseif phase == "gift" then
 			local a = at(t, 0.35, 0.6)
@@ -513,7 +640,7 @@ function Card.draw(pen: Pen, show: any, info: Info)
 	elseif phase == "list" then
 		list(pen, show, info)
 	end
-	local quiet = phase ~= "enter" and phase ~= "fill" and phase ~= "hush" and phase ~= "card" and phase ~= "list"
+	local quiet = work ~= nil or phase ~= "enter" and phase ~= "fill" and phase ~= "hush" and phase ~= "card" and phase ~= "list"
 	counter(pen, show, info, if quiet then 0 elseif phase == "enter" then at(t, len.enter * 0.5, len.enter) else 1)
 	if phase ~= "card" and phase ~= "list" then
 		local across = if KEY[info.device or ""] then 98 else 80

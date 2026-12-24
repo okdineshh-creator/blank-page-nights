@@ -23,15 +23,18 @@ local MATERIAL: { [string]: Enum.Material } = {
 type Item = { part: BasePart, size: Vector3, color: Color3, clear: number }
 type Pool = { list: { Item }, used: number, shown: number }
 type Flat = { thing: any, on: boolean, radius: number, more: number, arc: number, color: Color3, clear: number }
-type Flats = { class: string, list: { Flat }, used: number }
+type Flats = { class: string, list: { Flat }, used: number, last: number }
 type Paper = { part: BasePart, paint: Frame, run: UIGradient, size: Vector3, clear: number, colors: any, low: number, high: number }
 type Ribbon = { beam: Beam, a: Attachment, b: Attachment, on: boolean, w0: number, w1: number, colors: any, fade: any, step: number }
-type Ribbons = { [string]: { list: { Ribbon }, used: number } }
+type Ribbons = { [string]: { list: { Ribbon }, used: number, last: number } }
 type Pour = { part: BasePart, emitter: ParticleEmitter, fresh: boolean, rate: number, size: Vector3 }
-type Pours = { [string]: { list: { Pour }, used: number } }
+type Pours = { [string]: { list: { Pour }, used: number, last: number } }
 -- Pieces are handed out in the order they are drawn, and a part that changes its role needs a new size and colour.
 -- So what comes and goes is drawn on a layer of its own, and everything else keeps the parts it has.
-type Layer = { pools: { [string]: { [string]: Pool } }, cones: Flats, rings: Flats, ribbons: Ribbons, pours: Pours }
+type Layer = {
+	pools: { [string]: { [string]: Pool } }, cones: Flats, rings: Flats, ribbons: Ribbons, pours: Pours,
+	lamps: { { any } }, before: { { any } }, -- on a weak phone: the lamps asked for in this frame, and in the one before
+}
 type Lamp = { light: PointLight, spot: Attachment, on: boolean, power: number }
 
 -- A lamp in Roblox does not fade with distance: it is at full strength out to 70% of its range and then drops to
@@ -61,6 +64,7 @@ export type Canvas = typeof(setmetatable(
 		frames: { CFrame },
 		n: number,
 		sets: number, -- how many properties were changed since the start, for tests
+		tick: number, -- frames so far
 	},
 	Canvas
 ))
@@ -106,7 +110,7 @@ function Canvas.new(folder: Instance, origin: Vector3, low: boolean): Canvas
 	base.Parent = folder
 	local self = setmetatable({
 		folder = folder, base = base, origin = origin, low = low, layers = {}, papers = {}, paper_ = 0,
-		lamps = {}, lamp_ = 0, power = 0, parts = {}, frames = {}, n = 0, sets = 0,
+		lamps = {}, lamp_ = 0, power = 0, parts = {}, frames = {}, n = 0, sets = 0, tick = 0,
 	}, Canvas) :: any
 	self:on("main")
 	return self
@@ -116,7 +120,7 @@ end
 function Canvas.on(self: Canvas, name: string)
 	local layer = self.layers[name]
 	if not layer then
-		layer = { pools = {}, cones = { class = "ConeHandleAdornment", list = {}, used = 0 }, rings = { class = "CylinderHandleAdornment", list = {}, used = 0 }, ribbons = {}, pours = {} }
+		layer = { pools = {}, cones = { class = "ConeHandleAdornment", list = {}, used = 0, last = 0 }, rings = { class = "CylinderHandleAdornment", list = {}, used = 0, last = 0 }, ribbons = {}, pours = {}, lamps = {}, before = {} }
 		self.layers[name] = layer
 	end
 	self.layer = layer
@@ -129,15 +133,47 @@ function Canvas.begin(self: Canvas)
 				pool.used = 0
 			end
 		end
-		layer.cones.used, layer.rings.used = 0, 0
+		for _, flats in { layer.cones, layer.rings } do
+			flats.last, flats.used = flats.used, 0
+		end
 		for _, kinds in { layer.ribbons :: any, layer.pours :: any } do
 			for _, pool in kinds do
-				pool.used = 0
+				pool.last, pool.used = pool.used, 0
 			end
 		end
+		if self.low then
+			layer.lamps, layer.before = layer.before, layer.lamps
+			table.clear(layer.lamps)
+		end
 	end
+	self.tick += 1
 	self.lamp_, self.paper_, self.n, self.power = 0, 0, 0, 0
 	self:on("main")
+end
+
+-- What is far away or hardly moves is drawn in every second frame only on a weak phone (turn 0 or 1: in which one).
+-- True if this layer rests now: it keeps what it showed, and nothing may be drawn on it.
+function Canvas.rests(self: Canvas, name: string, turn: number): boolean
+	self:on(name)
+	if not self.low or (self.tick + turn) % 2 == 0 then
+		return false
+	end
+	local layer = self.layer
+	for _, mats in layer.pools do
+		for _, pool in mats do
+			pool.used = pool.shown
+		end
+	end
+	layer.cones.used, layer.rings.used = layer.cones.last, layer.rings.last
+	for _, kinds in { layer.ribbons :: any, layer.pours :: any } do
+		for _, pool in kinds do
+			pool.used = pool.last
+		end
+	end
+	for _, lamp in layer.before do
+		self:light(lamp[1], lamp[2], lamp[3], lamp[4])
+	end
+	return true
 end
 
 -- move any part of ours together with the rest, once per frame. cf is measured from the middle of the stage
@@ -443,7 +479,7 @@ function Canvas.ribbon(self: Canvas, a: Vector3, bend1: Vector3, bend2: Vector3,
 	end
 	local pool = self.layer.ribbons[look]
 	if not pool then
-		pool = { list = {}, used = 0 }
+		pool = { list = {}, used = 0, last = 0 }
 		self.layer.ribbons[look] = pool
 	end
 	local n = pool.used + 1
@@ -528,7 +564,7 @@ function Canvas.emit(self: Canvas, kind: string, at: CFrame, size: Vector3, scal
 	local name, big = Canvas.title(kind, scale, tint)
 	local pool = self.layer.pours[name]
 	if not pool then
-		pool = { list = {}, used = 0 }
+		pool = { list = {}, used = 0, last = 0 }
 		self.layer.pours[name] = pool
 	end
 	local n = pool.used + 1
@@ -601,6 +637,9 @@ function Canvas.soften(color: Color3, power: number): number
 end
 
 function Canvas.light(self: Canvas, at: Vector3, color: Color3, range: number, power: number)
+	if self.low then
+		table.insert(self.layer.lamps, { at, color, range, power })
+	end
 	local n = self.lamp_ + 1
 	if n > 8 then
 		return

@@ -28,7 +28,10 @@ end
 
 local function forged(items: { Wins.Item }): Sample
 	local best = items[1].rank
-	local great = items[1].devil == true or best == "S" or best == "SS"
+	local great = best == "S" or best == "SS"
+	if items[1].devil then
+		return { source = "forge", items = items, loot = piece("C"), luck = "none", sure = nil } -- a devil comes out of any forge, nothing gives it away
+	end
 	return {
 		source = "forge", items = items, loot = piece(best),
 		luck = if great then "ultra" elseif best == "A" then "lucky" else "none",

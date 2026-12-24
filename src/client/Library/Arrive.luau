@@ -43,33 +43,28 @@ local function fade(f: number): number
 	return math.min(1, f * 6, (1 - f) * 4)
 end
 
--- a drop with a real point: tongues of fire
-local function drop(d: Draw, foot: Vector3, tip: Vector3, width: number, color: Color3)
-	local up = tip - foot
-	local dir = up.Unit
-	d:ball(Kit.Draw.along(foot + dir * width * 0.55, up), V3(width, width * 1.3, width), color)
-	d:cone(Kit.Draw.along(foot + dir * width * 0.72, up), width * 0.47, math.max(0.05, up.Magnitude - width * 0.72), color)
-end
-
 local BY: { [string]: (d: Draw, o: Place) -> () } = {}
 
 -- roars up in a ring, then burns on in small flames
 function BY.fire(d: Draw, o: Place)
-	local n = if d.low then 7 else 13
-	local big = Ease.outCubic(at(o.s, 0, 0.22)) * (1 + 1.9 * math.exp(-o.s * 3.4))
-	for i = 1, n do
-		local a, back = spot(i, n)
-		local q = o.clock * 7 + i * 2.1
-		local h = (1.1 + 1.3 * rand(i * 3.1)) * (0.55 + 0.6 * back) * big * (1 + 0.16 * sin(q))
-		if h > 0.25 then
-			local foot = out(a, o.r * (1.06 + 0.12 * rand(i * 7.3)), o.y)
-			local lean = V3(sin(q * 0.6) * 0.2, h, cos(q * 0.5) * 0.2)
-			local w = 0.34 + 0.24 * h
-			drop(d, foot, foot + lean, w, o.main)
-			drop(d, foot + V3(0, 0.05, -w * 0.3), foot + lean * 0.62 + V3(0, 0, -w * 0.3), w * 0.6, o.light)
+	local n = if d.low then 6 else 11
+	local big = Ease.outCubic(at(o.s, 0, 0.22)) * (1 + 1.7 * math.exp(-o.s * 3.4))
+	local tone = Kit.Blaze.fireTone
+	if big > 0.05 then
+		for i = 1, n do
+			local a, back = spot(i, n)
+			local h = (1.5 + 1.7 * rand(i * 3.1)) * (0.5 + 0.7 * back) * big
+			local foot = out(a, o.r * (1.02 + 0.14 * rand(i * 7.3)), o.y)
+			for k = 0, 1 do -- one licks up while the other tears off
+				local own = (o.clock * (1 + 0.4 * rand(i * 9.1)) + i * 0.37 + k * 0.5) % 1
+				Kit.Blaze.tongue(d, foot, V3(sin(a) * 0.12, 1, cos(a) * 0.12), h, own, o.clock, i + k * 20, tone, (i + k) % 3 ~= 0)
+			end
 		end
 	end
-	d:motes(CF(0, o.y, 0), o.clock, { n = 16, radius = o.r * 1.15, height = o.top * 1.35, color = o.light, size = 0.2, period = 1.9, spin = 0.5, alpha = at(o.s, 0, 0.5), seed = 6 })
+	if o.s < 0.14 then
+		d:emit("burst", CF(0, o.y + 0.6, 0), V3(o.r * 1.6, 0.5, o.r * 1.6), 0.9, 0.8, tone.pour)
+	end
+	d:emit("embers", CF(0, o.y + 0.5, 0), V3(o.r * 2, 0.6, o.r * 2), 1, 0.5 * at(o.s, 0, 0.5), tone.pour)
 end
 
 -- jumps up as a crown and falls back; then rings on the page and bubbles

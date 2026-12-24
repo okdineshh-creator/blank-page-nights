@@ -13,6 +13,10 @@
 -- climb  somebody climbs out of the page as a drawing and gets their colour back
 -- card   name, rarity, powers, one by one
 --
+-- What was forged takes another way to the split (Forge.luau plays it): the emblems melt in a real forge on the desk, the
+-- player heats the ink and strikes it with a giant hammer (enter, melt, heat, strike), and instead of the vessel a core of
+-- hardened ink is torn away.
+--
 -- A grimoire has a shorter way: the candles light by themselves in the colour of its magic, pages melt into a pool
 -- of ink on the desk (enter, fill), and the book rises out of it, grey at first (climb, card). No vessel, no wings.
 -- Ten at once: ten shut books light up in a row, the best one comes forward, then a list of all of them.
@@ -30,6 +34,7 @@ local Theme = require(Shared.Theme)
 local Arrive = require(script.Parent.Arrive)
 local Bits = require(script.Parent.Bits)
 local Devil = require(script.Parent.Devil)
+local Forge = require(script.Parent.Forge)
 local Ranks = require(script.Parent.Ranks)
 local Set = require(script.Parent.Set)
 local Stones = require(script.Parent.Stones)
@@ -48,6 +53,7 @@ export type Win = {
 	sting: string, -- the sound of its arrival
 	letter: string?, -- its rank, if it has one
 	devil: boolean,
+	look: Ranks.Look?, -- the light and the sign of a devil
 	element: string,
 	isNew: boolean,
 	star: number,
@@ -73,11 +79,11 @@ export type Mood = {
 export type Hand = {
 	low: boolean,
 	ring: (self: any, i: number, cf: CFrame, paint: string) -> (),
-	piece: (self: any, name: string, cf: CFrame?, paint: string?) -> (), -- tearup teardown desk book altar bright burning; no cf = hidden
+	piece: (self: any, name: string, cf: CFrame?, paint: string?) -> (), -- tearup teardown desk book altar bright burning forge hammer core; no cf = hidden
 	vessel: (self: any, root: CFrame?, bones: { [string]: CFrame }) -> (),
 	creature: (self: any, root: CFrame?, colour: number, power: number, shade: Color3?) -> (), -- shade = a dark shape instead of a drawing
 	gift: (self: any, root: CFrame?, colour: number, power: number) -> (), -- the grimoire that came with a devil
-	cue: (self: any, kind: string, a: any?, b: any?) -> (), -- sound name pitch, shake power, flash color alpha, split power, clip name, giftclip name
+	cue: (self: any, kind: string, a: any?, b: any?) -> (), -- sound name pitch, loop name seconds, shake power, flash color alpha, split power, clip name, giftclip name, worked points
 }
 
 local Show = {}
@@ -112,6 +118,7 @@ local EMBER, FIRE, HOT = Theme.hex("FF5A1E"), Theme.hex("FF8A2B"), Theme.hex("FF
 local DEEP = Theme.hex("241748") -- fresh ink
 local INKGLOW = Theme.hex("5A3AE0") -- ink that is waking up
 local LIGHT = Theme.hex("FFF3CF") -- the light of the bright wing
+local GLASS, CRUST = Theme.hex("CFE9FF"), Theme.hex("1C1722")
 
 local MOODS: { [string]: Mood } = {
 	night = { ambient = Theme.hex("4C526E"), sun = Theme.hex("FFC58E"), sunPower = 0.95, back = Theme.hex("131A2B"), far = 330, bloom = 0.5, contrast = 0.08, saturation = 0, tint = WHITE },
@@ -135,6 +142,19 @@ local DUSK: { [string]: Mood } = {
 }
 local AWE = { 0, 0, 0.35, 0.72, 0.9, 1 } -- how far it goes, by the size of the find
 
+-- the dark before a devil and the light after it, both in its own colour
+local function devilMoods(look: Ranks.Look?): (Mood, Mood)
+	if not look then
+		return MOODS.void, MOODS.hell
+	end
+	local c, deep = look.color, look.deep
+	local void, hell = table.clone(MOODS.void), table.clone(MOODS.hell)
+	void.ambient, void.sun, void.back = Theme.hex("17111F"):Lerp(deep, 0.35), c:Lerp(INK, 0.5), Theme.hex("030204"):Lerp(deep, 0.06)
+	hell.ambient, hell.sun, hell.back = Theme.hex("332B38"):Lerp(c, 0.17), WHITE:Lerp(c, 0.36), Theme.hex("060408"):Lerp(deep, 0.34)
+	hell.tint = WHITE:Lerp(c, 0.05)
+	return void, hell
+end
+
 local function mixMood(a: Mood, b: Mood, x: number): Mood
 	return {
 		ambient = a.ambient:Lerp(b.ambient, x), sun = a.sun:Lerp(b.sun, x), sunPower = lerp(a.sunPower, b.sunPower, x), back = a.back:Lerp(b.back, x), far = lerp(a.far, b.far, x),
@@ -155,7 +175,11 @@ export type Show = typeof(setmetatable(
 		front: Win, -- who is on the card
 		sure: number?, -- the step that was promised before the show
 		home: Mood, -- the library lit by the book's own magic
+		void: Mood, -- all lights out before a devil, and
+		hell: Mood, -- the library in its light
 		loot: { Bits.Loot }?, -- what goes into the ink instead of pages, one for every page
+		work: Forge.Work?, -- it was forged: what the player's hands do
+		forging: Mood, -- the hall in the light of the forge
 		luck: string?, -- lucky, ultra
 		bright: boolean, -- which wing wins
 		fallen: boolean, -- a devil has taken the wing
@@ -251,6 +275,8 @@ export type Options = {
 	sure: number?, -- the step that was promised, for example S
 	loot: { Bits.Loot }?, -- what goes into the ink. Nothing = torn pages
 	luck: string?, -- lucky, ultra
+	work: Forge.Options?, -- it comes out of the forge
+	same: boolean?, -- the forge already stands there: no way in
 }
 function Show.new(hand: Hand, win: Win, o: Options): Show
 	local rings = {}
@@ -279,10 +305,21 @@ function Show.new(hand: Hand, win: Win, o: Options): Show
 	end
 	local home = table.clone(MOODS.lit)
 	home.sun, home.ambient = home.sun:Lerp(win.tone.light, 0.45), home.ambient:Lerp(win.tone.main, 0.2)
+	local void, hell = devilMoods(win.look)
+	local work = if o.work and not book then Forge.new(o.work) else nil
+	local forging = table.clone(MOODS.lit)
+	if work then
+		local tone = work.tone
+		len.enter = work.kind.enter
+		forging.ambient, forging.sun = Theme.hex("5E5458"):Lerp(tone.main, 0.1), Theme.hex("FFCF96"):Lerp(tone.light, 0.35)
+		forging.back, forging.sunPower, forging.contrast = Theme.hex("17120F"):Lerp(tone.deep, 0.16), 1.25, 0.12
+	end
 	local self = setmetatable({
+		work = work, forging = forging,
+		void = void, hell = hell,
 		win = win, book = book, others = others, all = o.all, gift = if win.devil then o.gift else nil, front = win, sure = o.sure, loot = o.loot, luck = o.luck,
 		home = home, bright = o.bright and not book, fallen = false, short = o.short, calm = o.calm, low = hand.low, len = len,
-		phase = "enter", t = 0, before = -1, clock = 0, pours = {}, queued = 0, lastTap = 0,
+		phase = if work and o.same then "melt" else "enter", t = 0, before = -1, clock = 0, pours = {}, queued = 0, lastTap = 0,
 		rings = rings, spin = 0, cover = 0, gate = {}, road = {}, beat = 1, mood = MOODS.night, moodFrom = MOODS.night,
 		shotFrom = nil, shotAt = 0, shotBlend = 0, shotKey = "", shot = { pos = V3(0, 20, -52), look = V3(0, 8, 0), fov = 50, roll = 0 },
 		skipped = false, sung = false, past = 0, cardFrom = 0, hand = hand, aspect = o.aspect or 2,
@@ -325,7 +362,7 @@ local function goTo(self: Show, phase: string)
 end
 
 local function wingName(self: Show): string
-	return if self.book then "night" elseif self.fallen then "devil" elseif self.bright then "bright" else "burning"
+	return if self.book then "night" elseif self.fallen then self.win.paint elseif self.bright then "bright" else "burning"
 end
 -- seconds since the winner began to climb out
 local function climbed(self: Show): number
@@ -351,7 +388,7 @@ end
 
 local function dusk(self: Show): Mood
 	if self.fallen then
-		return MOODS.hell
+		return self.hell
 	end
 	local m, c = table.clone(DUSK[wingName(self)]), self:color()
 	m.ambient, m.sun, m.back = m.ambient:Lerp(c, 0.2), m.sun:Lerp(c, 0.3), m.back:Lerp(c, 0.1)
@@ -359,7 +396,7 @@ local function dusk(self: Show): Mood
 end
 
 local function wingMood(self: Show): Mood
-	return if self.book then self.home elseif self.fallen then MOODS.hell else MOODS[wingName(self)]
+	return if self.book then self.home elseif self.fallen then self.hell else MOODS[wingName(self)]
 end
 
 -- how full the vessel is, 0 to 1, with a small bounce after every pour
@@ -374,7 +411,7 @@ end
 
 local function sinceLast(self: Show): number
 	local last = self.pours[#self.pours]
-	return if last then self.clock - last else 9
+	return if last then math.max(0, self.clock - last) else 9
 end
 
 function Show.gates(self: Show): number
@@ -412,8 +449,12 @@ end
 -- ───────────────────────── the clock ─────────────────────────
 function Show.tap(self: Show)
 	self.lastTap = self.clock
+	if self.work and Forge.runs(self.phase) then
+		Forge.tap(self)
+		return
+	end
 	if self.phase == "enter" and self.t > 0.5 and not self.short then
-		goTo(self, "fill")
+		goTo(self, if self.work then "melt" else "fill")
 	end
 	if self.phase == "fill" and (not self.short or self.book) then
 		self.queued = math.min(self.queued + 1, 2)
@@ -451,6 +492,9 @@ function Show.skip(self: Show)
 		return
 	end
 	self.skipped = true
+	if self.work then
+		Forge.leave(self)
+	end
 	if self.win.devil then
 		self.fallen, self.bright = true, false
 	end
@@ -511,6 +555,13 @@ local SCALE = { 1, 1.125, 1.25, 1.333, 1.5, 1.667, 1.875, 2 } -- one step of a m
 
 function Show.update(self: Show, dt: number)
 	local hand, len = self.hand, self.len
+	local work = self.work
+	if work and work.slow > 0 then
+		-- a blow stands still for a blink
+		local cut = math.min(dt, work.slow)
+		work.slow -= cut
+		dt -= cut * 0.88
+	end
 	self.before = self.t
 	self.t += dt
 	self.clock += dt
@@ -525,7 +576,12 @@ function Show.update(self: Show, dt: number)
 			hand:cue("music", "library")
 		end
 		if self.t >= len.enter then
-			goTo(self, "fill")
+			goTo(self, if work then "melt" else "fill")
+		end
+	elseif work and Forge.runs(phase) then
+		local after = Forge.update(self)
+		if after then
+			goTo(self, after)
 		end
 	elseif phase == "fill" then
 		local count = #self.pours
@@ -570,9 +626,12 @@ function Show.update(self: Show, dt: number)
 		if passed(self, 0) then
 			hand:cue("sound", "library.hush", 1)
 			hand:cue("duck", len.hush + 0.2)
+			if work then
+				hand:cue("quiet", "forge.heat")
+			end
 		end
 		if passed(self, len.hush * 0.3) then
-			hand:cue("sound", "library.stopper", 1)
+			hand:cue("sound", if work then "library.heart" else "library.stopper", 1)
 			hand:cue("shake", 0.25)
 		end
 		if self.t >= len.hush then
@@ -699,7 +758,7 @@ function Show.update(self: Show, dt: number)
 	elseif phase == "crack" then
 		for k = 1, 3 do
 			if passed(self, self:crackTime(k)) then
-				hand:cue("sound", "library.crack", 0.8 + k * 0.2)
+				hand:cue("sound", if work then "forge.crack" else "library.crack", 0.8 + k * 0.2)
 				hand:cue("shake", 0.1 + k * 0.12)
 			end
 		end
@@ -729,7 +788,7 @@ function Show.update(self: Show, dt: number)
 				hand:cue("sound", "library.rise", if self.short then 1.3 else 1)
 				hand:cue("shake", 0.2 + self.win.order * 0.05)
 			else
-				hand:cue("sound", "library.burst", 1)
+				hand:cue("sound", if work then "forge.break" else "library.burst", 1)
 				hand:cue("sound", "library.rise", if self.short then 1.3 else 1)
 				hand:cue("flash", self:color():Lerp(WHITE, 0.6), 0.7)
 				hand:cue("shake", 0.5 + self.win.order * 0.08)
@@ -801,7 +860,8 @@ function Show.run(self: Show, dt: number)
 	local phase, t, len = self.phase, self.t, self.len
 	-- how fast the shelves turn (degrees a second) and how far they rush in this frame
 	local turn, step = 3, 0
-	if phase == "fill" then
+	local forge = self.work ~= nil and Forge.runs(phase)
+	if phase == "fill" or forge then
 		turn = 4 + #self.pours * 5 + 90 * math.exp(-sinceLast(self) * 7)
 	elseif phase == "hush" then
 		turn = 60 * (1 - at(t, 0, len.hush * 0.5))
@@ -868,7 +928,7 @@ function Show.run(self: Show, dt: number)
 		-- and comes back in its colour, from the middle to both ends
 		local s = climbed(self) - self.len.climb * 0.62
 		for _, ring in self.rings do
-			ring.paint = if s > 0.04 + math.abs(ring.y + 9) / Set.Tall * 0.1 then "devil" else "void"
+			ring.paint = if s > 0.04 + math.abs(ring.y + 9) / Set.Tall * 0.1 then self.win.paint else "void"
 		end
 	elseif self.win.order >= 4 and (phase == "climb" or phase == "card" or phase == "list") then
 		-- a rare find: its colour runs along the shelves, up and down from the middle
@@ -882,6 +942,8 @@ function Show.run(self: Show, dt: number)
 	local to, over = MOODS.night, 0.5
 	if phase == "fill" then
 		to, over = mixMood(MOODS.night, if self.book then self.home else MOODS.lit, #self.pours / Show.Taps), 0.2
+	elseif forge then
+		to = mixMood(MOODS.night, self.forging, 0.3 + 0.7 * math.clamp(Forge.heat(self), 0, 1))
 	elseif phase == "hush" then
 		to, over = MOODS.hush, len.hush * 0.6
 	elseif phase == "split" then
@@ -889,18 +951,18 @@ function Show.run(self: Show, dt: number)
 	elseif phase == "pull" then
 		to, over = wingMood(self), pullLength(self) * 0.7
 	elseif phase == "dread" then
-		to, over = MOODS.void, 1.2
+		to, over = self.void, 1.2
 		if t > 1.3 then
-			self.moodFrom = MOODS.void
-			to = mixMood(MOODS.void, MOODS.hell, 0.35 * Devil.beat(t))
+			self.moodFrom = self.void
+			to = mixMood(self.void, self.hell, 0.35 * Devil.beat(t))
 		end
 	elseif phase == "tear" then
-		to, over = mixMood(MOODS.void, MOODS.hell, if t < Devil.Crack then 0 else 0.25 + 0.5 * math.exp(-(t - Devil.Crack) * 3)), 0
+		to, over = mixMood(self.void, self.hell, if t < Devil.Crack then 0 else 0.25 + 0.5 * math.exp(-(t - Devil.Crack) * 3)), 0
 	elseif self.win.devil and climbed(self) > 0 then
 		-- dim while it is only a shape, a flare when it lands, all of it when its colour comes
 		local s, rise = climbed(self), len.climb * 0.62
 		local flare = if s > Devil.Slam then 0.5 * math.exp(-(s - Devil.Slam) * 3) else 0
-		to, over = mixMood(MOODS.void, MOODS.hell, math.max(0.3 + flare, at(s, rise, rise + 0.15))), 0
+		to, over = mixMood(self.void, self.hell, math.max(0.3 + flare, at(s, rise, rise + 0.15))), 0
 	elseif phase ~= "enter" then
 		to, over = wingMood(self), 0.3
 		local k = awe(self)
@@ -908,7 +970,7 @@ function Show.run(self: Show, dt: number)
 			to = mixMood(to, dusk(self), k)
 		end
 	end
-	if phase == "fill" then
+	if phase == "fill" or forge then
 		self.mood = mixMood(self.mood, to, math.min(1, dt * 9))
 	else
 		self.mood = if over > 0 then mixMood(self.moodFrom, to, Ease.smooth(at(t, 0, over))) else to
@@ -975,7 +1037,9 @@ function Show.view(self: Show): (Shot, string, number)
 	local phase, t, len, clock = self.phase, self.t, self.len, self.clock
 	local narrow = math.clamp(1.9 / self.aspect, 1, 1.45) -- stand further back on tablets
 	local side = if self.bright then 1 else -1
-	if phase == "enter" then
+	if self.work and (phase == "enter" or Forge.runs(phase)) then
+		return Forge.view(self)
+	elseif phase == "enter" then
 		local x = Ease.outCubic(at(t, 0, len.enter))
 		return { pos = V3(lerp(-14, 0, x), lerp(30, 12.5, x), lerp(-60, -37, x)), look = V3(0, lerp(4, 9.5, x), 0), fov = 52, roll = lerp(-5, 0, x) }, "enter", 0
 	elseif phase == "fill" and self.book then
@@ -1131,6 +1195,17 @@ local function on(d: Draw, layer: string)
 	end
 end
 
+-- the same for things that are far away or hardly move: a weak phone draws them in every second frame
+-- (turn 0 or 1: in which one). False when it is not their turn, then nothing may be drawn on this layer.
+local function due(d: Draw, layer: string, turn: number): boolean
+	local rests = (d.to :: any).rests :: ((any, string, number) -> boolean)?
+	if rests then
+		return not rests(d.to, layer, turn)
+	end
+	on(d, layer)
+	return true
+end
+
 local function candles(self: Show, d: Draw, desk: CFrame)
 	local phase, t = self.phase, self.t
 	local tone = if self.book then self.win.tone else nil
@@ -1194,7 +1269,7 @@ local function wards(self: Show, d: Draw, hall: CFrame)
 			local turn = face * ANG(0, 0, rad((i - 1) * 45) + spin)
 			if s > -0.24 and s < 0.1 and not self.short then
 				-- a thread of light runs from the neck of the vessel to its place in the seal
-				local a, c = V3(0, 14, 0), turn * V3(0, 5, 0)
+				local a, c = V3(0, if self.work then 6 else 14, 0), turn * V3(0, 5, 0)
 				local b = V3(c.X * 2.2, 33, 24)
 				local points = {}
 				for k = 0, 4 do
@@ -1492,6 +1567,10 @@ end
 -- Fire in the colour of a find, from white over the colour to black. Made once for every win.
 local function fireOf(self: Show): Fire
 	local tone = self.fire
+	if not tone and self.win.look then
+		tone = Devil.tone(self.win.look)
+		self.fire = tone
+	end
 	if not tone then
 		local c = FIRE:Lerp(self:color(), if self.win.order >= 5 then 1 else 0.4)
 		local made: Fire = {
@@ -1650,15 +1729,27 @@ local function burst(self: Show, d: Draw, t: number, place: CFrame, color: Color
 	end
 	local big = 0.8 + self.win.order * 0.12
 	local mid = (place * CF(0, 5, 0)).Position
-	d:sparks(mid, t, { n = 44, seed = 3, color = Theme.hex("CFE9FF"), color2 = WHITE, speed = 34 * big, gravity = 46, size = 0.85, life = 1.2, kind = "box", mat = "smooth", alpha = 0.85 })
+	local core = self.work ~= nil
+	d:sparks(mid, t, { n = 44, seed = 3, color = if core then CRUST else GLASS, color2 = if core then DEEP else WHITE, speed = 34 * big, gravity = 46, size = if core then 1.15 else 0.85, life = 1.2, kind = "box", mat = "smooth", alpha = if core then 1 else 0.85 })
 	d:sparks(mid, t, { n = 22, seed = 5, color = GOLD, color2 = PALE, speed = 28 * big, gravity = 52, size = 0.8, life = 1.3, kind = "box", mat = "metal" })
 	d:sparks(mid, t, { n = 40, seed = 7, color = color, color2 = WHITE, speed = 46 * big, gravity = 16, drag = 2, size = 0.7, long = 4, life = 0.9 })
 	d:sparks(mid, t, { n = 30, seed = 9, color = DEEP, color2 = INK, speed = 24, gravity = 60, size = 1.3, life = 1.1, mat = "smooth" })
-	-- both covers spin away
-	for _, s in { -1, 1 } do
-		local cf = CF(mid + V3(s * (3 + 38 * t), 6 * t - 26 * t * t, 4 * t)) * ANG(t * 7, s * t * 9, s * t * 5)
-		d:box(cf, V3(0.6, 9.8, 7.8), Theme.hex("5B2350"), 1, "cloth")
-		d:box(cf * CF(s * 0.4, 0, 0), V3(0.2, 8.6, 6.6), GOLD, 1, "metal")
+	if core then
+		-- its plates fly apart
+		for k = 1, if d.low then 5 else 9 do
+			local a, y = k * 2.4, (Ease.rand(k * 3.1) - 0.35) * 2
+			local go = V3(sin(a), y * 0.7, -cos(a) * 0.8) * (3 + (26 + 12 * Ease.rand(k)) * t) - V3(0, 24 * t * t, 0)
+			local cf = CF(mid + go) * ANG(t * 8 + k, a + t * 6, t * 5)
+			d:box(cf, V3(2.7, 2.4, 0.8), CRUST, 1, "smooth")
+			d:box(cf * CF(0, 0, 0.36), V3(2.4, 2.1, 0.2), color, 1 - at(t, 0.3, 1.2))
+		end
+	else
+		-- both covers spin away
+		for _, s in { -1, 1 } do
+			local cf = CF(mid + V3(s * (3 + 38 * t), 6 * t - 26 * t * t, 4 * t)) * ANG(t * 7, s * t * 9, s * t * 5)
+			d:box(cf, V3(0.6, 9.8, 7.8), Theme.hex("5B2350"), 1, "cloth")
+			d:box(cf * CF(s * 0.4, 0, 0), V3(0.2, 8.6, 6.6), GOLD, 1, "metal")
+		end
 	end
 	local x = at(t, 0, 0.5)
 	d:ring(CF(mid), 30 * Ease.outCubic(x) * big, 1.6 * (1 - x) + 0.1, color:Lerp(WHITE, 0.4), 1 - x)
@@ -1818,6 +1909,8 @@ end
 function Show.draw(self: Show, d: Draw)
 	local hand, phase, t, len, clock = self.hand, self.phase, self.t, self.len, self.clock
 	local color = self:color()
+	local work = self.work
+	local forge = work ~= nil and (phase == "enter" or Forge.runs(phase)) -- the player is still at work
 
 	-- the split pulls the rings above and below the middle apart
 	local gap = 0
@@ -1826,7 +1919,7 @@ function Show.draw(self: Show, d: Draw)
 	elseif phase == "pull" then
 		gap = 11 * (1 - Ease.smooth(at(t, 0, 0.4)))
 	end
-	local dusty = if self.book or phase == "enter" or phase == "fill" then 1 elseif phase == "hush" then 0.35 else 0
+	local dusty = if self.book or forge or phase == "enter" or phase == "fill" then 1 elseif phase == "hush" then 0.35 else 0
 	for i, ring in self.rings do
 		local y = ring.y + (if ring.y > -10 then gap else -gap)
 		local cf = CF(0, y, 0) * ANG(0, rad(ring.yaw + self.spin * (if i % 2 == 0 then 1 else -0.8)), 0)
@@ -1845,15 +1938,16 @@ function Show.draw(self: Show, d: Draw)
 
 	-- the Wardens and the great seal. They hold out while the library tears, then the shelves carry them off
 	local hall: CFrame? = nil
-	if self.book or phase == "enter" or phase == "fill" or phase == "hush" or phase == "split" then
+	if self.book or forge or phase == "enter" or phase == "fill" or phase == "hush" or phase == "split" then
 		hall = CF()
 	elseif phase == "pull" and rushed(self, t) < 150 then
 		hall = CF(0, rushed(self, t) * (if self.bright then -1 else 1), 0)
 	end
 	hand:piece("hall", hall)
 	if hall then
-		on(d, "hall")
-		wards(self, d, hall)
+		if due(d, "hall", 0) then
+			wards(self, d, hall)
+		end
 		on(d, "main")
 	end
 
@@ -1862,17 +1956,26 @@ function Show.draw(self: Show, d: Draw)
 	if phase == "split" then
 		drop = 95 * Ease.inCubic(at(t, len.split * 0.12, len.split * 0.55))
 	end
-	local onDesk = self.book or phase == "enter" or phase == "fill" or phase == "hush" or (phase == "split" and drop < 94)
+	local onDesk = self.book or forge or phase == "enter" or phase == "fill" or phase == "hush" or (phase == "split" and drop < 94)
 	local desk = CF(0, -drop, 0) * ANG(drop * 0.004, 0, drop * 0.003)
 	hand:piece("desk", if onDesk then desk else nil)
-	hand:piece("book", if onDesk then desk else nil)
+	hand:piece("book", if onDesk and not work then desk else nil)
+	hand:piece("forge", if onDesk and work then desk else nil, if work then work.paint else nil)
+	hand:piece("hammer", if onDesk and work then desk * CF(0, Forge.lift(self), 0) else nil)
 	if onDesk then
-		candles(self, d, desk)
-		writing(self, d)
+		if due(d, "candles", 1) then
+			candles(self, d, desk)
+		end
+		on(d, "main")
+		if not work then
+			writing(self, d)
+		elseif phase ~= "split" then
+			Forge.draw(self, d, on)
+		end
 		d:motes(CF(0, 1, 0), clock, { n = 30, radius = 26, height = 24, color = PALE, size = 0.22, period = 6, spin = 0.08, alpha = 0.25 + 0.6 * #self.pours / Show.Taps })
 	end
 
-	-- vessel
+	-- vessel, or the core that the last blow has made
 	local root: CFrame? = nil
 	local bones: { [string]: CFrame } = {}
 	local glow = 0
@@ -1881,6 +1984,13 @@ function Show.draw(self: Show, d: Draw)
 	local strap: CFrame? = CF()
 	if self.book then
 		root = nil
+	elseif work and forge then
+		local y = Forge.born(self)
+		if y then
+			local s = Forge.since(self)
+			root = CF(sin(clock * 61) * 0.1, y + 0.7 * math.exp(-math.max(0, s - 0.36) * 9), 0)
+			glow, inkColor = 1, work.tone.light:Lerp(LIGHT, 0.5)
+		end
 	elseif phase == "enter" then
 		local x = at(t, 0.3 * len.enter, 0.75 * len.enter)
 		stopper = 5.2 * Ease.back(x)
@@ -1893,9 +2003,9 @@ function Show.draw(self: Show, d: Draw)
 		local shut = len.hush * 0.3
 		stopper = 5.2 * (1 - Ease.inCubic(at(t, shut * 0.55, shut)))
 		local shake = Ease.inQuad(at(t, shut, len.hush))
-		root = CF(sin(clock * 61) * 0.12 * shake, Set.BookTop + shake * 1.2, 0) * ANG(0, 0, sin(clock * 53) * 0.02 * shake)
-		glow = shake * 0.8
-		inkColor = LIGHT
+		root = CF(sin(clock * 61) * 0.12 * shake, if work then lerp(4.3, Set.BookTop + 1.2, Ease.smooth(at(t, 0, len.hush))) else Set.BookTop + shake * 1.2, 0) * ANG(0, 0, sin(clock * 53) * 0.02 * shake)
+		glow = if work then 0.35 + 0.5 * shake else shake * 0.8
+		inkColor = if work then work.tone.light:Lerp(LIGHT, 0.5) else LIGHT
 	elseif phase == "split" then
 		stopper = 0
 		cover = 96 * Ease.back(at(t, 0.02, len.split * 0.3))
@@ -1949,7 +2059,16 @@ function Show.draw(self: Show, d: Draw)
 	if phase ~= "enter" and phase ~= "fill" and phase ~= "hush" then
 		strap = nil
 	end
-	if root then
+	if work then
+		hand:piece("core", root)
+		if root then
+			local eyes = if forge then 0 elseif phase == "hush" then Ease.back(at(t, len.hush * 0.4, len.hush * 0.6)) elseif phase == "dread" then 1 - at(t, 0.3, 0.6) else 1 + 0.25 * glow
+			Forge.core(d, root, glow, inkColor, clock, eyes * (if clock % 2.7 < 0.11 then 0.12 else 1))
+			if phase == "split" and t < 0.7 then
+				d:sparks((root * CF(0, 5.2, 0)).Position, t, { n = 30, seed = 8, color = LIGHT, color2 = WHITE, speed = 34, gravity = 20, drag = 2, size = 0.4, long = 4, life = 0.6 })
+			end
+		end
+	elseif root then
 		bones.Stopper = CF(0, stopper, 0) * ANG(0, clock * (if stopper > 0.1 then 0.9 else 0), if stopper > 0.1 then sin(clock * 1.4) * 0.12 else 0)
 		bones.CoverL = ANG(0, rad(cover), 0)
 		bones.CoverR = ANG(0, rad(-cover), 0)
@@ -1965,20 +2084,20 @@ function Show.draw(self: Show, d: Draw)
 			d:sparks((root * CF(0, 5.3, -4.4)).Position, t, { n = 26, color = PALE, color2 = WHITE, speed = 30, gravity = 20, drag = 2, size = 0.4, long = 3, life = 0.6 })
 		end
 		ink(self, d, root, glow, inkColor)
-		if phase == "crack" then
-			for k = 1, 3 do
-				local s = t - self:crackTime(k)
-				if s > 0 then
-					crackLines(d, root, k * 5.3, Ease.outCubic(at(s, 0, 0.16)), color)
-				end
+	end
+	if root and phase == "crack" then
+		for k = 1, 3 do
+			local s = t - self:crackTime(k)
+			if s > 0 then
+				crackLines(d, root, k * 5.3, Ease.outCubic(at(s, 0, 0.16)), color)
 			end
 		end
 	end
-	hand:vessel(root, bones)
+	hand:vessel(if work then nil else root, bones)
 	self.cover = cover
 
 	tomes(self, d)
-	if phase == "enter" or phase == "fill" then
+	if not forge and (phase == "enter" or phase == "fill") then
 		-- pages fly into the neck of the vessel, or melt into the desk's own page for a grimoire
 		local neck = if self.book then V3(0, Set.BookTop + 0.3, 0) else (root :: CFrame) * V3(0, 12.4, 0)
 		local tone = self.win.tone
@@ -2110,9 +2229,11 @@ function Show.draw(self: Show, d: Draw)
 	end
 	local from = (if self.bright then 120 else -120) * (1 - arrived)
 	local wing = if arrived > 0 then CF(0, from, 0) else nil
+	-- while a devil comes there is no light in it, and from its roar on there is only the devil's
+	local dark = self.fallen and climbed(self) < len.climb * 0.62
 	hand:piece("bright", if self.bright then wing else nil)
-	hand:piece("burning", if self.bright then nil else wing)
-	hand:piece("altar", if arrived > 0 then CF(0, -70 * (1 - Ease.back(arrived)) , 0) else nil, wingName(self))
+	hand:piece("burning", if self.bright then nil else wing, if dark then "void" elseif self.fallen then self.win.paint else nil)
+	hand:piece("altar", if arrived > 0 then CF(0, -70 * (1 - Ease.back(arrived)) , 0) else nil, if dark then "void" else wingName(self))
 	if arrived > 0 then
 		local lit = arrived
 		if phase == "dread" then
@@ -2124,11 +2245,12 @@ function Show.draw(self: Show, d: Draw)
 			lit = at(climbed(self), len.climb * 0.62 + 0.08, len.climb * 0.62 + 0.58)
 		end
 		if lit > 0.02 then
-			on(d, "air")
-			clouds(self, d, lit)
-			if phase ~= "land" then
-				local far = if self.fallen then at(lit, 0.25, 1) else lit
-				ends(self, d, if self.bright then far else 0, if self.bright then 0 else far)
+			if due(d, "air", 1) then
+				clouds(self, d, lit)
+				if phase ~= "land" then
+					local far = if self.fallen then at(lit, 0.25, 1) else lit
+					ends(self, d, if self.bright then far else 0, if self.bright then 0 else far)
+				end
 			end
 			on(d, "main")
 		end
@@ -2202,32 +2324,38 @@ end
 -- everything that only a devil does
 function Show.devil(self: Show, d: Draw, vessel: CFrame?)
 	local hand, phase, t, len, clock, color = self.hand, self.phase, self.t, self.len, self.clock, self:color()
+	local look = self.win.look :: Ranks.Look
 	if phase == "dread" and vessel then
-		Devil.eyes(d, t, clock, color, 1)
-		Devil.stare(d, vessel, t, clock, color)
-		-- the flame painted inside the cover goes out, and comes back in its colour
-		local lid = vessel * CF(1.8, 5.4, 4.1) * ANG(0, rad(-13 - self.cover), 0)
-		local own = Devil.Black:Lerp(color, 0.25 + 0.75 * at(t, 1.6, 1.9))
-		for i, f in { { 0, 0, 5.5, 2.7 }, { -1.1, -0.8, 3.7, 1.8 }, { 1.2, -0.6, 4.1, 1.8 } } do
-			d:ball(lid * CF(0.76, f[2], f[1] - 3.9), V3(0.3, f[3], f[4]), own, at(t, 0.5, 1))
+		Devil.eyes(d, t, clock, look, 1)
+		Devil.stare(d, if self.work then vessel * CF(0, 0, -0.35) else vessel, t, clock, look)
+		if not self.work then
+			-- the flame painted inside the cover goes out, and comes back in its colour
+			local lid = vessel * CF(1.8, 5.4, 4.1) * ANG(0, rad(-13 - self.cover), 0)
+			local own = Devil.Black:Lerp(color, 0.25 + 0.75 * at(t, 1.6, 1.9))
+			for i, f in { { 0, 0, 5.5, 2.7 }, { -1.1, -0.8, 3.7, 1.8 }, { 1.2, -0.6, 4.1, 1.8 } } do
+				d:ball(lid * CF(0.76, f[2], f[1] - 3.9), V3(0.3, f[3], f[4]), own, at(t, 0.5, 1))
+			end
 		end
-		Devil.pulse(d, (vessel * CF(0, 5.3, 0)).Position, t, color)
+		Devil.pulse(d, (vessel * CF(0, 5.3, 0)).Position, t, look)
 	end
 	local z = 9 + math.min(self.win.wide, 4) * 0.5
 	on(d, "loose")
 	if phase == "tear" then
-		Devil.eyes(d, 9, clock, color, 1 - at(t, 0, 0.3))
-		Devil.crush(d, V3(0, 12.9, 0), t, color)
+		Devil.eyes(d, 9, clock, look, 1 - at(t, 0, 0.3))
+		Devil.crush(d, V3(0, 12.9, 0), t, look)
 		if t > Devil.Crack then
 			local open = Ease.outCubic(at(t, Devil.Crack, Devil.Crack + 0.24))
 			local pull = at(t, Devil.Rip, len.tear - 0.2)
 			local strain = 0.6 * at(t, Devil.Grip, Devil.Rip)
 			local wide = 0.12 + strain + 8.2 * Ease.back(Ease.smooth(pull))
 			local edge = Devil.edge(d.low, open, wide, z, clock)
-			Devil.tear(d, edge, wide, clock, color, 0)
-			Devil.hands(d, edge, at(t, Devil.Grip - 0.1, Devil.Grip + 0.24), clock, color)
-			Devil.lurk(d, V3(0, 23, z - 0.7), Ease.back(at(t, 1.42, 1.56)), 1.5, color)
-			d:sparks(V3(0, 16, z - 1), t - Devil.Crack, { n = 40, seed = 41, color = color, color2 = self.win.tone.light, speed = 44, gravity = 10, drag = 2, size = 0.5, long = 4, life = 0.9 })
+			Devil.tear(d, edge, wide, clock, look, 0)
+			Devil.hands(d, edge, at(t, Devil.Grip - 0.1, Devil.Grip + 0.24), clock, look)
+			Devil.lurk(d, V3(0, 23, z - 0.7), Ease.back(at(t, 1.42, 1.56)), 1.5, look)
+			d:sparks(V3(0, 16, z - 1), t - Devil.Crack, { n = 26, seed = 41, color = color, color2 = look.hot, speed = 44, gravity = 10, drag = 2, size = 0.3, long = 5, life = 0.8 })
+			if t < Devil.Crack + 0.12 then
+				d:emit("burst", CF(0, 16, z - 1), V3(2, 20, 1), 1.8, 1, Devil.tone(look).pour)
+			end
 			d:sparks(V3(0, 16, z - 1), t - Devil.Rip, { n = 24, seed = 43, color = PAGE, color2 = OLD, speed = 34, gravity = 14, drag = 1, size = 1.4, life = 1.4, kind = "box", mat = "smooth" })
 			d:light(V3(0, 14, z - 7), color, 44, 2.6 * open)
 		end
@@ -2250,27 +2378,35 @@ function Show.devil(self: Show, d: Draw, vessel: CFrame?)
 		body *= ANG(0.16 * (1 - Ease.smooth(at(s, Devil.Slam, rise))), 0, 0)
 	end
 	local colour = Ease.smooth(at(s, rise, rise + 0.3))
-	hand:creature(if s > Devil.Jump * 0.5 then body else nil, colour, colour, Devil.Black)
+	-- on a weak phone, what floats around the devil comes after the roar, and rests while its grimoire has the picture
+	local power = if not d.low then colour elseif phase == "gift" then 0 else Ease.smooth(at(s, rise + 0.55, rise + 0.85))
+	hand:creature(if s > Devil.Jump * 0.5 then body else nil, colour, power, Devil.Black)
 
 	-- the hole closes behind it and becomes the black sun
 	local shut = Ease.inCubic(at(s, rise - 0.22, rise + 0.05))
 	if shut < 1 then
 		local wide = (8.5 + 0.4 * sin(clock * 3)) * (1 - shut)
 		local edge = Devil.edge(d.low, 1, wide, z, clock)
-		Devil.tear(d, edge, wide, clock, color, Ease.smooth(at(s, 0.5, Devil.Slam + 0.15)))
+		Devil.tear(d, edge, wide, clock, look, Ease.smooth(at(s, 0.5, Devil.Slam + 0.15)))
 		if s < Devil.Slam then
-			Devil.hands(d, edge, 1 - at(s, Devil.Jump, Devil.Jump + 0.3), clock, color)
-			Devil.lurk(d, V3(0, 23, z - 0.7), 1 - at(s, 0, Devil.Jump), 1.5, color)
+			Devil.hands(d, edge, 1 - at(s, Devil.Jump, Devil.Jump + 0.3), clock, look)
+			Devil.lurk(d, V3(0, 23, z - 0.7), 1 - at(s, 0, Devil.Jump), 1.5, look)
 		end
 		d:light(V3(0, 14, z - 5), color, 44, 2.2 * (1 - shut))
 	end
-	on(d, "ground")
-	Devil.ground(d, s - Devil.Slam, clock, color, self.calm)
-	on(d, "main")
+	if s < Devil.Slam + 1.6 then
+		on(d, "ground")
+		Devil.ground(d, s - Devil.Slam, clock, look, self.calm)
+	elseif due(d, "ground", 0) then
+		Devil.ground(d, s - Devil.Slam, clock, look, self.calm)
+	end
 	local size = room(self)
 	local top = foot(self)
 	-- it is there a moment before the roar, inside the closing hole
-	Devil.sun(d, CF(0, top + self.win.tall * 0.62, 9 + size * 0.5) * ANG(pi / 2, 0, 0), size * 0.98 + 1.5, clock, at(s, rise - 0.12, rise + 0.36), color)
+	if due(d, "sun", 1) then
+		Devil.sun(d, V3(0, top + self.win.tall * 0.62, 9 + size * 0.5), size * 0.98 + 1.5, clock, at(s, rise - 0.12, rise + 0.36), look)
+	end
+	on(d, "main")
 	if s > rise then
 		local q = s - rise
 		if q < 1.2 then
@@ -2283,19 +2419,20 @@ function Show.devil(self: Show, d: Draw, vessel: CFrame?)
 					d:ring(CF(mid) * ANG(pi / 2, 0, 0), 7 + 35 * Ease.outCubic(x), 1.7 * (1 - x) + 0.05, if k % 2 == 0 then color else self.win.tone.light, 1 - x)
 				end
 			end
-			d:sparks(mid, q, { n = 70, seed = 47, color = color, color2 = self.win.tone.light, speed = 52, gravity = 8, drag = 1.6, size = 0.6, long = 5, life = 1.1 })
+			shine(d, mid, 12 + 30 * q, look.hot, 0.8 * (1 - at(q, 0, 0.45)))
+			if q < 0.14 then
+				d:emit("burst", CF(mid), V3(8, 8, 4), 2.6, 1.6, Devil.tone(look).pour)
+				d:emit("fireball", CF(0, top + 0.5, 2), V3(12, 0.6, 6), 1.5, 0.8, Devil.tone(look).core)
+			end
+			d:sparks(mid, q, { n = 34, seed = 47, color = color, color2 = look.hot, speed = 52, gravity = 8, drag = 1.6, size = 0.34, long = 6, life = 1 })
 		end
 		on(d, "arrive")
 		local after = if d.low then 0.45 else 0 -- a weak phone gets it when the sun has stopped growing
 		if phase ~= "list" and q > after then
-			local tone = self.win.tone
-			Arrive.draw(self.win.element, d, {
-				s = q - after, clock = clock, y = Set.BookTop + 0.1, r = math.clamp(self.win.wide * 1.05, 3.4, 8), top = top - Set.BookTop + self.win.tall,
-				main = tone.main, light = tone.light, deep = tone.deep, glow = tone.glow, calm = self.calm,
-			})
+			Devil.air(d, { s = q - after, clock = clock, y = Set.BookTop + 0.1, r = math.clamp(self.win.wide * 1.05, 3.4, 8), top = top - Set.BookTop + self.win.tall, calm = self.calm }, look)
 		end
 		on(d, "main")
-		d:motes(CF(0, Set.BookTop, 0), clock, { n = 40, radius = size * 1.4, height = self.win.tall * 1.9, color = color, size = 0.3, period = 2.6, spin = 0.5, alpha = at(q, 0, 0.8), seed = 4 })
+		d:motes(CF(0, Set.BookTop, 0), clock, { n = 22, radius = size * 1.4, height = self.win.tall * 1.9, color = color, size = 0.3, period = 2.6, spin = 0.5, alpha = at(q, 0, 0.8), seed = 4 })
 		d:light(V3(-9, top + self.win.tall + 5, -13), WHITE:Lerp(color, 0.25), 34, 2.5)
 		d:light(V3(8, top + 3, -10), color, 30, 1.6)
 	else
@@ -2310,7 +2447,7 @@ function Show.devil(self: Show, d: Draw, vessel: CFrame?)
 		local now = giftNow(self)
 		local full = Ease.smooth(at(g, Devil.Open, Devil.Open + 0.3))
 		on(d, "loose")
-		Devil.chains(d, now.Position, g, clock, gift.tall * 0.42, color)
+		Devil.chains(d, now.Position, g, clock, gift.tall * 0.42, look)
 		on(d, "main")
 		local q = g - Devil.Open
 		if q > 0 then

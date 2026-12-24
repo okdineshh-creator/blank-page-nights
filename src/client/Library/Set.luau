@@ -2,6 +2,7 @@
 -- The props of the Endless Library: shelf rings, reading desk, ink vessel, open book and the two wings.
 -- Every function returns a finished Kit sheet. Colours are names, so a wing can repaint a whole piece (Set.Paints).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Content = require(ReplicatedStorage.Shared.Content) :: any
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ranks = require(script.Parent.Ranks)
 local Stones = require(script.Parent.Stones)
@@ -76,7 +77,21 @@ for _, steps in { Ranks.rarity, Ranks.beast } do
 		end
 	end
 end
-Set.Paints.devil = light("burning", Ranks.devil.color)
+-- A devil takes the library: black wood and black stone, and only its own light behind the books.
+local COAL = Color3.fromHex("0A070C")
+for _, id in Ranks.devils do
+	local look = Ranks.look(id)
+	local c, deep = look.color, look.deep
+	local function dark(code: string, x: number): { color: Color3, neon: boolean? }
+		return coat(Color3.fromHex(code):Lerp(deep, x))
+	end
+	Set.Paints[look.paint] = {
+		stone = dark("1C181F", 0.22), stoneB = dark("141117", 0.18), trimStone = dark("29232B", 0.3), glass = coat(c:Lerp(COAL, 0.22), true), iron = coat(COAL),
+		case = dark("0E0A10", 0.12), back1 = coat(deep:Lerp(COAL, 0.45), true), back2 = coat(c:Lerp(COAL, 0.76), true), back3 = coat(c:Lerp(COAL, 0.38), true), back4 = coat(COAL),
+		board = dark("171119", 0.2), trim = coat(c:Lerp(COAL, 0.62)), lamp = coat(look.flame, true), band = coat(c:Lerp(COAL, 0.4)),
+		b1 = dark("110C14", 0.1), b2 = dark("1A1018", 0.3), b3 = dark("0F0D15", 0.1), b4 = dark("201319", 0.35), b5 = dark("0B090E", 0.1), b6 = dark("251720", 0.45), b7 = dark("17121B", 0.2),
+	}
+end
 -- every light is out
 Set.Paints.void = paints({
 	stone = "15111C", stoneB = "100D16", trimStone = "1B1624", glass = "0A0710", iron = "08060C",
@@ -562,8 +577,220 @@ end
 Set.BookPaints = {
 	bright = paints({ stone = "EADFC8", stoneDark = "CDBB98", stoneTrim = "D09A3A", cover = "8A6426", ribbon = "9E3A44", page = "F6EDD6" }),
 	burning = paints({ stone = "2A2024", stoneDark = "*8A2406", stoneTrim = "A23A12", cover = "1E0F14", ribbon = "C23A14", page = "E2CDA4", pageShade = "B08452", pageEdge = "7A341A" }),
-	devil = paints({ stone = "160A12", stoneDark = "*6E0716", stoneTrim = "7A1424", cover = "1A0A12", ribbon = "FF2A44", page = "D9BFA6", pageShade = "8E5A54", pageEdge = "4A1420", gold = "8A2A30", goldDeep = "4A1018", ink = "5A0A18" }),
+	void = paints({
+		stone = "0E0B13", stoneDark = "08060B", stoneTrim = "120E17", cover = "0C0910", ribbon = "120A10", page = "2A2530", pageShade = "17141B", pageEdge = "0C0A0E",
+		gold = "17121A", goldDeep = "0C090E", ink = "050408",
+	}),
 } :: { [string]: Paint }
+-- What hangs in the burning archive glows orange. In the dark before a devil it does not glow at all, and then it does in the devil's light.
+Set.BurnPaints = {
+	void = paints({
+		stone = "0D0A12", stoneB = "09070D", base = "0E0B13", trimStone = "120E17", hole = "040305", iron = "050408", gold = "0B080F", glow = "060409", pages = "0C0910",
+		crust = "08060B", lava = "0A070D", fire = "050308", fireDeep = "040206",
+	}),
+} :: { [string]: Paint }
+for _, id in Ranks.devils do
+	local look = Ranks.look(id)
+	local c, deep = look.color, look.deep
+	Set.BookPaints[look.paint] = {
+		stone = coat(COAL:Lerp(deep, 0.25)), stoneDark = coat(c:Lerp(COAL, 0.55), true), stoneTrim = coat(c:Lerp(COAL, 0.5)), cover = coat(COAL:Lerp(deep, 0.35)), ribbon = coat(c),
+		page = coat(Color3.fromHex("CDBFB0"):Lerp(c, 0.1)), pageShade = coat(Color3.fromHex("86766E"):Lerp(deep, 0.2)), pageEdge = coat(deep:Lerp(COAL, 0.2)),
+		gold = coat(c:Lerp(COAL, 0.4)), goldDeep = coat(c:Lerp(COAL, 0.68)), ink = coat(deep:Lerp(COAL, 0.4)),
+	}
+	Set.BurnPaints[look.paint] = {
+		stone = coat(Color3.fromHex("1E1A21"):Lerp(deep, 0.2)), stoneB = coat(Color3.fromHex("151218"):Lerp(deep, 0.15)), base = coat(Color3.fromHex("262028"):Lerp(deep, 0.25)),
+		trimStone = coat(Color3.fromHex("302832"):Lerp(deep, 0.3)), hole = coat(look.flame, true), iron = coat(COAL), gold = coat(c:Lerp(COAL, 0.6)), glow = coat(c, true),
+		pages = coat(deep:Lerp(COAL, 0.3)), crust = coat(Color3.fromHex("17131A"):Lerp(deep, 0.12)), lava = coat(c:Lerp(COAL, 0.66)), fire = coat(c:Lerp(COAL, 0.2), true), fireDeep = coat(c:Lerp(COAL, 0.5), true),
+	}
+end
+
+-- ───────────────────────── the forge ─────────────────────────
+-- A hearth of dark stone with a ring of coals, an iron mould for the ink in its middle and five bowls along the front for
+-- what the player lays in. Two pillars carry the beam over it, and from the beam hangs the seal hammer.
+Set.Forge = {
+	floor = 3.25, -- the bottom of the mould
+	rim = 4.7, -- its edge
+	half = 2.75, -- half the width of the ink in it
+	coals = 3.1, ring = 4.9, -- the fire around it: how high and how far from the middle
+	bowl = 7.7, high = 3.35, -- the bowls: how far and how high
+	turns = { -58, -29, 0, 29, 58 }, -- where they stand, from the left of the screen to the right
+	pillar = 10.2, beam = 25.6, pulley = 5.4,
+	lug = Vector3.new(3.5, 4.4, 0), -- where a chain holds the hammer, from the middle of its face
+}
+-- the place in bowl i where a piece lies
+function Set.bowl(i: number): Vector3
+	local a = math.rad(Set.Forge.turns[i])
+	return Vector3.new(-math.sin(a) * Set.Forge.bowl, Set.Forge.high, -math.cos(a) * Set.Forge.bowl)
+end
+
+function Set.forge(): Sheet
+	local s = start("forge")
+	s:palette({
+		stone = "6E6A64", stoneB = "4C4A49", base = "3E3C3C", trimStone = "8A8479", iron = "1D1E24", ironB = "2B2C34", gold = "9C7A3C", goldBright = "C9A24E", hole = "0C0A0E", glow = "FF8A2B",
+		coal = "7A1E08", ember = "FF7A22", char = "141013",
+	})
+	local m, f = Stones.new(s), Set.Forge
+	-- three steps, held together by iron
+	s:cyl("Root", 21.4, 1, { 0, 0.5, 0 }, "base")
+	s:cyl("Root", 19.6, 0.9, { 0, 1.4, 0 }, "stoneB")
+	s:cyl("Root", 19.9, 0.34, { 0, 1.86, 0 }, "iron")
+	s:cyl("Root", 19, 0.8, { 0, 2.24, 0 }, "stone")
+	m:fine(2, function()
+		for k = 1, 12 do
+			local a = math.rad(k * 30 + 15)
+			m:box(0.8, 0.8, 0.5, math.sin(a) * 9.95, 1.86, -math.cos(a) * 9.95, "goldBright", { 0, -k * 30 - 15, 45 })
+		end
+	end)
+	-- the bed of coals
+	s:cyl("Root", 12.2, 0.7, { 0, 2.76, 0 }, "coal", { mat = "neon" })
+	for k = 1, 30 do
+		local a, r = k * 2.4, 4.3 + 1.3 * rand(k * 3.3)
+		local w = 0.7 + 0.7 * rand(k * 5.7)
+		local hot = k % 3 == 0
+		s:ball("Root", { w, w * 0.8, w }, { math.sin(a) * r, 3.12 + 0.14 * rand(k * 7.1), math.cos(a) * r }, if hot then "ember" else "char", { mat = if hot then "neon" else nil, d = if k <= 16 then 1 else 2 })
+	end
+	-- a kerb around it, open where the bowls pour in
+	for k = 0, 11 do
+		local a = if k < 3 then 14.5 + k * 29 elseif k < 6 then -14.5 - (k - 3) * 29 else 101 + (k - 6) * 31.6
+		local q = math.rad(a)
+		m:put(math.sin(q) * 6.5, 2.5, -math.cos(q) * 6.5, { 0, -a, 0 }, function()
+			m:on(if k < 6 then 2.1 else 3.2, 1.2 + 0.3 * rand(k * 2.9), 1.3, 0, 0, 0, if k % 2 == 0 then "stone" else "trimStone", { 0, (rand(k * 4.1) - 0.5) * 7, 0 })
+		end)
+	end
+	-- the mould
+	m:on(7.4, 0.8, 7.4, 0, f.floor - 0.8, 0, "iron")
+	for k = 0, 3 do
+		m:put(0, 0, 0, { 0, k * 90, 0 }, function()
+			m:on(7.6, f.rim - 2.7, 0.9, 0, 2.7, -3.3, "ironB")
+			m:box(6.2, 0.2, 0.5, 0, f.rim, -3.3, "goldBright")
+			m:on(1.5, f.rim - 2.3, 1.5, 3.4, 2.7, -3.4, "iron")
+			m:box(0.9, 0.9, 0.9, 3.4, f.rim + 0.5, -3.4, "gold", { 45, 45, 0 })
+			m:fine(2, function()
+				for i = -1, 1 do
+					m:letter(k * 3 + i + 2, i * 1.8, 3.65, -3.8, 0.62, "gold")
+				end
+			end)
+		end)
+	end
+	-- the bowls, and the chute from each of them to the mould
+	for i, turn in f.turns do
+		local at = Set.bowl(i)
+		m:put(at.X, 2.6, at.Z, { 0, -turn, 0 }, function()
+			m:put(0, 0, 0, { 0, 180, 0 }, function()
+				m:on(3, 0.5, 3, 0, 0, 0, "trimStone")
+				m:post(2.7, 0.34, 0, 0.5, 0, "iron")
+				m:post(2.3, 0.1, 0, 0.78, 0, "hole")
+				m:fine(2, function()
+					for k = 0, 7 do
+						local q = k * math.pi / 4
+						m:box(1.06, 0.4, 0.3, math.sin(q) * 1.26, 0.96, math.cos(q) * 1.26, if k % 2 == 0 then "gold" else "ironB", { 0, math.deg(q), 0 })
+					end
+				end)
+				m:bar(0, 0.9, 1.3, 0, 2.1, 4.6, 1, "ironB", 0.3)
+			end)
+		end)
+	end
+	-- pillars and beam
+	for side = -1, 1, 2 do
+		m:put(side * f.pillar, 0.4, 0, { 0, 45, 0 }, function()
+			m:column(2.8, f.beam - 5.4, 1)
+		end)
+		m:put(side * f.pillar, 0, 0, nil, function()
+			m:on(4.6, 1.6, 4.6, 0, 0.6, 0, "stoneB")
+			-- a slab on its front, where the letters light up one after another
+			m:box(2.3, 13.4, 0.8, 0, 11.4, -1.6, "base")
+			m:box(1.9, 13, 0.3, 0, 11.4, -2, "hole")
+			m:box(2.7, 0.5, 1.2, 0, 18.3, -1.6, "gold")
+			m:box(2.7, 0.5, 1.2, 0, 4.5, -1.6, "gold")
+		end)
+		-- the pulley
+		m:put(side * f.pulley, f.beam - 0.4, 0, { 90, 0, 0 }, function()
+			m:post(3.4, 0.9, 0, -0.45, 0, "iron")
+			m:post(1.2, 1.4, 0, -0.7, 0, "goldBright")
+		end)
+		m:on(0.7, 4, 2.6, side * f.pulley, f.beam - 0.6, 0, "ironB")
+	end
+	m:on(26.4, 3, 3.6, 0, f.beam + 1, 0, "stone")
+	m:on(27.4, 0.7, 4.4, 0, f.beam + 4, 0, "trimStone")
+	m:on(25, 0.5, 4, 0, f.beam + 0.6, 0, "iron")
+	for side = -1, 1, 2 do
+		m:on(1.4, 3.4, 4.2, side * 8.4, f.beam + 0.8, 0, "ironB")
+		m:on(1, 3.8, 5, side * 2, f.beam + 0.4, 0, "iron")
+	end
+	m:fine(2, function()
+		for k = -2, 2 do
+			m:letter(k + 6, k * 2.6 + (if k == 0 then 0 else (if k < 0 then -1.3 else 1.3)), f.beam + 2.4, -1.9, 1.05, "gold")
+		end
+	end)
+	return finish(s)
+end
+-- the coals burn in the colour the forge leans to
+Set.ForgePaints = {} :: { [string]: Paint }
+for id, tone in Content.element do
+	Set.ForgePaints[id] = { coal = coat(tone.main:Lerp(BLACK, 0.55), true), ember = coat(tone.main:Lerp(tone.light, 0.35), true), glow = coat(tone.light, true) }
+end
+
+-- The seal hammer. It is measured from the middle of its face, the side that strikes.
+function Set.hammer(): Sheet
+	local s = start("hammer")
+	s:palette({ iron = "24252C", ironB = "33343D", gold = "9C7A3C", goldBright = "C9A24E", timber = "3A2A20", glow = "FFB45A", stone = "6E6A64", stoneB = "4C4A49", base = "3E3C3C", trimStone = "8A8479", hole = "0C0A0E" })
+	local m = Stones.new(s)
+	m.glowing = "neon"
+	m:on(5.3, 0.6, 5.3, 0, 0, 0, "goldBright")
+	m:put(0, -0.06, 0, { 90, 0, 0 }, function()
+		m:letter(7, 0, 0, 0, 2, "glow")
+	end)
+	m:on(6.7, 3.3, 6.7, 0, 0.5, 0, "iron")
+	m:on(7, 0.45, 7, 0, 0.8, 0, "gold")
+	m:on(7, 0.45, 7, 0, 3, 0, "gold")
+	m:on(5.7, 0.8, 5.7, 0, 3.8, 0, "ironB")
+	m:on(3.6, 1.6, 3.6, 0, 4.5, 0, "iron")
+	for k = 0, 3 do
+		m:put(0, 0, 0, { 0, k * 90, 0 }, function()
+			m:box(1, 3.7, 1, 3.3, 2.15, -3.3, "ironB")
+			m:letter(7 + k * 0, 0, 2.15, -3.42, 1, "goldBright")
+			m:fine(2, function()
+				for side = -1, 1, 2 do
+					m:box(0.7, 0.7, 0.4, side * 2.2, 2.15, -3.4, "gold", { 0, 0, 45 })
+				end
+			end)
+		end)
+	end
+	-- the shaft runs up through the beam
+	m:post(2, 27, 0, 6, 0, "timber")
+	for k = 0, 5 do
+		m:post(2.5, 0.6, 0, 6.6 + k * 4.4, 0, if k % 2 == 0 then "gold" else "iron")
+	end
+	for side = -1, 1, 2 do
+		m:box(1.2, 1.2, 1.6, side * Set.Forge.lug.X, Set.Forge.lug.Y - 0.3, 0, "goldBright", { 0, 0, 45 })
+	end
+	return finish(s)
+end
+
+-- What the blows leave behind: ink beaten so hard that only its seams still glow, in the shape of an egg. It takes the place of the vessel, so it
+-- fits into the same room. The light inside is drawn by the show.
+function Set.core(): Sheet
+	local s = start("core")
+	s:palette({ crust = "17131C", crustB = "221C2A", crustC = "0F0D13", gold = "B8903F" })
+	-- plates in five rows around an egg, a finger's width of light between them
+	for row, n in { 5, 7, 8, 7, 5 } do
+		local lat = math.rad((row - 3) * 32)
+		local r, y = 2.62 * math.cos(lat), 5.2 + 4.3 * math.sin(lat)
+		local lean = math.deg(math.atan2(2.62 * math.sin(lat), 4.3 * math.cos(lat))) -- the plates lie along the shell
+		for k = 0, n - 1 do
+			local a = (k + 0.5 * (row % 2)) / n * 360 + 9 * (rand(k * 1.7 + row) - 0.5)
+			local q = math.rad(a)
+			local wide = 2 * math.pi * (r + 0.3) / n * (0.8 + 0.1 * rand(k * 3.1 + row))
+			local high = (if row == 3 then 2.05 else 1.86) * (0.9 + 0.16 * rand(k * 5.3 + row * 2.7))
+			local far = r + 0.16 + 0.2 * rand(k * 7.9 + row * 1.3)
+			s:box("Root", { wide, high, 0.55 }, { math.sin(q) * far, y + 0.3 * (rand(k * 2.3 + row * 7) - 0.5), -math.cos(q) * far }, ({ "crust", "crustB", "crustC" })[(k * 2 + row) % 3 + 1], { rot = { lean, -a, 14 * (rand(k * 4.3 + row * 3) - 0.5) }, mat = "slate" })
+		end
+	end
+	for side = -1, 1, 2 do
+		s:box("Root", { 1.7, 1, 1.5 }, { 0.1 * side, 5.2 + side * 4.5, 0 }, "crustB", { rot = { side * 8, 35, side * 6 }, mat = "slate" })
+	end
+	return finish(s)
+end
 
 -- ───────────────────────── the ink vessel ─────────────────────────
 -- A glass ink bottle bound like a book: two covers hold it from the sides, a strap with a wax seal shuts it.

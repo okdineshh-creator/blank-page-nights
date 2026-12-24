@@ -236,7 +236,10 @@ local function build(self: Stage)
 	self.pieces.book = rigid(self, "Book", Set.book(false), nil, true)
 	self.pieces.altar = rigid(self, "Altar", Set.book(true), Set.BookPaints, true)
 	self.pieces.bright = rigid(self, "Bright", Set.bright(), nil, false)
-	self.pieces.burning = rigid(self, "Burning", Set.burning(), nil, false)
+	self.pieces.burning = rigid(self, "Burning", Set.burning(), Set.BurnPaints, false)
+	self.pieces.forge = rigid(self, "Forge", Set.forge(), Set.ForgePaints, true)
+	self.pieces.hammer = rigid(self, "Hammer", Set.hammer(), nil, true)
+	self.pieces.core = rigid(self, "Core", Set.core(), nil, true)
 	self.pieces.tearup = rigid(self, "TearUp", Set.tear(true), nil, false)
 	self.pieces.teardown = rigid(self, "TearDown", Set.tear(false), nil, false)
 	self.bottle = body(self, "Vessel", Set.vessel(), self.detail, 1)
@@ -544,7 +547,8 @@ function Stage.begin(self: Stage)
 end
 
 -- puts one model where the show wants it
-local function stand(self: Stage, someone: Actor, dt: number)
+-- rests = its limbs stay where they were in the last frame
+local function stand(self: Stage, someone: Actor, dt: number, rests: boolean)
 	local canvas, pose, who, root = self.canvas, someone.pose, someone.body, someone.root
 	pose:update(root or CFrame.new(), dt)
 	if not root then
@@ -556,7 +560,7 @@ local function stand(self: Stage, someone: Actor, dt: number)
 	local zoom, near = someone.zoom, someone.near
 	zoom.at, zoom.low = root.Position, canvas.low
 	near.low, near.eye = canvas.low, self.draw.eye
-	for _, limb in who.limbs do
+	for _, limb in if rests then {} else who.limbs do
 		local seen = pose:sees(limb.shape, full)
 		if seen then
 			local bone = pose.world[limb.bone]
@@ -566,7 +570,7 @@ local function stand(self: Stage, someone: Actor, dt: number)
 		end
 		limb.seen = seen
 	end
-	if someone.power > 0.05 then
+	if someone.power > 0.05 and not canvas:rests(if someone == self.winner then "winner" else "extra", 0) then
 		local around = pose:context(CFrame.new(root.X, root.Y, root.Z), someone.power, canvas.low)
 		for _, aura in who.sheet.auras do
 			aura(near, pose.clock, around)
@@ -579,9 +583,11 @@ function Stage.frame(self: Stage, show: Show.Show, dt: number)
 	local canvas = self.canvas
 	canvas:begin()
 	show:draw(self.draw)
+	-- a phone moves the devil and its grimoire by turns once both stand there
+	local both = self.detail < 3 and self.winner ~= nil and self.extra ~= nil and (self.winner :: any).root ~= nil and (self.extra :: any).root ~= nil
 	for i, someone in { self.winner, self.extra } :: { any } do
 		canvas:on(if i == 1 then "winner" else "extra")
-		stand(self, someone, dt)
+		stand(self, someone, dt, both and (canvas.tick + i) % 2 == 0)
 	end
 	canvas:finish()
 	light(self, show.mood, show:picture())

@@ -1,6 +1,6 @@
 --!strict
 -- The steps a vessel can climb. A forged beast has a rank from F to SS and a devil stands above them all,
--- everything else keeps its rarity. Names and colours come from the shared tables.
+-- everything else keeps its rarity. Names and colours come from the shared tables, the looks of the devils from here.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared.Content) :: any
 local Theme = require(Shared.Theme)
@@ -30,6 +30,61 @@ else
 	end
 end
 Ranks.devil = { id = "devil", name = "Devil", color = if Content.devil then Content.devil.color else Theme.hex("E3122E"), order = 6 } :: Step
+
+-- The great devils. Each comes in colours of its own and under its own sign, and the whole library turns to them.
+-- sign: fire, swarm (flies), feather (the moon and dark feathers), scale (serpents), blade (a fan of burning blades).
+export type Look = {
+	id: string,
+	paint: string, -- the coat of the shelves
+	color: Color3, -- its light
+	hot: Color3, -- the hottest edge of everything
+	flame: Color3, -- between the two
+	deep: Color3, -- its colour in the dark
+	sign: string,
+	title: string,
+}
+local DEVILS: { [string]: { string } } = {
+	overlord = { "FF3B1F", "FFD9A8", "FFA63D", "4A0A08", "fire", "Lord of Hellfire" },
+	beelzebub = { "A4E02A", "F4FFC8", "D2FA6A", "16330A", "swarm", "Lord of Flies" },
+	lilith = { "8E75FF", "F5F0FF", "C6B8FF", "1E1450", "feather", "Queen of the Night" },
+	astaroth = { "2FE3B0", "E2FFF4", "8CFFE0", "06382F", "scale", "Duke of Vipers" },
+	adramelech = { "FFAE2B", "FFF8E2", "FFE28A", "4A2A06", "blade", "The Sun Chancellor" },
+}
+-- a devil that has no entry yet goes by its element
+local SIGNS: { [string]: string } = { fire = "fire", earth = "scale", water = "scale", storm = "blade", glass = "blade", frost = "feather", air = "feather", ink = "swarm", sound = "swarm", paper = "feather" }
+local looks: { [string]: Look } = {}
+function Ranks.look(id: string): Look
+	if looks[id] then
+		return looks[id]
+	end
+	local own, beast = DEVILS[id], Content.beast[id]
+	local look: Look
+	if own then
+		look = { id = id, paint = "devil" .. id, color = Theme.hex(own[1]), hot = Theme.hex(own[2]), flame = Theme.hex(own[3]), deep = Theme.hex(own[4]), sign = own[5], title = own[6] }
+	else
+		local element = beast and beast.element or "fire"
+		local tone = Content.element[element] or Content.element.fire
+		look = {
+			id = id, paint = "devil" .. id, color = tone.main, hot = tone.light:Lerp(Theme.Color.white, 0.5), flame = tone.light, deep = tone.deep:Lerp(Theme.Color.ink, 0.4),
+			sign = SIGNS[element] or "fire", title = `Devil of {string.lower(tone.name)}`,
+		}
+	end
+	if beast and type(beast.title) == "string" then
+		look.title = beast.title
+	end
+	looks[id] = look
+	return look
+end
+Ranks.devils = {} :: { string } -- the ids that are known, in order
+for id in DEVILS do
+	table.insert(Ranks.devils, id)
+end
+for id, beast in Content.beast do
+	if beast.rank == "DEVIL" and not DEVILS[id] then
+		table.insert(Ranks.devils, id)
+	end
+end
+table.sort(Ranks.devils)
 
 Ranks.rarity = {} :: { Step }
 for id, rarity in Theme.Rarity :: { [string]: { name: string, color: Color3, order: number } } do
