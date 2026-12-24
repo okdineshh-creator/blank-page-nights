@@ -3,20 +3,108 @@
 -- Habit: one page slips out, takes a walk around the book and slides back in.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
+local Ink = require(script.Parent.Shared.Ink)
 local Ease = Kit.Ease
 
 local MINT, LIGHT, TEAL, PAPER = Color3.fromHex("7FE3C4"), Color3.fromHex("DFFFF3"), Color3.fromHex("2FA08F"), Color3.fromHex("F7F0DC")
 -- loose sheets tucked into each cover: roll, x, y
 local TUCK = { { 17, 1.02, 0.08 }, { -13, 1.08, -0.1 }, { 38, 0.98, -0.02 }, { -34, 1.12, 0.1 }, { 58, 1.05, 0.05 } }
 
+local WHITE = Color3.fromHex("FFF8E6")
+local INK, LINE, RUST = Color3.fromHex("1F5A52"), Color3.fromHex("8FA79C"), Color3.fromHex("E2692F")
+
+-- ───── what the pages show ─────
+-- 1: a page makes a run for it, a smaller one tries to keep up
+local function runner(p: Ink.Pen, x: number, size: number, t: number, k: number)
+	local a = math.clamp((0.92 - math.abs(x)) * 6, 0, 1) * k
+	if a < 0.02 then
+		return
+	end
+	local step = t * 12 + size * 5
+	local y = -0.08 - 0.62 * (1 - size) + math.abs(math.sin(step)) * 0.16 * size
+	for i = -1, 1, 2 do
+		local swing = math.sin(step + i * 1.57)
+		p:line(x + i * 0.1 * size, y - 0.42 * size, x + (i * 0.06 + swing * 0.36) * size, y - 0.78 * size, 0.13 * size, INK, a)
+		p:line(x + i * 0.34 * size, y, x + i * 0.62 * size, y + (0.12 + 0.26 * swing) * size, 0.12 * size, INK, a)
+	end
+	p:box(x, y, 0.78 * size, 1.0 * size, -10, INK, a, 0.012)
+	p:box(x, y, 0.58 * size, 0.8 * size, -10, WHITE, a, 0.022)
+	for i = -1, 1, 2 do
+		p:oval(x + (0.1 + i * 0.13) * size, y + 0.14 * size, 0.13 * size, 0.24 * size, 0, INK, a, 0.034)
+	end
+	p:oval(x + 0.1 * size, y - 0.18 * size, 0.24 * size, 0.18 * size, 0, RUST, a, 0.034)
+end
+local function escape(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	for n, p in { l, r } do
+		p:line(-0.95, -0.92, 0.95, -0.92, 0.1, TEAL, k)
+		for i = 1, 3 do
+			runner(p, (t / 3.3 + i / 3) % 1 * 4.8 - 1.35 - (n - 1) * 2.1, 1.12 - 0.17 * i, t, k)
+		end
+		for i = 1, 2 do
+			local go = (t * 1.4 + i * 0.5 + n * 0.3) % 1
+			p:line(0.75 - go * 1.4, 0.76 + i * 0.16, 0.35 - go * 1.4, 0.76 + i * 0.16, 0.1, MINT, k * math.sin(go * math.pi))
+		end
+	end
+end
+-- 2: leaves come down, rocking from side to side
+local function fall(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	for i = 1, 8 do
+		local p = if i % 2 == 0 then l else r
+		local x = (t * 0.3 + i * 0.23) % 1
+		local rock = math.sin(t * 3 + i * 1.7)
+		local size = (0.7 + 0.25 * ((i * 0.41) % 1)) * k * math.min(1, x * 8, (1 - x) * 8)
+		local px, py = -0.5 + ((i * 0.77) % 1) * 1.0 + rock * 0.24, 1.05 - x * 2.1
+		p:oval(px, py, size, size * 0.46, rock * 50 + i * 40, if i % 3 == 0 then INK elseif i % 3 == 1 then TEAL else RUST)
+	end
+end
+-- 3: paper planes, one after the other, on dotted lines
+local function planes(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	for j = 0, 2 do
+		local up = 0.42 * math.sin(j * 2.1)
+		local function way(x: number): (number, number)
+			return x, 0.02 + up + 0.34 * math.sin(x * 1.5 + j * 2) + 0.05 * math.sin(t * 5 + j)
+		end
+		local x = (t / 3.2 + j / 3) % 1 * 4.9 - 1.4
+		for n, p in { l, r } do
+			local off = (n - 1) * 2.1
+			for i = 1, 3 do
+				local dx, dy = way(x - 0.4 - i * 0.28)
+				if math.abs(dx - off) < 0.9 then
+					p:line(dx - off - 0.07, dy, dx - off + 0.07, dy, 0.12, TEAL, k * (1 - i / 5))
+				end
+			end
+			local ex, ey = way(x)
+			local fx, fy = way(x + 0.1)
+			local px = ex - off
+			local a = math.clamp((0.95 - math.abs(px)) * 6, 0, 1) * k
+			if a > 0.02 then
+				local turn = math.atan2(fy - ey, fx - ex)
+				local cx, sy = math.cos(turn), math.sin(turn)
+				-- u along the way, v across it
+				local function at(u: number, v: number): (number, number)
+					return px + cx * u - sy * v, ey + sy * u + cx * v
+				end
+				local nx, ny = at(0.58, 0)
+				local ax, ay = at(-0.38, 0.36)
+				local bx, by = at(-0.38, -0.36)
+				local mx, my = at(-0.14, 0)
+				p:line(ax, ay, mx, my, 0.2, INK, a)
+				p:line(bx, by, mx, my, 0.2, RUST, a)
+				p:line(nx, ny, ax, ay, 0.24, INK, a, 0.01)
+				p:line(nx, ny, bx, by, 0.24, RUST, a, 0.014)
+			end
+		end
+	end
+end
+
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local tucked = if rank >= 3 then 5 else 3
 	s:palette({
 		board = "2C8F82", boardDeep = "17574F", fold = "A9EBD5", mint = "7FE3C4", pale = "E3FFF4", kraft = "D9B98C", brass = if rank >= 4 then "FFC84A" else "DDA548", brassPale = "FFE7A8",
-		page = "EFE6CE", pageEdge = "CDBF9B", pageLine = "8FA79C", sheet = "FFFAEC", sheet2 = "E6F6EA", thread = "E0483E", ink = "2F6E66",
+		page = "D8C9A0", pageEdge = "BBAA80", pageLine = "8FA79C", sheet = "EADFC2", sheet2 = "CFE3D2", thread = "E0483E", ink = "2F6E66",
 	})
-	local b = Binding.new(s, { w = 1.86, thick = 0.4, pw = 1.52, ph = 1.98, lean = 16, leaves = { 0.55, 0.22, -0.12, -0.42, -0.7 }, detail = { 1, 1, 2, 2, 3 } })
+	local b = Binding.new(s, { w = 1.86, thick = 0.4, pw = 1.52, ph = 1.98, lean = 16, leaves = { 0.985, 0.9, -0.88, -0.94, -0.985 }, detail = { 1, 1, 2, 2, 3 } })
 
 	-- covers: worn board with one corner folded down
 	b:both(function(p, side)
@@ -92,20 +180,8 @@ return function(s: Kit.Builder, tier: number?)
 		end
 	end
 
-	-- drawings: gusts on one page, a feather on the other, handwriting on the loose ones
-	b:write(2, { { 0.6, 0.3, 0.9 }, { 0.42, 0.3, 0.8 }, { 0.24, 0.3, 0.86 }, { -0.5, 0.3, 0.7 } }, "pageLine")
-	b:write(3, { { 0.6, 0.34, 0.88 }, { 0.42, 0.3, 0.9 }, { -0.42, 0.3, 0.84 }, { -0.6, 0.3, 0.6 } }, "pageLine")
-	b:script({ { 1, 0.72, 0.3, 0.9 }, { 1, -0.6, 0.3, 0.9 }, { 1, -0.76, 0.3, 0.72 }, { -1, 0.72, 0.3, 0.9 }, { -1, 0.56, 0.3, 0.66 }, { -1, -0.76, 0.3, 0.9 } }, "pageLine", { d = 3 })
-	for i, r in { { 0.42, 0.24, 0.92, 0.3 }, { 0.32, 0.08, 0.8, 0.02 }, { 0.5, -0.18, 0.94, -0.12 } } do
-		b:petal(1, r[1], r[2], r[3], r[4], 0.11, if i == 2 then "mint" else "ink", { d = 2, mat = if i == 2 then "neon" else "smooth" })
-		b:dot(1, r[3], r[4] + 0.07, 0.2, if i == 2 then "mint" else "ink", { d = 2, mat = if i == 2 then "neon" else "smooth" })
-		b:dot(1, r[3], r[4] + 0.07, 0.1, "page", { d = 3, up = 0.028 })
-	end
-	b:petal(-1, 0.38, -0.44, 0.86, 0.34, 0.3, "mint", { d = 2 })
-	b:ink(-1, 0.32, -0.54, 0.84, 0.3, 0.035, "ink", { d = 2, up = 0.045 })
-
 	-- the page that wanders off
-	s:bone("Stray", "Book", { 0.1, 0, -0.42 }, { 0, 0, 6 })
+	s:bone("Stray", "Book", { -0.5, 0.86, 0.02 }, { 0, 0, -9 })
 	s:box("Stray", { 1.1, 1.56, 0.03 }, nil, "sheet", { shadow = false })
 	local stray = Binding.pen(s, "Stray", 1)
 	for i = 0, 3 do
@@ -152,11 +228,11 @@ return function(s: Kit.Builder, tier: number?)
 		table.insert(waves, { "SheetB" .. i, "rz", 4, 2.2 + i * 0.4, i * 0.27 + 0.4 })
 		table.insert(waves, { "SheetF" .. i, "x", 0.04, 1.5 + i * 0.5, i * 0.3 })
 	end
-	b:film("idle", { length = 6, loop = true, waves = b:flutter(7, 1.5, waves) }, {
-		{ 0, { pitch = 10, Stray = { 0, 0, 0 } } }, { 1.6, { pitch = 10, Stray = { 0, 0, 0 } } }, { 2.1, { pitch = 10, Stray = { 20, 30, -10, x = 0.7, y = 0.5, z = -0.9 } }, e = "smooth" },
-		{ 2.8, { pitch = 10, Stray = { -10, 100, 14, x = 2.1, y = 1.0, z = -0.1 } } }, { 3.5, { pitch = 10, Stray = { 10, 190, -8, x = 0.4, y = 1.6, z = 1.0 } } }, { 4.2, { pitch = 10, Stray = { -14, 280, 10, x = -1.9, y = 0.6, z = 0.2 } } },
-		{ 4.8, { pitch = 10, Stray = { 6, 340, -4, x = -0.5, y = -0.1, z = -0.8 } } }, { 5.2, { pitch = 10, Stray = { 0, 360, 0 } }, e = "back" }, { 6, { pitch = 10, Stray = { 0, 360, 0 } } },
-	})
+	b:film("idle", { length = 6, loop = true, waves = b:flutter(7, 1.5, waves) }, Ink.turning(b, 6, {
+		{ 0, { pitch = 10, Stray = { 0, 0, 0 } } }, { 1.6, { pitch = 10, Stray = { 0, 0, 0 } } }, { 2.1, { pitch = 10, Stray = { -20, 30, -10, x = 0.9, y = 0.9, z = 0.2 } }, e = "smooth" },
+		{ 2.8, { pitch = 10, Stray = { -10, 100, 14, x = 3.1, y = 0.1, z = -0.2 } } }, { 3.5, { pitch = 10, Stray = { 10, 190, -8, x = 1.0, y = -1.9, z = 0.9 } } }, { 4.2, { pitch = 10, Stray = { -14, 280, 10, x = -1.7, y = -0.9, z = 0.4 } } },
+		{ 4.8, { pitch = 10, Stray = { 6, 340, -4, x = -1.0, y = 0.5, z = 0.3 } } }, { 5.2, { pitch = 10, Stray = { 0, 360, 0 } }, e = "back" }, { 6, { pitch = 10, Stray = { 0, 360, 0 } } },
+	}, { { 0.9, 1, 0.6 }, { 2.7, 3, 0.6 }, { 5.0, 1, 0.6 } }))
 	local still: { { any } } = { { "Book", "y", 0.12, 3 }, { "Book", "rz", 4, 6 }, { "CoverF", "ry", -4, 1.5 }, { "CoverB", "ry", 3, 2 } }
 	b:film("rest", { length = 6, loop = true, waves = still }, { { 0, mix({ open = 0.05 }, 0.02, 0, IN) }, { 2, mix({ open = 0.05 }, 0.02, 0, IN) }, { 2.4, mix({ open = 0.16, y = 0.1 }, 0.16, 8, IN), e = "out" }, { 3.1, mix({ open = 0.05 }, 0.02, 0, IN), e = "smooth" }, { 6, mix({ open = 0.05 }, 0.02, 0, IN) } })
 	-- pages blow in from everywhere and pile up into a book
@@ -198,6 +274,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── aura: the wind that binds it ─────
 	s:aura(function(d, t, c)
 		local wind, ring, tight = Binding.drive(c)
+		Ink.show(b, d, t, c, { escape, fall, planes }, { hot = wind, shine = MINT, words = LINE })
 		local power = c.power
 		local spine = c.bone("Spine")
 		local bright = if rank >= 2 then LIGHT else MINT

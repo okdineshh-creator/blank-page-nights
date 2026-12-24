@@ -3,9 +3,78 @@
 -- Habit: the worm that lives in the spine pops up, looks around and ducks when the book moves.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
+local Ink = require(script.Parent.Shared.Ink)
 local Ease = Kit.Ease
 
 local LIME, PALE, MUD, STONE = Color3.fromHex("B6DE4A"), Color3.fromHex("EEFFB0"), Color3.fromHex("6B4A2C"), Color3.fromHex("9A8C74")
+
+local INK, CAP, BONE, MOSS = Color3.fromHex("4A3220"), Color3.fromHex("E2532F"), Color3.fromHex("FFF0CF"), Color3.fromHex("6E8F2E")
+local LINE = Color3.fromHex("8A6538")
+
+-- ───── what the pages show ─────
+-- 1: a snail crosses both pages and leaves a shining trail, a small one hurries after it
+local function snail(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	for n, p in { l, r } do
+		p:line(-0.95, -0.62, -0.95 + 1.9 * k, -0.62, 0.12, MOSS)
+		for i = 0, 1 do
+			local size = 1 - i * 0.38
+			local at = -1.5 + (((t / 9 + i * 0.5) % 1) * 2 - (n - 1)) * 3
+			local push = math.sin(t * (5 + i * 4)) * 0.06
+			local tail = math.clamp(at - 0.4 * size, -0.95, 0.95)
+			if tail > -0.95 then
+				p:line(math.max(-0.95, tail - 0.9), -0.52, tail, -0.52, 0.08, LIME, 0.9 * k, 0.006, "neon")
+			end
+			if at > -0.95 and at < 0.95 then
+				local low = -0.55
+				p:oval(at, low + 0.13 * size, (1.1 + push * 2) * size, 0.26 * size, 0, INK, k, 0.01)
+				p:oval(at + (0.44 + push) * size, low + 0.29 * size, 0.24 * size, 0.44 * size, -14, INK, k, 0.01)
+				for j = 0, 1 do
+					local x = at + (0.5 + push + j * 0.2) * size
+					p:line(at + (0.44 + push + j * 0.12) * size, low + 0.45 * size, x, low + 0.71 * size, 0.06, INK, k, 0.012)
+					p:oval(x, low + 0.75 * size, 0.14 * size, 0.14 * size, 0, BONE, k, 0.02)
+				end
+				p:oval(at - 0.12 * size, low + 0.47 * size, 0.86 * size, 0.8 * size, 0, if i == 0 then CAP else MOSS, k, 0.02)
+				p:arc(at - 0.12 * size, low + 0.47 * size, 0.24 * size, 200, 520, 6, 0.1 * size, BONE, k, 1, 0.045)
+			end
+		end
+	end
+end
+-- 2: mushrooms shoot up one after the other and duck again
+local function patch(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	for n, p in { l, r } do
+		p:line(-0.95, -0.8, -0.95 + 1.9 * k, -0.8, 0.16, INK)
+		for i = 1, 3 do
+			local x = (t * 0.36 + i * 0.29 + n * 0.17) % 1
+			local grow = math.clamp(x * 6, 0, 1) * math.clamp((0.92 - x) * 9, 0, 1) * k
+			local over = grow * (1 + 0.25 * math.sin(math.min(x * 6, 2) * math.pi))
+			local px, tall = -0.62 + (i - 1) * 0.62, (if i == 2 then 1.25 else 0.8) * over
+			if over > 0.05 then
+				p:line(px, -0.78, px, -0.78 + tall, 0.18, BONE, 1, 0.01)
+				p:oval(px, -0.72 + tall, 0.72 * over, 0.46 * over, 0, if i == 2 then CAP else MOSS, 1, 0.02)
+				p:oval(px - 0.1, -0.68 + tall, 0.15 * over, 0.12 * over, 0, BONE, 1, 0.045)
+			end
+		end
+	end
+end
+-- 3: something with paws walks up one page and down the other
+local function paws(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local x = (t / 3.6) % 1
+	for n, p in { l, r } do
+		for i = 1, 4 do
+			local age = (x * 11 - (n - 1) * 4 - i) / 4
+			if age > 0 and age < 1.6 then
+				local fade = k * math.min(1, (1.6 - age) * 1.6)
+				local up = if n == 1 then i else 5 - i
+				local px, py = (if i % 2 == 0 then 0.26 else -0.26) + up * 0.1 - 0.25, -1.15 + up * 0.44
+				local size = 1 + 0.4 * math.max(0, 0.2 - age) * 5
+				p:oval(px, py, 0.34 * size, 0.28 * size, 0, INK, fade)
+				for j = -1, 1 do
+					p:oval(px + j * 0.15, py + 0.25 - math.abs(j) * 0.06, 0.12, 0.15, 0, INK, fade)
+				end
+			end
+		end
+	end
+end
 
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
@@ -14,7 +83,7 @@ return function(s: Kit.Builder, tier: number?)
 		cap = "E8663A", capPale = "FFF0D6", stem = "F4E3C2", worm = "F08F86", wormPale = "FFC0B2", page = "EBD7A6", pageEdge = "B7935C", pageLine = "8A6538", ink = "6B4328", lime = "C6E85A",
 		copper = if rank >= 4 then "FFC23C" else "C9783C", crystal = "D8F27A", crystalDeep = "8FBF3A", petal = "FFE27A",
 	})
-	local b = Binding.new(s, { w = 2.0, thick = 0.66, pw = 1.6, ph = 1.96, lean = 18, leaves = { 0.42, 0.1, -0.24, -0.56 } })
+	local b = Binding.new(s, { w = 2.0, thick = 0.66, pw = 1.6, ph = 1.96, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 
 	-- slabs: three rough layers turned a little against each other, so no edge is straight
 	b:both(function(p, side)
@@ -117,23 +186,6 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	s:ball("Spine", { 0.62, 0.3, 0.46 }, { 0.04, 1.16, 0.22 }, "moss", { mat = "cloth", d = 2 })
 
-	-- drawings: layers of ground with a bone in them, and how a mushroom grows
-	b:script({ { 1, 0.78, 0.32, 0.9 }, { -1, 0.78, 0.32, 0.7 }, { -1, -0.62, 0.32, 0.9 }, { -1, -0.76, 0.32, 0.76 } }, "pageLine", { d = 3 })
-	b:write(2, { { 0.62, 0.3, 0.9 }, { 0.44, 0.3, 0.78 }, { -0.62, 0.3, 0.6 } }, "pageLine")
-	b:write(3, { { 0.62, 0.34, 0.88 }, { 0.44, 0.3, 0.9 }, { -0.62, 0.3, 0.8 } }, "pageLine")
-	b:ink(1, 0.3, 0.46, 0.95, 0.52, 0.2, "moss", { d = 2 })
-	b:ink(1, 0.3, 0.18, 0.95, 0.2, 0.28, "mud", { d = 2 })
-	b:ink(1, 0.3, -0.18, 0.95, -0.14, 0.34, "stone", { d = 2 })
-	b:ink(1, 0.3, -0.56, 0.95, -0.52, 0.34, "mudDeep", { d = 2 })
-	b:ink(1, 0.48, -0.24, 0.78, -0.08, 0.08, "bone", { d = 2, up = 0.03 })
-	for _, k in { { 0.46, -0.2 }, { 0.48, -0.3 }, { 0.8, -0.02 }, { 0.82, -0.12 } } do
-		b:dot(1, k[1], k[2], 0.13, "bone", { d = 3, up = 0.034 })
-	end
-	b:ink(-1, 0.63, -0.42, 0.63, 0.06, 0.13, "ink", { d = 2 })
-	b:petal(-1, 0.4, 0.14, 0.86, 0.14, 0.42, "cap", { d = 2, up = 0.024 })
-	b:dot(-1, 0.54, 0.2, 0.09, "bone", { d = 3, up = 0.05 })
-	b:dot(-1, 0.68, 0.24, 0.11, "bone", { d = 3, up = 0.05 })
-
 	-- the worm
 	local worm = s:chain("Worm", "Spine", 5, { 0, 0.86, -0.02 }, { 0, 0.21, 0 })
 	for i, bone in worm do
@@ -178,10 +230,10 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	b:film("idle", {
 		length = 6, loop = true, waves = b:flutter(2, 2, { { "Book", "y", 0.08, 3 }, { "Book", "rz", 1.6, 6 }, { "CoverF", "ry", 2, 3, 0.1 }, { "CoverB", "ry", -2, 3, 0.1 }, { "Worm3", "rz", 5, 1.5 }, { "Worm4", "rz", 6, 1.5, 0.12 }, { "Worm5", "rz", 7, 1.5, 0.24 } }),
-	}, {
+	}, Ink.turning(b, 6, {
 		{ 0, mix({ pitch = 12 }, -0.95, 0) }, { 0.5, mix({ pitch = 12 }, -0.95, 0) }, { 0.8, mix({ pitch = 12 }, 0.12, 4), e = "back" }, { 1.5, mix({ pitch = 12 }, 0.08, 13, -30) }, { 2.3, mix({ pitch = 12 }, 0.08, 13, -30) }, { 2.8, mix({ pitch = 12 }, 0.1, -13, 34) },
 		{ 3.8, mix({ pitch = 12 }, 0.08, -13, 34) }, { 4.3, mix({ pitch = 12 }, 0.12, 0, 0) }, { 5.1, mix({ pitch = 12 }, 0.12, 0, 0) }, { 5.25, mix({ pitch = 14, y = -0.04 }, -0.95, 0), e = "in" }, { 6, mix({ pitch = 12 }, -0.95, 0) },
-	})
+	}, { { 1.0, 1, 1.0 }, { 3.0, 1, 1.0 }, { 4.9, 1, 1.0 } }))
 	b:film("rest", { length = 6, loop = true, waves = { { "Book", "y", 0.06, 3 }, { "Book", "ry", 5, 6 } } }, {
 		{ 0, shut({}) }, { 1.6, shut({}) }, { 1.9, shut({}, 0.1, 5), e = "back" }, { 2.8, shut({}, 0.1, 14) }, { 3.5, shut({}, 0.1, -12) }, { 4.2, shut({}, 0.1, 2) }, { 4.36, shut({ y = -0.04 }, -1.0, 0), e = "in" }, { 6, shut({}) },
 	})
@@ -221,6 +273,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── aura: crumbs, pebbles and glow worms ─────
 	s:aura(function(d, t, c)
 		local strong, ring, dirt = Binding.drive(c)
+		Ink.show(b, d, t, c, { snail, patch, paws }, { hot = strong, shine = LIME, words = LINE })
 		local power = c.power
 		local spine = c.bone("Spine")
 		-- crumbs keep falling off the foot

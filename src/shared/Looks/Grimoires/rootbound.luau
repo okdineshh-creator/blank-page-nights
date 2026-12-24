@@ -3,11 +3,63 @@
 -- Habit: the tree bends over to read its own pages, a little to the left, a little to the right, then stands up again.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
+local Ink = require(script.Parent.Shared.Ink)
 local Ease = Kit.Ease
 
 local LIME, PALE, LEAF, PETAL = Color3.fromHex("B6DE4A"), Color3.fromHex("EEFFB0"), Color3.fromHex("6FA83A"), Color3.fromHex("FFD94A")
 -- the crown: x, y, z and width of every ball of leaves. The last two come at level 15
 local PUFFS = { { 0, 1.3, 0, 1.06 }, { -0.56, 1.02, 0.03, 0.8 }, { 0.58, 1.06, -0.02, 0.82 }, { -0.3, 1.62, 0.06, 0.74 }, { 0.36, 1.66, 0.02, 0.78 }, { -0.92, 1.36, 0.02, 0.62 }, { 0.98, 1.42, 0, 0.64 } }
+
+local INK, BLOOM, LINE, EARTH = Color3.fromHex("3F5A22"), Color3.fromHex("E8527A"), Color3.fromHex("8E7440"), Color3.fromHex("6A4526")
+
+-- ───── what the pages show ─────
+-- 1: a seed climbs out of the ground leaf by leaf, a flower opens and shuts
+local function garden(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local x = (t / 4.6) % 1
+	local grow = math.clamp(x * 1.7, 0, 1) * k
+	local fade = math.clamp((1 - x) * 8, 0, 1)
+	l:box(0, -0.95, 1.7 * k, 0.3, 0, EARTH)
+	l:oval(0, -0.9, 0.26, 0.2, 0, LIME, k, 0.02)
+	local wind = math.sin(t * 2.2) * 0.05
+	l:trace({ { 0, -0.9 }, { -0.06, -0.4 }, { 0.06 + wind, 0.1 }, { wind * 2, 0.62 } }, 0.13, INK, grow, fade)
+	for i, f in { { 0.3, -0.05, -0.42, 30 }, { 0.48, 0.0, -0.12, 150 }, { 0.68, 0.05, 0.16, 34 }, { 0.84, 0.03, 0.4, 146 }, { 0.97, 0.0, 0.62, 90 } } do
+		local open = math.clamp((grow - f[1]) * 7, 0, 1)
+		l:petal(f[2] + wind, f[3], (if i == 5 then 0.5 else 0.62) * open, 0.28 * open, f[4] + math.sin(t * 3 + i) * 5, if i % 2 == 0 then LEAF else INK, fade, 0.016)
+	end
+	local wide = 0.55 + 0.45 * math.sin(t * 1.3)
+	r:line(0, -1.05, 0.02, -0.1, 0.12, INK, k)
+	r:petal(0, -0.75, 0.55 * k, 0.2, 32, LEAF, 1, 0.01)
+	for i = 1, 7 do
+		local a = 90 + (i - 4) * (18 + 33 * wide) + math.sin(t * 1.1) * 6
+		r:petal(0.02, 0.08, 0.66 * k, 0.3, a, if i % 2 == 0 then BLOOM else PETAL, 1, 0.014 + 0.004 * (i % 2))
+	end
+	r:oval(0.02, 0.08, 0.32 * k, 0.32 * k, 0, EARTH, 1, 0.04)
+end
+-- 2: a butterfly dances over both pages, a ladybird climbs a stalk
+local function visitors(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local a = t * 1.15
+	local x, y = math.sin(a) * 1.65, 0.12 + math.sin(a * 2) * 0.42
+	local p, px = l, x + 1.05
+	if x > 0 then
+		p, px = r, x - 1.05
+	end
+	local beat = 0.25 + 0.75 * math.abs(math.sin(t * 8))
+	local tilt = math.cos(a) * -18
+	for side = -1, 1, 2 do
+		p:petal(px, y + 0.04, 0.66 * beat * k, 0.5, 90 - side * 48 + tilt, BLOOM, 1, 0.012)
+		p:petal(px, y - 0.04, 0.46 * beat * k, 0.36, 90 - side * 122 + tilt, PETAL, 1, 0.014)
+	end
+	p:line(px - 0.04, y - 0.24, px + 0.04, y + 0.26, 0.11, EARTH, k, 0.03)
+	for n, q in { l, r } do
+		for i = 1, 3 do
+			local bx = -0.6 + (i - 1) * 0.6
+			local bend = math.sin(t * 1.9 + i + n) * 0.12
+			q:trace({ { bx, -1.1 }, { bx + bend * 0.4, -0.8 }, { bx + bend, -0.62 + (i % 2) * 0.16 } }, 0.12, if i == 2 then INK else LEAF, k)
+		end
+	end
+	local climb = (t / 5) % 1
+	r:oval(0.0 + math.sin(t * 1.9 + 4) * 0.12 * climb, -1.05 + climb * 0.5, 0.26, 0.3, 0, BLOOM, k, 0.024)
+end
 
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
@@ -18,7 +70,7 @@ return function(s: Kit.Builder, tier: number?)
 		soil = "5A3A28", soilPale = "7A5238", bark = "8A5E3C", barkPale = "B07F52", root = "A9784C", leaf = "6FA83A", leafMid = "85BE45", leafDeep = "43752F", leafPale = if fine then "FFE36B" else "B9E268", petal = "FFD94A", heart = "FFF6CF", fruit = if fine then "FFC83F" else "FF9E3D", label = "F2DDB0",
 		page = "E9D8AC", pageEdge = "B9995F", pageLine = "8E7440", ink = "43752F",
 	})
-	local b = Binding.new(s, { w = 1.96, thick = 0.56, pw = 1.42, ph = 1.86, py = -0.1, lean = 18, leaves = { 0.56, 0.2, -0.24, -0.58 } })
+	local b = Binding.new(s, { w = 1.96, thick = 0.56, pw = 1.42, ph = 1.86, py = -0.1, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 
 	-- how far the round belly of the pot stands out at a spot
 	local function skin(x: number, y: number): number
@@ -136,21 +188,6 @@ return function(s: Kit.Builder, tier: number?)
 		s:sway(root, { stiff = 54, damp = 6, lift = 46, wind = 6 })
 	end
 
-	-- drawings: a seed goes to bed, a tree gets up
-	b:write(2, { { 0.68, 0.34, 0.9 }, { 0.54, 0.34, 0.7 }, { -0.7, 0.34, 0.84 } }, "pageLine")
-	b:write(3, { { 0.68, 0.34, 0.8 }, { -0.56, 0.34, 0.9 }, { -0.7, 0.34, 0.66 } }, "pageLine")
-	local flat = { d = 2, shadow = false, line = false }
-	local p2, z2 = b:leaf(2)
-	p2:oval(-0.02, -0.34, 0.56, -0.34, 0.2, z2, 0.045, "soilPale", flat)
-	p2:oval(0.2, -0.32, 0.34, -0.26, 0.12, z2 * 1.5, 0.05, "label", flat)
-	p2:oval(0.27, -0.26, 0.3, 0.16, 0.06, z2, 0.045, "ink", flat)
-	p2:oval(0.29, 0.1, 0.5, 0.26, 0.13, z2, 0.045, "leaf", flat)
-	local p3, z3 = b:leaf(3)
-	p3:oval(0.3, -0.42, 0.3, 0.0, 0.11, z3, 0.045, "bark", flat)
-	p3:disc(0.3, 0.12, 0.46, z3, 0.024, "leaf", flat)
-	p3:disc(0.14, 0.02, 0.28, z3 * 0.9, 0.024, "leafMid", flat)
-	p3:disc(0.47, 0.04, 0.28, z3 * 0.9, 0.024, "leafMid", flat)
-
 	-- ───── animation ─────
 	-- spark: x life (blossoms open), y ring (0 to 1), z flying earth
 	-- bow: the tree bends over its pages. lean: to the side. grow: above 0 the crown swells, below 0 it goes back into the pot
@@ -180,9 +217,9 @@ return function(s: Kit.Builder, tier: number?)
 			table.insert(list, { "Puff" .. i, "x", 0.03, 3, i * 0.23 })
 		end
 	end
-	b:film("idle", { length = 6, loop = true, waves = b:flutter(2.5, 2, waves) }, {
+	b:film("idle", { length = 6, loop = true, waves = b:flutter(2.5, 2, waves) }, Ink.turning(b, 6, {
 		{ 0, tree({ pitch = 10 }) }, { 0.7, tree({ pitch = 10 }) }, { 1.5, tree({ pitch = 13 }, 34, 9) }, { 2.4, tree({ pitch = 13 }, 36, 9) }, { 3.0, tree({ pitch = 13 }, 36, -11) }, { 3.9, tree({ pitch = 13 }, 34, -11) }, { 4.5, tree({ pitch = 9 }, -9, 2), e = "smooth" }, { 5.0, tree({ pitch = 10 }, 3, -1) }, { 6, tree({ pitch = 10 }) },
-	})
+	}, { { 0.4, 1, 0.8 }, { 4.7, 1, 0.8 } }))
 	b:film("rest", { length = 6, loop = true, waves = still }, { { 0, shut({}) }, { 2.4, shut({}) }, { 2.7, shut({ y = 0.06, lean = 9 }), e = "out" }, { 3.0, shut({ lean = -9 }), e = "smooth" }, { 3.3, shut({ lean = 5 }) }, { 3.7, shut({}) }, { 6, shut({}) } })
 	-- an empty pot lands. Nothing. Then the tree remembers
 	b:film("appear", { length = 1.35, fade = 0 }, {
@@ -215,6 +252,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── aura: falling leaves, blossoms that open for magic, and roots of light ─────
 	s:aura(function(d, t, c)
 		local life, ring, dirt = Binding.drive(c)
+		Ink.show(b, d, t, c, { garden, visitors }, { hot = life, shine = LIME, words = LINE })
 		local power = c.power
 		local spine, crown = c.bone("Spine"), c.bone("Puff1")
 		-- a leaf lets go now and then

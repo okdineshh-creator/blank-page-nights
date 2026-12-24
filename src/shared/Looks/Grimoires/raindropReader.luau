@@ -3,10 +3,69 @@
 -- Habit: drops gather on its rim and fall, and every few seconds it shakes itself like a wet dog.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
+local Ink = require(script.Parent.Shared.Ink)
 local Ease = Kit.Ease
 
 local BLUE, LIGHT, WHITE = Color3.fromHex("1FA2FF"), Color3.fromHex("8FDCFF"), Color3.fromHex("EAFBFF")
 local X, Y, R = 1.06, -0.3, 1.02 -- the round part of a cover
+
+local INK, SAIL = Color3.fromHex("1C5E9C"), Color3.fromHex("F2584B")
+
+-- ───── what the pages show ─────
+local function swell(l: Ink.Pen, y: number, t: number, k: number, color: Color3, high: number)
+	local points = {}
+	for i = 0, 6 do
+		local x = -0.9 + i * 0.3
+		points[i + 1] = { x, y + math.sin(x * 4 + t * 2.6) * high }
+	end
+	l:trace(points, 0.15, color, k)
+end
+-- 1: a paper boat rides the waves while it rains on the other page
+local function boat(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local ride, tip = math.sin(-0.4 + t * 2.6) * 0.12, math.sin(t * 2.6 + 0.9) * 12
+	if k > 0.3 then
+		local a = math.rad(tip)
+		local up, along = math.cos(a), -math.sin(a)
+		l:box(0, -0.18 + ride, 0.86 * k, 0.24, tip, SAIL, 1, 0.01)
+		l:box(0, -0.3 + ride, 0.56 * k, 0.16, tip, SAIL, 1, 0.012)
+		l:line(0, -0.1 + ride, along * 0.95, -0.1 + ride + up * 0.95, 0.09, INK, k, 0.014)
+		l:petal(0.1 + along * 0.1, 0.02 + ride, 0.78, 0.44, 76 + tip, WHITE, k, 0.02)
+	end
+	swell(l, -0.42, t, k, BLUE, 0.1)
+	swell(l, -0.68, t + 1.4, k, INK, 0.08)
+	for i = 1, 5 do
+		local x = (t * 0.95 + i * 0.37) % 1
+		local at = -0.66 + ((i * 0.62) % 1.32)
+		if x < 0.72 then
+			local fall = x / 0.72
+			r:oval(at, 0.75 - fall * fall * 1.3, 0.14, 0.36, 0, if i % 2 == 0 then BLUE else INK, k)
+		else
+			local out = (x - 0.72) / 0.28
+			r:oval(at, -0.6, 0.2 + out * 0.5, 0.1 * (1 - out) + 0.03, 0, BLUE, k * (1 - out))
+		end
+	end
+end
+-- 2: a drop with a face hops from ring to ring
+local function hopper(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	for n, p in { l, r } do
+		local x = (t / 1.1 + (n - 1) * 0.5) % 1
+		local high = math.sin(x * math.pi)
+		local flat = 1 - 0.3 * math.max(0, 1 - high * 5)
+		for i = 0, 1 do
+			local out = (x + i * 0.5) % 1
+			p:arc(0, -0.62, 0.3 + out * 0.55, 180, 360, 5, 0.09, INK, k, 1 - out)
+		end
+		local y = -0.4 + high * 0.75
+		p:oval(0, y, 0.66 / flat * k, 0.66 * flat * k, 0, BLUE, 1, 0.012)
+		p:petal(0, y + 0.1, 0.62 * flat * k, 0.36, 90, BLUE, 1, 0.012)
+		if k > 0.8 then
+			local shut = if (t + n) % 2.6 < 0.14 then 0.2 else 1
+			p:oval(-0.13, y + 0.02, 0.12, 0.2 * shut, 0, WHITE, 1, 0.04)
+			p:oval(0.13, y + 0.02, 0.12, 0.2 * shut, 0, WHITE, 1, 0.04)
+			p:arc(0, y - 0.08, 0.13, 200, 340, 3, 0.06, INK, 1, 1, 0.045)
+		end
+	end
+end
 
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
@@ -14,15 +73,16 @@ return function(s: Kit.Builder, tier: number?)
 		skin = "174B8F", deep = "0D2C5E", rim = if rank >= 4 then "FFD98A" else "BFD6EA", rimDeep = "7C9DC0", gem = "2E9BF0", gemLight = "7CD0FF", shine = "F4FDFF",
 		page = "C9E4F4", pageEdge = "8DB9DA", pageLine = "4A86B8", film = "7CC4EC", ink = "2B6FB5", cloth = "F2554A", cloth2 = "FBE9D0", stick = "7A4A32", cloud = "F3F8FF", cloudLow = "AFC6E4",
 	})
-	local b = Binding.new(s, { w = 2.1, thick = 0.44, pw = 1.8, ph = 1.8, lean = 20, leaves = { 0.5, 0.16, -0.18, -0.52 }, plain = true })
+	local b = Binding.new(s, { w = 2.1, thick = 0.44, pw = 1.8, ph = 1.8, lean = 20, leaves = { 0.985, 0.9, -0.9, -0.985 }, plain = true, flat = true })
 
 	-- a drop: round below, pointed above. grow makes the outline larger
-	local function drop(p: Binding.Pen, r: number, tip: number, z: number, th: number, color: string, o: any?)
-		p:disc(X, Y, r * 2, z, th, color, o)
+	local function drop(p: Binding.Pen, r: number, tip: number, z: number, th: number, color: string, o: any?, out: number?)
+		local x = X + (out or 0)
+		p:disc(x, Y, r * 2, z, th, color, o)
 		local up = tip - Y
 		local sin = r / up
 		local cos = math.sqrt(1 - sin * sin)
-		p:tri({ X, tip }, { X - r * cos, Y + r * sin }, { X + r * cos, Y + r * sin }, z, th, color, o)
+		p:tri({ x, tip }, { x - r * cos, Y + r * sin }, { x + r * cos, Y + r * sin }, z, th, color, o)
 	end
 	b:both(function(p, side)
 		local metal = { mat = "metal" }
@@ -78,25 +138,13 @@ return function(s: Kit.Builder, tier: number?)
 		drop(p, 0.8, 1.06, -0.21, 0.05, "page")
 		p:dome(X, Y, 1.5, -0.2, 0.09, "page")
 	end
-	-- drawings: ripples with a boat on one page, falling rain on the other
-	local function bend(p: Binding.Pen, x: number, y: number, r: number, from: number, to: number, n: number, color: string, neon: boolean?)
-		p:arc(x, y, r, from, to, n, 0.045, -0.3, 0.03, color, { d = 2, shadow = false, line = false, mat = if neon then "neon" else "smooth" })
-	end
-	bend(b.F, X, Y - 0.12, 0.2, 205, 335, 3, "ink")
-	bend(b.F, X, Y - 0.12, 0.36, 210, 330, 3, "ink")
-	bend(b.F, X, Y - 0.12, 0.52, 218, 322, 4, "gem", true)
-	b.F:tri({ X - 0.22, Y - 0.02 }, { X + 0.22, Y - 0.02 }, { X, Y - 0.16 }, -0.3, 0.04, "cloth", { d = 2, shadow = false })
-	b.F:tri({ X, Y + 0.03 }, { X, Y + 0.44 }, { X + 0.26, Y + 0.03 }, -0.3, 0.04, "ink", { d = 2, shadow = false })
-	for i, r in { { -0.32, 0.34 }, { -0.08, 0.5 }, { 0.2, 0.36 }, { -0.2, 0.02 }, { 0.08, 0.12 }, { 0.32, 0.0 } } do
-		b.B:oval(X + r[1], Y + r[2], X + r[1] + 0.03, Y + r[2] + 0.22, 0.08, -0.3, 0.05, if i % 3 == 0 then "gem" else "ink", { d = if i > 5 then 3 else 2, shadow = false, line = false, mat = if i % 3 == 0 then "neon" else "smooth" })
-	end
 	-- loose pages are films of water
 	for i = 1, 4 do
 		local p = Binding.pen(s, "Leaf" .. i, 1)
-		local o = { mat = "glass", a = 0.7, d = if i < 3 then 1 else i - 1, shadow = false, line = false }
-		drop(p, 0.8, 1.1, 0, 0.03, "film", o)
+		local o = { mat = "glass", a = 0.86, d = if i < 4 then 1 else 3, shadow = false, line = false }
+		drop(p, 0.78, 1.04, 0, 0.03, "film", o, 0.2)
 		if i == 2 then
-			p:arc(X, Y, 0.8, -80, 50, 5, 0.04, 0, 0.05, "gemLight", { mat = "neon", d = 3, shadow = false, line = false })
+			p:arc(X + 0.2, Y, 0.78, -80, 50, 5, 0.04, 0, 0.05, "gemLight", { mat = "neon", d = 3, shadow = false, line = false })
 		end
 	end
 
@@ -136,10 +184,10 @@ return function(s: Kit.Builder, tier: number?)
 		waves = b:flutter(4, 1.6, {
 			{ "Book", "y", 0.13, 2.5 }, { "Book", "ry", 4, 5 }, { "CoverF", "ry", 4, 2.5, 0.12 }, { "CoverB", "ry", -4, 2.5, 0.12 }, { "Canopy", "ry", 18, 5 }, { "Canopy", "y", 0.04, 2.5, 0.3 }, { "Brolly", "rz", 3, 2.5, 0.2 },
 		}),
-	}, {
+	}, Ink.turning(b, 5, {
 		{ 0, { pitch = 12 } }, { 3.2, { pitch = 12 } }, { 3.36, { pitch = 16, y = -0.1 } }, { 3.46, { pitch = 12, roll = 13, y = 0.04, spark = { 0, 0, 1 } } }, { 3.56, { pitch = 12, roll = -13, y = 0.05, spark = { 0, 0, 1 } } },
 		{ 3.66, { pitch = 12, roll = 11, y = 0.05, spark = { 0, 0, 0.9 } } }, { 3.76, { pitch = 12, roll = -8, spark = { 0, 0, 0.6 } } }, { 3.86, { pitch = 12, roll = 4, spark = { 0, 0, 0.2 } } }, { 4.1, { pitch = 12 }, e = "smooth" }, { 5, { pitch = 12 } },
-	})
+	}, { { 1.3, 1, 0.9 }, { 4.05, 1, 0.8 } }))
 	b:film("rest", {
 		length = 5, loop = true, waves = { { "Book", "y", 0.09, 2.5 }, { "Book", "ry", 9, 5 }, { "CoverF", "ry", -2.5, 2.5 }, { "Canopy", "ry", 18, 5 } },
 	}, { { 0, shut({ open = 0.03, roll = 4 }) }, { 2.5, shut({ open = 0.03, roll = -4 }) }, { 5, shut({ open = 0.03, roll = 4 }) } })
@@ -180,6 +228,10 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── aura: gathering and falling drops ─────
 	s:aura(function(d, t, c)
 		local rain, ring, spray = Binding.drive(c)
+		local wet = CFrame.new(0, Y, 0)
+		Ink.show(b, d, t, c, { boat, hopper }, { hot = rain, pen = function(name: string, side: number): Ink.Pen
+			return Ink.flat(d, c.bone(name) * wet, side, X + 0.2, 0.7)
+		end })
 		local power = c.power
 		local n = if d.low then 2 else 4
 		-- along the rim a drop grows, hangs, falls and makes a ring in the air below

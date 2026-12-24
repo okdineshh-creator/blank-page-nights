@@ -3,10 +3,78 @@
 -- Habit: it cannot stop reading itself. Pages turn one after another for as long as it is open.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
+local Ink = require(script.Parent.Shared.Ink)
 
 local AIR, WHITE, TEAL = Color3.fromHex("7FE3C4"), Color3.fromHex("E3FFF4"), Color3.fromHex("2FA08F")
 -- long feathers: angle while spread, angle while folded, length
 local LONG = { { 24, -22, 1.02 }, { 2, -40, 1.14 }, { -21, -56, 1.16 }, { -45, -70, 1.08 }, { -68, -82, 0.96 } }
+
+local INK, POPPY, LINE = Color3.fromHex("2F5375"), Color3.fromHex("EC5A4E"), Color3.fromHex("6F93A8")
+
+-- ───── what the pages show ─────
+local function gull(p: Ink.Pen, x: number, y: number, size: number, t: number, color: Color3, k: number)
+	if x > -0.95 and x < 0.95 then
+		local beat = math.sin(t * 9 + y * 7)
+		local tip = y + size * (0.28 + 0.4 * beat)
+		p:trace({ { x - size, tip }, { x - size * 0.5, y + size * 0.3 }, { x, y }, { x + size * 0.5, y + size * 0.3 }, { x + size, tip } }, 0.14, color, 1, k)
+	end
+end
+-- 1: a windmill turns, gulls cross the other page
+local function mill(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	l:line(-0.95, -0.92, -0.95 + 1.9 * k, -0.92, 0.12, TEAL)
+	l:line(-0.36, -0.86, -0.17, 0.15 * k, 0.2, INK)
+	l:line(0.36, -0.86, 0.17, 0.15 * k, 0.2, INK)
+	l:box(0, -0.42, 0.46 * k, 0.9 * k, 0, LINE, 1, -0.004)
+	for i = 1, 4 do
+		local a = i * math.pi / 2 - t * 2.6
+		local cx, sy = math.cos(a), math.sin(a)
+		l:line(0, 0.22, cx * 0.86 * k, 0.22 + sy * 0.86 * k, 0.08, INK, 1, 0.02)
+		l:box(cx * 0.55 - sy * 0.12, 0.22 + sy * 0.55 + cx * 0.12, 0.56 * k, 0.24, math.deg(a), POPPY, 1, 0.014)
+	end
+	l:oval(0, 0.22, 0.24, 0.24, 0, INK, k, 0.036)
+	for i, g in { { 0, 0.55, 0.34 }, { 0.36, -0.05, 0.44 }, { 0.7, -0.6, 0.3 } } do
+		gull(r, ((t / 3.4 + g[1]) % 1) * 2.6 - 1.3, g[2] + math.sin(t * 1.7 + i) * 0.1, g[3], t, if i == 2 then INK else TEAL, k)
+	end
+end
+-- 2: a dandelion lets go of its seeds, and they sail over to the other page
+local function clockFlower(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local sway = math.sin(t * 1.8) * 0.08
+	l:trace({ { -0.4, -1.05 }, { -0.36, -0.6 }, { -0.42 + sway, -0.05 } }, 0.11, TEAL, k)
+	l:petal(-0.38, -0.95, 0.5 * k, 0.17, 40, TEAL)
+	for i = 1, 8 do
+		local a = i * math.pi / 4 + t * 0.2
+		l:line(-0.42 + sway, 0.05, -0.42 + sway + math.cos(a) * 0.4 * k, 0.05 + math.sin(a) * 0.4 * k, 0.07, INK, 0.9, 0.01)
+	end
+	l:oval(-0.42 + sway, 0.05, 0.22, 0.22, 0, POPPY, k, 0.03)
+	for i = 1, 5 do
+		local x = (t / 3.6 + i * 0.2) % 1
+		local at, y = -0.2 + x * 3.4, 0.05 + x * 0.5 + math.sin(t * 2.4 + i * 2) * 0.22 - (i % 3) * 0.22
+		local p, px = l, at
+		if at > 1.05 then
+			p, px = r, at - 2.15
+		end
+		if px > -0.9 and px < 0.9 and y < 1 then
+			p:line(px, y, px + 0.05, y - 0.26, 0.05, INK, k)
+			for j = -1, 1 do
+				p:line(px, y, px + j * 0.15, y + 0.17, 0.05, INK, k)
+			end
+		end
+	end
+end
+-- 3: gusts draw their own curls
+local CURL: { { number } } = { { -1, 0 }, { -0.5, 0.05 }, { 0, 0 }, { 0.42, 0.06 }, { 0.66, 0.3 }, { 0.5, 0.54 }, { 0.22, 0.46 }, { 0.26, 0.26 }, { 0.42, 0.28 } }
+local function gusts(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	for n, p in { l, r } do
+		for i = 0, 1 do
+			local x = (t / 1.9 + i * 0.5 + n * 0.23) % 1
+			local points = {}
+			for j, q in CURL do
+				points[j] = { q[1] * (1 - i * 0.24), -0.72 + i * 0.86 + q[2] * (1 - i * 0.2) }
+			end
+			p:part(points, x * 1.7 - 0.7, x * 1.7, 0.15, if (i + n) % 2 == 0 then INK else TEAL, k)
+		end
+	end
+end
 
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
@@ -14,9 +82,9 @@ return function(s: Kit.Builder, tier: number?)
 	s:palette({
 		plume = "EDF3F3", plume2 = "CFE6EC", plume3 = "A6D2DF", tip = if rank >= 1 then "F6BE4E" else "5CC4C6", tip2 = if rank >= 1 then "FFE09A" else "8EDBDA", quill = if bright then "7FE3C4" else "9CC9D6",
 		board = "35527E", boardDeep = "223A5E", gold = if rank >= 4 then "FFC83F" else "E3A63C", goldPale = "FFE7A8", gem = "7FE3C4", wood = "B98350", red = "FF7466", cream = "FFF3D2",
-		page = "E2DDC6", pageEdge = "B9B79F", pageLine = "6F93A8", ink = "35527E", sash = "FF7466",
+		page = "DDD5B8", pageEdge = "B9B79F", pageLine = "6F93A8", ink = "35527E", sash = "FF7466",
 	})
-	local b = Binding.new(s, { w = 1.9, thick = 0.5, pw = 1.46, ph = 1.84, py = -0.06, lean = 16, leaves = { 1, 0.978, -0.978, -1 } })
+	local b = Binding.new(s, { w = 1.9, thick = 0.5, pw = 1.46, ph = 1.84, py = -0.06, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 
 	-- one feather: root, direction, length. Body, coloured tip and quill
 	local function feather(p: Binding.Pen, x: number, y: number, deg: number, long: number, wide: number, z: number, body: string, tip: string, detail: number)
@@ -95,20 +163,6 @@ return function(s: Kit.Builder, tier: number?)
 	s:sway({ "Tail" }, { stiff = 70, damp = 6, lift = 26, wind = 4 })
 	b:ribbon("Sash", { 0.12, -1.02, -0.06 }, 5, 0.27, 0.2, "sash", { stiff = 26, damp = 3, lift = 80, wind = 16 })
 
-	-- drawings on both sides of every page, because all of them get read: feathers and gusts
-	local flat = { d = 2, shadow = false, line = false }
-	local fine = { d = 3, shadow = false, line = false }
-	for i = 1, 4 do
-		local p = b:leaf(i)
-		for _, z in { 0.009, -0.009 } do
-			local up = if (i % 2 == 0) == (z > 0) then 1 else -1
-			p:oval(0.0, -0.18 * up, 0.5, 0.2 * up, 0.17, z, 0.03, if i % 2 == 0 then "ink" else "tip2", flat)
-			p:oval(0.06, -0.3 * up, 0.44, -0.04 * up, 0.1, z, 0.03, if i % 2 == 0 then "gem" else "ink", flat)
-			p:bar(-0.24, 0.66, 0.58, 0.66, 0.04, z, 0.02, "pageLine", fine)
-			p:bar(-0.24, -0.66, 0.4, -0.66, 0.04, z, 0.02, "pageLine", fine)
-		end
-	end
-
 	-- ───── animation ─────
 	-- spark: x wind, y ring (0 to 1), z down feathers
 	-- spread: 1 as built, 0 folded, above 1 every feather stretched. bend: tips swept back
@@ -125,18 +179,6 @@ return function(s: Kit.Builder, tier: number?)
 		o.Mast = b:mid(o.open, { y = o.mast or 0 })
 		return wing(o, spread or 0.05)
 	end
-	local LEFT, RIGHT = { 1, 0.978, 0.956, 0.934 }, { -1, -0.978, -0.956, -0.934 }
-	-- leaf k has just set off, the one before it has landed, the one before that hops back under the right side
-	local function turning(o: any, k: number): any
-		local leaves, jump = {}, {}
-		for i = 1, 4 do
-			local phase = (k - i) % 4
-			leaves[i] = if phase == 1 or phase == 2 then LEFT[i] else RIGHT[i]
-			jump[i] = phase == 3
-		end
-		o.leaves, o.jump = leaves, jump
-		return o
-	end
 	local waves: { { any } } = { { "CoverF", "ry", 11, 2 }, { "CoverB", "ry", -11, 2 }, { "Book", "y", 0.16, 2, 0.3 }, { "Book", "rz", 2.5, 4 }, { "Book", "rx", 3, 2, 0.1 }, { "Mast", "rz", 3, 2, 0.4 } }
 	for j = 1, 5 do
 		table.insert(waves, { "QuillF" .. j, "ry", 9 + j, 2, -0.13 - j * 0.03 })
@@ -144,12 +186,10 @@ return function(s: Kit.Builder, tier: number?)
 		table.insert(waves, { "QuillF" .. j, "rz", 5 - j, 2, 0.1 })
 		table.insert(waves, { "QuillB" .. j, "rz", j - 5, 2, 0.1 })
 	end
-	local idle: { any } = {}
-	for k = 0, 4 do
-		idle[k + 1] = { k, turning({ pitch = 10, Wheel = { 0, 0, -270 * k, e = "lin" } }, k), e = "smooth" }
-	end
-	idle[5][2].Wheel[3] = -1080
-	b:film("idle", { length = 4, loop = true, waves = waves }, idle)
+	-- the wind reads it: a page goes over every second or two, and sometimes two at once
+	b:film("idle", { length = 6, loop = true, waves = waves }, Ink.turning(b, 6, {
+		{ 0, { pitch = 10, Wheel = { 0, 0, 0 } } }, { 6, { pitch = 10, Wheel = { 0, 0, -1440, e = "lin" } } },
+	}, { { 0.7, 1, 0.65 }, { 2.4, 2, 0.6 }, { 4.6, 1, 0.65 } }))
 	local still: { { any } } = { { "Book", "y", 0.1, 4 }, { "Book", "ry", 6, 4 } }
 	for j = 1, 5 do
 		table.insert(still, { "QuillF" .. j, "rz", 3, 2, j * 0.1 })
@@ -192,6 +232,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── aura: down feathers, thin lines of wind, and wings of light when it gives everything ─────
 	s:aura(function(d, t, c)
 		local wind, ring, down = Binding.drive(c)
+		Ink.show(b, d, t, c, { mill, clockFlower, gusts }, { hot = wind, shine = AIR, words = LINE })
 		local power = c.power
 		local spine, wheel0 = c.bone("Spine"), c.bone("Wheel")
 		-- lines of wind bend round the wings

@@ -3,8 +3,68 @@
 -- Habit: it breathes like bellows. Every squeeze of the covers makes the fire jump and the chimney puff.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
+local Ink = require(script.Parent.Shared.Ink)
 
 local FIRE, HEART, RED, SMOKE, SOOT = Color3.fromHex("FF7A1A"), Color3.fromHex("FFD27A"), Color3.fromHex("D8431C"), Color3.fromHex("B9A9B4"), Color3.fromHex("5E505E")
+
+local WOOD, INK, MUG, CREAM = Color3.fromHex("8A4E2A"), Color3.fromHex("5A2B20"), Color3.fromHex("C9452F"), Color3.fromHex("FFF0CC")
+local LINE, FUR = Color3.fromHex("9A5A32"), Color3.fromHex("E0873A")
+
+-- ───── what the pages show ─────
+local function steam(p: Ink.Pen, x: number, y: number, t: number, k: number, color: Color3)
+	local points = {}
+	for i = 0, 4 do
+		points[i + 1] = { x + math.sin(t * 3 + i * 1.3) * 0.1, y + i * 0.17 }
+	end
+	p:trace(points, 0.1, color, k, 0.85)
+end
+-- 1: a fire that crackles, and a mug that steams beside it
+local function supper(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	l:line(-0.62 * k, -0.95, 0.62 * k, -0.7, 0.22, WOOD)
+	l:line(-0.62 * k, -0.7, 0.62 * k, -0.95, 0.22, INK, 1, 0.016)
+	l:flame(0, -0.8, 1.9 * k * (1 + 0.1 * math.sin(t * 9)), t, RED, FIRE, HEART)
+	r:arc(0.42, -0.42, 0.27, -80, 80, 4, 0.13, MUG, k)
+	r:box(-0.08, -0.42, 0.9 * k, 0.86, 0, MUG, 1, 0.012)
+	r:box(-0.08, -0.06, 0.9 * k, 0.16, 0, CREAM, 1, 0.024)
+	r:box(-0.08, -0.5, 0.9 * k, 0.12, 0, CREAM, 1, 0.024)
+	for i = -1, 1 do
+		steam(r, -0.08 + i * 0.26, 0.14 + math.abs(i) * -0.02, t + i, k, INK)
+	end
+end
+-- 2: a cat asleep by the fire. Its tail is awake
+local function cat(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local breath = 1 + 0.05 * math.sin(t * 2.4)
+	l:line(-0.95, -0.72, -0.95 + 1.9 * k, -0.72, 0.12, LINE)
+	local points = {}
+	for i = 0, 4 do
+		local a = i / 4
+		points[i + 1] = { 0.5 + a * 0.36, -0.55 + a * 0.62 + math.sin(t * 3.1 - a * 2.2) * 0.2 * a }
+	end
+	l:trace(points, 0.17, FUR, k)
+	l:oval(0.08, -0.36, 1.16 * k, 0.72 * breath * k, 0, FUR, 1, 0.012)
+	l:oval(-0.5, -0.36, 0.58 * k, 0.52 * k, 0, FUR, 1, 0.026)
+	if k > 0.6 then
+		l:petal(-0.66, -0.18, 0.3, 0.18, 104, FUR, 1, 0.026)
+		l:petal(-0.36, -0.18, 0.3, 0.18, 76, FUR, 1, 0.026)
+		l:line(-0.68, -0.38, -0.56, -0.38, 0.06, INK, 1, 0.055)
+		l:line(-0.44, -0.38, -0.32, -0.38, 0.06, INK, 1, 0.055)
+		for i = 0, 1 do
+			local x = (t * 0.4 + i * 0.5) % 1
+			l:oval(-0.55 + x * 0.3, 0.1 + x * 0.75, 0.1 + x * 0.16, 0.1 + x * 0.16, 0, INK, 0.8 * math.sin(x * math.pi))
+		end
+	end
+	-- the house on the other page: someone keeps walking past the window
+	r:line(-0.62, 0.02, 0, 0.62 * k, 0.17, MUG)
+	r:line(0.62, 0.02, 0, 0.62 * k, 0.17, MUG)
+	r:box(0, -0.42, 1.0 * k, 0.86 * k, 0, WOOD, 1, 0.008)
+	r:box(0, -0.4, 0.5 * k, 0.46 * k, 0, HEART, 1, 0.024, "neon")
+	local walk = math.sin(t * 1.1)
+	r:oval(walk * 0.18, -0.46, 0.16, 0.34 * k, 0, INK, if math.abs(walk) < 0.94 then 1 else 0, 0.036)
+	for i = 0, 2 do
+		local x = (t * 0.45 + i / 3) % 1
+		r:oval(0.42 + x * 0.2 + math.sin(t * 2 + i) * 0.05, 0.5 + x * 0.55, 0.14 + x * 0.2, 0.14 + x * 0.2, 0, INK, 0.6 * k * math.sin(x * math.pi))
+	end
+end
 
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
@@ -14,7 +74,7 @@ return function(s: Kit.Builder, tier: number?)
 		soot = "1E0F12", lining = "6E2C26", wood = "8A552F", woodPale = "BD8045", log = "5C3522", logEnd = "D9A566", iron = "2F2832", brass = if gold then "FFC84A" else "D9993A", brassPale = "FFE7A8", pot = "C4623F",
 		page = "EBD3A0", pageEdge = "C39552", pageLine = "9A5A32", ink = "8E3526", flame = "FF7A1A", ember = "FFB04A", sock = "D8343A", wool = "FFF1DC", lamp = "FFD98A",
 	})
-	local b = Binding.new(s, { w = 1.96, thick = 0.56, pw = 1.56, ph = 1.84, py = -0.06, lean = 18, leaves = { 0.76, 0.5, -0.5, -0.78 } })
+	local b = Binding.new(s, { w = 1.96, thick = 0.56, pw = 1.56, ph = 1.84, py = -0.06, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 
 	b:both(function(p, side)
 		p:plate(0.04, -1.16, 1.9, 1.02, 0.07, 0.14, "mortar", if rank >= 2 then { mat = "neon" } else nil)
@@ -136,30 +196,12 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	s:sway(chain, { stiff = 44, damp = 4.4, lift = 44, wind = 6 })
 
-	-- drawings: how to stack a fire, and a mug to drink beside it
-	b:write(2, { { 0.68, 0.34, 0.9 }, { 0.54, 0.34, 0.74 }, { -0.68, 0.34, 0.84 } }, "pageLine")
-	b:write(3, { { 0.68, 0.34, 0.78 }, { -0.54, 0.34, 0.92 }, { -0.68, 0.34, 0.66 } }, "pageLine")
-	local flat = { d = 2, shadow = false, line = false }
-	local lit = { d = 2, shadow = false, line = false, mat = "neon" }
-	local p2, z2 = b:leaf(2)
-	p2:oval(0.02, -0.44, 0.58, -0.32, 0.11, z2, 0.05, "log", flat)
-	p2:oval(0.02, -0.32, 0.58, -0.44, 0.11, z2 * 1.3, 0.05, "pageLine", flat)
-	p2:oval(0.3, -0.36, 0.3, 0.36, 0.4, z2, 0.045, "flame", flat)
-	p2:oval(0.13, -0.32, 0.09, 0.1, 0.17, z2, 0.045, "flame", flat)
-	p2:oval(0.3, -0.34, 0.31, 0.06, 0.2, z2 * 1.4, 0.05, "ember", lit)
-	local p3, z3 = b:leaf(3)
-	p3:plate(0.1, -0.34, 0.48, 0.08, z3, 0.02, "brick", flat)
-	p3:disc(0.52, -0.12, 0.28, z3 * 0.8, 0.02, "brick", flat)
-	p3:disc(0.52, -0.12, 0.15, z3 * 0.9, 0.024, "page", flat)
-	p3:oval(0.18, 0.14, 0.24, 0.4, 0.07, z3, 0.04, "pageLine", flat)
-	p3:oval(0.34, 0.14, 0.4, 0.44, 0.07, z3, 0.04, "pageLine", flat)
-
 	-- ───── animation ─────
 	-- spark: x heat, y ring (0 to 1), z breath: smoke from the chimney and fire leaning out
-	b:film("idle", { length = 4, loop = true, waves = b:flutter(2.5, 1.6, { { "Book", "y", 0.08, 4 }, { "Book", "rz", 1.4, 4, 0.2 }, { "Book", "ry", 3, 4, 0.1 } }) }, {
+	b:film("idle", { length = 4, loop = true, waves = b:flutter(2.5, 1.6, { { "Book", "y", 0.08, 4 }, { "Book", "rz", 1.4, 4, 0.2 }, { "Book", "ry", 3, 4, 0.1 } }) }, Ink.turning(b, 4, {
 		{ 0, { open = 1, pitch = 10, spark = { 0, 0, 0 } } }, { 1.3, { open = 1.09, pitch = 12.5, y = 0.05, spark = { 0, 0, 0 } }, e = "smooth" }, { 1.62, { open = 0.88, pitch = 8, y = -0.03, spark = { 0.8, 0, 0.6 } }, e = "in" },
 		{ 1.95, { open = 0.98, pitch = 10, spark = { 0.5, 0, 0.3 } }, e = "out" }, { 2.6, { open = 1, pitch = 10, spark = { 0.1, 0, 0 } }, e = "smooth" }, { 4, { open = 1, pitch = 10, spark = { 0, 0, 0 } } },
-	})
+	}, { { 0.4, 1, 0.8 }, { 2.4, 1, 0.8 } }))
 	b:film("rest", { length = 4, loop = true, waves = { { "Book", "y", 0.07, 4 }, { "Book", "ry", 5, 4 } } }, {
 		{ 0, { open = 0 } }, { 1.2, { open = 0.06, spark = { 0, 0, 0 } }, e = "smooth" }, { 1.5, { open = 0, y = -0.03, spark = { 0.6, 0, 0.6 } }, e = "in" }, { 2.4, { open = 0, spark = { 0, 0, 0 } } }, { 4, { open = 0 } },
 	})
@@ -193,6 +235,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── aura: fire in three places and smoke above ─────
 	s:aura(function(d, t, c)
 		local heat, ring, breath = Binding.drive(c)
+		Ink.show(b, d, t, c, { supper, cat }, { hot = heat, shine = HEART, words = LINE })
 		local power, open = c.power, Binding.ajar(c)
 		local spine, grate = c.bone("Spine"), c.bone("Grate")
 		local main, light = if gold then Color3.fromHex("FFA11A") else FIRE, if gold then Color3.fromHex("FFF0B8") else HEART

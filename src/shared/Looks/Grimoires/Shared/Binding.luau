@@ -20,6 +20,7 @@ export type Size = {
 	page: string?, -- palette names, default page and pageEdge
 	edge: string?,
 	plain: boolean?, -- true: the book draws its own pages
+	flat: boolean?, -- true: loose pages are one flat piece and do not bend
 }
 export type Moment = { [any]: any } -- { time, { open =, yaw =, y =, leaves =, spark =, AnyBone = {..} }, e = "out" }
 
@@ -213,21 +214,25 @@ function Binding.new(s: Kit.Builder, size: Size): Book
 		long[i] = gap.Magnitude
 		before = angle
 	end
+	if size.flat then
+		lie = { lean, 0, 0 }
+	end
 	local self = setmetatable({
 		s = s, size = size, lean = lean, py = py, curve = curve, lie = lie, long = long,
-		rests = size.leaves or { 0.46, 0.16, -0.14, -0.44 },
+		rests = size.leaves or { 0.985, 0.9, -0.9, -0.985 },
 		F = pen(s, "CoverF", 1), B = pen(s, "CoverB", -1), S = pen(s, "Spine", 1),
 	}, Binding)
 
 	s:bone("Book", "Root", { 0, 0, 0 })
 	s:bone("Spine", "Book", { 0, 0, 0 })
 	s:bone("Spark", "Book", { 0, 0, 0 }) -- no shape: clips move it and the aura reads it, see drive()
+	s:bone("Ink", "Book", { 0, 0, 0 }) -- the same for the drawings on the pages, see Shared/Ink
 	s:bone("CoverF", "Book", { half0, 0, 0 }, { 0, lean, 0 })
 	s:bone("CoverB", "Book", { -half0, 0, 0 }, { 0, -lean, 0 })
 	for i, t in self.rests do
 		local r1, r2, r3 = leafTurn(self, t)
 		local name = "Leaf" .. i
-		s:bone(name, "Book", { 0, py, -0.05 }, { 0, r1, 0 })
+		s:bone(name, "Book", { 0, py, if size.flat then -0.34 else -0.05 }, { 0, r1, 0 })
 		s:bone(name .. "b", name, { long[1], 0, 0 }, { 0, r2, 0 })
 		s:bone(name .. "c", name .. "b", { long[2], 0, 0 }, { 0, r3, 0 })
 	end
@@ -404,11 +409,38 @@ function Binding.pose(self: Book, o: Opts): { [string]: any }
 	return out
 end
 
+-- one loose page on its own: place as in leaves, curl as in pose. For a moment of a film
+function Binding.leafAt(self: Book, i: number, place: number, curl: number?, unseen: boolean?): Opts
+	local a1, a2, a3 = leafTurn(self, place)
+	local b1, b2, b3 = leafTurn(self, self.rests[i])
+	local e, k = if unseen then "hold" else nil, curl or 0
+	return {
+		["Leaf" .. i] = { 0, a1 - b1, 0, e = e },
+		["Leaf" .. i .. "b"] = { 0, a2 - b2 + k, 0, e = e },
+		["Leaf" .. i .. "c"] = { 0, a3 - b3 + k * 1.3, 0, e = e },
+	}
+end
+
 -- Things that stand on the spine (a tree, an umbrella) move to the middle of the shut book and keep facing the reader.
 function Binding.mid(self: Book, open: number?, more: any?): any
 	local shut = 1 - math.clamp(open or 1, 0, 1)
 	local o: any = more or {}
 	return { o[1] or 0, (o[2] or 0) - 90 * shut, o[3] or 0, x = o.x or 0, y = o.y or 0, z = (o.z or 0) - self.size.w / 2 * shut }
+end
+
+-- Things that fly around the book on their own (a quill). They hang on the bone Book; at is a place seen by the reader:
+-- x left, y up, z away from the reader, from the middle of the book whether it is open or shut.
+function Binding.free(self: Book, open: number?, at: { number }): any
+	local shut = 1 - math.clamp(open or 1, 0, 1)
+	local a = rad(-90 * shut)
+	local x, z = at[1] - self.size.w / 2 * shut, at[3]
+	return { 0, -90 * shut, 0, x = x * math.cos(a) + z * math.sin(a), y = at[2], z = -x * math.sin(a) + z * math.cos(a) }
+end
+-- a place on the open page, seen from the middle of the book. side 1 is the page on the reader's left
+function Binding.onPage(self: Book, side: number, u: number, y: number, lift: number?): { number }
+	local at = self:spot(side, u, y, lift)
+	local v = CFrame.new(side * self.size.thick / 2, 0, 0) * CFrame.Angles(0, rad(side * self.lean), 0) * Vector3.new(at[1], at[2], at[3])
+	return { v.X, v.Y, v.Z }
 end
 
 -- A clip told in moments. Name only what changes; what is left out of the first and last moment is as built.
@@ -469,6 +501,7 @@ end
 -- waves for loose pages moving in a light wind
 function Binding.flutter(self: Book, amount: number, period: number, waves: { { any } }?): { { any } }
 	local out = waves or {}
+	amount *= 0.4 -- the pages lie close: a bigger wave would dip one into the next
 	for i in self.rests do
 		table.insert(out, { "Leaf" .. i, "ry", amount, period * (1 + 0.17 * i), i * 0.23 })
 		table.insert(out, { "Leaf" .. i .. "b", "ry", amount * 1.1, period * (1 + 0.17 * i), i * 0.23 - 0.14 })

@@ -3,16 +3,89 @@
 -- Habit: the flame hops from match to match, and the book jumps when it does.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
+local Ink = require(script.Parent.Shared.Ink)
 
 local FIRE, LIGHT, HOT = Color3.fromHex("FF7A1A"), Color3.fromHex("FFC04A"), Color3.fromHex("FFF0B8")
+local RED, COAL = Color3.fromHex("B3271C"), Color3.fromHex("3A2520")
+local WOOD, BROWN = Color3.fromHex("C98F4C"), Color3.fromHex("A9834F")
 local FAN = { 46, 23, 0, -23, -46, 66, -66 }
+
+-- ───── what the pages show ─────
+-- 1: a match is struck again and again, and lights the fire on the other page
+local function strike(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local x = (t / 2.2) % 1
+	local go = math.clamp(x / 0.22, 0, 1) ^ 2 -- the stroke
+	local lit = math.clamp((x - 0.2) * 8, 0, 1) * math.clamp((1 - x) * 5, 0, 1) * k
+	l:line(-0.95, -0.95, -0.95 + 1.9 * k, -0.95, 0.3, COAL)
+	local hx, hy = -0.6 + go * 1.05, -0.66 + math.max(0, x - 0.22) * 0.35
+	if k > 0.4 then
+		l:line(hx, hy, hx - 0.62, hy + 1.45, 0.17, WOOD, 1, 0.02)
+		l:oval(hx, hy, 0.34, 0.42, 20, RED, 1, 0.034)
+		if lit > 0.05 then
+			l:flame(hx, hy - 0.05, 1.35 * lit, t, FIRE, LIGHT, HOT)
+		end
+	end
+	local fire = k * (0.75 + 0.45 * lit)
+	r:line(-0.7 * k, -0.82, 0.7 * k, -1.1, 0.24, WOOD)
+	r:line(-0.7 * k, -1.1, 0.7 * k, -0.82, 0.24, COAL, 1, 0.02)
+	r:flame(0, -0.85, 1.9 * fire, t + 3, FIRE, LIGHT, HOT)
+end
+-- 2: a sun that turns, and sparks that dance to it
+local function sun(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local beat = 1 + 0.08 * math.sin(t * 5)
+	for i = 1, 8 do
+		local a = t * 0.9 + i * math.pi / 4
+		local long = (if i % 2 == 0 then 0.98 else 0.8) * beat * k
+		if long > 0.6 then
+			l:line(math.cos(a) * 0.6, math.sin(a) * 0.6, math.cos(a) * long, math.sin(a) * long, 0.2, if i % 2 == 0 then RED else FIRE)
+		end
+	end
+	l:oval(0, 0, 0.95 * k * beat, 0.95 * k * beat, 0, FIRE, 1, 0.012)
+	l:oval(0, 0, 0.6 * k, 0.6 * k, 0, LIGHT, 1, 0.03, "neon")
+	for i = 1, 6 do
+		local x = (t * 0.42 + i / 6) % 1
+		local a = i * 2.4 + t * 1.3
+		local size = 0.34 * math.sin(x * math.pi) * k
+		r:oval(math.cos(a) * (0.2 + x * 0.55), -0.8 + x * 1.9, size, size * 1.5, a * 40, if i % 2 == 0 then FIRE else RED, 1, 0.01)
+	end
+	r:flame(0, -1.1, 0.8 * k, t, FIRE, LIGHT, HOT)
+end
+-- 3: a rocket climbs the left page and bursts on the right
+local function rocket(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	-- it never lands: sparks rush down past it
+	for i = 1, 5 do
+		local go = (t * 1.1 + i * 0.2) % 1
+		local x = -0.84 + ((i * 0.618) % 1) * 1.68
+		l:line(x, 1 - go * 1.8, x, 0.74 - go * 1.8, 0.1, FIRE, k * math.sin(go * math.pi))
+	end
+	local x, y = math.sin(t * 2.3) * 0.1, 0.06 + math.sin(t * 3.1) * 0.09
+	local beat = 1 + 0.18 * math.sin(t * 23)
+	l:petal(x, y - 0.34, 0.8 * beat * k, 0.42, -90 + math.sin(t * 9) * 6, FIRE, 1, 0.006, "neon")
+	l:petal(x, y - 0.34, 0.5 * beat * k, 0.24, -90, LIGHT, 1, 0.012, "neon")
+	l:petal(x - 0.1, y - 0.06, 0.56 * k, 0.24, 236, COAL, 1, 0.008)
+	l:petal(x + 0.1, y - 0.06, 0.56 * k, 0.24, -56, COAL, 1, 0.008)
+	l:box(x, y, 0.42 * k, 0.8 * k, 0, RED, 1, 0.018)
+	l:petal(x, y + 0.16, 0.74 * k, 0.46, 90, COAL, 1, 0.024)
+	l:oval(x, y - 0.04, 0.24 * k, 0.24 * k, 0, LIGHT, 1, 0.034)
+	-- two bursts take turns
+	for j = 0, 1 do
+		local go = (t / 1.5 + j * 0.5) % 1
+		local out = 1 - (1 - go) ^ 3
+		local cx, cy = if j == 0 then -0.26 else 0.3, if j == 0 then 0.36 else -0.34
+		for i = 1, 8 do
+			local a = i * math.pi / 4 + 0.3 + j
+			local near, far = 0.08 + out * 0.36, 0.14 + out * (if i % 2 == 0 then 0.66 else 0.54)
+			r:line(cx + math.cos(a) * near, cy + math.sin(a) * near, cx + math.cos(a) * far, cy + math.sin(a) * far, 0.17 * (1.25 - go), if (i + j) % 2 == 0 then FIRE else RED, k * math.min(1, (1 - go) * 3), 0.01 * j)
+		end
+	end
+end
 
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local matches = if rank >= 2 then 7 else 5
 	s:palette({
 		card = "CF3220", cardDeep = "84201A", cream = "F6DFB2", striker = "35262C", grit = "7A5A50", brass = if rank >= 4 then "FFC23C" else "DE9A38", brassPale = "FFE39A",
-		wood = "F0D09A", tip = "A3231B", page = "FBEBCB", pageEdge = "E0C08C", pageLine = "A9834F", ember = "FF7A1A", flame = "FFB63E", hot = "FFF0B8", fuse = "D9B98A",
+		wood = "F0D09A", tip = "A3231B", page = "F2DDB4", pageEdge = "E0C08C", pageLine = "A9834F", ember = "FF7A1A", flame = "FFB63E", hot = "FFF0B8", fuse = "D9B98A",
 	})
 	local b = Binding.new(s, { w = 1.72, thick = 0.52, pw = 1.5, ph = 1.92, py = -0.06, lean = 20 })
 
@@ -95,18 +168,6 @@ return function(s: Kit.Builder, tier: number?)
 		s:ball(m, { 0.27, 0.36, 0.27 }, { 0, long + 0.06, 0 }, "tip")
 	end
 
-	-- drawings on the pages: how to strike a light
-	b:script({ { 1, 0.76, 0.62, 0.92 }, { 1, 0.62, 0.62, 0.84 }, { 1, -0.72, 0.62, 0.92 }, { -1, -0.5, 0.28, 0.54 }, { -1, -0.5, 0.6, 0.92 }, { -1, -0.66, 0.28, 0.54 }, { -1, -0.66, 0.6, 0.84 } }, "pageLine", { d = 3 })
-	b:dot(1, 0.76, -0.02, 0.66, "ember", { d = 2 })
-	b:dot(1, 0.76, -0.02, 0.56, "page", { d = 2, up = 0.024 })
-	b:petal(1, 0.76, -0.27, 0.76, 0.1, 0.32, "ember", { d = 2, up = 0.036 })
-	b:petal(1, 0.76, -0.06, 0.74, 0.27, 0.16, "ember", { d = 2, up = 0.036 })
-	b:petal(1, 0.76, -0.24, 0.76, -0.03, 0.18, "hot", { mat = "neon", d = 2, up = 0.055 })
-	b:ink(-1, 0.6, -0.24, 0.84, 0.36, 0.09, "tip", { d = 2 })
-	b:dot(-1, 0.86, 0.42, 0.22, "ember", { mat = "neon", d = 2 })
-	b:ink(-1, 0.66, 0.5, 0.74, 0.62, 0.05, "ember", { mat = "neon", d = 3 })
-	b:ink(-1, 0.86, 0.6, 0.87, 0.76, 0.05, "ember", { mat = "neon", d = 3 })
-
 	-- the bookmark is a fuse
 	local fuse = s:chain("Fuse", "Spine", 4, { 0.08, -1.06, 0.06 }, { 0, -0.27, 0 })
 	for _, bone in fuse do
@@ -145,13 +206,20 @@ return function(s: Kit.Builder, tier: number?)
 		return o
 	end
 
+	-- the flame hops to the next match and the book jumps with it: Ink.z counts the matches
+	local function hop(at: number): (any, any, any)
+		return { at - 0.12, { pitch = 7, y = -0.07 } }, { at, { pitch = 13, y = 0.16 }, e = "out" }, { at + 0.24, { pitch = 10 }, e = "smooth" }
+	end
+	local h1, h2, h3 = hop(1.5)
+	local g1, g2, g3 = hop(4.5)
+	local j1, j2, j3 = hop(7.5)
 	b:film("idle", {
-		length = 4, loop = true,
-		waves = b:flutter(3, 1.3, {
-			{ "Book", "y", 0.1, 2 }, { "Book", "rz", 2.2, 4, 0.1 }, { "CoverF", "ry", 3, 2, 0.1 }, { "CoverB", "ry", -3, 2, 0.1 }, { "Comb", "rz", 3, 1.33 },
+		length = 9, loop = true,
+		waves = b:flutter(2.2, 1.3, {
+			{ "Book", "y", 0.1, 3 }, { "Book", "rz", 2.6, 4.5, 0.1 }, { "CoverF", "ry", 3, 3, 0.1 }, { "CoverB", "ry", -3, 3, 0.1 }, { "Comb", "rz", 4, 1.5 },
 			{ "M1", "rz", 2, 0.8 }, { "M5", "rz", 2, 0.8, 0.4 }, { "M3", "rx", 3, 1 },
 		}),
-	}, { { 0, { pitch = 10 } }, { 1.85, { pitch = 10 } }, { 1.96, { pitch = 7, y = -0.07 } }, { 2.08, { pitch = 13, y = 0.14 }, e = "out" }, { 2.3, { pitch = 10 }, e = "smooth" }, { 4, { pitch = 10 } } })
+	}, Ink.turning(b, 9, { { 0, { pitch = 10 } }, h1, h2, h3, g1, g2, g3, j1, j2, j3, { 9, { pitch = 10 } } }, { { 2.1, 1 }, { 5.0, 2 }, { 8.0, 1, 0.75 } }))
 
 	b:film("rest", {
 		length = 4, loop = true, waves = { { "Book", "y", 0.07, 2 }, { "Book", "ry", 7, 4 } },
@@ -203,6 +271,7 @@ return function(s: Kit.Builder, tier: number?)
 	s:aura(function(d, t, c)
 		local all, heat, bits = Binding.drive(c)
 		local power = c.power
+		Ink.show(b, d, t, c, { strike, sun, rocket }, { hot = all, shine = LIGHT, words = BROWN })
 		local turn = t / 2.6
 		local now, x = math.floor(turn) % 5 + 1, turn % 1
 		for i = 1, matches do

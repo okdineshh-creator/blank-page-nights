@@ -3,6 +3,7 @@
 -- Habit: it looks out, looks around, and ducks the moment anyone looks back. Shut, it peeks through the crack.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
+local Ink = require(script.Parent.Shared.Ink)
 
 local WATER, PALE, DEEP, PINK = Color3.fromHex("1FA2FF"), Color3.fromHex("A6E6FF"), Color3.fromHex("1466C4"), Color3.fromHex("FFB3A0")
 -- the four arms: name, side, first turn, then how each joint bends
@@ -13,6 +14,62 @@ local ARMS = {
 -- length of each rib from the middle one outward
 local LONG = { 2.08, 2.03, 1.88, 1.64 }
 
+local INK, CORAL, LINE = Color3.fromHex("14506E"), Color3.fromHex("F0604C"), Color3.fromHex("3D8AA0")
+
+-- ───── what the pages show ─────
+local function fish(p: Ink.Pen, x: number, y: number, long: number, t: number, color: Color3, k: number)
+	if x > -0.95 and x < 0.95 then
+		local wag = math.sin(t * 11 + y * 5) * 16
+		p:oval(x, y, long, long * 0.52, wag * 0.25, color, k, 0.01)
+		p:petal(x - long * 0.36, y, long * 0.46, long * 0.24, 152 + wag, color, k, 0.012)
+		p:petal(x - long * 0.36, y, long * 0.46, long * 0.24, 208 + wag, color, k, 0.012)
+		p:oval(x + long * 0.27, y + long * 0.07, 0.11, 0.11, 0, INK, k, 0.05)
+	end
+end
+-- 1: a shoal swims from one page to the other
+local function shoal(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	for i, f in { { 0, 0.42, 0.72 }, { 0.19, -0.1, 0.92 }, { 0.42, -0.72, 0.62 }, { 0.6, 0.62, 0.6 } } do
+		local x = ((t / 5.2 + f[1]) % 1) * 4.8 - 1.5
+		local y = f[2] + math.sin(t * 2 + i * 2) * 0.12
+		local color = if i % 2 == 0 then CORAL else WATER
+		fish(l, x, y, f[3], t, color, k)
+		fish(r, x - 2.1, y, f[3], t, color, k)
+	end
+	for i = 1, 4 do
+		local x = (t * 0.5 + i * 0.27) % 1
+		local p = if i % 2 == 0 then l else r
+		p:arc(-0.7 + i * 0.32, -0.95 + x * 1.9, 0.07 + 0.05 * (i % 3), 0, 360, 5, 0.05, INK, k, math.sin(x * math.pi))
+	end
+end
+-- 2: a whale breathes out, and the tail of another one slaps the water
+local function whale(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	for n, p in { l, r } do
+		local points = {}
+		for i = 0, 6 do
+			local x = -0.95 + i * 0.316
+			points[i + 1] = { x, -0.62 + math.sin(x * 5 - t * 2.4 + n) * 0.09 }
+		end
+		p:trace(points, 0.16, WATER, k, 1, 0.03)
+	end
+	local rise = math.sin(t * 1.4) * 0.09
+	l:oval(-0.05, -0.36 + rise, 1.4 * k, 0.8 * k, 0, INK, 1, 0.01)
+	l:petal(0.45, -0.3 + rise, 0.55 * k, 0.2, 38, INK, 1, 0.012)
+	l:petal(0.78, 0.02 + rise, 0.34 * k, 0.17, 10, INK, 1, 0.014)
+	l:petal(0.78, 0.02 + rise, 0.34 * k, 0.17, 100, INK, 1, 0.014)
+	l:oval(-0.46, -0.3 + rise, 0.12, 0.12, 0, PALE, k, 0.05)
+	local blow = math.clamp(math.sin(t * 1.4 + 0.6) * 1.6, 0, 1) * k
+	for i = -1, 1 do
+		l:trace({ { -0.22, 0.06 + rise }, { -0.22 + i * 0.12, 0.42 + rise }, { -0.22 + i * 0.36, 0.72 - math.abs(i) * 0.16 + rise } }, 0.12, WATER, blow)
+	end
+	local slap = math.abs(math.sin(t * 1.9))
+	r:line(0, -0.6, 0.04, -0.6 + 0.9 * k, 0.26, INK, 1, 0.01)
+	r:petal(0.04, 0.24, 0.8 * k, 0.34, 28 + slap * 26, INK, 1, 0.014)
+	r:petal(0.04, 0.24, 0.8 * k, 0.34, 152 - slap * 26, INK, 1, 0.014)
+	for i = -1, 1, 2 do
+		r:oval(i * (0.4 + slap * 0.25), -0.3 + slap * 0.36, 0.15, 0.2, i * 30, WATER, k * (1 - slap * 0.6))
+	end
+end
+
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
 	local lit = rank >= 2
@@ -22,7 +79,7 @@ return function(s: Kit.Builder, tier: number?)
 		star = "FFB52E", starDeep = "F08A1C", barnacle = "F3E3D3", skin = "2B7FE3", skinPale = "5FB2FF", sucker = if lit then "8FE6FF" else "C9ECFF", eye = if lit then "FFE45C" else "FFF3B8", pupil = "10162E", coral = "FF5D7A", coralPale = "FF9DB0",
 		page = "CFE6E2", pageEdge = "86B8BC", pageLine = "3D8AA0", ink = "1F6FA8", foam = "F2FDFF", leafA = "3F9E63", leafB = "2B7C5B",
 	})
-	local b = Binding.new(s, { w = 2.0, thick = 0.6, pw = 1.48, ph = 1.7, lean = 20, leaves = { 0.82, 0.58, -0.56, -0.82 } })
+	local b = Binding.new(s, { w = 2.0, thick = 0.6, pw = 1.48, ph = 1.7, lean = 20, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 
 	b:both(function(p, side)
 		p:disc(0.98, 0, 2.2, 0.07, 0.14, "shellDeep")
@@ -127,22 +184,6 @@ return function(s: Kit.Builder, tier: number?)
 		end
 	end
 
-	-- drawings: a wave on one page, a fish on the other
-	b:write(2, { { 0.62, 0.34, 0.9 }, { -0.5, 0.34, 0.9 }, { -0.64, 0.34, 0.7 } }, "pageLine")
-	b:write(3, { { 0.62, 0.34, 0.76 }, { 0.48, 0.34, 0.9 }, { -0.62, 0.34, 0.82 } }, "pageLine")
-	local flat = { d = 2, shadow = false, line = false }
-	local p2, z2 = b:leaf(2)
-	for i = 0, 2 do
-		p2:oval(0.02 + i * 0.18, -0.2 + (i % 2) * 0.02, 0.24 + i * 0.18, 0.04 + i * 0.12, 0.16, z2, 0.045, if i == 1 then "skinPale" else "ink", flat)
-	end
-	p2:disc(0.5, 0.28, 0.18, z2, 0.024, "ink", flat)
-	local p3, z3 = b:leaf(3)
-	p3:oval(0.08, -0.06, 0.5, 0.06, 0.26, z3, 0.05, "tip", flat)
-	p3:tri({ 0.44, 0.02 }, { 0.64, 0.18 }, { 0.62, -0.12 }, z3, 0.024, "tip", flat)
-	p3:disc(0.17, 0.0, 0.06, z3 * 1.6, 0.024, "pupil", flat)
-	p3:disc(0.1, 0.24, 0.1, z3, 0.024, "ink", flat)
-	p3:disc(0.18, 0.36, 0.07, z3, 0.024, "ink", flat)
-
 	-- seaweed bookmark
 	local weed = s:chain("Weed", "Spine", 5, { 0.05, -1.0, 0.05 }, { 0, -0.27, 0 })
 	for i, bone in weed do
@@ -186,10 +227,10 @@ return function(s: Kit.Builder, tier: number?)
 		table.insert(waves, { arm[1] .. 2, "rx", 9, 2, k * 0.27 })
 		table.insert(sway, { arm[1] .. 4, "rx", 12, 1.5, k * 0.2 })
 	end
-	b:film("idle", { length = 6, loop = true, waves = b:flutter(3, 2, waves) }, {
+	b:film("idle", { length = 6, loop = true, waves = b:flutter(3, 2, waves) }, Ink.turning(b, 6, {
 		{ 0, it({ pitch = 10 }, 0) }, { 0.7, it({ pitch = 10 }, 0) }, { 1.2, it({ pitch = 10 }, 1, 0, 6), e = "back" }, { 1.9, it({ pitch = 10 }, 1.05, 30, 4) }, { 2.8, it({ pitch = 10 }, 1.05, 30, 4) }, { 3.3, it({ pitch = 10 }, 1.05, -30, 8) },
 		{ 4.2, it({ pitch = 10 }, 1.05, -30, 8) }, { 4.6, it({ pitch = 10 }, 1.15, 0, 12) }, { 5.0, it({ pitch = 10 }, 1.15, 0, 12) }, { 5.16, it({ pitch = 12, y = -0.03 }, -0.05, 0, -10, 34), e = "in" }, { 6, it({ pitch = 10 }, 0) },
-	})
+	}, { { 0.15, 1, 0.8 }, { 5.0, 1, 0.8 } }))
 	b:film("rest", { length = 6, loop = true, waves = sway }, {
 		{ 0, shut({}) }, { 1.6, shut({}) }, { 2.1, shut({ open = 0.2, spark = { 0.3, 0, 0 } }, 0.7) }, { 3.5, shut({ open = 0.2, spark = { 0.3, 0, 0 } }, 0.78) }, { 3.64, shut({ open = 0, y = -0.05, spark = { 0.2, 0, 1 } }, 0), e = "in" }, { 3.8, shut({ open = 0.03, y = 0.03 }), e = "out" }, { 4, shut({}), e = "in" }, { 6, shut({}) },
 	})
@@ -222,6 +263,7 @@ return function(s: Kit.Builder, tier: number?)
 	-- ───── aura: bubbles, spray and little lights that swim ─────
 	s:aura(function(d, t, c)
 		local tide, ring, spray = Binding.drive(c)
+		Ink.show(b, d, t, c, { shoal, whale }, { hot = tide, shine = WATER, words = LINE })
 		local power, open = c.power, Binding.ajar(c)
 		local spine = c.bone("Spine")
 		local n = if d.low then 4 else 8 + rank

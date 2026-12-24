@@ -3,10 +3,87 @@
 -- Habit: it swings on a yoke nobody holds, and rings a little at the end of every swing.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
+local Ink = require(script.Parent.Shared.Ink)
 local Ease = Kit.Ease
 
 local GOLD, LIGHT, DEEP, ROSE = Color3.fromHex("FFC83F"), Color3.fromHex("FFF0B3"), Color3.fromHex("C97F12"), Color3.fromHex("FF7E8A")
 local BRASS = Color3.fromHex("E9A62F")
+
+local INK, LINE = Color3.fromHex("5A2F55"), Color3.fromHex("9B7F55")
+
+-- ───── what the pages show ─────
+-- 1: a tune. The lines wave and the notes hop along them, one after the other
+local function tune(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	for n, p in { l, r } do
+		local function wave(x: number): number
+			return math.sin((x + (n - 1) * 2.1) * 1.9 - t * 2.6) * 0.17
+		end
+		for i = 0, 2 do
+			local points = {}
+			for j = 0, 4 do
+				local x = -0.95 + j * 0.475
+				points[j + 1] = { x, -0.62 + i * 0.46 + wave(x) }
+			end
+			p:trace(points, 0.08, LINE, k)
+		end
+		for i = 1, 3 do
+			local x = -0.66 + (i - 1) * 0.62
+			local hop = math.max(0, math.sin(t * 4.49 - (i + (n - 1) * 3) * 1.047))
+			local y = -0.62 + ((i * 2 + n) % 3) * 0.46 + wave(x) + hop * 0.3
+			local big = (1 + hop * 0.3) * k
+			local color = if hop > 0.5 then GOLD:Lerp(ROSE, 0.45) else INK
+			p:oval(x, y, 0.38 * big, 0.29 * big, 24, color, 1, 0.02)
+			p:line(x + 0.14 * big, y + 0.04, x + 0.14 * big, y + 0.62 * big, 0.1, color, 1, 0.02)
+			p:line(x + 0.14 * big, y + 0.62 * big, x + 0.36 * big, y + 0.42 * big, 0.12, color, 1, 0.02)
+		end
+	end
+end
+-- 2: a bell swings on one page, a small bird sings along on the other
+local function sing(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local turn = math.sin(t * 2.244) * 30
+	local cos, sin = math.cos(math.rad(turn)), math.sin(math.rad(turn))
+	local function at(x: number, y: number): (number, number)
+		return x * cos - y * sin, 0.8 + x * sin + y * cos
+	end
+	l:line(-0.6, 0.88, 0.6, 0.88, 0.16, INK, k)
+	local cx, cy = at(-sin * 0.5, -1.36)
+	l:oval(cx, cy, 0.26, 0.26, 0, ROSE, k)
+	local x, y = at(0, -0.62)
+	l:oval(x, y, 0.78 * k, 1.08 * k, turn, BRASS, 1, 0.012)
+	x, y = at(0, -0.94)
+	l:box(x, y, 0.98 * k, 0.5 * k, turn, BRASS, 1, 0.016)
+	x, y = at(0, -1.16)
+	l:box(x, y, 1.18 * k, 0.17 * k, turn, INK, 1, 0.022)
+	x, y = at(0, -0.72)
+	l:box(x, y, 0.8 * k, 0.12 * k, turn, INK, 1, 0.022)
+	-- it rings at the end of every swing
+	for side = -1, 1, 2 do
+		local loud = math.clamp(side * sin * 3 - 0.5, 0, 1)
+		if loud > 0.05 then
+			local a = if side > 0 then 0 else 180
+			l:arc(side * 0.5, -0.1, 0.26 + 0.1 * loud, a - 40, a + 40, 2, 0.1, ROSE, k, loud)
+		end
+	end
+	local beat = math.abs(math.sin(t * 4.49))
+	local up = beat * 0.09
+	r:line(-0.9, -0.68, 0.9, -0.62, 0.12, LINE, k)
+	r:line(0.0, -0.3, -0.04, -0.64, 0.08, INK, k)
+	r:line(0.18, -0.3, 0.18, -0.64, 0.08, INK, k)
+	r:petal(0.38, -0.12 + up, 0.62 * k, 0.24, -24 + beat * 14, INK, 1, 0.01)
+	r:oval(0.12, -0.06 + up, 0.82 * k, 0.68 * k, -14, ROSE, 1, 0.014)
+	r:oval(-0.22, 0.3 + up, 0.52 * k, 0.5 * k, 0, ROSE, 1, 0.018)
+	r:petal(0.34, 0.06 + up, 0.5 * k, 0.28, 200 + beat * 26, GOLD, 1, 0.03)
+	r:oval(-0.28, 0.36 + up, 0.12, 0.14, 0, INK, k, 0.034)
+	r:petal(-0.42, 0.3 + up, 0.3 * k, 0.12, 176 - beat * 24, INK, 1, 0.02)
+	r:petal(-0.42, 0.26 + up, 0.24 * k, 0.1, 186 + beat * 26, INK, 1, 0.02)
+	for i = 1, 2 do
+		local go = (t * 0.55 + i * 0.5) % 1
+		local a = math.sin(go * math.pi) * k
+		local nx, ny = -0.6 + math.sin(go * 6 + i) * 0.14, 0.42 + go * 0.62
+		r:oval(nx, ny, 0.22, 0.17, 20, INK, a)
+		r:line(nx + 0.08, ny, nx + 0.08, ny + 0.32, 0.08, INK, a)
+	end
+end
 
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
@@ -17,7 +94,7 @@ return function(s: Kit.Builder, tier: number?)
 		wood = "7A3F4F", woodPale = "9C5566", iron = "3A3144", rope = "F3E2C0", red = "C23A55", pipe = if rank >= 1 then "FFE29A" else "E6C68A",
 		page = "EADDBB", pageEdge = "C2A974", pageLine = "9B7F55", note = if bright then "F09A28" else "5A2F55", ink = "5A2F55",
 	})
-	local b = Binding.new(s, { w = 1.9, thick = 0.54, pw = 1.36, ph = 1.68, py = -0.12, lean = 18, leaves = { 0.5, 0.17, -0.2, -0.52 } })
+	local b = Binding.new(s, { w = 1.9, thick = 0.54, pw = 1.36, ph = 1.68, py = -0.12, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 	local metal: any = { mat = "metal" }
 
 	b:both(function(p, side)
@@ -96,18 +173,6 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	s:sway(rope, { stiff = 34, damp = 3.6, lift = 55, wind = 7 })
 
-	-- drawings: music
-	local flat = { d = 2, shadow = false, line = false }
-	local lit = { d = 2, shadow = false, line = false, mat = if bright then "neon" else "smooth" }
-	for _, i in { 2, 3 } do
-		b:write(i, { { 0.5, 0.3, 0.94 }, { 0.4, 0.3, 0.94 }, { 0.3, 0.3, 0.94 }, { -0.3, 0.3, 0.94 }, { -0.4, 0.3, 0.94 }, { -0.5, 0.3, 0.94 } }, "pageLine", { high = 0.022, d = 3 })
-		local p, z = b:leaf(i)
-		for k, q in (if i == 2 then { { 0.08, 0.34 }, { 0.34, 0.44 }, { 0.2, -0.46 }, { 0.46, -0.32 } } else { { 0.12, -0.36 }, { 0.4, -0.44 }, { 0.1, 0.46 }, { 0.42, 0.34 } }) :: { { number } } do
-			p:oval(q[1] - 0.07, q[2] - 0.02, q[1] + 0.07, q[2] + 0.03, 0.1, z * 1.3, 0.05, "note", lit)
-			p:plate(q[1] + 0.045, q[2], q[1] + 0.075, q[2] + 0.26, z * 1.3, 0.024, "note", if k % 2 == 1 then lit else flat)
-		end
-	end
-
 	-- ───── animation ─────
 	-- spark: x volume, y ring (0 to 1), z how many notes
 	-- swing: the whole bell turns about its yoke. clap: where the clapper is
@@ -123,10 +188,16 @@ return function(s: Kit.Builder, tier: number?)
 	local HOLD = function(y: number): any
 		return { 0, 0, 0, x = 0, y = y, z = 0, e = "hold" }
 	end
-	b:film("idle", { length = 2.8, loop = true, waves = b:flutter(3, 1.4, { { "CoverF", "ry", 3, 1.4 }, { "CoverB", "ry", -3, 1.4 } }) }, {
+	-- one swing there and back. The loop is two of them, so there is time to turn the page
+	local beat: { any } = {
 		{ 0, swing({ pitch = 9, spark = { 0.3, 0, 0 } }, 9, -15) }, { 0.7, swing({ pitch = 10, spark = { 0.1, 0.72, 0 } }, 0, 7), e = "lin" }, { 1.0, swing({ pitch = 10, spark = { 0, 1, 0 } }, -6.4, 13), e = "lin" }, { 1.4, swing({ pitch = 9, Spark = HOLD(0) }, -9, 15), e = "out" },
 		{ 2.1, swing({ pitch = 10, spark = { 0.1, 0.72, 0 } }, 0, -7), e = "lin" }, { 2.4, swing({ pitch = 10, spark = { 0, 1, 0 } }, 6.4, -13), e = "lin" }, { 2.8, swing({ pitch = 9, Spark = HOLD(0) }, 9, -15), e = "out" },
-	})
+	}
+	local tune2 = table.clone(beat)
+	for i = 2, #beat do
+		table.insert(tune2, { beat[i][1] + 2.8, beat[i][2], e = beat[i].e } :: any)
+	end
+	b:film("idle", { length = 5.6, loop = true, waves = b:flutter(3, 1.4, { { "CoverF", "ry", 3, 1.4 }, { "CoverB", "ry", -3, 1.4 } }) }, Ink.turning(b, 5.6, tune2, { { 0.9, 1, 0.75 }, { 3.9, 1, 0.75 } }))
 	b:film("rest", { length = 2.8, loop = true, waves = { { "Book", "ry", 4, 2.8 } } }, {
 		{ 0, swing({ open = 0 }, 5, -9) }, { 1.4, swing({ open = 0 }, -5, 9), e = "smooth" }, { 2.8, swing({ open = 0 }, 5, -9), e = "smooth" },
 	})
@@ -170,6 +241,7 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	s:aura(function(d, t, c)
 		local loud, ring, many = Binding.drive(c)
+		Ink.show(b, d, t, c, { tune, sing }, { hot = loud, shine = GOLD, words = LINE })
 		local power, open = c.power, Binding.ajar(c)
 		local spine = c.bone("Spine")
 		-- the mouth of the bell rings outward, flat like water

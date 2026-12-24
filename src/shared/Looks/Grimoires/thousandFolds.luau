@@ -3,10 +3,72 @@
 -- Habit: it gets bored of being a book. Every few seconds it is a star, then a crane, then a book again.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Binding = require(script.Parent.Shared.Binding)
+local Ink = require(script.Parent.Shared.Ink)
 local Ease = Kit.Ease
 
 local WHITE, RED, GOLD = Color3.fromHex("FFF6E2"), Color3.fromHex("E8415C"), Color3.fromHex("FFCB52")
 local PALE, LEAF = Color3.fromHex("EFE5D2"), Color3.fromHex("F0B23C")
+
+local INK, LINE = Color3.fromHex("98203A"), Color3.fromHex("A98F6B")
+
+-- ───── what the pages show ─────
+-- one sheet, eight corners: a square, a boat, a fish, a star
+local FOLDS: { { { number } } } = {
+	{ { -0.66, -0.66 }, { 0, -0.66 }, { 0.66, -0.66 }, { 0.66, 0 }, { 0.66, 0.66 }, { 0, 0.66 }, { -0.66, 0.66 }, { -0.66, 0 } },
+	{ { -0.46, -0.6 }, { 0, -0.6 }, { 0.46, -0.6 }, { 0.9, 0 }, { 0.34, 0 }, { 0, 0.82 }, { -0.34, 0 }, { -0.9, 0 } },
+	{ { -0.9, -0.46 }, { -0.36, -0.1 }, { 0.2, -0.54 }, { 0.88, 0 }, { 0.2, 0.54 }, { -0.36, 0.1 }, { -0.9, 0.46 }, { -0.66, 0 } },
+	{ { -0.22, -0.22 }, { 0, -0.92 }, { 0.22, -0.22 }, { 0.9, 0 }, { 0.22, 0.22 }, { 0, 0.92 }, { -0.22, 0.22 }, { -0.9, 0 } },
+}
+-- 1: the sheet folds itself into one thing after another, a crane tries its wings
+local function folding(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	local x = t / 1.15
+	local n = math.floor(x)
+	local f = math.clamp((x - n) * 2.6, 0, 1)
+	f = f * f * (3 - 2 * f)
+	local a, z = FOLDS[n % 4 + 1], FOLDS[(n + 1) % 4 + 1]
+	local fat = 1 - 0.24 * math.sin(f * math.pi)
+	local now = {}
+	for i = 1, 9 do
+		local p, q = a[(i - 1) % 8 + 1], z[(i - 1) % 8 + 1]
+		now[i] = { (p[1] + (q[1] - p[1]) * f) * fat, (p[2] + (q[2] - p[2]) * f) * fat }
+	end
+	l:trace({ now[2], now[6] }, 0.08, GOLD, k, 1, 0.004)
+	l:trace({ now[8], now[4] }, 0.08, GOLD, k, 1, 0.004)
+	l:trace(now, 0.17, if n % 2 == 0 then RED else INK, k, 1, 0.012)
+
+	local beat = math.sin(t * 5.2)
+	local y = -0.06 + beat * 0.1
+	r:line(-0.1, y - 0.2, -0.86, y + 0.24, 0.17, INK, k)
+	r:line(0.12, y - 0.2, 0.6, y + 0.44, 0.15, INK, k)
+	r:line(0.6, y + 0.44, 0.88, y + 0.24, 0.12, GOLD, k, 0.01)
+	r:oval(0.0, y - 0.24, 0.62 * k, 0.32 * k, 0, INK, 1, 0.012)
+	r:petal(0.06, y - 0.16, 1.0 * k, 0.4, 96 + beat * 34, GOLD, 1, 0.016)
+	r:petal(-0.02, y - 0.16, 1.0 * k, 0.42, 112 + beat * 40, RED, 1, 0.026)
+end
+-- 2: a pinwheel spins, paper dolls dance hand in hand
+local function party(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+	l:line(0, 0.15, 0.06, -1.05, 0.12, INK, k)
+	for i = 1, 4 do
+		local a = i * 90 - t * 170
+		l:petal(0, 0.18, 0.86 * k, 0.44, a, if i % 2 == 0 then RED else GOLD, 1, 0.012 + 0.003 * i)
+		l:petal(0, 0.18, 0.8 * k, 0.12, a + 20, INK, 1, 0.034)
+	end
+	l:oval(0, 0.18, 0.22, 0.22, 0, WHITE, k, 0.05)
+	for i = -1, 1 do
+		local hop = math.abs(math.sin(t * 4.4 + i * 1.3)) * 0.2
+		local x, y = i * 0.62, -0.32 + hop
+		local color = if i == 0 then INK else RED
+		local kick = math.sin(t * 4.4 + i * 1.3) * 0.1
+		r:oval(x, y + 0.72, 0.36 * k, 0.36 * k, 0, color)
+		r:line(x, y + 0.5, x - 0.17, y - 0.1, 0.18, color, k)
+		r:line(x, y + 0.5, x + 0.17, y - 0.1, 0.18, color, k)
+		r:line(x - 0.1, y - 0.1, x - 0.14 + kick, y - 0.42, 0.1, color, k)
+		r:line(x + 0.1, y - 0.1, x + 0.14 + kick, y - 0.42, 0.1, color, k)
+		if i < 1 then
+			r:line(x + 0.08, y + 0.3, x + 0.54, -0.02 + math.abs(math.sin(t * 4.4 + (i + 1) * 1.3)) * 0.2, 0.1, color, k)
+		end
+	end
+end
 
 return function(s: Kit.Builder, tier: number?)
 	local rank = tier or 0
@@ -15,7 +77,7 @@ return function(s: Kit.Builder, tier: number?)
 		paper = "EFE5D2", paperShade = "D9CBB2", crease = "BDAE93", lining = if gilded then "F6B93B" else "CE3650", liningDeep = if gilded then "C98A1E" else "98203A", gold = "F2B83F", goldPale = "FFE6A2", seal = "F2B83F", eye = "2A1B22",
 		page = "EADDBF", pageEdge = "C4AF85", pageLine = "A98F6B", ink = "98203A",
 	})
-	local b = Binding.new(s, { w = 1.5, thick = 0.5, pw = 1.34, ph = 1.94, lean = 16, leaves = { 0.54, 0.2, -0.22, -0.56 } })
+	local b = Binding.new(s, { w = 1.5, thick = 0.5, pw = 1.34, ph = 1.94, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 } })
 
 	-- a flap: red on the side that looks at the reader, white on the other. Folded away it shows its red side
 	local function flap(bone: string, a: { number }, c: { number }, tip: { number }, detail: number, glow: boolean?)
@@ -90,19 +152,6 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	s:sway(spring, { stiff = 40, damp = 3.4, lift = 60, wind = 9 })
 
-	-- drawings: folding plans
-	b:write(2, { { 0.74, 0.34, 0.9 }, { -0.62, 0.34, 0.9 }, { -0.76, 0.34, 0.66 } }, "pageLine")
-	b:write(3, { { 0.74, 0.34, 0.7 }, { 0.6, 0.34, 0.9 }, { -0.76, 0.34, 0.84 } }, "pageLine")
-	local flat = { d = 2, shadow = false, line = false }
-	local p2, z2 = b:leaf(2)
-	p2:plate(0.02, -0.34, 0.56, 0.2, z2, 0.02, "lining", flat)
-	p2:tri({ 0.05, 0.17 }, { 0.53, 0.17 }, { 0.29, -0.07 }, z2 * 1.4, 0.022, "paper", flat)
-	p2:tri({ 0.05, -0.31 }, { 0.53, -0.31 }, { 0.29, -0.07 }, z2 * 1.4, 0.022, "goldPale", flat)
-	local p3, z3 = b:leaf(3)
-	p3:tri({ 0.02, 0.26 }, { 0.3, -0.02 }, { 0.42, 0.24 }, z3, 0.022, "ink", flat)
-	p3:tri({ 0.2, 0.02 }, { 0.46, 0.04 }, { 0.26, -0.3 }, z3, 0.022, "lining", flat)
-	p3:bar(0.42, 0.02, 0.58, 0.3, 0.05, z3, 0.022, "ink", flat)
-
 	-- ───── animation ─────
 	-- spark: x paper magic, y ring (0 to 1), z cranes that fly
 	-- how far each flap is out: 0 folded onto the cover, 1 unfolded
@@ -125,10 +174,10 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	-- as built every flap lies open; a clip that ends as a book must say so
 	local waves: { { any } } = { { "Book", "y", 0.12, 2.5 }, { "Book", "rz", 2.5, 5 }, { "CoverF", "ry", 5, 2.5, 0.1 }, { "CoverB", "ry", -5, 2.5, 0.1 } }
-	b:film("idle", { length = 10, loop = true, waves = b:flutter(3, 1.6, waves) }, {
+	b:film("idle", { length = 10, loop = true, waves = b:flutter(3, 1.6, waves) }, Ink.turning(b, 10, {
 		{ 0, fold({ pitch = 10 }, BOOK) }, { 2.0, fold({ pitch = 10 }, BOOK) }, { 2.2, fold({ open = 0.86, pitch = 10, y = -0.06 }, BOOK, 8), e = "out" }, { 2.62, fold({ open = 1.1, pitch = 8, y = 0.14, spark = { 0.5, 0, 0 } }, STAR, -8), e = "back" }, { 2.9, fold({ open = 1.04, pitch = 8, spark = { 0.3, 0, 0 } }, STAR) }, { 4.6, fold({ open = 1.04, pitch = 8, roll = 6 }, STAR) }, { 4.9, fold({ open = 0.9, pitch = 10, roll = 0 }, BOOK), e = "smooth" },
 		{ 6.2, fold({ open = 1, pitch = 10 }, BOOK) }, { 6.4, fold({ open = 0.86, pitch = 14, y = -0.08 }, BOOK, 6), e = "out" }, { 6.85, fold({ open = 1.16, pitch = 2, y = 0.2, spark = { 0.5, 0, 0 } }, CRANE, -6), e = "back" }, { 7.25, fold({ open = 0.88, pitch = 4, y = 0.34 }, CRANE, 18), e = "smooth" }, { 7.65, fold({ open = 1.16, pitch = 2, y = 0.2 }, CRANE, -14), e = "smooth" }, { 8.05, fold({ open = 0.88, pitch = 4, y = 0.34 }, CRANE, 18), e = "smooth" }, { 8.45, fold({ open = 1.16, pitch = 2, y = 0.2 }, CRANE, -14), e = "smooth" }, { 8.8, fold({ open = 0.94, pitch = 6, y = 0.1 }, CRANE, 6), e = "smooth" }, { 9.15, fold({ open = 1.02, pitch = 10 }, BOOK), e = "smooth" }, { 10, fold({ pitch = 10 }, BOOK) },
-	})
+	}, { { 0.7, 1, 0.8 }, { 5.2, 1, 0.8 } }))
 	b:film("rest", { length = 5, loop = true, waves = { { "Book", "y", 0.09, 2.5 }, { "Book", "ry", 6, 5 } } }, {
 		{ 0, fold({ open = 0 }, BOOK) }, { 2.4, fold({ open = 0 }, BOOK) }, { 2.7, fold({ open = 0, y = 0.08, UpF = { 60, 0, 0 } }, BOOK), e = "back" }, { 3.4, fold({ open = 0 }, BOOK, 6), e = "smooth" }, { 5, fold({ open = 0 }, BOOK) },
 	})
@@ -171,6 +220,7 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	s:aura(function(d, t, c)
 		local magic, ring, flock = Binding.drive(c)
+		Ink.show(b, d, t, c, { folding, party }, { hot = magic, shine = GOLD, words = LINE })
 		local power = c.power
 		local spine = c.bone("Spine")
 		for i = 1, if d.low then 2 else 5 do
