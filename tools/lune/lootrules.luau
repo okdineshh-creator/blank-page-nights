@@ -19,6 +19,17 @@ return function(w, need)
 		end
 		return table.concat(t, ", ")
 	end
+	local function commas(n)
+		return (string.gsub(string.gsub(tostring(n), "(%d)(%d%d%d)$", "%1,%2"), "^,", ""))
+	end
+	-- "Fire brings Ember Hound, Water brings Drownlight, ..."
+	local function firsts()
+		local t = {}
+		for _, element in { "fire", "water", "earth", "air" } do
+			table.insert(t, `{Content.element[element].name} brings {Content.beast[G.First.beast[element]].name}`)
+		end
+		return table.concat(t, ", ")
+	end
 
 	w("## Loot and the bag")
 	w("Every enemy can leave loot on the ground. Walk over it and it flies into your bag; auto-farm collects by itself. Better loot has a taller light.")
@@ -33,14 +44,16 @@ return function(w, need)
 	w("")
 	w(`- Level 1 leaves mostly rank F, and every level is a little better. Strong enemies leave more: a small knight about {D.pieces.light}, a heavy one {D.pieces.heavy}, a boss {D.pieces.mid}, a captain or a wild beast {D.pieces.captain}. Any piece can jump a rank, and again.`)
 	w("- Every captain always leaves a **trophy**. That captain's own grimoire is forged from those.")
+	w(`- **Loot belongs to the level it dropped on.** Emblems from level 1 only forge at level 1, emblems from level 2 at level 2. You can always go back to an earlier level for more. Beasts fight on every level, and every emblem can be sold.`)
+	w(`- The last boss of a level leaves a **Devil Emblem** in {D.devil}% of fights. No luck and no item changes that. It is the only emblem that fits every level.`)
 	w(`- **The bag holds {G.Bag.base} pieces.** Ink buys {G.Bag.step} more places as often as you like. When it is full, a better piece takes the place of the worst one.`)
 	w("- **Go home and the bag is safe in your chest. Fall and everything in it is lost.** The chest itself has no limit and is never touched.")
-	w("- The merchant in the lobby buys loot for ink. The price follows your best level, so old loot stays worth something. You can let the lower ranks sell by themselves.")
+	w("- The merchant in the lobby buys loot for ink. The price follows the level the loot is from. You can let the lower ranks sell by themselves.")
 	w("")
 	w("## The forge")
 	w("### Beasts")
 	local F = G.Forge
-	w(`The forge has a ring of {F.sockets} sockets. Drag any loot you like into them: that is your emblems. An emblem takes {B.pieces / F.sockets} pieces ({B.firstPieces / F.sockets} for your very first beast), a captain's trophy goes in alone. Three dials move with every emblem, and each one decides one thing:`)
+	w(`The forge has a ring of {F.sockets} sockets. Drag any loot you like into them: that is your emblems. An emblem takes {B.pieces / F.sockets} pieces, a captain's trophy goes in alone. Three dials move with every emblem, and each one decides one thing:`)
 	w("")
 	w("| Dial | Comes from | Decides |")
 	w("|---|---|---|")
@@ -48,7 +61,11 @@ return function(w, need)
 	w(`| **Lean** | the elements of the emblems; a trophy calls {if F.trophy == 2 then "twice" else F.trophy .. " times"} as loud | which **kind** of beast of that rank comes, never the rank itself |`)
 	w(`| **Forge factor** | {F.link * 100}% for every two neighbours in the ring with the same element, and up to {F.work * 100}% for heating and striking well with your own hands | how **strong** the beast is, for good. Never how rare it is |`)
 	w("")
+	w(`At the forge you pick the level, and only emblems of that level go in. Every level makes the beast {F.level * 100}% stronger than the level before. When you forge the same beast on a later level, it moves up to that level.`)
+	w("")
 	w("The exact chance of every rank and of every beast stands beside the ring and changes with each emblem. The server rolls when you commit. The hammer work comes after that and only makes the beast stronger, so the chances you saw are the ones that count.")
+	w("")
+	w(`**The very first beast is sure.** Right after the grimoire and the clan the chest holds {G.First.emblems} Paper Scraps, and the forge has only {G.First.emblems} sockets open, one scrap each. It takes four steps by hand: lay in, heat, strike, open. The beast belongs to your grimoire: {firsts()}. It always starts with rank {G.First.rank}, so nobody has a better start than anybody else.`)
 	w("")
 	local start = { forges = 1, beasts = {} }
 	local ranks = { "F", "E", "D", "C", "B", "A", "S", "SS" }
@@ -77,8 +94,6 @@ return function(w, need)
 	row("One of each from Gear Tooth to Dawn Gem", { "gear", "bone", "feather", "horn", "gem" }, nil, 1)
 	row("**Ultra Luck**, luck 1", Mix.same("F"), "ultra", 1)
 	row("**Ultra Luck**, very high luck", Mix.same("SS"), "ultra", 1000)
-	w("")
-	w(`Your very first beast is at least a D.`)
 	w("")
 	w("| Beast | Rank | Called by |")
 	w("|---|---|---|")
@@ -128,8 +143,10 @@ return function(w, need)
 	w("|---|---|")
 	w(`| Everybody, always | **{Chance(plain)}** |`)
 	w(`| With Devil Ink from the Robux shop, for {B.devilInk.forges} forges | **{Chance(ink)}** |`)
+	w(`| With five Devil Emblems in the forge, {commas(B.rite.luck * 100)}% luck or more, and Devil Ink | **{Chance(B.rite.chance / 100)}** |`)
 	w("")
-	w("- Nothing you earn or get for free changes this chance: no emblem, luck level, Lucky Ink, Ultra Luck, hammer work, clan, ally, rebirth or gift. Nothing counts up to a devil and nothing promises one. The tests in tests/loot.luau prove it.")
+	w(`- All three must come together: five Devil Emblems, {commas(B.rite.luck * 100)}% luck on the dial, and Devil Ink. Without Devil Ink the emblems change nothing. {B.devilInk.forges} such forges bring a devil in about {math.floor((1 - (1 - B.rite.chance / 100) ^ B.devilInk.forges) * 1000 + 0.5) / 10}% of cases.`)
+	w("- Nothing you earn or get for free changes this chance by itself: no emblem, luck skill, Lucky Ink, Ultra Luck, hammer work, clan, ally, rebirth or gift. Nothing counts up to a devil and nothing promises one. The tests in tests/loot.luau prove it.")
 	w(`- Devil Ink costs Robux and is never given away. All {B.devilInk.forges} forges together bring a devil in about {math.floor((1 - (1 - ink) ^ B.devilInk.forges) * 1000 + 0.5) / 10}% of cases. The shop says so before you pay, and the forge shows the chance that counts right now.`)
 	w("- In countries that forbid paid random items it is hidden, and everybody there keeps the normal chance.")
 	w(`- A devil adds {B.power.devil} times your own power straight from the forge, a beast of rank SS once. It needs no upgrade: even at the last stage of its bond an SS beast adds {B.power.SS * need("Rules/Bond").strength(need("Config").Beast.maxStar)} times.`)
@@ -147,21 +164,40 @@ return function(w, need)
 		end
 	end
 	w("")
-	w("### Power-ups")
-	w("They never end and a rebirth does not touch them. When you run out of the loot they ask for, better pieces count too. That also goes for grimoires and stars.")
+	w("When you run out of the loot a grimoire or a star asks for, better pieces count too. Grimoires take loot of any level, a star takes loot of the level its beast is from.")
 	w("")
-	w("| Power-up | Each level | Paid with |")
+	w("### Skills")
+	w("You buy them with ink at the Skills stall in the lobby. They never end and a rebirth does not touch them. The price is in waves of ink on your best level.")
+	w("")
+	w("| Skill | Each level | First price |")
 	w("|---|---|---|")
 	for _, recipe in Content.recipes do
 		if recipe.kind == "power" then
 			local gain = if recipe.times then `{math.floor((recipe.times - 1) * 100 + 0.5)}% more, on top of all levels before` elseif recipe.unit == "%" then `{math.floor(recipe.adds * 100 + 0.5)}% more` else `{recipe.adds} more`
-			w(`| **{recipe.name}** | {recipe.line}: {gain} | {if recipe.price then "Ink" else "Loot, five levels for each rank"} |`)
+			w(`| **{recipe.name}** | {recipe.line}: {gain} | {if recipe.waves then `{recipe.waves} waves of ink` else `{recipe.price} ink`} |`)
 		end
 	end
 	w("")
-	w("### Luck")
-	w(`Your luck starts at 1. It grows with luck levels bought with ink ({G.Luck.step * 100}% each), with every enemy you beat (100 enemies 1%, 10,000 enemies 10%), with your clan, allies and gifts. The forge lists where it comes from.`)
+	w("### What the training stations find")
+	w(`Somebody who trains by hand finds an emblem about every {G.Find.every} seconds, always one of the level the station stands on. Robux stations find better ones. The page of a station shows both lists before you pay, and players in countries that forbid paid random items always get the chances of the free ones.`)
 	w("")
-	w("**For Robux:** Big Bag, Giant Bag, Loot Magnet, Double Loot, Lucky Ink, Ultra Luck and Devil Ink. Double Loot and the three inks touch chances, so Roblox counts them as paid random items: the exact numbers stand in the shop and at the forge, and players in countries that forbid them do not see them. Lucky Ink and Ultra Luck can also be earned by playing, Devil Ink can not. Loot itself is never sold.")
+	local Loot = need("Rules/Loot")
+	w("| Station on level 1 | " .. table.concat(ranks, " | ") .. " |")
+	w("|---|" .. string.rep("---|", #ranks))
+	for _, entry in { { "Free", "free" }, { "10 Robux", "robux10" }, { "20 Robux", "robux20" }, { "30 Robux", "robux30" }, { "59 Robux", "premium" } } do
+		local chance, cells = {}, {}
+		for _, odd in Loot.foundOdds(1, entry[2]) do
+			chance[odd.rank] = (chance[odd.rank] or 0) + odd.units
+		end
+		for _, rank in ranks do
+			table.insert(cells, percent(chance[rank] or 0))
+		end
+		w(`| {entry[1]} | {table.concat(cells, " | ")} |`)
+	end
+	w("")
+	w("### Luck")
+	w(`Your luck starts at 1. It grows with the Luck skill ({G.Luck.step * 100}% each), with every enemy you beat (100 enemies 1%, 10,000 enemies 10%), with your clan, allies and gifts. The forge lists where it comes from.`)
+	w("")
+	w("**For Robux:** Big Bag, Giant Bag, Loot Magnet, Double Loot, Lucky Ink, Ultra Luck, Devil Ink, Keep Your Power and the training stations. Double Loot and the three inks touch chances, so Roblox counts them as paid random items: the exact numbers stand in the shop and at the forge, and players in countries that forbid them do not see them. Lucky Ink and Ultra Luck can also be earned by playing, Devil Ink can not. Loot itself is never sold.")
 	w("")
 end

@@ -178,7 +178,7 @@ do
 		n.light += #Loot.drops(1, { kind = "knight", role = "light" }, 0, {}, rng)
 		local list = Loot.drops(6, { kind = "boss", captain = true, content = "ladyFrostpane" }, 1, {}, rng)
 		n.captain += #list
-		if not table.find(list, "frostTear") then
+		if not table.find(list, "frostTear.6") then
 			check("a captain always leaves the trophy", false)
 		end
 	end
@@ -198,12 +198,11 @@ local function chances(Content, Forge)
 					local ink = i % 2 == 0 -- every second time with Devil Ink from the shop
 					for _, start in { { forges = 0, beasts = {} }, { forges = 9, beasts = {} }, { forges = 900, beasts = { overlord = {} } } } do
 						local list = Forge.odds(start, recipe.id, if charm == "none" then nil else charm, luck, ink)
-						local sum, devil, high, small, top = 0, 0, 0, 0, 0
+						local sum, devil, high, top = 0, 0, 0, 0
 						for _, entry in list do
 							sum += entry.units
 							devil += if entry.devil then entry.units else 0
 							high += if entry.rank == "S" or entry.rank == "SS" then entry.units else 0
-							small += if entry.rank == "F" or entry.rank == "E" then entry.units else 0
 							top += if entry.rank == "SS" and not entry.devil then entry.units else 0
 							if entry.units < 0 or not Content.beast[entry.id] then
 								check(`{recipe.id} {charm} has only real entries`, false, entry.id)
@@ -216,14 +215,16 @@ local function chances(Content, Forge)
 							check(`{recipe.id} {charm} luck {luck} adds up to 100%`, false, sum)
 						end
 						-- exactly, not nearly: no luck, no charm and no number of forges may move it by the smallest step
-						if devil ~= (if ink then 100 else 10) then
+						if start.forges > 0 and devil ~= (if ink then 100 else 10) then
 							check(`a devil is 1 in 10,000, and 1 in 1,000 with Devil Ink ({recipe.id} {charm}, luck {luck})`, false, devil)
 						end
-						if charm == "ultra" then
+						if start.forges == 0 then
+							if #list ~= 1 or list[1].rank ~= "F" or devil ~= 0 then
+								check(`the very first beast is one sure beast ({recipe.id} {charm}, luck {luck})`, false, #list)
+							end
+						elseif charm == "ultra" then
 							check(`{recipe.id} ultra luck {luck} is S or SS for sure`, high == Total, high)
 							check(`{recipe.id} ultra luck {luck} gives SS a quarter or more`, top >= 0.249 * Total and top <= 0.42 * Total, top / Total)
-						elseif start.forges == 0 then
-							check("the first beast is D or better", small == 0, small)
 						else
 							check(`{recipe.id} {charm}: more luck never hurts`, high >= best, `{high} after {best}`)
 							best = high
@@ -238,7 +239,7 @@ chances(Content, Forge)
 
 -- ───────────────────────── the five emblems ─────────────────────────
 
--- Every mix there is, 8,568 of them, and what each emblem does.
+-- Every mix there is, 11,628 of them, and what each emblem does.
 local function emblems(Content, Mix)
 	local ids, F = {}, Content.grind.Forge
 	for _, item in Content.loot do
@@ -283,7 +284,7 @@ local function emblems(Content, Mix)
 						if sum ~= Total then
 							check("the chances of every mix add up to exactly 100%", false, `{table.concat(mix, " ")}: {sum}`)
 						end
-						if devilsOf(mix, luck, if charm == "none" then nil else charm, ink) ~= usual[ink] then
+						if Mix.devils(mix) < 5 and devilsOf(mix, luck, if charm == "none" then nil else charm, ink) ~= usual[ink] then
 							check("no emblem moves a devil, and none of them is called", false, table.concat(mix, " "))
 						end
 						local factor = Mix.factor(mix, 100)
@@ -295,7 +296,41 @@ local function emblems(Content, Mix)
 			end
 		end
 	end
-	check("every mix was looked at", n == 8568, n)
+	check("every mix was looked at", n == 11628, n)
+
+	-- five Devil Emblems, enough luck and Devil Ink: only all three together make 1 in 10
+	local rite, five = Content.grind.Beast.rite, table.create(5, "devilEmblem")
+	local four = table.clone(five)
+	four[3] = "gem"
+	for _, charm in charms do
+		for _, luck in { 0.01, 1, 1.2, 1.481, 1.482, 2, 7, 1e6 } do
+			local word = if charm == "none" then nil else charm
+			local enough = Mix.strength(luck, five, word) >= rite.luck
+			local free, inked = Mix.odds(start, five, word, luck, false), Mix.odds(start, five, word, luck, true)
+			local sum, devil = 0, 0
+			for _, entry in inked do
+				sum += entry.units
+				devil += if entry.devil then entry.units else 0
+			end
+			local wish = if enough then Total / 10 else Total / 1000
+			if sum ~= Total or devil ~= wish then
+				check(`five Devil Emblems with Devil Ink, luck {luck} {charm}`, false, `{devil} of {sum}, not {wish}`)
+			end
+			devil = 0
+			for _, entry in free do
+				devil += if entry.devil then entry.units else 0
+			end
+			if devil ~= Total / 10000 then
+				check(`five Devil Emblems without Devil Ink change nothing, luck {luck} {charm}`, false, devil)
+			end
+			if devilsOf(four, luck, word, true) ~= usual[true] then
+				check(`four Devil Emblems are not enough, luck {luck} {charm}`, false)
+			end
+		end
+	end
+	check("the dial shows 1,350% for five of them, times your own luck", math.abs(Mix.strength(1, five) - 13.5) < 1e-9 and Mix.strength(1.482, five) >= rite.luck and Mix.strength(1.481, five) < rite.luck)
+	check("one is an emblem by itself", same(Mix.needs(start, five), { devilEmblem = 5 }))
+	check("the quick way never takes them", not table.find(Mix.best({ forges = 3, loot = { devilEmblem = 9, scrap = 40 } }), "devilEmblem"))
 
 	-- a better emblem makes more luck, and every good rank likelier
 	local plain = { "scrap", "shard", "gear", "bone", "feather", "scale", "horn", "gem" }
@@ -364,7 +399,7 @@ local function emblems(Content, Mix)
 				local five = table.create(5, item.id)
 				-- the same luck from another element
 				local other = if item.trophy then Mix.same(item.rank) else nil
-				local toward, loud = Mix.toward(five)
+				local toward, loud = Mix.toward(five, start)
 				check(`{item.name} calls {beast.name}`, toward == item.element and loud == 1, toward)
 				if other and Content.lootItem[other[1]].element ~= item.element then
 					check(`{beast.name} listens to {item.name}`, share(five, beast.id) > share(other, beast.id), share(five, beast.id))
@@ -404,11 +439,141 @@ local function emblems(Content, Mix)
 	end
 	check("five scraps are 100% luck", math.abs(luck - 1) < 1e-9, luck)
 	check("five sockets have to be full", Mix.can({ forges = 1, loot = { scrap = 99 } }, table.create(4, "scrap")) == false and Mix.can({ forges = 1, loot = { scrap = 99 } }, table.create(5, "scrap")) == true)
-	check("each emblem is paid", same(Mix.needs({ forges = 1 }, { "scrap", "gem", "scrap", "bellTongue", "gem" }), { scrap = 8, gem = 8, bellTongue = 1 }) and same(Mix.needs({ forges = 0 }, { "scrap", "scrap", "gem", "gem", "gem" }), { scrap = 4, gem = 6 }))
+	check("each emblem is paid", same(Mix.needs({ forges = 1 }, { "scrap", "gem", "scrap", "bellTongue", "gem" }), { scrap = 8, gem = 8, bellTongue = 1 }))
 	check("the quick way takes the best and leaves the trophies", table.concat(Mix.best({ forges = 1, loot = { gem = 7, bone = 9, scrap = 50, frostTear = 3 } }), " ") == "gem bone bone scrap scrap")
-	check("and says when there is too little", not Mix.ready({ forges = 1, loot = { gem = 7, bone = 9 } }) and Mix.ready({ forges = 0, loot = { gem = 3, bone = 9 } }))
+	check("and says when there is too little", not Mix.ready({ forges = 1, loot = { gem = 7, bone = 9 } }))
 end
 emblems(Content, Mix)
+
+-- The very first beast: four plain emblems that everybody has, no roll, and the beast of the grimoire's element.
+do
+	local First = Grind.First
+	local came = {}
+	for _, book in Content.books do
+		local new = { forges = 0, beasts = {}, book = book.id, loot = Loot.starter(), luck = 50, devil = 10 }
+		local mix = Mix.best(new)
+		local list = Mix.odds(new, mix, nil, 1e6, true)
+		local beast = Content.beast[list[1].id]
+		if book.starter then
+			came[book.element] = beast.id
+			check(`{book.name}: the four emblems are enough`, #mix == 4 and Mix.sockets(new) == 4 and Mix.ready(new) and Mix.can(new, mix) == true and Mix.most(new, mix) == 1)
+			check(`{book.name}: they are all used up`, same(Mix.needs(new, mix), Loot.starter()))
+			check(`{book.name}: the fire takes the colour of the grimoire`, Mix.toward(mix, new) == book.element and select(2, Mix.toward(mix, new)) == 1 and select(2, Mix.toward({ "scrap" }, new)) == 0.25)
+		end
+		check(`{book.name}: one sure beast and never a devil`, #list == 1 and list[1].units == Total and list[1].rank == First.rank and not list[1].devil and not Grind.Beast.devils[beast.id], beast.id)
+	end
+	check("the beast belongs to the grimoire", same(came, First.beast) and Content.beast[came.fire].element == "fire" and Content.beast[came.water].element == "water" and Content.beast[came.earth].element == "earth")
+	local each = Loot.starter()
+	each.scrap = 99
+	check("everybody gets emblems of their own", Loot.starter().scrap == 4)
+	for id in Loot.starter() do
+		check("they are the most common loot there is", Content.lootItem[id].rank == "F")
+	end
+	local new = { forges = 0, beasts = {}, book = "matchbook", loot = { scrap = 9, gem = 9 }, lucky = 5, ultra = 5, used = {}, bought = {} }
+	check("the fifth socket is shut", Mix.can(new, table.create(5, "scrap")) == false and Mix.can(new, table.create(3, "scrap")) == false and Mix.can(new, table.create(4, "gem")) == true)
+	check("no ink is wasted on it", Mix.can(new, table.create(4, "scrap"), 1, "lucky") == false and Mix.can(new, table.create(4, "scrap"), 1, "ultra") == false)
+	check("the four cannot be sold", Forge.spare(new, "scrap") == 5 and Forge.spare(new, "gem") == 9 and Forge.spare({ forges = 0, loot = Loot.starter() }, "scrap") == 0 and Forge.spare({ forges = 1, loot = { scrap = 4 } }, "scrap") == 4)
+	new.forges = 1
+	check("from the second one on there are five", Mix.sockets(new) == 5 and #Mix.odds(new, table.create(5, "scrap"), nil, 1) > 8 and Mix.can(new, table.create(4, "scrap")) == false)
+end
+
+-- What the skill stall sells for ink: more luck and more drops, and neither ever touches a devil.
+do
+	local function devils(ups, ink)
+		local p = { ups = ups, kills = 0, forges = 3, beasts = {}, owned = {} }
+		local b = { ink = 0, luck = 0, torn = 0, might = 1, life = 1, timesInk = 1, timesGain = 1 }
+		Loot.boost(p, b)
+		local sum = 0
+		for _, entry in Mix.odds(p, table.create(5, "scrap"), nil, 1 + b.luck, ink) do
+			sum += if entry.devil then entry.units else 0
+		end
+		return sum, b
+	end
+	for _, level in { 0, 1, 7, 40, 500, 100000 } do
+		local ups = { ["power.luck"] = level, ["power.drops"] = level, ["power.bag"] = level, ["power.strength"] = math.min(level, 900) }
+		local free, b = devils(ups, false)
+		check(`skills at level {level}: a devil stays 1 in 10,000, and 1 in 1,000 with Devil Ink`, free == 10 and devils(ups, true) == 100, free)
+		check(`skills at level {level}: the luck and the drops really grow`, math.abs(b.luck - level * Grind.Luck.step) < 1e-6 and math.abs(b.loot - level * Grind.Drop.step) < 1e-6, b.loot)
+	end
+	local b = { ink = 0, luck = 0, torn = 0, might = 1, life = 1, timesInk = 1, timesGain = 1 }
+	Loot.boost({ ups = { ["power.drops"] = 4 }, kills = 0, owned = { doubleLoot = true } }, b)
+	check("the pass doubles what the skill gives as well", math.abs(1 + b.loot - 2 * (1 + 4 * Grind.Drop.step)) < 1e-9, b.loot)
+	local at = 4711
+	local function pieces(loot)
+		local n = 0
+		for _ = 1, 4000 do
+			n += #Loot.drops(1, { kind = "knight", content = "ringer", role = "light", boss = false, captain = false }, 0, { loot = loot }, function()
+				at = (at * 16807) % 2147483647
+				return at / 2147483647
+			end)
+		end
+		return n
+	end
+	check("half as much again is half as much again", math.abs(pieces(0.5) / pieces(0) - 1.5) < 0.06, pieces(0.5) / pieces(0))
+end
+
+-- What turns up while somebody trains: exact chances, and better ones at the stations for Robux.
+do
+	local order = { "free", "robux10", "robux20", "robux30", "premium" }
+	for _, level in { 1, 4, 12, 41, 5001 } do
+		local before
+		for _, station in order do
+			local sum, worth, last = 0, 0, 0
+			for _, row in Loot.foundOdds(level, station) do
+				local rank = Content.rank[row.rank].order
+				sum += row.units
+				worth += row.units * rank
+				if row.units < 1 or row.units % 1 ~= 0 or rank <= last then
+					check(`{station} on level {level}: only whole chances, in order`, false, row.units)
+				end
+				last = rank
+			end
+			check(`{station} on level {level}: the chances are exactly 100%`, sum == Total, sum)
+			check(`{station} on level {level}: no worse than the one before`, not before or worth >= before, worth)
+			before = worth
+		end
+	end
+	-- the list that is shown is the list that is rolled
+	local seen, n = {}, 0
+	for i = 0, Total - 1, 7 do
+		local id = Loot.found(3, "premium", function()
+			return (i + 0.5) / Total
+		end)
+		local item = Content.lootItem[id]
+		seen[item.rank] = (seen[item.rank] or 0) + 1
+		n += 1
+		if item.trophy or item.level ~= 3 then
+			check("a find is a plain emblem of the station's level", false, id)
+		end
+	end
+	local function words(level, station)
+		local out = {}
+		for _, row in Loot.foundOdds(level, station) do
+			table.insert(out, `{row.rank} {row.units / 1000}%`)
+		end
+		return table.concat(out, ", ")
+	end
+	for _, row in Loot.foundOdds(3, "premium") do
+		check(`premium, rank {row.rank}: rolled as shown`, math.abs((seen[row.rank] or 0) / n - row.units / Total) < 0.0002, seen[row.rank])
+	end
+	print(`     finds on level 1: free {words(1, "free")}; premium {words(1, "premium")}`)
+end
+
+-- Where the gold line leads in the lobby: each stall once, as soon as there is something to do there.
+do
+	local p = { forges = 0, loot = Loot.starter(), ups = {}, stats = {}, ink = 0, beasts = {}, beast = "", books = {} }
+	check("before the first beast no stall gets in the way", Forge.stall(p) == nil)
+	p.forges, p.loot, p.beasts, p.beast = 1, {}, { emberhound = { star = 0, rank = "F" } }, "emberhound"
+	check("with nothing in the chest there is nothing to do", Forge.stall(p) == nil)
+	p.loot = { scrap = 5 }
+	check("the first loot leads to the merchant", Forge.stall(p) == "seller", Forge.stall(p))
+	p.loot, p.stats, p.ink = {}, { sold = 5 }, 60
+	check("the first ink leads to the skills", Forge.stall(p) == "power", Forge.stall(p))
+	p.ups, p.loot = { ["power.luck"] = 1 }, { scrap = 12 }
+	check("enough for a star leads to the enhancer", Forge.stall(p) == "enhance", Forge.stall(p))
+	p.beasts.emberhound.star = 1
+	check("and then the line leaves you alone", Forge.stall(p) == nil, Forge.stall(p))
+end
 
 -- The same with the devils open: a pretend list goes into the game before anything reads it.
 do
@@ -511,19 +676,26 @@ end
 
 -- ───────────────────────── endless levels ─────────────────────────
 do
-	local profile = { ups = {}, loot = {}, ink = 0, forges = 1, beasts = {} }
-	local pieces, before = 0, 0
-	for level = 0, 60 do
-		profile.ups["power.strength"] = level
-		local needs = Forge.needs(profile, "power.strength")
-		local id, n = next(needs)
-		local worth = Loot.value(id) * 1000 + n
-		if worth <= before then
-			check("each level costs more", false, level)
+	local profile = { ups = {}, loot = {}, ink = 0, forges = 1, beasts = {}, cleared = 0, rebirths = 0 }
+	for _, recipe in Content.recipes do
+		if recipe.kind == "power" then
+			local before = 0
+			for level = 0, 60 do
+				profile.ups[recipe.id] = level
+				local ink = Forge.ink(profile, recipe.id)
+				if ink <= before or next(Forge.needs(profile, recipe.id)) then
+					check(`{recipe.id}: each level costs more ink and nothing else`, false, level)
+				end
+				before = ink
+			end
 		end
-		before, pieces = worth, pieces + n
 	end
-	check("sixty levels stay possible", pieces < 3000, pieces)
+	profile.ups = {}
+	local first = Forge.ink(profile, "power.strength")
+	check("the first Strength costs a wave or two", first >= 7 and first <= 21, first)
+	check("a skill needs the ink", not Forge.can(profile, "power.strength"))
+	profile.ink = first
+	check("and nothing else", Forge.can(profile, "power.strength"))
 	profile.ups["power.reach"] = 25
 	local ok, why = Forge.can(profile, "power.reach")
 	check("long arms end somewhere", not ok and why == "As good as it gets", why)
@@ -581,13 +753,100 @@ do
 	check("and nothing stands in for trophies", cost == nil and there.bellTongue == 7 and there.shard == 30)
 	cost = Loot.cover({ bellTongue = 9, shard = 10, gear = 40 }, { bellTongue = 8, shard = 30 })
 	check("a captain's book can be paid with both", same(cost, { bellTongue = 8, shard = 10, gear = 20 }))
-	local rich = { ups = { ["power.strength"] = 38 }, loot = { gem = 100, horn = 900 }, ink = 0, forges = 1, beasts = {} }
-	local most = 0
-	for id, n in Forge.needs(rich, "power.strength") do
-		most = Loot.value(id) * 100 + n
-	end
-	check("high levels still want the best loot", most > 800 and Forge.can(rich, "power.strength"), most)
 	check("beasts want exactly their own", not Forge.can({ ups = {}, loot = { scrap = 19, gem = 500 }, ink = 0, forges = 1, beasts = {} }, "beast.F"))
+end
+
+-- ───────────────────────── every emblem belongs to its level ─────────────────────────
+do
+	local item = Content.lootItem
+	local seven = item["gem.7"]
+	check("a gem from level 7 is a gem", seven and seven.level == 7 and seven.plain == "gem" and seven.id == "gem.7" and seven.rank == "SS" and seven.name == item.gem.name and seven.element == item.gem.element)
+	check("one from level 1 keeps its old name, so old saves are level 1", item.gem.level == 1 and item.gem.plain == "gem" and Loot.at("gem.7", 1) == "gem" and Loot.at("gem", 7) == "gem.7" and Loot.at("gem.3", 7) == "gem.7")
+	for _, id in { "gem.1", "gem.0", "gem.07", "gem.-2", "gem.1.5", "gem.", ".7", "gem.99999999", "nonsense.3", "gem.7 ", "devilEmblem.4", "", "beast.F" } do
+		check(`"{id}" is no loot`, item[id] == nil)
+	end
+	check("nothing is no loot either", item[nil] == nil and item[7] == nil)
+	check("the Devil Emblem belongs to every level", Loot.at("devilEmblem", 9) == "devilEmblem")
+
+	local chest = { scrap = 9, ["scrap.2"] = 30, ["gem.2"] = 4, ["horn.12"] = 3, bellTongue = 2, devilEmblem = 1 }
+	check("the levels in a chest", table.concat(Loot.levels(chest), " ") == "1 2 12")
+	check("what belongs to one level", same(Loot.only(chest, 2), { ["scrap.2"] = 30, ["gem.2"] = 4, devilEmblem = 1 }) and same(Loot.only(chest, 5), { devilEmblem = 1 }))
+	local rows = {}
+	for _, row in Loot.rows({ gem = 1, ["gem.3"] = 1, ["scrap.9"] = 1, bellTongue = 1, devilEmblem = 1 }) do
+		table.insert(rows, row.id)
+	end
+	check("the best first, and the higher level first", table.concat(rows, " ") == "devilEmblem bellTongue gem.3 gem scrap.9", table.concat(rows, " "))
+
+	-- drops, trophies and finds come from the level they are made on
+	local at = 77
+	local function rng()
+		at = at * 16807 % 2147483647
+		return (at - 1) / 2147483646
+	end
+	for _, level in { 1, 2, 9, 143 } do
+		local devils = 0
+		for _ = 1, 3000 do
+			for _, id in Loot.drops(level, { kind = "boss", captain = true, boss = true, content = "crackbell" }, 1, { luck = 99, loot = 3, torn = 5 }, rng) do
+				if item[id].devil then
+					devils += 1
+				elseif item[id].level ~= level then
+					check(`an enemy on level {level} leaves emblems of that level`, false, id)
+				end
+			end
+		end
+		check(`level {level}: the last boss leaves a Devil Emblem in {Grind.Drop.devil}% of fights, however lucky you are`, math.abs(devils / 3000 - Grind.Drop.devil / 100) < 0.009, devils / 3000)
+	end
+	local none = 0
+	for _ = 1, 20000 do
+		for _, id in Loot.drops(9, { kind = "boss", captain = false, boss = true, content = "crackbell" }, 1, { luck = 99, loot = 3 }, rng) do
+			none += if item[id].devil then 1 else 0
+		end
+	end
+	check("nobody else leaves one", none == 0, none)
+
+	-- the forge
+	local p = { forges = 5, beasts = {}, loot = chest, ups = {}, cleared = 20, rebirths = 9 }
+	local mixed = { "scrap", "scrap.2", "scrap.2", "scrap.2", "scrap.2" }
+	p.loot = { scrap = 99, ["scrap.2"] = 99, ["gem.12"] = 3, devilEmblem = 5 }
+	local ok, why = Mix.can(p, mixed)
+	check("two levels do not work together", not ok and why == "All emblems must be from one level", why)
+	check("emblems of one level do", Mix.can(p, table.create(5, "scrap.2")) == true and Mix.level(table.create(5, "scrap.2")) == 2 and Mix.level(table.create(5, "scrap")) == 1)
+	check("a Devil Emblem goes with every level", Mix.can(p, { "scrap.2", "devilEmblem", "scrap.2", "devilEmblem", "scrap.2" }) == true and Mix.level({ "scrap.2", "devilEmblem" }) == 2 and Mix.level(table.create(5, "devilEmblem")) == nil and Mix.can(p, table.create(5, "devilEmblem")) == true)
+	check("the quick way stays on one level", table.concat(Mix.best(p, 1), " ") == string.rep("scrap ", 4) .. "scrap" and Mix.level(Mix.best(p)) == 2 and #Mix.best(p, 12) == 0)
+	check("too little on every level is too little", not Mix.ready({ forges = 5, loot = { scrap = 12, ["scrap.2"] = 12, ["scrap.3"] = 19 } }) and Mix.ready({ forges = 5, loot = { scrap = 12, ["scrap.3"] = 20 } }))
+	local function words(mix)
+		local out = {}
+		for _, entry in Mix.odds(p, mix, nil, 1.7, true) do
+			table.insert(out, `{entry.id} {entry.rank} {entry.units}`)
+		end
+		return table.concat(out, ", ")
+	end
+	check("the level changes no chance", words({ "gem", "gem", "horn", "scrap", "scrap" }) == words({ "gem.8", "gem.8", "horn.8", "scrap.8", "scrap.8" }))
+
+	-- the beast
+	local plain = Loot.beastShare("emberhound", { rank = "C", star = 0, factor = 1.2 })
+	check("a beast from level 1 is as strong as before", plain == Loot.beastShare("emberhound", { rank = "C", star = 0, factor = 1.2, level = 1 }))
+	check("one from level 11 is half as strong again", math.abs(Loot.beastShare("emberhound", { rank = "C", star = 0, factor = 1.2, level = 11 }) / plain - (1 + 10 * Grind.Forge.level)) < 1e-9)
+	p.beasts.emberhound = { rank = "D", star = 1, level = 3 }
+	p.loot = { gear = 500, ["gear.3"] = 20 }
+	local cost, there, needs = Forge.starCost(p, "emberhound")
+	check("its stars want emblems of its own level", cost == nil and there["gear.3"] == 20 and needs["gear.3"] == 24 and needs.gear == nil)
+	p.loot["horn.3"] = 9
+	cost = Forge.starCost(p, "emberhound")
+	check("better ones of that level help out", same(cost, { ["gear.3"] = 20, ["horn.3"] = 4 }))
+	p.beasts.emberhound.star = MOST
+	cost, there, needs = Forge.starCost(p, "emberhound")
+	check("with every star there is nothing left to pay", cost == nil and needs == nil)
+
+	-- grimoires take what is there, the oldest level first
+	cost, there = Loot.cover({ scrap = 4, ["scrap.2"] = 8, ["scrap.10"] = 90, ["gem.2"] = 1 }, { scrap = 15 })
+	check("a grimoire takes emblems of every level, the lowest first", same(cost, { scrap = 4, ["scrap.2"] = 8, ["scrap.10"] = 3 }) and there.scrap == 102, there.scrap)
+
+	-- selling
+	local flat = { timesInk = 1, ink = 0 }
+	local poor, rich = { cleared = 0, rebirths = 1 }, { cleared = 11, rebirths = 1 }
+	check("old emblems keep their old price", Forge.price(poor, "gem", flat) == Forge.price(rich, "gem", flat))
+	check("later ones are worth more", Forge.price(rich, "gem.12", flat) > 2 * Forge.price(rich, "gem.6", flat) and Forge.price(rich, "gem.6", flat) > Forge.price(rich, "gem", flat))
 end
 
 -- ───────────────────────── a broken save ─────────────────────────
@@ -601,13 +860,18 @@ do
 	check("only real loot stays", bad.bag.scrap == 3 and bad.bag.nonsense == nil and bad.bag.gem == nil and bad.bag.shard == nil)
 	check("numbers are whole and sane", bad.kills == 0 and bad.ultra == 0 and bad.ultraBar <= 100 and bad.autoSell == "off")
 	check("old beasts get a rank", Content.rank[bad.beasts.puddle.rank] ~= nil and Content.rank[bad.beasts.stormtrunk.rank] ~= nil)
+	check("and belong to level 1", bad.beasts.puddle.level == 1 and bad.beasts.stormtrunk.level == 1)
+	local odd = { bag = { ["gem.4"] = 2, ["gem.04"] = 2 }, loot = { ["scrap.3"] = 6, scrap = 1, ["scrap.x"] = 9 }, ups = {}, beasts = { puddle = { star = 0, rank = "F", level = 1e99 } } }
+	Loot.repair(odd)
+	check("emblems keep their level in a save", same(odd.bag, { ["gem.4"] = 2 }) and same(odd.loot, { ["scrap.3"] = 6, scrap = 1 }) and odd.beasts.puddle.level == 1e7)
 end
 
 -- ───────────────────────── the server: bag ─────────────────────────
 local player, person = start(sim, "Anna", 101)
 local profile = person.profile
 local run = { level = 1, tier = 1, area = Content.areas[1], index = 1, kind = "wave", recommended = 100, bonus = 0, auto = false }
-check("a new save has an empty bag", next(profile.bag) == nil and next(profile.loot) == nil and profile.kills == 0)
+check("a new save has an empty bag", next(profile.bag) == nil and profile.kills == 0)
+profile.loot = {}
 check("the bag starts with 40 places", Loot.room(profile) == 40, Loot.room(profile))
 
 hooks.away = true
@@ -734,23 +998,40 @@ local function roll(...)
 		return list[i]
 	end
 end
-profile.loot = { scrap = 9 }
-ask(sim, player, "Forge", "beast.F", 1)
+profile.loot = { scrap = 3 }
+ask(sim, player, "Forge", table.create(3, "scrap"), 1)
+ask(sim, player, "Forge", table.create(4, "scrap"), 1)
 sim:run(0.5)
-check("nine pieces are not enough", profile.forges == 0 and next(profile.beasts) == nil and profile.loot.scrap == 9)
-profile.loot = { scrap = 500 }
-roll(0)
-ask(sim, player, "Forge", "beast.F", 10)
+check("three emblems are not enough", profile.forges == 0 and next(profile.beasts) == nil and profile.loot.scrap == 3)
+profile.loot = Loot.starter()
+ask(sim, player, "SellAll")
+ask(sim, player, "SellLoot", "scrap", 4)
+sim:run(0.5)
+check("nobody can sell the four and be stuck", profile.loot.scrap == 4)
+profile.lucky, profile.bought.devilInk = 1, 1
+ask(sim, player, "Forge", table.create(4, "scrap"), 1, "lucky")
+sim:run(0.5)
+check("no ink goes into the first one", profile.forges == 0 and profile.lucky == 1 and profile.loot.scrap == 4)
+roll(0.9999999) -- the roll that brings a devil on every other forge
+ask(sim, player, "Forge", table.create(4, "scrap"), 1, "none")
 sim:run(0.5)
 local reveal = last(sim, player, "Reveal")
-check("the first beast is made alone and is D or better", profile.forges == 1 and reveal and #reveal.items == 1 and reveal.items[1].rank == "D" and reveal.first == true)
+check("the first beast is the one of the grimoire", profile.forges == 1 and #reveal.items == 1 and reveal.items[1].id == Mix.first(profile) and reveal.items[1].rank == "F" and not reveal.items[1].devil, reveal and reveal.items[1].id)
+check("the scene knows that it is the first", reveal.first == true and reveal.sure == "F" and reveal.lean == Content.book[profile.book].element and #reveal.loot == 4 and reveal.loot[4].n == 1)
 check("it walks beside you at once", profile.beast == reveal.items[1].id and reveal.items[1].isNew)
-check("it cost ten pieces", profile.loot.scrap == 490)
+check("it cost the four emblems and no Devil Ink", next(profile.loot) == nil and Forge.charms(profile, "devil", true) == Grind.Beast.devilInk.forges)
+profile.lucky, profile.bought.devilInk = 0, nil
+profile.loot = { scrap = 490 }
+roll(0)
+ask(sim, player, "Forge", "beast.F", 1)
+sim:run(0.5)
+reveal = last(sim, player, "Reveal")
+check("from now on it takes five emblems of four pieces", profile.forges == 2 and profile.loot.scrap == 470 and reveal.first == nil and #reveal.loot == 5)
 check("the scene can offer another one", reveal.again ~= nil and table.concat(reveal.again.recipe, " ") == "scrap scrap scrap scrap scrap")
 ask(sim, player, "Forge", "beast.F", 10, "none")
 sim:run(0.5)
 reveal = last(sim, player, "Reveal")
-check("ten at once work after that", profile.forges == 11 and #reveal.items == 10 and profile.loot.scrap == 290, profile.forges)
+check("ten at once work after that", profile.forges == 12 and #reveal.items == 10 and profile.loot.scrap == 270, profile.forges)
 check("doubles become stars", profile.beasts.emberhound.star == MOST, profile.beasts.emberhound.star)
 check("and then fill the Ultra Luck bar", profile.ultraBar > 11 * Grind.Beast.bar.F, profile.ultraBar)
 -- a better rank lifts a beast you have and keeps what it learned
@@ -838,7 +1119,7 @@ do
 	end
 	check("five emblems make one beast", profile.forges == count + 1 and same(profile.loot, { shard = 12, horn = 5, bellTongue = 1, scrap = 3 }))
 	check("the scene gets them in the order of the sockets", table.concat(shown, ", ") == "shard 4, horn 4, shard 4, bellTongue 1, gem 4", table.concat(shown, ", "))
-	check("and what they do", reveal.lean == Mix.toward(mix) and reveal.factor == Mix.factor(mix) and reveal.work.most == Grind.Forge.work)
+	check("and what they do", reveal.lean == Mix.toward(mix, profile) and reveal.factor == Mix.factor(mix) and reveal.work.most == Grind.Forge.work)
 	check("again needs enough of every emblem", reveal.again == nil)
 
 	local got = reveal.items[1].id
@@ -1000,13 +1281,14 @@ ask(sim, player, "Forge", "book.hearthbook", 5)
 sim:run(1)
 reveal = last(sim, player, "Reveal")
 check("a grimoire is made for sure, one at a time", profile.books.hearthbook ~= nil and profile.loot.scrap == 20 and profile.loot.shard == 20 and #reveal.items == 1 and reveal.items[1].kind == "book")
+local price = Forge.ink(profile, "power.strength")
+profile.ink = price + 1
 ask(sim, player, "Forge", "power.strength", 1)
 sim:run(1)
-check("a power-up gains a level", profile.ups["power.strength"] == 1 and profile.loot.scrap == 14)
-profile.loot.scrap = 3
+check("a skill gains a level for ink", profile.ups["power.strength"] == 1 and profile.ink == 1 and profile.loot.scrap == 20, profile.ink)
 ask(sim, player, "Forge", "power.strength", 1)
 sim:run(1)
-check("better pieces fill the gap", profile.ups["power.strength"] == 2 and profile.loot.scrap == nil and profile.loot.shard == 15, profile.loot.shard)
+check("and not without", profile.ups["power.strength"] == 1 and profile.ink == 1)
 profile.ink = 100
 ask(sim, player, "Forge", "power.luck", 1)
 sim:run(1)
@@ -1042,10 +1324,11 @@ ask(sim, player, "Enhance", "stillwing")
 sim:run(0.5)
 check("all stars are the end", profile.beasts.puddle.star == MOST and profile.loot.gear == 88)
 hooks.away = true
+profile.ink = 1e6
 ask(sim, player, "Forge", "power.strength", 1)
 ask(sim, player, "Enhance", "puddle")
 sim:run(1)
-check("the forge is only in the lobby", profile.ups["power.strength"] == 2)
+check("the forge is only in the lobby", profile.ups["power.strength"] == 1)
 hooks.away = false
 
 -- what the screens see
@@ -1078,7 +1361,7 @@ sim:run(3)
 local again = server({ jobId = "server-2" })
 player, person = start(again, "Anna", 101)
 check("a bag left behind by a crash comes home", person.profile.loot.gem == 2 and person.profile.loot.scrap == 1 and next(person.profile.bag) == nil)
-check("everything was saved", person.profile.beasts.overlord ~= nil and person.profile.ups["power.strength"] == 2 and person.profile.autoSell == "off")
+check("everything was saved", person.profile.beasts.overlord ~= nil and person.profile.ups["power.strength"] == 1 and person.profile.autoSell == "off")
 
 -- ───────────────────────── the phone ─────────────────────────
 local get = Harness.client(again, player)
@@ -1113,7 +1396,7 @@ again:run(3)
 do
 	local State = get("State")
 	local bag = State.view.bag
-	State.view.bag = { frostTear = State.view.bagRoom }
+	State.view.bag = { devilEmblem = State.view.bagRoom }
 	check("nobody is sent to loot that does not fit", Drops.near(V3.new(0, 0, 0)) == nil)
 	State.view.bag = { gem = State.view.bagRoom }
 	check("a trophy always finds a place", Drops.near(V3.new(0, 0, 0)) ~= nil)

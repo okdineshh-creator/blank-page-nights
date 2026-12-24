@@ -39,7 +39,8 @@ local made, ups = {}, {}
 
 for player = 1, PLAYERS do
 	local p = Loot.fresh()
-	p.beasts, p.bought, p.owned, p.ink, p.rebirths = {}, {}, {}, 0, 0
+	p.beasts, p.bought, p.owned, p.ink, p.rebirths, p.cleared = {}, {}, {}, 0, 0, 0
+	p.loot = Loot.starter()
 	local looter = Looter.new(sim, p, random(player))
 	local seconds, left, round, bonus, had = 0, 0, 1, 0, {}
 	looter.said = function(what)
@@ -51,6 +52,7 @@ for player = 1, PLAYERS do
 	end
 	while seconds < HOURS * 3600 do
 		local level = climb(seconds / 3600)
+		p.cleared = level - 1
 		local area = Content.openAreas[(level - 1) % #Content.openAreas + 1]
 		local row = area.rounds[(round - 1) % #area.rounds + 1]
 		seconds += Config.Fight[row.kind] + WALK

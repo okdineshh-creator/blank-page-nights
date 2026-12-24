@@ -1,11 +1,13 @@
 --!strict
--- The forge on the server: beasts by chance from five emblems, grimoires and power-ups for sure, stars for beasts, and
--- the luck that players earn. The chances come from Rules/Mix, the same list the player has just seen. The beast is
--- decided when the emblems go in; working the forge by hand comes after that and only makes it stronger.
+-- The forge on the server: beasts by chance from five emblems (the very first one for sure, from four), grimoires and
+-- power-ups for sure, stars for beasts, and the luck that players earn. The chances come from Rules/Mix, the same list
+-- the player has just seen. The beast is decided when the emblems go in; working the forge by hand comes after that and
+-- only makes it stronger.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Content = require(Shared.Content)
 local Grind = require(Shared.Content.Grind)
+local Levels = require(Shared.Rules.Levels)
 local LootRules = require(Shared.Rules.Loot)
 local Mix = require(Shared.Rules.Mix)
 local Rules = require(Shared.Rules.Forge)
@@ -43,13 +45,13 @@ local function order(rank: string): number
 end
 
 -- Gives a beast. One you already have rises to the better rank, or gets a star, or fills the Ultra Luck bar, and it
--- keeps the better forge factor.
-local function giveBeast(person: Person, got: Mix.Outcome, factor: number): Item
+-- keeps the better forge factor and the higher level.
+local function giveBeast(person: Person, got: Mix.Outcome, factor: number, level: number): Item
 	local profile = person.profile :: any
 	local item: Item = { kind = "beast", id = got.id, rank = got.rank, devil = got.devil, isNew = false, star = 0 }
 	local own = profile.beasts[got.id]
 	if not own then
-		own = { star = 0, aspect = if Pay.rng() < Config.Vessel.burning then "burning" else "bright", rank = got.rank }
+		own = { star = 0, aspect = if Pay.rng() < Config.Vessel.burning then "burning" else "bright", rank = got.rank, level = level }
 		profile.beasts[got.id] = own
 		item.isNew = true
 		Pay.seen(profile, got.id)
@@ -67,8 +69,8 @@ local function giveBeast(person: Person, got: Mix.Outcome, factor: number): Item
 		item.ultra = Grind.Beast.barExtra
 		fill(person, Grind.Beast.barExtra)
 	end
-	own.factor = math.max(own.factor or 1, factor)
-	item.star, item.aspect, item.factor = own.star, own.aspect, own.factor
+	own.factor, own.level = math.max(own.factor or 1, factor), math.max(own.level or 1, level)
+	item.star, item.aspect, item.factor, item.level = own.star, own.aspect, own.factor, own.level
 	return item
 end
 
@@ -117,14 +119,15 @@ local function beasts(person: Person, mix: Mix.Mix, times: number, charm: string
 	for _, row in loot do
 		LootRules.add(profile.loot, row.id, -row.n)
 	end
-	local luck, factor = Rules.luck(profile, person.boosts), Mix.factor(mix)
+	local luck, factor, lean = Rules.luck(profile, person.boosts), Mix.factor(mix), Mix.toward(mix, profile)
+	local level = Mix.level(mix) or Levels.top(profile) -- five Devil Emblems work on your best level
 	local items: { Item }, ids: { string } = {}, {}
 	for n = 1, times do
-		local ink = Rules.spend(profile, "devil", 1, paid) -- Devil Ink from the shop, while there is some
+		local ink = not first and Rules.spend(profile, "devil", 1, paid) -- Devil Ink from the shop, while there is some
 		local got = Mix.pick(Mix.odds(profile, mix, charm, luck, ink), Pay.rng())
 		profile.forges += 1
 		ids[n] = got.id
-		table.insert(items, giveBeast(person, got, factor))
+		table.insert(items, giveBeast(person, got, factor, level))
 		if got.book then
 			table.insert(items, Pay.book(person.profile, got.book))
 		end
@@ -135,8 +138,8 @@ local function beasts(person: Person, mix: Mix.Mix, times: number, charm: string
 	last += 1
 	works[person] = { id = last, till = os.clock() + Grind.Forge.wait, factor = factor, beasts = ids }
 	Link.send(person.player, "Reveal", {
-		source = "forge", luck = charm or "none", sure = if charm == "ultra" then "S" elseif first then "D" else nil,
-		loot = loot, lean = Mix.toward(mix), factor = factor, work = { id = last, most = Grind.Forge.work },
+		source = "forge", luck = charm or "none", sure = if charm == "ultra" then "S" elseif first then Grind.First.rank else nil,
+		loot = loot, lean = lean, factor = factor, level = level, work = { id = last, most = Grind.Forge.work },
 		items = items, aspect = items[1].aspect, first = if first then true else nil,
 		again = if Mix.can(profile, mix, times, charm, paid) then { recipe = mix, count = times, charm = charm } else nil,
 	})
@@ -182,7 +185,7 @@ end
 local function make(person: Person, what: any, times: number, word: string?)
 	local profile = person.profile :: any
 	local recipe: any = if type(what) == "string" then Content.recipe[what] else nil
-	local mix: Mix.Mix? = if type(what) == "table" then what elseif recipe and recipe.kind == "beast" then Mix.same(recipe.rank) else nil
+	local mix: Mix.Mix? = if type(what) == "table" then what elseif recipe and recipe.kind == "beast" then Mix.same(recipe.rank, profile) else nil
 	local charm = if word == "none" then nil else word
 	if not (recipe or mix) or (charm and charm ~= "lucky" and charm ~= "ultra") then
 		return
@@ -197,7 +200,7 @@ local function make(person: Person, what: any, times: number, word: string?)
 	local ok, why
 	if not mix then
 		ok, why = Rules.can(profile, what, 1, charm, paid)
-	elseif not Mix.full(mix) then
+	elseif not Mix.full(mix, profile) then
 		return -- no screen of ours sends that
 	else
 		times = math.max(1, math.min(times, Mix.most(profile, mix, charm, paid)))
@@ -218,13 +221,14 @@ end
 
 local function enhance(person: Person, id: string)
 	local profile = person.profile :: any
-	local needs = if Flags.on("forge") and Runs.inLobby(person) then Rules.starNeeds(profile, id) else nil
-	if not needs then
+	if not Flags.on("forge") or not Runs.inLobby(person) then
 		return
 	end
-	local cost = LootRules.cover(profile.loot, needs)
+	local cost, _, needs = Rules.starCost(profile, id)
 	if not cost then
-		Link.toast(person.player, "Not enough loot", "bad")
+		if needs then
+			Link.toast(person.player, "Not enough loot", "bad")
+		end
 		return
 	end
 	take(profile, cost)

@@ -183,18 +183,32 @@ local SHAPES: { [string]: Shape } = {
 			d:box(at(cf, s, math.cos(turn) * 0.75, -0.1, math.sin(turn) * 0.75) * A(t, t * 2, 0), 0.12 * s, pale, a)
 		end
 	end,
+	-- the last boss of a level leaves it very rarely: two black horns around a coal that breathes
+	devilEmblem = function(d, cf, s, t, p, a)
+		local beat = 1 + 0.14 * math.max(0, math.sin(t * 3.4)) ^ 3
+		d:ball(at(cf, s, 0, -0.12, 0), 0.66 * s * beat, p.main, a, "smooth")
+		d:ball(at(cf, s, 0, -0.12, -0.12), 0.4 * s * beat, p.light, a, "neon")
+		for side = -1, 1, 2 do
+			local foot = at(cf, s, side * 0.16, -0.62, 0) * A(0, 0, rad(-side * 74))
+			curve(d, foot, s, 8, 1.75, 0.42, 0.07, side * 128, p.deep, p.main, a, "smooth")
+		end
+		for i = 1, 4 do -- sparks that rise from the coal
+			local way = (t * 0.6 + i * 0.25) % 1
+			d:ball(at(cf, s, math.sin(i * 2.4 + t) * 0.3, -0.2 + way * 1.3, 0), 0.1 * s * (1 - way), p.light, a * (1 - way), "neon")
+		end
+	end,
 }
 
 local Loot = {}
 
 local function paint(id: string): (any, Paint)
 	local item = Content.lootItem[id]
-	return item, { main = item.color, light = item.light, deep = Content.rank[item.rank].deep }
+	return item, { main = item.color, light = item.light, deep = if item.devil then Content.devil.deep else Content.rank[item.rank].deep }
 end
 
 function Loot.draw(d: Draw, id: string, cf: CFrame, t: number, size: number?, alpha: number?)
 	local item, p = paint(id)
-	local shape = SHAPES[id] or SHAPES[item.shape]
+	local shape = SHAPES[item.plain] or SHAPES[item.shape]
 	shape(d, cf, (size or 1) * (if item.trophy then 1.15 else 1), t, p, alpha or 1)
 end
 

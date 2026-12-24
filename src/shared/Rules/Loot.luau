@@ -1,26 +1,28 @@
 --!strict
 -- Loot rules: what enemies drop, how much the bag holds, what lasting levels add, and the loot part of a save.
 -- Pure sums that the server and the screens share. Selling, luck and forging are in Rules/Forge.
-local Content = script.Parent.Parent.Content
-local Grind = require(Content.Grind)
-local Items = require(Content.Loot)
-local Ranks = require(Content.Ranks)
-local Recipes = require(Content.Recipes)
+local Content = require(script.Parent.Parent.Content)
+local Grind = require(script.Parent.Parent.Content.Grind)
+local Items = require(script.Parent.Parent.Content.Loot)
+local Ranks = require(script.Parent.Parent.Content.Ranks)
+local Recipes = require(script.Parent.Parent.Content.Recipes)
 local Bond = require(script.Parent.Bond)
 
 export type List = { [string]: number } -- loot id -> how many
+type Find = { rank: string, units: number } -- 1,000 units are 1%
 type Foe = { kind: string, content: string, role: string, boss: boolean, captain: boolean } -- what a fallen enemy was, see Runs.Fallen
 
+local UNITS = 100000 -- of 100%, as in Rules/Odds
+local DEVIL = "devilEmblem"
 local Loot = {}
 
-local item: { [string]: Items.Item } = {}
+local item = Content.lootItem
 local byRank: { [number]: string } = {} -- 1 to 8 -> the piece with that rank
 local trophyOf: { [string]: string } = {} -- captain -> trophy
 for _, row in Items do
-	item[row.id] = row
 	if row.boss then
 		trophyOf[row.boss] = row.id
-	else
+	elseif not row.trophy then
 		byRank[Ranks.byId[row.rank].order] = row.id
 	end
 end
@@ -46,6 +48,11 @@ function Loot.fresh(): { [string]: any }
 		ultraBar = 0, -- 0 to 100
 		ultraFrom = 0, -- rebirths that have brought theirs
 	}
+end
+
+-- What every new player finds in the chest: the emblems for the very first beast.
+function Loot.starter(): List
+	return table.clone(Grind.First.loot)
 end
 
 local function whole(value: any, high: number): number
@@ -94,6 +101,7 @@ function Loot.repair(profile: any)
 		end
 		local factor = owned.factor
 		owned.factor = if type(factor) == "number" and factor == factor then math.clamp(factor, 1, best) else nil
+		owned.level = math.max(1, whole(owned.level, 1e7))
 	end
 end
 
@@ -121,9 +129,54 @@ function Loot.has(list: List, needs: List): boolean
 	return true
 end
 
+-- The same piece from another level. The Devil Emblem is from no level.
+function Loot.at(id: string, level: number?): string
+	local row = item[id]
+	return if row.devil or not level or level <= 1 then row.plain else `{row.plain}.{level}`
+end
+
+-- Which levels there is something from, the lowest first. Devil Emblems belong to every level and do not count.
+function Loot.levels(list: List): { number }
+	local out, seen = {}, {}
+	for id in list do
+		local row = item[id]
+		if not row.devil and not seen[row.level] then
+			seen[row.level] = true
+			table.insert(out, row.level)
+		end
+	end
+	table.sort(out)
+	return out
+end
+
+-- What of this can be used on a level: its own pieces and the Devil Emblems.
+function Loot.only(list: List, level: number): List
+	local out: List = {}
+	for id, n in list do
+		if item[id].devil or item[id].level == level then
+			out[id] = n
+		end
+	end
+	return out
+end
+
 -- What pays a price: the pieces it asks for, and better ones where those run out. Trophies never stand in for others.
+-- level: only pieces from there count. Without it they may come from anywhere, the lowest level goes first.
 -- Returns what will be taken, nil if it is not enough, and how much of each part is there, for the screens.
-function Loot.cover(list: List, needs: List): (List?, List)
+function Loot.cover(list: List, needs: List, level: number?): (List?, List)
+	local have: { [string]: { string } } = {} -- plain id -> the ids there are of it, the lowest level first
+	for id in list do
+		local row = item[id]
+		if not level or row.level == level then
+			have[row.plain] = have[row.plain] or {}
+			table.insert(have[row.plain], id)
+		end
+	end
+	for _, ids in have do
+		table.sort(ids, function(a, b)
+			return item[a].level < item[b].level
+		end)
+	end
 	local parts = {}
 	for id in needs do
 		table.insert(parts, id)
@@ -134,44 +187,49 @@ function Loot.cover(list: List, needs: List): (List?, List)
 	local taken: List, there: List = {}, {}
 	local enough = true
 	for _, id in parts do
-		local left = needs[id]
-		local rank = Loot.value(id)
+		local left, rank = needs[id], Loot.value(id)
 		repeat
-			local from = if rank > #Ranks.list then id else byRank[rank]
-			local some = math.min(left, (list[from] or 0) - (taken[from] or 0))
-			Loot.add(taken, from, some)
-			left -= some
+			for _, from in have[if rank > #Ranks.list then item[id].plain else byRank[rank]] or {} do
+				local some = math.min(left, list[from] - (taken[from] or 0))
+				Loot.add(taken, from, some)
+				left -= some
+			end
 			rank += 1
 		until left <= 0 or rank > #Ranks.list
-		there[id] = math.max(list[id] or 0, needs[id] - left)
+		local own = 0
+		for _, from in have[item[id].plain] or {} do
+			own += list[from]
+		end
+		there[id] = math.max(own, needs[id] - left)
 		enough = enough and left <= 0
 	end
 	return if enough then taken else nil, there
 end
 
--- The plain piece of a rank, 1 to 8.
-function Loot.piece(rank: number): string
-	return byRank[math.clamp(rank, 1, #Ranks.list)]
+-- The plain piece of a rank, 1 to 8, from a level.
+function Loot.piece(rank: number, level: number?): string
+	return Loot.at(byRank[math.clamp(rank, 1, #Ranks.list)], level)
 end
 
 function Loot.trophy(boss: string): string?
 	return trophyOf[boss]
 end
 
--- How much a piece matters when the bag is full: trophies first, then by rank.
+-- How much a piece matters when the bag is full: the Devil Emblem, then trophies, then by rank.
 function Loot.value(id: string): number
 	local row = item[id]
-	return Ranks.byId[row.rank].order + (if row.trophy then 100 else 0)
+	return Ranks.byId[row.rank].order + (if row.devil then 200 elseif row.trophy then 100 else 0)
 end
 
--- The same list in rows, the best first.
+-- The same list in rows, the best first, and the highest level first among equals.
 function Loot.rows(list: List): { { id: string, n: number } }
 	local out = {}
 	for id, n in list do
 		table.insert(out, { id = id, n = n })
 	end
 	table.sort(out, function(a, b)
-		return Loot.value(a.id) > Loot.value(b.id)
+		local x, y = Loot.value(a.id), Loot.value(b.id)
+		return if x == y then item[a.id].level > item[b.id].level else x > y
 	end)
 	return out
 end
@@ -226,7 +284,8 @@ function Loot.boost(profile: any, b: { [string]: number })
 	b.timesInk *= now(profile, "power.ink")
 	b.timesGain *= now(profile, "power.gain")
 	b.luck += now(profile, "power.luck") + Loot.killLuck(profile.kills)
-	b.loot = if profile.owned and profile.owned.doubleLoot then 1 else 0 -- twice as many pieces, from the shop
+	-- so many more pieces: the skill from the stall, and with the pass from the shop twice of everything
+	b.loot = (1 + now(profile, "power.drops")) * (if profile.owned and profile.owned.doubleLoot then 2 else 1) - 1
 end
 
 -- Pieces the bag can hold.
@@ -252,12 +311,17 @@ function Loot.isDevil(id: string): boolean
 	return Grind.Beast.devils[id] == true
 end
 
--- The share of your power a beast adds: its rank, times how well it was forged, times how far your bond has grown. The
--- star is the stage of the bond.
+-- How many times stronger a beast is for the level its emblems came from.
+function Loot.levelTimes(level: number?): number
+	return 1 + Grind.Forge.level * ((level or 1) - 1)
+end
+
+-- The share of your power a beast adds: its rank, times how well it was forged and on which level, times how far your
+-- bond has grown. The star is the stage of the bond.
 function Loot.beastShare(id: string, owned: any): number
 	local power = Grind.Beast.power
 	local share = if Loot.isDevil(id) then power.devil else power[owned.rank or usual[id] or "F"]
-	return share * (owned.factor or 1) * Bond.strength(owned.star or 0)
+	return share * (owned.factor or 1) * Loot.levelTimes(owned.level) * Bond.strength(owned.star or 0)
 end
 
 -- ───────────────────────── drops ─────────────────────────
@@ -272,11 +336,10 @@ function Loot.who(foe: Foe): string
 	return if Grind.Drop.pieces[foe.role] then foe.role else "light"
 end
 
--- The chance of each rank (1 to 8) for one piece, as shares of 1. more: how much likelier a piece climbs, 0.5 = by half.
-function Loot.chances(level: number, who: string, more: number?): { number }
+-- The chance of each rank (1 to 8) for one piece, as shares of 1. better = ranks above the level's own
+local function spread(level: number, better: number, climb: number): { number }
 	local D = Grind.Drop
-	local middle = 1 + D.top * (1 - D.slow ^ (level - 1)) + D.better[who]
-	local climb = math.min(0.8, D.climb[who] * (1 + (more or 0)))
+	local middle = 1 + D.top * (1 - D.slow ^ (level - 1)) + better
 	local best = #Ranks.list
 	local out = table.create(best, 0)
 	local low = math.floor(middle)
@@ -296,6 +359,42 @@ function Loot.chances(level: number, who: string, more: number?): { number }
 	return out
 end
 
+-- The same for what an enemy leaves. more: how much likelier a piece climbs, 0.5 = by half.
+function Loot.chances(level: number, who: string, more: number?): { number }
+	local D = Grind.Drop
+	return spread(level, D.better[who], math.min(0.8, D.climb[who] * (1 + (more or 0))))
+end
+
+-- What one find in the grinding place can be: the exact chance of every rank, the worst first, always 100% together. This
+-- list is on the station's page before anybody pays, and it is the list that is rolled. level: where the station stands.
+-- station: see Grind.Find
+function Loot.foundOdds(level: number, station: string): { Find }
+	local kind = Grind.Find.stations[station]
+	local out: { Find }, left, most = {}, UNITS, 1
+	for rank, share in spread(level, kind.better, kind.climb) do
+		local units = math.floor(share * UNITS)
+		if units > 0 then
+			table.insert(out, { rank = Ranks.list[rank].id, units = units })
+			most = if units > out[most].units then #out else most
+			left -= units
+		end
+	end
+	out[most].units += left -- what rounding left over
+	return out
+end
+
+-- One find: a loot id from that level. rng gives 0 up to (not including) 1
+function Loot.found(level: number, station: string, rng: () -> number): string
+	local at, list = rng() * UNITS, Loot.foundOdds(level, station)
+	for _, row in list do
+		at -= row.units
+		if at < 0 then
+			return Loot.piece(Ranks.byId[row.rank].order, level)
+		end
+	end
+	return Loot.piece(Ranks.byId[list[1].rank].order, level)
+end
+
 -- What a level leaves, in two ranks for the map: what most pieces are, and the best that its captain shows now and then.
 function Loot.range(level: number): (string, string)
 	local plain, captain = Loot.chances(level, "light"), Loot.chances(level, "captain")
@@ -307,7 +406,7 @@ function Loot.range(level: number): (string, string)
 	return Ranks.list[usual].id, Ranks.list[best].id
 end
 
--- What one enemy leaves: a list of loot ids, one entry for each piece. bonus = the run bonus, 0 to 1
+-- What one enemy leaves: a list of loot ids from this level, one entry for each piece. bonus = the run bonus, 0 to 1
 function Loot.drops(level: number, foe: Foe, bonus: number, boosts: { [string]: number }, rng: () -> number): { string }
 	local D = Grind.Drop
 	local who = Loot.who(foe)
@@ -321,11 +420,14 @@ function Loot.drops(level: number, foe: Foe, bonus: number, boosts: { [string]: 
 			roll -= chances[rank]
 			rank += 1
 		end
-		table.insert(out, Loot.piece(rank))
+		table.insert(out, Loot.piece(rank, level))
 	end
 	local trophy = Loot.trophy(foe.content)
 	if trophy and who == "captain" then
-		table.insert(out, trophy)
+		table.insert(out, Loot.at(trophy, level))
+	end
+	if who == "captain" and rng() < D.devil / 100 then
+		table.insert(out, DEVIL)
 	end
 	return out
 end

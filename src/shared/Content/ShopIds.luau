@@ -12,6 +12,7 @@ return {
 	giantBag = 0,
 	magnet = 0,
 	doubleLoot = 0,
+	keepPower = 0,
 	everything = 0,
 	-- developer products
 	starter = 0,
@@ -24,4 +25,8 @@ return {
 	ultraLuck = 0,
 	ultraLuck5 = 0,
 	devilInk = 0,
+	station10 = 0,
+	station20 = 0,
+	station30 = 0,
+	station59 = 0,
 } :: { [string]: number }

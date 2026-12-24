@@ -140,6 +140,25 @@ end
 for _, item in Content.loot do
 	Content.lootItem[item.id] = item
 end
+-- "gem.7" is a gem from level 7: the same row with another level, made when somebody asks for it and forgotten later.
+local fromLevels: { [string]: Loot.Item } = setmetatable({}, { __mode = "v" }) :: any
+setmetatable(Content.lootItem :: any, {
+	__index = function(all: any, id: any): Loot.Item?
+		local made = if type(id) == "string" then fromLevels[id] else nil
+		if made or type(id) ~= "string" then
+			return made
+		end
+		local plain, level = string.match(id, "^(%a+)%.([1-9]%d?%d?%d?%d?%d?%d?)$")
+		local row = if plain then rawget(all, plain) else nil
+		if not row or row.devil or level == "1" then
+			return nil
+		end
+		local item = table.clone(row)
+		item.id, item.level = id, tonumber(level)
+		fromLevels[id] = item
+		return item
+	end,
+})
 
 for _, recipe in Content.recipes do
 	Content.recipe[recipe.id] = recipe

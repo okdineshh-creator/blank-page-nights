@@ -19,13 +19,31 @@ Grind.Drop = {
 	bonus = 0.5, -- a full run bonus makes climbing this much more likely
 	luck = 0.1, -- and so does your luck, for every 100%
 	finds = 0.5, -- the boost for torn pages also brings this share of itself in loot
+	step = 0.05, -- each level of More Drops, bought with ink: so much more loot from every enemy
 	spread = 5, -- studs the pieces fly apart
 	reach = 7, -- walk this close to pick one up
 	lie = 90, -- seconds they stay on the ground
 	most = 60, -- pieces on the ground at once, the oldest go first
+	-- The last boss of a level leaves a Devil Emblem in this many of 100 fights. The same for everybody: no luck, no skill
+	-- and no pass moves it.
+	devil = 2,
 }
 
--- Selling. A piece is worth this many waves of ink on your best level, so old loot never turns worthless.
+-- Finds. While somebody trains in the grinding place, a piece of loot turns up now and then and goes straight into the
+-- chest. How good it is depends on the best level and on the station and on nothing else: no luck and no boost. The
+-- stations for Robux find better loot, so their page shows these chances before anybody pays, see Loot.foundOdds.
+Grind.Find = {
+	every = 60, -- seconds between two finds
+	stations = { -- better: ranks above the level's own. climb: the chance for one more rank, and again, and again
+		free = { better = 0, climb = 0.18 },
+		robux10 = { better = 0.5, climb = 0.26 },
+		robux20 = { better = 1, climb = 0.34 },
+		robux30 = { better = 1.5, climb = 0.42 },
+		premium = { better = 2, climb = 0.5 },
+	} :: { [string]: { better: number, climb: number } },
+}
+
+-- Selling. A piece is worth this many waves of ink on the level it is from.
 Grind.Price = { F = 0.11, E = 0.14, D = 0.18, C = 0.23, B = 0.29, A = 0.37, S = 0.47, SS = 0.6 } :: { [string]: number }
 Grind.TrophyPrice = 6 -- times the price of its rank
 
@@ -35,7 +53,6 @@ Grind.Bag = { base = 40, step = 5, bigBag = 50, giantBag = 150 }
 -- ───────────────────────── beasts ─────────────────────────
 Grind.Beast = {
 	pieces = 20, -- loot for one beast, the same amount in each of its five emblems
-	firstPieces = 10, -- and for a player's very first one, so it comes within the first few minutes
 	-- luck of an emblem by its rank, for all five sockets together: five scraps make 100%, five gems 1,350%
 	quality = { F = 1, E = 1.45, D = 2.1, C = 3, B = 4.4, A = 6.4, S = 9.3, SS = 13.5 } :: { [string]: number },
 	-- chance of each rank with luck 1, in percent. weight x luck ^ pull, then all together are 100% again
@@ -54,6 +71,10 @@ Grind.Beast = {
 	devilChance = 0.01,
 	-- Only Devil Ink does, and that is only sold for Robux: so many times the chance, for so many forges.
 	devilInk = { times = 10, forges = 10 },
+	-- The one way to a real chance: all five sockets hold Devil Emblems, the luck dial shows at least this much (20 = 2,000%),
+	-- and Devil Ink is poured in. All three together make it this many percent, 1 in 10. Without Devil Ink five Devil Emblems
+	-- change nothing, and ten forges in a row still promise nothing.
+	rite = { chance = 10, luck = 20 },
 	born = {} :: { [string]: { [string]: number } }, -- rank -> who comes with it, and how they share its chance. Filled below
 	devils = {} :: { [string]: boolean }, -- everyone who counts as a devil. Filled below
 	books = Born.books, -- devil -> the grimoire it brings
@@ -79,6 +100,17 @@ Grind.Forge = {
 	link = 0.05, -- two neighbours of one element make the beast this much stronger. Five links at most
 	work = 0.25, -- and working the forge by hand up to this much
 	wait = 300, -- seconds the server waits for that
+	level = 0.05, -- emblems only work together with others from their own level, and every level makes the beast this much stronger
+}
+
+-- The very first beast, right after the grimoire and the clan. Everybody has the four plain emblems for it, and it is sure:
+-- the beast of your grimoire's element, no roll and no devil. All start with the same rank, so every later forge can only
+-- be better.
+Grind.First = {
+	loot = { scrap = 4 } :: { [string]: number }, -- lies in every new player's chest
+	emblems = 4, -- one piece of loot each, the fifth socket is still shut
+	rank = "F",
+	beast = { fire = "emberhound", water = "drownlight", earth = "cairnhorn", air = "tollwing" } :: { [string]: string },
 }
 
 -- ───────────────────────── luck ─────────────────────────
@@ -87,11 +119,6 @@ Grind.Luck = {
 	kills = 100, -- luck from kills = square root of (kills / this) percent
 	rebirth = 1, -- Ultra Luck that every rebirth brings
 }
-
--- ───────────────────────── endless levels ─────────────────────────
--- Paid with loot: five levels with pieces of each rank, 6 8 10 12 14 of them. After the last rank 7% more every time.
--- Better pieces count as well, so nobody has to go back to level 1 for scraps.
-Grind.Levels = { each = 5, first = 6, more = 2, growth = 1.07 }
 
 -- What one item from the Robux shop holds
 Grind.Bought = {

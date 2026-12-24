@@ -14,7 +14,10 @@ local B = Grind.Beast
 local ULTRA = `SS has {B.ultra.ss}% to {B.ultra.ssMost}%, higher the more luck you have, and the rest is S.`
 local SAME = `It does not change the chance of a devil, that stays {Chance(B.devilChance / 100)}.`
 local before, after, forges = B.devilChance / 100, B.devilChance / 100 * B.devilInk.times, B.devilInk.forges
-local ANY = math.floor((1 - (1 - after) ^ forges) * 1000 + 0.5) / 10 -- percent, for all the forges of one Devil Ink together
+local function any(chance: number): number -- percent, for all the forges of one Devil Ink together
+	return math.floor((1 - (1 - chance) ^ forges) * 1000 + 0.5) / 10
+end
+local rite = B.rite.chance / 100
 
 local list: { any } = {
 	-- kept forever
@@ -67,6 +70,11 @@ local list: { any } = {
 		random = true,
 	},
 	{
+		id = "keepPower", kind = "pass", group = "forever", price = 59, icon = "power",
+		name = "Keep Your Power", line = "Your power stays through every rebirth",
+		detail = "A rebirth normally sets your power back to the start. With this it stays, and you still get everything a rebirth brings.",
+	},
+	{
 		id = "everything", kind = "pass", group = "forever", price = 799, icon = "gift",
 		name = "Hero Pack", line = "Five passes in one",
 		detail = "Double Ink, Double Growth, Second Beast, Extra Ally and VIP. The bags and the loot passes are not part of it.",
@@ -105,7 +113,9 @@ local list: { any } = {
 	{
 		id = "devilInk", kind = "product", group = "luck", price = 100, icon = "devil", random = true,
 		name = "Devil Ink", line = `{B.devilInk.times} times the chance of a devil, for {forges} forges`,
-		detail = `Your chance of a devil is {Chance(before)}. With Devil Ink it is {Chance(after)}, on each of your next {forges} forges. All {forges} together bring one in about {ANY}% of cases, so most people get none. Nothing promises a devil. The forge shows the exact chance all the time.`,
+		detail = `Your chance of a devil is {Chance(before)}. With Devil Ink it is {Chance(after)}, on each of your next {forges} forges. All {forges} together bring one in about {any(after)}% of cases, so most people get none. `
+			.. `With five Devil Emblems in the forge and {B.rite.luck * 100}% luck or more it is {Chance(rite)}, and {forges} such forges bring one in about {any(rite)}% of cases. The last boss of a level leaves a Devil Emblem in {Grind.Drop.devil}% of fights. `
+			.. "Nothing promises a devil. The forge shows the exact chance all the time.",
 	},
 	{
 		id = "luckyInk", kind = "product", group = "luck", price = 99, icon = "luck", random = true,
@@ -127,6 +137,28 @@ local list: { any } = {
 		name = "Power Party", line = "Everybody here grows twice as fast",
 		detail = "The power of everybody in your server grows twice as fast for 20 minutes, yours too. If you leave, the rest of the time waits for you.",
 		seconds = 1200, times = { gain = 2 },
+	},
+	-- The stations in the training yard. Each one is bought for one level and stays there forever, so the next level sells its
+	-- own. Only the yard sells them, and its page shows what they find beside what a free one finds. station = its name there
+	{
+		id = "station10", kind = "product", group = "yard", price = 10, icon = "power", station = "robux10",
+		name = "Iron Station", line = "40x power, for one level, forever",
+		detail = "Train here for 40 times the power of a plain post. It stays yours on this level, forever.",
+	},
+	{
+		id = "station20", kind = "product", group = "yard", price = 20, icon = "power", station = "robux20",
+		name = "Silver Station", line = "60x power, for one level, forever",
+		detail = "Train here for 60 times the power of a plain post. It stays yours on this level, forever.",
+	},
+	{
+		id = "station30", kind = "product", group = "yard", price = 30, icon = "power", station = "robux30",
+		name = "Ruby Station", line = "80x power, for one level, forever",
+		detail = "Train here for 80 times the power of a plain post. It stays yours on this level, forever.",
+	},
+	{
+		id = "station59", kind = "product", group = "yard", price = 59, icon = "crown", station = "premium",
+		name = "Golden Station", line = "100x power, for one level, forever",
+		detail = "Train here for 100 times the power of a plain post. It stays yours on this level, forever.",
 	},
 }
 

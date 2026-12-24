@@ -98,10 +98,11 @@ end
 -- The bag as single pieces, the best last, at most thirty: enough to look like a lot.
 local function spread(list: { [string]: number }): { string }
 	local out = {}
-	for _, item in Content.loot do
-		local n = list[item.id] or 0
+	local rows = Rules.rows(list)
+	for i = #rows, 1, -1 do
+		local n = rows[i].n
 		for _ = 1, math.min(n, math.max(1, math.ceil(math.sqrt(n)))) do
-			table.insert(out, item.id)
+			table.insert(out, rows[i].id)
 		end
 	end
 	while #out > 30 do

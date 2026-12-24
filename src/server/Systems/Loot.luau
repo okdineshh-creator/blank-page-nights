@@ -64,7 +64,7 @@ local function kill(person: Person, foe: Runs.Fallen, run: Runs.Run)
 	local now = workspace:GetServerTimeNow()
 	local items = Rules.drops(run.level, foe, run.bonus, person.boosts, Pay.rng)
 	if #items == 0 and profile.kills <= Grind.Drop.sure then
-		table.insert(items, Rules.piece(1))
+		table.insert(items, Rules.piece(1, run.level))
 	end
 	local list = {}
 	for _, item in items do
@@ -215,13 +215,16 @@ local function sellList(person: Person, list: Rules.List)
 	local profile = person.profile :: any
 	local ink, sold = 0, {} :: Rules.List
 	for id, n in list do
-		n = math.min(n, profile.loot[id] or 0)
+		n = math.min(n, Forge.spare(profile, id))
 		if n > 0 then
 			ink += Forge.price(profile, id, person.boosts) * n
 			sold[id] = n
 		end
 	end
 	if not next(sold) then
+		if profile.forges == 0 and next(profile.loot) then
+			Link.toast(person.player, "Keep these. They make your first beast", "plain")
+		end
 		return
 	elseif not Runs.inLobby(person) then
 		Link.toast(person.player, "The merchant is in the lobby", "bad")

@@ -4,6 +4,7 @@
 local Config = require(script.Parent.Parent.Config)
 local Content = require(script.Parent.Parent.Content)
 local Economy = require(script.Parent.Economy)
+local Levels = require(script.Parent.Levels)
 local Loot = require(script.Parent.Loot)
 local Luck = require(script.Parent.Luck)
 local Mix = require(script.Parent.Mix)
@@ -25,20 +26,20 @@ Forge.byRank, Forge.pick, Forge.devil = Mix.byRank, Mix.pick, Mix.devil
 
 -- ───────────────────────── five of one rank ─────────────────────────
 
-local function five(recipeId: string): Mix.Mix
-	return Mix.same(recipe[recipeId].rank or "F")
+local function five(recipeId: string, profile: any): Mix.Mix
+	return Mix.same(recipe[recipeId].rank or "F", profile)
 end
 
 function Forge.strength(luck: number, recipeId: string, charm: string?): number
-	return Mix.strength(luck, five(recipeId), charm)
+	return Mix.strength(luck, five(recipeId, nil), charm)
 end
 
 function Forge.odds(profile: any, recipeId: string, charm: string?, luck: number?, ink: boolean?): { Mix.Outcome }
-	return Mix.odds(profile, five(recipeId), charm, luck, ink)
+	return Mix.odds(profile, five(recipeId, profile), charm, luck, ink)
 end
 
 function Forge.most(profile: any, recipeId: string, charm: string?, paid: boolean?): number
-	return Mix.most(profile, five(recipeId), charm, paid)
+	return Mix.most(profile, five(recipeId, profile), charm, paid)
 end
 
 -- ───────────────────────── prices ─────────────────────────
@@ -51,24 +52,14 @@ end
 function Forge.needs(profile: any, recipeId: string): Loot.List
 	local row = recipe[recipeId]
 	if row.kind == "beast" then
-		return Mix.needs(profile, five(recipeId))
-	elseif row.needs then
-		return row.needs
-	elseif row.growth then
-		return {}
+		return Mix.needs(profile, five(recipeId, profile))
 	end
-	local L = Grind.Levels
-	local level = Loot.level(profile, recipeId)
-	local rank = level // L.each + 1
-	local n = L.first + L.more * (level % L.each)
-	if rank > #Ranks.list then
-		n = math.floor((L.first + L.more * (L.each - 1)) * L.growth ^ (level - #Ranks.list * L.each + 1) + 0.5)
-	end
-	return { [Loot.piece(rank)] = n }
+	return row.needs or {} -- skills and charms cost ink
 end
 
 -- What will be taken from the chest for it, nil when there is not enough. Beasts want exactly their own loot, because
--- it decides the chances. Everything else also takes better pieces. The second list says how much of each part is there.
+-- it decides the chances. A grimoire takes pieces from every level, and better ones where they run out. The second list
+-- says how much of each part is there.
 function Forge.cost(profile: any, recipeId: string, times: number?): (Loot.List?, Loot.List)
 	local needs = Forge.needs(profile, recipeId)
 	if recipe[recipeId].kind ~= "beast" then
@@ -97,13 +88,24 @@ function Forge.gain(profile: any, recipeId: string): (number, number)
 	return Loot.effect(recipeId, level), Loot.effect(recipeId, level + 1)
 end
 
--- Loot for the next star of a beast, nil when it has them all. Better pieces count here too, see Loot.cover.
+-- Loot for the next star of a beast, nil when it has them all: pieces of its rank from the level it was forged on.
 function Forge.starNeeds(profile: any, beastId: string): Loot.List?
 	local owned = profile.beasts[beastId]
 	if not owned or owned.star >= Config.Beast.maxStar then
 		return nil
 	end
-	return { [Loot.piece(Ranks.byId[owned.rank].order)] = Grind.Beast.starPieces * (owned.star + 1) }
+	return { [Loot.piece(Ranks.byId[owned.rank].order, owned.level)] = Grind.Beast.starPieces * (owned.star + 1) }
+end
+
+-- What will be taken from the chest for that star, nil when there is not enough. Better pieces from the same level count
+-- too. Then how much of it is there, and what it asks for, nil when the beast has every star.
+function Forge.starCost(profile: any, beastId: string): (Loot.List?, Loot.List, Loot.List?)
+	local needs = Forge.starNeeds(profile, beastId)
+	if not needs then
+		return nil, {}, nil
+	end
+	local cost, there = Loot.cover(profile.loot, needs, profile.beasts[beastId].level or 1)
+	return cost, there, needs
 end
 
 -- May this be made now? If not, why, in words for the player. Works from the chest at home.
@@ -115,7 +117,7 @@ function Forge.can(profile: any, recipeId: string, times: number?, charm: string
 	elseif row.most and Loot.level(profile, recipeId) >= row.most then
 		return false, "As good as it gets"
 	elseif row.kind == "beast" then
-		return Mix.can(profile, five(recipeId), n, charm, paid)
+		return Mix.can(profile, five(recipeId, profile), n, charm, paid)
 	elseif row.book and not Content.book[row.book] then
 		return false, "Not yet"
 	elseif charm then
@@ -130,11 +132,17 @@ end
 
 -- ───────────────────────── selling ─────────────────────────
 
--- Ink for one piece. It follows your best level, so old loot never turns worthless. A view brings its own boosts.
+-- How many pieces of this may be sold. The emblems for the very first beast stay: without them nobody could make it.
+function Forge.spare(profile: any, id: string): number
+	return math.max(0, (profile.loot[id] or 0) - (if profile.forges == 0 then Grind.First.loot[id] or 0 else 0))
+end
+
+-- Ink for one piece: so many waves on the level it is from. A view brings its own boosts.
 function Forge.price(profile: any, id: string, boosts: Boosts?): number
 	local row = Content.lootItem[id]
 	local share = Grind.Price[row.rank] * (if row.trophy then Grind.TrophyPrice else 1)
-	return math.max(1, math.floor(Economy.waveInk(profile) * share * Economy.inkMultiplier(profile, boosts or profile.boosts) + 0.5))
+	local level = if row.devil then Levels.top(profile) else row.level
+	return math.max(1, math.floor(Economy.inkOn(level) * share * Economy.inkMultiplier(profile, boosts or profile.boosts) + 0.5))
 end
 
 function Forge.worth(profile: any, list: Loot.List, boosts: Boosts?): number
@@ -143,6 +151,27 @@ function Forge.worth(profile: any, list: Loot.List, boosts: Boosts?): number
 		ink += Forge.price(profile, id, boosts) * n
 	end
 	return ink
+end
+
+-- ───────────────────────── the stalls in the lobby ─────────────────────────
+
+-- The stall the gold line shows next: the first one that this player has never used although there is something to do
+-- there. "seller", "power" (skills), "enhance", or nil. Somebody without a beast belongs to the forge first.
+function Forge.stall(profile: any): string?
+	if profile.forges == 0 then
+		return nil
+	elseif not next(profile.ups) then
+		if not (profile.stats and profile.stats.sold) and next(profile.loot) then
+			return "seller" -- ink for the first skill
+		end
+		for _, row in Recipes do
+			if row.kind == "power" and Forge.can(profile, row.id) then
+				return "power"
+			end
+		end
+	end
+	local owned = profile.beasts[profile.beast]
+	return if owned and owned.star == 0 and Forge.starCost(profile, profile.beast) then "enhance" else nil
 end
 
 return Forge
