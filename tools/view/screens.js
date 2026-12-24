@@ -29,12 +29,13 @@ if (!pw) { console.error("Playwright was not found"); process.exit(1); }
       for (const l of lines) { const b = await shot(l); if (!ff.stdin.write(b)) await new Promise((r) => ff.stdin.once("drain", r)); }
       ff.stdin.end();
       await new Promise((r) => ff.on("close", r));
-    } else { // the cells of a contact sheet, two in a row
+    } else { // the cells of a contact sheet
       const files = [];
       for (let i = 0; i < lines.length; i++) { files.push(`${output}.${i}.png`); fs.writeFileSync(files[i], await shot(lines[i])); }
       const args = ["-y", "-loglevel", "error", "-i", under];
       files.forEach((f) => args.push("-i", f));
-      const chain = files.map((_, i) => `[${i ? "v" + i : "0"}][${i + 1}]overlay=${(i % 2) * W}:${Math.floor(i / 2) * H}[v${i + 1}]`).join(";");
+      const wide = scene.columns || 2;
+      const chain = files.map((_, i) => `[${i ? "v" + i : "0"}][${i + 1}]overlay=${(i % wide) * W}:${Math.floor(i / wide) * H}[v${i + 1}]`).join(";");
       args.push("-filter_complex", chain, "-map", `[v${files.length}]`, "-frames:v", "1", "-q:v", "3", output);
       await new Promise((r) => spawn("ffmpeg", args, { stdio: "inherit" }).on("close", r));
       files.forEach((f) => fs.unlinkSync(f));

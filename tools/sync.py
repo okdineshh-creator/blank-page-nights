@@ -150,7 +150,7 @@ def put(home, owner):
     if base.fresh:
         sys.exit("run tools/get.sh first, it notes what is on the master now")
     sent, stopped, gone = 0, [], []
-    fetched = base.index.stat().st_mtime
+    began = min((f.stat().st_mtime for f in (base.folder / "files").rglob("*") if f.is_file()), default=0)  # your first get
     for path in dict.fromkeys(owned(home, owner)):
         mine, target, row = (home / path).read_bytes(), MASTER / path, base.rows.get(path)
         if row and digest(mine) == row["h"]:
@@ -159,8 +159,8 @@ def put(home, owner):
         if theirs is not None and theirs != mine and (row is None or digest(theirs) != row["h"]):
             stopped.append(path)
             continue
-        if theirs is None and (row or (home / path).stat().st_mtime < fetched):
-            gone.append(path)  # it was there once, so its owner took it away
+        if theirs is None and (row or (home / path).stat().st_mtime < began):
+            gone.append(path)  # it was there once, or it is left over from an older copy: its owner took it away
             continue
         if theirs != mine:
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -173,7 +173,7 @@ def put(home, owner):
     base.close()
     print(f"{sent} files copied back for {owner}")
     if gone:
-        print("left out, the master does not have them and they are older than your last tools/get.sh, so somebody deleted them there. If one is new after all, touch it and put again: " + ", ".join(gone))
+        print("left out, somebody deleted them on the master. If one is new after all, rename it or tell the owner of the kit: " + ", ".join(gone))
     if stopped:
         sys.exit("NOT copied, somebody changed them on the master after your last tools/get.sh. Run it (it brings both changes together), test, then put again: " + ", ".join(stopped))
 

@@ -144,7 +144,7 @@ window.draw = (index, cam) => {
     if (x.k === "par" || x.k === "rib") { soft.push(x); continue; }
     if (x.k === "light") {
       const g = glows.children[light++];
-      if (g) { g.color.set(x.c); g.intensity = x.power * LAMP * Math.PI; g.distance = x.r; g.position.set(...x.p); }
+      if (g) { g.color.set(x.c); g.intensity = x.power * 1.06 * Math.PI; g.distance = x.r; g.position.set(...x.p); }
       continue;
     }
     let mesh;
@@ -187,6 +187,11 @@ window.draw = (index, cam) => {
   const u = ink.uniforms, gs = Array.isArray(f.grades) ? f.grades : [];
   u.tMask.value = mask.texture; u.px.value.set(1 / size[0], 1 / size[1]);
   for (let i = 0; i < 3; i++) { const g = gs[i] || { b: 0, c: 0, s: 0, t: "#ffffff" }; u.k.value[i].set(g.b, g.c, g.s); u.t.value[i].set(g.t).convertLinearToSRGB(); }
+  // the sun for the last step of the world's own picture, as window.shoot sets it
+  const to = new THREE.Vector3(); camera.getWorldDirection(to);
+  const d = sun.userData.d, spot = d.clone().multiplyScalar(4000).add(camera.position).project(camera), v = finish.uniforms, tan = Math.tan((camera.fov * Math.PI) / 360);
+  v.rays.value = Math.min(Math.max(d.y * 10, 0), 1) * Math.max(d.dot(to), 0) * sun.userData.rays * 0.05;
+  v.at.value.set(spot.x * 0.5 + 0.5, spot.y * 0.5 + 0.5); v.look.value.set(tan * camera.aspect, tan, 0, 0); v.sunView.value.copy(d).transformDirection(camera.matrixWorldInverse);
   composer.render();
 };
 const over = document.createElement("canvas");

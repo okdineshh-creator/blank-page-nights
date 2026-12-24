@@ -4,6 +4,7 @@ const FG = {
   box: GEO[0], ball: new THREE.SphereGeometry(0.5, 24, 16), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 24), wedge: GEO[3], corner: GEO[4],
   cone: new THREE.ConeGeometry(1, 1, 24).translate(0, 0.5, 0),
 };
+const LAMP = 1.06 * Math.PI; // how bright the world's viewer draws a lamp of strength 1
 const rings = new Map();
 function ringGeo(inner, arc) {
   const i = Math.round(inner * 100) / 100, a = Math.round(arc), key = i + ":" + a;
@@ -24,7 +25,7 @@ const SHADE = {};
 function solid(name) {
   if (SHADE[name]) return SHADE[name];
   let m;
-  if (name === "neon") m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.45, 1.45, 1.45) });
+  if (name === "neon") m = new THREE.MeshBasicMaterial(); // Roblox draws neon far brighter than its colour, the world's neon() knows how much
   else {
     const base = matOf(name, 1);
     m = base.clone(); m.color.set(1, 1, 1);
@@ -41,7 +42,7 @@ function material(name, color, alpha) { // the see-through ones
   if (m) return m;
   const c = new THREE.Color(color);
   if (name === "neon" || name === "flat") {
-    if (name === "neon") c.multiplyScalar(1.45);
+    if (name === "neon") c.copy(neon("#" + new THREE.Color(color).getHexString()));
     m = new THREE.MeshBasicMaterial({ color: c, transparent: alpha < 0.999, opacity: alpha, depthWrite: alpha > 0.6, side: name === "flat" ? THREE.DoubleSide : THREE.FrontSide });
   } else if (name === "field") {
     m = new THREE.ShaderMaterial({ ...FRESNEL, uniforms: { c: { value: c }, a: { value: alpha } }, transparent: true, depthWrite: false, side: THREE.FrontSide });
@@ -173,7 +174,7 @@ function pour(list) {
   cloudGeo.setAttribute("how", new THREE.BufferAttribute(how, 3));
   cloudGeo.setIndex(new THREE.BufferAttribute(idx, 1));
   cloud.visible = n > 0;
-  cloudMat.uniforms.light.value.copy(hemi.color).multiplyScalar(hemi.intensity * 0.32).add(sun.color.clone().multiplyScalar(sun.intensity * 0.16));
+  cloudMat.uniforms.light.value.copy(shade.color).multiplyScalar(shade.intensity * 0.32).add(sun.color.clone().multiplyScalar(sun.intensity * 0.16));
   if (scene.fog) { cloudMat.uniforms.fogc.value.copy(scene.fog.color); cloudMat.uniforms.fogd.value = scene.fog.density; }
 }
 
@@ -261,7 +262,7 @@ window.draw = (index, cam) => {
   for (const x of Array.isArray(f.fx) ? f.fx : []) {
     if (x.k === "light") {
       const g = glows.children[light++];
-      if (g) { g.color.set(x.c); g.intensity = x.power * LAMP * Math.PI; g.distance = x.r; g.position.set(...x.p); }
+      if (g) { g.color.set(x.c); g.intensity = x.power * LAMP; g.distance = x.r; g.position.set(...x.p); }
       continue;
     }
     if (x.k === "par" || x.k === "rib") { soft.push(x); continue; }
@@ -281,7 +282,7 @@ window.draw = (index, cam) => {
   }
   for (const [key, list] of rows) {
     const [k, m, o] = key.split("|"), mesh = new THREE.InstancedMesh(FG[k], solid(m), list.length);
-    list.forEach((x, i) => { mesh.setMatrixAt(i, whole(x.p, ...x.s)); mesh.setColorAt(i, col.set(x.c)); });
+    list.forEach((x, i) => { mesh.setMatrixAt(i, whole(x.p, ...x.s)); mesh.setColorAt(i, m === "neon" ? neon(x.c) : col.set(x.c)); });
     mesh.castShadow = m !== "neon"; mesh.receiveShadow = m !== "neon"; mesh.frustumCulled = false; mesh.userData.o = o;
     live.add(mesh);
   }
@@ -292,10 +293,10 @@ window.draw = (index, cam) => {
   const s = sun.shadow.camera; s.left = s.bottom = -r; s.right = s.top = r; s.near = 1; s.far = 1200; s.updateProjectionMatrix();
   const dir = new THREE.Vector3(), v = new THREE.Vector3(); camera.getWorldDirection(dir);
   const near = f.gone ? [] : (data.lights || []).map((l) => { v.set(l.p[0], l.p[1], l.p[2]).sub(camera.position); const dist = v.length(); const front = v.dot(dir) > -l.r ? 1 : 6; return [dist * front / (l.r * 0.5 + 10), l]; }).sort((a, b) => a[0] - b[0]);
-  lamps.children.forEach((p, i) => { const l = near[i] && near[i][1]; if (l) { p.color.set(l.c); p.intensity = l.power * LAMP; p.distance = l.r; p.position.set(...l.p); } else p.intensity = 0; });
-  const sunAt = sun.userData.sky.clone().multiplyScalar(4000).add(camera.position).project(camera), seenSun = !f.gone && sun.userData.sky.dot(dir) > 0.1;
-  finish.uniforms.rays.value = seenSun ? sun.userData.rays * Math.max(0, 1 - Math.max(Math.abs(sunAt.x), Math.abs(sunAt.y)) * 0.45) : 0;
-  finish.uniforms.at.value.set(sunAt.x * 0.5 + 0.5, sunAt.y * 0.5 + 0.5);
+  lamps.children.forEach((p, i) => { const l = near[i] && near[i][1]; if (l) { p.color.copy(sq(l.c)); p.intensity = l.power * LAMP; p.distance = l.r; p.position.set(...l.p); } else p.intensity = 0; });
+  const d = sun.userData.d, sunAt = d.clone().multiplyScalar(4000).add(camera.position).project(camera), fu = finish.uniforms, tan = Math.tan((camera.fov * Math.PI) / 360);
+  fu.rays.value = f.gone ? 0 : Math.min(Math.max(d.y * 10, 0), 1) * Math.max(d.dot(dir), 0) * sun.userData.rays * 0.05;
+  fu.at.value.set(sunAt.x * 0.5 + 0.5, sunAt.y * 0.5 + 0.5); fu.look.value.set(tan * camera.aspect, tan, 0, 0); fu.sunView.value.copy(d).transformDirection(camera.matrixWorldInverse);
   // the outline mask: everything solid in black first, then the outlined models in white where nothing covers them
   const fog = scene.fog, seen = sky.visible, drawn = cloud.visible;
   const u = ink.uniforms;

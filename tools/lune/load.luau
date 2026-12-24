@@ -48,7 +48,15 @@ for i, p in players do
 	f.rebirths = ({ 0, 1, 3, 6, 10, 20, 30, 45, 60, 80 })[i % 10 + 1]
 	f.settings.tutorial = "done"
 	Library.giveBeast(person, ids[(i * 5) % #ids + 1], "bright")
+	for _, own in f.beasts do -- as a forged one has it
+		own.rank, own.level = own.rank or "S", own.level or 1
+	end
 	f.beast = ids[(i * 5) % #ids + 1]
+	for _, b in f.beasts do -- every stage of the bond, see Controllers/Marks
+		if type(b) == "table" and b.star then
+			b.star = i % 5
+		end
+	end
 	People.changed(person, true)
 end
 
@@ -121,6 +129,17 @@ Sim.signalOf(stepped, "Heartbeat"):Connect(function()
 end)
 sim:run(3)
 census(`{many} players in the lobby{if low then " on a weak phone" else ""}`, 20)
+-- the same without the marks of their bonds
+local stages = {}
+for _, p in players do
+	stages[p] = p:GetAttribute("Bond")
+	p:SetAttribute("Bond", 0)
+end
+sim:run(1.5)
+census("the same without bonds", 20)
+for _, p in players do
+	p:SetAttribute("Bond", stages[p])
+end
 -- the same without robes
 for _, p in players do
 	p:SetAttribute("Robe", false)

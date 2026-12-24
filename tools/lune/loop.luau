@@ -5,10 +5,11 @@
 -- play=loot   a round falls, its loot is fetched and the next wall breaks (step=6 is the captain)
 -- play=fight  only the fight, with ultimate=12 (seconds into the film)
 -- play=home   from a wall with a full bag to the chest, then to the forge: mix=feather,gem,... goes into the ring, the fire is lit
+-- play=sell   from a wall with a full bag to the Sell stall, where the two weakest kinds of loot become ink
 -- play=fall   enemies that are too strong: the bag burns
 -- play=battle from the foot of a wall through one round after the other, as long as the film lasts. Used by tools/battle.sh
 -- Settings: level=1 step=1 seconds=20 lead=0 (seconds the story runs before the film starts)
---   times=1 (the player's power, times what the step asks for) bag=scrap:9,gem:2 charm=ultra open=forge forges=9 (beasts made before)
+--   times=1 (the player's power, times what the step asks for) bag=scrap:9,gem.7:2 (the number is the level it is from) charm=ultra open=forge forges=9 (beasts made before)
 --   book=tideAtlas booklevel=12 rank=4 (how fine the robe is) beast=emberhound element=water clan=saltHerons seed=4 look=0 (camera turn) back=21 up=9.5
 --   stills="2 5 8" (a sheet of these moments instead of a film)
 local fs = require("@lune/fs")
@@ -102,7 +103,7 @@ for _, cheat in { "level", "book", "booklevel", "beast" } do -- somebody who has
 	Cheats.run(person, cheat, set[cheat])
 end
 Cheats.run(person, "power", tostring(info.recommended * tonumber(set.times)))
-for id, n in string.gmatch(set.bag, "(%w+):(%d+)") do
+for id, n in string.gmatch(set.bag, "([%w%.]+):(%d+)") do
 	assert(Content.lootItem[id], "no such loot: " .. id)
 	profile.bag[id] = tonumber(n)
 end
@@ -115,6 +116,7 @@ local CLIENT = "StarterPlayer/StarterPlayerScripts/Client/"
 sim:need(CLIENT .. "Controllers/Screen").low = function() -- 24 pictures a second look like a weak phone to the game
 	return false
 end
+sim.game:GetService("Workspace"):SetAttribute("CarryWelds", true) -- the library's scenes move their pieces by hand here
 local files = sim:need(SHARED .. "Content/Sounds").files
 for name in files do -- as if they had been uploaded
 	files[name] = if fs.isFile(`sounds/upload/{name}.ogg`) then "rbxassetid://" .. name else ""
@@ -273,7 +275,7 @@ end
 -- mix=feather,feather,gem,feather,frostTear: one emblem after another goes into the ring, then the fire is lit
 local function forging(cues, at)
 	local socket = 0
-	for id in string.gmatch(set.mix, "%w+") do
+	for id in string.gmatch(set.mix, "[%w%.]+") do
 		socket += 1
 		table.insert(cues, { at, finger(Content.lootItem[id].name, 0.55, socket) })
 		at += 1.05
@@ -286,6 +288,20 @@ local function forging(cues, at)
 	end
 	table.insert(cues, { at + 0.7, finger("Gold", 1.4) })
 	return cues
+end
+
+-- The kind of loot at home that is worth the least.
+local function weakest(): string
+	local rows = sim:need(SHARED .. "Rules/Loot").rows(profile.loot)
+	return rows[#rows].id
+end
+
+-- A tap that can be seen: a finger on the button for a moment.
+local function touch(name)
+	return function()
+		finger(name, 0.3)()
+		sim.env.task.delay(0.2, tap, name)
+	end
 end
 
 -- cues = things that happen at a time of the film. ready = the moment the film starts
@@ -301,6 +317,27 @@ local STORIES = {
 	battle = { ready = function()
 		return Run.phase == "gate" and Run.gate ~= nil
 	end },
+	sell = {
+		ready = function()
+			return Run.phase == "gate" and Run.gate ~= nil
+		end,
+		cues = {
+			{ 0.9, touch("Go home") },
+			{ 3.4, touch("Close") },
+			{ 3.8, function()
+				goal = hub("seller")
+			end },
+			{ 7, function()
+				UI.visit("sell")
+			end },
+			{ 8.6, function()
+				touch(`Sell {profile.loot[weakest()]}`)()
+			end },
+			{ 10, function()
+				touch(`Sell {profile.loot[weakest()]}`)()
+			end },
+		},
+	},
 	home = {
 		ready = function()
 			return Run.phase == "gate" and Run.gate ~= nil
@@ -335,6 +372,12 @@ if set.play == "battle" then
 	end
 elseif set.play ~= "loot" then
 	function bot:decide() end
+end
+local think = bot.think
+function bot:think() -- once the film runs, nobody walks off to the next fight by themselves
+	if self.phase ~= "hub" or sim.now < began then
+		think(self)
+	end
 end
 if set.play == "fall" then
 	bot.dodges = 0
@@ -453,6 +496,8 @@ end
 local mid = Vector3.new(area.origin.x + area.rings[info.circle].x, 0, area.origin.z + area.rings[info.circle].z)
 if set.play == "home" then
 	mid = Vector3.new(28, 0, 92)
+elseif set.play == "sell" then
+	mid = Vector3.new(20, 0, 56)
 end
 
 -- Everything that stands still comes from the world's own tool, what moves in it is watched here.

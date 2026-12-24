@@ -101,7 +101,7 @@ function pour(list) {
   cloudGeo.setAttribute("how", new THREE.BufferAttribute(how, 3));
   cloudGeo.setIndex(new THREE.BufferAttribute(idx, 1));
   cloud.visible = n > 0;
-  cloudMat.uniforms.light.value.copy(hemi.color).multiplyScalar(hemi.intensity * 0.32).add(sun.color.clone().multiplyScalar(sun.intensity * 0.16));
+  cloudMat.uniforms.light.value.copy(shade.color).multiplyScalar(shade.intensity * 0.32).add(sun.color.clone().multiplyScalar(sun.intensity * 0.16));
   if (scene.fog) cloudMat.uniforms.fogc.value.copy(scene.fog.color);
   cloudMat.uniforms.fogd.value = scene.fog ? scene.fog.density : 0;
 }

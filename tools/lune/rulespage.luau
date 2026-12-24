@@ -130,18 +130,20 @@ grid(rows)
 
 -- ───────────── training ─────────────
 
-head(2, "Training in the lobby")
-w("Your beast can attack a target in the lobby for as long as you like, even while you are away from the keyboard. Training pays less than fighting, so going out is always worth it.")
-rows = { { "Target", "", "Power, compared with the first", "Opens at" } }
-for _, target in Yard.targets do
-	local opens = if target.opens.level then `Level {target.opens.level}` elseif target.opens.rebirths then `Rebirth {target.opens.rebirths}` else "The start"
-	table.insert(rows, { `**{target.name}**`, target.line, `x{target.gain}`, opens })
+head(2, "Power Level Grinding")
+w("A hill beside the square with stations where your beast attacks a target for power. Every level has eight stations of its own, and every rebirth has one. The hill shows six levels at a time.")
+local Grind, fresh = need("Content/Grind"), { cleared = 0, rebirths = 0, yard = Yard.fresh().yard }
+rows = { { "Station", "Number on level 1", "On level 2", "Opens" } }
+for k = 1, Yard.each do
+	local first, second = Yard.at(fresh, string.format("Station%02d", k)), Yard.at(fresh, string.format("Station%02d", Yard.each + k))
+	table.insert(rows, { `**{first.target.name}**`, `{first.times}x`, `{second.times}x`, if first.price then `{first.price} Robux, for this level, forever` elseif first.open then "The start" else first.need })
 end
 grid(rows)
 w("")
+w(`- A ring closes around the target. A strike when it meets the stone warms the training up, to {Yard.heat.most} times the power. Alone the beast trains on slowly.`)
+w(`- One emblem turns up every {Grind.Find.every} seconds, twice as often when the training is hot. Stations for Robux find better ones, with the exact chances on their page. Where paid chances are not allowed, they find what a free station finds.`)
 w(`- The beast itself gets better too: {percent(Yard.perLevel)} stronger for each training level, for good.`)
-w("- Tap the golden mark when it shows for a bonus. Three in a row pay the most.")
-w(`- Others who train beside you help: {percent(Yard.friend)} more for each, up to {Yard.friends}.`)
+w(`- Others who train at the same time help: {percent(Yard.friend)} more for each, up to {Yard.friends}.`)
 
 -- ───────────── levels, knights, bosses ─────────────
 
@@ -243,7 +245,7 @@ end
 grid(rows)
 
 head(2, "The Endless Library")
-w(`Captains and wild beasts leave torn pages. {Config.Vessel.pages} of them fill a vessel in the Endless Library, and somebody climbs out of it: mostly an **ally knight**, and {percent(Config.Vessel.beastChance)} of the time a beast you have beaten in the wild, always by the {Config.Vessel.beastSure}th vessel. Your very first vessel always holds a beast.`)
+w(`Captains and wild beasts leave torn pages. {Config.Vessel.pages} of them fill a vessel in the Endless Library, and an **ally knight** climbs out of it. Beasts never come from a vessel, they are forged.`)
 w("")
 w(`Allies stand in your squad and give the boosts from the tables above, {Config.Ally.slots} at a time. A double gives a star, up to {Config.Ally.maxStar}.`)
 

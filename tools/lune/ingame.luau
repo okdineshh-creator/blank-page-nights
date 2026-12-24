@@ -376,17 +376,26 @@ elseif mode == "crowd" then
 	print(`{#scene.frames[#scene.frames].fx} pieces, somebody to look at: {head ~= nil}`)
 elseif mode == "robe" then
 	-- the robe and cape on the preview figure: robe saltHerons 1,3,6 idle,run      add film for a film
-	--   lune run tools/lune/ingame -- robe <scene.json> <clans or all> <ranks> <views> [film] [fine=2]
+	--   lune run tools/lune/ingame -- robe <scene.json> <clans or all> <ranks> <views> [film] [fine=2] [bond=1,2,3,4] [magic=fire] [bare]
 	local Rigs = sim:need(CLIENT .. "Controllers/Rigs")
 	local Content = sim:need("ReplicatedStorage/Shared/Content")
 	local Standin = sim:need("ReplicatedStorage/Shared/Kit/Standin")
-	local film, fine = false, 3
+	local film, fine, bonds, magic, bare = false, 3, { "0" }, "fire", false
 	for i = #args, 3, -1 do
 		if args[i] == "film" then
 			film = true
 			table.remove(args, i)
+		elseif args[i] == "bare" then
+			bare = true
+			table.remove(args, i)
 		elseif string.match(args[i], "^fine=") then
 			fine = tonumber(string.sub(args[i], 6))
+			table.remove(args, i)
+		elseif string.match(args[i], "^bond=") then
+			bonds = string.split(string.sub(args[i], 6), ",")
+			table.remove(args, i)
+		elseif string.match(args[i], "^magic=") then
+			magic = string.sub(args[i], 7)
 			table.remove(args, i)
 		end
 	end
@@ -397,9 +406,19 @@ elseif mode == "robe" then
 	}
 	scene.columns = if film then 1 else #string.split(args[5] or "front,back,run,dash,cast", ",")
 	scene.size = if film then { 1280, 720 } else { 640, 720 }
-	for _, clan in clans do
+	local WINGS = { water = true, frost = true, air = true, storm = true, paper = true, light = true }
+	local ranks = {} -- rank and stage of the bond
+	for _, stage in bonds do
 		for rank in string.gmatch(args[4] or "1", "%d+") do
-			local you = Rigs.build(Standin(Content.element.water.main, { clan = clan, rank = tonumber(rank), fine = fine }), { at = CFrame.new(), detail = 3, colour = 1 })
+			table.insert(ranks, { tonumber(rank), tonumber(stage) })
+		end
+	end
+	for _, clan in clans do
+		for _, row in ranks do
+			local rank, stage = row[1], row[2]
+			local color = Content.element[magic]
+			local bond = if stage > 0 then { stage = stage, main = color.main, light = color.light, wing = if WINGS[magic] then "blade" else "skin" } else nil
+			local you = Rigs.build(Standin(Content.element.water.main, { clan = clan, rank = rank, fine = fine, bond = bond, bare = bare }), { at = CFrame.new(), detail = 3, colour = 1 })
 			local parts = 0
 			for _, item in you.shell.items do
 				parts += 1
@@ -433,7 +452,7 @@ elseif mode == "robe" then
 						step(1 / 30)
 					end
 				end
-				shot(`{clan} {rank} {view}, {parts} parts`)
+				shot(`{if stage > 0 then `bond {stage}` else `{clan} {rank}`} {view}, {parts} parts`)
 				if film then
 					for i = 1, 24 * 3 do
 						step(1 / 24)
@@ -448,6 +467,103 @@ elseif mode == "robe" then
 			sim:run(0.1, 1 / 30)
 		end
 	end
+elseif mode == "cape" then
+	-- the cape in motion: stands, walks a bend, runs, turns round, dashes, stops, jumps, spins (tools/lune/course)
+	--   lune run tools/lune/ingame -- cape <scene.json> saltHerons 6 film | 1.2 3 5   (clan, rank, then seconds)   [on=x,z,degrees] on the square   [close] [fps=30]
+	local Rigs = sim:need(CLIENT .. "Controllers/Rigs")
+	local Content = sim:need("ReplicatedStorage/Shared/Content")
+	local Standin = sim:need("ReplicatedStorage/Shared/Kit/Standin")
+	local Course = require("./course")(roblox)
+	local film, near, base, fps, element = false, 1, CFrame.new(), 24, "water"
+	for i = #args, 5, -1 do
+		local a = args[i]
+		if a == "film" then
+			film = true
+			table.remove(args, i)
+		elseif a == "close" then
+			near = 0.72
+			table.remove(args, i)
+		elseif string.match(a, "^fps=") then
+			fps = tonumber(string.sub(a, 5))
+			table.remove(args, i)
+		elseif string.match(a, "^magic=") then
+			element = string.sub(a, 7)
+			table.remove(args, i)
+		elseif string.match(a, "^on=") then
+			local n = string.split(string.sub(a, 4), ",")
+			base = CFrame.new(tonumber(n[1]), 0, tonumber(n[2])) * CFrame.Angles(0, math.rad(tonumber(n[3]) or 0), 0)
+			scene.world = serde.decode("json", fs.readFile("out/world/evening.json"))
+			scene.shadow = 34
+			scene.env.floor.r = 1
+			table.remove(args, i)
+		end
+	end
+	local rig = Rigs.build(Standin(Content.element[element].main, { clan = args[3] or "saltHerons", rank = tonumber(args[4]) or 6, fine = 3 }), { at = base, detail = 3, colour = 1 })
+	local clip
+	local function pose(t)
+		local at = Course.at(t)
+		rig:move(base * at.cf)
+		if at.clip ~= clip then
+			clip = at.clip
+			rig:play(clip)
+		end
+	end
+	-- where the camera stands seen from the player: degrees round it, how far, how high
+	local WAY = { { -1, 24, 10.5, 4.6 }, { 1.6, 30, 10.5, 4.4 }, { 3.2, 62, 10.5, 4 }, { 4.6, 40, 11, 4.2 }, { 5.5, 34, 11.5, 4.4 }, { 6.6, 92, 11.5, 4 }, { 7.3, 112, 12, 3.8 }, { 8.6, 146, 10.5, 4.4 }, { 9.6, 138, 12.5, 4 }, { 10.6, 104, 10.5, 4.6 }, { 12, 92, 10, 4.6 }, { 14.6, 74, 9.6, 4.6 } }
+	local function way(t, n)
+		local i = 1
+		while i < #WAY - 1 and t > WAY[i + 1][1] do
+			i += 1
+		end
+		local function slope(k)
+			local a, b = WAY[math.max(1, k - 1)], WAY[math.min(#WAY, k + 1)]
+			return (b[n] - a[n]) / (b[1] - a[1])
+		end
+		local a, b = WAY[i], WAY[i + 1]
+		local long = b[1] - a[1]
+		local x = math.clamp((t - a[1]) / long, 0, 1)
+		return a[n] * (2 * x ^ 3 - 3 * x ^ 2 + 1) + slope(i) * long * (x ^ 3 - 2 * x ^ 2 + x) + b[n] * (3 * x ^ 2 - 2 * x ^ 3) + slope(i + 1) * long * (x ^ 3 - x ^ 2)
+	end
+	local eye
+	local function camera(t, dt)
+		local p = Course.at(t).cf.Position
+		-- follows softly, so that a dash runs ahead of it for a moment
+		eye = if eye then eye:Lerp(p, 1 - math.exp(-9 * dt)) else p
+		local a, far = math.rad(way(t, 2)), way(t, 3) * near
+		local from = base * (eye + Vector3.new(math.sin(a) * far, way(t, 4) * (0.4 + 0.6 * near), math.cos(a) * far))
+		local to = base * (eye:Lerp(p, 0.4) + Vector3.new(0, 2.5, 0))
+		return look({ round(from.X), round(from.Y), round(from.Z) }, { round(to.X), round(to.Y), round(to.Z) }, 48)
+	end
+	scene.size = if film then { 1280, 720 } else { 640, 480 }
+	scene.fps = fps
+	local times = {}
+	if film then
+		scene.cells = nil
+		for i = 1, math.floor(fps * 13.4) do
+			times[i] = i / fps
+		end
+	else
+		scene.columns = 4
+		for i = 5, #args do
+			table.insert(times, tonumber(args[i]))
+		end
+	end
+	pose(0)
+	sim:run(0.6, 1 / 30)
+	local last = 0
+	for _, t in times do
+		while last < t - 1e-6 do
+			local dt = math.min(1 / fps, t - last)
+			last += dt
+			pose(last)
+			camera(last, dt)
+			sim:run(dt, 1 / fps)
+		end
+		local p = base * Course.at(t).cf.Position
+		scene.focus = { round(p.X), 0, round(p.Z) }
+		shoot(if film then "" else string.format("%.2f", t), camera(t, 0))
+	end
+	print(#rig.shell.items, "parts")
 elseif mode == "party" then
 	-- four players, one of each clan, run onto the finished square in evening light, stop and cast
 	--   first: lune run tools/world/look chimewick out/world/evening.json 100 0 sunset
