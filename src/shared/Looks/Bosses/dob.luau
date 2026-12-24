@@ -2,6 +2,7 @@
 -- Dob the Drum: a siege drummer. A war drum bound to his chest, bronze cymbals for shoulder plates, a war horn on his back.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Human = require(script.Parent.Parent.Knights.Parts.human)
+local Moves = require(script.Parent.Parent.Knights.Parts.moves)
 local Ease = Kit.Ease
 
 -- the same move on the other side of the body
@@ -117,8 +118,8 @@ return function(s: Kit.Builder)
 	s:tri("Hips", { -0.65, -2.2, -1.24 }, { 0.65, -2.2, -1.24 }, { 0, -3.0, -1.16 }, 0.16, "wine", { d = 2 })
 	s:mirror(function(side, L)
 		-- hip plates, one over the other
-		s:soft("Hips", { 1.5, 1.0, 0.24 }, { side * 1.5, -0.35, -1.1 }, "iron", 0.08, { rot = { 12, side * -34, side * 6 }, mat = "metal" })
-		s:soft("Hips", { 1.35, 0.9, 0.22 }, { side * 1.62, -1.1, -1.24 }, "iron", 0.08, { rot = { 14, side * -34, side * 6 }, mat = "metal", d = 2 })
+		s:soft("Hips", { 1.5, 1.0, 0.24 }, { side * 1.5, -0.35, -1.1 }, "iron", 0.08, { rot = { 12, side * -34, side * 6 }, mat = "smooth" })
+		s:soft("Hips", { 1.35, 0.9, 0.22 }, { side * 1.62, -1.1, -1.24 }, "iron", 0.08, { rot = { 14, side * -34, side * 6 }, mat = "smooth", d = 2 })
 		local l, f = "Leg" .. L, "Foot" .. L
 		s:tube(l, { { 0, 0.1, 0 }, { side * 0.06, -1.3, 0 } }, 1.7, 1.35, "cloth")
 		s:tube(l, { { side * 0.06, -1.3, 0 }, { side * 0.12, -2.6, 0.06 } }, 1.35, 1.0, "iron", { mat = "metal" })
@@ -153,8 +154,8 @@ return function(s: Kit.Builder)
 		s:cone(k, 0.34, 0.75, { 0, -0.12, -4.1 }, "steel", { rot = { -90, 0, 0 }, mat = "metal" })
 		s:cone(k, 0.3, 0.8, { 0, -0.12, 1.2 }, "steel", { rot = { 90, 0, 0 }, mat = "metal", d = 2 })
 	end)
-	s:trail("StickL", { 0, -0.12, -1.4 }, { 0, -0.12, -4 }, "FFF0B3")
-	s:trail("StickR", { 0, -0.12, -1.4 }, { 0, -0.12, -4 }, "FFF0B3")
+	s:trail("StickL", { 0, -0.12, -1.4 }, { 0, -0.12, -4 }, "E6CB84")
+	s:trail("StickR", { 0, -0.12, -1.4 }, { 0, -0.12, -4 }, "E6CB84")
 	s:socket("Hand", "StickR", { 0, -0.12, -3.3 })
 	s:socket("HandL", "StickL", { 0, -0.12, -3.3 })
 	s:socket("Belly", "Skin", { 0, 0, -0.8 })
@@ -391,8 +392,10 @@ return function(s: Kit.Builder)
 		Skin = { { 0, 0, 0, 0 }, { 1.62, 0, 0, 0 }, { 1.7, 0, 0, 0, z = -0.5, e = "out" }, { 1.86, 0, 0, 0, z = 0.2 }, { 2.45, 0, 0, 0 }, { 2.55, 0, 0, 0, z = -0.6, e = "out" }, { 2.7, 0, 0, 0, z = 0.2 }, { 2.85, 0, 0, 0, z = 0.2 }, { 3, 0, 0, 0, z = 0.2 } },
 	}, faces = { { 0, "hurt" } }, cues = { { 1.62, "land" }, { 2.45, "bigdrum" } } })
 
+	Moves.settle(s)
+
 	-- ───── aura: every beat rolls out across the floor and off the skin of the drum, and gold sparks climb ─────
-	local GOLD, PALE = Color3.fromHex("F5C542"), Color3.fromHex("FFF0B3")
+	local GOLD, PALE = Color3.fromHex("F5C542"), Color3.fromHex("E6CB84")
 	s:aura(function(d: any, t: number, c: any)
 		for i = 0, 1 do
 			local x = (t / 1.2 + i * 0.5) % 1

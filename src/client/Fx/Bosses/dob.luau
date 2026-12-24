@@ -4,8 +4,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ease = Kit.Ease
 
-local GOLD, PALE, DEEP = Color3.fromHex("F5C542"), Color3.fromHex("FFF0B3"), Color3.fromHex("8A5A12")
-local RED, CREAM, WOOD = Color3.fromHex("C1343C"), Color3.fromHex("F6E8CB"), Color3.fromHex("7A4A2C")
+local GOLD, PALE, DEEP = Color3.fromHex("F5C542"), Color3.fromHex("E6CB84"), Color3.fromHex("8A5A12")
+local RED, CREAM, WOOD = Color3.fromHex("C1343C"), Color3.fromHex("D2BF97"), Color3.fromHex("7A4A2C")
 
 -- one drum wave: a bright front, two echoes behind it, a low see-through wall
 local function wave(d: any, at: CFrame, r: number, reach: number, tall: number)

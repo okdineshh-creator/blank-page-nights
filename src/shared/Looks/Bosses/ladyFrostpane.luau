@@ -6,7 +6,7 @@ local Moves = require(script.Parent.Parent.Knights.Parts.moves)
 local Human = require(script.Parent.Parent.Knights.Parts.human)
 local Ease = Kit.Ease
 
-local ICE, PALE, VIOLET, BLUE, ROSE = Color3.fromHex("8FDCFF"), Color3.fromHex("C9F1FF"), Color3.fromHex("8E6BE8"), Color3.fromHex("4C86D0"), Color3.fromHex("B0608F")
+local ICE, PALE, VIOLET, BLUE, ROSE = Color3.fromHex("6FB4CC"), Color3.fromHex("A6D0DE"), Color3.fromHex("8E6BE8"), Color3.fromHex("4C86D0"), Color3.fromHex("B0608F")
 local GLASS = { ICE, BLUE, VIOLET, PALE, ROSE, BLUE }
 local PANES = 12
 
@@ -120,7 +120,7 @@ return function(s: Kit.Builder)
 		s:box(name, { 0.94, 1.7, 0.05 }, { 0, 2.5, 0 }, colors[1 + i % 6])
 		s:tri(name, { -0.47, 3.34, 0 }, { 0.47, 3.34, 0 }, { 0, 3.95, 0 }, 0.05, "icePale", { d = 2 })
 	end
-	s:trail("Fan", { 0, 1.4, 0 }, { 0, 3.8, 0 }, "8FDCFF")
+	s:trail("Fan", { 0, 1.4, 0 }, { 0, 3.8, 0 }, "6FB4CC")
 	s:socket("Hand", "Fan", { 0, 3.6, 0 })
 	s:socket("Mouth", "Head", { 0, 0.5, -1.1 })
 	s:socket("Heart", "Core", { 0, -3.4, 0 })

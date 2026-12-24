@@ -5,7 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ease = Kit.Ease
 
-local WHITE, PAPER, GOLD = Color3.fromHex("F4E2BA"), Color3.fromHex("E6D6B0"), Color3.fromHex("C98F3E")
+local WHITE, PAPER, GOLD = Color3.fromHex("DCC38C"), Color3.fromHex("C9B68A"), Color3.fromHex("C98F3E")
 local RED, DEEP, TEAL = Color3.fromHex("A8323E"), Color3.fromHex("6E1E28"), Color3.fromHex("3F848C")
 local TINTS = { PAPER, RED, TEAL }
 

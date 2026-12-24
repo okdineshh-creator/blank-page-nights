@@ -4,7 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ease = Kit.Ease
 
-local WHITE, PAPER = Color3.fromHex("F4E2BA"), Color3.fromHex("E6D6B0")
+local WHITE, PAPER = Color3.fromHex("DCC38C"), Color3.fromHex("C9B68A")
 local RED, TEAL, INK = Color3.fromHex("B03A44"), Color3.fromHex("3F848C"), Color3.fromHex("42131B")
 
 -- where he stood when it began, turned to where he aims

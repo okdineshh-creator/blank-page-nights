@@ -4,8 +4,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ease = Kit.Ease
 
-local WATER, FOAM, SPRAY, DEEP = Color3.fromHex("1FA2FF"), Color3.fromHex("E4FAFF"), Color3.fromHex("8FDCFF"), Color3.fromHex("0B4A9E")
-local STONE = Color3.fromHex("8A8FA6")
+local WATER, FOAM, SPRAY, DEEP = Color3.fromHex("2C7EA6"), Color3.fromHex("9CBCC4"), Color3.fromHex("8CC4D6"), Color3.fromHex("14405E")
+local STONE = Color3.fromHex("77726C")
 
 return {
 	["diverGuard.attack"] = {

@@ -4,7 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ease = Kit.Ease
 
-local ICE, PALE, VIOLET, BLUE, ROSE = Color3.fromHex("8FDCFF"), Color3.fromHex("C9F1FF"), Color3.fromHex("8E6BE8"), Color3.fromHex("4C86D0"), Color3.fromHex("B0608F")
+local ICE, PALE, VIOLET, BLUE, ROSE = Color3.fromHex("6FB4CC"), Color3.fromHex("A6D0DE"), Color3.fromHex("8E6BE8"), Color3.fromHex("4C86D0"), Color3.fromHex("B0608F")
 local LEAD = Color3.fromHex("23242F")
 local GLASS = { ICE, BLUE, VIOLET, PALE, ROSE, BLUE }
 local PATCHES = 36 -- places where the floor can freeze

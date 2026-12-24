@@ -6,7 +6,7 @@ local Moves = require(script.Parent.Parts.moves)
 local Human = require(script.Parent.Parts.human)
 local Ease = Kit.Ease
 
-local VIOLET, PALE = Color3.fromHex("9B6BFF"), Color3.fromHex("E0D0FF")
+local VIOLET, PALE = Color3.fromHex("9B6BFF"), Color3.fromHex("B4A6CE")
 
 return function(s: Kit.Builder)
 	s:palette({

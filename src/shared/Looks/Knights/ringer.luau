@@ -6,7 +6,7 @@ local Moves = require(script.Parent.Parts.moves)
 local Human = require(script.Parent.Parts.human)
 local Aura = Kit.Aura
 
-local GOLD, PALE = Color3.fromHex("F5C542"), Color3.fromHex("FFF0B3")
+local GOLD, PALE = Color3.fromHex("F5C542"), Color3.fromHex("E6CB84")
 
 return function(s: Kit.Builder)
 	s:palette({
@@ -125,7 +125,7 @@ return function(s: Kit.Builder)
 	end
 	s:bone("Clapper", "Bell", { 0, 1.3, 0 })
 	s:ball("Clapper", { 0.34, 0.34, 0.34 }, { 0, 0.72, 0 }, "glow", { mat = "neon" })
-	s:trail("Bell", { 0, 0.9, 0 }, { 0, 2.0, 0 }, "FFF0B3")
+	s:trail("Bell", { 0, 0.9, 0 }, { 0, 2.0, 0 }, "E6CB84")
 	s:socket("Hand", "Bell", { 0, 2.0, 0 })
 	s:socket("Mouth", "Head", { 0, 0.22, -0.5 })
 

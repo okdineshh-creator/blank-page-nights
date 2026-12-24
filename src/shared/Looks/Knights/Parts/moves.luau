@@ -211,6 +211,12 @@ local function place(s: any, pose: any, i: number, free: boolean?): CFrame
 	return if free then at else at * CFrame.new(p[4] or 0, p[5] or 0, p[6] or 0) * turn(p)
 end
 
+-- the same pose with one thing hidden deep under the floor, such as a bottle that was just thrown
+function Moves.under(s: any, pose: any, bone: string): any
+	local down = place(s, pose, s.index[bone], true):VectorToObjectSpace(Vector3.new(0, -40, 0))
+	return Moves.with(pose, { [bone] = { 0, 0, 0, down.X, down.Y, down.Z } })
+end
+
 -- A turn as three angles. It can be written in two ways, plus full circles: take the one nearest to the pose before.
 local function near(last: any, cf: CFrame): any
 	local x, y, z = cf:ToEulerAnglesYXZ()

@@ -4,7 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ease = Kit.Ease
 
-local GOLD, PALE = Color3.fromHex("F5C542"), Color3.fromHex("FFF0B3")
+local GOLD, PALE = Color3.fromHex("F5C542"), Color3.fromHex("E6CB84")
 local BRONZE, IRON, ROPE, INK = Color3.fromHex("C08434"), Color3.fromHex("3B3747"), Color3.fromHex("CDA66C"), Color3.fromHex("14121A")
 
 -- a bell of light, lip down at `at`

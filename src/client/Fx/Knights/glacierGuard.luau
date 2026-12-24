@@ -4,7 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ease = Kit.Ease
 
-local ICE, PALE, DEEP = Color3.fromHex("8FDCFF"), Color3.fromHex("C9F1FF"), Color3.fromHex("3C7FB8")
+local ICE, PALE, DEEP = Color3.fromHex("6FB4CC"), Color3.fromHex("A6D0DE"), Color3.fromHex("3C7FB8")
 local ROWS = 5
 
 return {

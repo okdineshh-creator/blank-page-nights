@@ -167,18 +167,21 @@ return function(s: Kit.Builder)
 	-- shakes it far too long, panics, throws, and hides under his own hat
 	local wind = { Hips = { 14, -50, 0, 0, -0.1, 0.4 }, Chest = { 20, -26, 0 }, Head = { 0, 66, 0 }, ArmR = { 176, 0, 20 }, ForeR = { -40, 0, 0 }, Bottle = { -2.1, 4.5, -131.1 }, ArmL = { 100, 0, -20 }, ForeL = { -30, 0, 0 }, LegL = { 86, 0, 0 }, LegR = { -8, 0, 8 } }
 	local throw = { Hips = { -16, 34, 0, 0, -0.16, -0.7 }, Chest = { -26, 24, 0 }, Head = { 24, -40, 0 }, ArmR = { 110, 0, 0 }, ForeR = { -84, 0, 0 }, Bottle = { -29.7, 18.1, -62.1 }, ArmL = { -40, 0, -40 }, LegL = { 40, 0, 0 }, LegR = { -40, 0, 8 }, FootR = { 30, 0, 0 } }
-	local gone = { -29.7, 18.1, -62.1, 0, 0, -60 }
-	local hide = { Hips = { -8, 0, 0, 0, -0.84, 0.3 }, Chest = { -16, 0, 0 }, Head = { -24, 0, 0, 0, -0.5 }, Cork = { 0, 0, 0, 0, -0.2 }, ArmR = { 164, 0, 40 }, ForeR = { -50, 0, -70 }, ArmL = { 164, 0, -40 }, ForeL = { -16, 0, 70 }, LegL = { 60, 0, -24 }, LegR = { 60, 0, 24 }, FootL = { -50, 0, 0 }, FootR = { -50, 0, 0 }, Bottle = gone }
+	-- the bottle is out of his hand
+	local function gone(pose: any): any
+		return Moves.under(s, pose, "Bottle")
+	end
+	local hide = { Hips = { -8, 0, 0, 0, -0.84, 0.3 }, Chest = { -16, 0, 0 }, Head = { -24, 0, 0, 0, -0.5 }, Cork = { 0, 0, 0, 0, -0.2 }, ArmR = { 164, 0, 40 }, ForeR = { -50, 0, -70 }, ArmL = { 164, 0, -40 }, ForeL = { -16, 0, 70 }, LegL = { 60, 0, -24 }, LegR = { 60, 0, 24 }, FootL = { -50, 0, 0 }, FootR = { -50, 0, 0 } }
 	s:clip("attack", {
 		length = 2.4, hit = 1.1,
 		keys = clip({ { 0, {} }, { 0.1, ear, "out" } }, shake(0.15, 6, 0.05), {
 			{ 0.54, Moves.with(far, { Hips = { 6, 0, 0, 0, 0.6 }, Head = { 20, 20, 0 }, LegL = { 30, 0, -20 }, LegR = { 30, 0, 20 } }), "out" }, { 0.7, wind, "in" }, { 0.76, wind }, { 0.83, throw, "in" },
-			{ 0.84, Moves.with(throw, { Bottle = gone }), "hold" }, { 0.9, Moves.with(throw, { Bottle = gone }), "out" }, { 1.04, hide, "out" }, { 1.1, hide },
+			{ 0.84, gone(throw), "hold" }, { 0.9, gone(throw), "out" }, { 1.04, gone(hide), "out" }, { 1.1, gone(hide) },
 			-- the bang lifts him off the floor
-			{ 1.2, Moves.with(hide, { Hips = { 8, 0, 0, 0, 0.3, 0.5 }, Cork = { 0, 0, 0, 0, 0.8 } }), "out" }, { 1.36, Moves.with(hide, { Hips = { 0, 0, 0, 0, -0.5, 0.5 } }), "in" },
-			{ 1.6, Moves.with(hide, { Head = { 6, 20, 0, 0, 0.1 }, Hips = { 0, 0, 0, 0, -0.2, 0.4 } }) },
+			{ 1.2, gone(Moves.with(hide, { Hips = { 8, 0, 0, 0, 0.3, 0.5 }, Cork = { 0, 0, 0, 0, 0.8 } })), "out" }, { 1.36, gone(Moves.with(hide, { Hips = { 0, 0, 0, 0, -0.5, 0.5 } })), "in" },
+			{ 1.6, gone(Moves.with(hide, { Head = { 6, 20, 0, 0, 0.1 }, Hips = { 0, 0, 0, 0, -0.2, 0.4 } })) },
 			-- it worked!
-			{ 1.78, { Hips = { 0, 0, 0, 0, 0.36 }, Head = { 14, 0, 0 }, ArmL = { 150, 0, -30 }, ArmR = { -20, 0, 10 }, ForeR = { -20, 0, 0 }, Bottle = gone, LegL = { 30, 0, -10 } }, "out" },
+			{ 1.78, gone({ Hips = { 0, 0, 0, 0, 0.36 }, Head = { 14, 0, 0 }, ArmL = { 150, 0, -30 }, ArmR = { -20, 0, 10 }, ForeR = { -20, 0, 0 }, LegL = { 30, 0, -10 } }), "out" },
 			{ 1.79, { Hips = { 0, 0, 0, 0, 0.36 }, Head = { 14, 0, 0 }, ArmL = { 150, 0, -30 }, ArmR = { -20, 0, 10 }, ForeR = { -20, 0, 0 }, Bottle = { 39, -7.1, -20 }, LegL = { 30, 0, -10 } }, "hold" },
 			{ 1.96, { ArmL = { 140, 0, -30 }, ArmR = { -20, 0, 10 }, ForeR = { -20, 0, 0 }, Bottle = { 39, -7.1, -20 } }, "in" }, { 2.3, {} },
 		}),

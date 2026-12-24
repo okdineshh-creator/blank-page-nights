@@ -6,7 +6,7 @@ local Moves = require(script.Parent.Parts.moves)
 local Human = require(script.Parent.Parts.human)
 local Ease = Kit.Ease
 
-local GREEN, TEAL, VIOLET, PALE = Color3.fromHex("5FD8A0"), Color3.fromHex("56C8E8"), Color3.fromHex("8E6BE8"), Color3.fromHex("BFF5E2")
+local GREEN, TEAL, VIOLET, PALE = Color3.fromHex("5FD8A0"), Color3.fromHex("56C8E8"), Color3.fromHex("8E6BE8"), Color3.fromHex("9AD0BC")
 
 return function(s: Kit.Builder)
 	s:palette({
@@ -113,7 +113,7 @@ return function(s: Kit.Builder)
 	s:ball("Brush", { 0.5, 0.9, 0.5 }, { 0, 2.74, 0 }, "hair")
 	s:cone("Brush", 0.24, 0.95, { 0, 2.86, 0 }, "teal", { mat = "foil" })
 	s:cone("Brush", 0.12, 0.6, { 0, 3.3, 0 }, "glow", { mat = "neon" })
-	s:trail("Brush", { 0, 2.5, 0 }, { 0, 3.9, 0 }, "7FE3C4")
+	s:trail("Brush", { 0, 2.5, 0 }, { 0, 3.9, 0 }, "5FB89C")
 
 	-- the palette: a crescent of clear ice with four spots of light
 	s:bone("Palette", "HandL", { 0, 0, 0 })

@@ -4,7 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ease = Kit.Ease
 
-local GOLD, PALE, TEAL = Color3.fromHex("F5C542"), Color3.fromHex("FFF0B3"), Color3.fromHex("2F7F86")
+local GOLD, PALE, TEAL = Color3.fromHex("F5C542"), Color3.fromHex("E6CB84"), Color3.fromHex("2F7F86")
 
 return {
 	["belfryGuard.attack"] = {

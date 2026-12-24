@@ -4,10 +4,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 
 local Ease = Kit.Ease
-local SEA, LIGHT, DEEP = Color3.fromHex("1FA2FF"), Color3.fromHex("A6E6FF"), Color3.fromHex("0B4A9E")
-local WOOD, DARK, BRASS, SAIL, PATCH = Color3.fromHex("8B4C2C"), Color3.fromHex("5A2E22"), Color3.fromHex("E3AE48"), Color3.fromHex("F3E3C2"), Color3.fromHex("E8553D")
-local IRON, LAMP = Color3.fromHex("7685A3"), Color3.fromHex("FFD97A")
-local SPRAY = Color3.fromHex("8FDCFF")
+local SEA, LIGHT, DEEP = Color3.fromHex("2C7EA6"), Color3.fromHex("8CC4D6"), Color3.fromHex("14405E")
+local WOOD, DARK, BRASS, SAIL, SHADE, PATCH = Color3.fromHex("3A2820"), Color3.fromHex("241815"), Color3.fromHex("6E5532"), Color3.fromHex("93856A"), Color3.fromHex("75684F"), Color3.fromHex("6E1E28")
+local IRON, LAMP = Color3.fromHex("4A4E56"), Color3.fromHex("FFC469")
+local SPRAY = Color3.fromHex("6FAFC4")
 
 local function aim(c: any): CFrame
 	if not c.begin then
@@ -18,10 +18,42 @@ local function aim(c: any): CFrame
 	return c.begin
 end
 
--- a square sail full of wind
+-- a torn square sail full of wind
 local function sail(d: any, at: CFrame, w: number)
 	for i = -1, 1 do
-		d:box(at * CFrame.new(0, i * w * 0.25, math.abs(i) * w * 0.05) * CFrame.Angles(i * -0.36, 0, 0), Vector3.new(w * (1 - i * 0.06), w * 0.275, w * 0.05), if i == 0 then PATCH else SAIL, 1, "smooth")
+		d:box(at * CFrame.new(0, i * w * 0.25, math.abs(i) * w * 0.05) * CFrame.Angles(i * -0.36, 0, 0), Vector3.new(w * (1 - i * 0.06), w * 0.275, w * 0.04), if i == 0 then SHADE else SAIL, 1, "smooth")
+		-- the rags along its lower edge
+		d:box(at * CFrame.new(i * w * 0.34, -w * 0.38, w * 0.09) * CFrame.Angles(0.36, 0, 0.785 + i * 0.12), Vector3.new(w * 0.23, w * 0.25, w * 0.035), SAIL, 1, "smooth")
+	end
+end
+
+-- one plank of the hull from a to b, its flat side facing out
+local function plank(d: any, at: CFrame, s: number, a: Vector3, b: Vector3, out: Vector3, tall: number, color: Color3)
+	local from, to = at:PointToWorldSpace(a * s), at:PointToWorldSpace(b * s)
+	local flat = CFrame.lookAt(from:Lerp(to, 0.5), to, (at:VectorToWorldSpace(out)))
+	d:box(flat, Vector3.new(tall * s, 0.44 * s, (to - from).Magnitude * 1.05), color, 1, "smooth")
+end
+
+-- half a hull: the bow half runs to a sharp stem, the other one ends in a flat stern
+local function half(d: any, at: CFrame, s: number, bow: boolean)
+	for side = -1, 1, 2 do
+		local out = Vector3.new(side, -0.62, 0)
+		local mid = Vector3.new(side * 2.3, -0.2, 0)
+		local bend = if bow then Vector3.new(side * 2.05, 0, -3.6) else Vector3.new(side * 1.95, 0.2, 5.8)
+		local up = Vector3.new(side * 0.86, 1.9, 0)
+		plank(d, at, s, mid, bend, out, 4.5, WOOD)
+		plank(d, at, s, mid + up, bend + up, out, 0.8, BRASS)
+		if bow then
+			local stem = Vector3.new(side * 0.12, 0.9, -8.6)
+			plank(d, at, s, bend, stem, Vector3.new(side, -0.5, -0.45), 4.3, WOOD)
+			plank(d, at, s, bend + up, stem + Vector3.new(0, 1.9, 0), Vector3.new(side, -0.4, -0.45), 0.8, BRASS)
+		end
+	end
+	if bow then
+		d:box(at * CFrame.new(0, 1.2 * s, -2.4 * s), Vector3.new(4.4, 0.3, 4.8) * s, DARK, 1, "smooth")
+	else
+		d:box(at * CFrame.new(0, 1.2 * s, 2.9 * s), Vector3.new(5, 0.3, 5.8) * s, DARK, 1, "smooth")
+		d:box(at * CFrame.new(0, 0.4 * s, 5.9 * s) * CFrame.Angles(0.16, 0, 0), Vector3.new(4.6, 4.4, 0.5) * s, WOOD, 1, "smooth")
 	end
 end
 
@@ -30,18 +62,20 @@ local function ship(d: any, at: CFrame, s: number)
 	local function put(x: number, y: number, z: number): CFrame
 		return at * CFrame.new(x * s, y * s, z * s)
 	end
-	d:ball(at, Vector3.new(6.2, 6, 14) * s, WOOD, 1, "smooth")
-	d:ball(put(0, 1.3, 0), Vector3.new(6.7, 1.7, 14.4) * s, BRASS, 1, "smooth")
-	d:ball(put(0, 1.9, 0), Vector3.new(5.4, 1.3, 12.6) * s, SAIL, 1, "smooth")
+	half(d, at, s, true)
+	half(d, at, s, false)
+	d:box(put(0, -2.3, -0.6), Vector3.new(1.7, 1, 12.4) * s, DARK, 1, "smooth")
+	-- an iron ram under the bow and a long spar over it
+	d:cone(put(0, -1.5, -5.4) * CFrame.Angles(-1.62, 0, 0), 0.8 * s, 5.4 * s, IRON)
+	d:cone(put(0, 2.4, -7) * CFrame.Angles(-1.2, 0, 0), 0.4 * s, 6 * s, DARK)
 	d:box(put(0, 3, 4), Vector3.new(4, 2.6, 3.2) * s, WOOD, 1, "smooth")
 	d:box(put(0, 4.5, 4), Vector3.new(4.8, 0.6, 4) * s, PATCH, 1, "smooth")
 	d:box(put(0, 7, -0.6), Vector3.new(0.6, 11, 0.6) * s, DARK, 1, "smooth")
 	sail(d, put(0, 6.6, -1.5), 7 * s)
-	d:box(put(0, 10.8, -1.3), Vector3.new(4.4, 2.3, 0.3) * s, PATCH, 1, "smooth")
-	d:cone(put(0, 2, -6.2) * CFrame.Angles(-1.2, 0, 0), 0.6 * s, 5 * s, BRASS, 1, "smooth")
+	d:box(put(0.9, 11.4, -0.6) * CFrame.Angles(0, 0, -0.12), Vector3.new(3.4, 1.3, 0.2) * s, PATCH, 1, "smooth")
 	for side = -1, 1, 2 do
-		for i = -1, if d.low then -1 else 1 do
-			d:ball(put(side * (2.95 - math.abs(i) * 0.4), 0, i * 3), Vector3.new(0.5, 1, 1) * s, LAMP, 1)
+		for i = 0, if d.low then 0 else 1 do
+			d:box(put(side * 2.7, 0.3, 4 - i * 3) * CFrame.Angles(0, 0, side * -0.55), Vector3.new(0.5, 0.9, 0.9) * s, LAMP, 1)
 		end
 	end
 end
@@ -119,14 +153,13 @@ return {
 				local low = 1 - Ease.at(since, a.time, a.time + 0.25)
 				local n = if d.low then 5 else 9
 				for i = 1, n do
+					-- one steep wave after the other, each leaning the way the ship goes, with torn tips
 					local r = 4 + (reach - 6) * i / n
-					local roll = math.sin(t * 15 + i * 1.7)
-					local at = turn * CFrame.Angles(0, -1.4 / r, 0) * CFrame.new(0, 0, -r)
-					d:ball(at * CFrame.new(1.6, 0.2, 0) * CFrame.Angles(0, 0, -0.3), Vector3.new(6.5, 3.4 * low, reach / n * 1.3), if i % 2 == 0 then SEA else DEEP, 0.92, "smooth")
-					for k = 0, 1 do
-						-- tongues of water that lean the way the ship goes
-						local tall = (4.4 + 1.6 * math.sin(t * 13 + i * 2.1 + k * 3) + r * 0.05) * low
-						d:cone(at * CFrame.new(1 - k * 1.2, 0.4, (k - 0.5) * 2.6) * CFrame.Angles(0, 0, 0.75 + 0.2 * roll), 1.5 - 0.3 * k, tall, if (i + k) % 3 == 0 then SPRAY elseif k == 0 then SEA else LIGHT, 0.95, "smooth")
+					local tall = (3.2 + 1.1 * math.sin(t * 13 + i * 2.1) + r * 0.05) * low
+					local at = turn * CFrame.Angles(0, -1.4 / r, 0) * CFrame.new(0, 0, -r) * CFrame.Angles(0, math.pi / 2, 0)
+					d:box(at * CFrame.new(0, tall * 0.28, 0) * CFrame.Angles(-0.95, 0, 0.2 * math.sin(t * 15 + i * 1.7)), Vector3.new(reach / n * 1.35, tall * 1.5, tall * 0.2), if i % 2 == 0 then DEEP:Lerp(SEA, 0.3) else DEEP, 1, "smooth")
+					for k = -1, if d.low then -1 else 1, 2 do
+						d:cone(at * CFrame.new(k * reach / n * 0.34, tall * 0.4, -tall * 0.34) * CFrame.Angles(-0.8, 0, k * -0.24), tall * 0.24, tall * (1.1 + 0.3 * math.sin(i * 2.7 + k)), if (i + k) % 3 == 0 then SPRAY elseif k == 1 then SEA else DEEP, 0.95)
 					end
 				end
 				d:sparks(turn * CFrame.new(-3, 1, -reach), (t * 1.6) % 0.6, { n = 10, seed = c.seed + math.floor(t * 1.6 / 0.6), color = SPRAY, color2 = SEA, speed = 24, spread = 0.6, gravity = 46, drag = 0.6, size = 1, long = 1.4, life = 0.6, from = 3, mat = "smooth" })
@@ -247,9 +280,12 @@ return {
 				local sink = Ease.inQuad(Ease.at(again, 0.5, 1.6))
 				for side = -1, 1, 2 do
 					local at = spot * CFrame.new(0, 3.6 - 13 * sink, side * (4 + 2.4 * open)) * CFrame.Angles(side * -(0.62 * open + 0.5 * sink), 0, side * 0.12 * open)
-					d:ball(at, Vector3.new(9.6, 9, 12), WOOD, 1, "smooth")
-					d:ball(at * CFrame.new(0, 2.1, side * 0.4), Vector3.new(10.4, 2.6, 12.2), BRASS, 1, "smooth")
-					d:ball(at * CFrame.new(0, 0.6, side * -4.9), Vector3.new(7.4, 7, 2.6), DARK, 1, "smooth")
+					local front = side == -1
+					half(d, at * CFrame.new(0, 0, side * -4), SIZE, front)
+					-- splinters where it broke
+					for i = -1, 1 do
+						d:cone(at * CFrame.new(i * 3, -1 + math.abs(i) * 1.6, side * -3.6) * CFrame.Angles(side * -1.4, 0, i * 0.3), 0.9, 4.4 - math.abs(i), DARK)
+					end
 					if side == 1 then
 						d:box(at * CFrame.new(0, 5, 1.6), Vector3.new(6.4, 4, 5), WOOD, 1, "smooth")
 						d:box(at * CFrame.new(0, 7.3, 1.6), Vector3.new(7.6, 0.9, 6.2), PATCH, 1, "smooth")

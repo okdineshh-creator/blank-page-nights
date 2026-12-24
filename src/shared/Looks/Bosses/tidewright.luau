@@ -1,189 +1,282 @@
 --!strict
--- The Tidewright: an old shipwright who builds the sea. His chest is an unfinished boat with the tide inside, his coat ends in waves,
--- and he keeps the moon on a rope: when he hauls it down, the water comes up.
+-- The Tidewright: an old shipwright who builds the sea by hand. Behind the ribs of an unfinished hull he carries the tide, a half-built
+-- boat is his hat, his coat runs out into breaking waves, and he keeps the moon on a rope: when he hauls it down, the water comes up.
 -- Habit: gives the rope a tug, watches the waves rise, and nods like a man who has measured twice.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Moves = require(script.Parent.Parent.Knights.Parts.moves)
+local Human = require(script.Parent.Parent.Knights.Parts.human)
 
-local FOAM, LIGHT, SEA, DEEP = Color3.fromHex("E8FAFF"), Color3.fromHex("A6E6FF"), Color3.fromHex("2C9BEA"), Color3.fromHex("14549F")
-local ROPE, MOON = Color3.fromHex("D9BE8A"), Color3.fromHex("FFF1C4")
+local FOAM, SEA, DEEP = Color3.fromHex("AEBFC5"), Color3.fromHex("4E8FA6"), Color3.fromHex("1B4560")
+local ROPE, MOON = Color3.fromHex("8A7350"), Color3.fromHex("D8C48C")
+-- how much lower the hat sits than the boat it is made from would float
+local LIFT = 0.9
+
+local function spot(p: { number }): Vector3
+	return Vector3.new(p[1], p[2], p[3])
+end
+
+-- the options of a part, turned the way cf looks
+local function turned(cf: CFrame, more: any): any
+	local x, y, z = cf:ToEulerAnglesYXZ()
+	local o = table.clone(more or {})
+	o.rot = { math.deg(x), math.deg(y), math.deg(z) }
+	return o
+end
 
 return function(s: Kit.Builder)
 	s:palette({
-		skin = "D8A588", skinDeep = "A86F5C", coat = "24406E", coatDark = "182A4E", wood = "B0703C", woodDark = "7A4528", foam = "E8FAFF", deep = "14549F", sea = "2C9BEA",
-		iron = "5C6F8E", brass = "E3AE48", coral = "E8553D", eye = "19B8C9", dark = "1B1730", glow = "8FF0FF", moon = "FFF1C4", rope = "D9BE8A",
+		skin = "8F6A55", shade = "573C32", coat = "25304A", coatDeep = "151C2E", wine = "5E1A24", wood = "5A4030", woodDeep = "33231B", woodLit = "765739", leather = "3B2A26",
+		iron = "3A3D42", edge = "666B74", brass = "8F6638", hair = "B0AB9F", hairDeep = "75716A", foam = "AEBFC5", foamDeep = "7C939C", deep = "14354C", sea = "1C526F", water = "2F7C9E",
+		eye = "8FD0DC", ink = "17131C", glow = "3F8AA3", moon = "B9AC85", moonDeep = "857A5C", moonLit = "D8C48C", rope = "8A7350", ropeDeep = "5E4C34",
 	})
-	s.info.height = 15
+	s.info.height = 14.4
 	s.info.radius = 4
+
+	-- a flat plank from a to b, its face turned towards out
+	local function plank(bone: string, a: { number }, b: { number }, out: { number }, wide: number, thick: number, color: string, o: any?)
+		local from, to = spot(a), spot(b)
+		local mid = (from + to) / 2
+		s:box(bone, { wide, thick, (to - from).Magnitude }, { mid.X, mid.Y, mid.Z }, color, turned(CFrame.lookAt(from, to, spot(out)), o))
+	end
+	-- a spike that stands at a and points at b
+	local function spike(bone: string, a: { number }, b: { number }, radius: number, color: string, o: any?)
+		local from, to = spot(a), spot(b)
+		s:cone(bone, radius, (to - from).Magnitude, a, color, turned(CFrame.lookAt(from, to, Vector3.new(0.31, 0.2, 0.93)) * CFrame.Angles(-math.pi / 2, 0, 0), o))
+	end
 
 	s:bone("Hips", "Root", { 0, 4.6, 0 })
 	s:bone("Chest", "Hips", { 0, 1.5, 0 })
 	s:bone("Neck", "Chest", { 0, 2.9, -0.2 })
 	s:bone("Head", "Neck", { 0, 0.4, -0.3 })
 
-	-- the coat runs down into the sea
-	s:cone("Hips", 2.7, 7, { 0, -4.3, 0 }, "coat")
-	s:cyl("Hips", 2.5, 0.8, { 0, 0.5, 0 }, "coral")
-	s:cyl("Hips", 2.62, 0.24, { 0, 0.5, 0 }, "rope", { d = 2 })
-	s:ball("Hips", { 0.7, 0.7, 0.4 }, { -0.7, 0.45, -1.2 }, "rope", { d = 2 })
-	s:tube("Hips", { { -0.7, 0.4, -1.3 }, { -0.9, -0.5, -1.45 }, { -0.8, -1.3, -1.6 } }, 0.24, 0.16, "rope", { d = 2 })
-	-- tools on the belt: a caulking mallet and a folding rule
-	s:box("Hips", { 0.24, 1.8, 0.24 }, { 1.35, -0.3, -0.8 }, "wood", { rot = { 14, 0, 12 }, d = 2 })
-	s:cyl("Hips", 0.75, 1.4, { 1.52, -1.2, -1.05 }, "woodDark", { rot = { 90, 0, 0 }, d = 2 })
-	for i = 0, 2 do
-		s:box("Hips", { 0.24, 1.5, 0.12 }, { 0.5 + i * 0.12, -0.55 - (i % 2) * 0.2, -1.5 - i * 0.05 }, "moon", { rot = { 12, 0, -24 + i * 24 }, d = 3 })
+	-- a long coat that runs down into the sea
+	s:cone("Hips", 2.3, 6.6, { 0, -4.3, 0 }, "coatDeep")
+	s:ball("Hips", { 2.4, 1.8, 1.9 }, { 0, 0.2, 0 }, "coatDeep")
+	s:mirror(function(side)
+		s:tri("Hips", { side * 0.3, 0.3, -1.2 }, { side * 1.2, 0.35, -0.7 }, { side * 2.1, -3.7, -1.7 }, 0.18, "coat")
+		s:tri("Hips", { side * 0.3, 0.3, -1.2 }, { side * 2.1, -3.7, -1.7 }, { side * 0.8, -2.9, -1.9 }, 0.16, "coat")
+		s:tri("Hips", { side * 1.15, 0.35, -0.8 }, { side * 1.2, 0.35, 0.7 }, { side * 2.7, -3.9, -0.2 }, 0.18, "coatDeep")
+		s:tri("Hips", { side * 1.2, 0.35, 0.6 }, { side * 0.02, 0.35, 1.15 }, { side * 1.3, -4.0, 2.5 }, 0.18, "coat")
+		s:tube("Hips", { { side * 0.34, 0.1, -1.32 }, { side * 0.84, -2.9, -2.02 }, { side * 2.1, -3.7, -1.82 } }, 0.13, 0.11, "brass", { d = 2 })
+	end)
+	s:tri("Hips", { -0.5, 0.3, -1.2 }, { 0.5, 0.3, -1.2 }, { 0.12, -2.8, -1.72 }, 0.14, "wine")
+	-- a broad belt with a ship's cleat for a buckle, and the tools he will not put down
+	s:cyl("Hips", 2.36, 0.62, { 0, 0.5, 0 }, "leather")
+	s:cyl("Hips", 2.46, 0.13, { 0, 0.84, 0 }, "iron", { mat = "metal", d = 2 })
+	s:cyl("Hips", 2.46, 0.13, { 0, 0.2, 0 }, "iron", { mat = "metal", d = 2 })
+	s:box("Hips", { 0.4, 0.5, 0.3 }, { 0, 0.5, -1.24 }, "brass")
+	s:mirror(function(side)
+		s:cone("Hips", 0.17, 0.62, { side * 0.1, 0.52, -1.4 }, "brass", { rot = { 0, 0, side * -78 }, d = 2 })
+	end)
+	s:box("Hips", { 0.22, 1.9, 0.22 }, { 1.42, -0.4, -0.84 }, "woodLit", { rot = { 12, 0, 14 }, d = 2 })
+	s:cyl("Hips", 0.78, 1.3, { 1.64, -1.35, -1.08 }, "woodDeep", { rot = { 90, 0, 0 }, d = 2 })
+	s:cyl("Hips", 0.86, 0.2, { 1.64, -1.35, -1.6 }, "iron", { mat = "metal", rot = { 90, 0, 0 }, d = 2 })
+	for i = -1, 1, 2 do
+		spike("Hips", { -1.3, 0.1, -1.0 }, { -1.45 + i * 0.32, -1.9, -1.35 }, 0.13, "edge", { mat = "metal", d = 2 })
 	end
 
-	-- an unfinished hull for a chest, and the tide inside it
-	s:ball("Chest", { 3.7, 4.2, 1.9 }, { 0, 1.2, 0.85 }, "coat")
-	s:cyl("Chest", 0.42, 3.6, { 0, 1.2, -1.2 }, "woodDark", { rot = { 8, 0, 0 } })
-	for i, y in { 2.3, 1.45, 0.6 } do
-		s:mirror(function(side)
-			s:curve("Chest", { { side * 1.0, y + 0.1, 0.5, 0.34 }, { side * (1.62 - i * 0.1), y, -0.3, 0.36 }, { side * 1.0, y - 0.2, -1.05, 0.32 }, { side * 0.1, y - 0.36, -1.25, 0.26 } }, 3, "wood", { d = if i == 2 then 1 else 2 })
-		end)
+	-- an unfinished hull for a chest: planked on one side, bare ribs on the other, and the tide inside
+	s:ball("Chest", { 3.6, 3.5, 2.1 }, { 0, 1.5, 0.62 }, "coat")
+	s:ball("Chest", { 2.5, 2.2, 1.9 }, { 0, -0.2, 0.2 }, "coatDeep")
+	s:ball("Chest", { 2.7, 2.9, 1.6 }, { 0, 1.2, -0.1 }, "ink", { d = 2 })
+	plank("Chest", { 0, 2.8, -0.95 }, { 0, 1.1, -1.5 }, { 0, 0.3, -1 }, 0.46, 0.34, "woodDeep")
+	plank("Chest", { 0, 1.2, -1.5 }, { 0, -1.0, -1.24 }, { 0, -0.1, -1 }, 0.46, 0.34, "woodDeep")
+	for i, y in { 2.2, 1.5, 0.8, 0.1 } do
+		local wide = 1.62 - 0.12 * i
+		plank("Chest", { 0.1, y - 0.22, -1.44 }, { wide * 0.82, y, -0.98 }, { 0.4, 0, -1 }, 0.3, 0.2, "wood")
+		plank("Chest", { wide * 0.8, y, -1.0 }, { wide, y + 0.12, 0 }, { 1, 0, -0.2 }, 0.3, 0.2, "wood", { d = 2 })
+	end
+	for i, p in { { 0.46, 1.7, -1.44 }, { 0.88, 2.3, -1.2 }, { 1.24, 1.9, -0.86 } } do
+		plank("Chest", { -p[1], -0.95, p[3] + 0.2 }, { -p[1] * 1.06, p[2], p[3] }, { -p[1] * 0.8, 0, -1 }, 0.46, 0.14, if i == 2 then "woodDeep" else "woodLit", { d = if i == 3 then 2 else 1 })
 	end
 	s:bone("Core", "Chest", { 0, 0.9, -0.1 })
-	s:ball("Core", { 2.5, 2.1, 1.7 }, { 0, 0, 0 }, "sea")
-	s:ball("Core", { 2.3, 0.5, 1.6 }, { 0, 0.86, 0 }, "foam")
-	s:ball("Core", { 0.9, 0.9, 0.9 }, { 0, 0.1, -0.5 }, "glow", { mat = "neon", shadow = false })
-	-- lapels, collar
+	s:ball("Core", { 2.4, 2.0, 1.76 }, { 0, 0, 0 }, "water")
+	s:ball("Core", { 2.2, 0.4, 1.66 }, { 0, 0.84, 0 }, "foamDeep")
+	s:ball("Core", { 0.9, 1.0, 0.7 }, { 0.6, 0.0, -0.62 }, "glow", { mat = "neon", shadow = false })
+	-- wide lapels and a high collar
 	s:mirror(function(side)
-		s:curve("Chest", { { side * 0.8, 3.0, -0.7, 0.8 }, { side * 1.7, 1.8, -0.75, 1.0 }, { side * 1.45, 0, -0.85, 0.9 }, { side * 1.0, -1.2, -0.9, 0.7 } }, 3, "coat")
-		s:tube("Chest", { { side * 0.72, 2.8, -1.1 }, { side * 1.36, 1.7, -1.26 }, { side * 1.1, 0.1, -1.36 } }, 0.16, 0.16, "brass", { d = 2 })
-		s:box("Chest", { 0.5, 1.9, 1.5 }, { side * 0.95, 3.1, 0.2 }, "coatDark", { rot = { 12, side * 16, side * -14 } })
+		s:tri("Chest", { side * 0.56, 3.1, -0.76 }, { side * 1.8, 2.9, -0.3 }, { side * 1.7, 0.8, -1.12 }, 0.18, "coat")
+		s:tri("Chest", { side * 1.7, 0.9, -1.1 }, { side * 1.84, 2.8, -0.1 }, { side * 1.5, -0.4, 0.2 }, 0.16, "coatDeep")
+		s:tri("Chest", { side * 1.7, 0.9, -1.12 }, { side * 1.5, 0.1, -0.1 }, { side * 1.1, -1.2, -1.0 }, 0.16, "coat")
+		s:tube("Chest", { { side * 0.54, 3.1, -0.86 }, { side * 1.64, 0.8, -1.24 }, { side * 1.06, -1.2, -1.12 } }, 0.15, 0.12, "brass", { d = 2 })
+		s:tri("Chest", { side * 0.6, 2.9, -0.7 }, { side * 1.5, 2.8, 0.2 }, { side * 1.5, 4.2, -0.3 }, 0.16, "coatDeep")
+		s:tri("Chest", { side * 1.4, 2.8, 0.1 }, { side * 0.1, 2.9, 1.1 }, { side * 1.0, 4.5, 0.9 }, 0.16, "coat")
 	end)
-	s:box("Chest", { 1.9, 2.2, 0.5 }, { 0, 3.2, 0.95 }, "coatDark", { rot = { 14, 0, 0 } })
+	-- the same hull shows through his back: a keel and three pairs of ribs
+	plank("Chest", { 0, 2.9, 1.6 }, { 0, 1.2, 1.84 }, { 0, 0, 1 }, 0.42, 0.34, "woodDeep")
+	plank("Chest", { 0, 1.3, 1.84 }, { 0, -0.8, 1.3 }, { 0, 0, 1 }, 0.42, 0.34, "woodDeep", { d = 2 })
+	for i, y in { 2.3, 1.4, 0.5 } do
+		s:mirror(function(side)
+			plank("Chest", { side * 0.12, y - 0.1, 1.76 }, { side * (1.6 - 0.1 * i), y + 0.36, 0.98 }, { side * 0.5, 0, 1 }, 0.28, 0.2, "wood", { d = 2 })
+		end)
+	end
 
 	s:mirror(function(side, L)
 		s:bone("Arm" .. L, "Chest", { side * 2.05, 2.3, 0.1 }, if side > 0 then { 32.6, -20.1, 51.4 } else { 32.2, 1.3, -54 })
 		s:ball("Arm" .. L, { 1.5, 1.5, 1.5 }, { 0, 0, 0 }, "coat")
-		s:tube("Arm" .. L, { { 0, 0, 0 }, { 0, -2.4, 0 } }, 1.2, 1.0, "coat")
-		s:cyl("Arm" .. L, 1.4, 0.7, { 0, -2.3, 0 }, "coatDark", { d = 2 })
-		s:cyl("Arm" .. L, 1.46, 0.18, { 0, -2.0, 0 }, "brass", { d = 2 })
+		s:tube("Arm" .. L, { { 0, 0, 0 }, { 0, -2.4, 0 } }, 1.16, 0.98, "coat")
+		s:cyl("Arm" .. L, 1.38, 0.8, { 0, -2.2, 0 }, "coatDeep")
+		s:cyl("Arm" .. L, 1.46, 0.14, { 0, -1.86, 0 }, "brass", { d = 2 })
 		s:bone("Fore" .. L, "Arm" .. L, { 0, -2.65, 0 }, { if side > 0 then 62 else 116.8, 0, 0 })
-		s:tube("Fore" .. L, { { 0, 0, 0 }, { 0, -2.3, 0 } }, 0.7, 0.86, "skin")
-		for i = 0, 2 do
-			s:cyl("Fore" .. L, 1.0, 0.26, { 0, -1.3 - i * 0.34, 0 }, "rope", { rot = { 8, 0, side * 6 }, d = if i == 1 then 1 else 2 })
-		end
+		s:tube("Fore" .. L, { { 0, 0, 0 }, { 0, -2.3, 0 } }, 0.78, 0.66, "skin")
+		s:cyl("Fore" .. L, 0.96, 1.2, { 0, -1.2, 0 }, "leather")
+		s:cyl("Fore" .. L, 1.04, 0.16, { 0, -0.74, 0 }, "iron", { mat = "metal", d = 2 })
+		s:cyl("Fore" .. L, 1.04, 0.16, { 0, -1.66, 0 }, "iron", { mat = "metal", d = 2 })
+		s:tri("Fore" .. L, { side * 0.44, -0.6, -0.3 }, { side * 0.44, -0.6, 0.3 }, { side * 0.62, -2.0, 0 }, 0.16, "edge", { mat = "metal", d = 2 })
+		s:cyl("Fore" .. L, 0.8, 0.34, { 0, -2.06, 0 }, "rope", { rot = { 6, 0, side * 6 }, d = 2 })
 		s:bone("Hand" .. L, "Fore" .. L, { 0, -2.6, 0 })
-		s:ball("Hand" .. L, { 1.15, 1.2, 1.1 }, { 0, 0, 0 }, "skin")
-		s:box("Hand" .. L, { 1.0, 0.62, 0.5 }, { 0, -0.34, -0.42 }, "skin", { rot = { -20, 0, 0 }, d = 2 })
-		s:ball("Hand" .. L, { 0.42, 0.9, 0.42 }, { side * -0.56, -0.06, -0.24 }, "skin", { rot = { 24, 0, side * 30 }, d = 2 })
+		s:box("Hand" .. L, { 0.94, 0.98, 0.78 }, { 0, 0.02, 0.02 }, "skin")
+		for i = 0, 2 do
+			s:box("Hand" .. L, { 0.28, 0.7, 0.4 }, { (i - 1) * 0.32, -0.24, -0.46 }, "skin", { rot = { -20, 0, 0 }, d = 2 })
+		end
+		s:box("Hand" .. L, { 0.3, 0.78, 0.34 }, { side * -0.56, -0.02, -0.26 }, "skin", { rot = { 24, 0, side * 24 }, d = 2 })
 	end)
-	-- the moon's rope runs over a pulley on his left shoulder; the right one is overgrown
-	s:cyl("Chest", 2.3, 0.4, { -2.3, 3.3, 0.2 }, "wood", { rot = { 0, 0, 90 } })
-	s:cyl("Chest", 1.5, 0.66, { -2.3, 3.3, 0.2 }, "woodDark", { rot = { 0, 0, 90 }, d = 2 })
-	s:cyl("Chest", 0.6, 0.9, { -2.3, 3.3, 0.2 }, "brass", { mat = "metal", rot = { 0, 0, 90 }, d = 2 })
-	s:ball("Chest", { 2.3, 1.2, 2.2 }, { 2.25, 2.95, 0.1 }, "wood", { rot = { 0, 0, -16 } })
-	for i, p in { { 2.1, 3.4, -0.4, 0.42 }, { 2.8, 3.2, 0.2, 0.34 }, { 2.0, 3.45, 0.5, 0.3 } } do
-		s:cone("Chest", p[4], 0.62, { p[1], p[2], p[3] }, if i == 2 then "coral" else "foam", { rot = { 0, 0, -10 * i }, d = 2 })
-	end
 
-	-- head: long and weathered, hair like foam and wood shavings, nails between the lips, a pencil behind the ear
-	s:cyl("Neck", 1.0, 1.4, { 0, -0.1, 0 }, "skinDeep", { d = 2 })
-	s:ball("Head", { 2.1, 2.5, 2.1 }, { 0, 1.3, 0 }, "skin")
-	s:ball("Head", { 1.5, 1.6, 1.4 }, { 0, 0.42, -0.24 }, "skin")
-	s:cone("Head", 0.32, 1.1, { 0, 1.55, -0.86 }, "skin", { rot = { -122, 0, 0 } })
+	-- his right shoulder is planked over and set with ship's nails, his left one carries the pulley for the moon
+	for i, p in { { 1.5, 3.36, -12 }, { 2.3, 3.08, -30 }, { 2.98, 2.5, -56 } } do
+		s:box("Chest", { 1.06, 0.2, 2.5 - (i % 2) * 0.2 }, { p[1], p[2], 0.08 }, if i == 2 then "wood" else "woodDeep", { rot = { 0, -4 + i * 3, p[3] } })
+		s:box("Chest", { 0.16, 0.26, 2.54 - (i % 2) * 0.2 }, { p[1] + 0.46 * math.cos(math.rad(p[3])), p[2] + 0.46 * math.sin(math.rad(p[3])), 0.08 }, "iron", { rot = { 0, -4 + i * 3, p[3] }, d = 2 })
+	end
+	for i, p in { { 1.8, 3.4, -0.5, 2.3, 4.7, -0.8 }, { 2.4, 3.2, 0.1, 3.4, 4.5, 0.1 }, { 1.9, 3.4, 0.7, 2.4, 4.6, 1.2 } } do
+		spike("Chest", { p[1], p[2], p[3] }, { p[4], p[5], p[6] }, 0.24, "edge", { mat = "metal", d = if i == 2 then 1 else 2 })
+	end
+	s:box("Chest", { 1.5, 0.22, 2.2 }, { -1.7, 3.1, 0.1 }, "woodDeep", { rot = { 0, 0, 14 } })
+	s:cyl("Chest", 2.2, 0.36, { -2.3, 3.3, 0.2 }, "wood", { rot = { 0, 0, 90 } })
+	for i = -1, 1, 2 do
+		s:cyl("Chest", 2.34, 0.12, { -2.3 + i * 0.22, 3.3, 0.2 }, "iron", { mat = "metal", rot = { 0, 0, 90 }, d = if i < 0 then 1 else 2 })
+		s:box("Chest", { 0.14, 1.9, 0.5 }, { -2.3 + i * 0.36, 2.9, 0.2 }, "edge", { mat = "metal", rot = { -18 * i, 0, 0 }, d = 2 })
+	end
+	s:cyl("Chest", 0.6, 1.06, { -2.3, 3.3, 0.2 }, "brass", { mat = "metal", rot = { 0, 0, 90 }, d = 2 })
+
+	-- a long weathered face under a grey mane, three nails between the lips
+	s:tube("Neck", { { 0, -0.7, 0.1 }, { 0, 0.7, -0.2 } }, 1.06, 0.86, "shade")
+	Human.head(s, 1.9, { skin = "skin", shade = "shade", eye = "eye", brow = "hair", jaw = 1.02, tilt = 10, open = 0.98, lit = true, on = "full" })
+	s:mask("Head", { 1.62, 1.9, 1.0 }, { 0, 0.93, -0.48 }, { glow = "glow" })
 	s:mirror(function(side, L)
-		s:ball("Head", { 0.44, 0.8, 0.5 }, { side * 1.06, 1.16, 0.06 }, "skin", { d = 2 })
-		s:ball("Head", { 0.5, 1.0, 0.4 }, { side * 0.68, 0.62, -0.58 }, "skinDeep", { rot = { 0, side * -36, side * 12 }, d = 2, shadow = false })
-		s:ball("Head", { 0.95, 0.42, 0.42 }, { side * 0.52, 2.02, -0.96 }, "foam", { rot = { 0, side * -14, side * -16 }, face = "open|happy|hurt" })
-		s:ball("Head", { 0.95, 0.42, 0.42 }, { side * 0.5, 1.84, -1.0 }, "foam", { rot = { 0, side * -14, side * 24 }, face = "angry|blink" })
-		-- side whiskers, curled
-		s:curve("Head", { { side * 0.95, 1.9, 0.1, 0.7 }, { side * 1.35, 1.0, 0.0, 0.9 }, { side * 1.3, 0.0, -0.2, 0.8 }, { side * 1.75, -0.4, -0.3, 0.5 }, { side * 1.95, 0.1, -0.3, 0.32 } }, 5, "foam", { d = 2 })
-		s:ball("Head", { 0.9, 1.6, 0.9 }, { side * 1.2, 0.7, 0.3 }, "foam", { d = 1 })
-		s:tube("Head", { { side * 0.1, 0.32, -0.94 }, { side * 0.44, 0.24, -0.84 } }, 0.12, 0.08, "dark", { d = 2, shadow = false })
+		s:tri("Head", { side * 0.03, 0.66, -0.98 }, { side * 0.44, 0.5, -0.86 }, { side * 0.7, -0.5, -0.9 }, 0.13, "hair", { d = 1 })
+		s:tri("Head", { side * 0.74, 1.1, -0.34 }, { side * 0.4, 0.34, -0.82 }, { side * 0.62, -0.9, -0.6 }, 0.14, "hairDeep")
+		s:tri("Head", { side * 0.04, 0.26, -0.86 }, { side * 0.5, 0.3, -0.72 }, { side * 0.22, -1.3, -0.98 }, 0.14, "hair")
+		s:tri("Head", { side * 0.72, 1.5, -0.42 }, { side * 0.82, 1.3, 0.4 }, { side * 1.0, -1.0, -0.1 }, 0.14, "hair")
+		s:tri("Head", { side * 0.8, 1.4, 0.1 }, { side * 0.5, 1.4, 0.9 }, { side * 1.0, -1.4, 0.8 }, 0.14, "hairDeep")
+		-- two heavy plaits tied off with tarred rope
+		s:sway(s:chain("Plait" .. L, "Head", 3, { side * 0.6, 0.0, -0.9 }, { side * 0.04, -0.72, -0.06 }), { stiff = 60, damp = 8, lift = 6, wind = 1 })
+		for i = 1, 3 do
+			s:ball("Plait" .. L .. i, { 0.56 - i * 0.07, 0.96, 0.5 - i * 0.06 }, { 0, -0.34, 0 }, if i == 2 then "hairDeep" else "hair", { rot = { 0, 0, side * (if i == 2 then 10 else -10) }, d = if i == 2 then 2 else 1 })
+		end
+		s:cyl("Plait" .. L .. "3", 0.4, 0.26, { 0, -0.6, 0 }, "rope", { d = 2 })
 	end)
-	s:eyes("Head", { 0.5, 1.4, -0.97 }, { 0.5, 0.52 }, "eye", { tilt = 4, turn = 18, on = "full" })
-	s:mask("Head", { 1.9, 1.7, 0.9 }, { 0, 1.24, -0.6 }, { glow = "glow" })
-	-- a goatee cut like a wood shaving
-	s:curve("Head", { { 0, -0.2, -0.75, 0.4 }, { 0, -0.7, -0.9, 0.44 }, { 0, -1.1, -1.3, 0.34 }, { 0, -0.8, -1.6, 0.2 } }, 3, "foam")
-	s:bone("Nails", "Head", { 0.1, 0.3, -0.92 })
+	s:tri("Head", { -0.34, 0.26, -0.82 }, { 0.34, 0.26, -0.82 }, { 0, -1.0, -0.98 }, 0.13, "hairDeep", { d = 2 })
+	s:bone("Nails", "Head", { 0.1, 0.36, -0.92 })
 	for i = -1, 1 do
-		s:cyl("Nails", 0.09, 0.8, { i * 0.2, 0, -0.3 }, "brass", { mat = "metal", rot = { 84 + i * 6, i * -14, 0 }, d = 2, shadow = false })
+		s:cyl("Nails", 0.08, 0.76, { i * 0.17, 0, -0.26 }, "edge", { mat = "metal", rot = { 84 + i * 6, i * -14, 0 }, d = 2, shadow = false })
 	end
-	s:cyl("Head", 0.2, 1.7, { 1.24, 1.5, -0.3 }, "coral", { rot = { 70, 6, 0 }, d = 2 })
-	s:cone("Head", 0.1, 0.3, { 1.32, 1.8, -1.08 }, "moon", { rot = { -110, 6, 0 }, d = 3 })
-	-- shavings down his back
-	for i = -1, 1 do
-		s:curve("Head", { { i * 0.6, 1.8, 0.8, 0.9 }, { i * 0.8, 0.4, 1.25, 0.9 }, { i * 0.9, -0.9, 1.3, 0.7 }, { i * 1.3, -1.6, 1.6, 0.4 } }, 4, "foam", { d = 2 })
+	local mane = s:chain("Mane", "Head", 2, { 0, 1.3, 0.9 }, { 0, -1.3, 0.16 })
+	for i, w in { 0.86, 0.9 } do
+		s:tri(mane[i], { -w, 0.2, 0 }, { w * 0.3, 0.2, 0.06 }, { -w * 0.5, -1.9, 0.16 }, 0.16, if i == 2 then "hair" else "hairDeep")
+		s:tri(mane[i], { -w * 0.3, 0.2, 0.06 }, { w, 0.2, 0 }, { w * 0.6, -1.8, 0.16 }, 0.16, if i == 2 then "hairDeep" else "hair", { d = 2 })
 	end
+	s:sway(mane, { stiff = 50, damp = 7, lift = 9, wind = 2 })
 
-	-- the hat: a boat upside down, half built. Planks on one side, bare ribs on the other
-	s:bone("Hat", "Head", { 0, 2.45, 0.2 }, { 9, 0, 5 })
+	-- the hat: a boat upside down, half built. Planks at the bow, bare ribs at the stern
+	s:bone("Hat", "Head", { 0, 2.45 - LIFT, 0.15 }, { 9, 0, 5 })
 	-- a spot on the hull: x along the boat, turn = 0 at the edge, 90 on the keel
-	local function hull(x: number, turn: number, side: number, thick: number): { number }
+	local function hull(x: number, turn: number, side: number): { number }
 		local k = math.sqrt(math.max(0, 1 - (x / 4.7) ^ 2))
-		return { x, 0.75 - 0.85 * k + 2.9 * k * math.sin(math.rad(turn)), side * 1.75 * k * math.cos(math.rad(turn)), thick }
+		return { x, 0.75 - 0.85 * k + 2.9 * k * math.sin(math.rad(turn)), side * 1.75 * k * math.cos(math.rad(turn)) }
 	end
 	for side = -1, 1, 2 do
-		s:curve("Hat", { hull(-4.6, 0, side, 0.3), hull(-2.6, 0, side, 0.46), hull(0, 0, side, 0.5), hull(2.6, 0, side, 0.46), hull(4.6, 0, side, 0.3) }, 5, "wood", { d = if side < 0 then 1 else 2 })
-		for i, turn in { 20, 44, 68 } do
-			s:curve("Hat", { hull(-4.5, turn, side, 0.4), hull(-3.2, turn, side, 0.95), hull(-1.4, turn, side, 1.06), hull(0.3, turn, side, 0.96) }, 3, if i == 2 then "woodDark" else "wood", { d = if side < 0 then 1 else 2 })
+		local d = if side < 0 then 1 else 2
+		for i, turn in { 14, 38, 63 } do
+			local out = { 0, math.sin(math.rad(turn)), side * math.cos(math.rad(turn)) }
+			plank("Hat", hull(-4.5, turn, side), hull(-2.5, turn, side), out, 0.84, 0.16, if i == 2 then "wood" else "woodDeep", { d = d })
+			plank("Hat", hull(-2.7, turn, side), hull(0.1 + i * 0.36, turn, side), out, 1.12, 0.18, if i == 2 then "woodDeep" else "wood", { d = d })
+		end
+		for i, x in { -4.62, -2.5, 0, 2.5 } do
+			plank("Hat", hull(x, 0, side), hull(({ -2.4, 0.1, 2.6, 4.62 })[i], 0, side), { 0, 1, 0 }, 0.3, 0.32, "woodLit", { d = if i == 1 or i == 4 then d else 1 })
 		end
 	end
-	s:curve("Hat", { hull(-4.7, 90, 0, 0.34), hull(-3.4, 90, 0, 0.5), hull(0, 90, 0, 0.58), hull(3.4, 90, 0, 0.5), hull(4.7, 90, 0, 0.34) }, 5, "woodDark")
-	for i, x in { 1.0, 2.1, 3.2 } do
-		s:curve("Hat", { hull(x, 0, -1, 0.26), hull(x, 45, -1, 0.32), hull(x, 78, 0, 0.36), hull(x, 45, 1, 0.32), hull(x, 0, 1, 0.26) }, 5, "wood", { d = if i == 2 then 1 else 2 })
+	for i, x in { -4.75, -2.7, 0, 2.7 } do
+		plank("Hat", hull(x, 90, 0), hull(({ -2.6, 0.1, 2.8, 4.75 })[i], 90, 0), { 0, 1, 0 }, 0.4, 0.46, "woodDeep")
 	end
-	-- a lamp under the ribs
-	s:ball("Hat", { 1.9, 1.5, 1.6 }, { 1.1, 0.8, 0 }, "coatDark", { d = 2 })
-	s:ball("Hat", { 0.5, 0.62, 0.5 }, { 2.6, 0.7, -0.1 }, "glow", { mat = "neon", shadow = false })
+	for i, x in { 1.5, 2.6, 3.6 } do
+		for side = -1, 1, 2 do
+			plank("Hat", hull(x, 0, side), hull(x, 48, side), { 1, 0, 0 }, 0.2, 0.24, "wood", { d = if i == 2 then 2 else 1 })
+			plank("Hat", hull(x, 46, side), hull(x, 90, side), { 1, 0, 0 }, 0.2, 0.24, "wood", { d = if i == 2 then 2 else 1 })
+		end
+	end
+	spike("Hat", { -4.5, 0.9, 0 }, { -6.2, 0.1, 0 }, 0.34, "iron", { mat = "metal" })
+	s:tri("Hat", { 4.6, 1.2, 0 }, { 4.7, 0.5, 0 }, { 6.5, 0.2, 0.5 }, 0.1, "wine", { d = 2 })
+	s:ball("Hat", { 2.7, 1.8, 2.2 }, { 0, 0.5, 0 }, "ink")
+	-- a lantern under the ribs
+	s:ball("Hat", { 0.46, 0.6, 0.46 }, { 2.5, 0.72, 0 }, "glow", { mat = "neon", shadow = false })
+	s:cyl("Hat", 0.66, 0.16, { 2.5, 1.12, 0 }, "iron", { d = 2 })
+	s:cyl("Hat", 0.66, 0.16, { 2.5, 0.34, 0 }, "iron", { d = 2 })
 	s:sway({ "Hat" }, { stiff = 90, damp = 9, lift = 5, wind = 1 })
 
 	-- the sea at his feet: four breaking waves that chase each other round him
 	s:bone("Tide", "Root", { 0, 0, 0 })
 	s:bone("Mound", "Tide", { 0, 0, 0 })
-	s:ball("Mound", { 8.2, 3.4, 8.2 }, { 0, 0.1, 0 }, "deep")
-	-- a pillar of water, under the floor until the sea lifts him
-	s:cyl("Mound", 6.2, 12, { 0, -5.9, 0 }, "deep")
-	for i = 0, 2 do
-		local pts = {}
-		for k = 0, 4 do
-			local a = i * 2.09 + k * 0.9
-			pts[k + 1] = { 3.1 * math.sin(a), 0.4 - k * 2.8, 3.1 * math.cos(a), 1.1 }
-		end
-		s:curve("Mound", pts, 5, if i == 0 then "foam" else "sea", { d = 2 })
+	s:ball("Mound", { 8.2, 3.2, 8.2 }, { 0, 0.1, 0 }, "deep")
+	-- a twisted pillar of water, under the floor until the sea lifts him
+	s:cyl("Mound", 5.6, 12, { 0, -6, 0 }, "deep")
+	for i = 1, 6 do
+		local a = i * 60
+		s:box("Mound", { 2.3, 13, 0.6 }, { 2.85 * math.sin(math.rad(a)), -6.6, 2.85 * math.cos(math.rad(a)) }, ({ "sea", "water", "deep" })[i % 3 + 1], { rot = { 0, a, 20 }, d = if i % 3 == 2 then 1 else 2 })
 	end
 	for i = 1, 4 do
 		local name = "Swell" .. i
 		s:bone(name, "Tide", { 0, 0, 0 }, { 0, i * 90, 0 })
-		local function at(turn: number, r: number, y: number, w: number): { number }
+		local function at(turn: number, r: number, y: number, w: number?): { number }
 			local a = math.rad(turn)
-			return { -r * math.sin(a), y, -r * math.cos(a), w }
+			return { -r * math.sin(a), y, -r * math.cos(a), w or 0 }
 		end
-		s:curve(name, { at(-52, 2.9, 0.9, 1.5), at(-26, 3.5, 1.2, 2.3), at(0, 4.0, 1.9, 2.7), at(22, 4.3, 3.1, 2.3), at(40, 4.4, 4.3, 1.7) }, 4, { "deep", "deep", "sea" })
-		s:curve(name, { at(38, 4.4, 4.2, 1.7), at(54, 4.5, 4.7, 1.3), at(68, 4.6, 4.2, 0.95), at(68, 4.6, 3.3, 0.6), at(58, 4.6, 3.1, 0.36) }, 4, "sea", { d = 1 })
-		-- the white edge
-		s:curve(name, { at(8, 4.0, 3.3, 0.5), at(30, 4.3, 4.7, 0.95), at(50, 4.5, 5.5, 1.15), at(68, 4.7, 5.0, 1.0), at(77, 4.7, 4.0, 0.6) }, 3, "foam")
-		for k, p in { { 24, 3.9, 4.7, 0.6 }, { 58, 4.2, 5.7, 0.8 }, { 80, 4.8, 3.5, 0.5 } } do
-			local spot = at(p[1], p[2], p[3], 0)
-			s:ball(name, { p[4], p[4], p[4] }, { spot[1], spot[2], spot[3] }, "foam", { d = if k == 2 then 2 else 3 })
+		-- two steep ramps of water, the second one higher and sharper, and the lip that comes over
+		local low, high = at(-8, 3.4, 1.1), at(20, 4.0, 2.1)
+		s:wedge(name, { 3.0, 3.2, 6.8 }, { low[1], low[2], low[3] }, "deep", { rot = { 13, -98, 0 } })
+		s:wedge(name, { 2.0, 4.8, 4.2 }, { high[1], high[2], high[3] }, "sea", { rot = { 22, -70, 0 } })
+		s:tri(name, at(-6, 4.3, 2.0), at(38, 5.3, 2.6), at(52, 4.6, 5.7), 0.5, "water")
+		s:tri(name, at(20, 4.2, 4.0), at(44, 5.0, 3.4), at(76, 4.7, 4.6), 0.4, "water", { d = 2 })
+		-- claws of foam
+		s:tri(name, at(6, 4.1, 3.3), at(42, 4.5, 4.9), at(52, 4.5, 6.1), 0.42, "foam")
+		for k, p in { { 38, 4.5, 5.0, 66, 4.9, 5.7 }, { 52, 4.6, 5.0, 84, 4.7, 4.4 }, { 48, 4.9, 4.2, 74, 5.3, 3.2 } } do
+			spike(name, at(p[1], p[2], p[3]), at(p[4], p[5], p[6]), 0.44 - k * 0.03, if k == 3 then "foamDeep" else "foam", { d = if k < 3 then 1 else 2 })
 		end
 	end
 
-	-- the paper moon
+	-- the moon, cut from pale stone and bound with iron
 	s:bone("Moon", "Root", { -5.6, 14.6, 1.6 }, { 0, 0, -14 })
-	s:curve("Moon", { { 0.9, 1.9, 0, 0.16 }, { -0.5, 1.5, 0, 0.8 }, { -1.1, 0.2, 0, 1.25 }, { -0.5, -1.2, 0, 0.8 }, { 0.9, -1.7, 0, 0.16 } }, 6, "moon", { shadow = false })
-	s:curve("Moon", { { 0.5, 1.5, 0, 0.1 }, { -0.3, 1.1, -0.3, 0.26 }, { -0.62, 0.2, -0.5, 0.34 }, { -0.3, -0.9, -0.3, 0.26 }, { 0.5, -1.35, 0, 0.1 } }, 4, "moon", { mat = "neon", shadow = false, d = 2 })
-	s:cyl("Moon", 0.36, 0.5, { -0.62, -1.62, 0 }, "brass", { mat = "metal" })
+	local outer = { { 1.85, 1.81, 0 }, { 0.18, 2.22, 0 }, { -1.21, 1.33, 0 }, { -1.6, 0.1, 0 }, { -1.21, -1.13, 0 }, { 0.18, -2.02, 0 }, { 1.85, -1.61, 0 } }
+	local inner = { { 1.85, 1.81, 0 }, { 0.37, 1.78, 0 }, { -0.45, 1.03, 0 }, { -0.7, 0.1, 0 }, { -0.45, -0.83, 0 }, { 0.37, -1.58, 0 }, { 1.85, -1.61, 0 } }
+	for i = 1, 6 do
+		if i > 1 then
+			s:tri("Moon", outer[i], inner[i], outer[i + 1], 0.5, "moon", { shadow = false })
+		end
+		if i < 6 then
+			s:tri("Moon", inner[i], inner[i + 1], outer[i + 1], 0.5, "moon", { shadow = false })
+		end
+		s:tube("Moon", { inner[i], inner[i + 1] }, 0.13, 0.13, "moonLit", { mat = "neon", shadow = false, d = 2 })
+	end
+	for _, p in { { -1.08, 0.5, 0.42 }, { -0.8, -0.8, 0.3 }, { -0.4, 1.6, 0.34 } } do
+		s:cyl("Moon", p[3], 0.56, { p[1], p[2], 0 }, "moonDeep", { rot = { 90, 0, 0 }, shadow = false, d = 2 })
+	end
+	s:box("Moon", { 1.06, 0.26, 0.66 }, { -0.62, -1.24, 0 }, "iron", { rot = { 0, 0, 52 } })
+	s:ball("Moon", { 0.3, 0.5, 0.3 }, { -0.66, -1.76, 0 }, "iron")
 
 	-- the anchor he uses for everything
 	s:bone("Anchor", "HandR", { 0, -0.1, 0 }, { -46.2, 61.6, 62.7 })
-	s:cyl("Anchor", 0.62, 6.6, { 0, -1.2, 0 }, "iron", { mat = "metal" })
-	s:cyl("Anchor", 0.5, 3.7, { 0, 0.95, 0 }, "woodDark", { rot = { 90, 0, 0 } })
-	s:cyl("Anchor", 0.78, 0.4, { 0, 0.95, 1.5 }, "brass", { mat = "metal", rot = { 90, 0, 0 }, d = 2 })
-	s:cyl("Anchor", 0.78, 0.4, { 0, 0.95, -1.5 }, "brass", { mat = "metal", rot = { 90, 0, 0 }, d = 2 })
-	s:curve("Anchor", { { -2.9, -2.4, 0, 0.5 }, { -2.3, -3.7, 0, 0.8 }, { 0, -4.8, 0, 1.0 }, { 2.3, -3.7, 0, 0.8 }, { 2.9, -2.4, 0, 0.5 } }, 5, "iron", { mat = "metal" })
-	s:mirror(function(side)
-		s:cone("Anchor", 0.8, 1.7, { side * 2.75, -2.9, 0 }, "iron", { mat = "metal", rot = { 0, 0, side * 24 } })
-	end)
-	s:curve("Anchor", { { -0.42, 2.3, 0, 0.2 }, { -0.55, 2.8, 0, 0.22 }, { 0, 3.3, 0, 0.22 }, { 0.55, 2.8, 0, 0.22 }, { 0.42, 2.3, 0, 0.2 } }, 5, "brass", { mat = "metal", d = 2 })
-	for i, p in { { 0.24, -4.2, -0.42, 0.5 }, { -0.9, -4.2, -0.36, 0.4 }, { 1.6, -3.9, 0.36, 0.44 } } do
-		s:cone("Anchor", p[4] * 0.6, p[4], { p[1], p[2], p[3] }, if i == 2 then "coral" else "foam", { rot = { if p[3] < 0 then -80 else 80, 0, 0 }, d = 2 })
+	s:cyl("Anchor", 0.56, 6.6, { 0, -1.2, 0 }, "iron", { mat = "metal" })
+	s:cyl("Anchor", 0.46, 3.7, { 0, 0.95, 0 }, "woodDeep", { rot = { 90, 0, 0 } })
+	for i = -1, 1, 2 do
+		s:cyl("Anchor", 0.66, 0.3, { 0, 0.95, i * 1.5 }, "edge", { mat = "metal", rot = { 90, 0, 0 }, d = 2 })
 	end
+	s:curve("Anchor", { { -2.9, -2.3, 0, 0.36 }, { -2.3, -3.7, 0, 0.74 }, { 0, -4.8, 0, 1.0 }, { 2.3, -3.7, 0, 0.74 }, { 2.9, -2.3, 0, 0.36 } }, 5, "iron", { mat = "metal" })
+	s:mirror(function(side)
+		s:tri("Anchor", { side * 3.7, -3.2, 0 }, { side * 1.6, -2.9, 0 }, { side * 3.0, -0.9, 0 }, 0.34, "iron")
+	end)
+	spike("Anchor", { 0, -4.9, 0 }, { 0, -6.1, 0 }, 0.42, "edge", { mat = "metal" })
+	s:curve("Anchor", { { -0.42, 2.3, 0, 0.18 }, { -0.55, 2.8, 0, 0.2 }, { 0, 3.3, 0, 0.2 }, { 0.55, 2.8, 0, 0.2 }, { 0.42, 2.3, 0, 0.18 } }, 4, "edge", { mat = "metal", d = 2 })
 	for i, y in { 0.35, -0.05, -0.45 } do
-		s:cyl("Anchor", 0.84, 0.3, { 0, y, 0 }, "rope", { rot = { 6 * i, 0, 8 }, d = 2 })
+		s:cyl("Anchor", 0.74, 0.3, { 0, y, 0 }, if i == 2 then "ropeDeep" else "rope", { rot = { 6 * i, 0, 8 }, d = 2 })
 	end
 	s:trail("Anchor", { 0, -1.7, 0 }, { 0, -4.9, 0 }, "glow")
 
@@ -192,8 +285,8 @@ return function(s: Kit.Builder)
 	s:socket("Pulley", "Chest", { -2.3, 4.4, 0.2 })
 	s:socket("Moon", "Moon", { -0.6, -1.8, 0 })
 	s:socket("Head", "Anchor", { 0, -4.7, 0 })
-	s:socket("Mouth", "Head", { 0, 0.3, -1.1 })
-	s:socket("Top", "Head", { 0, 5.4, 0 })
+	s:socket("Mouth", "Head", { 0, 0.4, -1.1 })
+	s:socket("Top", "Head", { 0, 4.8, 0 })
 
 	-- ───── clips ─────
 	local J = Moves.join
@@ -346,7 +439,7 @@ return function(s: Kit.Builder)
 
 	-- an old boat drifts in upside down. Then somebody looks out from under it
 	local function under(y: number, turn: number, tilt: number): any
-		return J(moon(-5.6, 14.6, 4), { Root = { 0, turn, 0, 0, y, 0 }, Hat = { -9, 0, -5 + tilt }, R = { 3.4, 5.4, -1 }, L = { -3.4, 5.4, -1 } }, point(0, 0, 0))
+		return J(moon(-5.6, 14.6, 4), { Root = { 0, turn, 0, 0, y + LIFT, 0 }, Hat = { -9, 0, -5 + tilt }, R = { 3.4, 5.4, -1 }, L = { -3.4, 5.4, -1 } }, point(0, 0, 0))
 	end
 	s:clip("intro", {
 		length = 5.2, fade = 0, waves = rolling(0.4, 0.9),
@@ -372,15 +465,15 @@ return function(s: Kit.Builder)
 		length = 1.4, fade = 0.03, waves = rolling(0.4, 0.5),
 		keys = sea(1.4, 3, act({
 			{ 0, {} }, { 0.1, J({ Hips = { 14, 12, 0, 0, 0, 1.2 }, Chest = { 22, 18, 0 }, Head = { 18, 16, -8 }, Hat = { 10, 0, 30, 1.0, 2.4, 0.6 }, L = { -4.8, 9.8, -2.4 }, R = { 6.2, 8.6, -0.4 } }, point(-170, 0, 40), swell(-0.8)), "out" },
-			{ 0.32, J({ Hips = { 10, 8, 0, 0, 0, 1.1 }, Chest = { 10, 6, 0 }, Head = { 14, 0, 0 }, Hat = { 0, 0, -26, -0.4, 3.0, 0 }, L = { -3.0, 12.2, -1.6 } }, swell(-0.4)) }, { 0.52, J({ Hips = { 4, 4, 0, 0, 0, 0.6 }, Chest = { 4, 0, 0 }, Head = { 6, 0, 0 }, Hat = { 0, 0, 12, 0, 1.4, 0 }, L = { -2.9, 12.0, -1.6 } }) },
-			{ 0.66, J({ Hips = { -6, 0, 0, 0, -0.4 }, Chest = { -8, 0, 0 }, Head = { -10, 0, 0, 0, -0.3, 0 }, Hat = { 0, 0, 0, 0, -0.5, 0 }, L = { -2.8, 10.8, -1.6 } }), "in" }, { 0.8, J({ Head = { 4, 10, 0 }, L = { -2.8, 11.2, -1.6 } }), "back" }, { 0.95, J({ Head = { 4, -14, 0 }, L = { -2.8, 11.2, -1.6 } }) }, { 1.35, {} },
+			{ 0.32, J({ Hips = { 10, 8, 0, 0, 0, 1.1 }, Chest = { 10, 6, 0 }, Head = { 14, 0, 0 }, Hat = { 0, 0, -26, -0.4, 3.0, 0 }, L = { -3.0, 11.3, -1.6 } }, swell(-0.4)) }, { 0.52, J({ Hips = { 4, 4, 0, 0, 0, 0.6 }, Chest = { 4, 0, 0 }, Head = { 6, 0, 0 }, Hat = { 0, 0, 12, 0, 1.4, 0 }, L = { -2.9, 11.1, -1.6 } }) },
+			{ 0.66, J({ Hips = { -6, 0, 0, 0, -0.4 }, Chest = { -8, 0, 0 }, Head = { -10, 0, 0, 0, -0.3, 0 }, Hat = { 0, 0, 0, 0, -0.5, 0 }, L = { -2.8, 9.9, -1.6 } }), "in" }, { 0.8, J({ Head = { 4, 10, 0 }, L = { -2.8, 10.3, -1.6 } }), "back" }, { 0.95, J({ Head = { 4, -14, 0 }, L = { -2.8, 10.3, -1.6 } }) }, { 1.35, {} },
 		})),
 		faces = { { 0, "hurt" }, { 0.66, "blink" }, { 0.85, "angry" }, { 1.25, "open" } }, cues = { { 0.05, "clank" }, { 0.66, "creak" } },
 	})
 	-- the rope runs through his fingers, the moon goes home, and he goes out with the tide. Only the boat stays
 	local lying = { put = { Anchor = { 7.6, 0.7, -3.2, 0, 24, 90 }, Moon = { -5.6, 40, 1.6, 0, 0, -14 } } }
 	local function sunk(y: number, tilt: number, hand: any): any
-		return { Root = { 0, 0, 0, 0, y, 0 }, Hat = { -9, 0, -5 + tilt }, L = hand, R = { 3.4, 5.4, -1 }, put = { Anchor = { 7.6, 0.7 - y, -3.2, 0, 24, 90 }, Moon = { -5.6, 50, 1.6, 0, 0, -14 } } }
+		return { Root = { 0, 0, 0, 0, y + LIFT, 0 }, Hat = { -9, 0, -5 + tilt }, L = { hand[1], hand[2] - LIFT, hand[3] }, R = { 3.4, 5.4, -1 }, put = { Anchor = { 7.6, 0.7 - y - LIFT, -3.2, 0, 24, 90 }, Moon = { -5.6, 50, 1.6, 0, 0, -14 } } }
 	end
 	s:clip("fall", {
 		length = 5, hold = true, waves = rolling(0.3, 1.1),
@@ -397,7 +490,7 @@ return function(s: Kit.Builder)
 	})
 	Moves.settle(s)
 
-	-- ───── aura: the rope to the moon, spray off the four waves, a fish that jumps them, and a floor that will not dry ─────
+	-- ───── aura: the rope to the moon, spray off the four waves, a fin that circles him, and a floor that will not dry ─────
 	s:aura(function(d, t, c)
 		local p, floor = c.power, c.root * CFrame.new(0, 0.12, 0)
 		local moon, pulley, hand = c.socket("Moon").Position, c.socket("Pulley").Position, c.socket("Left").Position
@@ -418,12 +511,12 @@ return function(s: Kit.Builder)
 			d:ring(floor, 4.6 + 6 * age, 0.6 * (1 - age) + 0.1, SEA, 0.55 * (1 - age) * p, 360)
 		end
 		d:disc(floor * CFrame.new(0, -0.05, 0), 6.4 + 0.3 * math.sin(t * 1.4), DEEP, 0.5 * p, 360)
-		-- the fish
-		local jump = (t % 3.4) / 0.9
-		if jump < 1 then
-			local at = floor * CFrame.Angles(0, math.floor(t / 3.4) * 2.1, 0) * CFrame.new(-4.5 + 9 * jump, 7.4 * math.sin(jump * 3.14) - 0.6, -7.2) * CFrame.Angles(0, 0, 1.1 * math.cos(jump * 3.14))
-			d:ball(at, Vector3.new(1.9, 0.8, 0.5), LIGHT, 0.95 * p, "smooth")
-			d:ball(at * CFrame.new(-1.05, 0, 0) * CFrame.Angles(0, 0, 0.5), Vector3.new(0.7, 0.9, 0.14), SEA, 0.95 * p, "smooth")
+		-- something with a tall fin swims round him, just under the floor
+		local fin = floor * CFrame.Angles(0, t * 0.75, 0) * CFrame.new(0, 0, -7.4)
+		d:box(fin * CFrame.new(0, 0.12, 0) * CFrame.Angles(0, 0, 0.52), Vector3.new(2.3, 2, 0.2), DEEP, p, "smooth")
+		for i = 1, if c.low then 1 else 3 do
+			local age = (t * 1.6 + i / 3) % 1
+			d:ball(fin * CFrame.new(1.2 + 2.2 * age, 0.3 + 0.7 * math.sin(age * 3.14), 0.3 * (i - 2)), 0.42 * (1 - age) + 0.06, FOAM, 0.8 * p, "smooth")
 		end
 		for i = 1, if c.low then 2 else 5 do
 			local a = t * 0.5 + i * 1.257

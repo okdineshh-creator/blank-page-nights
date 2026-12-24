@@ -4,7 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ease = Kit.Ease
 
-local AIR, PALE, STORM = Color3.fromHex("8FB4F0"), Color3.fromHex("DCEBFF"), Color3.fromHex("5C74C4")
+local AIR, PALE, STORM = Color3.fromHex("8FB4F0"), Color3.fromHex("B4C6D8"), Color3.fromHex("5C74C4")
 local TURN = 7.4 -- how fast the sails go round
 
 return {

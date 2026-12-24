@@ -4,7 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ease = Kit.Ease
 
-local CARD, PAPER, GOLD, RED = Color3.fromHex("7A5A40"), Color3.fromHex("E6D6B0"), Color3.fromHex("E0A04A"), Color3.fromHex("9A2C3A")
+local CARD, PAPER, GOLD, RED = Color3.fromHex("7A5A40"), Color3.fromHex("C9B68A"), Color3.fromHex("E0A04A"), Color3.fromHex("9A2C3A")
 local SCORCH, DUST = Color3.fromHex("2A1D16"), Color3.fromHex("8A7A68")
 local DASH = 0.42
 

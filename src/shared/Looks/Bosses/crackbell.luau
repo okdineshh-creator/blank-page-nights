@@ -3,6 +3,7 @@
 -- He can duck inside. The crack glows, and so does the one across his eye.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Human = require(script.Parent.Parent.Knights.Parts.human)
+local Moves = require(script.Parent.Parent.Knights.Parts.moves)
 
 -- the bell from the lip up: width, height
 local SLICES = { { 9.0, 0.3 }, { 8.5, 0.3 }, { 7.95, 0.36 }, { 7.42, 0.44 }, { 6.94, 0.54 }, { 6.52, 0.62 }, { 6.2, 0.68 }, { 5.96, 0.72 }, { 5.8, 0.74 } }
@@ -273,7 +274,7 @@ return function(s: Kit.Builder)
 		s:box(f, { 1.45, 0.2, 3.0 }, { 0, -0.45, -0.7 }, "ink", { d = 2 })
 	end)
 
-	s:trail("Club", { 0, -2.4, 0 }, { 0, -7, 0 }, "FFF0B3")
+	s:trail("Club", { 0, -2.4, 0 }, { 0, -7, 0 }, "E6CB84")
 	s:socket("Hand", "Club", { 0, -6.0, 0 })
 	s:socket("Grip", "HandR", { 0, -0.4, 0 })
 	s:socket("HandL", "HandL", { 0, -0.6, 0 })
@@ -311,6 +312,7 @@ return function(s: Kit.Builder)
 		{ "Hips", "y", 0.16, 0.75, 0.1 }, { "Hips", "rz", 3.5, 1.5, 0.25 }, { "Bell", "rz", 6, 1.5, 0.02 }, { "Bell", "rx", 3, 0.75, 0.2 }, { "Body", "ry", 5, 1.5 },
 		{ "Head", "rx", 3, 0.75, 0.3 }, { "Head", "ry", -4, 1.5 }, { "ArmL", "rx", -20, 1.5, 0.5 }, { "ForeL", "rx", 8, 1.5, 0.4 },
 	}, keys = {
+		Root = { { 0, 0, 0, 0, y = 0.3 }, { 1.5, 0, 0, 0, y = 0.3 } },
 		ArmR = { { 0, 0, 0, 0 }, { 0.35, 20, 0, 4, y = 0.1 }, { 0.62, 8, 0, 0, e = "in" }, { 1.5, 0, 0, 0 } },
 		Club = { { 0, -12, 0, 0 }, { 0.35, 10, 0, 0, y = 0.9 }, { 0.62, 8, 0, 0, e = "in" }, { 1.5, -12, 0, 0 } },
 	}, cues = { { 0.37, "step" }, { 0.62, "tap" }, { 1.12, "step" } } })
@@ -431,8 +433,10 @@ return function(s: Kit.Builder)
 		Halo = { none, { 1.55, 0, 0, 0 }, { 1.9, 14, 0, -20, y = -0.6, z = 0.3 }, { 2.4, 34, 0, -40, y = -1.6, z = 0.9, e = "in" }, { 3.6, 34, 0, -40, y = -1.6, z = 0.9 } },
 	}, faces = { { 0, "hurt" }, { 1.05, "happy" } }, cues = { { 0.02, "crack" }, { 1.55, "bigbell" }, { 1.98, "bell" }, { 2.33, "bell" } } })
 
+	Moves.settle(s)
+
 	-- ───── aura: broken pieces of the bell drift around him, light leaks from the crack ─────
-	local GOLD, PALE, BRONZE = Color3.fromHex("F5C542"), Color3.fromHex("FFF0B3"), Color3.fromHex("C08434")
+	local GOLD, PALE, BRONZE = Color3.fromHex("F5C542"), Color3.fromHex("E6CB84"), Color3.fromHex("C08434")
 	s:aura(function(d: any, t: number, c: any)
 		for i = 1, 5 do
 			local a = i / 5 * 2 * math.pi + t * 0.35

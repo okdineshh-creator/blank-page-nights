@@ -6,7 +6,7 @@ local Moves = require(script.Parent.Parent.Knights.Parts.moves)
 local Human = require(script.Parent.Parent.Knights.Parts.human)
 local Ease = Kit.Ease
 
-local ICE, PALE = Color3.fromHex("8FDCFF"), Color3.fromHex("C9F1FF")
+local ICE, PALE = Color3.fromHex("6FB4CC"), Color3.fromHex("A6D0DE")
 
 return function(s: Kit.Builder)
 	s:palette({
@@ -92,7 +92,7 @@ return function(s: Kit.Builder)
 		s:box("Foot" .. L, { 0.06, 0.07, 2.7 }, { 0, -0.52, 0 }, "glow", { mat = "neon" })
 		s:curve("Foot" .. L, { { 0, -0.38, -1.2, 0.2 }, { 0, -0.36, -1.72, 0.2 }, { 0, 0.02, -2.02, 0.18 }, { 0, 0.36, -1.76, 0.15 }, { 0, 0.24, -1.44, 0.12 } }, 7, "icePale", { mat = "ice" })
 		s:tri("Foot" .. L, { 0, -0.54, 1.24 }, { 0, -0.22, 1.24 }, { 0, -0.36, 2.0 }, 0.09, "ice", { mat = "ice" })
-		s:trail("Foot" .. L, { 0, -0.4, -1.6 }, { 0, -0.4, 1.6 }, "8FDCFF")
+		s:trail("Foot" .. L, { 0, -0.4, -1.6 }, { 0, -0.4, 1.6 }, "6FB4CC")
 	end)
 
 	-- head: a thin cold face, hair frozen into a crescent, snow goggles with narrow slits

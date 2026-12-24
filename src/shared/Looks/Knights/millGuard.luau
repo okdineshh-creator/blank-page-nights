@@ -5,7 +5,7 @@ local Kit = require(script.Parent.Parent.Parent.Kit)
 local Moves = require(script.Parent.Parts.moves)
 local Human = require(script.Parent.Parts.human)
 
-local AIR, PALE = Color3.fromHex("8FB4F0"), Color3.fromHex("DCEBFF")
+local AIR, PALE = Color3.fromHex("8FB4F0"), Color3.fromHex("B4C6D8")
 
 return function(s: Kit.Builder)
 	s:palette({

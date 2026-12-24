@@ -5,7 +5,7 @@ local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ease = Kit.Ease
 
 local GREEN, TEAL, VIOLET = Color3.fromHex("5FD8A0"), Color3.fromHex("56C8E8"), Color3.fromHex("8E6BE8")
-local ICE, PALE = Color3.fromHex("8FDCFF"), Color3.fromHex("C9F1FF")
+local ICE, PALE = Color3.fromHex("6FB4CC"), Color3.fromHex("A6D0DE")
 local LIGHTS = { GREEN, TEAL, VIOLET, TEAL }
 local SKY = 13 -- how high the stroke is
 local PAINT = 0.55 -- seconds a stroke takes

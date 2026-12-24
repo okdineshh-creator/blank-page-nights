@@ -4,7 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ease = Kit.Ease
 
-local VIOLET, PALE, WHITE = Color3.fromHex("9B6BFF"), Color3.fromHex("E0D0FF"), Color3.fromHex("F6F0FF")
+local VIOLET, PALE, WHITE = Color3.fromHex("9B6BFF"), Color3.fromHex("B4A6CE"), Color3.fromHex("CFC4E4")
 
 local function aim(c: any): CFrame
 	if not c.begin then

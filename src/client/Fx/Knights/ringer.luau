@@ -4,7 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ease = Kit.Ease
 
-local GOLD, PALE, BRONZE = Color3.fromHex("F5C542"), Color3.fromHex("FFF0B3"), Color3.fromHex("8A5A12")
+local GOLD, PALE, BRONZE = Color3.fromHex("F5C542"), Color3.fromHex("E6CB84"), Color3.fromHex("8A5A12")
 
 -- the outline of a bell, from the mouth up: { height, width }, both parts of the attack's radius
 local BELL = { { 0, 1 }, { 0.16, 0.84 }, { 0.42, 0.66 }, { 0.68, 0.56 }, { 0.9, 0.4 }, { 1, 0.14 } }

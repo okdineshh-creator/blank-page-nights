@@ -5,7 +5,7 @@ local Kit = require(script.Parent.Parent.Parent.Kit)
 local Moves = require(script.Parent.Parts.moves)
 local Human = require(script.Parent.Parts.human)
 
-local GOLD, PALE = Color3.fromHex("F5C542"), Color3.fromHex("FFF0B3")
+local GOLD, PALE = Color3.fromHex("F5C542"), Color3.fromHex("E6CB84")
 
 return function(s: Kit.Builder)
 	s:palette({
@@ -140,7 +140,7 @@ return function(s: Kit.Builder)
 	s:cyl("Clang", 1.08, 0.16, { 0, -0.84, 0 }, "brassPale", { mat = "metal" })
 	s:ball("Clang", { 0.32, 0.32, 0.32 }, { 0, -0.98, 0 }, "glow", { mat = "neon" })
 	s:sway({ "Clang" }, { stiff = 40, damp = 2.5, lift = 38, wind = 5 })
-	s:trail("Tower", { 0, 1.8, 0 }, { 0, 5.6, 0 }, "FFF0B3")
+	s:trail("Tower", { 0, 1.8, 0 }, { 0, 5.6, 0 }, "E6CB84")
 	s:socket("Hand", "Tower", { 0, 4, 0 })
 	s:socket("Mouth", "Head", { 0, 0.2, -0.6 })
 	s:socket("Top", "Head", { 0, 1.9, 0 })

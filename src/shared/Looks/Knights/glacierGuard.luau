@@ -6,7 +6,7 @@ local Moves = require(script.Parent.Parts.moves)
 local Human = require(script.Parent.Parts.human)
 local Ease = Kit.Ease
 
-local ICE, PALE = Color3.fromHex("8FDCFF"), Color3.fromHex("C9F1FF")
+local ICE, PALE = Color3.fromHex("6FB4CC"), Color3.fromHex("A6D0DE")
 
 return function(s: Kit.Builder)
 	s:palette({
@@ -114,7 +114,7 @@ return function(s: Kit.Builder)
 	for i = -1, 1 do
 		s:cone("Maul", 0.17, 0.62, { i * 0.8, 2.82, 0.2 * i }, "icePale", { mat = "ice", rot = { 180, 0, 0 }, d = 2 })
 	end
-	s:trail("Maul", { 0, 2.8, 0 }, { 0, 4.3, 0 }, "8FDCFF")
+	s:trail("Maul", { 0, 2.8, 0 }, { 0, 4.3, 0 }, "6FB4CC")
 	s:socket("Hand", "Maul", { 0, 4.2, 0 })
 	s:socket("Mouth", "Head", { 0, 0.3, -0.7 })
 	s:socket("Peak", "Chest", { 0.2, 4.2, 1.6 })

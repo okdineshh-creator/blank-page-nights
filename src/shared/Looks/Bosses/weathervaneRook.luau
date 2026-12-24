@@ -6,7 +6,7 @@ local Moves = require(script.Parent.Parent.Knights.Parts.moves)
 local Human = require(script.Parent.Parent.Knights.Parts.human)
 local Ease = Kit.Ease
 
-local AIR, PALE = Color3.fromHex("7FE3C4"), Color3.fromHex("D8FFF2")
+local AIR, PALE = Color3.fromHex("5FB89C"), Color3.fromHex("A9D8CA")
 
 return function(s: Kit.Builder)
 	s:palette({
@@ -163,7 +163,7 @@ return function(s: Kit.Builder)
 		s:tri("Spear", { 0, -2.4, 0 }, { 0, -3.6, 0 }, { 0, -4.2, side * 0.8 }, 0.12, "teal", { d = 2 })
 	end)
 	s:box("Spear", { 0.1, 1.4, 0.24 }, { 0, 5.5, 0 }, "glow", { mat = "neon" })
-	s:trail("Spear", { 0, 3.6, 0 }, { 0, 7.1, 0 }, "D8FFF2")
+	s:trail("Spear", { 0, 3.6, 0 }, { 0, 7.1, 0 }, "A9D8CA")
 	s:socket("Hand", "Spear", { 0, 6.6, 0 })
 	s:socket("Vane", "Vane", { 0, 0, -2.6 })
 	s:socket("Mouth", "Head", { 0, 0.34, -0.8 })

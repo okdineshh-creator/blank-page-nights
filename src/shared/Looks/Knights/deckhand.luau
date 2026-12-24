@@ -1,8 +1,9 @@
 --!strict
--- Deckhand: has waited on the pier for so long that his beard reached his knees and a gull moved in on his hat.
+-- Deckhand: an old sailor who has waited on the pier for so long that barnacles grew on his boots and a gull moved in on his hat.
 -- Habit: leans out as far as he can to look for the ship, and sighs. The gull always looks the other way.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Moves = require(script.Parent.Parts.moves)
+local Human = require(script.Parent.Parts.human)
 
 -- The rope: out 0 = a coil in the hand, 1 = straight. turn = angle to the forearm, lag = how far the end trails behind.
 local function rope(out: number, turn: number, lag: number): any
@@ -13,130 +14,193 @@ local function rope(out: number, turn: number, lag: number): any
 	return pose
 end
 
-local WATER, FOAM = Color3.fromHex("1FA2FF"), Color3.fromHex("A6E6FF")
+local WATER, FOAM = Color3.fromHex("2C7EA6"), Color3.fromHex("8CC4D6")
 
 return function(s: Kit.Builder)
 	s:palette({
-		skin = "DDA07A", navy = "24416E", cream = "F8EDD6", coral = "F2643C", foam = "E2F5F0", shade = "9CCBCB", rope = "C79A5E",
-		iron = "4A5672", brass = "E3AE48", dark = "1B2440", eye = "1F7F9C", cheek = "EE8468", glow = "7FE3FF",
+		skin = "A47A60", shade = "5E4034", fold = "85604C", coat = "232D47", coatDeep = "141A2B", wine = "6E1E28", linen = "85786A", linenDeep = "4A423E", salt = "9AA6A8", saltDeep = "626E76",
+		rope = "8A7350", ropeDeep = "5E4C34", cork = "86643F", corkDeep = "5A4029", iron = "3A3D42", edge = "666B74", brass = "8F6638", leather = "3B2A26", leatherDeep = "241A1A",
+		kelp = "2C4436", eye = "8FBFCC", glow = "4E9DB4", ink = "17131C", parch = "B9A984", wing = "4B545E",
 	})
-	s.info.height = 5.6
+	s.info.height = 5.8
 
-	s:bone("Hips", "Root", { 0, 1.56, 0 })
-	s:bone("Chest", "Hips", { 0, 0.5, 0 })
-	s:bone("Neck", "Chest", { 0, 0.92, 0 })
-	s:bone("Head", "Neck", { 0, 0.08, -0.04 })
+	s:bone("Hips", "Root", { 0, 2.3, 0 })
+	s:bone("Chest", "Hips", { 0, 0.58, 0 })
+	s:bone("Neck", "Chest", { 0, 0.98, -0.04 })
+	s:bone("Head", "Neck", { 0, 0.05, -0.09 })
 
-	-- sailor shirt with the big square collar
-	s:ball("Chest", { 1.24, 1.5, 0.98 }, { 0, 0.22, 0 }, "cream")
-	s:ball("Hips", { 1.2, 0.9, 1.0 }, { 0, 0.02, 0 }, "navy")
-	s:box("Chest", { 1.36, 0.94, 0.1 }, { 0, 0.46, 0.5 }, "navy", { rot = { 8, 0, 0 } })
-	s:box("Chest", { 1.1, 0.08, 0.12 }, { 0, 0.12, 0.47 }, "cream", { rot = { 8, 0, 0 }, d = 3 })
-	s:cyl("Neck", 0.9, 0.26, { 0, 0, 0 }, "navy")
-
-	-- the ring he sleeps in, in case the tide comes back
-	s:bone("Ring", "Hips", { 0, 0.4, 0 }, { 7, 0, -6 })
-	for i = 0, 9 do
-		local turn = i * 36
-		s:cyl("Ring", 0.56, 0.7, { 1.0 * math.sin(math.rad(turn)), 0, 0.96 * math.cos(math.rad(turn)) }, if i % 2 == 0 then "coral" else "cream", { rot = { 0, turn, 90 } })
+	-- a striped shirt under a tarred storm coat with a double cape
+	s:ball("Hips", { 0.94, 0.74, 0.78 }, { 0, 0.02, 0 }, "coatDeep")
+	s:ball("Chest", { 1.0, 1.24, 0.72 }, { 0, 0.26, -0.03 }, "linen")
+	s:ball("Chest", { 1.22, 1.14, 0.8 }, { 0, 0.42, 0.1 }, "coat")
+	for i = 0, 2 do
+		s:box("Chest", { 0.42 - i * 0.05, 0.07, 0.1 }, { 0, 0.6 - i * 0.19, -0.37 }, "coatDeep", { d = if i == 1 then 1 else 2, shadow = false })
 	end
+	s:mirror(function(side)
+		s:tri("Chest", { side * 0.6, 0.94, -0.14 }, { side * 0.14, 0.92, -0.36 }, { side * 0.16, -0.12, -0.44 }, 0.1, "coat")
+		s:tri("Chest", { side * 0.6, 0.94, -0.14 }, { side * 0.52, -0.1, -0.2 }, { side * 0.16, -0.12, -0.44 }, 0.09, "coat")
+		-- turned up collar
+		s:tri("Chest", { side * 0.12, 0.88, -0.36 }, { side * 0.46, 0.96, -0.1 }, { side * 0.44, 1.38, -0.06 }, 0.08, "wine")
+		s:tri("Chest", { side * 0.46, 0.94, -0.1 }, { side * 0.2, 0.98, 0.34 }, { side * 0.42, 1.42, 0.12 }, 0.08, "coatDeep")
+		-- cape, upper layer
+		s:tri("Chest", { side * 0.14, 1.0, -0.36 }, { side * 0.88, 0.7, -0.12 }, { side * 0.5, 0.26, -0.52 }, 0.09, "coatDeep")
+		s:tri("Chest", { side * 0.14, 1.04, 0.3 }, { side * 0.88, 0.7, -0.12 }, { side * 0.74, 0.12, 0.5 }, 0.09, "coatDeep")
+		s:tri("Chest", { 0, 1.04, 0.36 }, { side * 0.74, 0.12, 0.5 }, { side * 0.06, -0.16, 0.62 }, 0.09, "coatDeep")
+		-- and the longer one under it
+		s:tri("Chest", { side * 0.7, 0.4, 0.4 }, { side * 0.04, 0.3, 0.52 }, { side * 0.42, -0.5, 0.68 }, 0.08, "coat", { d = 2 })
+		s:box("Chest", { 0.12, 0.12, 0.08 }, { side * 0.17, 0.9, -0.42 }, "brass", { mat = "metal", rot = { 0, 0, 45 }, d = 2 })
+	end)
+
+	-- a life belt of cork blocks, in case the tide comes back
+	s:bone("Ring", "Hips", { 0, 0.4, 0 }, { 7, 0, -6 })
+	for i = 0, 8 do
+		local a = math.rad(i * 40 + 20)
+		s:box("Ring", { 0.4, 0.56, 0.18 }, { 0.62 * math.sin(a), 0, 0.58 * math.cos(a) }, if i % 3 == 1 then "wine" elseif i % 2 == 0 then "cork" else "corkDeep", { rot = { 0, i * 40 + 20, 0 } })
+	end
+	s:cyl("Ring", 1.46, 0.07, { 0, 0.15, 0 }, "ropeDeep")
+	s:cyl("Ring", 1.46, 0.07, { 0, -0.16, 0 }, "ropeDeep")
+	s:cyl("Ring", 0.3, 0.12, { 0, 0, -0.7 }, "iron", { mat = "metal", rot = { 90, 0, 0 }, d = 2 })
 	s:sway({ "Ring" }, { stiff = 120, damp = 7, lift = 6, wind = 0 })
 
 	s:mirror(function(side, L)
-		s:bone("Arm" .. L, "Chest", { side * 0.66, 0.62, 0 }, { 6, 0, side * 18 })
-		s:ball("Arm" .. L, { 0.58, 0.56, 0.58 }, { 0, 0.02, 0 }, "cream")
-		s:tube("Arm" .. L, { { 0, 0, 0 }, { side * 0.04, -0.64, 0 } }, 0.42, 0.44, "cream")
-		s:cyl("Arm" .. L, 0.54, 0.16, { side * 0.03, -0.58, 0 }, "navy", { d = 2 })
-		s:bone("Fore" .. L, "Arm" .. L, { side * 0.04, -0.64, 0 }, { if side > 0 then 74 else 24, 0, 0 })
-		s:tube("Fore" .. L, { { 0, 0, 0 }, { 0, -0.52, 0 } }, 0.32, 0.36, "skin")
-		s:bone("Hand" .. L, "Fore" .. L, { 0, -0.66, 0 })
-		s:ball("Hand" .. L, { 0.46, 0.5, 0.48 }, { 0, 0, 0 }, "skin")
-		s:ball("Hand" .. L, { 0.17, 0.32, 0.17 }, { side * -0.22, 0.02, -0.1 }, "skin", { rot = { 20, 0, side * 30 }, d = 2 })
-		-- trousers wide enough for two
-		s:bone("Leg" .. L, "Hips", { side * 0.36, -0.08, 0 })
-		s:cone("Leg" .. L, 0.62, 2.0, { side * 0.03, -1.18, 0 }, "navy")
-		s:cyl("Leg" .. L, 1.24, 0.12, { side * 0.03, -1.14, 0 }, "cream", { d = 2 })
-		s:bone("Foot" .. L, "Leg" .. L, { side * 0.03, -1.2, 0 })
-		s:ball("Foot" .. L, { 0.62, 0.4, 1.04 }, { 0, -0.1, -0.24 }, "skin")
-		for i = -1, 1 do
-			s:ball("Foot" .. L, { 0.2, 0.2, 0.24 }, { i * 0.18, -0.12, -0.74 + math.abs(i) * 0.05 }, "skin", { d = 3 })
-		end
+		local big = side > 0
+		s:bone("Arm" .. L, "Chest", { side * 0.64, 0.72, 0 }, { 6, 0, side * 18 })
+		s:ball("Arm" .. L, { 0.56, 0.54, 0.58 }, { side * 0.02, 0.02, 0 }, "coat")
+		s:tube("Arm" .. L, { { 0, 0, 0 }, { side * 0.04, -0.72, 0 } }, 0.4, 0.38, "coat")
+		s:cyl("Arm" .. L, 0.46, 0.18, { side * 0.04, -0.62, 0 }, "linen", { d = 2 })
+		s:bone("Fore" .. L, "Arm" .. L, { side * 0.04, -0.72, 0 }, { if big then 74 else 24, 0, 0 })
+		s:tube("Fore" .. L, { { 0, 0, 0 }, { 0, -0.6, 0 } }, 0.28, 0.27, "skin")
+		s:bone("Hand" .. L, "Fore" .. L, { 0, -0.72, 0 })
+		s:ball("Hand" .. L, { 0.34, 0.4, 0.36 }, { 0, 0, 0 }, if big then "leather" else "skin")
+		s:ball("Hand" .. L, { 0.13, 0.26, 0.13 }, { side * -0.16, 0.02, -0.09 }, if big then "leather" else "skin", { rot = { 20, 0, side * 30 }, d = 3 })
+		-- tall sea boots, older than the pier
+		s:bone("Leg" .. L, "Hips", { side * 0.27, -0.04, 0 })
+		s:tube("Leg" .. L, { { 0, 0, 0 }, { 0, -0.9, -0.03 } }, 0.48, 0.38, "coatDeep")
+		s:tube("Leg" .. L, { { 0, -0.86, -0.03 }, { 0, -1.92, 0.02 } }, 0.46, 0.34, "leather")
+		s:cyl("Leg" .. L, 0.58, 0.22, { 0, -0.84, -0.03 }, "leatherDeep", { rot = { -8, 0, side * 4 } })
+		s:tri("Leg" .. L, { side * -0.1, 0.18, -0.42 }, { side * 0.32, 0.18, -0.2 }, { side * 0.3, -1.12, -0.34 }, 0.08, "coat")
+		s:tri("Leg" .. L, { side * -0.1, 0.18, -0.42 }, { side * 0.3, -1.12, -0.34 }, { side * -0.02, -0.86, -0.42 }, 0.07, "coat", { d = 2 })
+		s:bone("Foot" .. L, "Leg" .. L, { 0, -1.98, 0 })
+		s:ball("Foot" .. L, { 0.38, 0.36, 0.46 }, { 0, -0.04, 0 }, "leather")
+		s:ball("Foot" .. L, { 0.4, 0.32, 0.72 }, { 0, -0.13, -0.28 }, "leather")
+		s:box("Foot" .. L, { 0.38, 0.08, 0.92 }, { 0, -0.24, -0.16 }, "leatherDeep", { d = 2 })
+		-- coat tails, heavy with salt
+		local tail = s:chain("Tail" .. L, "Hips", 2, { side * 0.3, 0.22, 0.34 }, { 0, -0.86, 0 }, { -9, side * 14, side * 5 })
+		s:box(tail[1], { 0.62, 0.92, 0.08 }, { 0, -0.42, 0 }, "coat")
+		s:tri(tail[2], { -0.31, 0.04, 0 }, { 0.31, 0.04, 0 }, { side * 0.3, -0.92, 0 }, 0.08, "coatDeep")
+		s:tri(tail[2], { -0.31, 0.04, 0 }, { side * -0.04, 0.04, 0 }, { side * -0.2, -0.62, 0 }, 0.08, "coat")
+		s:sway(tail, { stiff = 60, damp = 6, lift = 46, wind = 5 })
 	end)
-	-- one stroke for every week on the pier
+
+	-- rope burnt into the throwing arm, an iron cuff, one stroke on the other arm for every week on the pier
+	for i = 0, 2 do
+		s:cyl("ForeR", 0.36, 0.1, { 0, -0.12 - i * 0.13, 0 }, if i == 1 then "ropeDeep" else "rope", { rot = { 6 - i * 6, 0, 8 }, d = if i == 1 then 1 else 2 })
+	end
+	s:cyl("ForeR", 0.4, 0.16, { 0, -0.52, 0 }, "iron", { mat = "metal" })
+	s:cone("ForeR", 0.09, 0.3, { 0.18, -0.52, 0 }, "edge", { mat = "metal", rot = { 0, 0, -90 }, d = 2 })
 	for i = 0, 3 do
-		s:box("ForeL", { 0.05, 0.2, 0.05 }, { -0.12 + i * 0.08, -0.3, -0.18 }, "navy", { d = 3 })
+		s:box("ForeL", { 0.03, 0.18, 0.04 }, { -0.09 + i * 0.06, -0.32, -0.13 }, "ink", { rot = { 0, 0, if i == 3 then 24 else 0 }, d = 3, shadow = false })
+	end
+	-- barnacles
+	for i, p in { { "ArmR", 0.12, 0.24, -0.1, 0.13 }, { "ArmR", 0.24, 0.14, 0.14, 0.1 }, { "LegL", -0.18, -1.36, -0.12, 0.11 }, { "LegL", 0.04, -1.6, -0.18, 0.09 }, { "LegR", 0.18, -1.52, -0.08, 0.12 }, { "LegR", -0.04, -1.26, -0.2, 0.08 } } :: { { any } } do
+		local x, z = p[2], p[4]
+		s:cone(p[1], p[5], p[5] * 1.5, { x, p[3], z }, "saltDeep", { rot = if p[1] == "ArmR" then { 0, 0, -30 } else { 76, math.deg(math.atan2(x, z)), 0 }, d = if i % 2 == 1 then 2 else 3 })
+	end
+	-- kelp on the belt
+	for i, p in { { -0.44, 0.02, -0.44, -0.62 }, { 0.5, 0.0, -0.36, -0.46 }, { 0.62, 0, 0.16, -0.7 } } do
+		s:tri("Ring", { p[1] - 0.07, p[2], p[3] }, { p[1] + 0.07, p[2], p[3] - 0.02 }, { p[1] + 0.05 * i, p[4], p[3] - 0.08 }, 0.05, "kelp", { d = if i == 1 then 1 else 2, shadow = false })
 	end
 
-	s:ball("Head", { 1.62, 1.5, 1.48 }, { 0, 0.74, 0 }, "skin")
-	s:ball("Head", { 1.36, 0.8, 0.5 }, { 0, 0.4, 0.56 }, "foam", { d = 2 })
+	-- a gaunt old face
+	s:cyl("Neck", 0.32, 0.4, { 0, 0.02, -0.02 }, "shade", { d = 2 })
+	Human.head(s, 0.94, { skin = "skin", shade = "shade", eye = "eye", brow = "salt", jaw = 0.86, tilt = 4, open = 0.88, on = "full" })
 	s:mirror(function(side)
-		s:ball("Head", { 0.36, 0.5, 0.2 }, { side * 0.84, 0.74, 0.02 }, "skin")
-		s:ball("Head", { 0.6, 1.02, 0.86 }, { side * 0.6, 0.38, -0.12 }, "foam")
-		s:cone("Head", 0.3, 0.76, { side * 0.56, 0.86, 0.44 }, "foam", { rot = { 24, 0, side * -128 }, d = 2 })
-		s:ball("Head", { 0.6, 0.22, 0.24 }, { side * 0.36, 1.16, -0.7 }, "foam", { rot = { 0, side * -20, side * -10 }, face = "open|blink|happy|hurt", shadow = false })
-		s:ball("Head", { 0.6, 0.24, 0.24 }, { side * 0.36, 1.06, -0.74 }, "foam", { rot = { 0, side * -20, side * 20 }, face = "angry", shadow = false })
-		s:ball("Head", { 0.26, 0.16, 0.1 }, { side * 0.56, 0.6, -0.62 }, "cheek", { d = 3, shadow = false, on = "full" })
+		s:ball("Head", { 0.07, 0.24, 0.1 }, { side * 0.28, 0.32, -0.33 }, "fold", { rot = { 0, side * -40, side * 14 }, d = 2, shadow = false, line = false, on = "full" })
+		-- whiskers from the ears down, moustache over the mouth
+		s:tri("Head", { side * 0.4, 0.5, 0.0 }, { side * 0.35, 0.26, -0.24 }, { side * 0.4, -0.16, -0.14 }, 0.1, "salt", { line = false })
+		s:tri("Head", { side * 0.02, 0.3, -0.49 }, { side * 0.03, 0.2, -0.48 }, { side * 0.36, -0.06, -0.36 }, 0.08, "salt", { line = false, shadow = false })
+		-- wet strands under the hat
+		s:tri("Head", { side * 0.42, 0.76, 0.04 }, { side * 0.36, 0.7, 0.34 }, { side * 0.52, -0.1, 0.2 }, 0.07, "saltDeep", { line = false })
+		s:tri("Head", { side * 0.36, 0.72, 0.28 }, { side * 0.04, 0.7, 0.44 }, { side * 0.24, -0.26, 0.4 }, 0.07, "salt", { line = false, d = 2 })
 	end)
-	s:eyes("Head", { 0.34, 0.8, -0.72 }, { 0.3, 0.4 }, "eye", { tilt = -3, turn = 16, on = "full" })
-	s:mask("Head", { 1.5, 1.2, 0.7 }, { 0, 0.66, -0.46 }, { glow = "glow", drop = -0.06 })
-	s:ball("Head", { 0.38, 0.36, 0.38 }, { 0, 0.62, -0.84 }, "coral", { d = 2, shadow = false })
+	s:mask("Head", { 0.8, 0.94, 0.5 }, { 0, 0.46, -0.24 }, { glow = "glow", drop = 0 })
 
-	-- the beard, with a wave in it
-	s:bone("Beard", "Head", { 0, 0.42, -0.44 })
-	s:ball("Beard", { 1.44, 0.8, 0.8 }, { 0, -0.12, -0.08 }, "foam")
-	s:bone("Beard2", "Beard", { 0, -0.36, -0.16 }, { 10, 0, 0 })
-	s:ball("Beard2", { 1.3, 1.06, 0.7 }, { 0, -0.3, 0 }, "foam")
-	s:bone("Beard3", "Beard2", { 0, -0.7, 0 }, { -8, 0, 0 })
-	s:ball("Beard3", { 1.04, 1.0, 0.58 }, { 0, -0.28, 0 }, "foam")
-	s:cyl("Beard3", 0.98, 0.17, { 0, 0.04, 0 }, "coral", { d = 2 })
-	s:bone("Beard4", "Beard3", { 0, -0.62, 0 })
-	s:curve("Beard4", { { 0, 0.1, 0, 0.74 }, { -0.02, -0.3, 0, 0.6 }, { 0.12, -0.62, -0.02, 0.42 }, { 0.44, -0.72, -0.04, 0.26 }, { 0.62, -0.5, -0.05, 0.12 } }, 5, "foam")
+	-- the beard: long salt-grey locks tied with tarred rope, down to his thighs
+	s:bone("Beard", "Head", { 0, 0.16, -0.32 })
+	s:tri("Beard", { -0.3, 0.05, 0.06 }, { 0.3, 0.05, 0.06 }, { 0.02, -0.72, -0.14 }, 0.17, "salt", { line = false })
+	s:mirror(function(side)
+		s:tri("Beard", { side * 0.33, 0.16, 0.14 }, { side * 0.08, -0.04, -0.08 }, { side * 0.25, -0.62, 0.0 }, 0.13, if side < 0 then "salt" else "saltDeep", { line = false })
+	end)
+	s:bone("Beard2", "Beard", { 0, -0.3, -0.12 }, { 10, 0, 0 })
+	s:tri("Beard2", { -0.23, 0.2, 0.02 }, { 0.23, 0.2, 0.02 }, { 0.04, -0.98, -0.04 }, 0.15, "salt", { line = false })
+	s:mirror(function(side)
+		s:tri("Beard2", { side * 0.28, 0.14, 0.06 }, { side * 0.07, 0.1, -0.07 }, { side * 0.21, -0.84, -0.02 }, 0.1, if side > 0 then "salt" else "saltDeep", { line = false })
+	end)
+	s:bone("Beard3", "Beard2", { 0, -0.62, 0 }, { -8, 0, 0 })
+	s:cyl("Beard3", 0.36, 0.13, { 0, 0.04, 0 }, "ropeDeep")
+	s:tri("Beard3", { -0.17, 0.02, 0 }, { 0.17, 0.02, 0 }, { -0.03, -0.92, 0 }, 0.13, "salt", { line = false })
+	s:tri("Beard3", { -0.2, 0, -0.04 }, { 0.02, 0, -0.08 }, { -0.18, -0.68, -0.04 }, 0.08, "saltDeep", { line = false, d = 2 })
+	s:bone("Beard4", "Beard3", { 0, -0.54, 0 })
+	s:cyl("Beard4", 0.23, 0.11, { 0, 0.02, 0 }, "wine", { d = 2 })
+	s:tri("Beard4", { -0.12, 0, 0 }, { 0.12, 0, 0 }, { 0.16, -0.7, 0 }, 0.1, "salt", { line = false })
+	s:tri("Beard4", { -0.13, 0, 0.02 }, { 0.05, 0, 0.02 }, { -0.14, -0.46, 0 }, 0.08, "saltDeep", { line = false, d = 2 })
 	s:sway({ "Beard2", "Beard3", "Beard4" }, { stiff = 46, damp = 5, lift = 26, wind = 6 })
-	s:ball("Beard", { 0.34, 0.1, 0.1 }, { 0, 0.12, -0.46 }, "dark", { face = "open|blink|angry", d = 3, shadow = false, on = "full" })
-	s:ball("Beard", { 0.34, 0.4, 0.12 }, { 0, 0.04, -0.45 }, "dark", { face = "hurt", d = 2, shadow = false, on = "full" })
-	s:ball("Beard", { 0.64, 0.36, 0.12 }, { 0, 0.06, -0.44 }, "dark", { face = "happy", d = 2, shadow = false, on = "full" })
 
-	-- hat, ticket, nest, gull
-	s:bone("Hat", "Head", { 0, 1.32, 0.06 }, { -6, 0, 8 })
-	s:cyl("Hat", 1.66, 0.36, { 0, 0, 0 }, "cream")
-	s:cyl("Hat", 1.72, 0.16, { 0, -0.12, 0 }, "navy")
-	s:ball("Hat", { 1.74, 0.52, 1.74 }, { 0, 0.22, 0 }, "cream")
-	s:box("Hat", { 0.4, 0.56, 0.06 }, { -0.5, 0.12, -0.74 }, "coral", { rot = { 10, 34, 14 }, d = 2 })
-	for i = 0, 5 do
-		local turn = i * 60
-		s:cyl("Hat", 0.2, 0.78, { 0.5 * math.sin(math.rad(turn)), 0.48 + 0.05 * (i % 2), 0.5 * math.cos(math.rad(turn)) }, "rope", { rot = { 0, turn + 8, 90 + (if i % 2 == 0 then 16 else -14) }, d = if i % 2 == 0 then 1 else 2 })
-	end
-	s:bone("Gull", "Hat", { 0, 0.54, 0 }, { 0, -26, -8 })
-	s:ball("Gull", { 0.6, 0.56, 0.86 }, { 0, 0.24, 0.04 }, "foam", { rot = { 14, 0, 0 } })
-	s:cone("Gull", 0.2, 0.5, { 0, 0.2, 0.36 }, "iron", { rot = { 80, 0, 0 }, d = 2 })
-	s:mirror(function(side, L)
-		s:bone("Wing" .. L, "Gull", { side * 0.24, 0.38, -0.06 }, { 8, side * 6, side * 6 })
-		s:ball("Wing" .. L, { 0.14, 0.42, 0.8 }, { side * 0.06, -0.08, 0.2 }, "shade")
-	end)
-	s:bone("Beak", "Gull", { 0, 0.44, -0.28 })
-	s:ball("Beak", { 0.42, 0.42, 0.44 }, { 0, 0.16, -0.04 }, "foam")
-	s:cone("Beak", 0.12, 0.4, { 0, 0.12, -0.22 }, "brass", { rot = { -96, 0, 0 } })
+	-- a tarred storm hat with a nest of driftwood, his ticket, and the gull
+	s:bone("Hat", "Head", { 0, 0.86, 0.04 }, { -6, 0, 8 })
+	s:cyl("Hat", 0.94, 0.3, { 0, 0.04, 0.02 }, "coatDeep")
+	s:ball("Hat", { 0.94, 0.4, 0.94 }, { 0, 0.18, 0.02 }, "coatDeep")
+	s:cyl("Hat", 1.5, 0.07, { 0, -0.05, 0.06 }, "coat", { rot = { -7, 0, 0 } })
+	s:cyl("Hat", 0.98, 0.1, { 0, 0.03, 0.02 }, "ropeDeep", { d = 2 })
 	s:mirror(function(side)
-		s:ball("Beak", { 0.07, 0.12, 0.12 }, { side * 0.18, 0.2, -0.12 }, "dark", { d = 2, shadow = false })
+		s:tri("Hat", { side * 0.68, -0.06, 0.24 }, { side * 0.02, -0.12, 0.78 }, { side * 0.42, -0.66, 0.6 }, 0.07, "coat")
+		s:tri("Hat", { side * 0.02, -0.12, 0.78 }, { side * 0.42, -0.66, 0.6 }, { side * 0.02, -0.74, 0.72 }, 0.07, "coatDeep", { d = 2 })
+	end)
+	s:box("Hat", { 0.28, 0.42, 0.04 }, { -0.34, 0.16, -0.38 }, "parch", { rot = { 8, 40, 12 }, d = 2 })
+	for i = 0, 1 do
+		s:box("Hat", { 0.17, 0.03, 0.05 }, { -0.35, 0.22 - i * 0.1, -0.395 }, "ink", { rot = { 8, 40, 12 }, d = 3, shadow = false })
+	end
+	for i = 0, 6 do
+		local turn = i * 51
+		s:cyl("Hat", 0.12, 0.72, { 0.36 * math.sin(math.rad(turn)), 0.4 + 0.05 * (i % 2), 0.02 + 0.36 * math.cos(math.rad(turn)) }, if i % 3 == 0 then "ropeDeep" else "leather", { rot = { 0, turn + 8, 90 + (if i % 2 == 0 then 18 else -15) }, d = if i % 2 == 0 then 1 else 2 })
+	end
+	s:bone("Gull", "Hat", { 0, 0.44, 0.02 }, { 0, -26, -8 })
+	s:ball("Gull", { 0.44, 0.42, 0.86 }, { 0, 0.22, 0.04 }, "salt", { rot = { 16, 0, 0 } })
+	s:tri("Gull", { -0.14, 0.16, 0.3 }, { 0.14, 0.16, 0.3 }, { 0, 0.08, 0.86 }, 0.07, "wing", { d = 2 })
+	s:mirror(function(side, L)
+		s:bone("Wing" .. L, "Gull", { side * 0.2, 0.38, -0.06 }, { 8, side * 6, side * 6 })
+		s:tri("Wing" .. L, { side * 0.03, 0.03, -0.18 }, { side * 0.05, -0.4, 0.1 }, { side * 0.02, -0.12, 0.92 }, 0.07, "wing")
+		s:tri("Wing" .. L, { side * 0.05, 0.02, -0.14 }, { side * 0.07, -0.24, 0.04 }, { side * 0.05, -0.04, 0.5 }, 0.06, "saltDeep", { d = 2 })
+	end)
+	s:bone("Beak", "Gull", { 0, 0.38, -0.28 })
+	s:ball("Beak", { 0.3, 0.32, 0.36 }, { 0, 0.14, -0.04 }, "salt")
+	s:cone("Beak", 0.08, 0.34, { 0, 0.11, -0.18 }, "brass", { rot = { -98, 0, 0 } })
+	s:cone("Beak", 0.045, 0.14, { 0, 0.08, -0.42 }, "ink", { rot = { -120, 0, 0 }, d = 3, shadow = false })
+	s:mirror(function(side)
+		s:ball("Beak", { 0.05, 0.08, 0.1 }, { side * 0.135, 0.17, -0.1 }, "ink", { d = 2, shadow = false })
+		s:box("Beak", { 0.04, 0.03, 0.16 }, { side * 0.14, 0.225, -0.1 }, "wing", { rot = { 16, 0, 0 }, d = 3, shadow = false })
 	end)
 
 	-- a coil of rope in the hand, a cargo hook at the end of it
 	for i = 1, 5 do
 		local name = "Rope" .. i
 		s:bone(name, if i == 1 then "HandR" else "Rope" .. (i - 1), if i == 1 then { 0, 0, 0 } else { 0, -0.9, 0 }, { if i == 1 then -134 else 72, 0, 0 })
-		s:cyl(name, 0.19, 0.98, { 0, -0.45, 0 }, "rope")
+		s:cyl(name, 0.14, 0.98, { 0, -0.45, 0 }, if i % 2 == 0 then "ropeDeep" else "rope")
 	end
 	s:bone("Hook", "Rope5", { 0, -0.9, 0 }, { 126, 0, 0 })
-	s:cyl("Hook", 0.4, 0.16, { 0, -0.08, 0 }, "brass", { mat = "metal", rot = { 90, 0, 0 } })
-	s:cyl("Hook", 0.44, 0.26, { 0, -0.36, 0 }, "brass", { mat = "metal", d = 2 })
-	s:curve("Hook", { { 0, -0.3, 0, 0.26 }, { 0, -0.9, 0.12, 0.28 }, { 0, -1.42, -0.1, 0.32 }, { 0, -1.5, -0.62, 0.3 }, { 0, -1.12, -0.92, 0.2 } }, 6, "iron", { mat = "metal" })
-	s:cone("Hook", 0.13, 0.5, { 0, -1.16, -0.9 }, "glow", { mat = "neon", rot = { 8, 0, 0 } })
+	s:cyl("Hook", 0.34, 0.14, { 0, -0.08, 0 }, "edge", { mat = "metal", rot = { 90, 0, 0 } })
+	s:cyl("Hook", 0.36, 0.28, { 0, -0.36, 0 }, "iron", { mat = "metal", d = 2 })
+	s:curve("Hook", { { 0, -0.3, 0, 0.24 }, { 0, -0.94, 0.16, 0.28 }, { 0, -1.5, -0.1, 0.34 }, { 0, -1.56, -0.68, 0.3 }, { 0, -1.14, -0.98, 0.18 } }, 6, "iron", { mat = "metal" })
+	s:tri("Hook", { 0, -0.7, 0.24 }, { 0, -1.2, 0.2 }, { 0, -1.0, 0.72 }, 0.12, "edge", { mat = "metal" })
+	s:cone("Hook", 0.13, 0.62, { 0, -1.16, -0.94 }, "glow", { mat = "neon", rot = { 8, 0, 0 } })
+	s:tri("Hook", { 0, -1.3, -0.82 }, { 0, -1.02, -0.8 }, { 0, -1.02, -0.5 }, 0.09, "edge", { mat = "metal", d = 2 })
 	s:trail("Hook", { 0, -0.5, 0 }, { 0, -1.6, -0.5 }, "glow")
 	s:socket("Hand", "Hook", { 0, -1.2, -0.4 })
-	s:socket("Mouth", "Head", { 0, 0.4, -1.0 })
-	s:socket("Top", "Head", { 0, 2.6, 0 })
-	s:socket("Drip", "Beard4", { 0.3, -0.7, 0 })
+	s:socket("Mouth", "Head", { 0, 0.2, -0.6 })
+	s:socket("Top", "Head", { 0, 2.3, 0 })
+	s:socket("Drip", "Beard4", { 0.14, -0.66, 0 })
 
+	-- ───── clips ─────
 	local J = Moves.join
 	-- a flap is one stroke of both wings
 	local function wings(up: number): any
@@ -186,7 +250,7 @@ return function(s: Kit.Builder)
 		faces = { { 0, "open" }, { 0.2, "happy" }, { 0.7, "angry" }, { 1.3, "hurt" }, { 1.9, "open" } }, cues = { { 0.26, "whoosh" }, { 0.45, "whoosh" }, { 0.88, "whirl" }, { 1.62, "step" }, { 1.8, "clank" } },
 	})
 	Moves.hits(s, {
-		low = 1.0, fall = "back",
+		low = 1.72, fall = "back",
 		hurt = { Beard = { { 0, 0, 0, 0 }, { 0.08, 40, 0, 0, e = "out" }, { 0.36, 0, 0, 0 } }, Gull = { { 0, 0, 0, 0 }, { 0.1, 0, 0, 0, y = 0.7, e = "out" }, { 0.3, 0, 0, 0, e = "in" } }, WingL = { { 0, 0, 0, 0 }, { 0.1, 0, 0, -90, e = "out" }, { 0.3, 0, 0, 0 } }, WingR = { { 0, 0, 0, 0 }, { 0.1, 0, 0, 90, e = "out" }, { 0.3, 0, 0, 0 } } },
 		-- the gull steps off, waits, steps back on
 		launch = { Gull = { { 0, 0, 0, 0 }, { 0.12, 0, 0, 0, y = 1.6, e = "out" }, { 0.9, 0, 0, 0, y = 1.8 }, { 1, 0, 0, 0 } }, WingL = { { 0, 0, 0, 0 }, { 0.1, 0, 0, -100 }, { 0.3, 0, 0, 10 }, { 0.5, 0, 0, -100 }, { 0.7, 0, 0, 10 }, { 0.9, 0, 0, -100 }, { 1, 0, 0, 0 } }, WingR = { { 0, 0, 0, 0 }, { 0.1, 0, 0, 100 }, { 0.3, 0, 0, -10 }, { 0.5, 0, 0, 100 }, { 0.7, 0, 0, -10 }, { 0.9, 0, 0, 100 }, { 1, 0, 0, 0 } }, Beard = { { 0, 0, 0, 0 }, { 0.2, 50, 0, 0 }, { 1, 0, 0, 0 } } },
@@ -198,7 +262,7 @@ return function(s: Kit.Builder)
 		},
 	})
 	-- pops up like a cork, the gull is late
-	local bob: { any } = { { 0, 0, 0, 0, y = -6.8 }, { 0.12, 0, 0, 0, y = -3 }, { 0.36, 0, 0, 0, y = 2.2, e = "out" }, { 0.58, 0, 0, 0, y = -1.1, e = "in" }, { 0.76, 0, 0, 0, y = 0.7, e = "out" }, { 0.92, 0, 0, 0, y = 0, e = "in" } }
+	local bob: { any } = { { 0, 0, 0, 0, y = -7.8 }, { 0.12, 0, 0, 0, y = -3 }, { 0.36, 0, 0, 0, y = 2.2, e = "out" }, { 0.58, 0, 0, 0, y = -1.1, e = "in" }, { 0.76, 0, 0, 0, y = 0.7, e = "out" }, { 0.92, 0, 0, 0, y = 0, e = "in" } }
 	s:clip("spawn", {
 		length = 1.3, fade = 0,
 		keys = {

@@ -4,7 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ease = Kit.Ease
 
-local GOLD, PALE = Color3.fromHex("F5C542"), Color3.fromHex("FFF0B3")
+local GOLD, PALE = Color3.fromHex("F5C542"), Color3.fromHex("E6CB84")
 
 return {
 	["chorister.attack"] = {
