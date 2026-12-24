@@ -22,6 +22,33 @@ function Moves.at(time: number, key: any, ease: string?): any
 	return out
 end
 
+-- Whole-body poses one after another -> keys for every bone they name. A bone a pose leaves out goes back to rest.
+-- row = { seconds, pose, ease }, pose = { Bone = { rx, ry, rz, x, y, z } }
+function Moves.poses(rows: { any }): any
+	local keys: any = {}
+	for _, row in rows do
+		for name in row[2] do
+			keys[name] = keys[name] or {}
+		end
+	end
+	for name, list in keys do
+		for _, row in rows do
+			local p = row[2][name] or {}
+			table.insert(list, { row[1], p[1] or 0, p[2] or 0, p[3] or 0, x = p[4], y = p[5], z = p[6], e = row[3] })
+		end
+	end
+	return keys
+end
+
+-- the same pose with some bones changed
+function Moves.with(pose: any, change: any): any
+	local out = table.clone(pose)
+	for name, value in change do
+		out[name] = value
+	end
+	return out
+end
+
 local function merge(into: any, more: any): any
 	for name, keys in more or {} do
 		into[name] = keys
@@ -74,7 +101,7 @@ function Moves.hits(s: any, o: { low: number, heavy: boolean?, fall: string, sid
 		legL = { { 0, 0, 0, 0 }, { 0.2, 50, 0, -10 }, { 0.55, 24, 0, -16, e = "in" }, { 0.64, 46, 0, -16, e = "out" }, { 0.73, 14, 0, -14 }, { 0.88, 56, 0, -8 }, { 1, 0, 0, 0 } }
 		legR = { { 0, 0, 0, 0 }, { 0.2, 30, 0, 10 }, { 0.55, 40, 0, 16, e = "in" }, { 0.64, 60, 0, 16, e = "out" }, { 0.73, 20, 0, 14 }, { 0.88, 10, 0, 8 }, { 1, 0, 0, 0 } }
 	else
-		body = { { 0, 0, 0, 0 }, { 0.1, 26, 0, 0, y = 0.9, z = 0.3, e = "out" }, { 0.32, 180, 0, 0, y = 2.3, z = 0.9 }, { 0.55, 344, 0, 0, y = -low * 0.8, z = 1.4, e = "in" }, { 0.66, 334, 0, 0, y = -low * 0.7, z = 1.7, e = "out" }, { 0.8, 346, 0, 0, y = -low * 0.6, z = 1.2 }, { 1, 360, 0, 0 } }
+		body = { { 0, 0, 0, 0 }, { 0.1, 26, 0, 0, y = 0.9, z = 0.3, e = "out" }, { 0.32, 180, 0, 0, y = 2.3, z = 0.9 }, { 0.55, 344, 0, 0, y = -low * 0.8, z = 1.4, e = "in" }, { 0.66, 334, 0, 0, y = -low * 0.7, z = 1.7, e = "out" }, { 0.8, 346, 0, 0, y = -low * 0.6, z = 1.2 }, { 0.97, 360, 0, 0 }, { 0.98, 0, 0, 0, e = "hold" } }
 		legL = { { 0, 0, 0, 0 }, { 0.14, -30, 0, -6 }, { 0.32, 84, 0, -10 }, { 0.55, 62, 0, -14 }, { 0.8, 50, 0, -10 }, { 1, 0, 0, 0 } }
 		legR = { { 0, 0, 0, 0 }, { 0.14, -16, 0, 6 }, { 0.32, 70, 0, 10 }, { 0.55, -10, 0, 14 }, { 0.8, -6, 0, 10 }, { 1, 0, 0, 0 } }
 	end
