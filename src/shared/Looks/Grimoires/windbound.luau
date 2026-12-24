@@ -233,7 +233,7 @@ return function(s: Kit.Builder, tier: number?)
 		{ 1.18, wing({ open = 1.3, yaw = -1080, y = 0.6, pitch = 4, spark = { 1.6, 0.6, 1 }, Mast = { 0, 0, 0 } }, 1.5, -20), e = "out" }, { 1.45, wing({ open = 1, yaw = -1080, pitch = 10, spark = { 0, 1, 0 }, Wheel = { 0, 0, -2160, e = "out" } }, 1), e = "smooth" },
 	})
 	-- three beats, each higher, then everything forward
-	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08 }, {
+	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08, peak = 1.5 }, {
 		{ 0, wing({ open = 1, pitch = 10, Wheel = { 0, 0, 0 } }, 1) }, { 0.2, wing({ open = 1.3, pitch = 16, y = -0.2, spark = { 0.6, 0, 0 } }, 1.4, -22), e = "smooth" }, { 0.38, wing({ open = 0.6, pitch = 4, y = 0.4, spark = { 1, 0, 0.4 }, leaves = { 0.6, 0.3, -0.3, -0.6 } }, 1.1, 26), e = "in" }, { 0.62, wing({ open = 1.36, pitch = 18, y = 0.3, spark = { 1.2, 0, 0.4 } }, 1.5, -24), e = "smooth" },
 		{ 0.8, wing({ open = 0.52, pitch = 2, y = 0.95, spark = { 1.6, 0, 0.8 }, leaves = { 0.5, 0.2, -0.2, -0.5 } }, 1.1, 28), e = "in" }, { 1.24, wing({ open = 1.5, pitch = 30, y = 1.2, z = 0.6, spark = { 2, 0, 0.8 } }, 1.7, -30), e = "out" }, { 1.32, wing({ open = 1.52, pitch = 31, y = 1.22, z = 0.62, spark = { 2, 0, 0.8 } }, 1.7, -30) },
 		{ 1.5, wing({ open = 0.3, pitch = -24, y = 0.3, z = -0.7, spark = { 3.4, 0, 3 }, leaves = { 0.3, 0.1, -0.1, -0.3 } }, 1.2, 40), e = "in" }, { 1.76, wing({ open = 1.34, pitch = -8, y = 0.5, z = -0.3, spark = { 3.2, 0.35, 2 }, leaves = { 0.9, 0.5, -0.5, -0.9 } }, 1.6, -24), e = "back" }, { 2.5, wing({ open = 1, pitch = 10, spark = { 0, 1, 0 }, Wheel = { 0, 0, -3600, e = "smooth" } }, 1), e = "smooth" },

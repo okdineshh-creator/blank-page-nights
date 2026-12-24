@@ -253,7 +253,7 @@ return function(s: Kit.Builder, tier: number?)
 		{ 0.7, tree({ open = 1.06, y = 0.32, roll = 7, spark = { 1.6, 0.1, 1.6 } }, 0, 34, 0.35), e = "smooth" }, { 0.84, tree({ open = 1.04, y = 0.26, roll = -5, spark = { 1.2, 0.4, 1 } }, 0, -26, 0.25), e = "smooth" }, { 1.02, tree({ open = 1, y = 0.1, roll = 2, spark = { 0.6, 0.8, 0.2 } }, 0, 14, 0.1), e = "smooth" }, { 1.4, tree({ open = 1, pitch = 10, spark = { 0, 1, 0 } }), e = "smooth" },
 	})
 	-- pulls itself into the pot. The pot shakes. Then there is a great deal of tree
-	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08 }, {
+	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08, peak = 1.46 }, {
 		{ 0, tree({ open = 1, pitch = 10 }) }, { 0.28, shut({ y = -0.3, spark = { 0.6, 0, 0.6 } }, -1), e = "in" }, { 0.5, shut({ y = -0.3, roll = 3, spark = { 0.8, 0, 0.2 } }, -1) }, { 0.62, shut({ y = -0.26, roll = -4, spark = { 1, 0, 0.6 } }, -1) }, { 0.74, shut({ y = -0.22, roll = 6, spark = { 1.2, 0, 0.6 } }, -0.95) }, { 0.86, shut({ y = -0.18, roll = -7, spark = { 1.4, 0, 1 } }, -1) }, { 0.98, shut({ y = -0.1, roll = 8, spark = { 1.6, 0, 1 } }, -0.95) },
 		{ 1.2, shut({ y = -0.6, roll = 0, spark = { 2, 0, 0.4 } }, -1), e = "in" }, { 1.46, tree({ open = 1.32, y = 0.4, pitch = 4, roots = -0.5, spark = { 3.4, 0.05, 3 } }, -12, 0, 1.4), e = "back" }, { 1.74, tree({ open = 1.2, y = 0.34, pitch = -10, roots = -0.4, spark = { 3.2, 0.4, 1.6 } }, 30, 0, 1.2), e = "in" }, { 2.05, tree({ open = 1.12, y = 0.2, pitch = 4, spark = { 2, 0.9, 0.4 } }, -8, 0, 0.6) }, { 2.5, tree({ open = 1, pitch = 10, spark = { 0, 1, 0 } }), e = "smooth" },
 	})

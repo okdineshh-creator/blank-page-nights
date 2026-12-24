@@ -62,11 +62,7 @@ local function corner(p: Ink.Pen, x: number, y: number, out: number, up: number,
 end
 local function sign(d: any, at: CFrame, w: number, a: number, i: number, t: number)
 	-- letters that would rather be read aloud
-	local cf = at * CFrame.Angles(0, 0, math.sin(t * 2 + i) * 0.3)
-	local color, mat = if i % 2 == 0 then VIOLET else INK, if i % 2 == 0 then nil else "smooth"
-	d:box(cf, Vector3.new(w * 0.2, w, 0.05), color, a, mat)
-	d:box(cf * CFrame.new(w * 0.24, w * (0.4 - 0.3 * (i % 3)), 0), Vector3.new(w * 0.52, w * 0.18, 0.05), color, a, mat)
-	d:box(cf * CFrame.new(-w * 0.16, -w * 0.42 + w * 0.3 * (i % 2), 0), Vector3.new(w * 0.42, w * 0.18, 0.05), color, a, mat)
+	Ink.letter(d, at * CFrame.Angles(0, 0, math.sin(t * 2 + i) * 0.3), i * 3 + 1, w * 1.2, if i % 2 == 0 then VIOLET else INK, a, if i % 2 == 0 then nil else "smooth")
 end
 
 return function(s: Kit.Builder, tier: number?)
@@ -284,7 +280,7 @@ return function(s: Kit.Builder, tier: number?)
 		{ 0, pen({ open = 1, pitch = 12 }, { -0.4, 0.9, -1.1 }, { -8, 0, 12 }, 0) }, { 0.28, pen({ open = 1, pitch = 14, yaw = 24, spark = { 1, 0, 0 } }, { 2.5, 0.2, -1.2 }, { 0, 0, -70 }, 30), e = "out" }, { 0.36, pen({ open = 1, pitch = 14, yaw = 26, spark = { 1.2, 0, 0 } }, { 2.6, 0.2, -1.2 }, { 0, 0, -74 }, 34) }, { 0.52, pen({ open = 1.14, pitch = 4, yaw = -26, z = -0.2, spark = { 2, 0.03, 2 } }, { -2.5, 0.2, -1.5 }, { 0, 0, 74 }, -120), e = "in" }, { 0.86, pen({ open = 1.08, pitch = 8, yaw = -16, spark = { 1.8, 0.4, 2 } }, { -2.4, 0.3, -1.4 }, { 0, 0, 60 }, -150), e = "smooth" }, { 1.35, pen({ open = 1, pitch = 12, yaw = 0, spark = { 0, 1, 0 } }, { -0.4, 0.9, -1.1 }, { -8, 0, 12 }, -360), e = "smooth" },
 	})
 	-- writes as fast as it can, looks at it, shuts the book, and starts everything over
-	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08 }, {
+	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08, peak = 1.48 }, {
 		{ 0, pen({ open = 1, pitch = 12, Word = word(0) }, spotOn(1, 0), nil, 0) }, { 0.16, pen({ Word = word(1), y = 0.1, spark = { 0.6, 0, 0 } }, spotOn(1, 1), nil, 20) }, { 0.2, pen({ Word = word(1) }, spotOn(2, 0), nil, 26) }, { 0.36, pen({ Word = word(2), y = 0.2, spark = { 1, 0, 0 } }, spotOn(2, 1), nil, 50) }, { 0.4, pen({ Word = word(2) }, spotOn(3, 0), nil, 60) }, { 0.54, pen({ open = 1, Word = word(3), y = 0.3, spark = { 1.4, 0, 0 } }, spotOn(3, 1), nil, 90) }, { 0.76, pen({ open = 1.02, pitch = 9, y = 0.4, Word = word(3) }, { -0.5, 1.1, -1.3 }, { 0, 0, -12 }, 110), e = "back" }, { 0.9, pen({ open = 1, Word = word(3), y = 0.42 }, { -0.5, 1.15, -1.3 }, { 0, 0, 16 }, 120), e = "smooth" },
 		{ 1.1, pen({ open = 0, y = 0.5, pitch = 0, spark = { 1.8, 0, 0 }, Word = word(0) }, { 0, 1.7, -0.3 }, { 0, 0, 0 }, 180), e = "in" }, { 1.34, pen({ open = 0, y = 0.44, spark = { 1.8, 0, 0 } }, { 0, 1.8, -0.3 }, { 0, 0, 0 }, 180) }, { 1.48, pen({ open = 1.3, y = 0.7, pitch = -8, z = -0.3, spark = { 3.4, 0.03, 0 } }, { 0, 1.9, -1 }, { 0, 0, 180 }, 340), e = "back" }, { 1.84, pen({ open = 1.2, y = 0.66, pitch = -3, z = -0.2, spark = { 3.2, 0.5, 0 } }, { 0, 2.2, -1 }, { 0, 0, 540 }, 460), e = "smooth" }, { 2.14, pen({ open = 1.06, y = 0.3, pitch = 6, spark = { 1.6, 0.9, 0 } }, { -0.4, 1.4, -1.2 }, { 0, 0, 700 }, 600), e = "smooth" }, { 2.5, pen({ open = 1, y = 0, z = 0, pitch = 12, spark = { 0, 1, 0 }, Word = word(0) }, { -0.4, 0.9, -1.1 }, { -8, 0, 732 }, 720), e = "smooth" },
 	})

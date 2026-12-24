@@ -267,7 +267,7 @@ return function(s: Kit.Builder, tier: number?)
 		{ 1.0, { open = 1.2, pitch = -14, roll = 640, y = 0.12, spark = { 1.6, 0.6, 1.6 }, leaves = { 0.9, 0.3, -0.3, -0.9 }, curl = 30 }, e = "lin" }, { 1.4, calm({ open = 1, roll = 720, spark = { TIDE, 1, 0 } }), e = "out" },
 	})
 	-- High Water: the sea goes silent and very low, the book rises shut, then opens on everything at once
-	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08 }, {
+	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08, peak = 1.4 }, {
 		{ 0, calm({ open = 1 }) }, { 0.4, { open = 0.9, pitch = 20, y = -0.3, spark = { 0.02, 0, 0 } }, e = "smooth" }, { 0.62, shut({ open = 0.02, y = 0.2, roll = 4 }), e = "in" }, { 1.2, shut({ open = 0.02, y = 1.5, yaw = 360, roll = 0, spark = { 0, 0, 0.8 } }), e = "smooth" },
 		{ 1.4, { open = 1.3, y = 1.7, yaw = 360, pitch = -14, spark = { 3, 0, 2.6 }, leaves = { 1, 0.8, -0.8, -1 } }, e = "back" }, { 1.7, { open = 1.28, y = 1.6, yaw = 360, pitch = -20, spark = { 3.2, 0.2, 2.6 }, leaves = { 1, 0.78, -0.78, -1 } } },
 		{ 2.1, { open = 1.1, y = 0.5, yaw = 360, pitch = 4, spark = { 1.8, 0.9, 0.8 } } }, { 2.5, calm({ open = 1, yaw = 360, spark = { TIDE, 1, 0 } }), e = "smooth" },

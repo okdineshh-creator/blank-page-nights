@@ -215,7 +215,7 @@ return function(s: Kit.Builder, tier: number?)
 		{ 0, fold({ open = 1, pitch = 10 }, BOOK) }, { 0.18, fold({ open = 0.8, roll = 24, spark = { 0.6, 0, 0.4 } }, CROWN), e = "out" }, { 0.45, fold({ open = 1.18, pitch = 0, roll = -190, y = 0.2, spark = { 1.8, 0, 1.6 } }, STAR, -8), e = "in" }, { 1.0, fold({ open = 1.18, pitch = 0, roll = -640, y = 0.3, spark = { 1.8, 0.35, 1.6 } }, STAR, -8), e = "lin" }, { 1.4, fold({ open = 1, pitch = 10, roll = -720, spark = { 0, 1, 0 } }, BOOK), e = "out" },
 	})
 	-- folds smaller and smaller, then all of it at once
-	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08 }, {
+	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08, peak = 1.46 }, {
 		{ 0, fold({ open = 1, pitch = 10 }, BOOK) }, { 0.26, fold({ open = 1.1, y = 0.3, spark = { 0.8, 0, 0.4 } }, STAR), e = "back" }, { 0.5, fold({ open = 0.7, y = 0.36, yaw = 90, spark = { 1, 0, 0.4 } }, CROWN), e = "smooth" }, { 0.72, fold({ open = 0.3, y = 0.4, yaw = 200, spark = { 1.2, 0, 0.4 } }, BOOK, 10), e = "smooth" }, { 0.98, fold({ open = 0, y = 0.3, yaw = 360, spark = { 1.6, 0, 0.4 } }, BOOK), e = "smooth" }, { 1.16, fold({ open = 0, y = -0.3, yaw = 360, roll = 8, spark = { 1.8, 0, 0 } }, BOOK) }, { 1.28, fold({ open = 0, y = -0.36, yaw = 360, roll = -8, spark = { 2, 0, 0 } }, BOOK) },
 		{ 1.46, fold({ open = 1.3, y = 0.7, yaw = 360, pitch = -10, spark = { 3.4, 0.04, 3 } }, STAR, -14), e = "back" }, { 1.78, fold({ open = 1.2, y = 0.66, yaw = 360, pitch = -4, spark = { 3.2, 0.45, 3 } }, STAR, 4) }, { 2.12, fold({ open = 1.1, y = 0.3, yaw = 360, pitch = 4, spark = { 1.6, 0.9, 2 } }, STAR), e = "smooth" }, { 2.5, fold({ open = 1, yaw = 360, pitch = 10, spark = { 0, 1, 0 } }, BOOK), e = "smooth" },
 	})

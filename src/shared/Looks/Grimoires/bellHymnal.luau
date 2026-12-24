@@ -233,7 +233,7 @@ return function(s: Kit.Builder, tier: number?)
 		{ 0.82, swing({ open = 1.04, y = 0.32, spark = { 1.2, 0.8, 1.4 } }, 4, 8), e = "out" }, { 0.9, swing({ open = 0.94, y = 0.34, Spark = { 0, 0, 0, x = 1.8, y = 0, z = 1.6, e = "hold" } }, -16, -34), e = "in" }, { 1.35, swing({ open = 1, pitch = 10, spark = { 0, 1, 0 } }, 0, 0), e = "smooth" },
 	})
 	-- swings all the way up, stops, and comes down on everyone
-	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08 }, {
+	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08, peak = 1.48 }, {
 		{ 0, swing({ open = 1, pitch = 10 }, 0, 0) }, { 0.34, swing({ open = 1.04, y = 0.2, spark = { 0.6, 0, 0.4 } }, 24, -18), e = "smooth" }, { 0.76, swing({ open = 1.04, y = 0.4, spark = { 1, 0, 0.6 } }, -44, 22), e = "smooth" }, { 1.2, swing({ open = 1.06, y = 0.6, spark = { 1.6, 0, 0.6 } }, 78, -20), e = "smooth" }, { 1.3, swing({ open = 1.06, y = 0.62, spark = { 1.8, 0, 0.6 } }, 80, -14) },
 		{ 1.48, swing({ open = 1.26, y = 0.1, z = -0.4, pitch = -8, spark = { 3.4, 0.02, 3 } }, -26, 40), e = "in" }, { 1.54, swing({ open = 1.16, y = 0.12, z = -0.36, pitch = -4, spark = { 3.4, 0.08, 3 } }, -20, 28) }, { 1.6, swing({ open = 1.25, y = 0.12, z = -0.36, pitch = -8, spark = { 3.3, 0.14, 2.8 } }, -25, 32) }, { 1.66, swing({ open = 1.17, y = 0.12, z = -0.34, pitch = -5, spark = { 3.2, 0.2, 2.6 } }, -21, 26) }, { 1.74, swing({ open = 1.22, y = 0.14, z = -0.3, pitch = -6, spark = { 3, 0.3, 2.4 } }, -22, 26) },
 		{ 2.1, swing({ open = 1.06, y = 0.1, pitch = 6, spark = { 1.6, 0.8, 1 } }, 13, -20), e = "smooth" }, { 2.5, swing({ open = 1, pitch = 10, spark = { 0, 1, 0 } }, 0, 0), e = "smooth" },

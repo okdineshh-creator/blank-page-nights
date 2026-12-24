@@ -271,7 +271,7 @@ return function(s: Kit.Builder, tier: number?)
 		{ 1.0, mix({ open = 1.1, yaw = -780, pitch = 0, y = 0.55, spark = { 1.8, 0.4, 1 } }, 1.5, 130, { 0, 90, 0, x = 1.8, y = 1.5, z = -0.4 }), e = "lin" }, { 1.4, mix({ open = 1, yaw = -1080, pitch = 10, spark = { 0, 1, 0 } }, 0, 0, { 0, 0, 0 }), e = "out" },
 	})
 	-- falls apart completely, holds its breath, then every page lets go at once
-	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08 }, {
+	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08, peak = 1.44 }, {
 		{ 0, mix({ open = 1, pitch = 10 }, 0, 0, { 0, 0, 0 }) }, { 0.4, mix({ open = 1.2, y = 0.6, pitch = 0, spark = { 1, 0, 0.6 } }, 1.5, 60, { 10, 120, 0, x = 1.8, y = 1.2, z = 0 }), e = "out" }, { 0.95, mix({ open = 1.24, y = 0.8, yaw = -360, spark = { 1.6, 0, 1 } }, 1.9, 150, { 10, 300, 40, x = -1.8, y = 1.5, z = 0 }) },
 		{ 1.2, mix({ open = 0.2, y = 0.5, yaw = -360, spark = { 0.8, 0, 1.4 } }, -0.12, 0, { 0, 400, 0 }), e = "in" }, { 1.3, mix({ open = 0.16, y = 0.5, yaw = -360, spark = { 0.8, 0, 1.4 } }, -0.12, 0, { 0, 400, 0 }) },
 		{ 1.44, mix({ open = 1.32, y = 0.9, yaw = -360, pitch = -14, spark = { 3.4, 0, 0.4 } }, 2.2, 170, { -30, 360, 200, y = 0.6, z = -3 }), e = "back" }, { 1.75, mix({ open = 1.26, y = 0.8, yaw = -360, pitch = -8, spark = { 3.2, 0.35, 0.4 } }, 2.5, 230, { -30, 360, 260, y = 0.8, z = -3.4 }) },

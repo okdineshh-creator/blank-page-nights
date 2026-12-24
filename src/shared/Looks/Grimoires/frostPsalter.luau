@@ -6,7 +6,7 @@ local Binding = require(script.Parent.Shared.Binding)
 local Ink = require(script.Parent.Shared.Ink)
 local Ease = Kit.Ease
 
-local ICE, SNOW, BLUE, RUNE = Color3.fromHex("9FE8FF"), Color3.fromHex("E8F6FC"), Color3.fromHex("3C7FB8"), Color3.fromHex("6FD8FF")
+local ICE, SNOW, BLUE, FRESH = Color3.fromHex("9FE8FF"), Color3.fromHex("E8F6FC"), Color3.fromHex("3C7FB8"), Color3.fromHex("6FD8FF")
 local TEAL, DUSK = Color3.fromHex("63E6C8"), Color3.fromHex("9A86F5")
 
 local INK, DEEP, LINE = Color3.fromHex("2B5C9A"), Color3.fromHex("2F8FD0"), Color3.fromHex("8BA7BE")
@@ -51,26 +51,17 @@ local function skate(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	r:oval(px + lean * 2.4, py + 1.0, 0.32 * k, 0.32 * k, 0, INK, 1, 0.03)
 end
 -- 2: the page fogs over, and somebody writes in it with a finger
-local RUNES: { { { number } } } = {
-	{ { 0, -1, 0, 1 }, { 0, 0.9, 0.8, 0.3 }, { 0, 0.1, 0.8, -0.5 } },
-	{ { -0.6, -1, -0.6, 1 }, { 0.6, -1, 0.6, 1 }, { -0.6, 0.4, 0.6, -0.4 } },
-	{ { 0, -1, 0, 1 }, { 0, 1, -0.7, 0.3 }, { 0, 1, 0.7, 0.3 } },
-	{ { -0.6, -0.9, 0, 0 }, { 0.6, -0.9, 0, 0 }, { 0, 0, 0, 1 }, { -0.7, 0.4, 0.7, 0.4 } },
-}
-local function runes(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
+local function frosted(l: Ink.Pen, r: Ink.Pen, k: number, t: number)
 	for n, p in { l, r } do
 		p:oval(math.sin(t * 0.7 + n) * 0.2, 0, 1.9 * k, 1.8 * k, 0, SNOW, 0.55, 0.004)
 		for i = 0, 5 do
-			local x, y = -0.6 + (i % 3) * 0.6, 0.46 - math.floor(i / 3) * 0.95
+			local x, y = -0.62 + (i % 3) * 0.62, 0.48 - math.floor(i / 3) * 0.98
 			-- one after the other: written, shining, gone
 			local at = (t / 4.4 - (i + (n - 1) * 6) / 15) % 1
-			local shown = math.clamp(at * 9, 0, 1) * math.clamp((0.86 - at) * 7, 0, 1) * k
-			if shown > 0.03 then
+			local stays = math.clamp((0.86 - at) * 7, 0, 1) * k
+			if stays > 0.03 then
 				local fresh = math.clamp(1 - at * 5, 0, 1)
-				for _, m in RUNES[(i + n) % 4 + 1] do
-					local x0, y0 = x + m[1] * 0.24, y + m[2] * 0.34
-					p:line(x0, y0, x0 + (m[3] - m[1]) * 0.24 * shown, y0 + (m[4] - m[2]) * 0.34 * shown, 0.12, INK:Lerp(RUNE, fresh), shown, 0.02, if fresh > 0.4 then "neon" else nil)
-				end
+				p:letter(i * 3 + n * 5, x, y, 0.78, INK:Lerp(FRESH, fresh), math.clamp(at * 7, 0, 1), stays, 0.02, if fresh > 0.4 then "neon" else nil)
 			end
 		end
 	end
@@ -251,7 +242,7 @@ return function(s: Kit.Builder, tier: number?)
 		{ 0, crystal({ open = 1, pitch = 10 }, 0) }, { 0.3, crystal({ open = 0.86, pitch = 66, y = 0.1, spark = { 1.2, 0, 0.4 } }, -0.8), e = "out" }, { 0.42, crystal({ open = 1.18, pitch = 70, y = 0.62, spark = { 2, 0.03, 1.4 } }, 0.7), e = "in" }, { 0.62, crystal({ open = 0.9, pitch = 68, y = 0.3, spark = { 1.6, 0.4, 1 } }, -0.6), e = "smooth" }, { 0.72, crystal({ open = 1.18, pitch = 70, y = 0.66, spark = { 2, 0.5, 1.4 } }, 0.7), e = "in" }, { 0.92, crystal({ open = 0.9, pitch = 68, y = 0.34, spark = { 1.6, 0.8, 1 } }, -0.6), e = "smooth" }, { 1.02, crystal({ open = 1.18, pitch = 70, y = 0.7, spark = { 2, 0.9, 1.4 } }, 0.7), e = "in" }, { 1.45, crystal({ open = 1, pitch = 10, y = 0, spark = { 0, 1, 0 } }, 0), e = "smooth" },
 	})
 	-- turns like a lock, holds its breath, then everything goes white
-	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08 }, {
+	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08, peak = 1.48 }, {
 		{ 0, crystal({ open = 1, pitch = 10, six = 0 }, 0) }, { 0.3, crystal({ open = 0.4, y = 0.36, pitch = 6, six = 0, spark = { 0.8, 0, 0 } }, -0.5), e = "smooth" }, { 0.48, crystal({ open = 0.36, y = 0.4, pitch = 4, six = 1, spark = { 1, 0, 0 } }, -0.5), e = "back" }, { 0.62, crystal({ open = 0.3, y = 0.44, pitch = 4, six = 2, spark = { 1.2, 0, 0 } }, -0.6), e = "back" }, { 0.76, crystal({ open = 0.24, y = 0.48, pitch = 3, six = 3, spark = { 1.4, 0, 0 } }, -0.7), e = "back" }, { 0.88, crystal({ open = 0.18, y = 0.52, pitch = 2, six = 4, spark = { 1.6, 0, 0 } }, -0.8), e = "back" }, { 1.0, crystal({ open = 0.1, y = 0.56, pitch = 1, six = 5, spark = { 1.7, 0, 0 } }, -0.9), e = "back" }, { 1.12, crystal({ open = 0, y = 0.6, pitch = 0, six = 6, spark = { 1.8, 0, 0 } }, -1), e = "back" }, { 1.36, crystal({ open = 0, y = 0.6, six = 6, spark = { 1.8, 0, 0 } }, -1) },
 		{ 1.48, crystal({ open = 1.3, y = 0.7, pitch = -8, z = -0.3, six = 6, spark = { 3.4, 0.03, 3 } }, 0.9), e = "back" }, { 1.84, crystal({ open = 1.2, y = 0.66, pitch = -4, z = -0.2, six = 6, spark = { 3.2, 0.5, 2.6 } }, 0.7), e = "smooth" }, { 2.14, crystal({ open = 1.06, y = 0.3, pitch = 5, six = 6, spark = { 1.6, 0.9, 1.4 } }, 0.3), e = "smooth" }, { 2.5, crystal({ open = 1, pitch = 10, six = 6, spark = { 0, 1, 0 } }, 0), e = "smooth" },
 	})
@@ -269,7 +260,7 @@ return function(s: Kit.Builder, tier: number?)
 	end
 	s:aura(function(d, t, c)
 		local cold, ring, breath = Binding.drive(c)
-		Ink.show(b, d, t, c, { skate, runes }, { rank = rank, corner = corner, sign = sign, hot = cold, shine = ICE, words = LINE })
+		Ink.show(b, d, t, c, { skate, frosted }, { rank = rank, corner = corner, sign = sign, hot = cold, shine = ICE, words = LINE })
 		local power = c.power
 		local spine = c.bone("Spine")
 		-- breath rolls out of the gutter, or through the seam when shut

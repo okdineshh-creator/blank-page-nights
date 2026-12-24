@@ -267,7 +267,7 @@ return function(s: Kit.Builder, tier: number?)
 		{ 0, it({ open = 1, pitch = 10 }, 0) }, { 0.2, it({ open = 0.8, pitch = 46, yaw = 30, y = 0.1, spark = { 0.6, 0, 0 } }, 0.2), e = "out" }, { 0.45, it({ open = 1.16, pitch = 72, yaw = -220, y = -0.1, spark = { 2, 0, 1.6 } }, 0.9, 0, -14, -22), e = "in" }, { 1.0, it({ open = 1.16, pitch = 72, yaw = -640, y = 0.05, spark = { 2, 0.4, 1.6 } }, 0.9, 0, -14, -22), e = "lin" }, { 1.4, it({ open = 1, pitch = 10, yaw = -720, spark = { 0, 1, 0 } }, 0), e = "out" },
 	})
 	-- shuts, swells, and lets the tide out
-	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08 }, {
+	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08, peak = 1.44 }, {
 		{ 0, it({ open = 1, pitch = 10 }, 0) }, { 0.22, shut({ y = -0.2, spark = { 0.6, 0, 1.4 } }), e = "in" }, { 0.5, shut({ open = 0.1, y = -0.1, roll = 5, spark = { 1, 0, 0.6 } }, 0.2) }, { 0.62, shut({ y = -0.1, roll = -5, spark = { 1.2, 0, 1 } }), e = "in" }, { 0.86, shut({ open = 0.16, y = 0.1, roll = 6, spark = { 1.6, 0, 0.8 } }, 0.3) }, { 0.98, shut({ y = 0.1, roll = -6, spark = { 1.8, 0, 1.4 } }), e = "in" },
 		{ 1.24, shut({ y = -0.5, roll = 0, spark = { 2.2, 0, 0.4 } }) }, { 1.44, it({ open = 1.34, y = 0.7, pitch = -8, spark = { 3.4, 0, 3 } }, 2.1, 0, 44, -14), e = "back" }, { 1.72, it({ open = 1.24, y = 0.6, pitch = -14, spark = { 3.2, 0.3, 2 } }, 2.2, 0, -40, 4), e = "in" }, { 2.0, it({ open = 1.2, y = 0.45, pitch = 0, spark = { 2, 0.8, 0.6 } }, 1.4, 0, 0, 6) }, { 2.5, it({ open = 1, pitch = 10, spark = { 0, 1, 0 } }, 0), e = "smooth" },
 	})

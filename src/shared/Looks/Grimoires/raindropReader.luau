@@ -225,7 +225,7 @@ return function(s: Kit.Builder, tier: number?)
 		{ 0.95, { open = 1.2, pitch = 74, yaw = -640, y = -0.12, spark = { 0.6, 0.5, 1.2 }, leaves = { 0.4, 0.1, -0.1, -0.4 }, curl = 26 }, e = "lin" }, { 1.35, { open = 1, pitch = 12, yaw = -720, spark = { 0, 1, 0 } }, e = "out" },
 	})
 	-- drinks itself full, trembles, and lets the whole flood out
-	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08 }, {
+	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08, peak = 1.42 }, {
 		{ 0, { open = 1, pitch = 12 } }, { 0.35, shut({ open = 0.02, y = -0.2 }), e = "in" }, { 0.8, shut({ open = 0.05, y = 0.7, roll = 6, spark = { 1.6, 0, 0 } }), e = "out" }, { 0.9, shut({ open = 0.09, y = 0.72, roll = -7, spark = { 1.8, 0, 0 } }) }, { 1.0, shut({ open = 0.06, y = 0.74, roll = 8, spark = { 2, 0, 0.3 } }) },
 		{ 1.1, shut({ open = 0.12, y = 0.74, roll = -9, spark = { 2, 0, 0.5 } }) }, { 1.2, shut({ open = 0.08, y = 0.7, roll = 6, spark = { 2, 0, 0.6 } }) }, { 1.42, { open = 1.3, y = 1.0, pitch = -16, spark = { 3, 0, 2.4 }, leaves = { 1, 0.8, -0.8, -1 } }, e = "back" },
 		{ 1.7, { open = 1.26, y = 0.95, pitch = -10, spark = { 3, 0.3, 2 }, leaves = { 1, 0.75, -0.75, -1 } } }, { 2.1, { open = 1.12, y = 0.4, pitch = 6, spark = { 1.5, 0.9, 0.6 } } }, { 2.5, { open = 1, pitch = 12, spark = { 0, 1, 0 } }, e = "smooth" },

@@ -273,7 +273,7 @@ return function(s: Kit.Builder, tier: number?)
 		{ 0.86, mix({ pitch = 28, y = -0.25, roll = 6, spark = { 0.8, 0, 0.4 } }, -0.95, 0) }, { 1.02, mix({ pitch = -16, y = 0.74, roll = 0, spark = { 1.6, 0.1, 2 } }, -0.95, 0), e = "in" }, { 1.4, mix({ pitch = 12, spark = { 0, 1, 0 } }, -0.95, 0), e = "smooth" },
 	})
 	-- slams shut into one boulder, climbs, and comes down
-	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08 }, {
+	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08, peak = 1.72 }, {
 		{ 0, mix({ open = 1, pitch = 12 }, -0.95, 0) }, { 0.26, shut({ y = -0.3, spark = { 1, 0, 1 } }), e = "in" }, { 0.5, shut({ y = -0.2, roll = -10, spark = { 1.4, 0, 0.4 } }) }, { 1.1, shut({ y = 1.5, roll = 350, spark = { 2, 0, 0.4 } }), e = "out" }, { 1.26, shut({ y = 1.6, roll = 360, spark = { 2.2, 0, 0.4 } }) },
 		{ 1.44, shut({ y = -0.95, roll = 360, spark = { 3, 0, 3 } }), e = "fall" }, { 1.56, shut({ y = -0.8, roll = 366, spark = { 3.2, 0.12, 3 } }), e = "out" }, { 1.72, mix({ open = 1.26, y = 0.3, roll = 360, pitch = -14, spark = { 3.4, 0.3, 2.4 } }, 0.2, 0), e = "back" },
 		{ 2.1, mix({ open = 1.14, y = 0.3, roll = 360, pitch = 0, spark = { 2, 0.9, 0.6 } }, 0.1, 0) }, { 2.5, mix({ open = 1, roll = 360, pitch = 12, spark = { 0, 1, 0 } }, -0.95, 0), e = "smooth" },

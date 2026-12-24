@@ -266,7 +266,7 @@ return function(s: Kit.Builder, tier: number?)
 		{ 1.12, mix({ open = 1.02, roll = -366, pitch = 13, y = -0.06, spark = { 0.6, 1, 0 } }, fan(1.1, -724)), e = "out" }, { 1.3, mix({ open = 1, roll = -360, pitch = 10, spark = { 0, 1, 0 } }, fan(1, -720)), e = "smooth" },
 	})
 	-- snaps shut, shivers, strikes, and goes up like a bonfire
-	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08 }, {
+	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08, peak = 1.36 }, {
 		{ 0, { open = 1, pitch = 10 } }, { 0.22, shut({ y = -0.3, roll = 0 }), e = "in" }, { 0.34, shut({ y = -0.24, roll = 7 }) }, { 0.44, shut({ y = -0.26, roll = -7, spark = { 0.2, 0, 0.3 } }) }, { 0.54, shut({ y = -0.2, roll = 8, spark = { 0.3, 0, 0.3 } }) },
 		{ 0.64, shut({ y = -0.2, roll = -9, spark = { 0.4, 0, 0.4 } }) }, { 0.9, shut({ x = 1.1, y = 0.9, roll = 52, up = 0.3, spark = { 0.6, 0, 0 } }), e = "out" }, { 1.06, shut({ x = 1.2, y = 1.0, roll = 58, up = 0.34, spark = { 0.6, 0, 0 } }) },
 		{ 1.2, shut({ x = -1.2, y = -0.5, roll = -32, up = 0.2, spark = { 1, 0, 1.6 } }), e = "in" }, { 1.36, mix({ open = 1.22, y = 0.8, pitch = -20, spark = { 3.4, 0, 1 } }, fan(1.6, 0, 0.12)), e = "back" },

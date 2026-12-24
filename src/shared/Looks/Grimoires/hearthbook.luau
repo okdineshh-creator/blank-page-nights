@@ -239,7 +239,7 @@ return function(s: Kit.Builder, tier: number?)
 		{ 0, { open = 1, pitch = 10 } }, { 0.18, { open = 1.1, pitch = 6, roll = 28, spark = { 0.6, 0, 0 } }, e = "out" }, { 0.45, { open = 1.2, pitch = 0, roll = -210, y = 0.3, spark = { 1.8, 0, 1 } }, e = "in" }, { 1.0, { open = 1.2, pitch = 0, roll = -640, y = 0.35, spark = { 1.8, 0.3, 1 } }, e = "lin" }, { 1.4, { open = 1, pitch = 10, roll = -720, spark = { 0, 1, 0 } }, e = "out" },
 	})
 	-- shuts its doors and blows up through the chimney, then through the front
-	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08 }, {
+	b:film("burst", { length = 2.5, hit = 1.7, fade = 0.08, peak = 1.5 }, {
 		{ 0, { open = 1, pitch = 10 } }, { 0.24, { open = 0, y = -0.2, spark = { 0.6, 0, 1 } }, e = "in" }, { 0.44, { open = 0.03, y = -0.2, roll = 4, spark = { 1, 0, 0.6 } } }, { 0.56, { open = 0, y = -0.16, roll = -5, spark = { 1.2, 0, 0.6 } } }, { 0.68, { open = 0.04, y = -0.12, roll = 6, spark = { 1.4, 0, 0.6 } } }, { 0.8, { open = 0, y = -0.1, roll = -6, spark = { 1.6, 0, 1 } } },
 		{ 0.92, { open = 0, y = -0.5, roll = 0, spark = { 2.6, 0, 3 } }, e = "in" }, { 1.24, { open = 0, y = 0.4, spark = { 2.6, 0, 3 } }, e = "out" }, { 1.36, { open = 0, y = 0.45, z = 0.2, spark = { 2, 0, 1 } } }, { 1.5, { open = 1.32, y = 0.5, z = -0.3, pitch = -10, spark = { 3.4, 0.05, 2.6 } }, e = "back" }, { 1.95, { open = 1.24, y = 0.45, pitch = -4, spark = { 3, 0.6, 1.4 } } }, { 2.5, { open = 1, pitch = 10, spark = { 0, 1, 0 } }, e = "smooth" },
 	})

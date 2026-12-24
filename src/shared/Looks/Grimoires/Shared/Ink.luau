@@ -3,6 +3,7 @@
 -- The player looks at the pages all the time, small and from behind: strokes are fat, shapes are plain, something always moves.
 -- A drawing is made anew every frame. Its pen counts from the middle of a page: x to the reader's right, y up.
 -- 1 is half the width of a page, so a drawing has room from -1 to 1 across and about -1.4 to 1.4 up and down.
+local Letters = require(script.Parent.Parent.Parent.Areas.Letters)
 local Binding = require(script.Parent.Binding)
 type Book = Binding.Book
 
@@ -158,6 +159,39 @@ function Pen.words(self: Pen, y: number, k: number, seed: number, color: Color3,
 		end
 		self:line(x, y, to, y, 0.1, color)
 		x += long + 0.16
+	end
+end
+
+-- one letter of the ink script (Areas/Letters), written mark after mark while k goes from 0 to 1
+function Pen.letter(self: Pen, which: number, x: number, y: number, tall: number, color: Color3, k: number?, alpha: number?, lift: number?, mat: string?)
+	local marks = Letters[(which - 1) % #Letters + 1]
+	local s = tall / 1.6
+	for i, m in marks do
+		local go = math.clamp((k or 1) * #marks - i + 1, 0, 1)
+		local mx, my, a, b = x + m[2] * s, y + m[3] * s, m[4] * s, (m[5] or m[4]) * s
+		if m[1] == "drop" then
+			self:oval(mx, my, a * go, a * go, 0, color, alpha, lift, mat)
+		elseif m[1] == "leaf" then
+			self:box(mx, my, a * 0.71 * go, a * 0.71 * go, 45, color, alpha, lift, mat)
+		elseif a > b then
+			self:box(mx - a * (1 - go) / 2, my, a * go, b, 0, color, alpha, lift, mat)
+		else
+			self:box(mx, my + b * (1 - go) / 2, a, b * go, 0, color, alpha, lift, mat)
+		end
+	end
+end
+-- the same letter in the air, flat in cf
+function Ink.letter(d: any, cf: CFrame, which: number, tall: number, color: Color3, alpha: number, mat: string?)
+	local s = tall / 1.6
+	for _, m in Letters[(which - 1) % #Letters + 1] do
+		local at = cf * CFrame.new(m[2] * s, m[3] * s, 0)
+		if m[1] == "drop" then
+			d:ball(at, Vector3.new(m[4] * s, m[4] * s, 0.06), color, alpha, mat)
+		elseif m[1] == "leaf" then
+			d:box(at * CFrame.Angles(0, 0, math.pi / 4), Vector3.new(m[4] * 0.71 * s, m[4] * 0.71 * s, 0.05), color, alpha, mat)
+		else
+			d:box(at, Vector3.new(m[4] * s, m[5] * s, 0.05), color, alpha, mat)
+		end
 	end
 end
 

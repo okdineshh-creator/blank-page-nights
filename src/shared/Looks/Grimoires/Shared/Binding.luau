@@ -454,9 +454,18 @@ end
 -- A clip told in moments. Name only what changes; what is left out of the first and last moment is as built.
 -- Covers lead and loose pages follow by themselves.
 -- cues: { { when, word } }, what is heard, for the book you hold yourself. The words are in Content/Sounds.
+-- peak (big attacks): the moment in the list when the book bursts open. It is played at EARLY, while the camera of the big
+-- attack is still at the book; what comes before hurries, what comes after takes its time.
+local EARLY = 0.8
 function Binding.film(self: Book, name: string, def: Opts, moments: { Moment }, cues: { any }?)
 	local keys: { [string]: { any } } = {}
-	local length = def.length
+	local length: number, peak: number? = def.length, def.peak
+	local function when(t: number): number
+		if not peak then
+			return t
+		end
+		return if t < peak then t * EARLY / peak else EARLY + (t - peak) * (length - EARLY) / (length - peak)
+	end
 	local first, last = self:pose(moments[1][2]), self:pose(moments[#moments][2])
 	for _, m in moments do
 		for bone in self:pose(m[2]) do
@@ -473,7 +482,7 @@ function Binding.film(self: Book, name: string, def: Opts, moments: { Moment }, 
 				k = { 0, 0, 0 }
 			end
 			if k then
-				local t = m[1]
+				local t = when(m[1])
 				if not def.loop and i > 1 and i < #moments then
 					local n = string.match(bone, "^Leaf(%d)")
 					if n then
@@ -489,6 +498,7 @@ function Binding.film(self: Book, name: string, def: Opts, moments: { Moment }, 
 		end
 	end
 	local clip = table.clone(def)
+	clip.peak = nil
 	clip.keys = keys
 	clip.cues = table.clone(def.cues or {})
 	for _, cue in cues or {} do
