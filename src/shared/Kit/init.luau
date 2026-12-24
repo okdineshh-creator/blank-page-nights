@@ -15,6 +15,7 @@ return {
 	Aura = require(script.Aura),
 	Water = require(script.Water),
 	Feel = require(script.Feel),
+	Generic = require(script.Generic),
 	Legs = require(script.Legs),
 	Cutscene = require(script.Cutscene),
 }

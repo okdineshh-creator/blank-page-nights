@@ -1,0 +1,594 @@
+--!strict
+-- Living models in the game. A rig is a model sheet from shared/Looks turned into parts that only this phone has.
+-- Rigs.spawn for the world, Rigs.show for a model inside a screen. See docs/INTERFACES.md.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Kit = require(Shared.Kit)
+local PoseModule = require(Shared.Kit.Pose)
+local SheetModule = require(Shared.Kit.Sheet)
+local Try = require(Shared.Util.Try)
+local Painter = require(script.Parent.Painter)
+
+type Sheet = SheetModule.Sheet
+export type Options = {
+	at: CFrame?, detail: number?, tier: number?, scale: number?, big: boolean?,
+	colour: number?, -- 0 paper and ink, 1 in full colour
+	clip: string?, still: boolean?, turn: number?, parent: Instance?,
+}
+
+-- one part of a body, and what it currently looks like
+type Item = {
+	part: BasePart, bone: number, offset: CFrame, size: Vector3, shape: SheetModule.Shape,
+	full: Color3, blank: Color3, glows: boolean, seen: boolean, r: number, g: number, b: number,
+}
+type Shell = { model: Model, glow: Highlight?, items: { Item }, scale: number }
+
+local LAY = CFrame.Angles(0, 0, math.rad(90))
+local HIDDEN = CFrame.new(0, 9000, 0)
+local INK = Color3.fromHex("14121A")
+local DUST = Color3.fromHex("CFC4B4")
+local WILD = 2.1 -- a beast you fight is this much bigger than one that follows you
+local KEEP = 8 -- finished bodies of one kind that wait to be used again
+
+local Rigs = {}
+local Rig = {}
+Rig.__index = Rig
+
+export type Rig = typeof(setmetatable({} :: {
+	id: string, kind: string, sheet: Sheet, pose: PoseModule.Pose, shell: Shell, key: string,
+	at: CFrame, scale: number, detail: number, height: number, radius: number,
+	colourNow: number, colourTo: number, flashLeft: number, face: string, full: boolean, big: boolean,
+	layer: Painter.Layer, d: any, context: any, own: boolean, shown: boolean, alive: boolean, wait: number, turn: number,
+	dust: { at: Vector3, t: number, size: number }?, order: number,
+}, Rig))
+
+-- ───────────── sheets ─────────────
+local sheets: { [string]: Sheet } = {}
+
+local function build(kind: string, id: string, tier: number): Sheet
+	local looks = Shared:FindFirstChild("Looks")
+	local group = looks and looks:FindFirstChild(kind)
+	local module = group and group:FindFirstChild(id)
+	if module then
+		local ok, made = pcall(function(): Sheet
+			local s = Kit.Sheet.new(id);
+			(require :: any)(module)(s, tier)
+			return s:finish()
+		end)
+		if ok then
+			return made
+		end
+		warn(`[Blank Page Nights] look {kind}/{id}: {made}`)
+	end
+	return Kit.Generic.sheet(kind, id, tier)
+end
+
+-- The finished sheet of a creature or book. Made once, then kept.
+function Rigs.sheet(kind: string, id: string, tier: number?): Sheet
+	local level = if kind == "Grimoires" then tier or 0 else 0
+	local key = `{kind}/{id}/{level}`
+	local s = sheets[key]
+	if not s then
+		s = build(kind, id, level)
+		sheets[key] = s
+	end
+	return s
+end
+
+-- ───────────── parts ─────────────
+local home: Folder? = nil
+local function bodies(): Instance
+	local h = home
+	if not h or not h.Parent then
+		h = Instance.new("Folder")
+		h.Name = "Bodies"
+		h.Parent = Workspace
+		home = h
+	end
+	return h :: Folder
+end
+
+local patterns: { [string]: Part } = {}
+local function newPart(shape: string, mat: string): Part
+	local key = shape .. mat
+	local p = patterns[key]
+	if not p then
+		p = Painter.part(shape, mat)
+		patterns[key] = p
+	end
+	return p:Clone()
+end
+
+local function makeShell(sheet: Sheet, detail: number, scale: number, parent: Instance): Shell
+	local model = Instance.new("Model")
+	model.Name = sheet.id
+	local items: { Item } = {}
+	local shadows = detail >= 2 and not Painter.low
+
+	local function add(shape: string, s: SheetModule.Shape, size: Vector3, offset: CFrame)
+		local part = newPart(shape, s.mat)
+		local full = SheetModule.color(sheet, s.color)
+		part.CastShadow = shadows and s.shadow
+		part.Transparency = 1 - s.a
+		part.Size = size * scale
+		part.CFrame = HIDDEN
+		part.Parent = model
+		local item: Item = {
+			part = part, bone = s.bone, offset = offset, size = size, shape = s, full = full,
+			blank = if s.mat == "neon" then full else sheet.blank[s.color] or SheetModule.drain(full),
+			glows = s.mat == "neon", seen = true, r = -1, g = -1, b = -1,
+		}
+		table.insert(items, item)
+	end
+
+	for _, s in sheet.shapes do
+		if s.d <= detail then
+			local size = s.size
+			if s.kind == "cyl" then
+				add("cyl", s, Vector3.new(size.Y, size.X, size.Z), s.offset * LAY)
+			elseif s.kind == "cone" then
+				-- Roblox has no cone part: a few slices, each smaller than the last. size = radius, height
+				local n = math.clamp(math.ceil(size.Y / math.max(size.X, 0.05) * 2.2), 3, if detail >= 2 then 7 else 4)
+				for i = 1, n do
+					local wide = size.X * 2 * (1 - (i - 0.62) / n)
+					add("cyl", s, Vector3.new(size.Y / n * 1.02, wide, wide), s.offset * CFrame.new(0, size.Y * (i - 0.5) / n, 0) * LAY)
+				end
+			else
+				add(s.kind, s, size, s.offset)
+			end
+		end
+	end
+	model.Parent = parent
+	return { model = model, glow = nil, items = items, scale = scale }
+end
+
+local stock: { [string]: { Shell } } = {}
+
+local function takeShell(key: string, sheet: Sheet, detail: number, scale: number): Shell
+	local list = stock[key]
+	local shell = list and table.remove(list)
+	return shell or makeShell(sheet, detail, scale, bodies())
+end
+
+-- outline and hit flash in one. Only bodies that matter get one, because Roblox shows a limited number.
+local function glowOf(shell: Shell): Highlight
+	local glow = shell.glow
+	if not glow then
+		glow = Instance.new("Highlight")
+		glow.FillTransparency = 1
+		glow.OutlineColor = INK
+		glow.OutlineTransparency = 0
+		glow.DepthMode = Enum.HighlightDepthMode.Occluded
+		glow.Adornee = shell.model
+		glow.Enabled = false
+		glow.Parent = shell.model
+		shell.glow = glow
+	end
+	return glow :: Highlight
+end
+
+-- ───────────── colour and faces ─────────────
+local function recolour(self: Rig)
+	local mix = self.colourNow
+	for _, item in self.shell.items do
+		if not item.glows then
+			local c = if mix >= 1 then item.full elseif mix <= 0 then item.blank else item.blank:Lerp(item.full, mix)
+			if math.abs(c.R - item.r) + math.abs(c.G - item.g) + math.abs(c.B - item.b) > 0.004 then
+				item.r, item.g, item.b = c.R, c.G, c.B
+				item.part.Color = c
+			end
+		elseif item.r < 0 then
+			item.r = 1
+			item.part.Color = item.full
+		end
+	end
+end
+
+local function reveal(self: Rig)
+	local pose = self.pose
+	self.face, self.full, self.big = pose.face, self.colourNow >= 0.5, pose.big
+	for _, item in self.shell.items do
+		local s = item.shape
+		if s.face or s.on then
+			local seen = pose:sees(s, self.full)
+			if seen ~= item.seen then
+				item.seen = seen
+				item.part.Transparency = if seen then 1 - s.a else 1
+			end
+		end
+	end
+end
+
+-- ───────────── one frame ─────────────
+local soundOf: ((name: string, o: any) -> ())? = nil
+local shakeOf: ((power: number) -> ())? = nil
+
+local function put(self: Rig)
+	local world, root, scale = self.pose.world, self.at.Position, self.scale
+	local own = self.own
+	for _, item in self.shell.items do
+		local cf = world[item.bone] * item.offset
+		if scale ~= 1 then
+			cf = cf.Rotation + root + (cf.Position - root) * scale
+		end
+		if own then
+			item.part.CFrame = cf
+		else
+			Painter.put(item.part, cf)
+		end
+	end
+end
+
+local function paintAura(self: Rig, dt: number)
+	local layer, pose, sheet = self.layer, self.pose, self.sheet
+	local d = self.d
+	layer:open()
+	layer.origin, layer.scale = self.at.Position, self.scale
+	local c = self.context
+	local at = self.at
+	c.root = if sheet.info.floats then at else CFrame.new(at.X, at.Y, at.Z) * at.Rotation
+	c.low, c.face, c.big = layer.low, pose.face, pose.big
+	c.power = 0.35 + 0.65 * self.colourNow
+	for _, fn in sheet.auras do
+		fn(d, pose.clock, c)
+	end
+	pose:ribbons(d, function(name: string): Color3
+		return SheetModule.color(sheet, name)
+	end)
+	local dust = self.dust
+	if dust then
+		dust.t += dt
+		layer.scale = 1
+		Kit.Feel.dust(d, dust.at, dust.t, dust.size, DUST, self.order)
+		if dust.t > 0.6 then
+			self.dust = nil
+		end
+	end
+	layer:close()
+end
+
+local live: { Rig } = {}
+local frames, orders = 0, 0
+
+local function step(dt: number, eye: CFrame)
+	frames += 1
+	local eyeAt, look = eye.Position, eye.LookVector
+	for _, rig in live do
+		rig.wait += dt
+		local to = rig.at.Position - eyeAt
+		local far = to.Magnitude
+		local reach = math.max(rig.radius, rig.height)
+		local ahead = to:Dot(look) > -reach - 2
+		local every = if not rig.shown then 8 elseif not ahead then 10 elseif far > 180 then 6 elseif far > 100 then 3 elseif Painter.low and far > 50 then 2 else 1
+		if (frames + rig.order) % every == 0 or rig.own then
+			local passed = math.min(rig.wait, 0.25)
+			rig.wait = 0
+			if rig.turn ~= 0 then
+				rig.at *= CFrame.Angles(0, math.rad(rig.turn) * passed, 0)
+			end
+			rig.pose:update(rig.at, passed)
+			if rig.colourNow ~= rig.colourTo then
+				local go = passed / 0.4
+				rig.colourNow = if rig.colourNow < rig.colourTo then math.min(rig.colourTo, rig.colourNow + go) else math.max(rig.colourTo, rig.colourNow - go)
+				recolour(rig)
+			end
+			if rig.pose.face ~= rig.face or rig.pose.big ~= rig.big or (rig.colourNow >= 0.5) ~= rig.full then
+				reveal(rig)
+			end
+			if rig.shown then
+				put(rig)
+				local draws = far < 130 and ahead and (rig.detail >= 2 or far < 45) and (not Painter.low or rig.detail >= 3)
+				if draws or rig.dust then
+					paintAura(rig, passed)
+				else
+					rig.layer:clear()
+				end
+			end
+		end
+		if rig.flashLeft > 0 then
+			rig.flashLeft -= dt
+			if rig.flashLeft <= 0 then
+				local glow = rig.shell.glow
+				if glow then
+					glow.FillTransparency = 1
+					glow.Enabled = rig.detail >= 2 and not Painter.low
+				end
+			end
+		end
+	end
+end
+
+-- ───────────── what others call ─────────────
+
+-- Where the feet are (books: the middle) and which way it looks. Call it every frame or only when it changes.
+function Rig.move(self: Rig, at: CFrame)
+	self.at = at
+end
+
+function Rig.has(self: Rig, clip: string): boolean
+	return self.sheet.clips[clip] ~= nil
+end
+
+-- For a clip this model lacks, the closest one it has.
+local INSTEAD: { [string]: { string } } = {
+	attack2 = { "attack1", "attack" }, attack3 = { "attack1", "attack" }, attack4 = { "attack1", "attack" }, attack1 = { "attack" }, attack = { "attack1" },
+	special = { "attack" }, ultimate = { "special", "attack" }, skill1 = { "basic" }, skill2 = { "basic" }, burst = { "skill2", "basic" }, open = { "appear" },
+	spawn = { "appear" }, intro = { "spawn", "appear" }, roar = { "intro" }, stagger = { "hurt" }, cheer = { "happy" }, wild1 = { "attack" }, wild2 = { "special", "attack" },
+	wild3 = { "special", "attack" },
+}
+
+-- o.hit: seconds until the blow lands. o.mirror, o.power, o.speed, o.fade: see Kit/Pose
+function Rig.play(self: Rig, clip: string, o: any?): boolean
+	local pose = self.pose
+	if clip == "fall" and pose.air then
+		pose.air.stay = true -- beaten in the air: it lands and lies still
+		pose.mood = "blink"
+		return true
+	end
+	if self.sheet.clips[clip] then
+		return pose:play(clip, o)
+	end
+	for _, other in INSTEAD[clip] or {} do
+		if self.sheet.clips[other] then
+			return pose:play(other, o)
+		end
+	end
+	return false
+end
+
+function Rig.stop(self: Rig, clip: string, fade: number?)
+	self.pose:stop(clip, fade)
+end
+
+local function grown(self: Rig, cf: CFrame): CFrame
+	if self.scale == 1 then
+		return cf
+	end
+	local root = self.at.Position
+	return cf.Rotation + root + (cf.Position - root) * self.scale
+end
+
+function Rig.bone(self: Rig, name: string): CFrame
+	return grown(self, self.pose:bone(name))
+end
+
+-- A named place such as "Mouth" or "Hand". Unknown names give the front of the body.
+function Rig.socket(self: Rig, name: string?): CFrame
+	local sheet = self.sheet
+	if name and (sheet.sockets[name] or sheet.index[name]) then
+		return grown(self, self.pose:socket(name))
+	end
+	for _, other in { "Mouth", "Hand", "Pages", "Blow" } do
+		if sheet.sockets[other] then
+			return grown(self, self.pose:socket(other))
+		end
+	end
+	return self.at * CFrame.new(0, if sheet.info.floats then 0 else self.height * 0.6, -self.radius)
+end
+
+-- 0 paper and ink, 1 full colour. It flows in over a moment.
+function Rig.colour(self: Rig, amount: number)
+	self.colourTo = math.clamp(amount, 0, 1)
+end
+
+function Rig.flash(self: Rig, color: Color3?)
+	if self.detail < 2 then
+		return
+	end
+	local glow = glowOf(self.shell)
+	glow.FillColor = (color or Color3.new(1, 1, 1)):Lerp(Color3.new(1, 1, 1), 0.55)
+	glow.FillTransparency = 0.12
+	glow.Enabled = true
+	self.flashLeft = 0.075
+end
+
+-- dir: Vector3 in the world. power: 1 light to 20 heavy
+function Rig.shove(self: Rig, dir: Vector3, power: number?)
+	self.pose:shove(dir.X, dir.Z, power or 5)
+end
+
+function Rig.freeze(self: Rig, seconds: number, shake: number?)
+	self.pose:freeze(seconds, shake)
+end
+
+function Rig.launch(self: Rig, dir: Vector3, height: number, time: number, rest: number?, flips: number?)
+	self.pose:launch(dir, height / self.scale, time, rest, flips)
+end
+
+function Rig.mood(self: Rig, face: string?)
+	self.pose.mood = face
+end
+
+function Rig.show(self: Rig, on: boolean)
+	if self.shown == on then
+		return
+	end
+	self.shown = on
+	if not on then
+		for _, item in self.shell.items do
+			if self.own then
+				item.part.CFrame = HIDDEN
+			else
+				Painter.put(item.part, HIDDEN)
+			end
+		end
+		self.layer:clear()
+	end
+	local glow = self.shell.glow
+	if glow then
+		glow.Enabled = on and self.detail >= 2 and not Painter.low
+	end
+end
+
+-- Grows or shrinks a living body, for a beast that bursts out of a book.
+function Rig.resize(self: Rig, scale: number)
+	self.scale = scale
+	local shell = self.shell
+	if math.abs(scale - shell.scale) > shell.scale * 0.03 or scale == 1 and shell.scale ~= 1 then
+		shell.scale = scale
+		for _, item in shell.items do
+			item.part.Size = item.size * scale
+		end
+	end
+	self.height, self.radius = self.sheet.height * scale, self.sheet.radius * scale
+end
+
+function Rig.Destroy(self: Rig)
+	if not self.alive then
+		return
+	end
+	self.alive = false
+	local i = table.find(live, self)
+	if i then
+		live[i] = live[#live]
+		live[#live] = nil
+	end
+	self.layer:clear()
+	local shell = self.shell
+	if self.own then
+		shell.model:Destroy()
+		return
+	end
+	local list = stock[self.key]
+	if not list then
+		list = {}
+		stock[self.key] = list
+	end
+	if #list >= KEEP then
+		shell.model:Destroy()
+		return
+	end
+	if shell.glow then
+		shell.glow.Enabled = false
+		shell.glow.FillTransparency = 1
+	end
+	for _, item in shell.items do
+		Painter.put(item.part, HIDDEN)
+	end
+	table.insert(list, shell)
+end
+
+-- ───────────── making them ─────────────
+local function onCue(self: Rig, name: string, value: any)
+	if name == "land" and type(value) == "number" then
+		local at = self.at.Position
+		self.dust = { at = Vector3.new(at.X, at.Y, at.Z), t = 0, size = math.clamp(self.radius * 0.8, 0.8, 3) }
+		if soundOf then
+			soundOf(if value > 6 then "hit.land.big" else "hit.land", { at = at })
+		end
+	elseif name == "shake" and type(value) == "number" then
+		if shakeOf and self.detail >= 2 then
+			shakeOf(value)
+		end
+	elseif soundOf and self.detail >= 2 then
+		soundOf(if name == "sound" then tostring(value) else name, { at = self.at.Position })
+	end
+end
+
+local function create(sheet: Sheet, kind: string, key: string, o: Options, view: Instance?): Rig
+	local detail, scale = o.detail or 2, o.scale or 1
+	if Painter.low then
+		detail = math.min(detail, if detail >= 3 then 2 else 1)
+	end
+	local full = `{key}/{detail}/{if o.big then "big" else ""}{math.floor(scale * 20)}`
+	local pose = Kit.Pose.new(sheet)
+	pose.big = o.big == true
+	orders += 1
+	local layer = Painter.layer(view)
+	local shell = if view then makeShell(sheet, detail, scale, view) else takeShell(full, sheet, detail, scale)
+	local colour = o.colour or 1
+	local rig: Rig = setmetatable({
+		id = sheet.id, kind = kind, sheet = sheet, pose = pose, shell = shell, key = full,
+		at = o.at or CFrame.new(), scale = scale, detail = o.detail or 2, height = sheet.height * scale, radius = sheet.radius * scale,
+		colourNow = colour, colourTo = colour, flashLeft = 0, face = "", full = false, big = pose.big,
+		layer = layer, d = layer:draw(), context = pose:context(CFrame.new(), 1, false), own = view ~= nil, shown = true, alive = true,
+		wait = 0, turn = o.turn or 0, dust = nil, order = orders,
+	}, Rig) :: any
+	pose.onCue = function(name: string, value: any)
+		onCue(rig, name, value)
+	end
+	pose:play(o.clip or "idle", { base = true })
+	pose:update(rig.at, 0)
+	recolour(rig)
+	reveal(rig)
+	put(rig)
+	if not view and rig.detail >= 2 then
+		local glow = glowOf(shell)
+		glow.FillTransparency = 1
+		glow.Enabled = not Painter.low
+	end
+	if not (view and o.still) then
+		table.insert(live, rig)
+	end
+	return rig
+end
+
+-- kind: Knights Bosses Beasts Grimoires
+function Rigs.spawn(kind: string, id: string, options: Options?): Rig
+	local o: Options = options or {}
+	local sheet = Rigs.sheet(kind, id, o.tier)
+	if kind == "Beasts" and o.colour == 0 and not o.scale then
+		o = table.clone(o)
+		o.scale = sheet.info.wild or WILD
+	end
+	return create(sheet, kind, `{kind}/{id}/{o.tier or 0}`, o, nil)
+end
+
+-- The same from any finished Kit sheet.
+function Rigs.build(sheet: Sheet, options: Options?): Rig
+	return create(sheet, "Own", `own/{sheet.id}`, options or {}, nil)
+end
+
+-- A model inside a screen. still = one picture that never moves, for pages with many cards.
+function Rigs.show(kind: string, id: string, view: ViewportFrame, options: Options?): Rig
+	local o: Options = if options then table.clone(options) else {}
+	local sheet = Rigs.sheet(kind, id, o.tier)
+	local floats = sheet.info.floats ~= nil
+	o.at = CFrame.new()
+	o.detail = o.detail or 2
+	o.scale = 1
+	local world = Instance.new("WorldModel")
+	world.Parent = view
+	local rig = create(sheet, kind, "view", o, world)
+	-- the camera stands so that the whole body fits
+	local low: number = math.huge
+	local high: number = -math.huge
+	local wide: number = 0.5
+	for _, item in rig.shell.items do
+		if item.shape.a > 0.3 and item.seen then
+			local p = item.part.Position
+			local r = math.min(item.size.X, item.size.Y, item.size.Z) / 2
+			low = math.min(low, p.Y - r)
+			high = math.max(high, p.Y + r)
+			wide = math.max(wide, math.abs(p.X) + r, math.abs(p.Z) * 0.8 + r)
+		end
+	end
+	local size = view.AbsoluteSize
+	local shape = if size.Y > 0 then math.clamp(size.X / size.Y, 0.4, 3) else 1
+	local tall, middle = (high - low) / 2, (high + low) / 2
+	local fov = 30
+	local half = math.tan(math.rad(fov / 2))
+	local far = math.max(tall / half, wide / (half * shape)) * 1.12 + wide
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = fov
+	local turn = if floats then math.rad(-22) else math.rad(-26)
+	local from = Vector3.new(math.sin(turn) * far, middle + far * 0.14, -math.cos(turn) * far)
+	camera.CFrame = CFrame.lookAt(from, Vector3.new(0, middle, 0))
+	camera.Parent = view
+	view.CurrentCamera = camera
+	view.Ambient = Color3.fromHex("9A92B8")
+	view.LightColor = Color3.fromHex("FFF3DC")
+	view.LightDirection = Vector3.new(0.5, -0.9, 0.75)
+	return rig
+end
+
+function Rigs.start()
+	local sound: any, screen: any = Try.load(script.Parent, "Sound"), Try.load(script.Parent, "Screen")
+	soundOf = if sound then sound.play else nil
+	shakeOf = if screen then screen.shake else nil
+end
+
+Painter.each(1, step)
+
+return Rigs

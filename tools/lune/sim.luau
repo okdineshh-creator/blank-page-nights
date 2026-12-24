@@ -130,9 +130,9 @@ local function install()
 
 	-- Instance
 	eventOn("Instance", "ChildAdded", "ChildRemoved", "DescendantAdded", "DescendantRemoving", "AncestryChanged", "Destroying", "AttributeChanged", "Changed")
-	method("Instance", "WaitForChild", function(self, name)
+	method("Instance", "WaitForChild", function(self, name, longest)
 		local c = self:FindFirstChild(name)
-		if not c then
+		if not c and not longest then
 			error(`WaitForChild: {self:GetFullName()} has no {name}`)
 		end
 		return c
@@ -399,9 +399,11 @@ local function install()
 					return
 				end
 				if not info.Reverses then
-					for name, value in goals do
-						instance[name] = value
-					end
+					pcall(function() -- the thing may be gone by now
+						for name, value in goals do
+							instance[name] = value
+						end
+					end)
 				end
 				tween.PlaybackState = roblox.Enum.PlaybackState.Completed
 				tween.Completed:Fire(roblox.Enum.PlaybackState.Completed)
@@ -969,7 +971,7 @@ function Sim.new(path, options)
 		end,
 		warn = function(...)
 			if not sim.quiet then
-				stdio.ewrite("[warn] " .. table.concat({ ... }, " ") .. "\n")
+				print("[warn] " .. table.concat({ ... }, " ")) -- ewrite would stop the thread that warned
 			end
 			table.insert(sim.errors, "warn: " .. tostring((...)))
 		end,
