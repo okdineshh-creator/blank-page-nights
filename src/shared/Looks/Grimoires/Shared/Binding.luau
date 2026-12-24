@@ -106,6 +106,11 @@ local function half(self: Pen, fx: number, fy: number, px: number, py: number, r
 	local mid = Vector3.new(fx, fy, z) + u * (a / 2) + v * (b / 2)
 	self.s.shapes[#self.s.shapes].offset = CFrame.fromMatrix(mid, u:Cross(v), v, -u)
 end
+-- right-angled flat piece: its square corner, then the ends of both legs. One part
+function Pen.corner(self: Pen, f: P2, p: P2, r: P2, z: number, th: number, color: string, o: Opts?)
+	local k = self.side
+	half(self, f[1] * k, f[2], p[1] * k, p[2], r[1] * k, r[2], z, th, color, o)
+end
 -- any flat triangle, from two ramps
 function Pen.tri(self: Pen, a: P2, b: P2, c: P2, z: number, th: number, color: string, o: Opts?)
 	local k = self.side
@@ -362,7 +367,8 @@ end
 -- ───────────────────────── moving it ─────────────────────────
 -- One moment of the whole book as bone turns.
 -- open: 0 shut, 1 as built, above 1 bent back. yaw pitch roll x y z: the whole book.
--- leaves: places of the loose pages, curl: how much they trail. spark: numbers for the aura. Any other name is a bone.
+-- leaves: places of the loose pages, curl: how much they trail, jump: leaves that hop there unseen. spark: numbers for the aura.
+-- Any other name is a bone.
 function Binding.pose(self: Book, o: Opts): { [string]: any }
 	local out: { [string]: any } = {}
 	local open = o.open
@@ -381,9 +387,10 @@ function Binding.pose(self: Book, o: Opts): { [string]: any }
 			local a1, a2, a3 = leafTurn(self, want)
 			local b1, b2, b3 = leafTurn(self, rest)
 			local curl = o.curl or 0
-			out["Leaf" .. i] = { 0, a1 - b1, 0 }
-			out["Leaf" .. i .. "b"] = { 0, a2 - b2 + curl, 0 }
-			out["Leaf" .. i .. "c"] = { 0, a3 - b3 + curl * 1.3, 0 }
+			local e = if o.jump and o.jump[i] then "hold" else nil
+			out["Leaf" .. i] = { 0, a1 - b1, 0, e = e } :: any
+			out["Leaf" .. i .. "b"] = { 0, a2 - b2 + curl, 0, e = e } :: any
+			out["Leaf" .. i .. "c"] = { 0, a3 - b3 + curl * 1.3, 0, e = e } :: any
 		end
 	end
 	if o.spark then
@@ -395,6 +402,13 @@ function Binding.pose(self: Book, o: Opts): { [string]: any }
 		end
 	end
 	return out
+end
+
+-- Things that stand on the spine (a tree, an umbrella) move to the middle of the shut book and keep facing the reader.
+function Binding.mid(self: Book, open: number?, more: any?): any
+	local shut = 1 - math.clamp(open or 1, 0, 1)
+	local o: any = more or {}
+	return { o[1] or 0, (o[2] or 0) - 90 * shut, o[3] or 0, x = o.x or 0, y = o.y or 0, z = (o.z or 0) - self.size.w / 2 * shut }
 end
 
 -- A clip told in moments. Name only what changes; what is left out of the first and last moment is as built.
@@ -508,7 +522,7 @@ function Binding.glow(d: any, c: any, color: Color3, strong: number, power: numb
 	local cover = c.bone("CoverF")
 	local open = Binding.ajar(c)
 	local at = (cover * CFrame.new(1, 0, 1.8)).Position:Lerp((c.bone("Spine") * CFrame.new(0, 0.1, -2.1)).Position, open)
-	d:light(at, color, 8, (0.14 + math.min(strong, 3) * 0.14) * power)
+	d:light(at, color, 8, (0.14 + math.min(strong, 3) * 0.09) * power)
 end
 
 -- a wave of magic leaving the open book. x runs 0 to 1

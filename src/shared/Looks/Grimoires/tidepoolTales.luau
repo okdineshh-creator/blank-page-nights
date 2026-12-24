@@ -34,7 +34,7 @@ return function(s: Kit.Builder, tier: number?)
 			local c, n = math.cos(a), math.sin(a)
 			local color = if i % 2 == 0 then "rib" else "ribPale"
 			p:oval(c * 0.12, n * 0.12, c * (long - 0.02), n * (long - 0.02), 0.6, 0.12, 0.44, color)
-			p:dome(c * (long - 0.29), n * (long - 0.29), 0.62, 0.1, 0.21, color)
+			p:dome(c * (long - 0.29), n * (long - 0.29), 0.62, 0.1, 0.21, color, { d = if k % 2 == 1 then 1 else 2 })
 			for j, r in { long - 0.3, long - 0.74 } do
 				local wide = if j == 1 then 0.27 else 0.22
 				p:oval(c * r - n * wide, n * r + c * wide, c * r + n * wide, n * r - c * wide, if j == 1 then 0.17 else 0.11, 0.21 + j * 0.035, 0.24, if j == 1 then "tip" else "shine", { d = j + 1, shadow = false, line = false })
@@ -71,8 +71,8 @@ return function(s: Kit.Builder, tier: number?)
 			-- coral grows from the hinge
 			for _, up in { 1, -1 } do
 				local k = if up == 1 then 1 else 0.7
-				p:vine({ { 0.34, up * 1.02, 0.06, 0.22 * k }, { 0.62, up * (1.0 + 0.5 * k), 0.08, 0.18 * k }, { 0.66, up * (1.0 + 0.98 * k), 0.06, 0.11 * k } }, 4, "coral")
-				p:vine({ { 0.6, up * (1.0 + 0.44 * k), 0.08, 0.15 * k }, { 0.94, up * (1.0 + 0.62 * k), 0.1, 0.12 * k }, { 1.06, up * (1.0 + 0.92 * k), 0.08, 0.09 * k } }, 3, "coral")
+				p:vine({ { 0.34, up * 1.02, 0.06, 0.22 * k }, { 0.62, up * (1.0 + 0.5 * k), 0.08, 0.18 * k }, { 0.66, up * (1.0 + 0.98 * k), 0.06, 0.11 * k } }, 3, "coral")
+				p:vine({ { 0.6, up * (1.0 + 0.44 * k), 0.08, 0.15 * k }, { 0.94, up * (1.0 + 0.62 * k), 0.1, 0.12 * k }, { 1.06, up * (1.0 + 0.92 * k), 0.08, 0.09 * k } }, 2, "coral", { d = 2 })
 				p:oval(0.62, up * (1.0 + 0.6 * k), 0.36, up * (1.0 + 0.96 * k), 0.12 * k, 0.08, 0.12, "coralPale", { d = 2 })
 				p:oval(0.92, up * (1.0 + 0.58 * k), 1.3, up * (1.0 + 0.66 * k), 0.11 * k, 0.1, 0.11, "coralPale", { d = 2 })
 			end
@@ -120,7 +120,7 @@ return function(s: Kit.Builder, tier: number?)
 				s:bone(bone, name .. (j - 1), { 0, 0.29, 0 }, { 0, 0, side * arm[4][j - 1] })
 			end
 			local w = 0.33 - j * 0.035
-			s:ball(bone, { w, 0.4, w }, { 0, 0.15, 0 }, if j >= joints - 1 then "skinPale" else "skin", { shadow = false, d = 1 })
+			s:ball(bone, { w, 0.4, w }, { 0, 0.15, 0 }, if j >= joints - 1 then "skinPale" else "skin", { shadow = false, d = if j < 4 then 1 else 2 })
 			if j > 1 and j < 6 then
 				s:ball(bone, { w * 0.55, w * 0.55, 0.07 }, { 0, 0.16, -w * 0.46 }, "sucker", { shadow = false, line = false, d = if j % 2 == 0 then 2 else 3, mat = if lit then "neon" else "smooth" })
 			end
@@ -237,14 +237,12 @@ return function(s: Kit.Builder, tier: number?)
 		-- water runs round the open shell while it casts
 		local flow = math.clamp(tide - 0.5, 0, 1.6)
 		if flow > 0.05 then
+			local flat = spine * CFrame.new(0, 0, -0.35) * CFrame.Angles(math.rad(90), 0, 0)
 			for i = 1, if d.low then 2 else 4 do
-				local points = {}
-				for k = 0, 7 do
-					local at = t * 4 + i * 1.571 - (7 - k) * 0.16
-					local r = 1.5 + flow * 0.75 + 0.14 * i
-					points[k + 1] = (spine * CFrame.new(math.cos(at) * r, math.sin(at) * r * 0.82, -0.35 + 0.25 * math.sin(at * 2 + i))).Position
-				end
-				d:path(points, 0.03, 0.2 + 0.08 * flow, if i % 2 == 0 then PALE else WATER, 0, 0.8 * power * math.min(1, flow * 1.4))
+				local cf = flat * CFrame.Angles(math.sin(t * 2 + i) * 0.14, -t * (4.4 - i * 0.4) + i * 1.571, math.cos(t * 1.7 + i) * 0.14)
+				local r, a = 1.7 + flow * 0.6 + 0.16 * i, power * math.min(1, flow * 1.4)
+				d:ring(cf, r, 0.1 + 0.03 * flow, if i % 2 == 0 then PALE else WATER, 0.85 * a, 64)
+				d:ring(cf * CFrame.Angles(0, 0.34, 0), r, 0.06, PALE, 0.7 * a, 120)
 			end
 		end
 		if spray > 0.05 then
