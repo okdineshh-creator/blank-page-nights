@@ -17,7 +17,6 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
-local Grind = require(Shared.Content.Grind)
 local Sounds = require(Shared.Content.Sounds)
 local Try = require(Shared.Util.Try)
 local Card = require(script.Card)
@@ -378,9 +377,9 @@ local function perform(result: Result, set: Stage.Stage, pen: Overlay.Overlay)
 	more = if result.source == "forge" and type(result.again) == "table" then result.again else nil
 	local again = more ~= nil or vessel and (own.torn or 0) >= Config.Vessel.pages
 	info = {
-		-- how long until a certain beast, or a certain devil. Nothing is shown for a counter that does not move
+		-- how long until a certain beast. Nothing is shown for a counter that does not move, and a devil is never certain
 		sure = if result.pity and result.before and result.pity ~= result.before
-			then { before = result.before, after = result.pity, most = if vessel then Config.Vessel.beastSure else Grind.Beast.ultraSure, devil = not vessel }
+			then { before = result.before, after = result.pity, most = Config.Vessel.beastSure, devil = false }
 			else nil,
 		again = again,
 		device = device(),

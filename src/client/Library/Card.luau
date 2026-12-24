@@ -494,7 +494,7 @@ function Card.draw(pen: Pen, show: any, info: Info)
 			local s = t - len.climb * 0.62
 			if s > 0.08 then
 				local k = lerp(2.4, 1, Ease.outCubic(at(s, 0.08, 0.24)))
-				pen:text(w / 2, h - 74, "Devil beast", { size = 62 * k, color = C.white, font = "title", alpha = at(s, 0.08, 0.16), line = show.win.color:Lerp(C.ink, 0.8), width = 5 })
+				pen:text(w / 2, h - 74, "Devil", { size = 62 * k, color = C.white, font = "title", alpha = at(s, 0.08, 0.16), line = show.win.color:Lerp(C.ink, 0.8), width = 5 })
 				pen:box(w / 2, h - 42, 260 * at(s, 0.2, 0.5), 2, show.win.color, 1, { fade = "both" })
 			end
 		elseif phase == "gift" then
