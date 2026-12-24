@@ -43,7 +43,7 @@ A devil has a Kid that floats behind the player and an Adult for the whole fight
 - A giant must not attack from inside the player: `c.start` is where the beast itself stands when an attack begins, `c.root` the player, `c.home` where the beast rests. `Steps.beyond(c, turn, far)` is a free place on the other side of the enemies.
 
 ## Neon
-Studio shows neon about half again as bright as its colour, so light colours turn white. `Painter` and `Rigs` darken it once with `Paint.glow` for everything that stands in the world. Give neon pieces their real colour and never darken them yourself. The preview tools brighten neon by the same share, so pictures come out right.
+Studio shows neon about half again as bright as its colour, so light colours turn white. `Painter` and `Rigs` darken it once with `Paint.glow` for everything that stands in the world. Materials do the opposite: of a colour, cloth keeps a sixth of the light, granite a fifth, slate and metal about 60 %. `Paint.body` gives that back in the same two places, so always choose the colour you want to see. `STRENGTH` above it turns the correction down for everything at once. Give neon pieces their real colour and never darken them yourself. The preview tools brighten neon by the same share, so pictures come out right.
 
 ## Fighting weight
 - The kit gives every blow a short stop, a shove, dust and, for heavy ones, a throw into the air. The server decides which: `hit.lift` (how heavy the blow was, 1 to 4), `hit.stagger` (a boss off balance), `miss.perfect` (a dodge at the last moment), `phase` (a boss changes).
@@ -57,6 +57,7 @@ Studio shows neon about half again as bright as its colour, so light colours tur
 - `c.enemy` = cast by an enemy, `c.arena` = the circle of the fight, `c.step` 1 to 3 and `c.heavy` = which blow of the three-beat basic attack this is.
 - Cues: time, then what, then how much. When: seconds, `"hit"`, `"each"` (every landing of an attack with several), `"last"`. What: `sound shake split flash vignette tint haze ground`, and for heavy moments `stop slow impact lines`. `flash` takes a colour name of the element (`main light deep glow`). `burst` and `number` do nothing here, the server's own hit events make the sparks and numbers.
 - **Shapes inside each other hide each other.** Neon pieces are solid light: a white core inside an orange flame is invisible. Push the inner one toward the camera: `at + (d.eye - at).Unit * size`. `Kit.After.near(d, at)` gives that direction.
+- **There is a limit for the pieces of all effects together** (`Painter.limit`, 1,500 to 3,000, on weak phones 420 to 600). It rises while pictures come fast and falls while they come late. A great scene gets its pieces first and old small effects leave for it, so a scene should stay below about 1,500 pieces to look whole everywhere. `Painter.missed` counts pieces that found no room. `tests/pieces.luau` checks it.
 - `d.eye` is the true place of the camera, also for models on cards. `d.low` is the light version: other players' books and beasts use it too. Halve the count of small pieces when it is set.
 - `Kit.Water` has a tongue, a crown, a wave, a swell, a whirl, a drill, bubbles and splashes. `tongue` and `crown` take `{ deep, main, light, foam }`, so lava and ink work as well.
 

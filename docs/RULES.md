@@ -36,7 +36,7 @@ Every enemy can leave loot on the ground. Walk over it and it flies into your ba
 - Level 1 leaves mostly rank F, and every level is a little better. Strong enemies leave more: a small knight about 0.7, a heavy one 2, a boss 5, a captain or a wild beast 9. Any piece can jump a rank, and again.
 - Every captain always leaves a **trophy**. That captain's own grimoire is forged from those.
 - **Loot belongs to the level it dropped on.** Emblems from level 1 only forge at level 1, emblems from level 2 at level 2. You can always go back to an earlier level for more. Beasts fight on every level, and every emblem can be sold.
-- The last boss of a level leaves a **Devil Emblem** in 2% of fights. No luck and no item changes that. It is the only emblem that fits every level.
+- From level 2 on, the last boss of a level leaves a **Devil Emblem** in 2% of fights. No luck and no item changes that. It is the only emblem that fits every level.
 - **The bag holds 40 pieces.** Ink buys 5 more places as often as you like. When it is full, a better piece takes the place of the worst one.
 - **Go home and the bag is safe in your chest. Fall and everything in it is lost.** The chest itself has no limit and is never touched.
 - The merchant in the lobby buys loot for ink. The price follows the level the loot is from. You can let the lower ranks sell by themselves.
@@ -57,7 +57,7 @@ The exact chance of every rank and of every beast stands beside the ring and cha
 
 **The very first beast is sure.** Right after the grimoire and the clan the chest holds 4 Paper Scraps, and the forge has only 4 sockets open, one scrap each. It takes four steps by hand: lay in, heat, strike, open. The beast belongs to your grimoire: Fire brings Ember Hound, Water brings Drownlight, Earth brings Cairnhorn, Air brings Tollwing. It always starts with rank F, so nobody has a better start than anybody else.
 
-Chances with luck 1, before any boost:
+Chances with luck 1, before any boost, with emblems from level 2 or higher. With emblems from level 1 the chance of a devil is 0%, and the ranks share the rest:
 
 | Five emblems | Luck | F | E | D | C | B | A | S | SS | Devil |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -82,6 +82,7 @@ Chances with luck 1, before any boost:
 | **Drownlight** | B | Deep Scale, Anchor Ring |
 | **Hollow Stag** | A | Old Bone, Frost Tear |
 | **Gatewarden** | S | Storm Horn, Duke's Feather |
+| **Hivecrown** | SS | Bent Gear |
 | **Duskwyrm** | SS | Ink Shard, Devil Emblem |
 
 - **Ultra Luck** gives S or SS for sure.
@@ -97,18 +98,35 @@ Chances with luck 1, before any boost:
 ### Devils
 Devils are a rank of their own, above SS. Nobody messes with them.
 
+**Devils are locked in level 1.** Emblems from level 1 never bring one. No luck, no Devil Ink, no Devil Emblem, no rebirth and no Robux changes that, not even for a strong player who comes back to level 1.
+
 | | Chance of a devil on every forge |
 |---|---|
-| Everybody, always | **0.01%, 1 in 10,000** |
+| With emblems from level 1, whatever else is used | **0%** |
+| From level 2 on: everybody, always | **0.01%, 1 in 10,000** |
 | With Devil Ink from the Robux shop, for 10 forges | **0.1%, 1 in 1,000** |
 | With five Devil Emblems in the forge, 2,000% luck or more, and Devil Ink | **10%** |
 
 - All three must come together: five Devil Emblems, 2,000% luck on the dial, and Devil Ink. Without Devil Ink the emblems change nothing. 10 such forges bring a devil in about 65.1% of cases.
 - Nothing you earn or get for free changes this chance by itself: no emblem, luck skill, Lucky Ink, Ultra Luck, hammer work, clan, ally, rebirth or gift. Nothing counts up to a devil and nothing promises one. The tests in tests/loot.luau prove it.
 - Devil Ink costs Robux and is never given away. All 10 forges together bring a devil in about 1% of cases. The shop says so before you pay, and the forge shows the chance that counts right now.
+- Nobody pays for nothing: Devil Ink is not sold before a player has reached level 2, and a forge with emblems from level 1 never uses one up. Five Devil Emblems belong to no level, so for them the highest level a player has reached counts.
 - In countries that forbid paid random items it is hidden, and everybody there keeps the normal chance.
 - A devil adds 25 times your own power straight from the forge, a beast of rank SS once. It needs no upgrade: even at the last stage of its bond an SS beast adds 2 times.
 - So far: Naberius with the grimoire Black Window, Infernal Overlord with the grimoire Cinderbound. You never get one twice until you have them all.
+
+### Beasts that follow you home
+When a boss falls, a beast can follow you home. In the middle of a level that happens in 6% of fights, after the last boss in 14%. The first last boss you ever beat always brings one. Who it is:
+
+| Tier | Chance | Beasts | Fights with this share of your power |
+|---|---|---|---|
+| Common | 60% | opens when every tier has a finished beast | 28% |
+| Uncommon | 25% | opens when every tier has a finished beast | 40% |
+| Rare | 11% | opens when every tier has a finished beast | 58% |
+| Legendary | 4% | opens when every tier has a finished beast | 80% |
+
+- Luck, inks, clans, passes and Robux change none of these chances, and none of these beasts is a devil. The server decides, and the beast is saved at once.
+- A second one of the same kind makes yours stronger, as in the forge.
 
 ### Grimoires
 These always work, no luck needed.
@@ -185,6 +203,7 @@ Your luck starts at 1. It grows with the Luck skill (5% each), with every enemy 
 | **The Blank Book** | Mythic | Ink | It is waiting for you to finish |
 | **Cinderbound** | Mythic | Fire | Everything it burned is still inside |
 | **Black Window** | Mythic | Frost | Do not lean out of it |
+| **Hollow Hive** | Mythic | Earth | Every word in it has wings |
 
 Rarity multiplies your power: common 1, uncommon 1.2, rare 1.6, epic 2.3, legendary 3.5, mythic 6. Ink raises the book level, and that level belongs to you, so a new book is never weaker. The cover changes at book level 5, 10, 15, 20.
 
@@ -220,6 +239,7 @@ One beast walks at your side and fights by itself. Its special and its ultimate 
 | **Hollow Stag** | Epic | Frost | Hunters shot it a hundred years ago. It came back for the arrows | Ghost Herd | The Last Winter |
 | **Gatewarden** | Legendary | Storm | It stood at the wall for a thousand years and counted everyone who went through | Portcullis | Nobody Passes |
 | **Duskwyrm** | Mythic | Ink | It wrote the first evening. It has been angry about every morning since | Falling Night | The First Night |
+| **Hivecrown** | Mythic | Earth | You heard one fly and thought nothing of it. It was counting you | Two Stings | Only One Fly |
 | **Naberius** | Mythic | Frost | Every window is his. He looks out of the one you just closed. | Shut the Box | The Smallest Room |
 | **Infernal Overlord** | Mythic | Fire | They crowned it for the fire. The crown broke. The fire did not go out. | Crown of Cinders | Burn the Page |
 

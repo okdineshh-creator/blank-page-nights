@@ -54,26 +54,27 @@ Only the owner of the project says yes to going public.
 
 ## 7. Speed
 
-Limits for one area, chosen so that a phone with 2 GB of memory can play. Weighed on 25 Dec, 02:55 IST. The tool: `tools/bin/rojo build default.project.json -o dist/game.rbxl && tools/bin/lune run tools/lune/weigh` (3 seconds). A `!` in its table marks what is over.
+Limits for one area, chosen so that a phone with 2 GB of memory can play. Weighed on 25 Dec, 04:55 IST. The tool: `tools/bin/rojo build default.project.json -o dist/game.rbxl && tools/bin/lune run tools/lune/weigh` (3 seconds). A `!` in its table marks what is over.
 
 | | Limit | Chimewick | Paperwood | Kiln Deep | Saltstair | Kite Reach | Mirrorwinter |
 |---|---|---|---|---|---|---|---|
-| Shapes | 8,000 | 8,080 | 6,952 | 5,050 | 6,249 | 4,120 | 6,794 |
-| Shapes on a weak phone | 4,500 | 4,631 | 3,758 | 3,254 | 4,093 | 2,603 | 3,140 |
-| Triangles | 300,000 | 184,000 | 114,000 | 73,000 | 102,000 | 80,000 | 118,000 |
-| Shapes with a shadow | 2,000 | 1,871 | 1,875 | 988 | 1,522 | 851 | 1,453 |
-| Lamps | 30 | 30 | 29 | 30 | 26 | 11 | 11 |
-| Emitters | 15 | 18 | 10 | 18 | 17 | 5 | 12 |
+| Shapes | 8,000 | 8,137 | 7,619 | 5,482 | 6,757 | 5,676 | 7,666 |
+| Shapes on a weak phone | 4,500 | 4,419 | 3,947 | 3,859 | 4,396 | 3,019 | 3,400 |
+| Triangles | 300,000 | 173,000 | 124,000 | 78,000 | 114,000 | 94,000 | 125,000 |
+| Shapes with a shadow | 2,000 | 1,714 | 1,919 | 1,119 | 1,531 | 864 | 1,540 |
+| Lamps | 30 | 34 | 30 | 30 | 26 | 13 | 12 |
+| Emitters | 15 | 19 | 10 | 18 | 17 | 7 | 12 |
 
 - Roblox advises at most 500,000 triangles and 500 draw calls on the screen, so triangles are far below. No lamp casts shadows. Areas are 1,500 studs apart and loading reaches 1,024, so only one of them is in memory.
-- Slightly over and left as it is: Chimewick by 1 to 3 %, a few emitters, and about 2,150 glowing pieces, because those letters and rings are what makes the look. Weak phones drop small pieces, lamps and emitters by themselves.
+- Slightly over and left as it is: Chimewick by 2 % and four lamps, a few emitters, and about 2,110 glowing pieces, because those letters and rings are what makes the look. Weak phones drop small pieces, lamps and emitters by themselves.
 - Twenty players in one place, each with robe, bond armour, book and devil, measured again at 04:22 IST with the new cape: 3,093 parts move in a picture on a normal device, 1,863 on a weak phone. A device that struggles goes down by itself: far figures lose detail first, everybody's own figure and the nearest ones stay complete. The tool: `tools/bin/lune run tools/lune/load 20` or `20 low`.
+- Effects have a limit of their own that follows the device: 1,800 pieces at the start, up to 3,000 at 55 or more pictures a second, 1,500 below 45, and 420 to 600 on a weak phone. While a great scene plays and pieces are missing, the oldest small effects leave first. Warnings of enemy attacks always stay.
 - The busiest picture of a whole fight with the Overlord, ultimate and boss included, had about 5,500 moving pieces.
 - Not known until section 10 is done: frames per second on a real phone.
 
 ## 8. Cheating
 
-Everything a player's device can send goes through one list (`src/shared/Requests`, 38 messages) and one guard on the server. `tests/hostile` plays a cheater: rubbish of 40 kinds in every message, in the lobby, at a wall, in a fight and after falling; a thousand messages at once; spells from 400 studs away; selling what is not there; rolling, rebirth and codes twice; messages after leaving. 164 checks, no hole found: no ink, loot, book, beast, luck or power comes out of any of it, and the save stays in order. Damage, loot, forging, training, luck and purchases are all worked out on the server.
+Everything a player's device can send goes through one list (`src/shared/Net.luau` and `src/shared/Requests`, 43 messages) and one guard on the server. `tests/hostile` plays a cheater: rubbish of 40 kinds in every message, in the lobby, at a wall, in a fight and after falling; a thousand messages at once; spells from 400 studs away; selling what is not there; training at stations that are not paid for; wearing a look that was not earned; rolling, rebirth and codes twice; messages after leaving. 182 checks, no hole found: no ink, loot, book, beast, luck or power comes out of any of it, and the save stays in order. Damage, loot, forging, training, luck and purchases are all worked out on the server.
 
 Known, and left as it is:
 
@@ -92,13 +93,13 @@ Known, and left as it is:
 Only these things cannot be tested without Studio or a phone. Do them with the newest file in the play folder.
 
 1. **The game checks itself (3 minutes).** Press **Play**, click **TEST** on the left edge, then **Check the whole game (2 min)**. Hands off until a page says "Check finished". Take a screenshot of that page. It shows the pictures per second, the work for the graphics chip and every error.
-2. **How it feels (3 minutes).** Stop, press **Play** again, choose a grimoire and a clan, follow the line, win two waves, go home. Does the camera follow well? Is walking and dodging quick enough? Is anything in the way?
+2. **How it feels (3 minutes).** Stop, press **Play** again and start like a new player: choose a grimoire, win the short first fight, choose a clan, forge the first beast, follow the line to the wall, win two waves, go home, then look at one shop and at Power Level Grinding. Is it always clear what to do next? Does the camera follow well? Is walking and dodging quick enough? Is anything in the way?
 3. **On a phone screen (2 minutes).** Above the picture click **Phone** (if the bar is missing: **File**, **Beta Features**, **New Device Simulator**, restart). Take one screenshot in the lobby, one in a fight, one of the open book.
 4. **Two players (2 minutes).** At the top left choose **Server & Clients**, two clients, press **Play**. Go to the lobby with both. Does each see the other's robe, grimoire and beast? **End Session** closes everything.
 
 Later, when the game is published and still private, five minutes on a real phone:
 
-5. Open it in the Roblox app, in the menu switch **Performance Stats** on, and play one fight with a devil. Good is 30 pictures a second or more. Note the memory too.
+5. Open it in the Roblox app, in the menu switch **Performance Stats** on, and play one level with its boss and an ultimate. Good is 30 pictures a second or more. Note the memory too.
 6. Leave in the middle of a fight and join again: power, ink and the loot in the bag are still there.
 7. There is no TEST tab. With a keyboard, K, J and L do nothing.
 8. The sounds play, and one purchase of a pass and of a product arrives once.
