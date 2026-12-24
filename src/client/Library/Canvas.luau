@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Emits: { [string]: any } = require(ReplicatedStorage.Shared.Kit.Emits) :: any
+local Paint = require(ReplicatedStorage.Shared.Looks.Areas.Paint)
 
 local ANG = CFrame.Angles
 local LIE = ANG(0, 0, math.pi / 2) -- cylinder parts lie along x, ours stand
@@ -253,8 +254,16 @@ function Canvas.finish(self: Canvas)
 end
 
 -- in whole steps, so that a part gives back exactly the colour it was given
+local function steps(color: Color3, k: number): Color3
+	return Color3.fromRGB(math.round(color.R * 255 * k), math.round(color.G * 255 * k), math.round(color.B * 255 * k))
+end
 function Canvas.shine(color: Color3): Color3
-	return Color3.fromRGB(math.round(color.R * 255 * SHINE), math.round(color.G * 255 * SHINE), math.round(color.B * 255 * SHINE))
+	return steps(color, SHINE)
+end
+-- What a part is painted so that it looks like the colour in the plan. Stone, wood, cloth and iron swallow light in Studio
+-- (measured), so they are painted brighter, by the same rule as every creature, robe and book in the game
+function Canvas.paint(color: Color3, mat: string): Color3
+	return if mat == "neon" then Canvas.shine(color) else steps(Paint.body(color, mat), 1)
 end
 
 local function put(self: Canvas, kind: string, mat: string, cf: CFrame, size: Vector3, color: Color3, alpha: number)
@@ -274,7 +283,7 @@ local function put(self: Canvas, kind: string, mat: string, cf: CFrame, size: Ve
 	if not item then
 		local part = Canvas.part(kind, mat)
 		part.Size = size
-		part.Color = if mat == "neon" then Canvas.shine(color) else color
+		part.Color = Canvas.paint(color, mat)
 		part.Parent = self.folder
 		item = { part = part, size = size, color = color, clear = 0 }
 		pool.list[n] = item
@@ -287,7 +296,7 @@ local function put(self: Canvas, kind: string, mat: string, cf: CFrame, size: Ve
 	if item.color ~= color then
 		self.sets += 1
 		item.color = color
-		item.part.Color = if mat == "neon" then Canvas.shine(color) else color
+		item.part.Color = Canvas.paint(color, mat)
 	end
 	local clear = math.floor((1 - alpha) * 40 + 0.5) / 40
 	if item.clear ~= clear then

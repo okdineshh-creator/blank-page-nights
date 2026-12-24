@@ -13,7 +13,7 @@ local Wins = require(script.Parent.Wins)
 
 type Sheet = Kit.Sheet
 type Canvas = Canvas.Canvas
-type Rigid = { root: BasePart, coats: { [string]: { BasePart } }, plain: { [string]: Color3 }, mats: { [BasePart]: Enum.Material }, paint: string, themes: { [string]: Set.Paint }, away: boolean }
+type Rigid = { root: BasePart, coats: { [string]: { BasePart } }, plain: { [string]: Color3 }, mats: { [BasePart]: string }, paint: string, themes: { [string]: Set.Paint }, away: boolean }
 type Limb = { part: BasePart, bone: number, offset: CFrame, shape: any, color: Color3, blank: Color3, seen: boolean }
 type Body = { sheet: Sheet, limbs: { Limb }, model: Model, line: Highlight?, away: boolean }
 -- somebody on stage: the winner, or the grimoire that came with a devil
@@ -104,7 +104,7 @@ end
 
 local function dress(part: BasePart, shape: any, color: Color3)
 	part.Size = if shape.kind == "cyl" then Vector3.new(shape.size.Y, shape.size.X, shape.size.Z) else shape.size
-	part.Color = if shape.mat == "neon" then Canvas.shine(color) else color
+	part.Color = Canvas.paint(color, shape.mat)
 	part.Transparency = 1 - shape.a
 end
 
@@ -145,7 +145,7 @@ local function rigid(self: Stage, name: string, sheet: Sheet, themes: { [string]
 					piece.plain[s.color] = color
 				end
 				table.insert(coat, part)
-				piece.mats[part] = part.Material
+				piece.mats[part] = s.mat
 			end
 			breathe(self)
 		end
@@ -163,15 +163,13 @@ local function paint(piece: Rigid, name: string?)
 	for color, parts in piece.coats do
 		local coat = theme and theme[color]
 		local c = if coat then coat.color else piece.plain[color]
-		local lit = Canvas.shine(c)
 		for _, part in parts do
-			local mat = if coat and coat.neon then Enum.Material.Neon else piece.mats[part]
-			local own = if mat == Enum.Material.Neon then lit else c
-			if part.Color == own and part.Material == mat then
-				break -- already wears it, and so do the others
+			local word = if coat and coat.neon then "neon" else piece.mats[part]
+			local own, mat = Canvas.paint(c, word), Canvas.material(word)
+			if part.Color ~= own or part.Material ~= mat then
+				part.Color = own
+				part.Material = mat
 			end
-			part.Color = own
-			part.Material = mat
 		end
 	end
 end
@@ -221,7 +219,7 @@ local function body(self: Stage, name: string, sheet: Sheet, detail: number, sca
 				offset += offset.Position * (scale - 1)
 			end
 			local blank = sheet.blank[s.color] or Kit.Sheet.drain(color)
-			table.insert(limbs, { part = part, bone = s.bone, offset = offset, shape = s, color = color, blank = if s.mat == "neon" then color else blank, seen = true })
+			table.insert(limbs, { part = part, bone = s.bone, offset = offset, shape = s, color = Canvas.paint(color, s.mat), blank = Canvas.paint(if s.mat == "neon" then color else blank, s.mat), seen = true })
 			breathe(self)
 		end
 	end

@@ -32,7 +32,7 @@ end
 Ranks.devil = { id = "devil", name = "Devil", color = if Content.devil then Content.devil.color else Theme.hex("E3122E"), order = 6 } :: Step
 
 -- The great devils. Each comes in colours of its own and under its own sign, and the whole library turns to them.
--- sign: fire, swarm (flies), feather (the moon and dark feathers), scale (serpents), blade (a fan of burning blades),
+-- sign: fire, feather (the moon and dark feathers), scale (serpents), blade (a fan of burning blades),
 -- window (lit windows in the dark, and rooms inside of rooms).
 export type Look = {
 	id: string,
@@ -47,14 +47,13 @@ export type Look = {
 }
 local DEVILS: { [string]: { string } } = {
 	overlord = { "FF3B1F", "FFD9A8", "FFA63D", "4A0A08", "fire", "Lord of Hellfire" },
-	beelzebub = { "A4E02A", "F4FFC8", "D2FA6A", "16330A", "swarm", "Lord of Flies" },
 	lilith = { "8E75FF", "F5F0FF", "C6B8FF", "1E1450", "feather", "Queen of the Night" },
 	astaroth = { "2FE3B0", "E2FFF4", "8CFFE0", "06382F", "scale", "Duke of Vipers" },
 	naberius = { "4A66FF", "CBD8FF", "869FFF", "0E1236", "window", "Keeps the smallest room" },
 	adramelech = { "FFAE2B", "FFF8E2", "FFE28A", "4A2A06", "blade", "The Sun Chancellor" },
 }
 -- a devil that has no entry yet goes by its element
-local SIGNS: { [string]: string } = { fire = "fire", earth = "scale", water = "scale", storm = "blade", glass = "blade", frost = "feather", air = "feather", ink = "swarm", sound = "swarm", paper = "feather" }
+local SIGNS: { [string]: string } = { fire = "fire", earth = "scale", water = "scale", storm = "blade", glass = "blade", frost = "feather", air = "feather", ink = "feather", sound = "blade", paper = "feather" }
 local FILL = 0.46 -- how bright the light of the hall may be, 0 to 1
 local function weight(c: Color3): number
 	return 0.299 * c.R + 0.587 * c.G + 0.114 * c.B

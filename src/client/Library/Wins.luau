@@ -206,6 +206,25 @@ local function entrance(sheet: Sheet): number
 	return from
 end
 
+-- How high a creature really reaches when it stands there, horns and hovering included. Its own height also counts wings
+-- that it spreads now and then.
+local tops: { [Sheet]: number } = {}
+local function reach(sheet: Sheet): number
+	if not tops[sheet] then
+		local pose, top = Kit.Pose.new(sheet), 1
+		pose:play("idle", { fade = 0 })
+		pose:update(CFrame.new(), 1 / 60)
+		for _, shape in sheet.shapes do
+			if shape.on ~= "big" and shape.on ~= "drained" then
+				local at, half = pose.world[shape.bone] * shape.offset, shape.size / 2
+				top = math.max(top, at.Position.Y + math.abs(at.RightVector.Y) * half.X + math.abs(at.UpVector.Y) * half.Y + math.abs(at.LookVector.Y) * half.Z)
+			end
+		end
+		tops[sheet] = top
+	end
+	return tops[sheet]
+end
+
 -- Which clip a winner plays: "climb" while it comes out of the ink, "arrive" when its colour floods in, "joy" and "calm" while its card is up.
 -- The second value is where in the clip to start.
 function Wins.clip(kind: string, moment: string, sheet: Sheet): (string?, number)
@@ -328,6 +347,8 @@ function Wins.read(item: Item): Win
 	else
 		if win.devil then
 			win.scale = math.clamp(11 / math.max(1, sheet.height), 0.8, 2.2) -- it towers over everything else
+		else
+			win.scale = math.clamp(13.5 / reach(sheet), 0.7, 1) -- the greatest beasts would not fit in the picture
 		end
 		win.tall, win.wide = math.clamp(sheet.height * win.scale, 2, 12), math.clamp(sheet.radius * win.scale, 1.2, 8)
 	end

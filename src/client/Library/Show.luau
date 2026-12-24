@@ -790,7 +790,7 @@ function Show.update(self: Show, dt: number)
 			hand:cue("giftclip", "arrive")
 			hand:cue("sound", "library.colour", 1)
 			hand:cue("sound", gift.sting, 1)
-			hand:cue("flash", gift.color, 0.3)
+			hand:cue("flash", self:color(), 0.3) -- the book is the devil's: its own light, not that of the rarity
 			hand:cue("shake", 0.4)
 		end
 		if self.t >= len.gift then

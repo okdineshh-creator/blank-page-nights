@@ -1,7 +1,7 @@
 --!strict
 -- What only a devil brings: eyes in the dark shelves, a tear in the air and the hands that open it, broken ground, the sun
 -- behind its back, what flies through the air around it, and the chains on its grimoire. Every great devil has a look of its
--- own (Ranks.look): hellfire, flies, the moon and black feathers, serpents, a fan of burning blades, or windows at night.
+-- own (Ranks.look): hellfire, the moon and black feathers, serpents, a fan of burning blades, or windows at night.
 -- Show.luau says when, this file says how it looks. No instances here.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
@@ -76,18 +76,7 @@ end
 -- One eye that looks to -z, in the manner of its owner. w = how wide, lid = 0 shut to 1 open, side = 1 or -1
 local function eye(d: Draw, cf: CFrame, w: number, lid: number, look: Look, side: number, alpha: number)
 	local sign = look.sign
-	if sign == "swarm" then -- round, and full of cells
-		d:ball(cf, V3(0.96, 1 * lid, 0.3) * w, look.deep:Lerp(look.color, 0.3), alpha)
-		if d.low or w < 1.4 then
-			d:ball(cf * CF(-side * 0.09 * w, 0.06 * w * lid, -0.1 * w), V3(0.56, 0.6 * lid, 0.24) * w, look.color, alpha)
-		else
-			for i = 0, 6 do -- one in the middle, six around it, brighter on the side of the light
-				local a = i / 6 * 2 * pi
-				local far = if i == 0 then 0 else 0.3
-				d:ball(cf * CF(far * sin(a) * w, far * cos(a) * w * lid, -0.12 * w), V3(0.25, 0.25 * lid, 0.12) * w, look.color:Lerp(look.hot, if i == 0 then 0.1 else 0.3 + 0.3 * cos(a)), alpha)
-			end
-		end
-	elseif sign == "feather" then -- the eye of an owl
+	if sign == "feather" then -- the eye of an owl
 		d:ball(cf, V3(0.86, 0.86 * lid, 0.28) * w, look.flame, alpha)
 		d:ball(cf * CF(0, 0, -0.1 * w), V3(0.42, 0.42 * lid, 0.26) * w, BLACK, alpha, "smooth")
 	elseif sign == "window" then -- not an eye: a light goes on behind a window
@@ -125,22 +114,6 @@ function Devil.eyes(d: Draw, t: number, clock: number, look: Look, alpha: number
 	end
 end
 
--- the cells of a fly's eye: a hexagon of round cells with n rings around the middle one
-local combs: { [number]: { { number } } } = {}
-local function comb(n: number): { { number } }
-	if not combs[n] then
-		local out = {}
-		for q = -n, n do
-			for p = math.max(-n, -q - n), math.min(n, n - q) do
-				local x, y = (q + p / 2) / (n + 0.6), p * 0.866 / (n + 0.6)
-				table.insert(out, { x, y, math.sqrt(x * x + y * y), rand(q * 3.1 + p * 7.7) })
-			end
-		end
-		combs[n] = out
-	end
-	return combs[n]
-end
-
 -- One big eye opens in the ink and finds the camera. root = the vessel
 function Devil.stare(d: Draw, root: CFrame, t: number, clock: number, look: Look)
 	local open = Ease.back(at(t, 1.75, 1.95)) * (if t > 2.45 and t < 2.55 then 0.1 else 1)
@@ -156,18 +129,7 @@ function Devil.stare(d: Draw, root: CFrame, t: number, clock: number, look: Look
 	if sign ~= "window" then
 		d:ball(mid * CF(0, 0, 0.15), V3(6.1, 4.3 * open, 0.8), COAL, 1, "smooth")
 	end
-	if sign == "swarm" then
-		d:ball(mid, V3(5.5, 3.9 * open, 0.9), look.deep, 1, "smooth")
-		for _, cell in comb(if d.low then 2 else 3) do
-			-- the cells that see you go dark, the light runs away from them
-			local px, py = cell[1] * 2.7, cell[2] * 1.9
-			local far = math.sqrt((px - x) ^ 2 + (py - y) ^ 2)
-			local lit = math.clamp(far / 1.3 - 0.4, 0, 1) * (0.72 + 0.28 * sin(far * 3 - clock * 6))
-			local z = -0.5 * math.sqrt(math.max(0, 1 - cell[3] ^ 2))
-			local bright = floor(lit * 6) / 6 * (0.85 + 0.15 * beat)
-			d:ball(mid * CF(px, py * open, z), V3(0.68, 0.6 * open, 0.3) * (if d.low then 1.3 else 1), look.deep:Lerp(color, bright):Lerp(hot, 0.35 * bright ^ 4), 1)
-		end
-	elseif sign == "feather" then
+	if sign == "feather" then
 		d:ball(mid, V3(4.6, 4.5 * open, 0.9), color, 1)
 		d:ball(mid * CF(x * 0.7, y, -0.16), V3(3.7, 3.7 * open, 0.8), look.flame:Lerp(hot, 0.5), 1)
 		local wide = lerp(1.1, 1.9, found) + 0.5 * beat
@@ -313,7 +275,6 @@ end
 type Hand = { n: number, wide: number, long: number, claw: number, high: number, gap: number }
 local HANDS: { [string]: Hand } = {
 	fire = { n = 4, wide = 1.6, long = 4, claw = 3.1, high = 2.4, gap = 2.15 },
-	swarm = { n = 3, wide = 0.75, long = 6.2, claw = 2.6, high = 4.6, gap = 3 }, -- the legs of an insect
 	feather = { n = 3, wide = 1.15, long = 4.4, claw = 4.4, high = 2.6, gap = 2.8 }, -- the talons of an owl
 	scale = { n = 4, wide = 1.35, long = 4.2, claw = 2.8, high = 2.1, gap = 2 },
 	blade = { n = 4, wide = 1.4, long = 3.6, claw = 5, high = 2, gap = 2.2 }, -- gauntlets that end in swords
@@ -351,11 +312,7 @@ function Devil.hands(d: Draw, edge: Edge, grip: number, clock: number, look: Loo
 				limb(knuckle, tip, h.wide * 0.94)
 				local claw = (V3(s * 0.8, -0.42, 0.35)).Unit
 				d:cone(along(tip - claw * 0.3, claw), 0.39 * h.wide * g, h.claw * g, if sign == "blade" then look.hot else look.color:Lerp(look.hot, 0.3))
-				if sign == "swarm" and not d.low then
-					for q = 1, 3 do -- bristles
-						d:cone(along(base:Lerp(knuckle, q * 0.27), V3(s * 0.2, 1, -0.4)), 0.1, 1.3 * g, COAL)
-					end
-				elseif sign == "scale" and not d.low then
+				if sign == "scale" and not d.low then
 					d:ball(along((knuckle + tip) / 2 + V3(0, 0.3, -0.5), tip - knuckle), V3(h.wide * 0.8, (tip - knuckle).Magnitude * 0.7, 0.3), look.color:Lerp(BLACK, 0.45), 1, "smooth")
 				end
 			end
@@ -427,7 +384,7 @@ function Devil.ground(d: Draw, s: number, clock: number, look: Look, calm: boole
 	local mid = V3(0, Set.BookTop + 0.1, 0)
 	Blaze.char(d, mid, 5.4 * Ease.outCubic(at(s, 0, 0.3)), 0.8, 2)
 	Blaze.veins(d, mid + V3(0, 0.08, 0), 8.6, 1.5 * Ease.outCubic(at(s, 0, 0.42)), { arms = if d.low then 6 else 8, steps = 4, seed = 6, wide = 0.036, heat = 0.62 + 0.38 * math.exp(-s * 1.4), t = if calm then 0 else clock, tone = tone })
-	if look.sign ~= "fire" and look.sign ~= "swarm" then
+	if look.sign ~= "fire" then
 		local n = if d.low then 5 else 9
 		for i = 1, n do
 			local a = lerp(-1.9, 1.9, (i - 1) / (n - 1)) + (rand(i * 3.7) - 0.5) * 0.2
@@ -457,31 +414,6 @@ end
 -- a place around c. a = the angle from the top, z = how far behind it
 local function rim(c: Vector3, a: number, r: number, z: number): Vector3
 	return c + V3(sin(a) * r, cos(a) * r, z)
-end
-
--- one fly, or only its body when there are many
-local function fly(d: Draw, p: Vector3, way: Vector3, size: number, clock: number, i: number, look: Look)
-	local cf = CFrame.lookAt(p, p + way)
-	d:ball(cf, V3(0.6, 0.55, 1) * size, BLACK, 1, "smooth")
-	if not d.low then
-		d:ball(cf * CF(0, 0.05 * size, -0.5 * size), 0.44 * size, look.color)
-		local beat = 0.5 * sin(clock * 60 + i * 2)
-		for side = -1, 1, 2 do
-			d:ball(cf * ANG(0, side * -0.5, side * (0.35 + beat)) * CF(side * 0.62 * size, 0.1 * size, 0.2 * size), V3(1.15, 0.06, 0.5) * size, look.flame, 0.4)
-		end
-	end
-end
--- a cloud of them around a place. Each one flies its own crooked ring
-local function swarm(d: Draw, c: Vector3, n: number, r: number, high: number, size: number, clock: number, look: Look, x: number)
-	for i = 1, n do
-		local s = clock * (0.9 + 0.7 * rand(i * 2.7)) * (if i % 2 == 0 then 1 else -1) + i * 2.4
-		local function place(t: number): Vector3
-			local far = r * (0.75 + 0.5 * rand(i * 5.3) + 0.12 * sin(t * 2.3 + i))
-			return c + V3(sin(t) * far, high * (rand(i * 7.9) - 0.5 + 0.16 * sin(t * 1.7 + i * 3)), cos(t) * far * 0.8)
-		end
-		local p = place(s)
-		fly(d, p, place(s + (if i % 2 == 0 then 0.05 else -0.05)) - p, size * (0.7 + 0.7 * rand(i * 3.9)) * x, clock, i, look)
-	end
 end
 
 -- a viper that lies along the rim. a = where its head is, turn = which way it looks
@@ -533,31 +465,6 @@ function SUN.fire(d: Draw, c: Vector3, r: number, clock: number, x: number, look
 	end
 	d:emit("blaze", CF(c + V3(0, r * 0.75, 2)), V3(r * 1.5, r * 0.3, 0.6), r / 3.6, 1.1 * x, tone.pour)
 	d:emit("embers", CF(c + V3(0, 0, 1.4)), V3(r * 2.2, r * 1.6, 1), 1.8, 1.6 * x)
-end
-
--- the eye of a fly, as big as a house. Light runs through its cells, brightest in the middle: something black stands there
-function SUN.swarm(d: Draw, c: Vector3, r: number, clock: number, x: number, look: Look)
-	d:disc(face(c + V3(0, 0, 1)), r * 1.1, BLACK:Lerp(look.deep, 0.2), x)
-	d:disc(face(c + V3(0, 0, 0.6)), r * 1.01, look.deep:Lerp(look.color, 0.16), x)
-	local cells = if d.low then 2 else 4
-	local size = r / (cells + 0.6) * 0.47
-	for _, cell in comb(cells) do
-		local f = cell[3]
-		local open = Ease.back(at(x, f * 0.5, f * 0.5 + 0.5))
-		if open > 0.02 then
-			-- the cells lie on a dome: closer together and smaller near the edge
-			local k = 1 - 0.1 * f * f
-			local lit = (0.5 + 0.5 * sin(f * 7 - clock * 2.6 + cell[4] * 1.4)) ^ 3
-			local near = math.min(1, math.sqrt(cell[1] ^ 2 + (cell[2] - 0.3) ^ 2)) -- to the place behind its head
-			d:disc(face(c + V3(cell[1] * r * k, cell[2] * r * k, 0)), size * (1 - 0.22 * f * f) * open, look.deep:Lerp(look.color, 0.85 - 0.55 * near):Lerp(look.color:Lerp(look.hot, 0.7 * (1 - near)), floor(lit * 6) / 6), 1)
-		end
-	end
-	local n = if d.low then 10 else 26
-	for i = 1, n do
-		local a = i / n * 2 * pi + 0.03 * sin(clock * 5 + i)
-		d:cone(along(rim(c, a, r * 1.05, 1), V3(sin(a), cos(a), 0)), r * 0.022, r * (0.16 + 0.22 * rand(i * 3.3)) * x, BLACK)
-	end
-	swarm(d, c + V3(0, 0, 1), if d.low then 6 else 16, r * 1.55, r * 0.9, r * 0.075, clock, look, x)
 end
 
 -- the full moon, and a fan of black feathers that opens behind it
@@ -705,12 +612,6 @@ function AIR.fire(d: Draw, o: Place, look: Look)
 	d:emit("blaze", CF(0, o.y + 0.2, o.r * 0.55), V3(o.r * 2.3, 0.3, o.r * 0.5), 1.5, 1.3 * on, Devil.tone(look).pour)
 	d:emit("embers", CF(0, o.y + 1, 0), V3(o.r * 3, 1, o.r * 2), 1.5, 2 * on)
 	d:emit("soot", CF(0, o.y + o.top * 0.9, o.r), V3(o.r * 2.4, 1, 2), 1.5, 0.7 * on)
-end
-function AIR.swarm(d: Draw, o: Place, look: Look)
-	local on = Ease.outCubic(at(o.s, 0, 0.7))
-	swarm(d, V3(0, o.y + o.top * 0.55, 0), if d.low then 9 else 26, o.r * lerp(0.5, 1.7, on), o.top * 1.15, 0.5, o.clock, look, math.min(1, on * 3))
-	d:emit("mist", CF(0, o.y + 0.5, 0), V3(o.r * 3, 0.6, o.r * 2), 1.7, 1.5 * on, run(look.haze:Lerp(BLACK, 0.35), look.deep))
-	d:motes(CF(0, o.y, 0), o.clock, { n = 14, radius = o.r * 1.2, height = o.top * 0.9, color = look.flame, size = 0.24, period = 2.2, spin = 0.3, alpha = on, seed = 6 })
 end
 function AIR.feather(d: Draw, o: Place, look: Look)
 	local on = at(o.s, 0, 0.6)

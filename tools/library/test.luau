@@ -417,10 +417,10 @@ run("real", function()
 	end
 	-- one in ten thousand by itself, so the odds are turned up for this one forge
 	local Grind = p.sim:need("ReplicatedStorage/Shared/Content/Grind")
-	local odds = Grind.Beast.devilChance
-	Grind.Beast.devilChance = 100
+	local odds, from = Grind.Beast.devilChance, Grind.Beast.devilFrom
+	Grind.Beast.devilChance, Grind.Beast.devilFrom = 100, 0 -- and the lock on the first level is off
 	show = forge("the devil", "beast.F", 1, "none") -- out of the poorest forge there is
-	Grind.Beast.devilChance = odds
+	Grind.Beast.devilChance, Grind.Beast.devilFrom = odds, from
 	if show then
 		print(string.format("  the devil: %.1f s", finish("the devil", "See its grimoire")))
 		check("the devil has to come", show.win.devil and Grind.Beast.devils[show.win.id] ~= nil, show.win.id)

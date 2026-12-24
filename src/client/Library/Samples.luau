@@ -80,7 +80,8 @@ local function gather(): { Sample }
 	for kind, all in { beast = Content.beast, ally = Content.knight, book = Content.book } :: { [string]: { [string]: any } } do
 		local ids = {}
 		for id in all do
-			if finished(kind, id) and not Grind.Beast.devils[id] and not all[id].withBeast then
+			-- of the beasts only those that come out of the forge: some are enemies only, some follow a player home after a boss
+			if finished(kind, id) and not Grind.Beast.devils[id] and not all[id].withBeast and (kind ~= "beast" or born[id]) then
 				table.insert(ids, id)
 			end
 		end
@@ -88,8 +89,7 @@ local function gather(): { Sample }
 		for i, id in ids do
 			local item: Wins.Item = { kind = kind, id = id, isNew = true, star = 0 }
 			if kind == "beast" then
-				local can = born[id] or { "C" }
-				item.rank = can[i % #can + 1]
+				item.rank = born[id][i % #born[id] + 1]
 			end
 			local size = sizes[Wins.read(item).order]
 			if size then
