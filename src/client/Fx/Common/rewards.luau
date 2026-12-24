@@ -15,6 +15,7 @@ local UP = S.UP
 local TAU = 2 * math.pi
 local GOLD, GOLD_PALE, GOLD_DEEP = S.gold, Color3.fromHex("FFE3A0"), Color3.fromHex("8A5A1C")
 local INK, INK_LIGHT = Color3.fromHex("4B3A9E"), Color3.fromHex("B7A6FF")
+local DUST, DUST_PALE = Color3.fromHex("8E8474"), Color3.fromHex("CFC6B4")
 local PAGE, PAGE_EDGE = Color3.fromHex("F3E9D2"), Color3.fromHex("C1343C")
 
 local function flat(at: Vector3, lift: number?): CFrame
@@ -218,6 +219,14 @@ local function step(d: Draw, t: number, c: Cast)
 	S.blot(d, c.to, 0.62 * Ease.outQuint(math.min(1, t / 0.1)) * shut, c.color.main, 1, c.seed, 3)
 end
 
+-- You land after a jump: dust runs outward over the floor. c.power says how hard, 0 to 1.
+local function touch(d: Draw, t: number, c: Cast)
+	local x = Ease.at(t, 0, 0.42)
+	local wide = 2.2 + 2.6 * c.power
+	d:ring(flat(c.to), wide * Ease.outCubic(x), 0.7 * (1 - x), DUST_PALE, 0.7 * (1 - x))
+	S.soft(d, c, t, 0, "dust", c.to + UP * 0.2, { n = if c.low then 6 else 14, size = 2 + 1.4 * c.power, colors = { DUST_PALE, DUST }, wide = Vector3.new(1.2, 0.2, 1.2), speed = { 5, 9 + 6 * c.power }, life = { 0.4, 0.74 }, rise = 1.2, see = 0.8, seed = c.seed })
+end
+
 return {
 	inkDrop = {
 		length = lastArrival,
@@ -247,4 +256,5 @@ return {
 	up = { length = 1.1, draw = up, cues = { { 0, "sound", "up" } } },
 	heal = { length = 0.9, draw = heal, cues = { { 0, "sound", "heal" } } },
 	step = { length = 0.9, draw = step },
+	touch = { length = 0.75, draw = touch, cues = { { 0, "sound", "me.cape" } } },
 }

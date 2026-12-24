@@ -17,6 +17,7 @@ local Heard = require(script.Parent.Heard)
 
 local CROWD = 5 -- this many hits at once are drawn in full, the next ones small, after twice as many only the number
 local STRIDE = 5.4 -- studs between footsteps
+local LANDING = 26 -- studs a second: slower falls, like a stair, make no dust
 
 local Feel = {}
 local me = Players.LocalPlayer
@@ -310,9 +311,31 @@ end
 
 local lastPrint, side = Vector3.zero, 1
 local dodged = 0
+local height, falling, since = 0, 0, 0 -- of your feet, the fastest they fell in this jump, and the time since we last looked
+
+-- Dust where you land after a jump.
+local function landing(at: Vector3, dt: number)
+	since += dt
+	if since < 1 / 30 then
+		return
+	end
+	local speed = (height - at.Y) / since
+	height, since = at.Y, 0
+	if speed > 240 then
+		falling = 0 -- you were put somewhere else
+	elseif speed > falling then
+		falling = speed
+	elseif speed < falling * 0.35 then
+		if falling > LANDING then
+			play("touch", at, Pose.color(me, "book"), { power = math.clamp((falling - LANDING) / 60, 0, 1) })
+			Heard.step(at)
+		end
+		falling = math.max(speed, 0)
+	end
+end
 
 -- Footsteps and coloured footprints while you run, and the streaks of a dodge.
-local function follow()
+local function follow(dt: number)
 	local dodge = Run.cool.dodge
 	if dodge and dodge.ready ~= dodged then
 		dodged = dodge.ready
@@ -333,8 +356,10 @@ local function follow()
 	end
 	local at = feet()
 	if not at then
+		falling = 0
 		return
 	end
+	landing(at, dt)
 	local gone = at - lastPrint
 	if gone.Magnitude > STRIDE * 4 then
 		lastPrint = at

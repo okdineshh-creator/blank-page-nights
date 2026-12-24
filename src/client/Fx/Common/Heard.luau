@@ -19,6 +19,7 @@ local REST = 2.4 -- seconds after a wave before the music calms down. The next w
 local CALL = { 24, 50 } -- seconds between two calls of your beast while nobody fights
 local TICKS = 5 -- the clock is heard for the last seconds before beaten enemies come back
 local FIRE = { every = 11, near = 90 } -- the forge crackles while you are this near
+local SEAL = { near = 120, every = 9 } -- studs, seconds
 
 local Heard = {}
 local me = Players.LocalPlayer
@@ -301,10 +302,34 @@ local function forge()
 	end
 end
 
+-- The great seal that stands in your way hums, the louder the closer you are.
+local function seal()
+	while true do
+		task.wait(1.5)
+		local gate, first = Run.gate, Content.openAreas[1]
+		local at: Vector3? = nil
+		if gate and gate.x then
+			at = Vector3.new(gate.x, 9, gate.z)
+		elseif not Run.area then
+			at = Vector3.new(first.origin.x + first.barrier.x, 9, first.barrier.z)
+		end
+		local camera = Workspace.CurrentCamera
+		if at and camera and (camera.CFrame.Position - at).Magnitude < SEAL.near and Sound.play("seal.hum", { at = at, seconds = SEAL.every }) then
+			task.wait(SEAL.every - 1.4)
+		end
+	end
+end
+
 -- ───────────────────────── footsteps ─────────────────────────
 
--- Our own steps take the place of the ones Roblox gives every character.
+local stride = 0
+
+-- Our own steps take the place of the ones Roblox gives every character. The robe swishes at every second one.
 function Heard.step(at: Vector3)
+	stride += 1
+	if stride % 2 == 0 then
+		Sound.play("me.cloth", { at = at })
+	end
 	if Sound.play("step." .. (GROUND[Run.area or HUB] or "stone"), { at = at }) then
 		local character = me.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -336,6 +361,11 @@ function Heard.start(fx: any)
 	Run.on("phase", onPhase)
 	Run.on("cast", onCast)
 	Run.on("gate", onGate)
+	Run.on("barrier", function(e)
+		if e.hp <= 0 then
+			Sound.stop("seal.hum")
+		end
+	end)
 	Run.on("over", onOver)
 	Run.on("drop", onDrop)
 	Run.on("take", onTake)
@@ -347,6 +377,7 @@ function Heard.start(fx: any)
 	task.spawn(wander)
 	task.spawn(heart)
 	task.spawn(forge)
+	task.spawn(seal)
 end
 
 return Heard
