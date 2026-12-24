@@ -16,6 +16,7 @@ return function(s: Kit.Builder)
 		amber = "F59A22", amberDeep = "A84C18", amberPale = "FFE09A", bark = "38241F", barkMid = "6B4632",
 		moss = "6F9C32", leaf = "B4DE55", glow = "E8FF8A", seed = "FFFFD8", eye = "E8902A",
 	})
+	s.info.side = 0.5 -- at the player's side it is shown this much smaller
 
 	s:bone("Body", "Root", { 0, 1.6, 0.6 })
 	s:bone("Chest", "Body", { 0, 0.42, -1.3 })
@@ -127,21 +128,28 @@ return function(s: Kit.Builder)
 		s:clip(name, Legs.plant(s, legs, def, feet))
 	end
 
+	local function hop(side: number): { any }
+		return { { 0, 0, 0, 0 }, { 0.62, 0, 0, 0 }, { 0.8, side * 0.1, 0.6, 0, e = "out" }, { 0.98, 0, 0, 0, e = "in" } }
+	end
 	clip("idle", {
 		length = 5, loop = true,
 		waves = {
-			{ "Body", "y", 0.07, 2.5 }, { "Body", "rx", 0.8, 2.5, 0.1 }, { "Chest", "rx", 1.4, 2.5, 0.2 }, { "Head", "rx", 2.2, 2.5, 0.35 }, { "Head", "ry", 5, 5 }, { "CaseL", "rz", -1.6, 2.5 }, { "CaseR", "rz", 1.6, 2.5 },
-			{ "Seed", "y", 0.06, 1.25 }, { "Drop", "y", 0.1, 1.25 }, { "FeelL", "ry", 9, 1.25 }, { "FeelR", "ry", 9, 1.6667 }, { "FeelL", "rx", 5, 1 }, { "FeelR", "rx", 5, 0.8333 },
+			-- big enough to see from across the field, at half the player's height
+			{ "Body", "y", 0.15, 0.8333 }, { "Body", "rz", 3.4, 1.6667 }, { "Body", "rx", 1.6, 0.8333, 0.1 }, { "Chest", "rx", 3, 0.8333, 0.2 }, { "Head", "rx", 5, 0.8333, 0.35 }, { "Head", "ry", 9, 2.5 }, { "CaseL", "rz", -5, 0.8333 }, { "CaseR", "rz", 5, 0.8333 },
+			{ "Seed", "y", 0.14, 0.8333 }, { "Drop", "y", 0.2, 0.8333 }, { "FeelL", "ry", 17, 1.25 }, { "FeelR", "ry", 17, 1.6667 }, { "FeelL", "rx", 10, 1 }, { "FeelR", "rx", 10, 0.8333 },
 		},
 		keys = {
-			-- scrapes twice, then looks at the spot and waits
-			Head = { { 0, 0, 0, 0 }, { 1.7, 0, 0, 0 }, { 2.0, -10, -10, 0 }, { 2.8, -10, -10, 0 }, { 3.1, -22, -16, 9, e = "back" }, { 3.9, -22, -16, 9 }, { 4.4, 0, 0, 0 } },
-			Body = { { 0, 0, 0, 0 }, { 1.7, 0, 0, 0 }, { 2.0, -4, 0, 3, x = -0.14 }, { 2.8, -4, 0, 3, x = -0.14 }, { 3.9, -5, 0, 1, y = -0.08 }, { 4.4, 0, 0, 0 } },
+			-- a hop with a rattle of the wing cases. Then it scrapes twice, looks at the spot, and tosses the horn
+			Head = { { 0, 0, 0, 0 }, { 0.6, -14, 0, 0 }, { 0.8, 14, 0, 0, e = "out" }, { 1.0, -10, 0, 0, e = "in" }, { 1.3, 0, 0, 0 }, { 1.7, 0, 0, 0 }, { 2.0, -14, -12, 0 }, { 2.8, -14, -12, 0 }, { 3.1, -26, -18, 11, e = "back" }, { 3.8, -26, -18, 11 }, { 4.05, -30, 0, 0 }, { 4.25, 24, 0, 0, e = "out" }, { 4.6, 12, 0, 0 }, { 5, 0, 0, 0 } },
+			Body = { { 0, 0, 0, 0 }, { 0.4, 0, 0, 0 }, { 0.6, -3, 0, 0, y = -0.24, e = "out" }, { 0.8, 7, 0, 0, y = 0.72, e = "out" }, { 0.98, -4, 0, 0, y = -0.05, e = "in" }, { 1.06, -3, 0, 0, y = -0.2 }, { 1.3, 0, 0, 0 }, { 1.7, 0, 0, 0 }, { 2.0, -5, 0, 5, x = -0.2 }, { 2.8, -5, 0, 5, x = -0.2 }, { 3.8, -6, 0, 1, y = -0.12 }, { 4.05, -7, 0, 0, y = -0.15 }, { 4.25, 8, 0, 0, y = 0.14, e = "out" }, { 5, 0, 0, 0 } },
+			CaseL = { { 0, 0, 0, 0 }, { 0.62, 0, 0, 0 }, { 0.72, -14, -26, -14, e = "out" }, { 0.8, -14, -14, -8 }, { 0.88, -14, -26, -14 }, { 1.04, 0, 0, 0, e = "in" } },
+			CaseR = { { 0, 0, 0, 0 }, { 0.62, 0, 0, 0 }, { 0.72, -14, 26, 14, e = "out" }, { 0.8, -14, 14, 8 }, { 0.88, -14, 26, 14 }, { 1.04, 0, 0, 0, e = "in" } },
 		},
 		faces = { { 3.1, "happy" }, { 4.0, "open" } },
 		cues = { { 2.2, "scrape" }, { 2.66, "scrape" } },
 	}, {
-		LegFR = { { 0, 0, 0, 0 }, { 1.7, 0, 0, 0 }, { 1.9, 0, 0.8, -0.6, e = "out" }, { 2.05, 0, 0, -0.9, e = "in" }, { 2.22, 0, -0.1, 0.55 }, { 2.4, 0, 0.7, -0.5, e = "out" }, { 2.5, 0, 0, -0.9, e = "in" }, { 2.68, 0, -0.1, 0.55 }, { 2.86, 0, 0.4, 0.2 }, { 3.0, 0, 0, 0 } },
+		LegFR = { { 0, 0, 0, 0 }, { 0.62, 0, 0, 0 }, { 0.8, 0.1, 0.6, -0.1, e = "out" }, { 0.98, 0, 0, 0, e = "in" }, { 1.7, 0, 0, 0 }, { 1.9, 0, 1, -0.6, e = "out" }, { 2.05, 0, 0, -0.9, e = "in" }, { 2.22, 0, -0.1, 0.55 }, { 2.4, 0, 0.9, -0.5, e = "out" }, { 2.5, 0, 0, -0.9, e = "in" }, { 2.68, 0, -0.1, 0.55 }, { 2.86, 0, 0.4, 0.2 }, { 3.0, 0, 0, 0 } },
+		LegFL = hop(-1), LegML = hop(-1), LegMR = hop(1), LegBL = hop(-1), LegBR = hop(1),
 	})
 	-- tripod walk: two groups of three legs take turns
 	local function tripod(length: number, reach: number, lift: number): { [string]: { any } }

@@ -229,8 +229,10 @@ return function(s: Kit.Builder)
 			local lamp = c.socket("Lamp").Position
 			local size = (c.socket("Lamp").Position - c.bone("Body").Position).Magnitude
 			local dir = Vector3.new(math.cos(t * 2.4), 0.05, math.sin(t * 2.4))
-			d:cone(Draw.along(lamp + dir * size * 4, -dir), size * 0.5, size * 4, Color3.fromHex("FFF4C4"), 0.2)
-			d:cone(Draw.along(lamp + dir * size * 2.4, -dir), size * 0.2, size * 2.4, Color3.fromHex("FFFBE6"), 0.4)
+			for i, long in { 8, 5.6, 3.6, 2 } do -- it fades with distance
+				d:cone(Draw.along(lamp + dir * size * long, -dir), size * long * 0.13, size * long, Color3.fromHex("FFF4C4"), 0.05 + i * 0.035)
+			end
+			d:ball(lamp, size * 0.3, Color3.fromHex("FFFBE6"), 0.5)
 			d:light(lamp, Color3.fromHex("FFE58A"), size * 6, 1.2)
 			return
 		end

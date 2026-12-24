@@ -10,6 +10,7 @@ return function(s: Kit.Builder)
 	s:palette({
 		crab = "F2522E", cream = "FFD9A3", brick = "7A2F33", tile = "C4623F", iron = "2E2A38", glow = "FFB23E", eye = "FFA51F",
 	})
+	s.info.side = 0.5 -- at the player's side it is shown this much smaller
 
 	s:bone("Body", "Root", { 0, 1.25, -0.2 })
 	s:bone("House", "Body", { 0, 0.1, 1.15 }, { 5, 0, 0 })
@@ -160,12 +161,14 @@ return function(s: Kit.Builder)
 	clip("idle", {
 		length = 6, loop = true,
 		waves = {
-			{ "Body", "y", 0.05, 3 }, { "House", "rz", 1, 6 }, { "House", "rx", 0.8, 3, 0.2 }, { "Eyes", "ry", 9, 6 }, { "Eyes", "rz", 3, 1.5 }, { "Eyes", "y", 0.05, 1 }, { "ArmR", "rx", 3, 3, 0.1 }, { "ArmL", "rx", 4, 2, 0.3 },
-			{ "ThumbR", "rx", 7, 1.5 }, { "ThumbL", "rx", 11, 0.75 }, { "FeelL", "rx", 7, 1.2 }, { "FeelR", "rx", 7, 1 },
+			-- rocks from side to side like a kettle about to boil, big enough to see at half the player's height
+			{ "Body", "y", 0.13, 0.75 }, { "Body", "x", 0.16, 1.5 }, { "Body", "rz", 3, 1.5, 0.1 }, { "House", "rz", -4.5, 1.5 }, { "House", "rx", 2.2, 0.75, 0.2 }, { "Eyes", "ry", 14, 3 }, { "Eyes", "rz", 7, 1.5 }, { "Eyes", "y", 0.1, 0.75, 0.3 },
+			{ "ArmR", "rx", 7, 1.5, 0.1 }, { "ArmL", "rx", 9, 1.5, 0.6 }, { "ThumbR", "rx", 11, 0.75 }, { "ThumbL", "rx", 16, 0.75, 0.5 }, { "FeelL", "rx", 14, 1.2 }, { "FeelR", "rx", 14, 1 },
 		},
 		keys = {
-			-- knock knock. A pause. The door answers
-			ArmR = { { 0, 0, 0, 0 }, { 2.6, 0, 0, 0 }, { 3.0, 52, 34, -8, e = "back" }, { 3.18, 48, 30, -8 }, { 3.26, 56, 42, -8, e = "in" }, { 3.4, 48, 30, -8 }, { 3.48, 56, 42, -8, e = "in" }, { 3.62, 46, 24, -8 }, { 4.6, 44, 20, -8 }, { 5.0, 0, 0, 0 } },
+			-- a boxer's shuffle with the big claw. Then knock knock, a pause, and the door answers
+			ArmR = { { 0, 0, 0, 0 }, { 0.6, 34, -14, 0, e = "back" }, { 0.75, 12, 24, 0, e = "in" }, { 0.95, 34, -14, 0, e = "back" }, { 1.12, 12, 28, 0, e = "in" }, { 1.5, 30, 0, 0 }, { 2.2, 0, 0, 0 }, { 2.6, 0, 0, 0 }, { 3.0, 52, 34, -8, e = "back" }, { 3.18, 48, 30, -8 }, { 3.26, 56, 42, -8, e = "in" }, { 3.4, 48, 30, -8 }, { 3.48, 56, 42, -8, e = "in" }, { 3.62, 46, 24, -8 }, { 4.6, 44, 20, -8 }, { 5.0, 0, 0, 0 } },
+			ArmL = { { 0, 0, 0, 0 }, { 0.5, 0, 0, 0 }, { 0.75, 36, 14, 0, e = "back" }, { 0.95, 12, -22, 0, e = "in" }, { 1.12, 36, 14, 0, e = "back" }, { 1.32, 12, -24, 0, e = "in" }, { 1.8, 0, 0, 0 } },
 			ClawR = { { 0, 0, 0, 0 }, { 2.6, 0, 0, 0 }, { 3.0, 44, 32, 0 }, { 4.6, 38, 26, 0 }, { 5.0, 0, 0, 0 } },
 			Door = { { 0, 0, 0, 0 }, { 3.25, 0, 0, 0 }, { 3.28, 0, 0, 1.5 }, { 3.34, 0, 0, 0 }, { 3.47, 0, 0, 0 }, { 3.5, 0, 0, 1.5 }, { 3.56, 0, 0, 0 }, { 4.05, 0, 0, 0 }, { 4.13, 0, 15, 0, e = "out" }, { 4.24, 0, 0, 0, e = "in" }, { 4.34, 0, 24, 0, e = "out" }, { 4.5, 0, 0, 0, e = "in" } },
 			Eyes = { { 0, 0, 0, 0 }, { 2.7, 0, 0, 0 }, { 3.0, 26, -4, 0 }, { 3.7, 26, -4, 0 }, { 3.8, 30, 4, 10 }, { 4.1, 30, 4, 10 }, { 4.2, 10, 0, 0, y = 0.15, e = "out" }, { 4.8, 0, 0, 0 } },
