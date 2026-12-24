@@ -399,7 +399,7 @@ end
 function Sound.start()
 	effects, music = group("Effects"), group("Music")
 	RunService.Heartbeat:Connect(every)
-	for _, file in { "bpn-effects-1", "bpn-effects-2", "bpn-effects-3" } do -- so that the first hit is not silent
+	for _, file in { "bpn-effects-1", "bpn-effects-5", "bpn-effects-2", "bpn-effects-4", "bpn-effects-3" } do -- so that the first hit is not silent
 		local id = idOf(file)
 		if id ~= "" then
 			local first = Instance.new("Sound")
