@@ -82,7 +82,7 @@ RUN.md describes it and wins over everything below. In short:
 - **A shadow visit.** When the first captain falls, a huge beast lands, roars and leaves.
 - **Self-test button in Studio.** Press Play once and a panel shows green or red for every system.
 - **Off switches.** Any area or feature can be turned off without republishing.
-- **Farming while away goes on past 20 minutes.** Settled on 25 Dec by the fight thread: players on auto-farm who touch nothing for 18 minutes are sent into a fresh server and farming goes on (`Systems/Stay`, flag `autoRejoin`, on). The owner asked for it, no rule against it was found, and the flag turns it off in the live game within a minute.
+- **Idle players stay where they are.** Settled on 25 Dec by the coordinator: Roblox disconnects players who touch nothing for 20 minutes, and offline pay takes over from there. The code that would move them to a fresh server at 18 minutes and go on farming is there (`Systems/Stay`) but switched off (flag `autoRejoin`), because it works around Roblox's own limit and cannot be tested in Studio.
 
 ## Not settled by argument, needs a test
 - Frame rate on a real phone.
