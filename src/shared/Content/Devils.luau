@@ -133,6 +133,24 @@ return {
 			} },
 		},
 		{
+			id = "beelzebub", name = "Beelzebub", title = "Lord of everything with wings", element = "earth", rarity = "mythic", rank = "DEVIL", area = "paperwood", fromLoop = 3,
+			about = "You heard one fly and thought nothing of it. He was counting you.",
+			basic = { id = "beelzebub.basic", name = "Here, There", shape = "bolt", speed = 90, damage = 0.95, warn = 0.5, cooldown = 1.3 },
+			chain = {
+				{ id = "beelzebub.dart", fx = "beelzebub.basic", name = "Here, There", shape = "bolt", speed = 90, damage = 0.95, warn = 0.5, cooldown = 1.3 },
+				{ id = "beelzebub.breath", name = "Black Breath", shape = "line", range = 46, radius = 6, damage = 1.6, warn = 0.66, cooldown = 2.2, clip = "breath" },
+				{ id = "beelzebub.egg", name = "The Egg", shape = "burst", radius = 11, damage = 1.45, stun = 0.5, warn = 0.9, cooldown = 2.2, clip = "egg" },
+				{ id = "beelzebub.garden", name = "Garden", shape = "rain", count = 6, gap = 0.14, range = 13, radius = 6, damage = 0.45, warn = 0.86, cooldown = 2.5, clip = "garden" },
+			},
+			special = { id = "beelzebub.special", name = "Sting", shape = "burst", radius = 12, count = 2, gap = 0.82, damage = 2.6, stun = 1.2, warn = 0.62, cooldown = 11 },
+			ultimate = { id = "beelzebub.ultimate", name = "Only One Fly", shape = "burst", radius = 60, damage = 45, cooldown = 75, clip = "ultimate" },
+			wild = { speed = 13, reach = 24, attacks = {
+				{ id = "beelzebub.wild1", name = "The Egg", shape = "burst", radius = 12, damage = 0.3, warn = 1.2, cooldown = 6, clip = "egg" },
+				{ id = "beelzebub.wild2", name = "Black Breath", shape = "line", range = 40, radius = 6, damage = 0.22, warn = 1.0, cooldown = 5, clip = "breath" },
+				{ id = "beelzebub.wild3", name = "Garden", shape = "rain", count = 7, gap = 0.16, range = 30, radius = 7, damage = 0.24, warn = 1.2, cooldown = 13, clip = "garden", linger = { radius = 10, time = 8, gap = 0.75, damage = 0.05 } },
+			} },
+		},
+		{
 			id = "overlord", name = "Infernal Overlord", title = "Burnt the first library", element = "fire", rarity = "mythic", rank = "DEVIL", area = "kilnDeep", fromLoop = 3,
 			about = "They crowned it for the fire. The crown broke. The fire did not go out.",
 			basic = { id = "overlord.basic", name = "Black Claw", shape = "bolt", speed = 90, damage = 0.95, warn = 0.5, cooldown = 1.3 },
