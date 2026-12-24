@@ -47,8 +47,7 @@ local function spout(w: W, wide: number, high: number)
 	end)
 	w:on(wide + 4, 2.4, 9, 0, high - 0.6, 3, "pipeB", { r = { -4, 0, 0 } })
 	w:on(wide * 0.84, 1, 9, 0, high + 1.2, 1.6, "lava", { r = { -4, 0, 0 }, shade = false })
-	w:light(0, high * 0.35, -7, "fire", 52, 1.6)
-	w:motes(wide, 8, 6, 0, 5, -5, 5)
+	w:light(0, high * 0.35, -7, "fire", 56, 1.7)
 end
 
 -- pieces of cooled crust that float on the lava
@@ -75,27 +74,34 @@ local function lava(w: W)
 	end)
 	crust(w)
 	-- light that comes from below
-	for _, p in { { -74, 60 }, { 74, 60 }, { -70, 20 }, { 72, 20 }, { -118, 18 }, { 120, 18 }, { -192, -60 }, { 192, -60 }, { -140, -136 }, { 140, -136 }, { -78, -176 }, { 78, -176 }, { -40, -262 }, { 40, -262 } } do
+	for i, p in { { -73, 40 }, { 74, 40 }, { -78, -176 }, { 78, -176 }, { 0, -262 }, { -192, -60 }, { 192, -60 } } do
 		w:object(p[1], LAVA + 6, p[2], 0, function()
-			w:light(0, 0, 0, "fire", 54, 1.5)
-			w:motes(30, 6, 30, 0, 2, 0, 3)
+			w:light(0, 0, 0, "fire", 70, 2)
+			if i < 5 then
+				w:motes(40, 6, 50, 0, 2, 0, 6)
+			end
 		end)
 	end
 end
 
 -- ───────────── glass ─────────────
 -- molten glass that splashed out of the ground in the war and froze: n blades up to high studs around a place r wide
-local function splash(w: W, r: number, n: number, high: number, a: string, b: string)
+local function splash(w: W, r: number, n: number, high: number, a: string, b: string, far: boolean?)
 	local function blade(k: number, h: number, far: number, lean: number)
 		w:put(0, 0, 0, k * 137 + w:rand(-14, 14), function()
 			w:put(0, -h * 0.1, -far, 0, function()
-				w:spire(h * w:rand(0.13, 0.2), h * 1.1, h * w:rand(0.05, 0.08), 0, 0, 0, if k % 3 == 0 then b else a, { a = 0.8, tint = w:rand(-0.2, 0.08), shade = false })
+				-- only the two greatest blades are clear: seeing through costs a phone more than seeing
+				w:spire(h * w:rand(0.13, 0.2), h * 1.1, h * w:rand(0.05, 0.08), 0, 0, 0, if k % 3 == 0 then b else a, { a = if k < 3 and not far then 0.8 else 1, tint = w:rand(-0.2, 0.08), shade = false })
 			end, -lean, w:rand(-7, 7))
 		end)
 	end
 	for k = 1, n do
 		blade(k, high * (1.06 - 0.5 * (k - 1) / n), r * (k - 1) / n, 6 + 30 * (k - 1) / n)
 	end
+	-- the sun comes through the glass and draws on the ground
+	w:put(0, 0.06, 0, 0, function()
+		Stone.ripples(w, r * 2 + high * 1.5, b, 0.5)
+	end)
 	w:fine(function()
 		for k = 1, 4 do
 			blade(k + n, high * w:rand(0.2, 0.34), r * 1.1, w:rand(38, 58))
@@ -120,7 +126,6 @@ local function mould(w: W, h: number)
 			w:box(h * 0.07, h * 0.07, h * 0.02, 0, h * 0.72, 0, "groove", { r = { 0, 0, 45 }, shade = false })
 		end)
 	end, -7)
-	w:light(0, h * 0.4, -h * 0.4, "fire", 18, 0.7)
 end
 
 -- ───────────── the forge yard ─────────────
@@ -325,7 +330,6 @@ local function yard(w: W)
 	for i, s in { { -47, 37, 4, 6, 17 }, { -26, 101, 3, 5, 12 }, { 46, 40, 3, 5, 12 }, { -50, 72, 3, 5, 14 } } do
 		w:object(s[1], 0, s[2], w:rand(360), function()
 			splash(w, s[3], s[4], s[5], if i % 2 == 0 then "glassB" else "glassA", if i % 3 == 0 then "glassC" else "glassA")
-			w:light(0, 3, 0, if i % 2 == 0 then "glassGlow" else "fire", 16, 0.7)
 		end)
 	end
 end
@@ -372,7 +376,6 @@ local function courts(w: W)
 				Wild.pipes(w, 4.6, 7, 17)
 			elseif i % 3 == 1 then
 				splash(w, 2.2, 6, w:rand(12, 17), if i % 2 == 0 then "glassA" else "glassB", if i % 2 == 0 then "glassC" else "glassA")
-				w:light(0, 3, 0, if i % 2 == 0 then "fire" else "glassGlow", 16, 0.7)
 			else
 				-- a chimney without its forge
 				w:on(6.4, 1.6, 6.4, 0, -0.5, 0, "base")
@@ -380,15 +383,13 @@ local function courts(w: W)
 				w:on(5.8, 1, 5.8, 0, 9.6, 0, "trimStone", { r = { 0, 0, 1.5 } })
 				w:on(4.2, 5 + i % 4, 4.2, 0, 10.4, 0, "stone", { r = { 0, 8, 2 } })
 				w:on(2.2, 3, 0.6, 0, 1.6, -2.4, "lavaCore", { shade = false })
-				w:fine(function()
-					w:smoke(0, 18, 0, 3.4)
-				end)
 			end
 		elseif kind == 2 then
 			w:on(5, 2.4, 5, 0, -0.6, 0, "stoneB")
 			w:on(5.6, 0.8, 5.6, 0, 1.8, 0, "scaleC")
 			w:put(0, 2.6, 0, 0, function()
-				Stone.brazier(w, 5.8)
+				Stone.brazier(w, 5.8, true)
+				w:light(0, 7, 0, "lamp", 26, 0.9)
 			end)
 		else
 			mould(w, 17)
@@ -696,8 +697,9 @@ local function mountain(w: W)
 		w:object(t[1], foot - 3, t[2], Kit.facing(t[1], t[2], 0, -60), function()
 			local function build()
 				Stone.tower(w, t[3], t[4], { top = if i % 3 == 0 then "ruin" else "flat", glass = "lit" })
-				w:smoke(0, t[4] + 6, 0, 10)
-				w:light(0, t[4] * 0.6, -t[3], "lamp", 40, 1)
+				if i <= 2 then
+					w:smoke(0, t[4] + 6, 0, 10)
+				end
 			end
 			if i > 4 then
 				w:fine(build)
@@ -709,8 +711,7 @@ local function mountain(w: W)
 	-- glass as tall as trees on the slopes
 	for i, g in { { 186, -2, 38 }, { -190, -112, 36 }, { -104, -222, 40 }, { 196, -136, 44 }, { -92, 40, 30 }, { 96, 42, 32 } } do
 		w:object(g[1], under(g[1], g[2]) - 3, g[2], w:rand(360), function()
-			splash(w, g[3] * 0.2, 6, g[3], ({ "glassA", "glassB", "glassC" })[i % 3 + 1], ({ "glassC", "glassA", "glassB" })[i % 3 + 1])
-			w:light(0, 8, 0, if i % 2 == 0 then "glassGlow" else "fire", 34, 0.9)
+			splash(w, g[3] * 0.2, 6, g[3], ({ "glassA", "glassB", "glassC" })[i % 3 + 1], ({ "glassC", "glassA", "glassB" })[i % 3 + 1], true)
 		end)
 	end
 	Realm.scatter(w, Plot, { -350, 350, -330, 230 }, 190, function(x, z, h, out, steep)
@@ -780,6 +781,10 @@ return function(w: W)
 	Realm.wayOn(w)
 	mountain(w)
 	soldier(w)
+	Realm.plaque(w, 17, 34, 3, 66, "The Iron Soldier", { "It is as big as a hill.", "The heart in its chest still beats." })
+	Realm.plaque(w, -17, 34, -3, 66, "The Fire Drakes", { "They drink from the mountain", "and pour it out at this gate." })
+	Realm.plaque(w, 21, 84, 6, 64, "The Hammer", { "The lava drives it. It has not", "stopped for four hundred years." })
+	Realm.plaque(w, 169, -82, 115, -60, "The Iron Hand", { "There were two soldiers.", "The lava took this one." })
 	Realm.sky(w, { high = 320, snow = 1.2, plain = -60, palace = false, giant = false, extra = function()
 		volcano(w)
 	end })

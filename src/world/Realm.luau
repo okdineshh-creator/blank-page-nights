@@ -32,7 +32,7 @@ function Realm.palette(w: W, here: string, next: string, own: { [string]: string
 		ringDark = "5C5854 path slate", ringStone = "A19888 path limestone", ringStoneB = "8A8274 path slate", ringHeart = "736D64 path granite", inlay = "C4A05A trim metal",
 		groove = "E09A3C trim neon",
 		homeStone = "8A877F wall limestone", homeGlow = "7FB4FF light neon", homePale = "DCEBFF light neon",
-		shaft = "FFE2B0 light neon", lockIron = "3A3C44 trim metal",
+		lockIron = "3A3C44 trim metal",
 	} }
 	for _, list in lists do
 		w:palette(list)
@@ -85,7 +85,7 @@ function Realm.ring(w: W, i: number, emblem: (() -> ())?)
 		if i == 1 then
 			w:colourFirst()
 		end
-		w:cyl(99, 0.6, 0, -0.52, 0, "ringDark", { shade = false })
+		w:cyl(99, 0.6, 0, -0.57, 0, "ringDark", { shade = false })
 		w:around(38, 43.6, function(k)
 			if w:rand() > 0.12 then
 				w:box(6.9, 0.6, 7.6, 0, -0.42 + w:rand(-0.03, 0.03), 0, if k % 3 == 0 then "ringStoneB" else "ringStone", { shade = false, tint = w:rand(-0.16, 0.04), r = { 0, w:rand(-1.6, 1.6), 0 } })
@@ -96,13 +96,17 @@ function Realm.ring(w: W, i: number, emblem: (() -> ())?)
 				w:box(9.4, 0.6, 0.5, 0, -0.4, 0, "groove", { shade = false })
 			end)
 		end)
-		for row, r in { { 26, 34, 7.2 }, { 22, 26.4, 7 } } do
-			w:around(r[1], r[2], function(k)
-				if w:rand() > 0.07 then
-					w:box(2 * math.pi * r[2] / r[1] - 0.3, 0.6, r[3], 0, -0.42 + w:rand(-0.03, 0.03), 0, if (k + row) % 2 == 0 then "ringStone" else "ringStoneB", { shade = false, tint = w:rand(-0.16, 0.02), r = { 0, w:rand(-1.4, 1.4), 0 } })
-				end
-			end, row * 7, 360 + row * 7)
-		end
+		-- weak phones see one plain stone here instead of the two inner rows
+		w:cyl(75, 0.6, 0, -0.5, 0, "ringStone", { shade = false, tint = -0.22 })
+		w:fine(function()
+			for row, r in { { 26, 34, 7.2 }, { 22, 26.4, 7 } } do
+				w:around(r[1], r[2], function(k)
+					if w:rand() > 0.07 then
+						w:box(2 * math.pi * r[2] / r[1] - 0.3, 0.6, r[3], 0, -0.42 + w:rand(-0.03, 0.03), 0, if (k + row) % 2 == 0 then "ringStone" else "ringStoneB", { shade = false, tint = w:rand(-0.16, 0.02), r = { 0, w:rand(-1.4, 1.4), 0 } })
+					end
+				end, row * 7, 360 + row * 7)
+			end
+		end)
 		w:cyl(44, 0.6, 0, -0.4, 0, "ringHeart", { shade = false })
 		w:around(9, 18.4, function()
 			w:put(0, -0.16, 0, 0, function()
@@ -195,8 +199,7 @@ function Realm.seal(w: W, n: number, wide: number, high: number, o: SealLook)
 		w:named("Glow", function()
 			w:box(wide, high * 0.5, 0.2, 0, high * 0.25, 0.8, light, { a = 0.1, shade = false })
 			w:box(wide, 0.4, 1, 0, 0.1, 0, pale, { shade = false })
-			w:light(0, high * 0.45, -6, light, 46, o.power or 1)
-			w:light(0, high * 0.45, 6, light, 46, o.power or 1)
+			w:light(0, high * 0.45, 0, light, 54, (o.power or 1) * 1.3)
 		end)
 		w:named("Seal", function()
 			w:put(0, high * 0.5, -0.9, 0, function()
@@ -365,7 +368,6 @@ function Realm.wayOn(w: W)
 				for k = 1, 3 do
 					w:on(21 - k * 5, 25 + k * 2, 0.3, 0, 0, -0.3 - k * 0.2, "nextLight", { a = 0.16 + k * 0.06, shade = false })
 				end
-				w:light(0, 16, -4, "nextLight", 50, 1)
 			end)
 		end)
 	end)
@@ -407,7 +409,9 @@ function Realm.waygate(w: W, name: string, glow: string, pale: string)
 		w:moving("spin", 1, 9, function()
 			w:put(0, 0, 0, 0, function()
 				for k = 0, 8 do
-					w:box(1.9, 0.26, 0.3, sin(rad(k * 40)) * 3, cos(rad(k * 40)) * 3, 0, pale, { r = { 0, 0, -k * 40 }, shade = false })
+					w:fineIf(k % 3 == 1, function()
+						w:box(1.9, 0.26, 0.3, sin(rad(k * 40)) * 3, cos(rad(k * 40)) * 3, 0, pale, { r = { 0, 0, -k * 40 }, shade = false })
+					end)
 				end
 			end, 90)
 		end, 0, 0)
@@ -415,6 +419,16 @@ function Realm.waygate(w: W, name: string, glow: string, pale: string)
 	w:box(12, 2, 0.6, 0, 1.6, -4.6, "hole", { r = { 14, 0, 0 } })
 	w:sign(11.4, 1.7, 0, 1.65, -4.95, name, "sealPale", "title", { 14, 0, 0 })
 	w:light(0, 7, -4, glow, 20, 0.9)
+end
+
+-- a slab with the story of what stands near it, at x, z and read from tx, tz. It never loses its colour, so it can also be
+-- read on the white page
+function Realm.plaque(w: W, x: number, z: number, tx: number, tz: number, name: string, lines: { string })
+	w:alwaysColour(function()
+		w:object(x, 0, z, Kit.facing(x, z, tx, tz), function()
+			Stone.plaque(w, name, lines)
+		end)
+	end)
 end
 
 -- ───────────── on the land ─────────────

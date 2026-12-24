@@ -375,6 +375,20 @@ window.load = (d) => {
     const p = t.p; mesh.matrix.set(p[3], p[4], p[5], p[0], p[6], p[7], p[8], p[1], p[9], p[10], p[11], p[2], 0, 0, 0, 1); mesh.matrixAutoUpdate = false;
     world.add(mesh);
   }
+  for (const n of d.nets || []) {
+    const c = document.createElement("canvas"); c.width = c.height = 600;
+    const g = c.getContext("2d"); g.fillStyle = n.c;
+    for (const [x, y, long, wide, turn, a] of n.strokes) {
+      g.save(); g.globalAlpha = Math.min(1, a); g.translate(x * 600, y * 600); g.rotate(turn * Math.PI / 180);
+      const l = long * 600, h = wide * 600;
+      if (n.round) { g.beginPath(); g.ellipse(0, 0, l / 2, h / 2, 0, 0, 7); g.fill(); } else g.fillRect(-l / 2, -h / 2, l, h);
+      g.restore();
+    }
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(n.s, n.s).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const p = n.p; mesh.matrix.set(p[3], p[4], p[5], p[0], p[6], p[7], p[8], p[1], p[9], p[10], p[11], p[2], 0, 0, 0, 1); mesh.matrixAutoUpdate = false;
+    world.add(mesh);
+  }
   makeMist(d.mists);
   window.setEnv(d.env);
 };

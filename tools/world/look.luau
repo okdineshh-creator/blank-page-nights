@@ -205,7 +205,34 @@ for _, l in w.lights do
 end
 local signs = {}
 for _, s in w.signs do
-	table.insert(signs, { p = { s.cf:GetComponents() }, w = s.w, h = s.h, text = s.text, c = hex(painted(s.thing, "trim", s.color)), font = s.font })
+	local function words(text, color, font, y, high, part)
+		table.insert(signs, { p = { (s.cf * CFrame.new(0, s.h * (0.5 - y - high / 2), 0)):GetComponents() }, w = s.w * (part or 1), h = s.h * high, text = text, c = hex(painted(s.thing, "trim", color)), font = font })
+	end
+	if s.lines then
+		words(s.text, s.color, s.font, 0, 0.42)
+		local longest = 1
+		for _, line in s.lines do
+			longest = math.max(longest, #line)
+		end
+		for i, line in s.lines do
+			words(line, s.under, "label", 0.22 + i * 0.26, 0.24, #line / longest)
+		end
+	else
+		words(s.text, s.color, s.font, 0, 1)
+	end
+end
+
+-- the patterns of light on the ground
+local Pattern = load("src/world/Pattern")
+local nets = {}
+for i, n in w.nets do
+	if at[n.thing] <= percent and not (phone and n.fine) then
+		local strokes = {}
+		for _, s in if n.kind == "water" then Pattern.water(i, 6) else Pattern.leaves(i, 18) do
+			table.insert(strokes, { r3(s.x), r3(s.y), r3(s.long), r3(s.wide), r3(s.turn), r3(s.a * n.a) })
+		end
+		table.insert(nets, { p = { placeOf(n, start, FAR_OFF):GetComponents() }, s = n.size, c = hex(n.color), round = n.kind == "leaves", strokes = strokes })
+	end
 end
 
 -- an empty list would be written as {}, which the viewer cannot read
@@ -287,7 +314,7 @@ local cams = {}
 for _, c in look.preview.cams do
 	table.insert(cams, c)
 end
-fs.writeFile(out, serde.encode("json", { name = id .. (if phone then "-phone" else "") .. (if percent < 100 then "-" .. percent else "") .. (if light then "-" .. light else ""), size = look.preview.size or { 1280, 720 }, env = env, shapes = shapes, lights = some(lights), signs = some(signs), cams = cams, frames = frames, rate = rate, land = land, mists = some(mists) }))
+fs.writeFile(out, serde.encode("json", { name = id .. (if phone then "-phone" else "") .. (if percent < 100 then "-" .. percent else "") .. (if light then "-" .. light else ""), size = look.preview.size or { 1280, 720 }, env = env, shapes = shapes, lights = some(lights), signs = some(signs), nets = some(nets), cams = cams, frames = frames, rate = rate, land = land, mists = some(mists) }))
 print(`{id}: {count.all} parts ({count.all - count.fine} on weak phones, {count.far} skyline), {count.ovals} ovals, {count.clear} see-through, {count.neon} glowing, {count.moving} moving, {#w.lights} lights, {#w.signs} signs, {#w.things} objects, {#w.movers} movers, {#folk} people`)
 -- where weak phones spend the most parts
 local heavy = {}

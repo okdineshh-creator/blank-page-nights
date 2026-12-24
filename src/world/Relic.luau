@@ -717,7 +717,6 @@ function Relic.drake(w: W, h: number, glow: string)
 		end)
 		w:cyl(h * 0.24, h * 0.03, 0, h * 0.022, 0, "lava", { shade = false })
 		w:cyl(h * 0.13, h * 0.03, 0, h * 0.026, 0, "lavaCore", { shade = false })
-		w:light(0, h * 0.24, -h * 0.08, "fire", 36, 1.1)
 		w:motes(h * 0.16, h * 0.2, h * 0.16, 0, h * 0.14, 0, 4)
 	end)
 end

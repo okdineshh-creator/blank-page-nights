@@ -501,5 +501,8 @@ return function(w: W)
 	army(w)
 	wild(w)
 	wave(w)
+	Realm.plaque(w, 17, 38, 3, 66, "The Held Wave", { "The sea rose against the mountain.", "It never arrived." })
+	Realm.plaque(w, -17, 38, -3, 66, "The Still Army", { "It was charging.", "It is still charging." })
+	Realm.plaque(w, -27, 64, -6, 62, "The Mirror", { "It shows this gate before the war.", "Do not look for yourself in it." })
 	Realm.sky(w, { high = 400, snow = 0.28, plain = -40, palace = true })
 end

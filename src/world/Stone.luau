@@ -20,6 +20,7 @@ local palette: { [string]: string } = {
 	clothA = "6E1E28 cloth fabric", clothB = "25304F cloth fabric", clothTrim = "A88848 light fabric", clothOld = "8A7A62 cloth fabric",
 	moss = "56643A leaf grass", ivy = "3F5230 leaf leaf", rune = "FFC45A light neon", runePale = "FFE7B0 light neon",
 	paving = "837D73 path slate", pavingB = "716C65 path slate", rubble = "77726A rock slate", pages = "D9CDB2 wall concrete", ink = "17141C trim", parchment = "CDBB95 light",
+	plaqueGold = "E8C67A keep", plaqueText = "D9D2C4 keep", shaft = "FFE2B0 light neon", ripple = "A8EEE8 light neon", dapple = "D8B45E light neon",
 }
 Stone.palette = palette
 
@@ -119,11 +120,11 @@ function Stone.chain(w: W, a: { number }, b: { number }, sag: number, link: numb
 	end
 end
 
--- one letter of the ink script on the plane z, about s wide and 1.6 s high. Weak phones see every second letter
+-- one letter of the ink script on the plane z, about s wide and 1.6 s high. Weak phones see every third letter
 function Stone.glyph(w: W, x: number, y: number, z: number, s: number, color: string)
 	local letter = w:pick(Letters)
 	w.letters += 1
-	w:fineIf(w.letters % 2 == 0, function()
+	w:fineIf(w.letters % 3 > 0, function()
 		for _, m in letter do
 			local mx, my = x + m[2] * s, y + m[3] * s
 			if m[1] == "drop" then
@@ -137,13 +138,15 @@ function Stone.glyph(w: W, x: number, y: number, z: number, s: number, color: st
 	end)
 end
 
--- an iron bowl with a fire in it, s studs high
-function Stone.brazier(w: W, s: number)
-	for k = 0, 2 do
-		w:put(0, 0, 0, k * 120, function()
-			w:bar(0, 0, s * 0.34, 0, s * 0.72, s * 0.12, s * 0.07, "iron")
-		end)
-	end
+-- an iron bowl with a fire in it, s studs high. far = nobody comes close: no lamp and no sparks
+function Stone.brazier(w: W, s: number, far: boolean?)
+	w:fine(function()
+		for k = 0, 2 do
+			w:put(0, 0, 0, k * 120, function()
+				w:bar(0, 0, s * 0.34, 0, s * 0.72, s * 0.12, s * 0.07, "iron")
+			end)
+		end
+	end)
 	w:post(s * 0.62, s * 0.1, 0, s * 0.66, 0, "iron")
 	w:post(s * 0.76, s * 0.16, 0, s * 0.74, 0, "rustIron")
 	w:put(0, s * 0.92, 0, 0, function()
@@ -152,8 +155,10 @@ function Stone.brazier(w: W, s: number)
 			w:box(s * 0.2, s * 0.42, s * 0.2, 0, s * 0.18, 0, "fireCore", { r = { 0, 45, 8 }, shade = false })
 		end, 0, w:tempo())
 	end)
-	w:light(0, s * 1.2, 0, "lamp", 26, 0.9)
-	w:motes(s * 0.5, s * 0.4, s * 0.5, 0, s * 1.3, 0, 2)
+	if not far then
+		w:light(0, s * 1.2, 0, "lamp", 26, 0.9)
+		w:motes(s * 0.5, s * 0.4, s * 0.5, 0, s * 1.3, 0, 2)
+	end
 end
 
 -- a tall banner on an iron arm. mark(…) draws on the cloth
@@ -182,26 +187,86 @@ function Stone.banner(w: W, wide: number, high: number, cloth: string, mark: (()
 	end
 end
 
--- the emblem of the Ink Knights: a star of eight rays for the eight inks, inside a ring. small = the long rays only
+-- a drop of ink, s studs wide, its tail up
+function Stone.drop(w: W, s: number, color: string)
+	w:cyl(s, 0.2, 0, 0, 0, color, { r = { 90, 0, 0 }, shade = false })
+	for side = -1, 1, 2 do
+		w:wedge(0.2, s * 1.2, s * 0.46, side * s * 0.23, s * 0.18, 0, color, { r = { 0, -side * 90, 0 }, shade = false })
+	end
+end
+
+-- the nib of a pen, s studs high, its point down. Two halves with a slit between them
+function Stone.nib(w: W, s: number, color: string)
+	w:box(s * 0.21, s * 0.08, 0.14, 0, s * 0.46, 0, color, { shade = false })
+	for side = -1, 1, 2 do
+		w:wedge(0.14, s * 0.56, s * 0.2, side * s * 0.112, -s * 0.5, 0, color, { r = { 0, -side * 90, 180 }, shade = false })
+		w:box(s * 0.094, s * 0.32, 0.14, side * s * 0.059, s * 0.22, 0, color, { shade = false })
+		w:wedge(0.14, s * 0.32, s * 0.106, side * s * 0.159, s * 0.06, 0, color, { r = { 0, -side * 90, 0 }, shade = false })
+	end
+end
+
+-- the emblem of the Ink Knights: the nib of a pen between eight drops for the eight inks, inside a ring.
+-- small = the nib and one drop under it
 function Stone.emblem(w: W, s: number, color: string, small: boolean?)
-	for k = 0, 7, if small then 2 else 1 do
-		local long = if k % 2 == 0 then s * 0.5 else s * 0.33
+	if small then
+		w:put(0, s * 0.12, 0, 0, function()
+			Stone.nib(w, s * 0.7, color)
+		end)
+		w:put(0, -s * 0.43, 0, 0, function()
+			Stone.drop(w, s * 0.12, color)
+		end)
+		return
+	end
+	Stone.nib(w, s * 0.6, color)
+	w:cyl(s * 0.055, 0.2, 0, s * 0.04, 0, "hole", { r = { 90, 0, 0 }, shade = false })
+	for k = 0, 7 do
+		local a = rad(k * 45 + 22.5)
 		w:fineIf(k % 2 == 1, function()
-			w:put(0, 0, 0, 0, function()
-				for side = -1, 1, 2 do
-					-- two thin triangles make a ray
-					w:wedge(0.14, long, s * 0.045, side * s * 0.0225, 0, 0, color, { r = { 0, -side * 90, 0 }, shade = false })
-				end
-			end, 0, -k * 45)
+			w:put(sin(a) * s * 0.345, cos(a) * s * 0.345, 0, 0, function()
+				Stone.drop(w, s * 0.065, color)
+			end, 0, -k * 45 - 22.5)
 		end)
 	end
-	if not small then
-		for k = 0, 15 do
-			w:fineIf(k % 2 == 1, function()
-				w:box(s * 0.17, s * 0.035, 0.14, sin(rad(k * 22.5)) * s * 0.43, cos(rad(k * 22.5)) * s * 0.43, 0, color, { r = { 0, 0, -k * 22.5 }, shade = false })
+	for k = 0, 15 do
+		w:fineIf(k % 2 == 1, function()
+			w:box(s * 0.17, s * 0.03, 0.14, sin(rad(k * 22.5)) * s * 0.48, cos(rad(k * 22.5)) * s * 0.48, 0, color, { r = { 0, 0, -k * 22.5 }, shade = false })
+		end)
+	end
+end
+
+-- a slab that says what stands near it: a name, and one or two short lines. It faces -z
+function Stone.plaque(w: W, name: string, lines: { string })
+	w:on(6.6, 1.7, 3.2, 0, -1.3, 0.5, "base")
+	w:put(0, 0.2, 0, 0, function()
+		w:on(6, 4, 0.7, 0, 0, 0, "stoneB")
+		w:on(6.4, 0.5, 1, 0, 3.8, 0, "trimStone")
+		w:on(5.4, 3.2, 0.2, 0, 0.4, -0.32, "hole", { shade = false })
+		w:page(5, 2.7, 0, 2.05, -0.46, name, lines, "plaqueGold", "plaqueText")
+	end, 24)
+end
+
+-- ───────────── light on stone ─────────────
+-- Light that water throws on stone: two nets of thin bright lines that drift over each other. They lie flat, wide studs
+-- across. wall = true when the place is turned by -90 and they lie on a wall
+function Stone.ripples(w: W, wide: number, color: string?, a: number?, wall: boolean?)
+	w:fine(function()
+		for layer = 0, 1 do
+			w:put(0, layer * 0.04, 0, layer * 77, function()
+				w:moving(if wall then "bob" else "drift", wide * 0.05, 7 + layer * 3.4, function()
+					w:net("water", wide * (1 + layer * 0.12), color or "ripple", (a or 0.6) * (1 - layer * 0.35))
+				end, 0, layer * 0.4)
 			end)
 		end
-	end
+	end)
+end
+
+-- spots of evening sun that wander under a tree
+function Stone.dapples(w: W, wide: number)
+	w:fine(function()
+		w:moving("drift", wide * 0.025, 9, function()
+			w:net("leaves", wide, "dapple", 0.7)
+		end, 0)
+	end)
 end
 
 -- ───────────── walls and arches ─────────────
@@ -267,7 +332,9 @@ end
 -- a pillar of drums. broken = how much of it is left, 1 for all of it
 function Stone.column(w: W, d: number, h: number, left: number)
 	w:on(d * 1.7, d * 0.4, d * 1.7, 0, 0, 0, "base")
-	w:post(d * 1.36, d * 0.36, 0, d * 0.4, 0, "trimStone")
+	w:fine(function()
+		w:post(d * 1.36, d * 0.36, 0, d * 0.4, 0, "trimStone")
+	end)
 	local n = math.max(1, math.floor(h * left / (d * 1.5)))
 	for i = 1, n do
 		w:post(d * (1 - i * 0.012), d * 1.5, w:rand(-0.05, 0.05) * d * (if left < 1 then 1 else 0), d * 0.76 + (i - 1) * d * 1.5, 0, if i % 2 == 0 then "stone" else "stoneB")
@@ -309,7 +376,9 @@ function Stone.tower(w: W, d: number, h: number, o: TowerLook?)
 				local x = (k - (n + 1) / 2) * d * 0.34
 				Stone.window(w, x, h * 0.6, -d / 2, d * 0.12, h * 0.1, look.glass)
 			end
-			w:box(d * 0.05, h * 0.07, 0.5, 0, h * 0.3, -d / 2, "hole", { shade = false })
+			w:fine(function()
+				w:box(d * 0.05, h * 0.07, 0.5, 0, h * 0.3, -d / 2, "hole", { shade = false })
+			end)
 			Stone.relief(w, d * 0.7, h * 0.7, h * 0.16, -d / 2 + 0.1, 3, "stoneB")
 		end)
 	end
@@ -430,7 +499,9 @@ function Stone.house(w: W, sx: number, sz: number, h: number, i: number, broken:
 	w:put(-ux * 0.3, h + rh * 0.3, uz * 0.12, 0, function()
 		w:on(2.6, rh * 0.9, 2.6, 0, 0, 0, "stoneB")
 		w:on(3.4, 0.8, 3.4, 0, rh * 0.9, 0, "trimStone")
-		w:smoke(0, rh * 0.96, 0, 3.4)
+		if i % 2 == 1 then
+			w:smoke(0, rh * 0.96, 0, 3.4)
+		end
 	end)
 	w:fine(function()
 		w:box(ux * 0.4, 0.5, 2, -ux * 0.24, h + rh * 0.22, -uz * 0.46, "moss", { r = { -45, 0, 0 }, shade = false })
@@ -515,29 +586,38 @@ function Stone.seal(w: W, r: number, color: string, pale: string)
 			end, 0, 0)
 		end, -90)
 	end
+	local large = r > 9
 	turning(46, 0, function()
-		band(24, r, 0.5, pale, 1.02)
+		band(if large then 24 else 18, r, 0.5, pale, 1.02)
 		w:fine(function()
-			band(18, r * 0.8, 0.3, color, 1.02)
-			for k = 1, 10 do
-				w:put(sin(rad(k * 36)) * r * 0.9, cos(rad(k * 36)) * r * 0.9, 0, 0, function()
+			band(if large then 18 else 14, r * 0.8, 0.3, color, 1.02)
+			local n = if large then 10 else 6
+			for k = 1, n do
+				local a = k * 360 / n
+				w:put(sin(rad(a)) * r * 0.9, cos(rad(a)) * r * 0.9, 0, 0, function()
 					Stone.glyph(w, 0, 0, 0, r * 0.074, color)
-				end, 0, -k * 36)
+				end, 0, -a)
 			end
 		end)
 	end)
 	turning(-32, -0.3, function()
-		band(9, r * 0.62, 0.6, pale, 0.62)
-		-- eight corners for the eight inks
+		-- eight drops for the eight inks, in the gaps of a broken ring
 		for k = 0, 7 do
-			local a, b = rad(k * 45), rad((k + 3) * 45)
-			w:bar(sin(a) * r * 0.74, cos(a) * r * 0.74, 0, sin(b) * r * 0.74, cos(b) * r * 0.74, 0, 0.32, color, { shade = false }, false, 0.2)
+			w:fineIf(k % 2 == 1, function()
+				w:put(sin(rad(k * 45)) * r * 0.56, cos(rad(k * 45)) * r * 0.56, 0, 0, function()
+					Stone.drop(w, r * 0.1, color)
+				end, 0, -k * 45)
+			end)
+			for half = -1, 1, 2 do
+				local a = k * 45 + 22.5 + half * 6.5
+				w:box(r * 0.15, 0.5, 0.3, sin(rad(a)) * r * 0.62, cos(rad(a)) * r * 0.62, 0, pale, { r = { 0, 0, -a }, shade = false })
+			end
 		end
 		w:fine(function()
-			band(12, r * 0.34, 0.4, pale, 1.02)
+			band(if large then 16 else 12, r * 0.4, 0.35, pale, 1.02)
 		end)
 	end)
-	Stone.emblem(w, r * 0.42, pale, true)
+	Stone.nib(w, r * 0.58, pale)
 end
 
 return Stone

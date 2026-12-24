@@ -27,7 +27,9 @@ export type Shape = {
 }
 export type Light = { at: Vector3, color: Color3, range: number, power: number, lamp: boolean, fine: boolean, far: boolean, thing: number, mover: number }
 export type Spark = { cf: CFrame, size: Vector3, rate: number, thing: number, kind: string } -- kind: motes smoke mist
-export type Sign = { cf: CFrame, w: number, h: number, text: string, color: Color3, font: string, thing: number, mover: number }
+export type Net = { cf: CFrame, size: number, kind: string, color: Color3, a: number, thing: number, mover: number, fine: boolean } -- kind: water leaves
+-- lines = smaller words under the text, in the colour under
+export type Sign = { cf: CFrame, w: number, h: number, text: string, color: Color3, font: string, thing: number, mover: number, lines: { string }?, under: Color3? }
 export type Mark = { name: string, cf: CFrame, size: Vector3, seal: number }
 export type Mover = { kind: string, name: string?, seal: number, cf: CFrame, amount: number, period: number, phase: number, extra: number, path: { Vector3 }? }
 export type Thing = { at: Vector3, hub: boolean, last: boolean, first: boolean }
@@ -37,7 +39,7 @@ Kit.__index = Kit
 
 export type Kit = typeof(setmetatable(
 	{} :: {
-		shapes: { Shape }, lights: { Light }, sparks: { Spark }, signs: { Sign }, marks: { Mark }, movers: { Mover }, things: { Thing },
+		shapes: { Shape }, lights: { Light }, sparks: { Spark }, nets: { Net }, signs: { Sign }, marks: { Mark }, movers: { Mover }, things: { Thing },
 		colors: { [string]: { color: Color3, slot: string, mat: string } },
 		cf: CFrame, isFine: boolean, isFar: boolean, thing: number, mover: number, seed: number, hub: boolean, sealNow: number, letters: number,
 	},
@@ -48,7 +50,7 @@ local rad = math.rad
 
 function Kit.new(seed: number?): Kit
 	return setmetatable({
-		shapes = {}, lights = {}, sparks = {}, signs = {}, marks = {}, movers = {},
+		shapes = {}, lights = {}, sparks = {}, nets = {}, signs = {}, marks = {}, movers = {},
 		things = { { at = Vector3.zero, hub = false, last = false, first = true } },
 		colors = {}, cf = CFrame.new(), isFine = false, isFar = false, thing = 1, mover = 0, seed = seed or 1, hub = false, sealNow = 1, letters = 0,
 	}, Kit) :: any
@@ -227,6 +229,16 @@ function Kit.seal(self: Kit, n: number, fn: () -> ())
 	self.sealNow = 1
 end
 
+-- A piece shorter than SMALL that stands still and does not glow is decoration: weak phones leave it out.
+local SMALL = 2.6
+-- No shadow for short pieces, for thin ones that are not long, and for what lies on the ground (its top under LOW)
+local SHORT, THIN, LOW = 3.5, 0.7, 0.75
+local function shadow(size: Vector3, cf: CFrame): boolean
+	local long = math.max(size.X, size.Y, size.Z)
+	local top = cf.Y + (math.abs(cf.RightVector.Y) * size.X + math.abs(cf.UpVector.Y) * size.Y + math.abs(cf.LookVector.Y) * size.Z) / 2
+	return top > LOW and long > SHORT and (long > 5 or math.min(size.X, size.Y, size.Z) > THIN)
+end
+
 local function shape(self: Kit, kind: string, size: Vector3, at: CFrame, color: string, o: Opts?)
 	local c = self.colors[color]
 	assert(c, `unknown colour "{color}"`)
@@ -236,10 +248,12 @@ local function shape(self: Kit, kind: string, size: Vector3, at: CFrame, color: 
 		tone = if opts.tint > 0 then tone:Lerp(Color3.new(1, 1, 1), opts.tint) else tone:Lerp(Color3.new(0, 0, 0), -opts.tint)
 	end
 	local mat = opts.m or c.mat
+	local cf = self.cf * at * turn(opts.r)
+	local small = mat ~= "neon" and not opts.solid and self.mover == 0 and not self.isFar and math.max(size.X, size.Y, size.Z) < SMALL
 	table.insert(self.shapes, {
-		kind = kind, size = size, cf = self.cf * at * turn(opts.r), color = tone, slot = c.slot, mat = mat, a = opts.a or 1,
-		fine = self.isFine, far = self.isFar, solid = opts.solid == true, thing = self.thing, mover = self.mover,
-		shade = if opts.shade ~= nil then opts.shade else (not self.isFine and not self.isFar and mat ~= "neon" and (opts.a or 1) > 0.9),
+		kind = kind, size = size, cf = cf, color = tone, slot = c.slot, mat = mat, a = opts.a or 1,
+		fine = self.isFine or small, far = self.isFar, solid = opts.solid == true, thing = self.thing, mover = self.mover,
+		shade = if opts.shade ~= nil then opts.shade else (not self.isFine and not self.isFar and mat ~= "neon" and (opts.a or 1) > 0.9 and shadow(size, cf)),
 	})
 end
 
@@ -361,11 +375,23 @@ function Kit.light(self: Kit, x: number, y: number, z: number, color: string, ra
 	assert(c, `unknown colour "{color}"`)
 	table.insert(self.lights, { at = (self.cf * CFrame.new(x, y, z)).Position, color = c.color, range = range, power = power, lamp = color == "lamp", fine = self.isFine, far = self.isFar, thing = self.thing, mover = self.mover })
 end
+-- a pattern of light on the ground, size studs wide, seen from above. kind: water or leaves (see Pattern). a = how strong
+function Kit.net(self: Kit, kind: string, size: number, color: string, a: number)
+	local c = self.colors[color]
+	assert(c, `unknown colour "{color}"`)
+	table.insert(self.nets, { cf = self.cf, size = size, kind = kind, color = c.color, a = a, thing = self.thing, mover = self.mover, fine = self.isFine })
+end
 -- words on a flat board facing -z of the current place. font: title label
 function Kit.sign(self: Kit, w: number, h: number, x: number, y: number, z: number, text: string, color: string, font: string?, r: { number }?)
 	local c = self.colors[color]
 	assert(c, `unknown colour "{color}"`)
 	table.insert(self.signs, { cf = self.cf * CFrame.new(x, y, z) * turn(r), w = w, h = h, text = text, color = c.color, font = font or "title", thing = self.thing, mover = self.mover })
+end
+-- a title with smaller lines under it, on one flat board facing -z
+function Kit.page(self: Kit, w: number, h: number, x: number, y: number, z: number, text: string, lines: { string }, color: string, under: string)
+	self:sign(w, h, x, y, z, text, color)
+	local s = self.signs[#self.signs]
+	s.lines, s.under = lines, self.colors[under].color
 end
 -- a named place other code can find: "altar", "gate_paperwood". Faces -z
 function Kit.mark(self: Kit, name: string, x: number, y: number, z: number, size: { number }?, ry: number?)

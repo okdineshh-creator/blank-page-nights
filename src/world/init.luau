@@ -20,6 +20,7 @@ local Paint = require(Areas.Paint)
 local Theme = require(Shared.Theme)
 local Kit = require(script.Kit)
 local Land = require(script.Land)
+local Pattern = require(script.Pattern)
 local Plan = require(script.Plan)
 
 local Build = {}
@@ -97,17 +98,58 @@ local function sign(parent: Instance, s: Kit.Sign, move: CFrame)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	local scale = math.min(50, 1000 / s.w)
+	local scale = math.min(if s.lines then 100 else 50, 1000 / s.w)
 	gui.CanvasSize = Vector2.new(math.round(s.w * scale), math.round(s.h * scale))
 	gui.LightInfluence = 0
 	gui.Parent = p
-	local label = Instance.new("TextLabel")
-	label.Name = `trim {s.color:ToHex()}`
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.FontFace = if s.font == "label" then Theme.Font.label else Theme.Font.title
-	label.Text, label.TextScaled, label.TextColor3 = s.text, true, s.color
-	label.Parent = gui
+	local function words(text: string, color: Color3, font: Font, y: number, high: number): TextLabel
+		local label = Instance.new("TextLabel")
+		label.Name = `trim {color:ToHex()}`
+		label.Position, label.Size = UDim2.fromScale(0, y), UDim2.fromScale(1, high)
+		label.BackgroundTransparency = 1
+		label.FontFace = font
+		label.Text, label.TextScaled, label.TextColor3 = text, true, color
+		label.Parent = gui
+		return label
+	end
+	local title = if s.font == "label" then Theme.Font.label else Theme.Font.title
+	if not s.lines then
+		words(s.text, s.color, title, 0, 1)
+		return
+	end
+	-- a page is only read from close by
+	gui.MaxDistance = 90
+	words(s.text, s.color, title, 0, 0.42)
+	-- all lines as big as the longest one can be
+	local longest = 1
+	for _, line in s.lines do
+		longest = math.max(longest, #line)
+	end
+	for i, line in s.lines do
+		local label = words(line, s.under or s.color, Theme.Font.label, 0.22 + i * 0.26, 0.24)
+		label.TextScaled, label.TextSize = false, math.floor(math.min(s.h * scale * 0.2, s.w * scale / longest * 2.3))
+	end
+end
+
+-- a pattern of light, drawn with plain frames on top of a part nobody sees. Only drawn while the camera is near
+local function net(parent: Instance, n: Kit.Net, i: number, move: CFrame)
+	local p = hidden(parent, "net", Vector3.new(n.size, 0.05, n.size), move * n.cf)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face, gui.SizingMode = Enum.NormalId.Top, Enum.SurfaceGuiSizingMode.FixedSize
+	gui.CanvasSize, gui.LightInfluence, gui.MaxDistance = Vector2.new(600, 600), 0, 170
+	gui.Parent = p
+	for _, s in if n.kind == "water" then Pattern.water(i, 6) else Pattern.leaves(i, 18) do
+		local bit = Instance.new("Frame")
+		bit.AnchorPoint, bit.Position, bit.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(s.x, s.y), UDim2.fromScale(s.long, s.wide)
+		bit.Rotation, bit.BorderSizePixel = s.turn, 0
+		bit.BackgroundColor3, bit.BackgroundTransparency = n.color, 1 - s.a * n.a
+		if n.kind == "leaves" then
+			local round = Instance.new("UICorner")
+			round.CornerRadius = UDim.new(1, 0)
+			round.Parent = bit
+		end
+		bit.Parent = gui
+	end
 end
 
 local function prompt(spot: Part, name: string)
@@ -229,6 +271,9 @@ function Build.area(id: string): (Model, Model)
 	end
 	for _, s in w.signs do
 		sign(group(s.thing, s.mover, false, false), s, move)
+	end
+	for i, n in w.nets do
+		net(group(n.thing, n.mover, n.fine, false), n, i, move)
 	end
 	for _, m in w.marks do
 		if m.name == "floor" or m.name == "edge" then

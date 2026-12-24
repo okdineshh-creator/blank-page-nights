@@ -485,7 +485,7 @@ local function step(now: number)
 		shine(at, now)
 	end
 	soak(now)
-	Seals.step(now)
+	Seals.step(now, at, Workspace.CurrentCamera.CFrame.Position)
 	-- nobody is fighting: what was broken closes again behind the player
 	if not Run.area and Seals.broken() and at.Z > area.barrier.z + 4 then
 		Seals.mend()

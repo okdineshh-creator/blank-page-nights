@@ -172,6 +172,11 @@ local function clearing(w: W)
 				Realm.shaft(w, s[3], 120)
 			end, -24, 30)
 		end
+		for side = -1, 1, 2 do
+			w:put(side * 25, -0.06, side * 9, side * 50, function()
+				Stone.dapples(w, 46)
+			end)
+		end
 		w:motes(70, 14, 70, 0, 9, 0, 7)
 	end)
 end
@@ -249,6 +254,11 @@ local function courts(w: W)
 		w:object(s[1], -2, s[2], 0, function()
 			Realm.shaft(w, s[3], 130)
 		end, -24, 30)
+	end
+	for i, s in { { -24, -40 }, { 24, -78 }, { 100, -44 }, { 132, -80 }, { -128, -52 }, { -98, -74 }, { 20, -160 }, { -22, -190 } } do
+		w:object(s[1], 0.02, s[2], i * 60, function()
+			Stone.dapples(w, 44)
+		end)
 	end
 	-- the third owl fell in the war, and lies beside the right court. Its eye still turns
 	w:object(182, 4, -84, Kit.facing(182, -84, 115, -60), function()
@@ -492,5 +502,9 @@ return function(w: W)
 	Realm.wayOn(w)
 	forest(w)
 	book(w)
+	Realm.plaque(w, 17, 34, 3, 66, "The Nailed Book", { "Every beast that ever lived is inside.", "Something still knocks." })
+	Realm.plaque(w, -17, 34, -3, 66, "The Three Owls", { "They guard the book. Two stand here.", "The third one fell in the war." })
+	Realm.plaque(w, 169, -82, 115, -60, "The Fallen Owl", { "Its eye still turns.", "Nobody knows what it looks for." })
+	Realm.plaque(w, -168, -84, -115, -60, "The Caged Books", { "The keepers could not save them all.", "These ones bite." })
 	Realm.sky(w, { high = 300, snow = 1.2, plain = -40, palace = false })
 end

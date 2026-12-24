@@ -431,5 +431,8 @@ return function(w: W)
 	anchor(w)
 	fortress(w)
 	sky(w)
+	Realm.plaque(w, 17, 34, 3, 66, "The Torn Fortress", { "Built too high for any army,", "until an army learned to fly." })
+	Realm.plaque(w, -17, 34, -3, 66, "The Stormanchor", { "Its chain holds what is left", "of the fortress in the sky." })
+	Realm.plaque(w, 24, 74, 6, 62, "The War Kites", { "Their riders are gone.", "The kites did not notice." })
 	Realm.sky(w, { high = 300, snow = 0.5, plain = -84 })
 end

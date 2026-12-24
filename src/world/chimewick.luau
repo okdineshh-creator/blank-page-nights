@@ -34,12 +34,16 @@ local function square(w: W)
 				w:box(wide - 0.3, 0.7, (r[3] :: number), 0, -0.47 + w:rand(-0.04, 0.04), 0, (if k % 3 == 0 then r[5] else r[4]) :: string, { shade = false, tint = w:rand(-0.12, 0.06), r = { 0, w:rand(-1, 1), 0 } })
 			end)
 		end
-		w:around(26, 34.4, function()
-			w:box(8, 0.7, 0.4, 0, -0.42, 0, "groove", { shade = false })
+		w:fine(function()
+			w:around(26, 34.4, function()
+				w:box(8, 0.7, 0.4, 0, -0.42, 0, "groove", { shade = false })
+			end)
 		end)
 		w:cyl(29, 0.7, 0, -0.44, 0, "ringHeart", { shade = false })
-		w:around(20, 14.2, function()
-			w:box(4.5, 0.7, 0.6, 0, -0.41, 0, "ringStone", { shade = false })
+		w:fine(function()
+			w:around(20, 14.2, function()
+				w:box(4.5, 0.7, 0.6, 0, -0.41, 0, "ringStone", { shade = false })
+			end)
 		end)
 		w:put(0, -0.13, 0, 0, function()
 			Stone.emblem(w, 32, "inlay")
@@ -82,7 +86,7 @@ local function walls(w: W)
 				w:on(4, 5.4, 4, 0, -0.6, 0, "stoneB")
 				w:on(4.8, 0.9, 4.8, 0, 4.8, 0, "trimStone")
 				w:put(0, 5.6, 0, 0, function()
-					Stone.brazier(w, 4.4)
+					Stone.brazier(w, 4.4, true)
 				end)
 			end
 			Stone.moss(w, 14, 3.4, -1.8, 2)
@@ -118,7 +122,7 @@ local function names(w: W)
 	end
 	for side = -1, 1, 2 do
 		w:put(side * 24.4, 0, -5, 0, function()
-			Stone.brazier(w, 7)
+			Stone.brazier(w, 7, side == 1)
 		end)
 	end
 	w:light(0, 13, -9, "lamp", 34, 0.9)
@@ -258,6 +262,9 @@ local function runeOak(w: W)
 		w:box(3.8, 0.3, 3, 0, 4.7, 0, "pages", { r = { -20, 0, 0 } })
 	end)
 	w:light(0, 12, -6, "homeGlow", 30, 0.9)
+	w:put(3, -0.05, -7, 0, function()
+		Stone.dapples(w, 40)
+	end)
 	w:mark("skills", 0, 5, -12, { 10, 10, 8 })
 end
 
@@ -426,7 +433,7 @@ end
 
 -- the six gates to the other lands, in a half circle at the foot of the keep
 local GATES = { 146, 158, 170, 190, 202, 214 }
-local GLOW = { paperwood = "waySand", kilnDeep = "wayFire", saltstair = "wayWater", kiteReach = "wayStorm", mirrorwinter = "wayFrost", sleepingGiant = "wayEarth" }
+local GLOW = { paperwood = "wayPaper", kilnDeep = "wayFire", saltstair = "wayWater", kiteReach = "wayStorm", mirrorwinter = "wayFrost", sleepingGiant = "wayEarth" }
 local function gates(w: W)
 	local i = 0
 	for _, area in Content.areas do
@@ -450,6 +457,107 @@ local function gates(w: W)
 			end)
 		end
 	end
+end
+
+-- The Spring of Eight Inks, under the keep between the gates. The first king wrote the kingdom with what comes out of this
+-- rock. Every ink still feeds the gate to its own land; the one of the last page only drips
+local INKS = { "wayPaper", "wayFire", "wayWater", "sealLight", "wayLast", "wayStorm", "wayFrost", "wayEarth" }
+local function spring(w: W)
+	w:object(0, 0, 162.4, 0, function()
+		-- a tall niche in the cliff
+		w:on(19, 27, 2, 0, -0.6, 1.6, "wetRock")
+		w:on(17, 8, 2, 0, 25, 1.8, "wetRock")
+		for side = -1, 1, 2 do
+			w:on(4, 2.4, 5, side * 8.6, -0.6, 0, "base")
+			w:on(2.6, 25, 3.4, side * 8.6, 1.8, 0, "stone")
+			w:on(3.4, 1.2, 4.2, side * 8.6, 13, 0, "trimStone")
+			w:on(3.6, 1.6, 4.4, side * 8.6, 26, 0, "trimStone")
+		end
+		w:put(0, 27.6, 0, 0, function()
+			Stone.arch(w, 15, 7.4, 2.4, 4, 9, "stone")
+			Stone.arch(w, 19.4, 9.6, 0.9, 4.6, 9, "trimStone")
+		end)
+		-- the sill with eight mouths, each with its own letter
+		w:on(15, 4.6, 2.6, 0, 22.6, -0.2, "stoneB")
+		w:on(15.6, 0.8, 3.6, 0, 27.2, -0.4, "trimStone")
+		w:on(15.6, 0.7, 3.4, 0, 22, -0.4, "trimStone")
+		for k, ink in INKS do
+			local x = (4.5 - k) * 1.8
+			Stone.glyph(w, x, 25.4, -1.6, 0.9, ink)
+			w:on(1.3, 1.1, 0.5, x, 22.8, -1.5, "hole", { shade = false })
+			if ink ~= "wayLast" then
+				-- thick ink: a dark sheet that gets wider as it falls, with light in it
+				for i = 0, 2 do
+					w:on(1.05 + i * 0.22, 8, 0.3 + i * 0.08, x + (i - 1) * 0.1, 15.6 - i * 7, -2.2 - i * 0.12, ink, { m = "glass", a = 0.72, shade = false, tint = -0.42 })
+				end
+				w:on(0.2, 21.4, 0.5, x - 0.26, 1.6, -2.4, ink, { a = 0.75, shade = false, tint = -0.1 })
+				w:fine(function()
+					w:on(0.12, 21.4, 0.5, x + 0.3, 1.6, -2.42, ink, { a = 0.6, shade = false, tint = 0.1 })
+				end)
+			end
+			for i = 0, 1 do
+				w:fineIf(i == 1, function()
+					w:put(x + (i - 0.5) * 0.3, 22.6, -2.7, 0, function()
+						w:moving("pour", 21, if ink == "wayLast" then 1.5 else 1.1, function()
+							w:box(0.34, if ink == "wayLast" then 0.8 else 4.4, 0.2, 0, 0, 0, ink, { shade = false, tint = 0.3 })
+						end, 0, i / 2 + k * 0.13)
+					end)
+				end)
+			end
+			-- in the pool the inks run together and turn to white light
+			w:bar(x, 1.62, -2.6, x * 0.24, 1.62, -8, 0.7, ink, { a = 0.6, shade = false }, false, 0.1)
+		end
+		-- the pool
+		w:on(15, 1.5, 6, 0, -0.1, -3.4, "inkPool", { a = 0.9, shade = false })
+		w:post(13, 1.5, 0, -0.1, -7.6, "inkPool", { a = 0.9, shade = false })
+		for k = 1, 3 do
+			w:cyl(1 + k * 1.2, 0.1, 0, 1.68 - k * 0.03, -8.4, "homePale", { a = 0.7 / k, shade = false })
+		end
+		w:put(0, 0, -7.6, 0, function()
+			w:around(10, 7.2, function(k)
+				w:on(4.8, 1.7, 1.8, 0, -0.4, 0, if k % 2 == 0 then "stone" else "stoneB", { solid = true, tint = w:rand(-0.08, 0.04) })
+				w:on(4.9, 0.4, 2.3, 0, 1.3, 0, "trimStone")
+			end, -96, 96)
+		end)
+		w:put(0, 13, 0.4, 0, function()
+			Stone.ripples(w, 17, "ripple", 0.8, true)
+		end, -90)
+		w:put(0, 0.1, -13, 0, function()
+			Stone.ripples(w, 24, "ripple", 0.36)
+		end)
+		w:mist(14, 7, 0, 2, -5, 0.6)
+		w:motes(11, 16, 6, 0, 9, -6, 6)
+		w:light(0, 6, -8, "homePale", 30, 1.1)
+	end)
+	-- a line of ink in the ground to each gate
+	w:object(0, 0, 70, 0, function()
+		local i = 0
+		for _, area in Content.areas do
+			local ink = GLOW[area.id]
+			if ink then
+				i += 1
+				local side = if i <= 3 then 1 else -1
+				local lane = if side == 1 then 3 - i else i - 4
+				local far = 78 - lane * 1.1
+				local goal = 180 - GATES[i]
+				-- out of the pool, along the arc, and up to the gate
+				local from, last = 3 + lane * 0.6, math.abs(goal)
+				local n = math.max(1, math.round((last - from) / 7))
+				for k = 1, n do
+					local a = rad(180 - side * (from + (last - from) * (k - 0.5) / n))
+					w:box(far * rad((last - from) / n) + 0.1, 0.5, 0.26, sin(a) * far, -0.34, -cos(a) * far, ink, { r = { 0, -math.deg(a), 0 }, shade = false, tint = -0.3 })
+					if lane == 2 then
+						-- the worn kerb the three lines are cut into
+						for row = 0, 1 do
+							w:box(far * rad((last - from) / n) * w:rand(0.86, 0.98), 0.5, 1.9, sin(a) * (far + 0.1 + row * 2), -0.36 - row * 0.02, -cos(a) * (far + 0.1 + row * 2), if (k + row) % 2 == 0 then "ringStone" else "ringStoneB", { r = { 0, -math.deg(a) + w:rand(-1.5, 1.5), 0 }, shade = false, tint = w:rand(-0.2, 0) })
+						end
+					end
+				end
+				local a = rad(GATES[i])
+				w:bar(sin(a) * far, -0.34, -cos(a) * far, sin(a) * 84, -0.34, -cos(a) * 84, 0.26, ink, { shade = false, tint = -0.3 }, false, 0.5)
+			end
+		end
+	end)
 end
 
 -- the keep on the cliff behind the gates
@@ -537,7 +645,9 @@ local function arena(w: W)
 						w:cyl(3.6, 0.5, -3.3, 5.4, 0.7, "steel", { r = { 90, 0, 0 } })
 					end)
 				end)
-				w:post(6, 0.7, 0, -0.5, 0, "ringStoneB", { shade = false })
+				w:fine(function()
+					w:post(6, 0.7, 0, -0.5, 0, "ringStoneB", { shade = false })
+				end)
 			end)
 			w:put(0, 0, -41, 0, function()
 				w:post(8.4, 0.5, 0, -0.44, 0, "ringStone", { shade = false })
@@ -552,7 +662,7 @@ local function arena(w: W)
 				w:on(2.4, 16, 5, 8.6, -0.6, 0, "trimStone")
 				if k % 3 == 1 then
 					w:put(8.6, 15.4, 0, 0, function()
-						Stone.brazier(w, 4.6)
+						Stone.brazier(w, 4.6, true)
 					end)
 				elseif k % 3 == 2 then
 					w:put(0, 12, 2.3, 180, function()
@@ -587,8 +697,8 @@ local function town(w: W)
 			Wild.oak(w, t[3], i)
 		end)
 	end
-	-- lamps along the ways
-	for _, l in { { -13, 44 }, { 13, 44 }, { -40, 74 }, { 42, 62 }, { -26, 104 }, { 28, 104 }, { -12, 132 }, { 12, 132 }, { 60, 92 } } do
+	-- lamps along the ways. The last four stand beside a shop or a gate that has its own light
+	for i, l in { { -13, 44 }, { 13, 44 }, { -40, 74 }, { -26, 104 }, { 28, 104 }, { 42, 62 }, { -22.2, 147.4 }, { 22.2, 147.4 }, { 60, 92 } } do
 		w:object(l[1], 0, l[2], 0, function()
 			w:on(2.4, 1.2, 2.4, 0, -0.4, 0, "base")
 			w:post(0.8, 9.4, 0, 0.6, 0, "iron")
@@ -598,7 +708,9 @@ local function town(w: W)
 					w:box(1, 1.7, 1, 0, -1.5, 0, "lamp", { shade = false })
 					w:box(1.4, 0.4, 1.4, 0, -0.5, 0, "iron")
 					w:box(1.4, 0.3, 1.4, 0, -2.4, 0, "iron")
-					w:light(0, -1.5, 0, "lamp", 24, 0.9)
+					if i <= 5 then
+						w:light(0, -1.5, 0, "lamp", 26, 1)
+					end
 				end)
 			end)
 		end)
@@ -790,7 +902,8 @@ end
 -- ───────────── all of it ─────────────
 return function(w: W)
 	Realm.palette(w, "chimewick", "paperwood", {
-		waySand = "F0C46A light neon", wayFire = "FF7A34 light neon", wayWater = "3FC0C8 light neon", wayStorm = "8C9CFF light neon", wayFrost = "BFE8FF light neon", wayEarth = "8FBF62 light neon",
+		wayPaper = "4FC98A light neon", wayFire = "FF7A34 light neon", wayWater = "3FC0C8 light neon", wayStorm = "8C9CFF light neon", wayFrost = "BFE8FF light neon", wayEarth = "8FBF62 light neon", wayLast = "A66BEA light neon",
+		wetRock = "3A3B42 wall slate", inkPool = "1B3442 water glass",
 		arenaSand = "8E7B5E path sand", doorGlow = "E9A44A light neon", leather = "5A3B28 cloth", goldText = "E8C67A keep",
 	})
 	Realm.marks(w, false)
@@ -834,4 +947,12 @@ return function(w: W)
 	belfry(w)
 	relics(w)
 	Realm.sky(w, {})
+	w:alwaysColour(function()
+		spring(w)
+	end)
+	Realm.plaque(w, 9.8, 135.4, 3, 110, "The Spring of Eight Inks", { "The first king wrote with it.", "The violet ink only drips now." })
+	Realm.plaque(w, 131, 90, 104, 84, "Last Word", { "The sword of the first captain.", "Nobody has asked for it back." })
+	Realm.plaque(w, 30, -224, 6, -186, "Old Dolour", { "It was rung once. One army fell,", "and so did the bell." })
+	Realm.plaque(w, -168, -84, -115, -60, "The Quiet Helm", { "It was not made", "for people of our size." })
+	Realm.plaque(w, 168, -84, 115, -60, "The Long Spear", { "It was thrown before the bell rang,", "and landed after." })
 end

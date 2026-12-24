@@ -8,12 +8,16 @@ type Shard = { part: BasePart, rest: CFrame, color: Color3, push: Vector3, turn:
 type Seal = {
 	x: number, z: number, wall: BasePart, away: Vector3, shards: { Shard }, light: { Instance }, cracks: { { Instance } }, lock: { Instance },
 	crack: number, gone: boolean, shut: boolean, hit: number, burst: number?,
+	at: CFrame, half: number, veil: number, -- veil = 0 to be seen, up to VEIL while it stands between the camera and the player
 }
 local Seals = {}
 
 local NEAR = 16 -- studs, how far an event may be from the seal it means
 local LAST = 1.7 -- seconds until the last piece is gone
 local FLASH = 0.22
+local VEIL = 0.9 -- how clear a seal gets in front of the camera
+local MARGIN = 7 -- studs beside a seal that still count as in front of the camera
+local REACH = 45 -- studs, a camera farther from the player than this is telling a story and sees every seal
 
 local seals: { Seal } = {}
 local weak = false
@@ -26,26 +30,33 @@ local function see(d: Instance, hide: number)
 	end
 end
 
+-- every piece as clear as it has to be now
+local function show(s: Seal)
+	local hide = if s.gone then 1 else s.veil
+	for _, shard in s.shards do
+		see(shard.part, hide)
+	end
+	for _, d in s.light do
+		see(d, if d:IsA("PointLight") and not s.gone then 0 else hide)
+	end
+	for stage, parts in s.cracks do
+		for _, d in parts do
+			see(d, if s.crack >= stage then hide else 1)
+		end
+	end
+	for _, d in s.lock do
+		see(d, if s.shut then hide else 1)
+	end
+end
+
 -- shows a seal as it is now, with nothing in the air
 local function rest(s: Seal)
 	s.burst = nil
 	s.wall.CanCollide = not s.gone
-	local hide = if s.gone then 1 else 0
 	for _, shard in s.shards do
 		shard.part.CFrame, shard.part.Color = shard.rest, shard.color
-		see(shard.part, hide)
 	end
-	for _, d in s.light do
-		see(d, hide)
-	end
-	for stage, parts in s.cracks do
-		for _, d in parts do
-			see(d, if not s.gone and s.crack >= stage then 0 else 1)
-		end
-	end
-	for _, d in s.lock do
-		see(d, if not s.gone and s.shut then 0 else 1)
-	end
+	show(s)
 end
 
 local function read(model: Instance): Seal?
@@ -56,7 +67,7 @@ local function read(model: Instance): Seal?
 	local at = wall.CFrame
 	local s: Seal = {
 		x = at.X, z = at.Z, wall = wall, away = at.LookVector, shards = {}, light = {}, cracks = { {}, {}, {} }, lock = {},
-		crack = 0, gone = false, shut = false, hit = -9, burst = nil,
+		crack = 0, gone = false, shut = false, hit = -9, burst = nil, at = at, half = wall.Size.X / 2, veil = 0,
 	}
 	for _, group in model:GetChildren() do
 		if weak and group:GetAttribute("Fine") then
@@ -168,13 +179,33 @@ function Seals.broken(): boolean
 end
 
 local parts: { BasePart }, places: { CFrame } = {}, {}
+local before = 0
 
--- the pieces in the air, and the flash of a hit
-function Seals.step(now: number)
+-- does the look from the camera to the player go through this seal?
+local function between(s: Seal, me: Vector3, eye: Vector3): boolean
+	local a, b = s.at:PointToObjectSpace(me), s.at:PointToObjectSpace(eye)
+	if a.Z * b.Z >= 0 or (me - eye).Magnitude > REACH then
+		return false
+	end
+	local x = a.X + (b.X - a.X) * a.Z / (a.Z - b.Z)
+	return math.abs(x) < s.half + MARGIN
+end
+
+-- the pieces in the air, and the flash of a hit. me = the player, eye = the camera
+function Seals.step(now: number, me: Vector3, eye: Vector3)
 	table.clear(parts)
 	table.clear(places)
+	local most = (now - before) * 5
+	before = now
 	for _, s in seals do
 		local burst = s.burst
+		local veil = if not s.gone and between(s, me, eye) then VEIL else 0
+		if veil ~= s.veil then
+			s.veil += math.clamp(veil - s.veil, -most, most)
+			if not burst then
+				show(s)
+			end
+		end
 		if burst then
 			local t = now - burst
 			if t > LAST then

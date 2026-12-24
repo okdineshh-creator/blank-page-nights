@@ -18,23 +18,23 @@ local SEA = Plot.water :: number -- how high the water stands
 -- falling water, wide and high studs, facing -z: a few strands, foam that runs down on them, and white water at the foot
 local function fall(w: W, wide: number, high: number)
 	for k, f in { { -0.36, 0.3, 0 }, { -0.1, 0.26, 0.4 }, { 0.14, 0.3, 0.15 }, { 0.38, 0.26, 0.5 } } do
-		w:on(wide * f[2], high, 0.7, wide * f[1], 0, -f[3], if k % 2 == 0 then "fallB" else "fallA", { a = 0.78, shade = false })
+		w:on(wide * f[2], high, 0.7, wide * f[1], 0, -f[3], if k % 2 == 0 then "fallB" else "fallA", { a = if k % 2 == 0 then 1 else 0.78, shade = false })
 	end
 	for k = 0, 2 do
 		w:put((k - 1) * wide * 0.3, high, -0.9, 0, function()
 			w:moving("pour", high - 1, high / 17, function()
-				w:box(wide * w:rand(0.07, 0.15), high * w:rand(0.14, 0.3), 0.3, 0, 0, 0, "foam", { a = 0.85, shade = false })
+				w:box(wide * w:rand(0.07, 0.15), high * w:rand(0.14, 0.3), 0.3, 0, 0, 0, "foam", { shade = false })
 				w:fine(function()
-					w:box(wide * 0.05, high * 0.2, 0.3, wide * w:rand(0.1, 0.16), high * w:rand(-0.4, 0.4), 0, "foam", { a = 0.7, shade = false })
+					w:box(wide * 0.05, high * 0.2, 0.3, wide * w:rand(0.1, 0.16), high * w:rand(-0.4, 0.4), 0, "foam", { shade = false })
 				end)
 			end, 0, k / 3)
 		end)
 	end
-	w:box(wide * 1.06, 0.6, 2.6, 0, 0.2, -1.3, "foam", { a = 0.8, shade = false })
+	w:box(wide * 1.06, 0.6, 2.6, 0, 0.2, -1.3, "foam", { shade = false })
 end
 
 -- a stair of salt, as wide as a street, with the sea running down over it: n steps, 12 up and 13 back. It faces -z
-local function stair(w: W, wide: number, n: number)
+local function stair(w: W, wide: number, n: number, near: boolean)
 	for k = 1, n do
 		w:put(0, (k - 1) * 12, (k - 1) * 13, 0, function()
 			local long = wide * (1.07 - k * 0.07)
@@ -56,27 +56,9 @@ local function stair(w: W, wide: number, n: number)
 			end)
 		end)
 	end
-	w:mist(wide, 8, 0, 2, -9, 0.7)
-end
-
--- light that the water throws on stone: a net of thin pale lines that drifts. Lies flat, wide studs across
-local function ripples(w: W, wide: number)
-	w:fine(function()
-		for layer = 1, 2 do
-			w:moving("drift", 0.9, 6 + layer * 2.4, function()
-				for k = 1, 11 do
-					local a = k * 137 + layer * 40
-					local r = wide * 0.5 * math.sqrt(k / 11)
-					local x, z = sin(rad(a)) * r, cos(rad(a)) * r
-					for i = 1, 3 do
-						local t = a + i * 120 + w:rand(-24, 24)
-						local long = wide * w:rand(0.12, 0.2)
-						w:box(w:rand(0.12, 0.34), 0.06, long, x + sin(rad(t)) * long / 2, 0, z + cos(rad(t)) * long / 2, "ripple", { r = { 0, t, 0 }, a = 0.15, shade = false })
-					end
-				end
-			end, 0)
-		end
-	end)
+	if near then
+		w:mist(wide, 8, 0, 2, -9, 0.7)
+	end
 end
 
 -- a gull, s studs long, that circles wide studs around this place
@@ -347,7 +329,7 @@ local function yard(w: W)
 	end)
 	for _, r in { { -20, 40, 12 }, { 22, 86, 13 }, { 24, 38, 12 } } do
 		w:object(r[1], 0.1, r[2], w:rand(360), function()
-			ripples(w, r[3])
+			Stone.ripples(w, r[3])
 		end)
 	end
 end
@@ -505,7 +487,7 @@ local function courts(w: W)
 	kerb(w, 0, -175, 67, 220, 334)
 	for _, r in { { 38, -20, 16 }, { -38, -98, 16 }, { 158, -96, 16 }, { -160, -28, 16 }, { -80, -108, 13 }, { 82, -14, 13 }, { 42, -206, 14 }, { -42, -142, 14 } } do
 		w:object(r[1], 0.06, r[2], w:rand(360), function()
-			ripples(w, r[3])
+			Stone.ripples(w, r[3])
 		end)
 	end
 end
@@ -630,9 +612,9 @@ local function wrecks(w: W)
 end
 
 local function cliffs(w: W)
-	for _, s in Plot.spots :: { { number } } do
+	for i, s in Plot.spots :: { { number } } do
 		w:object(s[1], SEA - 1, s[2], Kit.facing(s[1], s[2], s[3], s[4]), function()
-			stair(w, s[5], s[6])
+			stair(w, s[5], s[6], i <= 2)
 		end)
 	end
 	Realm.scatter(w, Plot, { -350, 350, -330, 230 }, 210, function(x, z, h, out, steep)
@@ -930,7 +912,7 @@ return function(w: W)
 		bronze = "77664A rock metal", bronzeB = "557066 rock rust", bronzeEdge = "A08754 light metal", hull = "4E4038 wood planks", hullB = "3A312C wood planks", sail = "8F8876 cloth fabric",
 		bone = "D2C6AC wall sandstone", boneB = "B5A98F wall sandstone", tooth = "E6DCC4 wall limestone", finA = "24505A cloth fabric", finB = "346A6C cloth fabric", eyes = "56E2EE light neon", eyesCore = "D4FBFF light neon",
 		coral = "8C4A42 rock sandstone", coralB = "B07A62 rock sandstone", shell = "BFB09C wall limestone", shellB = "9A8C7E wall limestone", shellIn = "D9CBD0 light", pearl = "E9EEF0 light marble",
-		rope = "8A775A cloth fabric", gull = "E4E6E2 cloth", gullTip = "4C5558 cloth", ripple = "A8EEE8 light neon", beam = "FFE6B0 light neon",
+		rope = "8A775A cloth fabric", gull = "E4E6E2 cloth", gullTip = "4C5558 cloth", beam = "FFE6B0 light neon",
 		clothA = "23525C cloth fabric", clothB = "2A3A4C cloth fabric", deadWood = "57504A wood wood", pineDark = "24443C leaf leaf",
 		farPlain = "2C5D66 sky2", farRock = "54707A sky2 slate", farRockB = "6A8288 sky2 slate",
 	})
@@ -948,5 +930,10 @@ return function(w: W)
 	wrecks(w)
 	cliffs(w)
 	leviathan(w)
+	Realm.plaque(w, 17, 34, 3, 66, "The Leviathan", { "It took the town in one night.", "The rings stand on its back." })
+	Realm.plaque(w, -17, 34, -3, 66, "The Stone Herons", { "They watch the sea.", "They bow to whoever walks in." })
+	Realm.plaque(w, 33, 70, 10, 62, "The Tide Wheel", { "It counts tides and storms.", "It stopped once, that night." })
+	Realm.plaque(w, 22, 86, 4, 64, "The Pearl of Low Tide", { "Its shell opens", "when somebody comes near." })
+	Realm.plaque(w, 168, -74, 115, -60, "The Great Anchor", { "It was meant to hold the beast.", "It held forty ships instead." })
 	Realm.sky(w, { high = 300, snow = 1.2, plain = SEA - 0.2, sea = true })
 end
