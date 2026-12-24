@@ -1,6 +1,7 @@
 --!strict
 -- Living models in the game. A rig is a model sheet from shared/Looks turned into parts that only this phone has.
 -- Rigs.spawn for the world, Rigs.show for a model inside a screen. See docs/INTERFACES.md.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -30,6 +31,7 @@ local INK = Color3.fromHex("14121A")
 local DUST = Color3.fromHex("CFC4B4")
 local WILD = 2.1 -- a beast you fight is this much bigger than one that follows you
 local KEEP = 8 -- finished bodies of one kind that wait to be used again
+local me = Players.LocalPlayer
 
 local Rigs = {}
 local Rig = {}
@@ -41,6 +43,7 @@ export type Rig = typeof(setmetatable({} :: {
 	colourNow: number, colourTo: number, flashLeft: number, face: string, full: boolean, big: boolean,
 	layer: Painter.Layer, d: any, context: any, own: boolean, shown: boolean, alive: boolean, wait: number, turn: number,
 	dust: { at: Vector3, t: number, size: number }?, thrown: boolean, order: number,
+	eyes: any, -- where it was told to look: a place, false for nowhere, nil to decide for itself
 }, Rig))
 
 -- ───────────── sheets ─────────────
@@ -250,11 +253,34 @@ end
 
 local live: { Rig } = {}
 local frames, orders = 0, 0
+local SEES = { Knights = 48, Bosses = 120, Beasts = 60 } -- from how far they notice you
+local spectacle: Vector3? = nil -- something so big that everybody looks at it
+
+-- What this body looks at: what it was told to, the spectacle, or the player when he is near. Friends look around.
+local function watch(rig: Rig, you: Vector3?)
+	local far = SEES[rig.kind]
+	if rig.eyes ~= nil then
+		rig.pose.watching = rig.eyes or nil
+	elseif not far or rig.own then
+		rig.pose.watching = nil
+	else
+		local at = spectacle or (if rig.colourTo < 1 or rig.kind == "Bosses" then you else nil)
+		rig.pose.watching = if at and (at - rig.at.Position).Magnitude < (if spectacle then 160 else far) then at else nil
+	end
+end
 
 local function step(dt: number, eye: CFrame)
 	frames += 1
+	local body = me and me.Character
+	local head = body and body:FindFirstChild("Head")
+	local you = if head and head:IsA("BasePart") then head.CFrame.Position else nil
 	local eyeAt, look = eye.Position, eye.LookVector
-	for _, rig in live do
+	for i = #live, 1, -1 do
+		local rig = live[i]
+		if rig.own and not rig.shell.model.Parent then -- its screen was closed without telling us
+			rig:Destroy()
+			continue
+		end
 		rig.wait += dt
 		local to = rig.at.Position - eyeAt
 		local far = to.Magnitude
@@ -267,6 +293,7 @@ local function step(dt: number, eye: CFrame)
 			if rig.turn ~= 0 then
 				rig.at *= CFrame.Angles(0, math.rad(rig.turn) * passed, 0)
 			end
+			watch(rig, you)
 			rig.pose:update(rig.at, passed)
 			if rig.colourNow ~= rig.colourTo then
 				local go = passed / 0.4
@@ -278,7 +305,8 @@ local function step(dt: number, eye: CFrame)
 			end
 			if rig.shown then
 				put(rig)
-				local draws = far < 130 and ahead and (rig.detail >= 2 or far < 45) and (not Painter.low or rig.detail >= 3)
+				-- a weak phone leaves out the glow of the many, not the one of a beast, a boss or a book
+				local draws = far < 130 and ahead and (rig.detail >= 2 or far < 45) and (not Painter.low or rig.detail >= 3 or rig.kind ~= "Knights" and far < 60)
 				if draws or rig.dust then
 					paintAura(rig, passed)
 				else
@@ -397,6 +425,11 @@ function Rig.launch(self: Rig, dir: Vector3, height: number, time: number, rest:
 	self.pose:launch(dir, height / self.scale, time, rest, flips)
 end
 
+-- Where it turns its head: a place in the world, false for nowhere, nil to decide for itself.
+function Rig.watch(self: Rig, at: any)
+	self.eyes = at
+end
+
 function Rig.mood(self: Rig, face: string?)
 	self.pose.mood = face
 end
@@ -506,10 +539,13 @@ local function create(sheet: Sheet, kind: string, key: string, o: Options, view:
 		at = o.at or CFrame.new(), scale = scale, detail = o.detail or 2, height = sheet.height * scale, radius = sheet.radius * scale,
 		colourNow = colour, colourTo = colour, flashLeft = 0, face = "", full = false, big = pose.big,
 		layer = layer, d = layer:draw(), context = pose:context(CFrame.new(), 1, false), own = view ~= nil, shown = true, alive = true,
-		wait = 0, turn = o.turn or 0, dust = nil, thrown = false, order = orders,
+		wait = 0, turn = o.turn or 0, dust = nil, thrown = false, order = orders, eyes = nil,
 	}, Rig) :: any
 	pose.onCue = function(name: string, value: any)
 		onCue(rig, name, value)
+	end
+	if not o.still then
+		pose:live(math.random() * 100, kind == "Knights" and sheet.height < 9)
 	end
 	pose:play(o.clip or "idle", { base = true })
 	pose:update(rig.at, 0)
@@ -522,6 +558,11 @@ local function create(sheet: Sheet, kind: string, key: string, o: Options, view:
 		glow.Enabled = not Painter.low
 	end
 	return rig
+end
+
+-- While something enormous goes on, every head near it turns there. nil: over.
+function Rigs.spectacle(at: Vector3?)
+	spectacle = at
 end
 
 -- From now on it moves with every frame.

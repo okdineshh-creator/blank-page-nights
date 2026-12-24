@@ -30,6 +30,9 @@ return function(accent: Color3)
 	s:box("Cloak1", { 0.7, 0.7, 0.05 }, { 0, -0.7, 0.08 }, "accent", { rot = { 0, 0, 45 } })
 	s:sway(cloak, { stiff = 60, damp = 8, lift = 50, wind = 6 })
 	s:clip("idle", { length = 2.4, loop = true, waves = { { "Chest", "y", 0.05, 2.4 }, { "ArmL", "rx", 4, 2.4 }, { "ArmR", "rx", 4, 2.4, 0.4 } } })
+	s:clip("walk", { length = 0.6, loop = true, waves = {
+		{ "Hips", "y", 0.14, 0.3 }, { "Chest", "ry", 7, 0.6 }, { "Chest", "rx", -6, 100, 0.25 }, { "LegL", "rx", 38, 0.6 }, { "LegR", "rx", 38, 0.6, 0.5 }, { "ArmL", "rx", 32, 0.6, 0.5 }, { "ArmR", "rx", 32, 0.6 },
+	} })
 	s:clip("cast", { length = 0.7, hit = 0.18, keys = { ArmR = { { 0, 0, 0, 0 }, { 0.12, -40, 0, 0 }, { 0.2, 95, 0, 0, e = "in" }, { 0.45, 92, 0, 0 }, { 0.7, 0, 0, 0 } }, Chest = { { 0, 0, 0, 0 }, { 0.12, 0, -16, 0 }, { 0.2, -4, 14, 0, e = "in" }, { 0.7, 0, 0, 0 } } } })
 	return s:finish()
 end

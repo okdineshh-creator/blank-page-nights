@@ -41,6 +41,11 @@ Depth.By = {
 Depth.Burst = { level = 0, open = 0, hit = 1.15, hold = 1.9, safe = 2.4, blows = ONE, after = 3, burn = 0, radius = 14, camera = true, realm = false } :: Depth
 Depth.Short = { level = 0, open = 0, hit = 0.35, hold = 0.6, safe = 1.1, blows = ONE, after = 1.5, burn = 0, radius = 12, camera = false, realm = false } :: Depth
 
+-- Is this attack one that has a depth at all?
+function Depth.is(id: string): boolean
+	return string.find(id, "%.ultimate$") ~= nil or string.find(id, "%.burst$") ~= nil
+end
+
 -- id: "puddle.ultimate" or "water.burst". short: the quick one of auto-farm.
 function Depth.of(id: string, short: boolean?): Depth
 	if short then

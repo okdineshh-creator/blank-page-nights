@@ -1,12 +1,15 @@
 --!strict
 -- One ultimate from the tap to the moment the camera comes back. Numbers only: the game's Stage and the preview tool
 -- both ask it where the camera stands, how dark the world is and what to draw, so a film shows exactly what players get.
+-- How long the book part takes depends on how deep the ultimate goes (Kit/Depth). For the deepest:
 --
 --   0.00  the camera drops low in front of the caster, the bars slide in, the book snaps open
 --   0.12  pages tear out and wind up around the caster, the camera climbs with them
 --   0.46  everything stops. One page hangs in front of the camera and an eye opens in it. The beast's name is written
 --   0.66  the camera dives into the eye
 --   0.80  the beast's own scene begins (the scene of its effect file)
+--
+-- Common and uncommon beasts have no camera work: a scene without `camera` plays in the world while the player runs on.
 local Ease = require(script.Parent.Ease)
 local DrawModule = require(script.Parent.Draw)
 
@@ -15,7 +18,7 @@ type Look = { eye: Vector3, look: Vector3, fov: number, roll: number }
 export type Line = {
 	entry: any, -- the effect with a scene
 	c: any,
-	opening: number, -- length of the book part, 0 for a book's own burst
+	opening: number, -- length of the book part, 0 for a book's own burst and for scenes without a camera
 	hit: number, -- seconds after the tap
 	begin: number, -- where in the scene it starts
 	late: number, -- seconds before it starts, when there is no book part
@@ -25,6 +28,7 @@ export type Line = {
 }
 export type View = {
 	clock: number?, -- time inside the beast's own scene, nil while the book opens
+	camera: boolean, -- false: leave the player's camera alone, eye and the rest mean nothing
 	eye: Vector3, look: Vector3, fov: number, roll: number,
 	dim: number, tint: Color3, tintPower: number,
 	bars: number, name: number, nameAlpha: number, flash: number,
@@ -41,17 +45,17 @@ Cutscene.Opening = 0.8
 Cutscene.Stop = 0.46 -- the picture stands still from here
 Cutscene.Dive = 0.66
 
--- opening: true for a beast's ultimate. c.hit counts from the tap.
+-- opening: seconds the book part takes, from Kit.Depth. 0 without one. c.hit counts from the tap.
 -- Without the book part a scene waits until it fits, or skips its beginning and hurries (the short version in waves).
-function Cutscene.new(entry: any, c: any, opening: boolean, side: number?): Line
-	local first = if opening then Cutscene.Opening else 0
+function Cutscene.new(entry: any, c: any, opening: number, side: number?): Line
+	local first = math.min(opening, c.hit * 0.4)
 	local hit: number = c.hit
 	local real = math.max(0.05, hit - first)
 	local own: number = entry.hit or real
 	local long: any = entry.length
 	local length: number = if type(long) == "function" then (long :: any)(c) else long
 	local rate, begin, late = own / real, 0, 0
-	if not opening then
+	if first <= 0 then
 		rate = math.clamp(rate, 1, 2)
 		begin = math.max(0, own - real * rate)
 		late = math.max(0, real - own)
@@ -97,7 +101,9 @@ local function pageAt(t: number, c: any, side: number): CFrame -- the page that 
 	return CFrame.lookAt(at, v.eye) * CFrame.Angles(0, (1 - come) * 7, math.rad(-7) + (1 - come) * 3)
 end
 
-function Cutscene.opening(d: Draw, t: number, c: any, side: number?)
+-- t: seconds since the tap. long: how long this book part is.
+function Cutscene.opening(d: Draw, now0: number, c: any, side: number?, long: number?)
+	local t = now0 * Cutscene.Opening / (long or Cutscene.Opening) -- all times below are those of the longest one
 	local s = side or -1
 	local col = c.color
 	local root: CFrame = c.root
@@ -177,21 +183,49 @@ function Cutscene.opening(d: Draw, t: number, c: any, side: number?)
 	end
 end
 
+-- The short version for quick beasts: the book flashes, a ring jumps out under the caster, a few pages fly.
+Cutscene.Spark = 0.5
+function Cutscene.spark(d: Draw, t: number, c: any)
+	local x = t / Cutscene.Spark
+	if x >= 1 then
+		return
+	end
+	local col = c.color
+	local mouth: Vector3 = c.from.Position
+	local floor = c.root * CFrame.new(0, 0.14, 0)
+	d:ball(mouth, 0.5 + 2.6 * Ease.outQuint(x), WHITE, 0.9 * (1 - x) ^ 2)
+	d:ring(floor, 1 + 6 * Ease.outCubic(x), 0.5 * (1 - x) + 0.05, col.light, 1 - x)
+	d:glyph(floor, 4.2, col.main, 1 - x * x, t * 5, Ease.at(x, 0, 0.5), 0)
+	for i = 1, if d.low then 3 else 8 do
+		local s = i * 2.7
+		local dir = Vector3.new(Ease.rand(s) - 0.5, 0.7 + 0.5 * Ease.rand(s + 1), Ease.rand(s + 2) - 0.5).Unit
+		d:box(CFrame.new(mouth + dir * 5 * Ease.outQuad(x)) * CFrame.Angles(t * 9 + s, t * 7, s), Vector3.new(0.6, 0.8, 0.05), PAPER, 1 - x ^ 3, "smooth")
+	end
+end
+
 -- ───────────── everything at time t ─────────────
 function Cutscene.view(line: Line, t: number): View
 	local c: any, scene: any = line.c, line.entry.scene
 	local clock = Cutscene.clock(line, t)
 	local first = line.opening
 	if not clock then
+		if first <= 0 then -- it still waits for its turn
+			return { clock = nil, camera = false, eye = Vector3.zero, look = UP, fov = 70, roll = 0, dim = 0, tint = WHITE, tintPower = 0, bars = 0, name = 0, nameAlpha = 0, flash = 0, beast = nil, scale = 1 } :: View
+		end
+		t *= Cutscene.Opening / first
+		first = Cutscene.Opening
 		local l = lens(t, c, line.side)
 		return {
-			clock = nil, eye = l.eye, look = l.look, fov = l.fov, roll = l.roll,
+			clock = nil, camera = true, eye = l.eye, look = l.look, fov = l.fov, roll = l.roll,
 			dim = 0.62 * Ease.at(t, 0, 0.16), tint = c.color.light, tintPower = 0.35 * Ease.at(t, 0.05, 0.3),
 			bars = Ease.outCubic(Ease.at(t, 0, 0.16)), name = Ease.at(t, Cutscene.Stop + 0.03, Cutscene.Dive), nameAlpha = 1,
 			flash = 0.85 * Ease.inCubic(Ease.at(t, 0.73, first)), beast = nil, scale = 1,
 		} :: View
 	end
-	local eye: any, look: any, fov: any, roll: any = scene.camera(clock, c)
+	local eye: any, look: any, fov: any, roll: any = Vector3.zero, UP, 70, 0
+	if scene.camera then
+		eye, look, fov, roll = (scene.camera :: any)(clock, c)
+	end
 	local tint: any, power: any = WHITE, 0
 	if scene.tint then
 		tint, power = (scene.tint :: any)(clock, c)
@@ -202,7 +236,7 @@ function Cutscene.view(line: Line, t: number): View
 	end
 	local dim: any = if scene.dim then (scene.dim :: any)(clock, c) else 0
 	return {
-		clock = clock, eye = eye, look = look, fov = fov or 60, roll = roll or 0,
+		clock = clock, camera = scene.camera ~= nil, eye = eye, look = look, fov = fov or 60, roll = roll or 0,
 		dim = dim, tint = tint, tintPower = power or 0,
 		bars = (if first > 0 then 1 else Ease.outCubic(Ease.at(t, 0, 0.2))) * (1 - Ease.smooth(Ease.at(t, line.length - 0.4, line.length - 0.1))),
 		name = 1, nameAlpha = if first > 0 then 1 - Ease.at(t, first + 0.75, first + 1) else 0,

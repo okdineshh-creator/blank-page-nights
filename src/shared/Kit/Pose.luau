@@ -17,6 +17,12 @@ type SwayState = { ax: number, az: number, vx: number, vz: number, last: Vector3
 
 type Air = { t: number, time: number, height: number, from: number, tilt: number, turn: number, rest: number, x: number, z: number, landed: boolean, stay: boolean }
 type Slash = { a: Vector3, b: Vector3, at: number, heat: number }
+-- A body's own small habits. x y z: how far the head is turned, w: where it wants to be, v: how fast it goes there.
+type Life = {
+	seed: number, tempo: number, head: number?, neck: number?, chest: number?, much: number, hops: boolean,
+	x: number, y: number, z: number, wx: number, wy: number, wz: number, vx: number, vy: number, vz: number,
+	turn: number, turnAt: number, follow: boolean, hop: number, hopAt: number,
+}
 
 export type Pose = typeof(setmetatable(
 	{} :: {
@@ -50,6 +56,8 @@ export type Pose = typeof(setmetatable(
 		leanVZ: number,
 		slashes: { { Slash } },
 		tips: { Vector3 },
+		life: Life?,
+		watching: Vector3?, -- a place in the world this body looks at
 	},
 	Pose
 ))
@@ -67,7 +75,7 @@ function Pose.new(sheet: Sheet): Pose
 		clock = 0, root = CFrame.new(), face = "open", big = false, mood = nil, blinkAt = 1.5,
 		shoveX = 0, shoveZ = 0, shoveVX = 0, shoveVZ = 0, onCue = nil,
 		still = 0, shake = 0, beat = 0, air = nil, height = 0, lastRoot = nil, drift = Vector3.new(),
-		leanX = 0, leanZ = 0, leanVX = 0, leanVZ = 0, slashes = {}, tips = {},
+		leanX = 0, leanZ = 0, leanVX = 0, leanVZ = 0, slashes = {}, tips = {}, life = nil, watching = nil,
 	}, Pose) :: any
 end
 
@@ -91,9 +99,15 @@ function Pose.play(self: Pose, name: string, o: { speed: number?, fade: number?,
 		track.target = 0
 		track.fade = opts.fade or clip.fade
 	end
+	local from, speed = opts.from or 0, opts.speed or 1
+	local life = self.life
+	if life and clip.loop and not opts.from then -- nobody marches or breathes in step with the one next to him
+		from = Ease.rand(life.seed * 7.3 + #self.act) * clip.length
+		speed *= if name == "idle" then life.tempo else 1
+	end
 	table.insert(list, {
-		clip = clip, time = opts.from or 0, speed = opts.speed or 1, weight = 0, target = 1, fade = opts.fade or clip.fade, done = false,
-		real = opts.from or 0, want = if clip.hit then opts.hit else nil, power = opts.power or 1, mirror = opts.mirror == true,
+		clip = clip, time = from, speed = speed, weight = 0, target = 1, fade = opts.fade or clip.fade, done = false,
+		real = from, want = if clip.hit then opts.hit else nil, power = opts.power or 1, mirror = opts.mirror == true,
 	})
 	if #list > 4 then
 		table.remove(list, 1)
@@ -270,12 +284,13 @@ local function sample(keys: { any }, t: number, out: { number })
 	out[6] = (a.z or 0) + ((b.z or 0) - (a.z or 0)) * x
 end
 
-local scratch = { 0, 0, 0, 0, 0, 0 }
+local scratch, stance = { 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0 }
 local waveSum: { { number } } = {}
 
 local FLIP = { 1, -1, -1, -1, 1, 1 } -- turning a move into its mirror picture
 
-local function apply(self: Pose, track: Track)
+-- quiet: 0 to 1, an idle that has to hold its habits back because something else is going on
+local function apply(self: Pose, track: Track, quiet: number)
 	local clip, w, power = track.clip, track.weight, track.power
 	if w <= 0.001 then
 		return
@@ -291,12 +306,18 @@ local function apply(self: Pose, track: Track)
 	end
 	for _, wave in clip.waves do
 		local row = waveSum[wave.bone]
-		row[wave.channel] += wave.amp * math.sin((track.time / wave.period + wave.phase) * 2 * math.pi)
+		row[wave.channel] += wave.amp * (1 - 0.55 * quiet) * math.sin((track.time / wave.period + wave.phase) * 2 * math.pi)
 	end
 	for b in clip.touched do
 		local keys = clip.keys[b]
 		if keys then
 			sample(keys, track.time, scratch)
+			if quiet > 0.01 then
+				sample(keys, 0, stance)
+				for i = 1, 6 do
+					scratch[i] += (stance[i] - scratch[i]) * quiet
+				end
+			end
 		else
 			scratch[1], scratch[2], scratch[3], scratch[4], scratch[5], scratch[6] = 0, 0, 0, 0, 0, 0
 		end
@@ -404,6 +425,103 @@ local function faceOf(self: Pose): string
 	return "open"
 end
 
+-- ───────────── life ─────────────
+-- Nobody stands like a statue: each body has a pace of its own, turns its head, looks at whoever comes near, shifts its
+-- weight and now and then hops on its toes. The tools leave this out, so their pictures stay the same.
+-- seed: any number, another one for every body. hops: for light bodies on two feet
+function Pose.live(self: Pose, seed: number, hops: boolean?)
+	local index = self.sheet.index
+	local much = self.sheet.info.gaze
+	self.life = {
+		seed = seed, tempo = 0.9 + 0.24 * Ease.rand(seed * 3.1), head = index.Head, neck = index.Neck, chest = index.Chest or index.Body,
+		much = if much == nil then 1 else much, hops = hops == true, x = 0, y = 0, z = 0, wx = 0, wy = 0, wz = 0, vx = 0, vy = 0, vz = 0,
+		turn = 0, turnAt = self.clock + 2 * Ease.rand(seed * 1.7), follow = false, hop = 9, hopAt = self.clock + 2 + 7 * Ease.rand(seed * 2.3),
+	}
+end
+
+local function alive(self: Pose, root: CFrame, dt: number, calm: number)
+	local l = self.life :: Life
+	local chan, tall = self.chan, self.sheet.height
+	local free = (1 - calm) * l.much
+	if self.clock >= l.turnAt then -- time to look somewhere else
+		l.turn += 1
+		local s = l.seed * 13.7 + l.turn * 2.9
+		local r = Ease.rand(s)
+		l.follow = self.watching ~= nil and r < 0.7
+		if l.follow then
+			l.turnAt = self.clock + 1.6 + 2.6 * Ease.rand(s + 0.3)
+		elseif r < 0.3 then
+			l.wx, l.wy, l.wz = 0, 0, 0
+			l.turnAt = self.clock + 0.8 + 1.6 * Ease.rand(s + 0.3)
+		else
+			l.wx, l.wy = 16 * (Ease.rand(s + 0.5) - 0.42), (if Ease.rand(s + 0.6) < 0.5 then -1 else 1) * (12 + 26 * Ease.rand(s + 0.7))
+			l.wz = 16 * (Ease.rand(s + 0.8) - 0.5)
+			l.turnAt = self.clock + (if self.watching then 0.5 else 0.7) + 1.5 * Ease.rand(s + 0.3)
+		end
+	end
+	local at = self.watching
+	if l.follow and at then
+		local v = root:PointToObjectSpace(at)
+		local yaw = math.deg(math.atan2(-v.X, -v.Z))
+		if math.abs(yaw) < 110 then
+			l.wy = math.clamp(yaw, -56, 56)
+			l.wx = math.clamp(math.deg(math.atan2(v.Y - tall * 0.75, math.max(1, math.sqrt(v.X * v.X + v.Z * v.Z)))), -26, 40)
+		else
+			l.wx, l.wy = 0, 0
+		end
+		l.wz = 0
+	end
+	-- big heads turn slowly
+	local h = math.min(dt, 1 / 20)
+	local pull = 85 * math.clamp(6.5 / math.max(tall, 1), 0.28, 1)
+	local brake = 1.3 * math.sqrt(pull)
+	l.vx += (pull * (l.wx * free - l.x) - brake * l.vx) * h
+	l.vy += (pull * (l.wy * free - l.y) - brake * l.vy) * h
+	l.vz += (pull * (l.wz * free - l.z) - brake * l.vz) * h
+	l.x += l.vx * h
+	l.y += l.vy * h
+	l.z += l.vz * h
+	local head, neck, chest = l.head, l.neck, l.chest
+	local share = if neck and head then 0.62 else 1
+	if head then
+		local c = chan[head]
+		c[1] += l.x * share
+		c[2] += l.y * share
+		c[3] += l.z * share
+	end
+	if neck then
+		local c = chan[neck]
+		c[1] += l.x * (1 - share)
+		c[2] += l.y * (1 - share)
+	end
+	if chest and chest ~= head then -- the body follows the head a little and leans from one foot to the other
+		local c = chan[chest]
+		c[2] += l.y * 0.16
+		c[3] += 2.6 * free * math.sin(self.clock * 0.9 * l.tempo + l.seed * 5)
+	end
+end
+
+-- how high it hops right now
+local function hop(self: Pose, dt: number, calm: number): number
+	local l = self.life
+	if not l or not l.hops then
+		return 0
+	end
+	local base = self.base[#self.base]
+	local ready = calm <= 0 and base ~= nil and base.clip.name == "idle" and self.drift.Magnitude < 0.6
+	if self.clock >= l.hopAt then
+		l.hopAt = self.clock + 4 + 8 * Ease.rand(l.seed + self.clock)
+		if ready then
+			l.hop = 0
+		end
+	end
+	l.hop += dt / 0.27
+	if l.hop >= 2 then
+		return 0
+	end
+	return Ease.bump(l.hop % 1) * (if l.hop < 1 then 0.09 else 0.055) * self.sheet.height
+end
+
 -- Moves time on by dt and works out every bone for a body standing at root.
 function Pose.update(self: Pose, root: CFrame, dt: number)
 	local sheet = self.sheet
@@ -421,11 +539,18 @@ function Pose.update(self: Pose, root: CFrame, dt: number)
 		local c = chan[i]
 		c[1], c[2], c[3], c[4], c[5], c[6] = 0, 0, 0, 0, 0, 0
 	end
+	local calm = 0
+	for _, track in self.act do
+		calm = math.max(calm, track.weight)
+	end
 	for _, track in self.base do
-		apply(self, track)
+		apply(self, track, if track.clip.name == "idle" then calm else 0)
 	end
 	for _, track in self.act do
-		apply(self, track)
+		apply(self, track, 0)
+	end
+	if self.life then
+		alive(self, root, dt, calm)
 	end
 	self.face = faceOf(self)
 
@@ -489,6 +614,10 @@ function Pose.update(self: Pose, root: CFrame, dt: number)
 		base = root * fly(self, dt)
 	else
 		self.height = 0
+		local up = hop(self, dt, calm)
+		if up > 0 then
+			base *= CFrame.new(0, up, 0)
+		end
 	end
 	if self.shake > 0.002 then
 		base = CFrame.new(math.sin(self.beat * 91) * self.shake, 0, math.cos(self.beat * 73) * self.shake) * base
@@ -510,7 +639,7 @@ function Pose.update(self: Pose, root: CFrame, dt: number)
 end
 
 -- Remembers where every blade has just been. Called by update.
-local KEEP = 0.15
+local KEEP = 0.19
 function Pose.mark(self: Pose, dt: number)
 	for i, trail in self.sheet.trails do
 		local list = self.slashes[i]
@@ -526,35 +655,58 @@ function Pose.mark(self: Pose, dt: number)
 		local speed = if last and dt > 0 then (tip - last).Magnitude / dt else 0
 		local size = math.max(1, self.sheet.height / 6)
 		table.insert(list, { a = a, b = b, at = self.clock, heat = math.clamp((speed / size - 15) / 22, 0, 1) })
-		while #list > 12 or (list[1] and self.clock - list[1].at > KEEP) do
+		while #list > 24 or (list[1] and self.clock - list[1].at > KEEP) do
 			table.remove(list, 1)
 		end
 	end
 end
 
--- Draws those slashes. paint(name) turns a palette name into the colour it has right now.
+-- a smooth line through four places, between the middle two
+local function bend(a: Vector3, b: Vector3, c: Vector3, e: Vector3, u: number): Vector3
+	local u2, u3 = u * u, u * u * u
+	return (b * 2 + (c - a) * u + (a * 2 - b * 5 + c * 4 - e) * u2 + (b * 3 - a - c * 3 + e) * u3) * 0.5
+end
+
+-- Draws those slashes: one curved blade of light, thin where it began and full where the weapon is now.
+-- paint(name) turns a palette name into the colour it has right now.
+local WHITE = Color3.new(1, 1, 1)
 function Pose.ribbons(self: Pose, d: any, paint: (string) -> Color3)
 	for i, trail in self.sheet.trails do
 		local list = self.slashes[i]
-		if list and #list > 1 then
+		local n = if list then #list else 0
+		local hot = 0
+		for k = 1, n do
+			hot = math.max(hot, list[k].heat)
+		end
+		if hot > 0.05 and n > 1 then
 			local color = paint(trail.color)
-			for k = 2, #list do
-				local p, q = list[k - 1], list[k]
-				local alpha = math.min(p.heat, q.heat) * (1 - (self.clock - q.at) / KEEP)
-				if alpha > 0.05 then
-					local a0, a1 = p.a:Lerp(p.b, 0.3), q.a:Lerp(q.b, 0.3)
-					local blade = (q.b - a1 + p.b - a0) / 2
-					local x = blade.Unit
-					local go = (q.b + a1) / 2 - (p.b + a0) / 2
-					local y = go - x * go:Dot(x)
-					local reach = (q.b - p.b).Magnitude
-					if y.Magnitude > 0.02 then
-						local cf = CFrame.fromMatrix((p.b + a0 + q.b + a1) / 4, x, y.Unit)
-						local wide = blade.Magnitude * (0.4 + 0.6 * alpha)
-						d:box(cf * CFrame.new((blade.Magnitude - wide) / 2, 0, 0), Vector3.new(wide, math.max(y.Magnitude, reach * 0.8) * 1.2, 0.05), color, 0.75 * alpha)
-						d:box(cf * CFrame.new(blade.Magnitude * 0.46, 0, 0), Vector3.new(blade.Magnitude * 0.1, reach * 1.15, 0.09), Color3.new(1, 1, 1), alpha)
+			local many = if d.low then 7 else 16
+			local tip0, foot0 = list[1].b, list[1].a
+			for j = 1, many do
+				local f = 1 + j / many * (n - 1)
+				local k = math.clamp(math.floor(f), 1, n - 1)
+				local u = f - k
+				local p, q = list[k], list[k + 1]
+				local o, r = list[math.max(1, k - 1)], list[math.min(n, k + 2)]
+				local tip, foot = bend(o.b, p.b, q.b, r.b, u), bend(o.a, p.a, q.a, r.a, u)
+				local x = (j - 0.5) / many
+				local alpha = (p.heat + (q.heat - p.heat) * u) * math.min(1, x * 1.7)
+				local edge = (tip + tip0) / 2
+				local blade = edge - (foot + foot0) / 2
+				local long = blade.Magnitude
+				local go = tip - tip0
+				if alpha > 0.05 and long > 0.05 then
+					local side = blade / long
+					local y = go - side * go:Dot(side)
+					if y.Magnitude > 0.004 then
+						local cf = CFrame.fromMatrix(edge, side, y.Unit)
+						local wide, tall = long * (0.06 + 0.72 * x ^ 1.5), go.Magnitude * 1.25 + 0.03
+						d:box(cf * CFrame.new(-wide / 2, 0, 0), Vector3.new(wide, tall, 0.04), color, 0.72 * alpha)
+						d:box(cf * CFrame.new(-wide * 0.16, 0, 0), Vector3.new(wide * 0.32, tall, 0.07), color:Lerp(WHITE, 0.6), 0.85 * alpha)
+						d:box(cf, Vector3.new(long * (0.03 + 0.07 * x), tall, 0.1), WHITE, alpha)
 					end
 				end
+				tip0, foot0 = tip, foot
 			end
 		end
 	end

@@ -6,13 +6,14 @@
 --   realm = { sky = { "FFE3A0", "FF8F6B", "3B2A78" },      from the horizon up
 --             floor = { "27458F", "3C6CC4", "5B4AA8" },    the ground, then the brush strokes on it
 --             things = function(d, t, c) ... end }         what stands on the horizon. t: the scene's clock
--- c.realm says where: at (middle of the floor, facing the enemies), radius, height, open (0 blank, 1 painted).
+-- c.realm says where: at (middle of the floor, facing the enemies), radius, height, open (how far the ink on the floor has
+-- run, 0 to 1), sky (how far the paper behind the enemies is down, 0 to 1). Let things rise with `sky`.
 local Ease = require(script.Parent.Ease)
 local DrawModule = require(script.Parent.Draw)
 
 type Draw = DrawModule.Draw
 export type Look = { sky: { any }, floor: { any }, things: any?, rim: any? }
-export type Place = { at: CFrame, from: Vector3, radius: number, height: number, open: number }
+export type Place = { at: CFrame, from: Vector3, radius: number, height: number, open: number, sky: number }
 
 local Realm = {}
 Realm.Radius = 58
@@ -43,7 +44,7 @@ Realm.colors = colors
 
 -- at: middle of the floor, facing the enemies. from: where the ink starts to run, the caster's feet.
 function Realm.place(at: CFrame, from: Vector3): Place
-	return { at = at, from = Vector3.new(from.X, at.Position.Y, from.Z), radius = Realm.Radius, height = Realm.Height, open = 0 }
+	return { at = at, from = Vector3.new(from.X, at.Position.Y, from.Z), radius = Realm.Radius, height = Realm.Height, open = 0, sky = 0 }
 end
 
 -- How far the ink on the floor has run, 0 to 1. t: seconds since it began. left: seconds until it is over.
@@ -56,12 +57,17 @@ function Realm.blot(place: Place, share: number): (Vector3, number)
 	return place.from:Lerp(place.at.Position, share), (place.radius + 3) * share
 end
 
+-- How far a sheet is down. far: 0 behind the enemies, 1 behind the caster.
+function Realm.down(open: number, close: number, far: number): number
+	return Ease.smooth(Ease.at(open, 0.4 * far, 0.6 + 0.4 * far)) * (1 - Ease.smooth(Ease.at(close, 0.3 * far, 0.7 + 0.3 * far)))
+end
+
 local cap: { [any]: { Color3 } } = setmetatable({}, { __mode = "k" }) :: any -- the ceiling has the top colour of the sky
 
 function Realm.draw(d: Draw, look: Look, place: Place, t: number, left: number)
 	local open, close = Ease.at(t, 0, Realm.Open), 1 - math.clamp(left / Realm.Close, 0, 1)
 	local share = Realm.share(t, left)
-	place.open = share
+	place.open, place.sky = share, Realm.down(open, close, 0)
 	if share <= 0.002 then
 		return
 	end
@@ -94,16 +100,13 @@ function Realm.draw(d: Draw, look: Look, place: Place, t: number, left: number)
 			end
 		end
 	end
-	-- the sky: sheets that unroll from above, first behind the caster, last behind the enemies. They leave the other way round
+	-- the sky: sheets that unroll from above, first behind the enemies where everybody looks, last behind the caster
 	local n = if d.low then 12 else 20
 	local wide = 2 * R * math.tan(math.pi / n) * 1.02
 	for i = 1, n do
 		local a = (i - 0.5) / n * TAU
 		local far = math.abs(((a + math.pi) % TAU) - math.pi) / math.pi -- 0 behind the enemies, 1 behind the caster
-		local x = Ease.smooth(Ease.at(open, 0.42 * (1 - far), 0.58 + 0.42 * (1 - far)))
-		if close > 0 then
-			x *= 1 - Ease.smooth(Ease.at(close, 0.34 * far, 0.62 + 0.38 * far))
-		end
+		local x = Realm.down(open, close, far)
 		if x > 0.004 then
 			local cf = at * CFrame.Angles(0, -a, 0) * CFrame.new(0, H / 2, -R) * CFrame.Angles(0, math.pi, 0)
 			d:sheet(cf, wide, H, sky, 1, 1 - x, 1)
@@ -129,19 +132,26 @@ function Realm.edge(place: Place, angle: number, up: number, inside: number?): C
 	return place.at * CFrame.Angles(0, -math.rad(angle), 0) * CFrame.new(0, up, -(place.radius - (inside or 2.5))) * CFrame.Angles(0, math.pi, 0)
 end
 
--- a flat round piece facing the middle: a sun, a moon, a hill whose lower half is under the floor
-function Realm.round(d: Draw, place: Place, angle: number, up: number, size: number, color: Color3, alpha: number?, inside: number?)
+-- a flat round piece facing the middle: a sun, a moon, a hill whose lower half is under the floor.
+-- It is moved in as far as its size needs, so its sides do not vanish behind the curved sky. nearer: studs in front of that.
+function Realm.round(d: Draw, place: Place, angle: number, up: number, size: number, color: Color3, alpha: number?, nearer: number?)
+	local r = math.min(size / 2, place.radius * 0.8)
+	local inside = place.radius - math.sqrt(place.radius ^ 2 - r * r) + 0.6 + (nearer or 0)
 	d:post(Realm.edge(place, angle, up, inside) * STAND, size, 0.2, color, alpha, "neon")
 end
 
--- a cloud of round pieces with a flat foot
+-- a cloud of round pieces with a flat foot, bent along the sky
 function Realm.cloud(d: Draw, place: Place, angle: number, up: number, size: number, color: Color3, alpha: number?, inside: number?)
-	local cf = Realm.edge(place, angle, up, inside)
+	local function at(x: number, y: number, near: number): CFrame
+		return Realm.edge(place, angle + math.deg(x / place.radius), up + y, (inside or 2.5) + near)
+	end
 	for i = -2, 2 do
 		local w = size * (0.52 - 0.1 * math.abs(i) + 0.05 * (i % 2))
-		d:ball(cf * CFrame.new(i * size * 0.25, w * 0.3, -0.02 * i), Vector3.new(w * 1.15, w, 0.5), color, alpha, "neon")
+		d:ball(at(i * size * 0.25, w * 0.3, 0.08 * (i + 2)), Vector3.new(w * 1.15, w, 0.5), color, alpha, "neon")
 	end
-	d:ball(cf * CFrame.new(0, 0, -0.1), Vector3.new(size * 1.5, size * 0.2, 0.5), color, alpha, "neon")
+	for i = -1, 1 do
+		d:ball(at(i * size * 0.4, 0, 0.6), Vector3.new(size * 0.7, size * 0.2, 0.5), color, alpha, "neon")
+	end
 end
 
 return Realm

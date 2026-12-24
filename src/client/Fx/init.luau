@@ -9,11 +9,12 @@ local Try = require(Shared.Util.Try)
 local Controllers = script.Parent:WaitForChild("Controllers")
 local Painter = require(Controllers.Painter)
 
-export type Entry = { length: any, draw: any, cues: { any }?, hit: number?, scene: any?, move: any? }
-type Cue = { at: number, kind: string, value: any }
+export type Entry = { length: any, draw: any, cues: { any }?, hit: number?, scene: any?, move: any?, after: any?, stay: number?, blows: any? }
+type Cue = { at: number, kind: string, value: any, more: any? }
 type Playing = {
 	id: string, entry: Entry, c: any, t: number, length: number, line: any?, -- line: for scenes with a clock of their own
 	cues: { Cue }, nextCue: number, layer: Painter.Layer?, d: any, began: number, pieces: any?, broken: boolean, mine: boolean,
+	depth: Kit.Depth?, after: any?, stay: number, -- what stays on the ground after the first blow, and for how long
 }
 
 local MOST = { full = 46, low = 18 } -- effects at once
@@ -23,7 +24,7 @@ local entries: { [string]: Entry } = {}
 local loaded = false
 local playing: { Playing } = {}
 local spare: { { layer: Painter.Layer, d: any } } = {}
-local Sound: any, Screen: any = nil, nil
+local Sound: any, Screen: any, Stage: any = nil, nil, nil
 local eye = CFrame.new()
 
 local PLAIN: Entry = { length = Kit.Floor.length, draw = Kit.Floor.plain, cues = nil }
@@ -85,29 +86,30 @@ end
 
 local function cuesOf(entry: Entry, c: any, line: any?): { Cue }
 	local out: { Cue } = {}
+	local function add(at: number, cue: any)
+		table.insert(out, { at = at, kind = cue[2], value = cue[3], more = cue[4] })
+	end
 	for _, cue in entry.cues or {} do
-		local at, kind, value = cue[1], cue[2], cue[3]
+		local at = cue[1]
 		if at == "hit" then
-			table.insert(out, { at = c.hit, kind = kind, value = value })
-		elseif at == "each" then
+			add(c.hit, cue)
+		elseif at == "each" or at == "last" then
 			local n, gap = beats(c)
-			for i = 1, math.min(n, 16) do
-				table.insert(out, { at = c.hit + (i - 1) * gap, kind = kind, value = value })
+			n = math.min(n, 16)
+			for i = if at == "each" then 1 else n, n do
+				add(c.hit + (i - 1) * gap, cue)
 			end
 		elseif type(at) == "number" then
 			local when: number = at
 			if line then -- the scene's own time, turned into seconds after the tap
-				local own = line.entry.hit or 0
+				local own = line.entry.hit or line.hit - line.opening
 				when = if at < own then line.opening + line.late + (at - line.begin) / line.rate else line.hit + at - own
 			end
-			if when >= 0 or kind ~= "sound" then
-				table.insert(out, { at = math.max(0, when), kind = kind, value = value })
+			if when >= 0 or cue[2] ~= "sound" then
+				add(math.max(0, when), cue)
 			end
 		end
 	end
-	table.sort(out, function(a: Cue, b: Cue)
-		return a.at < b.at
-	end)
 	return out
 end
 
@@ -121,6 +123,7 @@ local function tint(c: any, name: any): Color3
 end
 
 -- One cue. at: seconds after the start, for the place a sound comes from.
+-- Full screen ones: { t, "vignette", 0.6, "C01830" }  { t, "tint", 0.3, "FF9A3D" }  { t, "haze", 0.5 }
 function Fx.cue(cue: Cue, c: any)
 	local kind, value = cue.kind, cue.value
 	if kind == "sound" then
@@ -128,6 +131,11 @@ function Fx.cue(cue: Cue, c: any)
 			local place: Vector3 = if cue.at >= c.hit - 0.01 and c.hit > 0 then c.to else c.from.Position
 			local basic = c.step ~= nil
 			Sound.play(value, { at = place, step = if basic then c.step else nil, heavy = if basic then c.heavy else nil, volume = if c.mine or c.enemy then 1 else 0.45 })
+		end
+		return
+	elseif kind == "ground" then -- the sound of ground that goes on burning, as long as it does
+		if Sound then
+			Sound.play(`ground.{c.color.id}`, { at = c.to, seconds = value, volume = if c.mine or c.enemy then 1 else 0.45 })
 		end
 		return
 	elseif not Screen or kind == "burst" or kind == "number" then
@@ -154,6 +162,8 @@ function Fx.cue(cue: Cue, c: any)
 			Screen.impact(value)
 		elseif kind == "lines" then
 			Screen.lines(value or 0.5)
+		elseif Stage and (kind == "vignette" or kind == "tint" or kind == "haze") then
+			Stage.wash(kind, value, if cue.more then (if type(cue.more) == "string" and #cue.more == 6 then Color3.fromHex(cue.more) else tint(c, cue.more)) else c.color.main)
 		end
 	end
 end
@@ -184,7 +194,7 @@ function Fx.play(id: string, c: any, scene: any?): () -> ()
 	end
 	c.heavy = c.heavy or c.step == 3
 	c.hits = c.hits or {}
-	local line: any = if scene then scene elseif entry.hit and entry.scene then Kit.Cutscene.new(entry, c, false) else nil
+	local line: any = if scene then scene elseif entry.hit and entry.scene then Kit.Cutscene.new(entry, c, 0) else nil
 	local long: any = entry.length
 	local length: number = if line then line.length elseif type(long) == "function" then (long :: any)(c) else long
 	if length <= 0 then
@@ -194,6 +204,25 @@ function Fx.play(id: string, c: any, scene: any?): () -> ()
 	if c.enemy and c.attack.shape then
 		pieces = Kit.Floor.pieces(c)
 	end
+	-- what an ultimate or a burst leaves on the ground, and the later blows of a deep one
+	local depth: Kit.Depth? = if Kit.Depth.is(c.attack.id) then Kit.Depth.of(c.attack.id, c.short) else nil
+	local after: any = entry.after or (if depth then Kit.After.draw else nil)
+	local stay: number = if after then entry.stay or (if depth then depth.after else 4) else 0
+	local cues = cuesOf(entry, c, line)
+	if depth and not entry.blows then
+		for i = 2, #depth.blows do
+			local at = c.hit + depth.blows[i].at
+			table.insert(cues, { at = at, kind = "shake", value = 0.45 + 0.15 * i })
+			table.insert(cues, { at = at, kind = "sound", value = `{c.color.id}.burst` })
+			table.insert(cues, { at = at, kind = "split", value = 0.6 })
+		end
+	end
+	if depth and depth.burn > 0 and after then
+		table.insert(cues, { at = c.hit + 0.4, kind = "ground", value = stay })
+	end
+	table.sort(cues, function(a: Cue, b: Cue)
+		return a.at < b.at
+	end)
 	-- too much at once: the oldest effect of another player leaves
 	local most = if Painter.low then MOST.low else MOST.full
 	if #playing >= most then
@@ -214,16 +243,40 @@ function Fx.play(id: string, c: any, scene: any?): () -> ()
 		paint = { layer = layer, d = layer:draw() }
 	end
 	local one: Playing = {
-		id = id, entry = entry, c = c, t = 0, length = length, line = line, cues = cuesOf(entry, c, line), nextCue = 1,
+		id = id, entry = entry, c = c, t = 0, length = length, line = line, cues = cues, nextCue = 1,
 		layer = (paint :: any).layer, d = (paint :: any).d, began = os.clock(), pieces = pieces, broken = false, mine = c.mine == true or c.enemy == true,
+		depth = depth, after = after, stay = stay,
 	}
 	table.insert(playing, one)
 	return function()
-		one.length, one.pieces = 0, nil
+		one.length, one.pieces, one.stay = 0, nil, 0
 	end
 end
 
 local said: { [string]: boolean } = {}
+local function complain(p: Playing, why: any)
+	if not said[p.id] then
+		said[p.id] = true
+		warn(`[Blank Page Nights] effect {p.id}: {why}`)
+	end
+end
+
+-- since: seconds after the first blow
+local function aftermath(p: Playing, d: any, since: number)
+	local depth = p.depth
+	if depth and not p.entry.blows then
+		for i = 2, #depth.blows do
+			Kit.After.blow(d, since - depth.blows[i].at, p.c, i, depth.radius)
+		end
+	end
+	if since >= 0 and since < p.stay and p.after then
+		local ok, why = pcall(p.after, d, since, p.c, depth or Kit.Depth.Burst)
+		if not ok then
+			p.after = nil
+			complain(p, why)
+		end
+	end
+end
 
 local function step(dt: number, camera: CFrame)
 	eye = camera
@@ -252,15 +305,16 @@ local function step(dt: number, camera: CFrame)
 				local ok, why = pcall(p.entry.draw, d, own, p.c)
 				if not ok then
 					p.broken = true
-					if not said[p.id] then
-						said[p.id] = true
-						warn(`[Blank Page Nights] effect {p.id}: {why}`)
-					end
+					complain(p, why)
 				end
 			end
 		end
+		local since = t - p.c.hit
+		if p.stay > 0 and since > -0.4 then
+			aftermath(p, d, since)
+		end
 		layer:close()
-		if t > p.length and not warned then
+		if t > p.length and since > p.stay and not warned then
 			finish(p)
 			table.remove(playing, i)
 		end
@@ -280,7 +334,7 @@ function Fx.count(): number
 end
 
 function Fx.start()
-	Sound, Screen = Try.load(Controllers, "Sound"), Try.load(Controllers, "Screen")
+	Sound, Screen, Stage = Try.load(Controllers, "Sound"), Try.load(Controllers, "Screen"), Try.load(Controllers, "Stage")
 	load()
 end
 

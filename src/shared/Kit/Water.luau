@@ -74,6 +74,55 @@ function Water.splash(d: Draw, at: Vector3, t: number, size: number, seed: numbe
 	d:sparks(at + Vector3.new(0, 0.4, 0), t, { n = 14 + math.floor(size * 5), seed = seed or 1, color = LIGHT, color2 = FOAM, speed = 9 + size * 5, spread = 0.4, gravity = 34, size = 0.2 + size * 0.09, long = 2, life = 0.75, mat = "smooth" })
 end
 
+-- One tongue of water: thick at the foot, thin at the tip, dark below and white where it tears off.
+-- foot stands on the water, its front (-z) is the way the tongue leans. curl: 0 straight up, 1 hangs over.
+function Water.tongue(d: Draw, foot: CFrame, tall: number, wide: number, curl: number, alpha: number, seed: number)
+	if alpha <= 0.02 or tall < 0.2 then
+		return
+	end
+	local n = if d.low then 3 else 5
+	local side = (Ease.rand(seed) - 0.5) * tall * 0.24
+	local function at(x: number): Vector3
+		return Vector3.new(side * x * x, tall * (x - 0.42 * curl * x ^ 3), -tall * curl * (0.12 * x + 0.62 * x ^ 2.6))
+	end
+	for i = 1, n do
+		local a, b = at((i - 1) / n), at(i / n)
+		local x = (i - 0.5) / n
+		local w = wide * (1 - x) ^ 0.8 + wide * 0.08
+		local color = if x < 0.4 then MAIN:Lerp(DEEP, 0.55 - x) elseif x < 0.75 then MAIN:Lerp(LIGHT, (x - 0.4) * 2.4) else LIGHT:Lerp(FOAM, (x - 0.75) * 4)
+		d:ball(foot * DrawModule.along((a + b) / 2, b - a), Vector3.new(w, (b - a).Magnitude * 2.7, w * 0.62), color, alpha, "smooth")
+	end
+	local tip = at(1)
+	d:ball(foot * CFrame.new(tip), wide * 0.24, FOAM, alpha, "smooth")
+	if not d.low then
+		local off = at(1.12)
+		d:ball(foot * CFrame.new(off + Vector3.new(side * 0.1, wide * 0.1, 0)), wide * 0.13, FOAM, alpha, "smooth")
+		-- a line of light up its inner side
+		d:ball(foot * CFrame.new(at(0.42) + Vector3.new(0, 0, wide * 0.24)) * CFrame.Angles(math.rad(-8 - 24 * curl), 0, 0), Vector3.new(wide * 0.14, tall * 0.5, wide * 0.14), FOAM, alpha * 0.9, "smooth")
+	end
+end
+
+-- The crown of a big splash. x: 0 it stands up, 1 it is gone. size: how far it reaches. tall: its highest tongues.
+function Water.crown(d: Draw, floor: CFrame, x: number, size: number, tall: number, seed: number, n: number?)
+	if x <= 0 or x >= 1 then
+		return
+	end
+	local many = n or 18
+	if d.low then
+		many = math.ceil(many * 0.5)
+	end
+	local up = Ease.bump(0.06 + 0.94 * x ^ 0.72)
+	local gone = 1 - Ease.at(x, 0.72, 1)
+	for i = 1, many do
+		local s = seed * 2.3 + i * 1.93
+		local r1, r2 = Ease.rand(s), Ease.rand(s + 0.41)
+		local own = 0.5 + 0.5 * r1 + (if i % 3 == 0 then 0.28 else 0)
+		local out = size * (0.34 + 0.52 * Ease.outQuad(x) * (0.8 + 0.4 * r2))
+		local foot = floor * CFrame.Angles(0, (i + 0.5 * (r1 - 0.5)) / many * 2 * math.pi, 0) * CFrame.new(0, -0.3, -out)
+		Water.tongue(d, foot, tall * own * up, size * (0.15 + 0.1 * r2) * (1 - 0.35 * x), 0.25 + 0.75 * x + 0.2 * r2, gone, s)
+	end
+end
+
 -- A breaking wave as wide as `width`, standing on cf and rolling toward its front (-z). height may change over time.
 function Water.wave(d: Draw, cf: CFrame, width: number, height: number, t: number, alpha: number?)
 	local a = alpha or 1
@@ -115,7 +164,8 @@ function Water.wave(d: Draw, cf: CFrame, width: number, height: number, t: numbe
 end
 
 -- The same wave bent into a circle that rolls outward. arc in degrees centred on the front (-z).
-function Water.swell(d: Draw, cf: CFrame, radius: number, height: number, t: number, alpha: number?, arc: number?)
+-- rough: 1 a rolling wave, 2 to 3 a splash with a torn edge
+function Water.swell(d: Draw, cf: CFrame, radius: number, height: number, t: number, alpha: number?, arc: number?, rough: number?)
 	local a = alpha or 1
 	if a <= 0.02 or height < 0.05 or radius < 0.5 then
 		return
@@ -124,23 +174,34 @@ function Water.swell(d: Draw, cf: CFrame, radius: number, height: number, t: num
 	local n = math.clamp(math.floor(radius * math.rad(whole) / (if d.low then 8 else 4.5)), 8, if d.low then 14 else 36)
 	local step = math.rad(whole) / n
 	local wide = 2 * radius * math.tan(step / 2)
+	local wild = rough or 1
 	local function crest(k: number): number -- how high it stands at this place, the same at both ends of a full circle
-		return height * (0.9 + 0.13 * math.sin(k * step * 3 + t * 5) + 0.08 * math.sin(k * step * 7 - t * 8))
+		return height * (0.9 + wild * (0.13 * math.sin(k * step * 3 + t * 5) + 0.08 * math.sin(k * step * 7 - t * 8)) + (wild - 1) * 0.16 * math.sin(k * 2.4 + t * 3))
 	end
 	for i = 1, n do
 		local turn = -math.rad(whole) / 2 + (i - 0.5) * step
 		local h = crest(i)
 		local foot = cf * CFrame.Angles(0, -turn, 0) * CFrame.new(0, 0, -radius)
-		-- a long back, a bright face and a lip that hangs over, all in one piece around the circle
-		d:box(foot * CFrame.new(0, h * 0.22, h * 0.52) * CFrame.Angles(math.rad(-46), 0, 0), Vector3.new(wide * 1.13, h * 1.02, h * 0.34), DEEP, 0.95 * a, "smooth")
-		d:box(foot * CFrame.new(0, h * 0.5, h * 0.08) * CFrame.Angles(math.rad(-20), 0, 0), Vector3.new(wide * 1.09, h * 0.9, h * 0.4), MAIN, 0.95 * a, "smooth")
-		d:box(foot * CFrame.new(0, h * 0.93, -h * 0.2) * CFrame.Angles(math.rad(-68), 0, 0), Vector3.new(wide * 1.07, h * 0.5, h * 0.2), LIGHT, 0.95 * a, "smooth")
-		-- foam along the edge, every piece another size
 		local s = i * 3.3 + math.floor(t * 14)
-		local r1, r2 = Ease.rand(s), Ease.rand(s + 0.7)
-		d:ball(foot * CFrame.new(wide * (r1 - 0.5), h * (1.0 + 0.08 * r2), -h * (0.1 + 0.3 * r2)), Vector3.new(wide * (0.7 + 0.5 * r2), h * (0.2 + 0.14 * r1), h * (0.3 + 0.2 * r2)), FOAM, a, "smooth")
+		local r1, r2, own = Ease.rand(s), Ease.rand(s + 0.7), Ease.rand(i * 7.1)
+		-- a long back, a bright face, and a lip that breaks into claws of foam
+		d:box(foot * CFrame.new(0, h * 0.22, h * 0.52) * CFrame.Angles(math.rad(-46), 0, 0), Vector3.new(wide * 1.13, h * 1.02, h * 0.34), DEEP, 0.95 * a, "smooth")
+		d:box(foot * CFrame.new(0, h * 0.46, h * 0.1) * CFrame.Angles(math.rad(-20), 0, 0), Vector3.new(wide * 1.09, h * 0.84, h * 0.4), MAIN, 0.95 * a, "smooth")
+		d:ball(foot * CFrame.new(0, h * 0.9, h * 0.02) * CFrame.Angles(math.rad(-56), 0, 0), Vector3.new(wide * 1.5, h * 0.62, h * 0.34), LIGHT, 0.95 * a, "smooth")
+		-- the claw: three pieces that curl over the front, the last one white
+		local reach = h * (0.34 + 0.4 * own)
+		local lean = foot * CFrame.new(wide * (own - 0.5) * 0.7, h * 0.98, -h * 0.16)
+		d:ball(lean * CFrame.new(0, reach * 0.12, -reach * 0.42) * CFrame.Angles(math.rad(-78), 0, 0), Vector3.new(wide * 0.5, reach * 1.1, h * 0.2), LIGHT, a, "smooth")
+		d:ball(lean * CFrame.new(0, -reach * 0.06, -reach * 0.98) * CFrame.Angles(math.rad(-122), 0, 0), Vector3.new(wide * 0.3, reach * 0.72, h * 0.15), FOAM, a, "smooth")
+		-- foam along the top, small and never the same twice
+		for k = 0, if d.low then 0 else 2 do
+			local r = Ease.rand(s + k * 1.7)
+			d:ball(foot * CFrame.new(wide * ((k - 1) * 0.34 + 0.2 * (r - 0.5)), h * (1.02 + 0.12 * r), h * (0.1 - 0.24 * r)), h * (0.13 + 0.12 * r), FOAM, a, "smooth")
+		end
 		if not d.low and i % 2 == 0 then
-			d:ball(foot * CFrame.new(wide * (0.5 - r2), h * (0.72 + 0.5 * r1), -h * (0.55 + 0.35 * r1)), h * (0.1 + 0.12 * r2), FOAM, a, "smooth")
+			d:ball(foot * CFrame.new(wide * (0.5 - r2), h * (0.72 + 0.6 * r1), -h * (0.7 + 0.5 * r1)), h * (0.06 + 0.07 * r2), FOAM, a, "smooth")
+			-- light running down its back
+			d:ball(foot * CFrame.new(wide * (own - 0.5) * 0.6, h * (0.42 + 0.1 * r1), h * 0.62) * CFrame.Angles(math.rad(-46), 0, 0), Vector3.new(wide * 0.1, h * 0.7, h * 0.06), LIGHT, 0.8 * a, "smooth")
 		end
 	end
 end

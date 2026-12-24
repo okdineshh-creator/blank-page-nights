@@ -25,4 +25,5 @@ return {
 	Cutscene = Cutscene,
 	Depth = Depth,
 	Realm = require(script.Realm),
+	After = require(script.After),
 }

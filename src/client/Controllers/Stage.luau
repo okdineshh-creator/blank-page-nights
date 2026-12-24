@@ -1,7 +1,8 @@
 --!strict
 -- Ultimates and bursts as a scene. The one who casts sees it through a moving camera: the book bursts open, an eye opens
--- in a page, the beast comes out as big as a house. Everybody else sees the same beast in the world and keeps their camera.
--- What happens when is decided in Kit/Cutscene and in the effect's own `scene`. Here it only becomes picture.
+-- in a page, painted paper rolls down around the fight and it is the beast's own world, the beast comes out as big as a
+-- house. Everybody else sees the same beast in the real place and keeps their camera. Common and uncommon beasts leave
+-- the camera alone. What happens when is decided in Kit/Depth, Kit/Cutscene and in the effect's own `scene`.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,10 +17,13 @@ local Painter = require(script.Parent.Painter)
 local Rigs = require(script.Parent.Rigs)
 
 type Line = Kit.Line
+type Thing = { it: any, x: number, z: number, gone: boolean }
 type Show = {
-	c: any, book: any, info: any, entry: any, line: Line, t: number,
+	c: any, book: any, info: any, entry: any, line: Line, depth: Kit.Depth, t: number,
 	camera: boolean, hold: number, back: number?, -- back: seconds since the camera started to return
+	left: boolean, -- the player asked for it to end early
 	beast: any?, began: boolean, away: boolean, layer: Painter.Layer, d: any, cue: number,
+	realm: any?, place: any?, rolls: number, things: { Thing }, -- the beast's own world, and what of the real one stands inside it
 }
 
 local RETURN = 0.34 -- seconds the camera needs to get back behind the player
@@ -39,7 +43,9 @@ local side = 1
 local gui: ScreenGui? = nil
 local flash: Frame, title: TextLabel, under: TextLabel, skip: TextButton
 local wipes: { UIGradient } = {}
-local grade: ColorCorrectionEffect
+local grade: ColorCorrectionEffect, wash: ColorCorrectionEffect, blur: BlurEffect
+local rims: { Frame } = {} -- the four dark sides of the vignette
+local lensOf: ScreenGui
 
 local function make(class: string, parent: Instance, props: { [string]: any }): any
 	local it: any = Instance.new(class :: any)
@@ -84,6 +90,71 @@ local function build()
 	end)
 	grade = make("ColorCorrectionEffect", Lighting, { Name = "Cutscene", Enabled = false })
 	gui = screen
+	-- colour that runs in from the sides, a coloured flash over everything, air that shakes with heat
+	lensOf = make("ScreenGui", me:WaitForChild("PlayerGui"), {
+		Name = "Lens", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = Theme.Layer.hud - 1, Enabled = false,
+	})
+	for i, side2 in { { 0, 0, 1, 0.42, 90 }, { 0, 0.58, 1, 0.42, 270 }, { 0, 0, 0.32, 1, 0 }, { 0.68, 0, 0.32, 1, 180 } } do
+		local rim = make("Frame", lensOf, {
+			Position = UDim2.fromScale(side2[1], side2[2]), Size = UDim2.fromScale(side2[3], side2[4]), BorderSizePixel = 0, BackgroundTransparency = 1,
+		})
+		make("UIGradient", rim, {
+			Rotation = side2[5],
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.45, 0.62), NumberSequenceKeypoint.new(1, 1) }),
+		})
+		rims[i] = rim
+	end
+	wash = make("ColorCorrectionEffect", Lighting, { Name = "Lens", Enabled = false })
+	blur = make("BlurEffect", Lighting, { Name = "Lens", Enabled = false, Size = 0 })
+end
+
+-- ───────────── the glass in front of the camera ─────────────
+local LASTS = { vignette = 1.1, tint = 0.55, haze = 1.5 }
+type Wash = { power: number, color: Color3, t: number }
+local washes: { [string]: Wash } = {}
+
+-- kind: vignette tint haze. power 0 to 1. A new one of the same kind takes over from the old one.
+function Stage.wash(kind: string, power: number, color: Color3)
+	washes[kind] = { power = power, color = color, t = 0 }
+end
+
+local function strength(kind: string): (number, Color3)
+	local one = washes[kind]
+	if not one then
+		return 0, C.white
+	end
+	return one.power * Ease.at(one.t, 0, 0.07) * (1 - Ease.smooth(Ease.at(one.t, LASTS[kind] * 0.25, LASTS[kind]))), one.color
+end
+
+local function washing(dt: number): number -- how strong the haze is, for the camera
+	if not gui then
+		return 0
+	end
+	for kind, one in washes do
+		one.t += dt
+		if one.t > LASTS[kind] then
+			washes[kind] = nil
+		end
+	end
+	local calm = Screen ~= nil and Screen.calm()
+	local dark, color = strength("vignette")
+	lensOf.Enabled = dark > 0.01
+	if dark > 0.01 then
+		for _, rim in rims do
+			rim.BackgroundColor3, rim.BackgroundTransparency = color, 1 - dark
+		end
+	end
+	local power, tone = strength("tint")
+	wash.Enabled = power > 0.01
+	if power > 0.01 then
+		wash.TintColor = C.white:Lerp(tone, power)
+	end
+	local heat = if calm then 0 else strength("haze")
+	blur.Enabled = heat > 0.02 and not Painter.low
+	if blur.Enabled then
+		blur.Size = 7 * heat * (0.55 + 0.45 * math.sin(os.clock() * 26))
+	end
+	return heat
 end
 
 -- ───────────── the player stands still meanwhile ─────────────
@@ -143,6 +214,140 @@ local function closeCurtain()
 	end
 end
 
+-- ───────────── the beast's own world ─────────────
+-- Everything of the real place that stands inside it is swallowed by the ink as it runs out, and given back as it leaves.
+-- Looking through a whole area takes a few frames, there is time for it while the book opens.
+local function gather(show: Show)
+	local place = show.place
+	local home = Workspace:FindFirstChild("World")
+	if not home or not place then
+		return
+	end
+	local mid: Vector3 = place.at.Position
+	local near: Instance? = nil
+	for id, area in Content.area do
+		if math.abs(area.origin.x - mid.X) < 700 and math.abs(area.origin.z - mid.Z) < 700 then
+			near = home:FindFirstChild(id)
+		end
+	end
+	if not near then
+		return
+	end
+	local from = near
+	task.spawn(function()
+		local seen = 0
+		for _, d in from:GetDescendants() do
+			seen += 1
+			if seen % 500 == 0 then
+				task.wait()
+				if not show.place then
+					return
+				end
+			end
+			if d:IsA("BasePart") and d.Transparency < 1 then
+				local cf, size = d.CFrame, d.Size
+				local at = cf.Position
+				local tall = math.abs(cf.RightVector.Y) * size.X + math.abs(cf.UpVector.Y) * size.Y + math.abs(cf.LookVector.Y) * size.Z
+				if Vector2.new(at.X - mid.X, at.Z - mid.Z).Magnitude < place.radius + 2 + size.Magnitude * 0.25 and at.Y + tall / 2 > mid.Y + 0.17 then
+					table.insert(show.things, { it = d, x = at.X, z = at.Z, gone = false })
+				end
+			elseif d:IsA("SurfaceGui") and d.Enabled and d.Parent and d.Parent:IsA("BasePart") then
+				local at = d.Parent.CFrame.Position
+				if Vector2.new(at.X - mid.X, at.Z - mid.Z).Magnitude < place.radius + 2 then
+					table.insert(show.things, { it = d, x = at.X, z = at.Z, gone = false })
+				end
+			end
+		end
+	end)
+end
+
+local function hideThing(thing: Thing, gone: boolean)
+	thing.gone = gone
+	if thing.it:IsA("SurfaceGui") then
+		thing.it.Enabled = not gone
+	else
+		thing.it.LocalTransparencyModifier = if gone then 1 else 0
+	end
+end
+
+local function swallow(show: Show, share: number)
+	local mid, reach = Kit.Realm.blot(show.place, share)
+	for _, thing in show.things do
+		local gone = share > 0 and (thing.x - mid.X) ^ 2 + (thing.z - mid.Z) ^ 2 < reach * reach
+		if gone ~= thing.gone then
+			hideThing(thing, gone)
+		end
+	end
+end
+
+local function leaveRealm(show: Show)
+	for _, thing in show.things do
+		if thing.gone then
+			hideThing(thing, false)
+		end
+	end
+	show.place = nil
+	table.clear(show.things)
+end
+
+-- The middle of it is the middle of the fight circle, so every enemy is inside.
+local function placeFor(c: any): any
+	local to: Vector3, from: Vector3 = c.to, c.root.Position
+	local mid, best = from:Lerp(to, 0.5), 70
+	for _, area in Content.area do
+		for _, ring in area.rings do
+			local at = Vector3.new(area.origin.x + ring.x, to.Y, area.origin.z + ring.z)
+			local far = (at - to).Magnitude
+			if far < best then
+				mid, best = at, far
+			end
+		end
+	end
+	mid = Vector3.new(mid.X, math.min(from.Y, to.Y), mid.Z)
+	local flat = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
+	return Kit.Realm.place(if flat.Magnitude < 1 then CFrame.new(mid) else CFrame.lookAt(mid, mid + flat), from)
+end
+
+local function realm(show: Show, t: number, clock: number?)
+	local place = show.place
+	if not place then
+		return
+	end
+	local since = t - show.line.opening + 0.06
+	local left = show.hold - t
+	if show.left and show.back then
+		left = math.min(left, (1 - (show.back :: number) / RETURN) * Kit.Realm.Close)
+	end
+	if since < 0 then
+		return
+	elseif left <= 0 then
+		leaveRealm(show)
+		return
+	end
+	if show.rolls == 0 or (show.rolls == 1 and left < Kit.Realm.Close) then -- the paper rolls down, and up again
+		show.rolls += 1
+		call(Sound, "play", "ultimate.paper", {})
+	end
+	local d = show.d
+	Kit.Realm.draw(d, show.realm, place, since, left)
+	swallow(show, place.open)
+	show.c.realm = place
+	if show.realm.things and clock and place.open > 0.02 then
+		(show.realm.things :: any)(d, clock, show.c)
+	end
+end
+
+-- nobody looks at the painted paper from behind
+local function inside(place: any, eye: Vector3): Vector3
+	local mid: Vector3 = place.at.Position
+	local flat = Vector3.new(eye.X - mid.X, 0, eye.Z - mid.Z)
+	local far = place.radius - 4
+	if flat.Magnitude > far then
+		flat = flat.Unit * far
+	end
+	return Vector3.new(mid.X + flat.X, math.clamp(eye.Y, mid.Y + 0.7, mid.Y + place.height - 5), mid.Z + flat.Z)
+end
+
 -- ───────────── the beast ─────────────
 local function form(show: Show, at: CFrame?, scale: number, clock: number)
 	local info = show.info
@@ -151,7 +356,11 @@ local function form(show: Show, at: CFrame?, scale: number, clock: number)
 		if rig then
 			rig:show(false)
 		end
+		Rigs.spectacle(nil)
 		return
+	end
+	if show.depth.camera then -- every head turns to it
+		Rigs.spectacle(at.Position + Vector3.new(0, 1.6 * scale, 0))
 	end
 	if not rig then
 		rig = Rigs.spawn("Beasts", info.beast, { at = at, detail = 3, big = true, scale = scale, colour = 1, clip = "idle" })
@@ -183,10 +392,14 @@ local function finish(show: Show)
 		(show.beast :: any):Destroy()
 		show.beast = nil
 	end
+	Rigs.spectacle(nil)
 	local small = show.info.rig
 	if small and show.away then
 		call(small, "show", small, true)
 		call(small, "play", small, "appear")
+	end
+	if show.place then
+		leaveRealm(show)
 	end
 	show.layer:clear()
 end
@@ -194,15 +407,21 @@ end
 -- ───────────── every frame, after Roblox and before anything is drawn ─────────────
 local OPEN = { { 0, "ultimate.open" }, { Kit.Cutscene.Stop, "ultimate.eye" }, { Kit.Cutscene.Dive, "ultimate.dive" } } :: { { any } }
 
-local function look(show: Show, view: any, camera: Camera)
+local function look(show: Show, view: any, camera: Camera, heat: number)
 	local own = usual or camera.CFrame
 	local k = 0
 	if show.back then
 		k = Ease.smooth(math.min(1, (show.back :: number) / RETURN))
 	end
-	local cf = CFrame.lookAt(view.eye, view.look) * CFrame.Angles(0, 0, math.rad(view.roll))
+	local eye: Vector3 = view.eye
+	local place = show.place
+	if place and view.clock then
+		eye = eye:Lerp(inside(place, eye), place.open)
+	end
+	local now = os.clock()
+	local cf = CFrame.lookAt(eye, view.look) * CFrame.Angles(0, 0, math.rad(view.roll + 0.5 * heat * math.sin(now * 31)))
 	camera.CFrame = if k > 0 then cf:Lerp(own, k) else cf
-	camera.FieldOfView = view.fov + (lens - view.fov) * k
+	camera.FieldOfView = view.fov + (lens - view.fov) * k + 1.3 * heat * math.sin(now * 23)
 	local calm = Screen ~= nil and Screen.calm()
 	grade.Enabled = true
 	grade.Brightness, grade.Contrast, grade.Saturation = -0.3 * view.dim * (1 - k), 0.26 * view.dim * (1 - k), -0.22 * view.dim * (1 - k)
@@ -221,10 +440,11 @@ end
 
 local function step(dt: number)
 	local camera = Workspace.CurrentCamera
+	local pass = Painter.pass(dt)
+	local heat = washing(pass)
 	if #shows == 0 or not camera then
 		return
 	end
-	local pass = Painter.pass(dt)
 	usual = camera.CFrame
 	for i = #shows, 1, -1 do
 		local show = shows[i]
@@ -238,8 +458,11 @@ local function step(dt: number)
 			continue
 		end
 		local v: any = view
+		local layer = show.layer
+		layer:open()
+		show.d.low, show.d.eye = layer.low, camera.CFrame
 		if show.info.beast and show.entry.scene.beast then
-			if v.clock and not show.away then -- the small one at the player's side is the big one now
+			if v.clock and v.beast and not show.away then -- the small one at the player's side is the big one now
 				show.away = true
 				call(show.info.rig, "show", show.info.rig, false)
 			end
@@ -252,24 +475,31 @@ local function step(dt: number)
 			if show.back then
 				show.back += dt
 			end
-			look(show, v, camera)
-			local layer = show.layer
-			layer:open()
+			look(show, v, camera, heat)
 			if t < line.opening then
-				show.d.low, show.d.eye = layer.low, camera.CFrame
-				pcall(Kit.Cutscene.opening, show.d, t, show.book, line.side)
+				pcall(Kit.Cutscene.opening, show.d, t, show.book, line.side, line.opening)
 			end
-			layer:close()
+			local fine, why = pcall(realm, show, t, v.clock)
+			if not fine then
+				warn(`[Blank Page Nights] world of {show.c.attack.id}: {why}`)
+				leaveRealm(show)
+			end
 			local cue = OPEN[show.cue]
-			if cue and line.opening > 0 and t >= cue[1] then
+			if cue and line.opening > 0 and t >= cue[1] * line.opening / Kit.Cutscene.Opening then
 				show.cue += 1
 				call(Sound, "play", cue[2], {})
 			end
 			if show.back and show.back >= RETURN then
 				show.camera = false
+				if show.place then
+					leaveRealm(show)
+				end
 				closeCurtain()
 			end
+		elseif not show.depth.camera and show.info.beast then
+			Kit.Cutscene.spark(show.d, t, show.book)
 		end
+		layer:close()
 		if t > line.length and not show.camera then
 			table.remove(shows, i)
 			finish(show)
@@ -288,20 +518,23 @@ end
 -- ───────────── what others call ─────────────
 
 -- c: the cast as for Fx.play. info: { beast, rig, bookRig, book, tier, star, aspect, hold }. False = there is no scene for it.
+-- info.hold: when the camera must be back. Leave it out and Kit.Depth decides.
 function Stage.ultimate(c: any, info: any): boolean
 	local id: string = c.attack.fx or c.attack.id
 	local entry = if Fx then Fx.entry(id) else nil
-	if not entry or not entry.scene or not entry.scene.camera then
+	local scene = if entry then entry.scene else nil
+	if not scene or not (scene.camera or scene.beast) then
 		return false
 	end
-	local camera = c.mine == true and not c.short and not held and gui ~= nil
+	local depth = Kit.Depth.of(c.attack.id, c.short)
+	local camera = c.mine == true and depth.camera and scene.camera ~= nil and not held and gui ~= nil
 	local beast = string.find(c.attack.id, "%.ultimate$") ~= nil
 	local ours = table.clone(info)
 	if not beast then
 		ours.beast, ours.rig = nil, nil
 	end
 	side = -side
-	local line = Kit.Cutscene.new(entry, c, camera and beast, side)
+	local line = Kit.Cutscene.new(entry, c, if camera and beast then depth.open else 0, side)
 	local layer = Painter.layer()
 	local book = setmetatable({}, {
 		__index = function(_, key)
@@ -312,13 +545,17 @@ function Stage.ultimate(c: any, info: any): boolean
 		end,
 	})
 	local show: Show = {
-		c = c, book = book, info = ours, entry = entry, line = line, t = 0, camera = camera, hold = info.hold or (if beast then 4 else 1.9), back = nil,
-		beast = nil, began = false, away = false, layer = layer, d = layer:draw(), cue = 1,
+		c = c, book = book, info = ours, entry = entry, line = line, depth = depth, t = 0, camera = camera, hold = info.hold or depth.hold, back = nil, left = false,
+		beast = nil, began = false, away = false, layer = layer, d = layer:draw(), cue = 1, realm = scene.realm, place = nil, rolls = 0, things = {},
 	}
 	Fx.play(id, c, line)
 	table.insert(shows, show)
 	if camera then
 		held = show
+		if show.realm and not Painter.low then
+			show.place = placeFor(c)
+			gather(show)
+		end
 		local view = Workspace.CurrentCamera
 		lens = if view then view.FieldOfView else 70
 		if beast and info.bookRig then
@@ -338,8 +575,17 @@ end
 function Stage.release()
 	local show = held
 	if show and not show.back then
-		show.back = 0
+		show.back, show.left = 0, true
 	end
+end
+
+-- The circle of the real place that is painted over right now, for films and tests.
+function Stage.blot(): (Vector3?, number)
+	local show = held
+	if show and show.place then
+		return Kit.Realm.blot(show.place, show.place.open)
+	end
+	return nil, 0
 end
 
 -- Ends everything, for leaving an area.

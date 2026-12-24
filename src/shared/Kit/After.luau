@@ -1,0 +1,293 @@
+--!strict
+-- What an ultimate leaves behind. The ground stays marked for a while, deeper beasts leave it burning, and the later
+-- blows of an epic or better one hit again. Every element has its own mark, so an effect only draws its own when it
+-- wants something better: `after = function(d, t, c) end` with `stay`, and `blows = { 0, 0.5, 1.1 }` if it draws them all.
+-- t is always seconds since the first blow.
+local Ease = require(script.Parent.Ease)
+local DrawModule = require(script.Parent.Draw)
+local DepthModule = require(script.Parent.Depth)
+
+type Draw = DrawModule.Draw
+type Depth = DepthModule.Depth
+type Mark = (d: Draw, t: number, floor: CFrame, r: number, a: number, c: any, burn: boolean) -> ()
+
+local After = {}
+local TAU = 2 * math.pi
+local UP = Vector3.new(0, 1, 0)
+local function hex(code: string): Color3
+	return Color3.fromHex(code)
+end
+local WHITE, SOOT, SMOKE, ASH = Color3.new(1, 1, 1), hex("1B1518"), hex("3A3238"), hex("6B6068")
+local rand = Ease.rand
+
+-- ───────────── pieces to build with ─────────────
+
+-- a round stain with a ragged edge. n blobs around it
+function After.stain(d: Draw, floor: CFrame, r: number, color: Color3, a: number, seed: number, n: number?, mat: string?)
+	local m = mat or "smooth"
+	d:post(floor * CFrame.new(0, 0.05, 0), r * 1.5, 0.1, color, a, m)
+	local many = if d.low then 5 else n or 11
+	for i = 1, many do
+		local s = seed * 1.7 + i * 3.1
+		local ang, out = (i + rand(s) * 0.8) / many * TAU, r * (0.62 + 0.3 * rand(s + 1))
+		d:post(floor * CFrame.new(math.cos(ang) * out, 0.045 + 0.003 * (i % 4), math.sin(ang) * out), r * (0.3 + 0.36 * rand(s + 2)), 0.1, color, a, m)
+	end
+end
+
+-- cracks that run out from the middle. grow 0 to 1
+function After.cracks(d: Draw, floor: CFrame, r: number, color: Color3, a: number, seed: number, grow: number, wide: number?, n: number?)
+	if grow <= 0.02 or a <= 0.02 then
+		return
+	end
+	local many = if d.low then 4 else n or 8
+	for i = 1, many do
+		local s = seed * 2.3 + i * 5.9
+		local ang = (i + (rand(s) - 0.5) * 0.7) / many * TAU
+		local p, reach = floor * CFrame.new(0, 0.16, 0), r * (0.75 + 0.45 * rand(s + 1)) * grow
+		local last, turn = p.Position, ang
+		for k = 1, 4 do
+			turn = ang + (rand(s + k * 1.3) - 0.5) * 0.9
+			local nxt = last + (floor:VectorToWorldSpace(Vector3.new(math.cos(turn), 0, math.sin(turn)))) * reach / 4
+			local w = (wide or 0.9) * (1 - (k - 1) / 4.4)
+			d:box(CFrame.lookAt((last + nxt) / 2, nxt), Vector3.new(w, 0.07, (nxt - last).Magnitude + w * 0.4), color, a)
+			last = nxt
+		end
+	end
+end
+
+-- small flames that stand on the ground, over a whole circle
+function After.flames(d: Draw, t: number, floor: CFrame, r: number, low: Color3, tip: Color3, a: number, n: number, tall: number, seed: number)
+	local many = if d.low then math.ceil(n * 0.4) else n
+	for i = 1, many do
+		local s = seed + i * 3.7
+		local ang, out = i * 2.399 + rand(s), r * math.sqrt((i - 0.4) / many)
+		local foot = floor * CFrame.new(math.cos(ang) * out, 0, math.sin(ang) * out)
+		local flick = 0.75 + 0.25 * math.sin(t * 11 + s * 3) + 0.2 * math.sin(t * 19 + s)
+		local h = tall * (0.6 + 0.7 * rand(s + 1)) * flick * a
+		local lean = CFrame.Angles(math.sin(t * 6 + s) * 0.16, 0, math.cos(t * 5 + s) * 0.16)
+		d:ball(foot * lean * CFrame.new(0, h * 0.42, 0), Vector3.new(h * 0.5, h, h * 0.5), low, 0.85 * a)
+		if not d.low then
+			d:ball(foot * lean * CFrame.new(0, h * 0.34, 0), Vector3.new(h * 0.27, h * 0.62, h * 0.27), tip, 0.95 * a)
+		end
+	end
+end
+
+-- slow puffs of smoke
+function After.smoke(d: Draw, t: number, floor: CFrame, r: number, color: Color3, a: number, n: number, tall: number, seed: number)
+	for i = 1, if d.low then math.ceil(n * 0.4) else n do
+		local s = seed + i * 4.3
+		local x = (t * (0.28 + 0.14 * rand(s)) + rand(s + 1)) % 1
+		local ang, out = rand(s + 2) * TAU, r * rand(s + 3)
+		local w = (1.4 + 3.4 * x) * (0.7 + 0.6 * rand(s + 4))
+		d:ball(floor * CFrame.new(math.cos(ang) * out + math.sin(t + s) * 0.8, 0.6 + tall * x, math.sin(ang) * out), w, color, 0.34 * a * Ease.bump(math.min(1, x * 1.15)), "smooth")
+	end
+end
+
+-- ───────────── one mark for each element ─────────────
+local Marks: { [string]: Mark } = {}
+
+Marks.fire = function(d: Draw, t: number, floor: CFrame, r: number, a: number, c: any, burn: boolean)
+	After.stain(d, floor, r * 0.8, SOOT, 0.92 * a, c.seed)
+	local heat = if burn then a else 1 - Ease.at(t, 0.2, 2)
+	After.cracks(d, floor, r * 0.86, c.color.main:Lerp(c.color.light, 0.4 + 0.3 * math.sin(t * 5)), heat, c.seed, Ease.outQuint(Ease.at(t, 0, 0.25)), if burn then 0.8 else 0.5)
+	if burn then
+		After.flames(d, t, floor, r, c.color.main, c.color.light, a, 20, 3.4, c.seed)
+		d:ring(floor * CFrame.new(0, 0.18, 0), r, 0.4, c.color.main, 0.7 * a)
+		d:light(floor.Position + UP * 3, c.color.main, r * 1.6, 1.6 * a)
+	end
+	After.smoke(d, t, floor, r * 0.6, if burn then SMOKE else ASH, a, if burn then 7 else 4, 11, c.seed)
+	d:motes(floor, t, { n = if burn then 18 else 8, radius = r * 0.8, height = 10, color = c.color.light, size = 0.26, period = 2.1, seed = c.seed, alpha = a })
+end
+
+Marks.water = function(d: Draw, t: number, floor: CFrame, r: number, a: number, c: any)
+	for i = 1, if d.low then 3 else 7 do -- puddles, each with a wet edge
+		local s = c.seed + i * 3.3
+		local ang, out = i * 2.4 + rand(s), r * 0.85 * math.sqrt((i - 1) / 7)
+		local w = r * (0.24 + 0.2 * rand(s + 1)) * (0.4 + 0.6 * a)
+		local spot = floor * CFrame.new(math.cos(ang) * out, 0.04 + i * 0.004, math.sin(ang) * out)
+		d:post(spot, w * 2, 0.08, c.color.main, 0.62 * a, "smooth")
+		d:post(spot * CFrame.new(w * 0.2, 0.01, w * 0.16), w * 1.2, 0.08, c.color.light, 0.5 * a, "smooth")
+		local k = (t * 0.7 + rand(s + 2)) % 1 -- a drop falls into it now and then
+		d:ring(spot * CFrame.new(0, 0.1, 0), w * 0.95 * k, 0.1, WHITE, 0.75 * (1 - k) * a)
+	end
+	d:motes(floor, t, { n = 12, radius = r * 0.8, height = 7, color = c.color.light, size = 0.55, period = 2.6, seed = c.seed, alpha = 0.8 * a, mat = "field" })
+end
+
+Marks.frost = function(d: Draw, t: number, floor: CFrame, r: number, a: number, c: any)
+	After.stain(d, floor, r * 0.86, hex("DDF3FF"), 0.8 * a, c.seed, 13)
+	After.cracks(d, floor, r * 0.8, c.color.main, 0.8 * a, c.seed, Ease.outQuint(Ease.at(t, 0, 0.3)), 0.34)
+	for i = 1, if d.low then 5 else 13 do -- small icicles that grew out of the ground
+		local s = c.seed + i * 2.7
+		local ang, out = i * 2.399, r * (0.45 + 0.5 * rand(s))
+		local h = (1 + 2.6 * rand(s + 1)) * Ease.back(Ease.at(t, 0.05 + 0.02 * i, 0.4 + 0.02 * i)) * (0.3 + 0.7 * a)
+		d:cone(floor * CFrame.new(math.cos(ang) * out, 0, math.sin(ang) * out) * CFrame.Angles(math.sin(ang) * 0.3, 0, -math.cos(ang) * 0.3), 0.3 + h * 0.14, h, if i % 2 == 0 then c.color.light else hex("EAF8FF"), 0.92 * a)
+	end
+	d:motes(floor, t, { n = 14, radius = r, height = 5, color = WHITE, size = 0.2, period = 3, seed = c.seed, alpha = a })
+end
+
+Marks.earth = function(d: Draw, t: number, floor: CFrame, r: number, a: number, c: any)
+	After.stain(d, floor, r * 0.6, hex("4A3626"), 0.85 * a, c.seed, 9)
+	After.cracks(d, floor, r, hex("2E2018"), 0.95 * a, c.seed, Ease.outQuint(Ease.at(t, 0, 0.2)), 0.7)
+	local up = Ease.outQuint(Ease.at(t, 0, 0.16)) * (1 - Ease.inQuad(1 - math.min(1, a * 1.4)))
+	for i = 1, if d.low then 6 else 14 do -- slabs that stand up around the hole
+		local s = c.seed + i * 4.1
+		local ang = i / 14 * TAU + rand(s) * 0.3
+		local w = r * (0.13 + 0.1 * rand(s + 1))
+		local cf = floor * CFrame.Angles(0, ang, 0) * CFrame.new(0, w * (0.55 * up - 0.45), -r * (0.62 + 0.12 * rand(s + 2))) * CFrame.Angles(math.rad(38 + 24 * rand(s + 3)), 0, rand(s) * 0.5)
+		d:box(cf, Vector3.new(w * 1.3, w * 1.5, w * 0.6), if i % 3 == 0 then hex("8A6A48") else hex("6B5038"), a * 2, "smooth")
+	end
+	d:motes(floor, t, { n = 8, radius = r * 0.8, height = 5, color = c.color.light, size = 0.22, period = 3, seed = c.seed, alpha = a })
+end
+
+Marks.air = function(d: Draw, t: number, floor: CFrame, r: number, a: number, c: any)
+	for i = 1, 4 do -- the wind is still turning here
+		local k = (t * 0.45 + i / 4) % 1
+		d:ring(floor * CFrame.new(0, 0.3 + 5 * k, 0) * CFrame.Angles(0, -t * (3 - k) + i * 1.6, 0), r * (0.35 + 0.55 * k), 0.3, if i % 2 == 0 then WHITE else c.color.light, 0.7 * (1 - k) * a, 150)
+	end
+	for i = 1, if d.low then 4 else 11 do -- leaves and feathers go round with it
+		local s = c.seed + i * 3.9
+		local ang, out = i * 2.4 - t * (1.8 + rand(s)), r * (0.3 + 0.6 * rand(s + 1))
+		local cf = floor * CFrame.new(math.cos(ang) * out, 1 + 4 * rand(s + 2) + math.sin(t * 2 + s), math.sin(ang) * out) * CFrame.Angles(t * 2 + s, -ang, math.sin(t * 3 + s))
+		d:ball(cf, Vector3.new(0.5, 0.08, 1.3), if i % 3 == 0 then c.color.main else hex("F4FBF4"), a, "smooth")
+	end
+end
+
+Marks.storm = function(d: Draw, t: number, floor: CFrame, r: number, a: number, c: any)
+	After.stain(d, floor, r * 0.55, hex("20202E"), 0.85 * a, c.seed, 9)
+	After.cracks(d, floor, r * 0.95, hex("20202E"), 0.85 * a, c.seed, 1, 0.5, 10)
+	for i = 1, if d.low then 2 else 5 do -- left-over sparks jump between the cracks
+		local beat = math.floor(t * 7 + i * 1.37)
+		if rand(beat * 3.1 + i) > 0.45 then
+			local s = beat * 1.9 + i * 7
+			local a1, a2 = rand(s) * TAU, rand(s + 1) * TAU
+			local p = floor * CFrame.new(math.cos(a1) * r * 0.8, 0.3, math.sin(a1) * r * 0.8)
+			local q = floor * CFrame.new(math.cos(a2) * r * 0.7, 0.4 + 3 * rand(s + 2), math.sin(a2) * r * 0.7)
+			d:zap(p.Position, q.Position, 0.22, if i % 2 == 0 then WHITE else c.color.main, a, s, 0.2)
+		end
+	end
+	d:light(floor.Position + UP * 3, c.color.main, r, (0.5 + 0.9 * rand(math.floor(t * 9))) * a)
+end
+
+Marks.sound = function(d: Draw, t: number, floor: CFrame, r: number, a: number, c: any)
+	for i = 0, if d.low then 2 else 4 do -- the ground is still humming
+		local k = (t * 0.55 + i / 5) % 1
+		local w = 1 + 0.02 * math.sin(t * 30 + i)
+		d:ring(floor * CFrame.new(0, 0.16 + 0.01 * i, 0), r * k * w, 0.5 * (1 - k) + 0.1, if i % 2 == 0 then c.color.main else c.color.light, 0.85 * (1 - k) * a)
+	end
+	After.cracks(d, floor, r * 0.7, c.color.deep, 0.7 * a, c.seed, 1, 0.3)
+	d:motes(floor, t, { n = 9, radius = r * 0.7, height = 6, color = c.color.light, size = 0.3, period = 2.2, seed = c.seed, alpha = a })
+end
+
+Marks.paper = function(d: Draw, t: number, floor: CFrame, r: number, a: number, c: any)
+	for i = 1, if d.low then 7 else 20 do -- torn sheets that settle, some still lift at a corner
+		local s = c.seed + i * 2.9
+		local ang, out = i * 2.399, r * math.sqrt((i - 0.5) / 20)
+		local drop = Ease.outQuad(Ease.at(t, 0.1 * rand(s), 0.9 + rand(s + 1)))
+		local flap = math.max(0, math.sin(t * 2.2 + s * 3)) ^ 6 * 0.5
+		local cf = floor * CFrame.new(math.cos(ang) * out, 0.1 + 0.006 * i + 7 * (1 - drop), math.sin(ang) * out) * CFrame.Angles((1 - drop) * 4 + flap, s, (1 - drop) * 3)
+		d:box(cf, Vector3.new(1.7, 0.05, 2.3), if i % 4 == 0 then c.color.main else hex("FBF6E8"), a, "smooth")
+	end
+end
+
+Marks.glass = function(d: Draw, t: number, floor: CFrame, r: number, a: number, c: any)
+	local cool = Ease.at(t, 0.5, 4)
+	After.stain(d, floor, r * 0.62, hex("FFB45A"):Lerp(hex("6B3A2E"), cool), 0.95 * a, c.seed, 10, if cool < 0.7 then "neon" else "smooth")
+	for i = 1, if d.low then 6 else 15 do -- shards that stick in the ground
+		local s = c.seed + i * 3.1
+		local ang, out = i * 2.399, r * (0.4 + 0.55 * rand(s))
+		local h = 0.8 + 2.4 * rand(s + 1)
+		local cf = floor * CFrame.new(math.cos(ang) * out, h * 0.3, math.sin(ang) * out) * CFrame.Angles(math.sin(ang) * 0.6, s, -math.cos(ang) * 0.6)
+		d:box(cf, Vector3.new(h * 0.5, h, 0.12), if i % 2 == 0 then c.color.light else c.color.main, 0.75 * a, "glass")
+		local glint = math.max(0, math.sin(t * 3 + s * 5)) ^ 12
+		d:ball(cf * CFrame.new(0, h * 0.4, 0), 0.6 * glint, WHITE, glint * a)
+	end
+end
+
+Marks.ink = function(d: Draw, t: number, floor: CFrame, r: number, a: number, c: any)
+	After.stain(d, floor, r * 0.85, hex("14121A"), 0.96 * a, c.seed, 15)
+	d:ring(floor * CFrame.new(0, 0.14, 0), r * (0.5 + 0.02 * math.sin(t * 3)), 0.16, c.color.main, 0.7 * a)
+	for i = 1, if d.low then 4 else 10 do -- drops let go of the ground and climb
+		local s = c.seed + i * 3.7
+		local x = (t * 0.4 + rand(s)) % 1
+		local ang, out = rand(s + 1) * TAU, r * 0.7 * math.sqrt(rand(s + 2))
+		local w = 0.8 * (1 - x) * (0.5 + rand(s + 3))
+		d:ball(floor * CFrame.new(math.cos(ang) * out, 6 * x * x, math.sin(ang) * out), Vector3.new(w, w * (1 + 2 * x), w), if i % 3 == 0 then c.color.main else hex("14121A"), a, "smooth")
+	end
+end
+
+-- ───────────── what the game calls ─────────────
+
+-- The place it happens: flat on the ground, facing away from the caster.
+function After.floor(c: any): CFrame
+	local from, to: Vector3 = c.root.Position, c.to
+	local flat = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
+	return if flat.Magnitude < 1 then CFrame.new(to) else CFrame.lookAt(to, to + flat)
+end
+
+-- how clear the mark still is. It comes with the blow and leaves in the last third
+function After.fade(t: number, stay: number): number
+	return Ease.at(t, 0.02, 0.2) * (1 - Ease.smooth(Ease.at(t, stay * 0.66, stay)))
+end
+
+function After.draw(d: Draw, t: number, c: any, depth: Depth)
+	local a = After.fade(t, depth.after)
+	if a <= 0.01 then
+		return
+	end
+	local mark = Marks[c.color.id] or Marks.earth
+	mark(d, t, After.floor(c), depth.radius * (if depth.burn > 0 then 1 else 0.8), a, c, depth.burn > 0)
+	-- the deepest ones leave their sign hanging in the air for a moment
+	if depth.level >= 5 then
+		local s = Ease.bump(Ease.at(t, 0.7, 3.4))
+		if s > 0 then
+			local cf = After.floor(c) * CFrame.new(0, 15 + 2 * t, 0) * CFrame.Angles(math.rad(90), 0, 0)
+			d:glyph(cf, 9 + t, c.color.light, 0.55 * s, t * 0.5, 1, 5)
+		end
+	end
+end
+
+-- The second blow is a ring of force, the third one a late blast from the same place. t: seconds since this blow,
+-- below 0 while it gathers. Returns false when it is over.
+function After.blow(d: Draw, t: number, c: any, number: number, r: number)
+	local floor, col = After.floor(c), c.color
+	if number == 2 then
+		local x = Ease.at(t, 0, 0.6)
+		if t < 0 or x >= 1 then
+			return
+		end
+		local reach, fade = r * (0.4 + 1.5 * Ease.outCubic(x)), 1 - x
+		d:wall(floor, reach, 5.5 * (1 - 0.6 * x), col.main, 0.5 * fade, 360, 0.6)
+		d:ring(floor * CFrame.new(0, 0.3, 0), reach, 1.6 * fade + 0.2, col.light, fade)
+		d:ring(floor * CFrame.new(0, 0.26, 0), reach * 0.8, 0.8 * fade, WHITE, 0.8 * fade)
+		for i = 1, if d.low then 6 else 16 do
+			local cf = floor * CFrame.Angles(0, i / 16 * TAU, 0) * CFrame.new(0, 1 + 2 * x, -reach)
+			d:ball(cf, 2.6 * (0.6 + 0.7 * rand(i * 3.1)) * (1 - 0.5 * x), hex("D9CFC0"), 0.5 * fade, "smooth")
+		end
+		return
+	end
+	if t < 0 then -- light is pulled back into the middle
+		local x = Ease.at(t, -0.32, 0)
+		if x > 0 then
+			d:ball(floor.Position + UP * 4, 1 + 5 * x, col.light, 0.9 * x)
+			for i = 0, 2 do
+				local k = (x * 1.6 + i / 3) % 1
+				d:ring(floor * CFrame.new(0, 0.3 + i * 0.02, 0), r * (1 - k) + 1, 0.5, col.light, k)
+			end
+		end
+		return
+	end
+	local x = Ease.at(t, 0, 0.7)
+	if x >= 1 then
+		return
+	end
+	local wide, fade = r * 0.55 * (1 - 0.75 * Ease.inQuad(x)), 1 - x ^ 2
+	local tall = 46 * Ease.outQuint(Ease.at(t, 0, 0.18))
+	d:post(floor * CFrame.new(0, tall / 2, 0), wide * 2, tall, col.main, 0.55 * fade)
+	d:post(floor * CFrame.new(0, tall / 2, 0), wide * 1.2, tall * 1.02, col.light, 0.75 * fade)
+	d:post(floor * CFrame.new(0, tall / 2, 0), wide * 0.5, tall * 1.04, WHITE, fade)
+	d:ring(floor * CFrame.new(0, 0.3, 0), r * (0.4 + 1.1 * Ease.outCubic(x)), 2 * (1 - x) + 0.2, WHITE, 1 - x)
+	d:sparks(floor.Position + UP, t, { n = 46, seed = c.seed + 40, color = col.light, color2 = col.main, speed = 46, spread = 0.55, gravity = 44, size = 0.9, long = 2.4, life = 0.8 })
+	d:light(floor.Position + UP * 6, col.light, r * 2, 3 * (1 - x))
+end
+
+return After
