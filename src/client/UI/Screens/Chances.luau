@@ -2,10 +2,10 @@
 -- Every single thing that can come out of the altar, the vessel or the forge, each with its own chance.
 -- Opened with their Details button. The numbers come from Rules/Odds, the same ones the server rolls with.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Config = require(Shared:WaitForChild("Config"))
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Odds = require(Shared:WaitForChild("Rules"):WaitForChild("Odds"))
+local Rule = require(Shared:WaitForChild("Rules"):WaitForChild("Forge"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
@@ -16,6 +16,7 @@ local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Page = require(Parts.Page)
 local Plate = require(Parts.Plate)
+local Anvil = require(script.Parent.Forge)
 
 local C = Theme.Color
 local at = Fit.at
@@ -24,11 +25,13 @@ local CENTER = Enum.TextXAlignment.Center
 
 local Chances = {}
 
-type Row = { name: string, rarity: string, share: number }
+-- word and color say how rare it is, order sorts the list, the best first
+type Row = { name: string, word: string, color: Color3, order: number, share: number }
 type List = { title: string, line: string, rows: { Row } }
 
-local function rarityOrder(id: string): number
-	return (Theme.Rarity :: any)[id].order
+local function row(name: string, rarityId: string, share: number): Row
+	local rarity = (Theme.Rarity :: any)[rarityId]
+	return { name = name, word = rarity.name, color = rarity.color, order = rarity.order, share = share }
 end
 
 local function altar(view: any): List
@@ -42,36 +45,36 @@ local function altar(view: any): List
 			end
 		end
 		for _, book in books do
-			table.insert(rows, { name = book.name, rarity = book.rarity, share = entry.units / #books / Odds.Total })
+			table.insert(rows, row(book.name, book.rarity, entry.units / #books / Odds.Total))
 		end
 	end
 	return { title = "Every grimoire", line = if luck > 0 then `Your luck of {Fmt.percent(luck)} is counted in` else "One roll at the altar", rows = rows }
 end
 
--- the chance that a vessel holds a beast right now
-function Chances.beast(view: any): number
-	if #Odds.beastPool(view) == 0 then
-		return 0
-	end
-	local first = Config.Vessel.firstIsBeast and next(view.beasts) == nil
-	return if first or Odds.beastSure(view) <= 1 then 1 else Config.Vessel.beastChance
-end
-
 local function vessel(view: any): List
 	local rows: { Row } = {}
-	local beast = Chances.beast(view)
-	for _, entry in if beast > 0 then Odds.beasts(view) else {} do
-		local one = Content.beast[entry.id]
-		table.insert(rows, { name = one.name, rarity = one.rarity, share = beast * entry.units / Odds.Total })
+	for _, entry in Odds.allies(view) do
+		local knight = Content.knight[entry.id]
+		table.insert(rows, row(knight.name, knight.rarity, entry.units / Odds.Total))
 	end
-	for _, entry in if beast < 1 then Odds.allies(view) else {} do
-		local one = Content.knight[entry.id]
-		table.insert(rows, { name = one.name, rarity = one.rarity, share = (1 - beast) * entry.units / Odds.Total })
-	end
-	return { title = "Everything inside", line = "Only beasts you have beaten in the wild can come out", rows = rows }
+	return { title = "Everyone inside", line = "Every new place brings three more knights", rows = rows }
 end
 
-local LISTS: { [string]: (any) -> List } = { altar = altar, library = vessel }
+-- the beasts for the loot and the charm that lie on the anvil right now
+local function forge(view: any): List
+	local recipe, charm = Anvil.now(view)
+	local rows: { Row } = {}
+	for _, entry in Rule.odds(view, recipe, charm) do
+		local rank = if entry.devil then Content.devil else Content.rank[entry.rank]
+		table.insert(rows, {
+			name = Content.beast[entry.id].name, word = if entry.devil then "Devil" else `Rank {rank.name}`, color = rank.color, order = rank.order, share = entry.units / Odds.Total,
+		})
+	end
+	local with = if charm == "ultra" then "Ultra Luck" elseif charm == "lucky" then "Lucky Ink" else ""
+	return { title = "Every beast", line = `{Content.lootItem[next(Rule.needs(view, recipe)) :: string].name}{if with ~= "" then " with " .. with else ""}, luck x{string.format("%.2f", Rule.strength(view.luck or 1, recipe, charm))}`, rows = rows }
+end
+
+local LISTS: { [string]: (any) -> List } = { altar = altar, library = vessel, forge = forge }
 
 -- as exact as it gets in six digits. The second answer is true when it had to be rounded
 local function percent(share: number): (string, boolean)
@@ -100,8 +103,8 @@ function Chances.build(spread: any, clean: any, api: any, detail: any?)
 		inner:clean()
 		local list = LISTS[from](State.view)
 		table.sort(list.rows, function(a: Row, b: Row): boolean
-			if a.rarity ~= b.rarity then
-				return rarityOrder(a.rarity) > rarityOrder(b.rarity)
+			if a.order ~= b.order then
+				return a.order > b.order
 			end
 			return a.name < b.name
 		end)
@@ -136,11 +139,11 @@ function Chances.build(spread: any, clean: any, api: any, detail: any?)
 			local line = if side == 1 then n else n - fits[1]
 			local y = starts[side] + (line - 1) * tall
 			local page = pages[side]
-			local color = (Theme.Rarity :: any)[row.rarity].color
+			local color = row.color
 			Plate.gem(page, at(0, pad + 7, 0, y + tall / 2), size * 0.76, C.ink)
 			Plate.gem(page, at(0, pad + 7, 0, y + tall / 2), size * 0.54, color, { ZIndex = 2 })
 			Make.text(page, "label", size, row.name, C.textOnPage, { Size = at(0, w * 0.5, 0, tall), Position = at(0, pad + 21, 0, y), TextTruncate = Enum.TextTruncate.AtEnd })
-			Make.text(page, "label", size * 0.88, (Theme.Rarity :: any)[row.rarity].name, Page.quiet, { Size = at(0, w * 0.24, 0, tall), Position = at(0, pad + w * 0.5, 0, y) })
+			Make.text(page, "label", size * 0.88, row.word, Page.quiet, { Size = at(0, w * 0.24, 0, tall), Position = at(0, pad + w * 0.5, 0, y) })
 			Make.text(page, "number", size, text, C.textOnPage, { Size = at(0, w * 0.3, 0, tall), Position = at(0, pad + w * 0.7, 0, y), TextXAlignment = RIGHT })
 			Make.box(page, at(0, w, 0, 1), at(0, pad, 0, y + tall), { BackgroundColor3 = C.goldDeep, BackgroundTransparency = 0.75 })
 		end
@@ -172,7 +175,7 @@ function Chances.build(spread: any, clean: any, api: any, detail: any?)
 	draw()
 	-- luck and new beasts change the numbers while you look at them
 	clean:add(State.on("*", function(_, old)
-		if old.boosts ~= nil or old.wild ~= nil or old.areas ~= nil or old.beasts ~= nil or old.beastPity ~= nil then
+		if old.boosts ~= nil or old.luck ~= nil or old.areas ~= nil or old.forges ~= nil or old.ultraDry ~= nil then
 			draw()
 		end
 	end))

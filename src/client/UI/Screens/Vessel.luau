@@ -1,6 +1,6 @@
 --!strict
--- The vessel of the Endless Library: torn pages fill it, then something climbs out. Shows how full it is, what can
--- come out with its chance, and when a beast is certain.
+-- The vessel of the Endless Library: torn pages fill it, then a knight climbs out. Left page: how full it is. Right
+-- page: every knight with its chance, a column for each place and a row for each rarity.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Content = require(Shared:WaitForChild("Content"))
@@ -23,11 +23,10 @@ local Plate = require(Parts.Plate)
 local C = Theme.Color
 local at = Fit.at
 local CENTER = Enum.TextXAlignment.Center
-local RIGHT = Enum.TextXAlignment.Right
 local MIDDLE = Vector2.new(0.5, 0.5)
 local PAGES = Config.Vessel.pages
 
-local Chances = require(script.Parent.Chances)
+local TIERS = { "rare", "uncommon", "common" } -- the rows, from the top
 
 local Vessel = {}
 
@@ -95,82 +94,74 @@ local function left(page: Frame, spread: any)
 	local letters = if roomy then 50 else 33
 	Page.loud(panel, "title", letters, "The vessel", C.white, { Size = at(0.6, 0, 0, letters), Position = at(0, 12, 1, -letters - 8) })
 
-	local met = #Odds.beastPool(view) > 0
-	local full = view.torn >= PAGES
-	local words = if not met then "A wild beast hides after the captain of Paperwood. Beat one, then the vessel can call it."
-		elseif full then "It is full. Something in the library is already looking up."
-		else "Captains drop torn pages from Paperwood on. Wild beasts drop three or more."
+	local open, full = Odds.canOpen(view), view.torn >= PAGES
+	local words = if full then "It is full. A knight is already climbing up. One you have gains a star."
+		else "Captains and wild beasts drop torn pages. Higher levels drop more."
 	Make.text(page, "body", if roomy then 22 else 16, words, C.textOnPage, { Size = at(0, w, 0, textH), Position = at(0, pad, 0, pad + tall + (if roomy then 12 else 5)), TextWrapped = true })
 
 	local size, spot = at(0, w, 0, buttonH), at(0, pad, 0, h + pad - buttonH)
-	if full and met then
+	if full and open then
 		Button.gold(page, "Open the vessel", size, spot, function()
 			Link.call(Link.Actions, "openVessel")
 		end, { text = if roomy then 31 else 23, sound = "ui.take" })
 	else
-		local short = if not met then "Beat a wild beast first" else `{PAGES - view.torn} pages to go`
-		Button.enable(Button.ink(page, short, size, spot, function() end, { text = if roomy then 27 else 20, icon = if met then "page" else "lock" }), false)
+		local short = if not open then "Beat your first wave" else `{PAGES - view.torn} pages to go`
+		Button.enable(Button.ink(page, short, size, spot, function() end, { text = if roomy then 27 else 20, icon = if open then "page" else "lock" }), false)
 	end
 end
 
--- ───────────── right page: what can come out ─────────────
+-- ───────────── right page: who can come out ─────────────
 local function right(page: Frame, spread: any, clean: any, api: any, top: number)
 	local view = Link.State.view
 	local pad, roomy = Page.pad, spread.roomy
 	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
-	local pool = Odds.beastPool(view)
-	local sure, chance = Odds.beastSure(view), Chances.beast(view)
-	local size = if roomy then 25 else 18
-
-	Make.text(page, "number", size, `A beast, {Fmt.percent(chance)}`, C.textOnPage, { Size = at(0, w * 0.5, 0, size), Position = at(0, pad, 0, top) })
-	Make.text(page, "label", size * 0.86, if #pool == 0 then "" elseif chance >= 1 then "Certain this time" elseif sure == 1 then "Certain next time" else `Certain by vessel {sure}`, Page.quiet, { Size = at(0, w * 0.5, 0, size), Position = at(0, pad + w * 0.5, 0, top), TextXAlignment = RIGHT })
-	local gridY = top + size + (if roomy then 12 else 6)
-	local knightsH, headH = if roomy then 148 else 94, if roomy then 50 else 44
-	local gap = if roomy then 9 else 6
-	local shown = Content.beasts
-	local across = 5
-	local rows = math.ceil(#shown / across)
-	local cw, ch = (w - gap * (across - 1)) / across, (h + pad - gridY - knightsH - gap * rows) / rows
-	local share: { [string]: number } = {}
-	if #pool > 0 then
-		for _, entry in Odds.beasts(view) do
-			share[entry.id] = entry.units / Odds.Total * chance
-		end
-	end
-	for i, beast in shown do
-		local met = share[beast.id] ~= nil
-		local card = Card.new(page, clean, {
-			kind = "Beasts", id = beast.id, x = pad + (i - 1) % across * (cw + gap), y = gridY + (i - 1) // across * (ch + gap), w = cw, h = ch,
-			magic = Content.element[beast.element], rarity = beast.rarity, met = met, wait = 0.1 + 0.04 * i, still = true,
-		}, function()
-			api.toast(if met then `{beast.name}, {(Theme.Rarity :: any)[beast.rarity].name}` else `Beat it in {Content.area[beast.area].name} first`, "plain")
-		end)
-		if met then
-			local text = if roomy then 20 else 16
-			Page.loud(card.box, "number", text, chanceWords(share[beast.id]), C.white, { Size = at(1, 0, 0, text), Position = at(0, 0, 1, -text - 3), TextXAlignment = CENTER, ZIndex = 5 })
-		end
-	end
-
-	-- the knights, by rarity
-	local y = h + pad - knightsH + (if roomy then 12 else 6)
-	Make.box(page, at(0, w, 0, 1), at(0, pad, 0, y - (if roomy then 8 else 4)), { BackgroundColor3 = C.goldDeep, BackgroundTransparency = 0.5 })
-	Make.text(page, "number", size, `A knight, {Fmt.percent(1 - chance)}`, C.textOnPage, { Size = at(0, w, 0, headH), Position = at(0, pad, 0, y) })
-	Page.details(page, roomy, spread.color, y + headH / 2, w, function()
-		api.open("chances", "library")
-	end)
-	local by: { [string]: number } = {}
+	local size, headH = if roomy then 25 else 18, if roomy then 50 else 44
+	local share: { [string]: number }, by: { [string]: number } = {}, {}
+	local count = 0
 	for _, entry in Odds.allies(view) do
 		local rarity = Content.knight[entry.id].rarity
-		by[rarity] = (by[rarity] or 0) + entry.units / Odds.Total * (1 - chance)
+		share[entry.id] = entry.units / Odds.Total
+		by[rarity] = (by[rarity] or 0) + entry.units / Odds.Total
 	end
-	local each = w / 3
-	for i, tier in { "common", "uncommon", "rare" } do
+	for _ in view.allies do
+		count += 1
+	end
+	Make.text(page, "number", size, "A knight for your team", C.textOnPage, { Size = at(0, w, 0, size), Position = at(0, pad, 0, top + headH / 2 - size) })
+	Make.text(page, "label", size * 0.86, `You have {count} of {#Content.openAreas * 3}`, Page.quiet, { Size = at(0, w, 0, size), Position = at(0, pad, 0, top + headH / 2 + 1) })
+	Page.details(page, roomy, spread.color, top + headH / 2, w, function()
+		api.open("chances", "library")
+	end)
+
+	local gap, sideW, signH = if roomy then 8 else 5, if roomy then 92 else 60, if roomy then 34 else 23
+	local gridY = top + headH + (if roomy then 14 else 5)
+	local across = #Content.openAreas
+	local cw, ch = (w - sideW - gap * (across - 1)) / across, (h + pad - gridY - signH - gap * 2) / 3
+	for row, tier in TIERS do
 		local rarity = (Theme.Rarity :: any)[tier]
-		local x, mid = pad + (i - 1) * each, y + headH + (if roomy then 36 else 22)
-		Plate.gem(page, at(0, x + 9, 0, mid), if roomy then 21 else 16, C.ink)
-		Plate.gem(page, at(0, x + 9, 0, mid), if roomy then 15 else 11, rarity.color, { ZIndex = 2 })
-		Make.text(page, "label", size * 0.86, rarity.name, Page.quiet, { Size = at(0, each - 24, 0, size), Position = at(0, x + (if roomy then 28 else 23), 0, mid - size) })
-		Make.text(page, "number", size * 0.95, chanceWords(by[tier] or 0), C.textOnPage, { Size = at(0, each - 24, 0, size), Position = at(0, x + (if roomy then 28 else 23), 0, mid) })
+		local mid = gridY + signH + (row - 1) * (ch + gap) + ch / 2
+		Make.text(page, "label", size * 0.84, rarity.name, Page.quiet, { Size = at(0, sideW, 0, size), Position = at(0, pad, 0, mid - size) })
+		Make.text(page, "number", size, chanceWords(by[tier] or 0), rarity.color:Lerp(C.ink, 0.4), { Size = at(0, sideW, 0, size), Position = at(0, pad, 0, mid + 1) })
+	end
+	for column, area in Content.openAreas do
+		local magic = Content.element[area.element]
+		local x = pad + sideW + (column - 1) * (cw + gap)
+		Page.sign(page, Icon.ofElement(magic.id), signH * 0.78, magic.main, at(0, x + cw / 2 - signH * 0.39, 0, gridY))
+		for id, knight in Content.knight do
+			local row = table.find(TIERS, knight.rarity)
+			if knight.area == area.id and row then
+				local own = view.allies[id]
+				local card = Card.new(page, clean, {
+					kind = "Knights", id = id, x = x, y = gridY + signH + (row - 1) * (ch + gap), w = cw, h = ch,
+					magic = magic, met = share[id] ~= nil or own ~= nil, star = if own then own.star else nil, wait = 0.05 * (column + row), still = true,
+				}, function()
+					api.toast(if share[id] then `{knight.name}, {(Theme.Rarity :: any)[knight.rarity].name}` else `Waits in {area.name}`, "plain")
+				end)
+				if share[id] then
+					local text = if roomy then 19 else 14
+					Page.loud(card.box, "number", text, chanceWords(share[id]), C.white, { Size = at(1, 0, 0, text), Position = at(0, 0, 1, -text - 3), TextXAlignment = CENTER, ZIndex = 5 })
+				end
+			end
+		end
 	end
 end
 
@@ -191,7 +182,7 @@ function Vessel.build(spread: any, clean: any, api: any)
 	end
 	draw()
 	clean:add(State.on("*", function(_, old)
-		if old.torn ~= nil or old.beasts ~= nil or old.wild ~= nil or old.beastPity ~= nil then
+		if old.torn ~= nil or old.allies ~= nil or old.areas ~= nil then
 			draw()
 		end
 	end))
