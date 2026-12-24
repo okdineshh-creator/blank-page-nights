@@ -1,9 +1,9 @@
 #!/bin/bash
-# Copies the master project to your disk, or updates your copy. Usage: get.sh [folder]   (default ~/bpn)
+# Fetches what is new on the shared master and keeps your own changes. Usage: get.sh [folder]   (default ~/bpn)
+# If you and somebody else changed the same file, both changes are put together, or you are told. See sync.py next to it.
 set -e
-MASTER=/mnt/project-files/blank-page-nights
+HERE="$(cd "$(dirname "$0")" && pwd)"
 TO="${1:-$HOME/bpn}"
 mkdir -p "$TO"
-rsync -a --update --exclude out --exclude dist --exclude sourcemap.json "$MASTER/" "$TO/" 2>/dev/null || cp -ru "$MASTER/." "$TO/"
+python3 "$HERE/sync.py" get "$TO"
 chmod +x "$TO"/tools/*.sh "$TO"/tools/*/*.sh "$TO"/tests/*.sh "$TO"/tools/bin/* 2>/dev/null || true
-echo "copied to $TO"

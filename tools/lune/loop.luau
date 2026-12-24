@@ -1,11 +1,12 @@
 --!nocheck
 -- Films the real game: its server, its phone side, its screens and its sounds run together on the test machine, and a
 -- pretend player plays one part of the loop. Nothing is staged, so what goes wrong here goes wrong in the game too.
---   tools/loop.sh [name=value ...]        writes out/loop.mp4
+--   tools/loop.sh play=loot level=7 step=3 ...        writes out/loop.mp4, with sound
 -- play=loot   a round falls, its loot is fetched and the next wall breaks (step=6 is the captain)
 -- play=fight  only the fight, with ultimate=12 (seconds into the film)
 -- play=home   from a wall with a full bag to the chest, then to the forge: mix=feather,gem,... goes into the ring, the fire is lit
 -- play=fall   enemies that are too strong: the bag burns
+-- play=battle from the foot of a wall through one round after the other, as long as the film lasts. Used by tools/battle.sh
 -- Settings: level=1 step=1 seconds=20 lead=0 (seconds the story runs before the film starts)
 --   times=1 (the player's power, times what the step asks for) bag=scrap:9,gem:2 charm=ultra open=forge forges=9 (beasts made before)
 --   book=tideAtlas booklevel=12 rank=4 (how fine the robe is) beast=emberhound element=water clan=saltHerons seed=4 look=0 (camera turn) back=21 up=9.5
@@ -297,6 +298,9 @@ local STORIES = {
 	fall = { ready = function()
 		return Run.phase == "fight" and Run.me.hp < Run.me.max * 0.45
 	end },
+	battle = { ready = function()
+		return Run.phase == "gate" and Run.gate ~= nil
+	end },
 	home = {
 		ready = function()
 			return Run.phase == "gate" and Run.gate ~= nil
@@ -322,7 +326,14 @@ local STORIES = {
 	},
 }
 local story = assert(STORIES[set.play], "no such story: " .. set.play)
-if set.play ~= "loot" then
+local decide = bot.decide
+if set.play == "battle" then
+	function bot:decide()
+		if filmed() > 0.3 then
+			decide(self)
+		end
+	end
+elseif set.play ~= "loot" then
 	function bot:decide() end
 end
 if set.play == "fall" then
@@ -535,7 +546,7 @@ while not (story.ready() and waited > 1.2) do
 			me.Character.HumanoidRootPart.CFrame = CFrame.new(front.X, 3, front.Z) * CFrame.Angles(0, math.rad(gate.face), 0)
 		end
 	end
-	if gate and set.play ~= "home" and waited > 1 then
+	if gate and set.play ~= "home" and set.play ~= "battle" and waited > 1 then
 		bot:ask("BreakWall")
 	end
 	assert(waited < 90, "the story does not begin, phase " .. Run.phase)
