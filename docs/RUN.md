@@ -1,12 +1,12 @@
 # The run: how the core loop works now
 
-*Owner: core. 24 Dec, 19:10 UTC. Follows the owner's message of 18:53 UTC and wins over older pages. Everything named here is being built right now under exactly these names.*
+*Owner: core. Last changed 24 Dec, 20:45 UTC, version 0.7.0. Follows the owner's message of 18:53 UTC and wins over older pages. Everything here is in the game.*
 
 ## Words
 | Word | Meaning |
 |---|---|
 | **Level** | A place to fight: 1, 2, 3 ... without end. Levels 1 to 6 are the six areas, 7 to 12 the same areas again but stronger (tier 2), and so on. `view.level` is now **the highest level you may enter** |
-| **Power** | The one big number. Its trained part `profile.might` starts at 100 and grows with every fight and with training. Books, beasts, rebirths and your multipliers multiply it |
+| **Power** | The one big number. Its trained part `profile.might` starts at `Config.Power.base` (a new player shows 1,000 power) and grows with every fight and with training. Books, beasts, rebirths and your multipliers multiply it |
 | **Run** | From entering a level until you go home or fall |
 
 There is **no XP and no character level** any more. Until the screens are changed, `view.xp / view.xpNeed` is filled with "power / power the next level asks for", so the old bar shows something true.
@@ -24,7 +24,7 @@ There is **no XP and no character level** any more. Until the screens are change
 
 ## Levels and rebirth
 - Beating the captain of level n opens level n + 1, but never more than 6 for each rebirth: 6, then 12, then 18.
-- Rebirth is ready as soon as level 6 (12, 18 ...) is open. It sets `might` back to 100 and nothing else. Ink, books, beasts, allies, loot and levels stay.
+- Rebirth is ready as soon as level 6 (12, 18 ...) is open. It sets `might` back to its start and nothing else. Ink, books, beasts, allies, loot and levels stay.
 - `Levels.get(n)` in `Rules/Levels.luau` gives `{ n, area, tier, place, base }`; `Levels.top(profile)` the highest open one; `Levels.name(n)` "Kiln Deep II".
 
 ## Events on the phone (RunView)
@@ -70,3 +70,17 @@ Server calls (`script.Parent.<X>`), all to be registered in your `start()`:
 - `Link.on(name, fn(player, ...))` and `People.get(player)` as before.
 
 No hard wall: `might` has no upper end, book levels have none, levels have none. Every wave gives a fixed share of its own recommended power, so staying in one place gets slower and slower but never stops.
+
+## Beasts: bond, animals, devils
+**Bond.** Every beast has a bond with its owner in four stages: Marked, Half armour, Full armour, United (`Config.Bond`). It grows by 1 for a won wave, 3 for a boss, and by training. **The star of a beast is its stage**: `owned.star` in the save, attribute `BeastStar` and `Bond` on the player, `Pose.info(player).bond`. `Rules/Bond`: `strength(star)` (1, 1.15, 1.35, 1.6, 2), `name(star)`, `progress(owned) -> have, need` (need is nil at the last stage). A new stage sends the event `bond` with `{ beast, stage, name }` in a run, or a message in the lobby. `client/Fx/Bond.play(player, beast, stage)` draws it if the file is there.
+
+**Animals.** The old friendly animals are enemies now. A wave may carry them in `info.beasts` (`Config.Animals` says who lives where). They fight with two of their wild attacks, weaker than usual. In the event `round` their card has `kind = "beast"`, `boss = false`, `small = true`.
+
+**Old saves.** An owned animal turns into the new beast that names it in `was`, else into one of the same rank, never into a devil. Stage and training stay.
+
+**Lists of attacks.** A beast with `chain = { attack, attack, ... }` in `Content/Beasts` goes through that list instead of its `basic`. Each may have any shape and its own `warn`.
+
+**Devils** are the beasts in `Content.grind.Beast.devils`. They count 25 times the book from the first minute. Small enemies near their owner step back (`Config.Fight.dread`). `Systems/Forms` writes the attribute `Form` (`"kid"` or `"adult"`), `Controllers/Forms` shows both bodies, `Runs.holdBeast(person, seconds)` keeps the beast from attacking during a scene.
+
+## Tests
+`bash tools/test.sh` builds the place and runs all tests in under a minute, `bash tools/test.sh "phone bond"` only those. `tests/live` makes sure that shortcuts for testing (TEST tab, K, J, L, cheats) do nothing outside Studio: a new shortcut needs a line there and in `docs/LAUNCH_CHECKS.md`.

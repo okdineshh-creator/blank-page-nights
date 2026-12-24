@@ -23,7 +23,7 @@ tools/put.sh ui                                                  # copies back o
 | Grimoires | `books` | `Looks/Grimoires/**` |
 | Endless Library | `library` | `src/client/Library/**`, `tools/library/**` |
 | Loot, selling, forging, luck | `loot` | `Content/{Ranks,Loot,Grind,Recipes,init,Grimoires,Shop,ShopIds}`, `Rules/{Loot,Forge}`, `Requests/{Loot,Forge}`, `server/Systems/{Loot,Forge}`, `client/Controllers/Drops`, `Looks/Loot`, `tests/{loot,grind}.luau`, `tools/lune/lootrules.luau` |
-| Training and rebirth unlocks | `yard` | `Rules/{Yard,Chapters}`, `Requests/{Yard,Chapters}`, `server/Systems/{Yard,Chapters}`, `client/Controllers/{Yard,Chapters}`, `Looks/Targets/**`, `client/Fx/Yard/**`, `tests/yard.luau`, `tools/yard/**` |
+| Training and rebirth unlocks | `yard` | `Rules/{Yard,Chapters}`, `Requests/{Yard,Chapters}`, `server/Systems/{Yard,Chapters}`, `client/Controllers/{Yard,Chapters,Pen}`, `Looks/Targets/**`, `client/Fx/Yard/**`, `tests/yard.luau`, `tools/yard/**` |
 
 Need a change in a file you do not own? Message that thread with the exact change. If a shared shape is wrong or missing, message Foundation.
 

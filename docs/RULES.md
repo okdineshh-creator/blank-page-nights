@@ -22,16 +22,16 @@
 ## Loot and the bag
 Every enemy can leave loot on the ground. Walk over it and it flies into your bag; auto-farm collects by itself. Better loot has a taller light.
 
-| Rank | Loot | | Sells for |
-|---|---|---|---|
-| **F** | Paper Scrap | All that is left of a knight | 0.11 waves of ink |
-| **E** | Ink Shard | Ink that dried too fast | 0.14 waves of ink |
-| **D** | Bent Gear | Still tries to turn | 0.18 waves of ink |
-| **C** | Old Bone | From something that could fly | 0.23 waves of ink |
-| **B** | Bright Feather | Warm, even in snow | 0.29 waves of ink |
-| **A** | Deep Scale | It hums when you hold it | 0.37 waves of ink |
-| **S** | Storm Horn | Thunder lives in the tip | 0.47 waves of ink |
-| **SS** | Dawn Gem | The first light, kept | 0.6 waves of ink |
+| Rank | Loot | | Calls | Sells for |
+|---|---|---|---|---|
+| **F** | Paper Scrap | All that is left of a knight | paper | 0.11 waves of ink |
+| **E** | Ink Shard | Ink that dried too fast | ink | 0.14 waves of ink |
+| **D** | Bent Gear | Still tries to turn | earth | 0.18 waves of ink |
+| **C** | Old Bone | From something that could fly | frost | 0.23 waves of ink |
+| **B** | Bright Feather | Warm, even in snow | fire | 0.29 waves of ink |
+| **A** | Deep Scale | It hums when you hold it | water | 0.37 waves of ink |
+| **S** | Storm Horn | Thunder lives in the tip | storm | 0.47 waves of ink |
+| **SS** | Dawn Gem | The first light, kept | glass | 0.6 waves of ink |
 
 - Level 1 leaves mostly rank F, and every level is a little better. Strong enemies leave more: a small knight about 0.7, a heavy one 2, a boss 5, a captain or a wild beast 9. Any piece can jump a rank, and again.
 - Every captain always leaves a **trophy**. That captain's own grimoire is forged from those.
@@ -41,29 +41,65 @@ Every enemy can leave loot on the ground. Walk over it and it flies into your ba
 
 ## The forge
 ### Beasts
-20 pieces of one rank make one beast, ranked F to SS. The very first one costs 10 and is at least a D. Better loot counts as more luck. These are the chances with luck 1, before any boost; the forge always shows your own, to the third decimal, before you pay.
+The forge has a ring of 5 sockets. Drag any loot you like into them: that is your emblems. An emblem takes 4 pieces (2 for your very first beast), a captain's trophy goes in alone. Three dials move with every emblem, and each one decides one thing:
 
-| Loot | F | E | D | C | B | A | S | SS | Devil |
-|---|---|---|---|---|---|---|---|---|---|
-| F | 0% | 42.864% | 31.434% | 17.145% | 6.429% | 1.856% | 0.244% | 0.028% | 0% |
-| E | 0% | 40.107% | 31.446% | 18.339% | 7.52% | 2.248% | 0.304% | 0.036% | 0% |
-| D | 0% | 37.422% | 31.299% | 19.473% | 8.7% | 2.684% | 0.376% | 0.046% | 0% |
-| C | 0% | 34.875% | 31.006% | 20.505% | 9.94% | 3.16% | 0.456% | 0.058% | 0% |
-| B | 0% | 31.965% | 30.48% | 21.618% | 11.508% | 3.792% | 0.565% | 0.072% | 0% |
-| A | 0% | 29.214% | 29.787% | 22.591% | 13.148% | 4.48% | 0.69% | 0.09% | 0% |
-| S | 0% | 26.361% | 28.854% | 23.491% | 15.028% | 5.304% | 0.848% | 0.114% | 0% |
-| SS | 0% | 23.163% | 27.529% | 24.336% | 17.372% | 6.388% | 1.064% | 0.148% | 0% |
-| **Ultra Luck**, luck 1 | 0% | 0% | 0% | 0% | 0% | 0% | 78.948% | 21.052% | 0% |
-| **Ultra Luck**, very high luck | 0% | 0% | 0% | 0% | 0% | 0% | 64.66% | 35.34% | 0% |
+| Dial | Comes from | Decides |
+|---|---|---|
+| **Luck, in percent** | how good the emblems are, times your own luck and the charm you add | the **rank** of the beast, F to SS |
+| **Lean** | the elements of the emblems; a trophy calls twice as loud | which **kind** of beast of that rank comes, never the rank itself |
+| **Forge factor** | 5% for every two neighbours in the ring with the same element, and up to 25% for heating and striking well with your own hands | how **strong** the beast is, for good. Never how rare it is |
 
-- **Ultra Luck** gives S or SS for sure, and a devil beast 5% to 10% of the time. The devil beast is the Infernal Overlord, and it brings its own grimoire, Cinderbound. If 14 Ultra Lucks bring no devil, the 15th does.
+The exact chance of every rank and of every beast stands beside the ring and changes with each emblem. The server rolls when you commit. The hammer work comes after that and only makes the beast stronger, so the chances you saw are the ones that count.
+
+Chances with luck 1, before any boost:
+
+| Five emblems | Luck | F | E | D | C | B | A | S | SS | Devil |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Paper Scrap | 100% | 37.996% | 30.997% | 18.998% | 8.599% | 2.8% | 0.55% | 0.046% | 0.004% | 0.01% |
+| Ink Shard | 145% | 30.317% | 29.782% | 21.98% | 11.98% | 4.697% | 1.111% | 0.112% | 0.011% | 0.01% |
+| Bent Gear | 210% | 22.982% | 27.169% | 24.131% | 15.828% | 7.468% | 2.126% | 0.258% | 0.028% | 0.01% |
+| Old Bone | 300% | 16.625% | 23.491% | 24.938% | 19.551% | 11.025% | 3.751% | 0.543% | 0.066% | 0.01% |
+| Bright Feather | 440% | 10.95% | 18.738% | 24.09% | 22.872% | 15.621% | 6.436% | 1.129% | 0.153% | 0.01% |
+| Deep Scale | 640% | 6.751% | 13.932% | 21.603% | 24.737% | 20.375% | 10.125% | 2.142% | 0.325% | 0.01% |
+| Storm Horn | 930% | 3.863% | 9.61% | 17.962% | 24.793% | 24.617% | 14.746% | 3.761% | 0.638% | 0.01% |
+| Dawn Gem | 1350% | 2.056% | 6.162% | 13.877% | 23.078% | 27.607% | 19.925% | 6.123% | 1.162% | 0.01% |
+| One of each from Gear Tooth to Dawn Gem | 646% | 6.664% | 13.817% | 21.523% | 24.761% | 20.49% | 10.23% | 2.175% | 0.331% | 0.01% |
+| **Ultra Luck**, luck 1 |  | 0% | 0% | 0% | 0% | 0% | 0% | 74.992% | 24.997% | 0.01% |
+| **Ultra Luck**, very high luck |  | 0% | 0% | 0% | 0% | 0% | 0% | 58.14% | 41.849% | 0.01% |
+
+Your very first beast is at least a D.
+
+| Beast | Rank | Called by |
+|---|---|---|
+| **Ember Hound** | F | Bright Feather |
+| **Smokestack** | E | Bright Feather |
+| **Puddle** | D | Deep Scale, Anchor Ring |
+| **Amberhorn** | C | Bent Gear |
+| **Candlehorn** | B | Bright Feather |
+
+- **Ultra Luck** gives S or SS for sure.
 - You earn Ultra Luck by playing: every rebirth brings one, and every beast you forge fills a bar that gives one when it is full.
-- **Lucky Ink** doubles your luck for one beast. Wild beasts leave one each time you beat them.
-- A double lifts your beast to the better rank, or gives it a star, up to five. Stars can also be bought with loot of its rank.
+- **Lucky Ink** doubles your luck for one forge. Wild beasts leave one each time you beat them.
+- Ink buys both as well: a Lucky Ink for 20 waves of ink on your best level, an Ultra Luck for 400. Each one costs a little more than the last.
+- A beast you have already rises to the better rank, or your bond with it grows, and it keeps the better forge factor. Loot of its rank raises the bond too.
 
 | Rank | F | E | D | C | B | A | S | SS | Devil |
 |---|---|---|---|---|---|---|---|---|---|
-| Fights with this share of your power | 25% | 30% | 36% | 43% | 52% | 63% | 80% | 100% | 135% |
+| Fights with this share of your power | 25% | 30% | 36% | 43% | 52% | 63% | 80% | 100% | 2500% |
+
+### Devils
+Devils are a rank of their own, above SS. Nobody messes with them.
+
+| | Chance of a devil on every forge |
+|---|---|
+| Everybody, always | **0.01%, 1 in 10,000** |
+| With Devil Ink from the Robux shop, for 10 forges | **0.1%, 1 in 1,000** |
+
+- Nothing you earn or get for free changes this chance: no emblem, luck level, Lucky Ink, Ultra Luck, hammer work, clan, ally, rebirth or gift. Nothing counts up to a devil and nothing promises one. The tests in tests/loot.luau prove it.
+- Devil Ink costs Robux and is never given away. All 10 forges together bring a devil in about 1% of cases. The shop says so before you pay, and the forge shows the chance that counts right now.
+- In countries that forbid paid random items it is hidden, and everybody there keeps the normal chance.
+- A devil adds 25 times your own power straight from the forge, a beast of rank SS once. It needs no upgrade: even at the last stage of its bond an SS beast adds 2 times.
+- So far: Infernal Overlord with the grimoire Cinderbound. You never get one twice until you have them all.
 
 ### Grimoires
 These always work, no luck needed.
@@ -87,7 +123,7 @@ These always work, no luck needed.
 | **The Blank Book** | Mythic | 50 Dawn Gem, 25 Bell Tongue, 25 Paper Crown, 25 Glass Fang, 25 Anchor Ring, 25 Duke's Feather, 25 Frost Tear |
 
 ### Power-ups
-They never end and a rebirth does not touch them.
+They never end and a rebirth does not touch them. When you run out of the loot they ask for, better pieces count too. That also goes for grimoires and stars.
 
 | Power-up | Each level | Paid with |
 |---|---|---|
@@ -102,7 +138,7 @@ They never end and a rebirth does not touch them.
 ### Luck
 Your luck starts at 1. It grows with luck levels bought with ink (5% each), with every enemy you beat (100 enemies 1%, 10,000 enemies 10%), with your clan, allies and gifts. The forge lists where it comes from.
 
-**For Robux:** Big Bag, Giant Bag, Lucky Ink and Ultra Luck. The two luck items change chances, so Roblox counts them as paid random items: the exact numbers stand in the shop and at the forge, and players in countries that forbid them do not see them. Everything they do can also be earned by playing. Loot itself is never sold.
+**For Robux:** Big Bag, Giant Bag, Loot Magnet, Double Loot, Lucky Ink, Ultra Luck and Devil Ink. Double Loot and the three inks touch chances, so Roblox counts them as paid random items: the exact numbers stand in the shop and at the forge, and players in countries that forbid them do not see them. Lucky Ink and Ultra Luck can also be earned by playing, Devil Ink can not. Loot itself is never sold.
 
 
 ## Grimoires
@@ -152,9 +188,11 @@ One beast walks at your side and fights by itself. Its special and its ultimate 
 
 | Beast | Rarity | Magic |  | Special | Ultimate |
 |---|---|---|---|---|---|
+| **Ember Hound** | Uncommon | Fire | Every paper tree here has one scorched root | Three Barks | Flare Leap |
 | **Amberhorn** | Rare | Earth | Grass follows wherever it walks | Toss | Flower Bed |
 | **Smokestack** | Rare | Fire | A crab that rents out its furnace | Coal Lob | Open the Door |
 | **Candlehorn** | Epic | Fire | It has never once been dark | Eight Flames | Lights Out |
+| **Infernal Overlord** | Mythic | Fire | Waits far below the last kiln | Crown | Burn the Page |
 | **Puddle** | Rare | Water | Swims in the only water it trusts | Bubble Trap | The Whole Sea |
 | **Porthole** | Epic | Water | Keeps a whole tide behind the glass | Whirl | Tipped Helmet |
 | **Ribbonray** | Epic | Air | Half kite, half fish, all weather | Tail Sweep | Above the Clouds |
@@ -191,10 +229,10 @@ Your beast can attack a target in the lobby for as long as you like, even while 
 - Others who train beside you help: 3% more for each, up to 10.
 
 ## Levels
-Levels go on without end. Levels 1 to 6 are the areas below; after that they start again, stronger and darker. Beating a captain opens the next level. Every rebirth opens 6 more.
+Levels go on without end. Levels 1 to 6 are the areas below; after that they start again, stronger each time. Beating a captain opens the next level. Every rebirth opens 6 more.
 
 ### Level 1: Chimewick
-*Every bell went quiet.* Sound magic. Power asked: 80 to 160.
+*Every bell went quiet.* Sound magic. Power asked: 800 to 1,600.
 
 | Who |  | Fights with | As your ally |
 |---|---|---|---|
@@ -205,20 +243,20 @@ Levels go on without end. Levels 1 to 6 are the areas below; after that they sta
 | **Crackbell** | Captain. Wears the bell he broke | Bell Drop, Long Toll, Broken Note, Rope Swing | Forge its trophies into Bell Hymnal |
 
 ### Level 2: Paperwood
-*The trees forgot their folds.* Paper magic. Power asked: 272 to 544.
+*The trees forgot their folds.* Paper magic. Power asked: 2,160 to 4,320.
 
 | Who |  | Fights with | As your ally |
 |---|---|---|---|
 | **Snipper** | Light knight. Runs with scissors. Is scissors | Snip | 3% shorter waits (common) |
-| **Plane Thrower** | Caster knight. Never misses a deadline | Paper Planes | +6% XP (uncommon) |
+| **Plane Thrower** | Caster knight. Never misses a deadline | Paper Planes | +6% power gain (uncommon) |
 | **Box Knight** | Heavy knight. Fragile. This side up | Box Charge | +10% ink (rare) |
 | **Edgewise** | Boss. Thin as a promise | Thin Cut, Quarter Turn, Hundred Cuts |  |
 | **Grandmother Crease** | Captain. She unfolds | Long Sleeve, Crane Flock, Unfold, Crumple | Forge its trophies into Thousand Folds |
 
-Wild beasts here: Amberhorn.
+Wild beasts here: Ember Hound, Amberhorn.
 
 ### Level 3: Kiln Deep
-*The fires were told to stop.* Glass magic. Power asked: 1,400 to 3,500.
+*The fires were told to stop.* Glass magic. Power asked: 7,290 to 18.2K.
 
 | Who |  | Fights with | As your ally |
 |---|---|---|---|
@@ -228,10 +266,10 @@ Wild beasts here: Amberhorn.
 | **Puff Cullet** | Boss. All cheeks, no mercy | Slow Bubbles, Big Breath, Cheek Pop |  |
 | **Old Kilnjaw** | Captain. He never cooled down | Glass River, Kiln Bite, Furnace Roar, Shatter Floor | Forge its trophies into Molten Ledger |
 
-Wild beasts here: Smokestack, Candlehorn.
+Wild beasts here: Smokestack, Candlehorn, Infernal Overlord.
 
 ### Level 4: Saltstair Harbor
-*The tide left and never wrote.* Water magic. Power asked: 6,500 to 16.2K.
+*The tide left and never wrote.* Water magic. Power asked: 19.6K to 49.2K.
 
 | Who |  | Fights with | As your ally |
 |---|---|---|---|
@@ -244,20 +282,20 @@ Wild beasts here: Smokestack, Candlehorn.
 Wild beasts here: Puddle, Porthole.
 
 ### Level 5: Kite Reach
-*Someone cut every string.* Storm magic. Power asked: 60K to 150K.
+*Someone cut every string.* Storm magic. Power asked: 53.1K to 132K.
 
 | Who |  | Fights with | As your ally |
 |---|---|---|---|
 | **Wind Runner** | Light knight. Late for a fall | Rush | 5% shorter waits (common) |
 | **Spool Caster** | Caster knight. All strings attached | Live Wire | +6% damage (uncommon) |
-| **Mill Guard** | Heavy knight. Stand back, he turns | Mill Arms | +15% XP (rare) |
+| **Mill Guard** | Heavy knight. Stand back, he turns | Mill Arms | +15% power gain (rare) |
 | **Weathervane Rook** | Boss. Points at trouble | He Points, Hard Gust, Full Spin |  |
 | **The Kite Duke** | Captain. Hangs from the storm | Pull the Strings, Kite Lightning, Royal Dive, Storm Wall | Forge its trophies into Kite Almanac |
 
 Wild beasts here: Ribbonray, Stormtrunk.
 
 ### Level 6: Mirrorwinter
-*Even the cold went pale.* Frost magic. Power asked: 500K to 1.2M.
+*Even the cold went pale.* Frost magic. Power asked: 143K to 358K.
 
 | Who |  | Fights with | As your ally |
 |---|---|---|---|
@@ -278,15 +316,15 @@ Ready as soon as you have opened the last level: 6, then 12, then 18 and on. **O
 
 | Rebirth | You also get |  |
 |---|---|---|
-| 1 | **Auto-climb** | Auto moves you to the best area |
-| 2 | **No waiting** | The next wave starts at once |
+| 1 | **Auto-climb** | Auto-farm picks your best level |
+| 2 | **Swift** | Enemies return in 10 seconds |
 | 3 | **Long sleep** | Offline pay for 12 hours |
 | 4 | **Fourth ally** | One more ally in your squad |
 | 5 | **Second beast** | Two beasts fight beside you |
 | 6 | **Deep sleep** | Offline pay is doubled |
-| 8 | **Head start** | Start again at level 10 |
+| 8 | **Head start** | Start again with three times the power |
 | 10 | **Page hunter** | Twice as many torn pages |
-| 15 | **Quick study** | +50% XP |
+| 15 | **Quick study** | +50% power from every fight |
 | 20 | **Old friends** | Allies help twice as much |
 | 30 | **The calling** | Ultimates come back 25% sooner |
 
@@ -299,8 +337,8 @@ Every 5 rebirths a Lost Chapter opens. Each one adds a new way to play and multi
 | 10 | **Margin Notes** | After each boss, pick one of three | x5 |
 | 15 | **Colossus** | Fill the gauge, your beast grows giant | x8 |
 | 20 | **Red Ink** | Curse your run for richer rewards | x13 |
-| 25 | **Open Page** | Lay a page, time slows on it *(sealed until an update)* | x21 |
-| 30 | **The Pen** | Nobody has held it yet *(sealed until an update)* | x34 |
+| 25 | **Open Page** | A giant book slows them, then snaps shut | x21 |
+| 30 | **The Pen** | Draw on the ground, a giant pen writes it | x34 |
 
 - **Margin Notes** last until the run ends: Bold Strokes (basic spell up 40%), Deep Pockets (5 more places in the bag), Gilt Edge (ink up 40%), Heavy Paw (beast special up 50%), Last Line (burst up 50%), Long Roar (beast ultimate up 40%), Lucky Stain (loot luck up 30%), Old Lesson (power gain up 25%), Sharp Nib (all damage up 20%), Thick Cover (life up 25%), Turned Hourglass (ultimate fills 30% faster), Underline (both skills up 40%).
 - **Red Ink** has 5 steps. Each makes enemies 35% stronger and power, ink and luck 30% better.
@@ -335,21 +373,24 @@ Everything that makes you stronger can also be earned by playing. Ink, torn page
 | Item |  | Robux |  |
 |---|---|---|---|
 | **Double Ink** | Twice the ink, forever | 249 | Once, forever |
-| **Double XP** | Twice the XP, forever | 349 | Once, forever |
+| **Double Growth** | Your power grows twice as fast, forever | 349 | Once, forever |
 | **Second Beast** | Two beasts fight beside you | 399 | Once, forever |
 | **Extra Ally** | One more place in your squad | 199 | Once, forever |
 | **VIP** | Gold aura, title and chat name | 149 | Once, forever |
 | **Big Bag** | 50 more places in your bag | 99 | Once, forever |
 | **Giant Bag** | 150 more places in your bag | 249 | Once, forever |
-| **Everything Pack** | All five passes in one | 799 | Once, forever |
-| **Starter Pack** | 10 levels and 30 minutes of double power | 99 | Once |
+| **Loot Magnet** | Loot flies to you by itself | 149 | Once, forever |
+| **Double Loot** | Twice the loot, forever | 349 | Once, forever |
+| **Hero Pack** | Five passes in one | 799 | Once, forever |
+| **Starter Pack** | Power right away and 30 minutes of double power | 99 | Once |
 | **Double Power** | Double power for 30 minutes | 79 | As often as you like |
-| **10 Levels** | 10 levels right away | 49 | As often as you like |
-| **30 Levels** | 30 levels right away | 129 | As often as you like |
-| **Catch Up** | Strong enough for your best area again | 149 | As often as you like |
-| **10 Lucky Ink** | Twice the luck for 10 beast forges | 99 | As often as you like |
+| **Power Page** | 20 minutes of power right away | 49 | As often as you like |
+| **Power Tome** | One hour of power right away | 129 | As often as you like |
+| **Catch Up** | Strong enough for your best level again | 149 | As often as you like |
+| **Devil Ink** | 10 times the chance of a devil, for 10 forges | 100 | As often as you like |
+| **10 Lucky Ink** | Twice the luck for 10 forges | 99 | As often as you like |
 | **Ultra Luck** | One beast of rank S or SS, for sure | 149 | As often as you like |
 | **5 Ultra Luck** | Five beasts of rank S or SS, for sure | 599 | As often as you like |
-| **XP Party** | Double XP for everybody here | 129 | As often as you like |
+| **Power Party** | Everybody here grows twice as fast | 129 | As often as you like |
 
 Items that change chances show the exact numbers first and are hidden where Roblox does not allow them.
