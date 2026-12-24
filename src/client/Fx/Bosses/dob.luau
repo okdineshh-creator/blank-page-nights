@@ -2,23 +2,23 @@
 -- What Dob's attacks look like: drum waves that ripple out, a belly that bounces, giant mallets from the sky.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blow = require(script.Parent.Parts.blow)
 local Ease = Kit.Ease
 
 local GOLD, PALE, DEEP = Color3.fromHex("F5C542"), Color3.fromHex("E6CB84"), Color3.fromHex("8A5A12")
-local RED, CREAM, WOOD = Color3.fromHex("C1343C"), Color3.fromHex("D2BF97"), Color3.fromHex("7A4A2C")
+local RED, HIDE, POST, IRON = Color3.fromHex("8E2A30"), Color3.fromHex("A8977A"), Color3.fromHex("4A2F26"), Color3.fromHex("3E3D4B")
 
--- one drum wave: a bright front, two echoes behind it, a low see-through wall
+local HALF = { 0, 0.5 }
+local ECHO, SKIN = { DEEP, GOLD }, { GOLD, PALE }
+
+-- one drum wave: dust and gold light that roll outward, with a thinner echo behind them
 local function wave(d: any, at: CFrame, r: number, reach: number, tall: number)
 	if r <= 0.5 or r > reach + 1.5 then
 		return
 	end
 	local k = math.clamp((reach + 1.5 - r) / 6, 0, 1)
-	local ground = at * CFrame.new(0, 0.12, 0)
-	d:ring(ground, r, 0.7, PALE, k)
-	d:ring(ground, r - 1.1, 0.4, GOLD, 0.8 * k)
-	d:ring(ground, r - 2.1, 0.22, GOLD, 0.5 * k)
-	d:wall(at, r, tall * k, GOLD, 0.34 * k, 360, 0.18)
-	d:ring(at * CFrame.new(0, tall * k, 0), r, 0.2, PALE, 0.9 * k)
+	Blow.swell(d, at, r, tall, "bell", k, tall)
+	Blow.hoop(d, at * CFrame.new(0, 0.3, 0), r - 2.6, 0.5, ECHO, 0.7 * k, "soft")
 end
 
 -- a note that hops along
@@ -47,11 +47,20 @@ end
 
 -- a mallet as big as a house post, head down
 local function mallet(d: any, at: CFrame, alpha: number, big: number)
-	d:post(at * CFrame.new(0, 6.2 * big, 0), 0.6 * big, 8.4 * big, WOOD, alpha, "wood")
-	d:ball(at * CFrame.new(0, 1.7 * big, 0), Vector3.new(4, 3.6, 4) * big, CREAM, alpha, "cloth")
-	d:post(at * CFrame.new(0, 1.7 * big, 0), 4.12 * big, 0.8 * big, RED, alpha, "smooth")
-	d:ball(at * CFrame.new(0, 10.5 * big, 0), big, GOLD, alpha, "metal")
+	d:post(at * CFrame.new(0, 7.4 * big, 0), 0.8 * big, 9 * big, POST, alpha, "wood")
+	for i = 0, 1 do
+		d:post(at * CFrame.new(0, (5.6 + 3.2 * i) * big, 0), 1.1 * big, 0.5 * big, IRON, alpha, "smooth")
+	end
+	-- the head lies on its side: a log in old hide, bound with iron at both ends, with a spike below
+	local head = at * CFrame.new(0, 1.9 * big, 0) * CFrame.Angles(math.rad(90), 0, 0)
+	d:post(head, 3.5 * big, 5 * big, HIDE, alpha, "cloth")
+	for side = -1, 1, 2 do
+		d:post(head * CFrame.new(0, side * 2.1 * big, 0), 3.9 * big, 0.9 * big, IRON, alpha, "smooth")
+		d:post(head * CFrame.new(0, side * 2.62 * big, 0), 2.2 * big, 0.3 * big, RED, alpha, "smooth")
+	end
+	d:post(at * CFrame.new(0, 12 * big, 0), 1.2 * big, 0.6 * big, IRON, alpha, "smooth")
 end
+local FALL = { Color3.fromHex("6A4A2C"), Color3.fromHex("E6CB84") }
 
 return {
 	["dob.rings"] = {
@@ -62,7 +71,19 @@ return {
 			for i = 0, a.count - 1 do
 				local since = t - c.hit - i * a.gap
 				if since >= 0 then
-					wave(d, c.root, since * a.speed, a.range, 1.3 + i * 0.8)
+					local big = 1 + i * 0.35
+					wave(d, c.root, since * a.speed, a.range, 1.9 + i * 0.9)
+					Blow.land(d, (c.root * CFrame.new(0, 0, -3.4)).Position, since, 6 * big, "bell", c.seed + i)
+					if i == a.count - 1 then
+						Blow.crater(d, (c.root * CFrame.new(0, 0, -3.4)).Position, since, 6.5, 1.6, "bell", c.seed)
+					end
+					-- the skin of the drum throws hard rings of air forward
+					for k = 0, 2 do
+						local own = Ease.at(since, 0.05 * k, 0.32 + 0.08 * k)
+						if own > 0 and own < 1 then
+							Blow.hoop(d, belly * CFrame.new(0, 0, -5 * own) * CFrame.Angles(math.rad(90), 0, 0), (2 + 5 * own) * big, 1.1 * (1 - own), SKIN, 1 - own, if k == 0 then "hard" else "soft")
+						end
+					end
 					beat(d, belly, since, 0.8 + i * 0.3, c.seed + i)
 				elseif since > -0.4 then
 					-- the drum draws breath: thin rings close in on it
@@ -82,7 +103,7 @@ return {
 			local along = if gap.Magnitude > 0.1 then CFrame.lookAt(from, from + gap) else c.begin
 			-- dust while he scrapes the floor
 			for i = 0, 1 do
-				d:sparks(along * CFrame.new(1.4, 0.3, 1.5), t - 0.36 - i * 0.32, { n = 8, seed = c.seed + i, color = CREAM, color2 = DEEP, speed = 9, up = (along * CFrame.new(0, 0.7, 1)).Position - from, spread = 0.18, gravity = 14, drag = 2, size = 0.9, life = 0.5, alpha = 0.7, mat = "smooth" })
+				d:sparks(along * CFrame.new(1.4, 0.3, 1.5), t - 0.36 - i * 0.32, { n = 8, seed = c.seed + i, color = HIDE, color2 = DEEP, speed = 9, up = (along * CFrame.new(0, 0.7, 1)).Position - from, spread = 0.18, gravity = 14, drag = 2, size = 0.9, life = 0.5, alpha = 0.7, mat = "smooth" })
 			end
 			local go = t - c.hit
 			if go >= 0 and go < 0.55 then
@@ -109,7 +130,7 @@ return {
 		cues = { { 0.36, "sound", "dob.scrape" }, { 0.68, "sound", "dob.scrape" }, { "hit", "sound", "dob.jump" }, { 1.72, "sound", "dob.boom.big" }, { 1.72, "shake", 0.6 } },
 	},
 	["dob.sticks"] = {
-		length = 3.6,
+		length = 5,
 		draw = function(d: any, t: number, c: any)
 			local a = c.attack
 			for i, spot in c.spots do
@@ -123,8 +144,13 @@ return {
 					local x = 1 + since / 0.45
 					local y = 46 * (1 - x * x)
 					mallet(d, CFrame.new(spot + Vector3.new(0, y, 0)) * turn * CFrame.Angles(0.14 * (1 - x), 0, 0), 1, big)
-					d:post(CFrame.new(spot + Vector3.new(0, y + 16 * big, 0)), 1.4 * big, 14, PALE, 0.25 * x)
-				elseif since >= 0 and since < 0.95 then
+					local top = spot + Vector3.new(0, y + 4 * big, 0)
+					d:lick(top + Vector3.new(0, 24, 0), top + Vector3.new(0, 16, 0), top + Vector3.new(0, 8, 0), top, 0.6, 5 * big, FALL, HALF, x, "soft")
+				end
+				if last then
+					Blow.crater(d, spot, since, 5.4, 2.2, "bell", c.seed)
+				end
+				if since >= 0 and since < 0.95 then
 					-- it bounces off the floor, tips and fades
 					local up = 5.5 * Ease.bump(math.min(1, since / 0.6))
 					local fade = 1 - Ease.at(since, 0.5, 0.95)
@@ -132,8 +158,7 @@ return {
 					local at = CFrame.new(spot)
 					local x = math.min(1, since / 0.45)
 					d:ring(at * CFrame.new(0, 0.12, 0), a.radius * Ease.outQuad(x), 0.7 * (1 - x) + 0.05, PALE, 1 - x)
-					d:disc(at * CFrame.new(0, 0.08, 0), a.radius * Ease.outQuad(x) * 0.96, GOLD, 0.35 * (1 - x))
-					d:wall(at, a.radius * Ease.outQuad(x), 1.8 * (1 - x), GOLD, 0.4 * (1 - x))
+					Blow.land(d, spot, since, a.radius * (if last then 2.4 else 1.3), if last then "bell" else "stone", c.seed + i)
 					d:sparks(at * CFrame.new(0, 0.3, 0), since, { n = if last then 22 else 8, seed = c.seed + i, color = GOLD, color2 = PALE, speed = 17 * big, spread = 0.7, size = 0.42 * big, long = 2, life = 0.5 })
 					if last then
 						wave(d, at, 1 + since * 30, 16, 3)

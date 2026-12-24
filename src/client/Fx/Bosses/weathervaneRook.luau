@@ -2,9 +2,13 @@
 -- What the Weathervane Rook's attacks look like: a compass of wind that picks the way, an arrow as long as the lane, and a storm he turns like a clock hand.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blow = require(script.Parent.Parts.blow)
 local Ease = Kit.Ease
 
 local AIR, PALE, DEEP = Color3.fromHex("5FB89C"), Color3.fromHex("9AD0BC"), Color3.fromHex("1F7F74")
+
+local GROW = { 0, 1 }
+local WIND, EDGE = { DEEP, AIR }, { PALE, Color3.fromHex("E2F1E8") }
 
 local function aim(c: any): CFrame
 	if not c.begin then
@@ -50,28 +54,15 @@ return {
 					local head = a.range * Ease.outQuad(math.min(1, since / 0.2))
 					local fade = 1 - Ease.at(since, 0.22, 0.75)
 					arrow(d, lane * CFrame.new(0, 0, -head), math.min(head, 26) * fade, a.radius * 0.8, 0.8 * fade + 0.04, fade)
-					-- the arrow drags the air behind it into screws
-					for arm = 0, if d.low then 0 else 1 do
-						local points = {}
-						for k = 0, 9 do
-							local back = k * 2.2
-							if back < head then
-								local turn = back * 0.42 + arm * math.pi - since * 14
-								table.insert(points, (lane * CFrame.new(math.cos(turn) * a.radius * 0.62, math.sin(turn) * a.radius * 0.5, back - head)).Position)
-							end
-						end
-						if #points > 1 then
-							d:path(points, 0.4 * fade, 0.04, AIR, 0.9 * fade, 0.05)
-						end
+					-- the arrow drags the air behind it into a screw that tears the floor up
+					local nose = lane * CFrame.new(0, 0, -head)
+					local long = math.min(head, 44) * (1 - 0.4 * (1 - fade))
+					for arm = 0, if d.low then 1 else 2 do
+						local spin = arm * 2.094 - since * 16
+						Blow.screw(d, nose, long, a.radius * (0.8 + 0.8 * since), 1.25, spin, 3.4 * fade, WIND, fade, "soft")
+						Blow.screw(d, nose, long * 0.9, a.radius * (0.7 + 0.7 * since), 1.25, spin + 0.25, 0.8 * fade, EDGE, fade, "hard")
 					end
-					-- gates of air it breaks on the way
-					for k = 0, if d.low then 2 else 4 do
-						local at = 0.08 + k * 0.215
-						local x = (since - at * 0.2) / 0.45
-						if x > 0 and x < 1 then
-							d:ring(lane * CFrame.new(0, 0, -a.range * at) * CFrame.Angles(math.rad(90), 0, 0), 0.6 + (a.radius - 0.4) * Ease.outCubic(x), 0.5 * (1 - x) + 0.02, if k % 2 == 0 then PALE else AIR, 1 - x)
-						end
-					end
+					Blow.lane(d, way.Position, (way * CFrame.new(0, 0, -a.range)).Position, since, a.radius, "wind")
 					for k = 0, if d.low then 1 else 3 do
 						d:sparks(way * CFrame.new(0, 0.3, -a.range * (0.15 + k * 0.25)), since - 0.04 * k, { n = 5, seed = c.seed + k + i * 7, color = PALE, color2 = AIR, speed = 12, spread = 0.7, gravity = 24, size = 0.26, long = 2, life = 0.55 })
 					end
@@ -92,10 +83,11 @@ return {
 				-- the spear turns into a wheel of air, and the wheel drinks the wind in front of it
 				local x = Ease.at(t, 0.2, 0.7)
 				local wheel = way * CFrame.new(0, 6.6, -3.2) * CFrame.Angles(math.rad(90), 0, 0)
-				for i = 0, if d.low then 1 else 3 do
-					d:ring(wheel * CFrame.new(0, 0.2 * i, 0) * CFrame.Angles(0, t * 24 + i * math.pi / 2, 0), 5.6 - 0.9 * i, 0.34 * x + 0.02, if i % 2 == 0 then PALE else AIR, x, 80)
+				for i = 0, if d.low then 1 else 2 do
+					local turn = t * 24 + i * 2.094
+					Blow.arc(d, wheel * CFrame.new(0, 0.2 * i, 0), 5.8 - 0.7 * i, turn, turn + 2, 2.6 * x, WIND, x, "soft")
+					Blow.arc(d, wheel * CFrame.new(0, 0.2 * i, 0), 6 - 0.7 * i, turn + 0.3, turn + 2, 0.6 * x, EDGE, x, "hard")
 				end
-				d:ring(wheel, 5.9 * x, 0.12, AIR, 0.8 * x)
 				for i = 1, if d.low then 5 else 12 do
 					local k = (t * 1.8 + Ease.rand(i)) % 1
 					local side = (Ease.rand(i * 3) - 0.5) * 22 * (1 - k)
@@ -106,21 +98,30 @@ return {
 				return
 			end
 			-- everything comes out at once: walls of wind, one after another
-			local n = if d.low then 3 else 5
-			for i = 0, n - 1 do
-				local x = (since - i * 0.075) / 0.5
+			local half = math.rad(a.angle)
+			for i = 0, if d.low then 2 else 4 do
+				local x = (since - i * 0.085) / 0.5
 				if x > 0 and x < 1 then
-					local out = 3 + (a.range - 3) * Ease.outQuad(x)
+					local out = 4 + (a.range - 4) * Ease.outQuad(x)
 					local fade = (1 - x) ^ 0.7
-					d:ring(way * CFrame.new(0, 0.5 + i * 1.3, 0), out, 1.5 * fade + 0.05, if i % 2 == 0 then PALE else AIR, 0.95 * fade, a.angle)
-					d:ring(way * CFrame.new(0, 0.9 + i * 1.3, 0), out * 0.86, out * 0.16, DEEP, 0.3 * fade, a.angle * 0.94)
+					local high = way * CFrame.new(0, 1.2 + (i * 1.7) % 4.5, 0)
+					Blow.front(d, high, out, half, (3 + out * 0.16) * fade, WIND, fade, "soft")
+					Blow.front(d, high * CFrame.new(0, 0.4, 0), out + 0.8, half * 0.92, 1 * fade, EDGE, fade, "hard")
 				end
 			end
+			-- streaks race through it, and everything on the floor goes with it
 			for i = 1, if d.low then 6 else 16 do
-				local x = (since - 0.2 * Ease.rand(i)) / (0.4 + 0.2 * Ease.rand(i * 5))
+				local x = (since - 0.24 * Ease.rand(i)) / (0.36 + 0.2 * Ease.rand(i * 5))
 				if x > 0 and x < 1 then
-					local turn = math.rad((Ease.rand(i * 3) - 0.5) * a.angle * 0.92)
-					d:box(way * CFrame.Angles(0, turn, 0) * CFrame.new(0, 0.6 + 5.5 * Ease.rand(i * 7), -4 - a.range * 0.9 * Ease.outQuad(x)), Vector3.new(0.16, 0.16, 5 * (1 - x) + 0.4), if i % 3 == 0 then AIR else PALE, 1 - x)
+					local lane = way * CFrame.Angles(0, (Ease.rand(i * 3) - 0.5) * half * 0.92, 0) * CFrame.new(0, 0.6 + 6 * Ease.rand(i * 7), -4 - a.range * 0.8 * Ease.outQuad(x))
+					local bow = 1.6 * (Ease.rand(i * 11) - 0.5)
+					d:lick(lane * Vector3.new(0, 0, 9), lane * Vector3.new(bow, bow, 6), lane * Vector3.new(-bow, 0, 3), lane.Position, 0.1, 0.9, EDGE, GROW, 1 - x, "soft")
+				end
+			end
+			if since < 0.4 then
+				local out = 4 + (a.range - 4) * Ease.outQuad(since / 0.5)
+				for i = -1, 1 do
+					d:emit("dust", way * CFrame.Angles(0, i * half / 3, 0) * CFrame.new(0, 0.4, -out), Vector3.new(out * half / 3, 0.4, 2), 1.6, 1.6)
 				end
 			end
 			for i = -1, 1 do
@@ -153,14 +154,17 @@ return {
 			-- the clock hand: a spear of air from his chest to the edge
 			arrow(d, hand * CFrame.new(0, 2.2, -reach), reach - 3, a.radius * 0.7, 0.75 * fade + 0.03, fade)
 			d:beam((hand * CFrame.new(0, 5.5, -3)).Position, (hand * CFrame.new(0, 0.6, -reach)).Position, 0.3 * fade, AIR, fade)
-			-- the air it drags behind it, near the edge and near the middle
-			for i, share in { 0.97, 0.76, 0.54, 0.32 } do
-				if i < 3 or not d.low then
-					local arc = math.min(a.angle * x, 74 - i * 8)
-					d:ring(hand * CFrame.new(0, 0.7 + i * 0.7, 0) * CFrame.Angles(0, -math.rad(arc / 2 + 3), 0), reach * share, (0.9 - 0.12 * i) * fade + 0.02, if i % 2 == 1 then PALE else AIR, 0.85 * fade, arc)
-				end
+			-- the air it drags behind it: long streaks low and high, dark ones for the body, bright ones for the edge
+			local tail = math.rad(math.min(a.angle * x, 80))
+			for i = 1, if d.low then 4 else 9 do
+				local share = 0.2 + 0.78 * ((i * 0.618) % 1)
+				local high = 0.6 + (i % 4) * 1.5
+				Blow.arc(d, hand * CFrame.new(0, high, 0), reach * share, tail * (0.6 + 0.4 * ((i * 0.37) % 1)), 0.02, (1.2 + 2.6 * share) * fade, if i % 3 == 0 then EDGE else WIND, 0.9 * fade, if i % 3 == 0 then "hard" elseif i % 3 == 1 then "soft" else "dark")
 			end
-			d:ring(hand * CFrame.new(0, 0.4, 0) * CFrame.Angles(0, -math.rad(math.min(a.angle * x, 50) / 2), 0), reach * 0.72, reach * 0.5, DEEP, 0.3 * fade, math.min(a.angle * x, 50))
+			for i = 1, if d.low then 1 else 3 do
+				d:emit("dust", hand * CFrame.Angles(0, -0.12, 0) * CFrame.new(0, 0.4, -reach * (i / 3 - 0.12)), Vector3.new(4, 0.4, reach * 0.32), 1.8, 1.3 * fade)
+			end
+			Blow.screw(d, hand * CFrame.new(0, 2.6, -2), reach - 3, 2.6, 3, t * 20, 1.2 * fade, EDGE, 0.8 * fade, "soft")
 			-- everything loose on the floor goes with it
 			for i = 1, if d.low then 6 else 16 do
 				local lag = 0.15 + 0.9 * Ease.rand(i * 3)
@@ -172,8 +176,8 @@ return {
 			-- he stops, the wind does not: one last ring
 			local last = (since - a.time) / 0.5
 			if last > 0 and last < 1 then
-				d:ring(way * CFrame.new(0, 0.3, 0), 3 + 14 * Ease.outCubic(last), 0.9 * (1 - last) + 0.02, PALE, 1 - last)
-				d:ring(way * CFrame.new(0, 0.35, 0), 2 + 9 * Ease.outCubic(last), 0.5 * (1 - last) + 0.02, AIR, 1 - last)
+				Blow.swell(d, way, 3 + 16 * Ease.outCubic(last), 3.4, "wind", 1 - last, c.seed)
+				Blow.land(d, way.Position, since - a.time, 8, "wind", c.seed)
 			end
 		end,
 		cues = { { 0.35, "sound", "weathervaneRook.wind" }, { "hit", "sound", "weathervaneRook.spin" }, { "hit", "flash", 0.3 }, { "hit", "stop", 0.08 }, { "hit", "impact", 0.06 }, { "hit", "shake", 0.6 }, { 1.9, "shake", 0.3 }, { 2.7, "shake", 0.45 } },

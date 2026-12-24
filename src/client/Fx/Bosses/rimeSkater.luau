@@ -2,9 +2,14 @@
 -- What Rime's attacks look like: two bright cuts and walls of snow, a wave from a hard stop, and three rings of flying ice.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blow = require(script.Parent.Parts.blow)
+local Sea = require(script.Parent.Parts.sea)
 local Ease = Kit.Ease
 
 local ICE, PALE, DEEP = Color3.fromHex("6FB4CC"), Color3.fromHex("A6D0DE"), Color3.fromHex("3C7FB8")
+local SHARD = { { Color3.fromHex("1F4470"), DEEP, ICE }, { ICE, PALE, Color3.fromHex("F0F7FF") } }
+local CUT, WAKE = { PALE, Color3.fromHex("F0F7FF") }, { DEEP, ICE, PALE }
+local TAIL, LINE = { 0, 0.5, 1 }, { 0.25, 1, 1 }
 local RUN = 0.42 -- seconds one glide takes
 
 local function aim(c: any): CFrame
@@ -18,44 +23,55 @@ end
 
 -- one run down the strip. since = seconds after he left
 local function glide(d: any, lane: CFrame, long: number, since: number, seed: number)
-	if since < 0 or since > 1.7 then
+	if since < 0 or since > 1.9 then
 		return
 	end
 	local x = math.min(1, since / RUN)
-	local fade = 1 - Ease.at(since, 0.9, 1.6)
+	local ending = lane * CFrame.new(0, 0, -long)
+	local head = (lane * CFrame.new(0, 0, -long * x)).Position
+	-- two cuts that glow in the floor behind his blades
+	local fade = 1 - Ease.at(since, 0.8, 1.6)
 	for side = -1, 1, 2 do
-		d:beam((lane * CFrame.new(side * 0.6, 0.02, 0)).Position, (lane * CFrame.new(side * 0.6, 0.02, -long * x)).Position, 0.12 + 0.3 * math.max(0, 1 - since / 0.5), if side < 0 then PALE else ICE, fade)
+		local a, b = (lane * CFrame.new(side * 0.6, 0.1, 0)).Position, head + lane.RightVector * side * 0.6 + Vector3.new(0, 0.1, 0)
+		d:lick(a, a:Lerp(b, 0.33), a:Lerp(b, 0.66), b, 0.16 * fade, 0.3 * fade + 0.5 * math.max(0, 1 - since / 0.5), CUT, LINE, fade, "hard")
 	end
-	local n = if d.low then 6 else 13
+	-- snow curls up on both sides of him and falls over outward
+	local n = if d.low then 4 else 7
 	for i = 1, n do
 		local f = (i - 0.5) / n
 		local mine = since - f * RUN
-		if mine > 0 then
-			local side = if i % 2 == 0 then 1 else -1
-			local at = lane * CFrame.new(side * (1.3 + 1.2 * Ease.rand(i + seed)), 0, -long * f)
-			-- snow is thrown up on both sides, then ice stays standing in the cut
-			if mine < 0.5 then
-				local up = Ease.outCubic(math.min(1, mine / 0.25))
-				d:box(at * CFrame.new(side * 1.2 * up, 1.7 * up, 0) * CFrame.Angles(0, 0, math.rad(side * -(20 + 30 * up))), Vector3.new(0.16, 4 * up, long / n * 1.7), PALE, 0.42 * (1 - mine / 0.5))
+		if mine > 0 and mine < 0.62 then
+			local tall = (3.6 + 1.4 * math.sin(i * 2.3 + seed)) * Ease.outCubic(math.min(1, mine / 0.12)) * (1 - Ease.inQuad(Ease.at(mine, 0.26, 0.62)))
+			for side = -1, 1, 2 do
+				Sea.surf(d, lane * CFrame.new(side * (1.7 + 3.4 * mine), 0, -long * f) * CFrame.Angles(0, side * -1.9, 0), long / n, tall, i, 1, Sea.snow)
 			end
-			local tall = (2 + 2 * Ease.rand(i * 3 + seed)) * Ease.back(Ease.at(mine, 0.05, 0.2)) * (1 - Ease.at(mine, 0.75, 1))
-			d:cone(at * CFrame.Angles(math.rad(-34), 0, math.rad(side * -18)), 0.55 * math.min(1, tall), tall, if i % 3 == 0 then DEEP else ICE, 0.85)
 		end
+		-- then ice stands in the cut, bent the way he went
+		local up = Ease.back(Ease.at(mine, 0.1, 0.24)) * (1 - Ease.at(mine, 0.95, 1.2))
+		local side = if i % 2 == 0 then 1 else -1
+		Blow.shards(d, (lane * CFrame.new(side * 1.9, -0.2, -long * f)).Position, lane.LookVector + lane.RightVector * side * 0.7, 3.6 + 1.6 * Ease.rand(i * 3 + seed), up, SHARD, 0.96, seed + i, 3)
 	end
+	Blow.lane(d, lane.Position, ending.Position, since, 3, "ice")
 	if since < RUN then
-		-- the air he pushes in front of him
-		local at = lane * CFrame.new(0, 2.6, -long * x - 2.4)
-		for side = -1, 1, 2 do
-			d:box(at * CFrame.new(side * 1.5, 0, 0.6) * CFrame.Angles(0, math.rad(side * -52), 0), Vector3.new(4.2, 4.6, 0.1), PALE, 0.4)
+		-- the air he pushes in front of him, and the cold that he drags along
+		local at = CFrame.new(head) * lane.Rotation * CFrame.new(0, 2.4, 1)
+		for i = 0, 1 do
+			Blow.front(d, at * CFrame.Angles(0, 0, 0.5 - i), 3.6 + i * 1.6, 2.1, 1.3 - 0.4 * i, CUT, 0.9 - 0.3 * i, "soft")
 		end
+		local back = (lane * CFrame.new(0, 2.6, -math.max(0, long * x - 15))).Position
+		d:lick(back, back:Lerp(at.Position, 0.33), back:Lerp(at.Position, 0.66), at.Position, 0.4, 3.4, WAKE, TAIL, 0.8, "soft")
 		d:light(at.Position, ICE, 20, 1)
 	end
-	-- the hard stop at the end
+	-- the hard stop at the end: everything he pushed goes on without him
 	local stop = since - RUN
-	if stop > 0 and stop < 0.7 then
-		local ending = lane * CFrame.new(0, 0, -long)
-		d:wall(ending, 2 + 7 * Ease.outCubic(stop / 0.7), 3.6 * (1 - stop / 0.7), PALE, 0.5 * (1 - stop / 0.7), 150, 0.5)
-		d:sparks(ending * CFrame.new(0, 0.6, 0), stop, { n = if d.low then 6 else 16, seed = seed, color = PALE, color2 = ICE, speed = 22, spread = 0.35, up = (lane.LookVector + Vector3.new(0, 0.9, 0)).Unit, gravity = 40, size = 0.5, long = 1, life = 0.7, kind = "ball" })
+	if stop > 0 then
+		Blow.land(d, ending.Position, stop, 6, "ice", seed)
+		if stop < 0.6 then
+			for k = -1, 1 do
+				local tall = (5.2 - 1.2 * math.abs(k)) * math.sin(math.pi * math.min(1, 0.3 + stop / 0.6))
+				Sea.surf(d, ending * CFrame.Angles(0, k * -0.62, 0) * CFrame.new(0, 0, -2 - 9 * Ease.outCubic(stop / 0.6)), 6, tall, k + 3, 2, Sea.snow)
+			end
+		end
 	end
 end
 
@@ -97,31 +113,39 @@ return {
 				return
 			end
 			local lane = aim(c)
-			-- four waves of snow, each lower and wider than the one before
-			for k = 0, if d.low then 1 else 3 do
-				local mine = since - k * 0.075
-				if mine > 0 and mine < 0.62 then
-					local x = Ease.outQuad(mine / 0.62)
-					d:wall(lane, 2.5 + (a.range - 2.5) * x, (5.4 - k) * math.sin(math.pi * math.min(1, 0.25 + 0.75 * x)) + 0.2, if k % 2 == 0 then PALE else ICE, 0.55 * (1 - x) + 0.06, a.angle, 0.9 - 0.15 * k)
+			-- three waves of snow run out, each lower than the one before
+			local wide = math.rad(a.angle)
+			for k = 0, if d.low then 1 else 2 do
+				local mine = since - k * 0.1
+				if mine > 0 and mine < 0.66 then
+					local x = Ease.outQuad(mine / 0.66)
+					local r = 3 + (a.range - 3 - k * 3) * x
+					local n = if d.low then 4 else 7 - k
+					local tall = (7.4 - 1.8 * k) * math.sin(math.pi * math.min(1, 0.3 + 0.7 * x))
+					for i = 1, n do
+						Sea.surf(d, lane * CFrame.Angles(0, wide * ((i - 0.5) / n - 0.5), 0) * CFrame.new(0, 0, -r), r * wide / n * 1.15, tall * (0.8 + 0.2 * math.sin(i * 2.7 + k)), i + k, 1, Sea.snow)
+					end
 				end
 			end
-			for k = 0, if d.low then 0 else 1 do
-				d:sparks(lane * CFrame.new(0, 0.8, -2), since - k * 0.09, {
-					n = if d.low then 10 else 20, seed = c.seed + k * 5, color = PALE, color2 = ICE, speed = 44 - k * 14, spread = 0.16, up = (lane.LookVector + Vector3.new(0, 0.32 + 0.3 * k, 0)).Unit, gravity = 38, drag = 0.6, size = 0.75, long = 1, life = 0.85, kind = "ball",
-				})
+			if since < 0.3 then
+				d:emit("mist", lane * CFrame.new(0, 1, -8) * CFrame.Angles(-1.2, 0, 0), Vector3.new(14, 0.6, 14), 2.2, 2)
+				d:emit("sparkle", lane * CFrame.new(0, 1, -7) * CFrame.Angles(-1, 0, 0), Vector3.new(12, 0.6, 12), 1.4, 2)
 			end
+			-- the blade itself: one bright cut from side to side
+			local cut = Ease.at(since, 0, 0.09)
+			local gone = 1 - Ease.at(since, 0.09, 0.34)
+			Blow.arc(d, lane * CFrame.new(0, 1.8, 0), 7, wide / 2, wide / 2 - wide * cut, 2.2 * gone, CUT, gone, "hard")
 			-- the floor stays frozen, and the snow stands up in rows of ice
 			local cold = 1 - Ease.at(since, 1, 1.6)
-			d:disc(lane, a.range * Ease.outQuad(math.min(1, since / 0.5)), ICE, 0.22 * cold, a.angle)
+			d:disc(lane, a.range * Ease.outQuad(math.min(1, since / 0.5)), ICE, 0.16 * cold, a.angle)
 			for row = 1, 3 do
 				local out = a.range * (0.3 * row + 0.02)
 				local mine = since - 0.14 * row
-				local n = if d.low then row + 1 else 2 + row * 2
+				local n = if d.low then row else 1 + row
 				for i = 1, n do
-					local turn = math.rad(a.angle * ((i - 0.5) / n - 0.5))
 					local pick = Ease.rand(i * 5 + row * 17 + c.seed)
-					local tall = (1.8 + 2.2 * pick) * Ease.back(Ease.at(mine, 0, 0.16)) * (1 - Ease.at(mine, 0.6, 1))
-					d:cone(lane * CFrame.Angles(0, turn, 0) * CFrame.new(0, -0.1, -out - 1.5 * pick) * CFrame.Angles(math.rad(-38), 0, 0), 0.6 * math.min(1, tall), tall, if i % 3 == 0 then DEEP else ICE, 0.85)
+					local way = lane * CFrame.Angles(0, wide * ((i - 0.5) / n - 0.5), 0)
+					Blow.shards(d, (way * CFrame.new(0, -0.2, -out - 1.5 * pick)).Position, way.LookVector, 3.4 + 2.6 * pick, Ease.back(Ease.at(mine, 0, 0.14)) * (1 - Ease.at(mine, 0.8, 1.1)), SHARD, 0.96, i + row * 7, 4)
 				end
 			end
 			d:light((lane * CFrame.new(0, 3, -8)).Position, PALE, 28, math.max(0, 1 - since / 0.4))
@@ -146,6 +170,7 @@ return {
 				end
 				if since >= 0 then
 					local radius = a.speed * since
+					Blow.land(d, floor.Position, since, if last then 9 else 6, "ice", seed)
 					local fade = 1 - Ease.at(radius, a.range * 0.75, a.range + 2)
 					-- cuts in the shape of a star where he lands
 					local star = 1 - Ease.at(since, 0.35, 0.9)
@@ -158,23 +183,21 @@ return {
 						d:light((floor * CFrame.new(0, 2, 0)).Position, ICE, 26, star)
 					end
 					if fade > 0 then
-						-- the ring is made of flying skate blades that turn as they go out
-						d:ring(floor, radius, 0.3, PALE, 0.9 * fade)
-						local n = if d.low then 6 else 11
+						-- the ring is a wave of cold with skate blades flying in it
+						Blow.hoop(d, floor * CFrame.new(0, 0.7, 0), radius, 1.5, WAKE, 0.8 * fade, "soft")
+						Blow.teeth(d, floor, radius, 14, 3.2 * fade, 0.8, 1.6, WAKE, 0.8 * fade, seed)
+						local n = if d.low then 5 else 9
 						for k = 1, n do
-							local way = floor * CFrame.Angles(0, k / n * 2 * math.pi + since * (if i % 2 == 0 then 2.4 else -2.4) + i, 0)
-							d:ring(way * CFrame.new(0, 0.9, 0), radius, 1.5, if k % 2 == 0 then ICE else PALE, 0.8 * fade, 240 / n)
-							if not d.low then
-								d:cone(way * CFrame.Angles(0, math.rad(120 / n), 0) * CFrame.new(0, 0.9, -radius) * CFrame.Angles(0, 0, math.rad(if i % 2 == 0 then 90 else -90)), 0.7, 3, ICE, 0.85 * fade)
-							end
+							local at = k / n * 2 * math.pi + since * (if i % 2 == 0 then 2.4 else -2.4) + i
+							Blow.arc(d, floor * CFrame.new(0, 1.1, 0), radius, at - 9 / math.max(6, radius), at, 0.5 * fade, CUT, fade, "hard")
 						end
 					end
 					if last and since < 1.5 then
 						-- the last landing: a crown of ice stands up round him
-						for k = 1, if d.low then 6 else 14 do
+						for k = 1, if d.low then 5 else 9 do
 							local pick = Ease.rand(k * 7 + seed)
-							local tall = (3.4 + 4.4 * pick) * Ease.back(Ease.at(since, 0.02 + 0.05 * pick, 0.2)) * (1 - Ease.at(since, 0.9, 1.4))
-							d:cone(floor * CFrame.Angles(0, k * 0.449, 0) * CFrame.new(0, -0.2, -4.4 - 2.4 * pick) * CFrame.Angles(math.rad(-24 - 16 * pick), 0, 0), 0.9 * math.min(1, tall), tall, if k % 3 == 0 then DEEP else ICE, 0.88)
+							local way = floor * CFrame.Angles(0, k * 0.698, 0)
+							Blow.shards(d, (way * CFrame.new(0, -0.2, -4.6 - 2 * pick)).Position, way.LookVector, 5.4 + 3.6 * pick, Ease.back(Ease.at(since, 0.02 + 0.05 * pick, 0.18)) * (1 - Ease.at(since, 1, 1.4)), SHARD, 0.96, k + seed, 4)
 						end
 						d:sparks(floor * CFrame.new(0, 1, 0), since, { n = if d.low then 8 else 24, seed = seed, color = PALE, color2 = ICE, speed = 34, spread = 0.6, up = Vector3.new(0, 1, 0), gravity = 46, size = 0.4, long = 2, life = 1 })
 					end

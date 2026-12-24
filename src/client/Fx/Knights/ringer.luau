@@ -2,9 +2,11 @@
 -- What the Ringer's Hand Bell looks like: a ghost bell of sound hangs over the spot, drops with him and bursts.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blow = require(script.Parent.Parent.Bosses.Parts.blow)
 local Ease = Kit.Ease
 
 local GOLD, PALE, BRONZE = Color3.fromHex("F5C542"), Color3.fromHex("E6CB84"), Color3.fromHex("8A5A12")
+local HUM = { BRONZE, GOLD }
 
 -- the outline of a bell, from the mouth up: { height, width }, both parts of the attack's radius
 local BELL = { { 0, 1 }, { 0.16, 0.84 }, { 0.42, 0.66 }, { 0.68, 0.56 }, { 0.9, 0.4 }, { 1, 0.14 } }
@@ -38,7 +40,8 @@ return {
 			local x = math.min(1, since / 0.5)
 			local gone = 1 - x
 			ghost(d, floor, size * (1 + 0.22 * Ease.outCubic(x)), 0.34 * gone + 0.02, gone)
-			d:wall(floor, size * (0.3 + 0.7 * Ease.outQuint(math.min(1, since / 0.16))), 1.7 * gone, GOLD, 0.4 * gone, 360, 0.25)
+			Blow.land(d, c.to, since, 7, "bell", c.seed)
+			Blow.hoop(d, floor * CFrame.new(0, 0.8, 0), size * (0.3 + 0.7 * Ease.outQuint(math.min(1, since / 0.16))), 2.2 * gone, HUM, gone, "soft")
 			d:disc(floor, size * 0.95, GOLD, 0.3 * gone * gone)
 			-- ripples run to the edge of the ring and stop there
 			for i = 0, 2 do

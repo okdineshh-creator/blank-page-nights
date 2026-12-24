@@ -2,11 +2,16 @@
 -- Puff Cullet's three attacks: slow glass bubbles with fire inside, one long hot breath, and the clap that bursts his cheeks.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blaze = require(script.Parent.Parts.blaze)
+local Blow = require(script.Parent.Parts.blow)
+local Fire = Kit.Blaze
 local Ease = Kit.Ease
 
-local PALE, GLASS, DEEP = Color3.fromHex("E8B48E"), Color3.fromHex("9A4038"), Color3.fromHex("4A1618")
+local PALE, GLASS = Color3.fromHex("E8B48E"), Color3.fromHex("9A4038")
 local LIGHT, FIRE, EMBER = Color3.fromHex("FFC469"), Color3.fromHex("E8601F"), Color3.fromHex("8E2A12")
 local DRIFT = 1.15
+local FLAME, SPIT = { FIRE, LIGHT }, { 1, 0.9, 0.2 }
+local MOLTEN = { { Color3.fromHex("4A1618"), GLASS, FIRE }, { FIRE, LIGHT, Color3.fromHex("FFF0C8") } } -- a splinter of hot glass
 
 local function aim(c: any): CFrame
 	if not c.begin then
@@ -49,12 +54,14 @@ return {
 					local out = Ease.outCubic(math.min(1, since / 0.3))
 					local fade = 1 - Ease.at(since, 0.1, 0.6)
 					local warm = 1 - Ease.at(since, 0.5, 1.1)
-					d:disc(floor, a.radius * out * 0.86, DEEP, 0.75 * warm, 360)
-					d:disc(floor * CFrame.new(0, 0.05, 0), a.radius * out * 0.6, FIRE, 0.8 * warm * warm, 360)
-					d:ring(floor * CFrame.new(0, 0.08, 0), a.radius * (0.3 + 0.7 * out), 0.9 * fade, PALE, fade)
-					for k = 0, if d.low then 3 else 6 do
-						local lean = floor * CFrame.Angles(0, k * 0.9 + i, 0) * CFrame.Angles(-0.9, 0, 0)
-						d:cone(lean * CFrame.new(0, 1 + 3 * out, 0), 0.42 * fade, 2.8 * fade + 0.05, if k % 2 == 0 then GLASS else LIGHT, fade)
+					-- it bursts: fire rolls out, splinters stand in the floor, the stone stays hot
+					Fire.blast(d, spot, since, 6.5)
+					Blow.land(d, spot, since, 5.5, "fire", c.seed + i)
+					Fire.char(d, spot, a.radius * out * 0.8, 0.9 * warm, i + c.seed, true)
+					Blow.hoop(d, floor * CFrame.new(0, 0.6, 0), a.radius * (0.3 + 0.7 * out), 1.6 * fade, FLAME, fade, "soft")
+					for k = 1, if d.low then 2 else 4 do
+						local way = floor * CFrame.Angles(0, k * 1.57 + i, 0)
+						Blow.shards(d, (way * CFrame.new(0, -0.2, -1.2)).Position, way.LookVector, 3 + (k % 2), Ease.back(Ease.at(since, 0, 0.12)) * (1 - Ease.at(since, 0.6, 0.9)), MOLTEN, 0.96, k + i, 2)
 					end
 					d:sparks(floor * CFrame.new(0, 0.8, 0), since, { n = 8, seed = c.seed + i, color = PALE, color2 = GLASS, speed = 19, spread = 0.7, gravity = 34, drag = 1.2, size = 0.5, long = 1.8, life = 0.8, mat = "glass", kind = "box" })
 				end
@@ -68,7 +75,7 @@ return {
 			local a = c.attack
 			local base = aim(c)
 			local since = t - c.hit
-			local mouth = base * CFrame.new(0, 4.2, -4)
+			local mouth = base.Rotation + c.socket("Mouth").Position
 			if since < 0 then
 				-- the air of the whole room goes in
 				local pull = Ease.at(t, 0.3, 0.6) * (1 - Ease.at(since, -0.12, 0))
@@ -82,35 +89,9 @@ return {
 			end
 			local on = 1 - Ease.at(since, 0.62, 0.85)
 			local floor = base * CFrame.new(0, 0.12, 0)
-			-- wave after wave of hot air
-			for i = 0, if d.low then 2 else 4 do
-				local age = (since - i * 0.13) / 0.42
-				if age > 0 and age < 1 then
-					local r = 4 + (a.range - 4) * Ease.outQuad(age)
-					local fade = 1 - age * age
-					d:ring(floor * CFrame.new(0, 1.2 + age, 0), r, 1.6 * fade + 0.3, if i % 2 == 0 then LIGHT else GLASS, 0.85 * fade, a.angle)
-					d:ring(floor * CFrame.new(0, 3.4 + 1.2 * age, 0), r * 0.94, 0.7 * fade, PALE, 0.6 * fade, a.angle * 0.8)
-				end
-			end
-			-- fire carried along by it, curling as it goes
-			local n = if d.low then 12 else 28
-			for i = 1, n do
-				local age = (since - (i - 1) / n * 0.6) / 0.42
-				if age > 0 and age < 1 then
-					local r1, r2 = Ease.rand(c.seed + i * 3), Ease.rand(c.seed + i * 5 + 1)
-					local lane = mouth * CFrame.Angles(0, math.rad((r1 - 0.5) * a.angle * 0.9), 0)
-					local far = a.range * (0.7 + 0.3 * r2) * Ease.outQuad(age) - 1
-					local curl = age * 9 + i
-					local at = lane * CFrame.new(math.cos(curl) * 1.6 * age, -2 * age + math.sin(curl) * 1.6 * age, -far)
-					local size = 0.8 + 2.6 * age
-					local tint = if age < 0.4 then LIGHT:Lerp(FIRE, age / 0.4) else FIRE:Lerp(EMBER, (age - 0.4) / 0.6)
-					if i % 3 == 0 then
-						d:cone(at * CFrame.Angles(-math.pi / 2, 0, 0), size * 0.5, size * 2.6, tint, 0.85 * (1 - age * age))
-					else
-						d:ball(at, Vector3.new(size * 0.8, size * 0.8, size * 1.8), tint, 0.8 * (1 - age * age))
-					end
-				end
-			end
+			-- the fire itself: a stream out of the pipe, and a wave of flames over the floor
+			Blaze.jet(d, mouth.Position, (floor * CFrame.new(0, 0.8, -a.range * 0.66)).Position, 4.4, t, Ease.at(since, 0, 0.06) * on)
+			Blaze.wave(d, floor, since, t, { range = a.range, angle = a.angle, tall = 9, sweep = 0, time = 0.6, lanes = 9, seed = c.seed })
 			d:disc(floor, a.range * Ease.outQuad(math.min(1, since / 0.3)), EMBER, 0.3 * (1 - Ease.at(since, 0.7, 1.3)), a.angle)
 			if on > 0 then
 				local far = (mouth * CFrame.new(0, -0.8, -13)).Position
@@ -138,37 +119,38 @@ return {
 				local r = a.speed * since
 				if since > 0 and r < a.range + 3 then
 					local fade = 1 - Ease.at(r, a.range * 0.55, a.range + 3)
-					d:ring(floor * CFrame.new(0, 0.3, 0), r, 1.5 * fade + 0.2, PALE, fade)
-					d:ring(floor, r - 1.4, 2.6 * fade, if i == 0 then FIRE else GLASS, 0.7 * fade)
-					-- a crown of glass teeth runs with the wave
-					local n = if d.low then 9 else 20
+					-- fire runs outward, with a crown of glass splinters in it
+					Fire.front(d, c.begin.Position, t, r, 5.4 * fade, fade, Fire.fireTone)
+					Blow.swell(d, floor, r + 1, 2.6, "fire", fade, i)
+					local n = if d.low then 7 else 14
 					for k = 1, n do
-						local turn = floor * CFrame.Angles(0, k / n * 2 * math.pi + i * 0.15, 0) * CFrame.new(0, 0, -r)
-						local h = (2 + 1.6 * ((k * 7) % 3) / 2) * fade
-						d:cone(turn * CFrame.Angles(-0.5, 0, 0), 0.55 * fade, h, if k % 2 == 0 then GLASS else LIGHT, 0.9 * fade, if k % 2 == 0 then "glass" else nil)
+						local way = floor * CFrame.Angles(0, k / n * 2 * math.pi + i * 0.15, 0)
+						Blow.shards(d, (way * CFrame.new(0, -0.2, -r)).Position, way.LookVector, 3.4 + (k * 7 % 3), fade, MOLTEN, 0.96, k + i * 5, 2)
 					end
 				end
 				if since > 0 and since < 1 then
 					local gone = 1 - Ease.at(since, 0.04, 0.4)
 					if i == 0 then
+						Blow.land(d, c.begin.Position, since, 11, "fire", c.seed)
 						-- the clap: both cheeks burst at once
 						local head = c.begin * CFrame.new(0, 9.2, -1.2)
 						for side = -1, 1, 2 do
 							local at = head * CFrame.new(side * 2.8, 0, 0)
-							d:ball(at.Position, 1.5 + 7 * Ease.outCubic(math.min(1, since / 0.16)), LIGHT, 0.65 * (1 - Ease.at(since, 0.02, 0.2)))
+							Fire.blast(d, at.Position, since, 9)
 							for k = 0, if d.low then 2 else 5 do
+								-- tongues of fire and molten glass shoot out of him on both sides
 								local out = at * CFrame.Angles(k * 1.05, 0, side * -1.57) * CFrame.Angles(0.8, 0, 0)
-								d:cone(out * CFrame.new(0, 1.5 + 6 * Ease.outCubic(math.min(1, since / 0.3)), 0), 0.6 * gone, 3.6 * gone + 0.05, if k % 2 == 0 then GLASS else FIRE, gone)
+								local far = (out * CFrame.new(0, 3 + 9 * Ease.outCubic(math.min(1, since / 0.3)), 0)).Position
+								local near = at.Position:Lerp(far, Ease.at(since, 0.1, 0.4))
+								d:lick(near, near:Lerp(far, 0.33), near:Lerp(far, 0.66) + Vector3.new(0, 1, 0), far, 2.4 * gone, 0.2, FLAME, SPIT, gone, "soft")
 							end
 							d:sparks(at * CFrame.Angles(0, 0, side * -1.57), since, { n = 11, seed = c.seed + side, color = PALE, color2 = GLASS, speed = 30, spread = 0.7, gravity = 30, drag = 1.3, size = 0.55, long = 1.9, life = 1, mat = "glass", kind = "box" })
 						end
 						d:light(head.Position, LIGHT, 40, 3 * gone)
 					else
 						-- the landing: dust, and a dent in the floor
-						for k = 1, if d.low then 4 else 9 do
-							local y = Ease.outCubic(since)
-							d:ball((floor * CFrame.Angles(0, k * 0.7, 0) * CFrame.new(0, 0.6 + y, -3 - 4 * y)).Position, 1.8 + 1.6 * y, EMBER:Lerp(PALE, 0.45), 0.5 * (1 - since), "smooth")
-						end
+						Blow.land(d, c.begin.Position, since, 10, "stone", c.seed)
+						Blow.crater(d, c.begin.Position, since, 7, 1.2, "fire", c.seed)
 						d:sparks(floor, since, { n = 10, seed = c.seed + 5, color = LIGHT, color2 = FIRE, speed = 20, spread = 0.6, gravity = 30, drag = 1.4, size = 0.4, life = 0.8 })
 					end
 				end

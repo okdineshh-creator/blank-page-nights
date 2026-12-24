@@ -2,10 +2,13 @@
 -- What Hot Bottle looks like: a glowing bottle turns over in the air, breaks, and leaves a boiling pool of glass.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blow = require(script.Parent.Parent.Bosses.Parts.blow)
 local Ease = Kit.Ease
 
-local GLASS, PINK, DEEP = Color3.fromHex("E8B9A0"), Color3.fromHex("A03038"), Color3.fromHex("4A1618")
+local GLASS, PINK = Color3.fromHex("E8B9A0"), Color3.fromHex("A03038")
 local HOT, LIGHT = Color3.fromHex("E8601F"), Color3.fromHex("FFC469")
+local Fire = Kit.Blaze
+local FLAME, TRAIL = { HOT, LIGHT }, { 0, 0.9 }
 local FLIGHT = 0.27
 
 return {
@@ -29,7 +32,8 @@ return {
 				d:ball(spin, Vector3.new(0.92, 0.92, 0.92), GLASS, 0.6, "glass")
 				d:ball(spin, Vector3.new(0.68, 0.68, 0.68), LIGHT, 1)
 				d:post(spin * CFrame.new(0, 0.62, 0), 0.3, 0.6, GLASS, 0.9, "smooth")
-				d:path({ now, place(since - 0.03), place(since - 0.07), place(since - 0.12) }, 0.7, 0.05, HOT, 0.7, 0)
+				local tail = place(since - 0.13)
+				d:lick(tail, tail:Lerp(place(since - 0.08), 0.8), place(since - 0.04), now, 0.1, 1.5, FLAME, TRAIL, 0.9, "soft")
 				d:light(now, HOT, 10, 1.4)
 				return
 			end
@@ -41,12 +45,11 @@ return {
 
 			-- the pool: a hot heart, a pink skin, a dark rim that wobbles
 			if dry > 0 then
-				d:disc(floor, r, DEEP, 0.85 * dry, 360)
-				d:disc(floor * CFrame.new(0, 0.04, 0), r * (0.9 + 0.02 * math.sin(t * 5)), PINK, 0.85 * dry, 360)
-				d:disc(floor * CFrame.new(math.sin(t * 1.3) * 0.5, 0.08, math.cos(t * 1.1) * 0.5), r * 0.55, HOT, 0.8 * dry, 360)
-				d:ring(floor * CFrame.new(0, 0.1, 0), r, 0.28, LIGHT, 0.9 * dry)
+				Fire.char(d, spot, r * 0.98, dry, c.seed, true)
+				Fire.fire(d, spot + Vector3.new(0, 0.2, 0), t, { on = dry, high = 2.8, wide = r * 1.4, seed = c.seed, tongues = 5, smoke = 0.35, embers = 0.8, body = 0.5 })
+				Blow.hoop(d, floor * CFrame.new(0, 0.2, 0), r, 0.5, FLAME, 0.8 * dry, "soft")
 				-- fat bubbles swell and burst
-				for i = 1, if d.low then 4 else 9 do
+				for i = 1, if d.low then 2 else 5 do
 					local beat = t * 1.5 + i * 0.37
 					local age = beat % 1
 					local seed = c.seed + i * 7 + math.floor(beat)
@@ -66,12 +69,8 @@ return {
 			end
 			-- the break
 			if since < 0.9 then
-				local fade = 1 - Ease.at(since, 0.05, 0.4)
-				d:ball(floor.Position + Vector3.new(0, 0.6, 0), 1 + 5 * Ease.outCubic(math.min(1, since / 0.14)), LIGHT, 0.7 * (1 - Ease.at(since, 0, 0.16)))
-				for i = 0, if d.low then 4 else 9 do
-					local lean = floor * CFrame.Angles(0, i * 0.628 + c.seed, 0) * CFrame.Angles(-0.7 - 0.25 * (i % 2), 0, 0)
-					d:cone(lean * CFrame.new(0, 0.4 + 2.2 * grow, 0), 0.36 * fade, 2.6 * fade + 0.05, if i % 2 == 0 then PINK else HOT, fade)
-				end
+				Fire.blast(d, spot, since, 7)
+				Blow.land(d, spot, since, 7, "fire", c.seed)
 				d:sparks(floor * CFrame.new(0, 0.5, 0), since, { n = 14, seed = c.seed, color = GLASS, color2 = PINK, speed = 19, spread = 0.7, gravity = 30, drag = 1.4, size = 0.42, long = 1.8, life = 0.9, mat = "glass", kind = "box" })
 				d:sparks(floor * CFrame.new(0, 0.5, 0), since, { n = 10, seed = c.seed + 9, color = LIGHT, color2 = HOT, speed = 13, spread = 0.6, gravity = 26, drag = 1.2, size = 0.5, life = 0.8 })
 			end

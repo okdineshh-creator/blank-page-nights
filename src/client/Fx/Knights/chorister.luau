@@ -2,9 +2,12 @@
 -- What the Chorister's High Note looks like: a tap that ripples, then a line of music that shoots straight ahead.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blow = require(script.Parent.Parent.Bosses.Parts.blow)
 local Ease = Kit.Ease
 
 local GOLD, PALE = Color3.fromHex("F5C542"), Color3.fromHex("E6CB84")
+local BEAM, CORE = { Color3.fromHex("8A5A12"), GOLD }, { Color3.fromHex("FBEBBE"), PALE }
+local HEAD, TAIL = { 0.9, 0.7 }, { 1, 0.4 }
 
 return {
 	["chorister.attack"] = {
@@ -39,20 +42,18 @@ return {
 			end
 			local k = 1 - since / 0.85
 			local reach = a.range * Ease.outQuad(math.min(1, since / 0.16))
-			d:beam(along.Position, (along * CFrame.new(0, -1.2, -reach)).Position, 0.9 * k * k + 0.05, PALE, k)
-			-- three lines of music that wave like strings
-			local n = if d.low then 6 else 9
+			local a0, b0 = along.Position, (along * CFrame.new(0, -1.2, -reach)).Position
+			d:lick(a0, a0:Lerp(b0, 0.33), a0:Lerp(b0, 0.66), b0, 1.6 * k, 4.4 * k, BEAM, HEAD, k, "soft")
+			d:lick(a0, a0:Lerp(b0, 0.33), a0:Lerp(b0, 0.66), b0, 0.3 * k * k, 1 * k * k, CORE, HEAD, k, "hard")
+			local under = Vector3.new(b0.X, c.to.Y, b0.Z)
+			Blow.land(d, under, since - 0.08, 7, "bell", c.seed)
+			Blow.lane(d, floor, under, since, a.radius, "bell")
+			-- three strings of sound that swing against each other
 			for line = -1, 1 do
-				local last: Vector3? = nil
-				for i = 0, n do
-					local f = i / n
-					local swing = math.sin(f * 9 - since * 34 + line) * 0.9 * k * math.sin(f * math.pi)
-					local p = (along * CFrame.new(line * 1.1 * math.min(1, f * 4), swing - 1.2 * f, -reach * f)).Position
-					if last then
-						d:beam(last, p, 0.16 * k + 0.03, GOLD, k)
-					end
-					last = p
-				end
+				local from = (along * CFrame.new(line * 0.3, 0, 0)).Position
+				local to = (along * CFrame.new(line * a.radius * 0.8, -1.4, -reach)).Position
+				local swing = along.UpVector * math.sin(since * 40 + line * 2) * 2.6 * k
+				d:lick(from, from:Lerp(to, 0.33) + swing, from:Lerp(to, 0.66) - swing, to, 0.34 * k, 0.5 * k, CORE, TAIL, k, "hard")
 			end
 			-- rings of sound race along it
 			for i = 0, if d.low then 2 else 4 do
@@ -60,12 +61,6 @@ return {
 				if f > 0 and f < 1 then
 					d:ring(along * CFrame.new(0, -1.2 * f, -a.range * f) * CFrame.Angles(math.rad(90), 0, 0), 0.7 + a.radius * f, 0.26 * k, if i % 2 == 0 then PALE else GOLD, k)
 				end
-			end
-			for i = 1, if d.low then 2 else 5 do
-				local f = math.min(1, since * 2.2 + Ease.rand(c.seed + i) * 0.3)
-				local at = along * CFrame.new((Ease.rand(c.seed + i * 3) - 0.5) * 3, 0.4 + Ease.rand(i) * 1.4, -reach * f) * CFrame.Angles(0, 0, math.sin(since * 14 + i) * 0.4)
-				d:ball(at, Vector3.new(0.55, 0.42, 0.42), GOLD, k)
-				d:box(at * CFrame.new(0.22, 0.55, 0), Vector3.new(0.09, 1.1, 0.09), GOLD, k)
 			end
 			d:ball(along, 2.2 * k * k, PALE, 0.9 * k)
 			d:light(along.Position, GOLD, 18, 2 * k)

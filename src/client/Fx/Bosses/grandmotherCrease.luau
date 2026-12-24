@@ -3,11 +3,19 @@
 -- and a letter crumpled so small that it bursts.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blow = require(script.Parent.Parts.blow)
+local S = require(script.Parent.Parent.Common.Shapes)
 local Ease = Kit.Ease
 
 local WHITE, PAPER, GOLD = Color3.fromHex("DCC38C"), Color3.fromHex("C9B68A"), Color3.fromHex("C98F3E")
 local RED, DEEP, TEAL = Color3.fromHex("A8323E"), Color3.fromHex("6E1E28"), Color3.fromHex("3F848C")
 local TINTS = { PAPER, RED, TEAL }
+local SCREEN = { { RED, DEEP }, { TEAL, Color3.fromHex("1C4A52") } } -- the light and the dark side of each fold
+local FEATHER, FEATHER_FADE = {}, { 0, 0.5, 0.8 } -- what a crane leaves behind it
+for _, tint in TINTS do
+	FEATHER[tint] = { DEEP, tint, WHITE }
+end
+local SLEEVE_END, SLEEVE_FADE = { PAPER, WHITE }, { 0, 0.8 }
 
 local function aim(c: any): CFrame
 	if not c.begin then
@@ -16,16 +24,6 @@ local function aim(c: any): CFrame
 		c.begin = CFrame.lookAt(from, from + (if gap.Magnitude > 0.1 then gap else c.root.LookVector))
 	end
 	return c.begin
-end
-
--- one origami crane, flapping. cf looks where it flies
-local function crane(d: any, cf: CFrame, size: number, flap: number, color: Color3, alpha: number)
-	for side = -1, 1, 2 do
-		d:box(cf * CFrame.Angles(0, side * 0.35, side * flap) * CFrame.new(side * 1.05 * size, 0, 0), Vector3.new(2 * size, 0.07, 0.9 * size), color, alpha, "smooth")
-	end
-	d:box(cf, Vector3.new(0.3, 0.5, 1.5) * size, color, alpha, "smooth")
-	d:box(cf * CFrame.new(0, 0.5 * size, 1.1 * size) * CFrame.Angles(-0.8, 0, 0), Vector3.new(0.16, 0.16, 1.3) * size, color, alpha, "smooth")
-	d:box(cf * CFrame.new(0, 0.55 * size, -1.1 * size) * CFrame.Angles(0.8, 0, 0), Vector3.new(0.16, 0.16, 1.3) * size, color, alpha, "smooth")
 end
 
 return {
@@ -41,23 +39,36 @@ return {
 			-- out in a blink, stays a moment, then rolls back up
 			local reach = a.range * Ease.outQuad(math.clamp((since + 0.03) / 0.13, 0, 1)) * (1 - Ease.smooth(Ease.at(since, 0.42, 0.85)))
 			local fade = 1 - Ease.at(since, 0.78, 0.88)
-			local n = if d.low then 7 else 13
+			local n = if d.low then 8 else 14
 			local step = a.range / n
-			local bounce = 0.5 * math.max(0, 1 - since * 3) * math.sin(since * 40)
+			local whip = 1.6 * math.max(0, 1 - since * 2.6) * math.sin(since * 34)
+			-- the sleeve: one long strip folded again and again, wine on one side and nearly black on the other
 			for i = 1, n do
 				local at = i * step - step / 2
 				if at < reach and fade > 0 then
-					local r = a.radius * (0.42 + 0.22 * i / n)
-					local cf = base * CFrame.new(0, r * 0.8 + bounce * (i % 2 * 2 - 1), -at)
-					local tint = if i % 3 == 0 then TEAL else RED
-					d:cone(cf * CFrame.Angles(math.rad(90), 0, 0), r, step * 0.78, tint, fade)
-					d:cone(cf * CFrame.Angles(math.rad(-90), 0, 0), r, step * 0.78, DEEP, fade)
+					local up = i % 2 * 2 - 1
+					local wide = a.radius * (0.9 + 0.8 * i / n)
+					local cf = base * CFrame.new(0, 1.5 + whip * math.sin(i * 0.9), -at) * CFrame.Angles(math.rad(34) * up, 0, 0)
+					d:box(cf, Vector3.new(wide, 0.24, step * 1.22), if up > 0 then RED else DEEP, fade, "cloth")
+					d:box(cf * CFrame.new(0, 0.05, -step * 0.6), Vector3.new(wide * 1.03, 0.3, 0.3), if i % 4 == 0 then GOLD else PAPER, fade, "smooth")
 				end
 			end
+			-- its end is folded into a heavy point
 			if reach > 3 and fade > 0 then
-				local lip = base * CFrame.new(0, a.radius * 0.62, -reach)
-				d:ring(lip * CFrame.Angles(math.rad(90), 0, 0), a.radius * 0.8, 0.5, GOLD, fade)
+				for k = 0, 2 do
+					local wide = a.radius * (1.35 - 0.3 * k)
+					d:box(base * CFrame.new(0, 1.4 + 0.5 * k, -reach + 0.6 * k) * CFrame.Angles(0, math.rad(45), 0), Vector3.new(wide, 0.7, wide), if k == 1 then PAPER elseif k == 0 then DEEP else RED, fade, "cloth")
+				end
+				if since < 0.12 then
+					local lead = base * CFrame.new(0, 2, -reach - 2)
+					for side = -1, 1 do
+						local from = lead * Vector3.new(side * a.radius * 0.9, side * side * -0.8, 0)
+						d:lick(from + base.LookVector * -16, from + base.LookVector * -10, from + base.LookVector * -5, from, 0.4, 1.8, SLEEVE_END, SLEEVE_FADE, 1 - since / 0.12, "soft")
+					end
+				end
 			end
+			Blow.lane(d, base.Position, (base * CFrame.new(0, 0, -a.range)).Position, since, a.radius, "paper")
+			Blow.land(d, (base * CFrame.new(0, 0, -a.range)).Position, since - 0.08, a.radius * 2, "paper", c.seed)
 			-- the floor jumps along the whole strip
 			local gone = 1 - Ease.at(since, 0.05, 0.6)
 			if since >= 0 and gone > 0 then
@@ -96,19 +107,21 @@ return {
 					local nose, tail = place(0), place(0.04)
 					if (nose - tail).Magnitude > 0.02 then
 						local dive = Ease.at(x, 0.6, 0.85)
-						local flap = math.sin(t * 16 + i) * 0.8 * (1 - dive) + 0.9 * dive
-						crane(d, CFrame.lookAt(nose, nose * 2 - tail), 1.5, flap, tint, 1)
-						d:path({ tail, place(0.12), place(0.22) }, 0.34, 0.04, tint, 0.7, 0)
+						local flap = math.sin(t * 16 + i) * (1 - dive) + 1.1 * dive
+						S.crane(d, CFrame.lookAt(nose, nose * 2 - tail), 2.1, flap, tint, if tint == PAPER then RED else PAPER, 1)
+						d:lick(place(0.26), place(0.18), place(0.1), tail, 0.1, 1.1, FEATHER[tint] or FEATHER[PAPER], FEATHER_FADE, 1, "soft")
 					end
 				elseif since >= 0 and since < 0.9 then
 					local out = Ease.outCubic(math.min(1, since / 0.3))
 					local gone = 1 - Ease.at(since, 0.12, 0.6)
 					local floor = CFrame.new(spot + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, i, 0)
 					d:ring(floor, a.radius * (0.3 + 0.75 * out), 0.9 * gone, WHITE, gone)
-					-- the crane opens into a paper flower
-					for k = 1, if d.low then 4 else 7 do
-						local leaf = floor * CFrame.Angles(0, k / 7 * 2 * math.pi, 0) * CFrame.new(0, 0.2, -a.radius * 0.3 * out) * CFrame.Angles(-0.35 - 0.9 * out, 0, 0)
-						d:cone(leaf, 0.95 * gone, a.radius * 0.95 * out, if k % 2 == 0 then tint else PAPER, gone)
+					Blow.land(d, spot, since, a.radius * 1.3, "paper", c.seed + i)
+					-- the crane bursts open into sharp folds that stand in the floor
+					for k = 1, if d.low then 3 else 5 do
+						local turn = CFrame.new(spot) * CFrame.Angles(0, i + k * 1.257, 0)
+						local tall = a.radius * (0.8 + 0.3 * (k % 2)) * Ease.back(math.min(1, since / 0.14)) * gone
+						S.spike(d, c, (turn * CFrame.new(0, -0.2, -a.radius * 0.28)).Position, 0.9, tall, 0.6, turn.LookVector, DEEP, tint, PAPER, 1)
 					end
 					d:sparks(spot + Vector3.new(0, 1, 0), since, { n = 6, seed = c.seed + i, color = PAPER, color2 = tint, speed = 16, spread = 0.5, gravity = 22, drag = 2, size = 0.55, life = 0.8, mat = "smooth", kind = "box" })
 				end
@@ -126,18 +139,20 @@ return {
 				if since > 0 and r < a.range + 6 then
 					local fade = 1 - Ease.at(r, a.range - 8, a.range + 6)
 					local floor = c.root * CFrame.new(0, 0.12, 0)
-					d:ring(floor, r, 0.7, WHITE, fade)
-					d:ring(floor, math.max(0.1, r - a.radius * 0.5), a.radius, if ring == 0 then RED else TEAL, 0.35 * fade)
-					-- a folding screen runs outward: panel in, panel out
-					local n = if d.low then 16 else 32
+					-- a folding screen runs outward: tall pleats of heavy paper, hanging over the way they run, dust under them
+					local n = if d.low then 14 else 26
 					local wide = 2 * math.pi * r / n
-					local tall = (3.4 + ring) * math.min(1, since * 5) * (0.55 + 0.45 * fade)
+					local tall = (5 + ring * 1.4) * math.min(1, since * 5) * (0.5 + 0.5 * fade)
 					for i = 1, n do
 						local way = if i % 2 == 0 then 1 else -1
-						local cf = floor * CFrame.Angles(0, i / n * 2 * math.pi, 0) * CFrame.new(0, tall / 2, -r) * CFrame.Angles(0.25, way * 0.55, 0)
-						d:box(cf, Vector3.new(wide * 1.14, tall, 0.1), if way > 0 then PAPER elseif ring == 0 then RED else TEAL, 0.95 * fade, "smooth")
+						local pleat = floor * CFrame.Angles(0, i / n * 2 * math.pi, 0) * CFrame.new(0, 0, -r) * CFrame.Angles(-0.42, way * 0.62, 0)
+						local h = tall * (0.92 + 0.12 * math.sin(i * 2.1 + since * 9))
+						d:box(pleat * CFrame.new(0, h / 2, 0), Vector3.new(wide * 1.2, h, 0.16), SCREEN[ring % 2 + 1][i % 2 + 1], fade, "smooth")
+						d:box(pleat * CFrame.new(0, h, 0), Vector3.new(wide * 1.22, 0.3, 0.26), if i % 6 == 0 then GOLD else PAPER, fade, "smooth")
 					end
+					Blow.swell(d, floor, r + 0.8, 2.4, "paper", fade, ring)
 				end
+				Blow.land(d, c.root.Position, since, 9, "paper", c.seed + ring)
 				if since >= 0 and since < 0.5 then
 					d:light(c.root.Position + Vector3.new(0, 6, 0), PAPER, 36, 2.4 * (1 - since * 2))
 					d:sparks(c.root.Position + Vector3.new(0, 3, 0), since, { n = 14, seed = c.seed + ring, color = PAPER, color2 = GOLD, speed = 26, spread = 0.7, gravity = 24, drag = 1.6, size = 0.7, life = 1, mat = "smooth", kind = "box" })
@@ -172,6 +187,8 @@ return {
 			local out = Ease.outCubic(math.min(1, since / 0.32))
 			local gone = 1 - Ease.at(since, 0.3, 0.95)
 			local floor = base * CFrame.new(0, 0.14, 0)
+			Blow.land(d, base.Position, since, 13, "paper", c.seed)
+			Blow.crater(d, base.Position, since, 8, 1.7, "paper", c.seed)
 			if gone > 0 then
 				-- a folded star as wide as the blow, points first
 				local n = if d.low then 8 else 14
@@ -182,8 +199,7 @@ return {
 						d:cone(leaf, 1.9 * (0.4 + 0.6 * gone), long, if layer == 0 then (if i % 2 == 0 then RED else DEEP) else (if i % 2 == 0 then PAPER else TEAL), gone)
 					end
 				end
-				d:ring(floor, a.radius * (0.4 + 0.75 * out), 1.8 * gone, WHITE, gone)
-				d:ring(floor, a.radius * (0.3 + 0.5 * out), 3 * gone, GOLD, 0.6 * gone)
+				Blow.swell(d, floor, a.radius * (0.4 + 0.85 * out), 5, "paper", gone, c.seed)
 				d:light(base.Position + Vector3.new(0, 6, 0), PAPER, 44, 3.4 * gone)
 			end
 			d:sparks(base.Position + Vector3.new(0, 5, 0), since, { n = 34, seed = c.seed, color = PAPER, color2 = RED, speed = 34, spread = 0.7, gravity = 24, drag = 1.3, size = 0.95, life = 1.5, mat = "smooth", kind = "box" })

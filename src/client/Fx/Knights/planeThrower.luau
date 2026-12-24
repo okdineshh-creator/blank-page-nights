@@ -2,17 +2,22 @@
 -- What Paper Planes looks like: three planes loop over the arena, dive on their marks and burst into paper.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blow = require(script.Parent.Parent.Bosses.Parts.blow)
 local Ease = Kit.Ease
 
-local WHITE, PAPER = Color3.fromHex("DCC38C"), Color3.fromHex("C9B68A")
+local PAPER = Color3.fromHex("C9B68A")
 local TINTS = { Color3.fromHex("B03A44"), Color3.fromHex("5F9AA2"), Color3.fromHex("C98F3E") }
+local TRAILS, ALONG = {}, { 0, 0.4, 0.9 }
+for i, tint in TINTS do
+	TRAILS[i] = { tint, PAPER }
+end
 local THROWN = 0.42
 
--- a big loop: far ahead, back over his head, then straight down on the mark
+-- a big loop: up over the mark, back over his head, then straight down on the mark
 local function loop(from: Vector3, to: Vector3, side: number, x: number): Vector3
 	local gap = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
 	local across = Vector3.new(-gap.Z, 0, gap.X).Unit * side
-	local a = from + gap * 1.7 + Vector3.new(0, 15, 0) + across
+	local a = from + gap * 0.9 + Vector3.new(0, 17, 0) + across
 	local b = from - gap * 0.35 + Vector3.new(0, 21, 0) + across * 1.6
 	local n = 1 - x
 	return from * n * n * n + a * 3 * n * n * x + b * 3 * n * x * x + to * x * x * x
@@ -41,14 +46,15 @@ return {
 							d:box(cf * CFrame.Angles(0, wing * 0.26, wing * 0.24) * CFrame.new(wing * 0.42, 0, 0.3), Vector3.new(0.8, 0.07, 2.4), if wing > 0 then PAPER else tint, 1, "smooth")
 						end
 						d:box(cf * CFrame.new(0, -0.24, 0.5), Vector3.new(0.07, 0.5, 1.7), tint, 1, "smooth")
-						d:path({ tail, place(0.09), place(0.16), place(0.24), place(0.34) }, 0.42, 0.04, PAPER, 0.75, 0)
+						local far = place(0.34)
+						d:lick(far, place(0.24), place(0.12), tail, 0.06, 0.9, TRAILS[(i - 1) % 3 + 1], ALONG, 0.9, "soft")
 					end
 				elseif since >= 0 and since < 0.8 then
 					local out = Ease.outCubic(math.min(1, since / 0.35))
 					local fade = 1 - Ease.at(since, 0.08, 0.5)
 					local floor = CFrame.new(spot + Vector3.new(0, 0.1, 0))
-					d:ring(floor, a.radius * (0.3 + 0.75 * out), 0.7 * fade, WHITE, fade)
-					d:ring(floor, a.radius * out * 0.7, 1.6 * fade, tint, 0.7 * fade)
+					Blow.land(d, spot, since, 5.5, "paper", c.seed + i)
+					Blow.hoop(d, floor * CFrame.new(0, 0.4, 0), a.radius * (0.3 + 0.75 * out), 1.2 * fade, TRAILS[(i - 1) % 3 + 1], fade, "soft")
 					-- the paper stands up like a crown, then blows away
 					for k = 0, if d.low then 3 else 6 do
 						local turn = floor * CFrame.Angles(0, k / 7 * 2 * math.pi + i, 0)

@@ -2,10 +2,12 @@
 -- What Wide Net looks like: the net opens in the air, comes down round everybody, is pulled shut, and holds one old boot.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blow = require(script.Parent.Parent.Bosses.Parts.blow)
+local Sea = require(script.Parent.Parent.Bosses.Parts.sea)
 local Ease = Kit.Ease
 
 local ROPE, LEAD, BOOT = Color3.fromHex("B9A984"), Color3.fromHex("666B74"), Color3.fromHex("4C2F22")
-local WATER, FOAM, GLOW = Color3.fromHex("2C7EA6"), Color3.fromHex("8CC4D6"), Color3.fromHex("4AA393")
+local WATER, FOAM = Color3.fromHex("2C7EA6"), Color3.fromHex("8CC4D6")
 local FLIGHT = 0.22
 
 return {
@@ -58,12 +60,9 @@ return {
 				local out = Ease.outCubic(math.min(1, since / 0.4))
 				local fade = 1 - Ease.at(since, 0.1, 0.55)
 				d:disc(CFrame.new(target), a.radius * (0.4 + 0.6 * out), WATER, 0.42 * (1 - Ease.at(since, 0.4, 1.1)), 360)
-				d:ring(CFrame.new(target), a.radius * (0.6 + 0.6 * out), 0.8 * fade, FOAM, fade)
-				for i = 1, if d.low then 4 else 9 do
-					local lane = CFrame.new(target) * CFrame.Angles(0, i * 2.4, 0) * CFrame.new(0, 0, a.radius * (0.3 + 0.6 * ((i * 3) % 5) / 5))
-					local y = math.min(1, since / 0.55)
-					d:cone(lane, 0.42 * (1 - y), 2.6 * math.sin(math.pi * math.min(1, y * 1.6)) + 0.05, if i % 2 == 0 then FOAM else GLOW, 0.85 * (1 - y))
-				end
+				Blow.hoop(d, CFrame.new(target + Vector3.new(0, 0.5, 0)), a.radius * (0.6 + 0.6 * out), 1.4 * fade, Sea.torn, fade, "soft")
+				Blow.land(d, target, since, 7, "water", c.seed)
+				Sea.crown(d, CFrame.new(target), since, a.radius * 0.8, 4.4, if d.low then 5 else 7)
 				d:sparks(CFrame.new(target), since, { n = 9, seed = c.seed, color = FOAM, color2 = WATER, speed = 17, spread = 0.7, gravity = 34, size = 0.36, life = 0.7, kind = "ball" })
 			end
 			if since > 0.7 then

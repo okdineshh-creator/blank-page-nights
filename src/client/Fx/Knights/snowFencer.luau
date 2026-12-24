@@ -2,9 +2,13 @@
 -- What the Snow Fencer's Long Lunge looks like: one needle of ice goes through everything, then a row of crystals bursts out of its line.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blow = require(script.Parent.Parent.Bosses.Parts.blow)
 local Ease = Kit.Ease
 
 local ICE, PALE, DEEP = Color3.fromHex("6FB4CC"), Color3.fromHex("A6D0DE"), Color3.fromHex("3C7FB8")
+local WHITE = Color3.fromHex("F0F7FF")
+local SHARD = { { Color3.fromHex("1F4470"), DEEP, ICE }, { ICE, PALE, WHITE } }
+local NEEDLE, AIR, ALONG = { PALE, WHITE }, { DEEP, ICE }, { 0.2, 1 }
 
 local function aim(c: any): CFrame
 	if not c.begin then
@@ -43,27 +47,25 @@ return {
 			if gone > 0 then
 				-- the needle and the rings of air it goes through
 				local high = lane * CFrame.new(0, 2.6, 0)
-				d:beam((high * CFrame.new(0, 0, -1.5)).Position, (high * CFrame.new(0, -0.5, -reach)).Position, 0.34 * gone * gone + 0.03, PALE, gone)
-				d:cone(high * CFrame.new(0, -0.5, -reach) * CFrame.Angles(math.rad(-90), 0, 0), 0.5 * gone, 2.6 * gone, ICE, gone)
+				local a0, b0 = (high * CFrame.new(0, 0, -1.5)).Position, (high * CFrame.new(0, -0.5, -reach - 2)).Position
+				d:lick(a0, a0:Lerp(b0, 0.33), a0:Lerp(b0, 0.66), b0, 0.3, 3 * gone, AIR, ALONG, 0.9 * gone, "soft")
+				d:lick(a0, a0:Lerp(b0, 0.33), a0:Lerp(b0, 0.66), b0, 0.5 * gone, 0.05, NEEDLE, ALONG, gone, "hard")
 				for i = 1, if d.low then 1 else 3 do
 					d:ring(high * CFrame.new(0, -0.1 * i, -a.range * (0.12 + 0.24 * i)) * CFrame.Angles(math.rad(90), 0, 0), 0.4 + 2.2 * (1 - gone) * (1.2 - 0.2 * i), 0.16 * gone, if i == 2 then PALE else ICE, 0.8 * gone)
 				end
 			end
 			-- crystals stand up one after another along the line, lean left and right, and break
-			local n = if d.low then 6 else 13
+			Blow.lane(d, lane.Position, (lane * CFrame.new(0, 0, -a.range)).Position, since, a.radius, "ice")
+			Blow.land(d, (lane * CFrame.new(0, 0, -a.range + 1)).Position, since, 6, "ice", c.seed)
+			local n = if d.low then 4 else 8
 			for i = 1, n do
 				local f = (i - 0.5) / n
 				local mine = since - 0.05 - 0.16 * f
 				local side = if i % 2 == 0 then 1 else -1
 				local at = lane * CFrame.new(side * (0.35 + 0.5 * Ease.rand(i)), 0, -1.6 - (a.range - 1.6) * f)
 				if mine > 0 and mine < 0.62 then
-					local tall = (1.5 + 1.7 * Ease.rand(i * 3)) * Ease.back(math.min(1, mine / 0.12))
-					local melt = 1 - Ease.at(mine, 0.5, 0.62)
-					local lean = CFrame.Angles(math.rad(-20), 0, math.rad(side * -(16 + 16 * Ease.rand(i * 5))))
-					d:cone(at * lean, 0.44, tall, ICE, 0.86 * melt)
-					if not d.low then
-						d:cone(at * CFrame.new(-side * 0.5, 0, 0.5) * CFrame.Angles(0.2, 0, math.rad(side * 22)), 0.26, tall * 0.55, DEEP, 0.9 * melt)
-					end
+					local up = Ease.back(math.min(1, mine / 0.12)) * (1 - Ease.at(mine, 0.5, 0.62))
+					Blow.shards(d, at.Position - Vector3.new(0, 0.2, 0), lane.LookVector + lane.RightVector * side * 0.8, 2.6 + 2 * Ease.rand(i * 3), up, SHARD, 0.96, i, 2)
 				elseif mine >= 0.62 and i % 2 == 0 then
 					d:sparks(at * CFrame.new(0, 1, 0), mine - 0.62, { n = if d.low then 2 else 4, seed = c.seed + i, color = PALE, color2 = ICE, speed = 9, spread = 0.7, up = Vector3.new(0, 1, 0), gravity = 26, size = 0.2, long = 2.4, life = 0.5 })
 				end

@@ -2,10 +2,13 @@
 -- What Box Charge looks like: an iron-bound box scrapes across the floor and bursts open at the end.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blow = require(script.Parent.Parent.Bosses.Parts.blow)
 local Ease = Kit.Ease
 
 local CARD, PAPER, GOLD, RED = Color3.fromHex("7A5A40"), Color3.fromHex("C9B68A"), Color3.fromHex("E0A04A"), Color3.fromHex("9A2C3A")
 local SCORCH, DUST = Color3.fromHex("2A1D16"), Color3.fromHex("8A7A68")
+local SAND = { DUST, SCORCH }
+local WIND, ALONG = { DUST, PAPER }, { 0, 0.8 }
 local DASH = 0.42
 
 return {
@@ -37,6 +40,7 @@ return {
 				d:box(mid * CFrame.new(a.radius * 0.62, 0.02, 0), Vector3.new(0.24, 0.07, long), GOLD, fade)
 				d:box(mid * CFrame.new(-a.radius * 0.62, 0.02, 0), Vector3.new(0.24, 0.07, long), GOLD, fade)
 			end
+			Blow.lane(d, start, start + way * a.range, since, a.radius, "stone")
 			-- lines of wind over the box while it runs
 			local rush = 1 - Ease.at(since, DASH, DASH + 0.15)
 			if rush > 0 then
@@ -44,9 +48,11 @@ return {
 					local spin = i * 2.4
 					local off = CFrame.lookAt(front, front + way) * CFrame.new(math.cos(spin) * 2.6, 2.2 + math.sin(spin) * 2, 0)
 					local tail = 5 + 5 * Ease.rand(i * 3.1)
-					d:beam(off.Position, off.Position - way * tail * math.min(1, run * 2), 0.16, PAPER, 0.8 * rush)
+					local b0 = off.Position - way * tail * math.min(1, run * 2)
+					d:lick(b0, b0:Lerp(off.Position, 0.33), b0:Lerp(off.Position, 0.66), off.Position, 0.1, 0.7, WIND, ALONG, rush, "soft")
 				end
-				d:ring(CFrame.new(front), a.radius * 1.1, 0.8 * rush, PAPER, 0.7 * rush)
+				Blow.front(d, CFrame.lookAt(front, front + way) * CFrame.new(0, 1.6, 3), 5.4, 2, 1.6 * rush, WIND, 0.9 * rush, "soft")
+				d:emit("roll", CFrame.new(front), Vector3.new(a.radius * 1.4, 0.4, a.radius), 1.4, 1.2 * rush, SAND)
 			end
 			-- it stops dead and everything inside flies out
 			local stop = since - DASH
@@ -54,16 +60,11 @@ return {
 				local out = Ease.outCubic(math.min(1, stop / 0.4))
 				local gone = 1 - Ease.at(stop, 0.1, 0.6)
 				local at = CFrame.new(front) * CFrame.new(0, 0.05, 0)
-				d:ring(at, a.radius * (0.6 + 1.1 * out), 1.1 * gone, PAPER, gone)
-				d:ring(at, a.radius * (0.4 + 0.7 * out), 2.2 * gone, GOLD, 0.6 * gone)
+				Blow.land(d, front, stop, 9, "stone", c.seed)
+				Blow.crater(d, front, stop, 4, 0.8, "paper", c.seed)
+				Blow.hoop(d, at * CFrame.new(0, 0.6, 0), a.radius * (0.6 + 1.1 * out), 1.8 * gone, WIND, gone, "soft")
 				d:sparks(front + Vector3.new(0, 3.4, 0), stop, { n = 22, seed = c.seed, color = GOLD, color2 = RED, speed = 24, spread = 0.42, up = Vector3.new(0, 1, 0) + way * 0.6, gravity = 30, drag = 1.6, size = 0.34, life = 1.1, long = 3 })
 				d:sparks(front + Vector3.new(0, 2.4, 0), stop, { n = 9, seed = c.seed + 5, color = CARD, color2 = PAPER, speed = 19, spread = 0.6, up = Vector3.new(0, 1, 0) + way, gravity = 34, drag = 1.2, size = 0.6, life = 1, mat = "smooth", kind = "box" })
-				for i = 1, if d.low then 4 else 8 do
-					local turn = i / 8 * 2 * math.pi + c.seed
-					local r = a.radius * (0.4 + 0.9 * out)
-					local w = 1.7 * gone * (0.7 + 0.5 * Ease.rand(i))
-					d:ball(at * CFrame.new(math.cos(turn) * r, 0.5 + out * 0.8, math.sin(turn) * r), w, DUST, 0.5 * gone, "smooth")
-				end
 			end
 		end,
 		cues = { { 0.6, "sound", "boxKnight.shut" }, { "hit", "sound", "boxKnight.slide" }, { "hit", "shake", 0.2 }, { 1.62, "sound", "boxKnight.burst" }, { 1.62, "shake", 0.3 } },

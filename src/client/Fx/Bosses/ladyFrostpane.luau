@@ -2,11 +2,15 @@
 -- What Lady Frostpane's attacks look like: windows that fall, a hall that bursts three times, a floor full of ice, and herself in pieces.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blow = require(script.Parent.Parts.blow)
 local Ease = Kit.Ease
 
 local ICE, PALE, VIOLET, BLUE, ROSE = Color3.fromHex("6FB4CC"), Color3.fromHex("A6D0DE"), Color3.fromHex("8E6BE8"), Color3.fromHex("4C86D0"), Color3.fromHex("B0608F")
 local LEAD = Color3.fromHex("23242F")
 local GLASS = { ICE, BLUE, VIOLET, PALE, ROSE, BLUE }
+local WHITE = Color3.fromHex("F0F7FF")
+local SHARD, PRISM = { { Color3.fromHex("1F3F70"), BLUE, ICE }, { ICE, PALE, WHITE } }, { { Color3.fromHex("33206A"), VIOLET, ICE }, { ROSE, PALE, WHITE } }
+local COLD = { BLUE, ICE, PALE }
 local PATCHES = 36 -- places where the floor can freeze
 
 local function aim(c: any): CFrame
@@ -148,9 +152,11 @@ return {
 					d:disc(floor, 5.4 * grown, if since >= 0 and since < 0.12 then PALE else ICE, (if since >= 0 then 0.42 else 0.12 + 0.16 * x) * melt)
 					if since > 0 then
 						-- and then it stands up, all at once
-						local tall = (5 + 5.5 * p.pick) * Ease.back(math.min(1, since / 0.09)) * melt
-						d:cone(floor * CFrame.Angles(0.24 * math.sin(i * 5), 0, 0.24 * math.cos(i * 3)), (1.4 + 0.8 * p.pick) * melt, tall, if i % 3 == 0 then BLUE else ICE, 0.86)
-						d:cone(floor * CFrame.new(1.9, 0, 0.6) * CFrame.Angles(0, 0, -0.42), 0.9 * melt, tall * 0.5, if i % 4 == 0 then VIOLET else PALE, 0.8)
+						local tall = 6 + 6 * p.pick
+						Blow.shards(d, p.at - Vector3.new(0, 0.3, 0), Vector3.new(math.sin(i * 5), 0, math.cos(i * 3)), tall, Ease.back(math.min(1, since / 0.09)) * melt, if i % 4 == 0 then PRISM else SHARD, 0.96, i, if i % 3 == 0 then 4 else 2)
+						if since < 0.12 and i % 4 == 0 then
+							d:emit("mist", floor, Vector3.new(6, 0.4, 6), 2.4, 1.2)
+						end
 					elseif not d.low and i % 2 == 0 then
 						d:cone(floor, 0.4 * grown, 0.9 * grown + 0.2 * math.sin(t * 9 + i) * grown, ICE, 0.7)
 					end
@@ -165,7 +171,11 @@ return {
 				d:light(up.Position, ICE, 30, 0.9 * x)
 			elseif since < 0.6 then
 				local fade = 1 - since / 0.6
-				d:ring(CFrame.new(c.to) * CFrame.new(0, 0.5, 0), 48 * Ease.outQuint(since / 0.6), 2.4 * fade, PALE, fade)
+				local floor = CFrame.new(c.to)
+				local r = 48 * Ease.outQuint(since / 0.6)
+				Blow.hoop(d, floor * CFrame.new(0, 1.4, 0), r, 4 * fade, COLD, fade, "soft")
+				Blow.teeth(d, floor, r, 18, 5 * fade, 0.8, 2.4, COLD, fade, c.seed)
+				Blow.land(d, c.root.Position, since, 9, "ice", c.seed)
 				d:light((c.root * CFrame.new(0, 6, 0)).Position, PALE, 60, fade)
 			end
 			for i, p in c.patches do

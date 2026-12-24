@@ -3,6 +3,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 
+local Blow = require(script.Parent.Parts.blow)
+local Sea = require(script.Parent.Parts.sea)
 local Ease = Kit.Ease
 local SEA, LIGHT, DEEP = Color3.fromHex("2C7EA6"), Color3.fromHex("8CC4D6"), Color3.fromHex("14405E")
 local WOOD, DARK, BRASS, SAIL, SHADE, PATCH = Color3.fromHex("3A2820"), Color3.fromHex("241815"), Color3.fromHex("6E5532"), Color3.fromHex("93856A"), Color3.fromHex("75684F"), Color3.fromHex("6E1E28")
@@ -88,24 +90,9 @@ local function chain(d: any, a: Vector3, b: Vector3, size: number, bend: Vector3
 		local x = i / n
 		local here = a:Lerp(b, x) + bend * math.sin(x * math.pi)
 		if (here - last).Magnitude > 0.05 then
-			d:ball(CFrame.lookAt(last:Lerp(here, 0.5), here) * CFrame.Angles(0, 0, if i % 2 == 0 then 1.571 else 0), Vector3.new(size, size * 0.4, (here - last).Magnitude * 1.22), IRON, 1, "metal")
+			d:box(CFrame.lookAt(last:Lerp(here, 0.5), here) * CFrame.Angles(0, 0, if i % 2 == 0 then 1.571 else 0), Vector3.new(size * 0.9, size * 0.34, (here - last).Magnitude * 1.16), IRON, 1, "smooth")
 		end
 		last = here
-	end
-end
-
--- a crown of water: tongues that jump up around a spot and fall apart
-local function crown(d: any, at: CFrame, age: number, r: number, h: number, n: number)
-	if age <= 0 or age > 0.75 then
-		return
-	end
-	local up = Ease.outCubic(math.min(1, age / 0.16)) * (1 - Ease.inQuad(Ease.at(age, 0.2, 0.75)))
-	for i = 1, if d.low then math.ceil(n / 2) else n do
-		local a = i * 6.283 / n + (i % 3) * 0.12
-		local tall = h * (0.6 + 0.4 * math.abs(math.sin(i * 2.3))) * up
-		if tall > 0.2 then
-			d:cone(at * CFrame.Angles(0, a, 0) * CFrame.new(0, -0.3, -r * (0.55 + 0.45 * Ease.outCubic(math.min(1, age / 0.4)))) * CFrame.Angles(-0.42 - 0.3 * age, 0, 0), r * 0.17, tall, if i % 3 == 0 then SPRAY elseif i % 3 == 1 then SEA else DEEP, 0.92, "smooth")
-		end
 	end
 end
 
@@ -137,7 +124,7 @@ return {
 			end
 			if since > -0.3 and since < 0.4 then
 				-- it comes up out of the floor on her right
-				crown(d, lane * CFrame.Angles(0, -half, 0) * CFrame.new(0, 0, -reach), since + 0.3, 8, 11, 12)
+				Sea.crown(d, lane * CFrame.Angles(0, -half, 0) * CFrame.new(0, 0, -reach), since + 0.3, 8, 11, 12)
 			end
 			if since > 0 then
 				local fade = 1 - Ease.at(since, a.time, a.time + 0.5)
@@ -157,11 +144,14 @@ return {
 					local r = 4 + (reach - 6) * i / n
 					local tall = (3.2 + 1.1 * math.sin(t * 13 + i * 2.1) + r * 0.05) * low
 					local at = turn * CFrame.Angles(0, -1.4 / r, 0) * CFrame.new(0, 0, -r) * CFrame.Angles(0, math.pi / 2, 0)
-					d:box(at * CFrame.new(0, tall * 0.28, 0) * CFrame.Angles(-0.95, 0, 0.2 * math.sin(t * 15 + i * 1.7)), Vector3.new(reach / n * 1.35, tall * 1.5, tall * 0.2), if i % 2 == 0 then DEEP:Lerp(SEA, 0.3) else DEEP, 1, "smooth")
-					for k = -1, if d.low then -1 else 1, 2 do
-						d:cone(at * CFrame.new(k * reach / n * 0.34, tall * 0.4, -tall * 0.34) * CFrame.Angles(-0.8, 0, k * -0.24), tall * 0.24, tall * (1.1 + 0.3 * math.sin(i * 2.7 + k)), if (i + k) % 3 == 0 then SPRAY elseif k == 1 then SEA else DEEP, 0.95)
-					end
+					Sea.surf(d, at, reach / n * 1.3, tall * 1.25, i, 1)
 				end
+				-- foam torn along behind the hull
+				local back = turn * CFrame.new(0, 1.4, 0)
+				Blow.arc(d, back, reach + 3, 1.1 * math.min(1, since * 3), 0, 5 * low, Sea.torn, 0.9, "soft")
+				Blow.arc(d, back, reach - 5, 0.9 * math.min(1, since * 3), 0, 3.4 * low, Sea.back, 0.9, "dark")
+				d:emit("spray", turn * CFrame.new(-2, 0.4, -reach * 0.8), Vector3.new(4, 0.4, reach * 0.4), 1.5, 1.6 * low)
+				d:emit("mist", turn * CFrame.new(-3, 0.6, -reach * 0.6), Vector3.new(6, 0.6, reach * 0.8), 1.8, 1 * low)
 				d:sparks(turn * CFrame.new(-3, 1, -reach), (t * 1.6) % 0.6, { n = 10, seed = c.seed + math.floor(t * 1.6 / 0.6), color = SPRAY, color2 = SEA, speed = 24, spread = 0.6, gravity = 46, drag = 0.6, size = 1, long = 1.4, life = 0.6, from = 3, mat = "smooth" })
 			end
 			d:light((turn * CFrame.new(0, 6, -reach * 0.7)).Position, SEA, 30, 1.2 * Ease.bump(math.clamp((since + 0.3) / (a.time + 0.6), 0, 1)))
@@ -193,7 +183,7 @@ return {
 				ship(d, at, size)
 				chain(d, hand, (at * CFrame.new(0, 1.4 * size, 3 * size)).Position, 0.9, Vector3.new(math.sin(t * 70) * 0.3, if home > 0 then 0 else -1.6 * Ease.at(since, 0, 0.1) * (1 - Ease.at(since, 0.2, 0.3)), 0))
 			end
-			crown(d, lane * CFrame.new(0, 0, -far), since, 5.4, 8, 10)
+			Sea.crown(d, lane * CFrame.new(0, 0, -far), since, 5.4, 8, 10)
 			if since > 0 then
 				local fade = 1 - Ease.at(since, 0.35, 1)
 				d:ring(lane * CFrame.new(0, 0, -far), 2 + 8 * Ease.outCubic(math.min(1, since / 0.3)), 1.4 * (1 - Ease.at(since, 0.05, 0.4)), LIGHT, 1 - Ease.at(since, 0.05, 0.4))
@@ -201,15 +191,14 @@ return {
 				-- the chain slaps the floor: water jumps out on both sides, then everything runs back to her
 				local pull = Ease.at(since, 0.3, 0.75)
 				local jump = Ease.outCubic(math.min(1, since / 0.12)) * (1 - Ease.at(since, 0.3, 0.62))
-				for i = 1, if d.low then 5 else 10 do
-					local z = far * i / 11
+				for i = 1, if d.low then 4 else 7 do
+					local z = far * i / 8
 					for side = -1, 1, 2 do
-						local tall = (3.4 + 1.6 * math.sin(i * 2.7 + side)) * jump
-						if tall > 0.15 then
-							d:cone(lane * CFrame.new(side * a.radius * 0.8, -0.2, -z + 6 * pull) * CFrame.Angles(0.6 * Ease.at(since, 0.2, 0.4), 0, side * -0.5), 0.9, tall, if i % 2 == 0 then SPRAY else SEA, 0.9, "smooth")
-						end
+						local at = lane * CFrame.new(side * a.radius * 0.9, 0, -z + 6 * pull) * CFrame.Angles(0, side * -1.571, 0)
+						Sea.surf(d, at, far / 7, (3 + 1.2 * math.sin(i * 2.7 + side)) * jump, i, 1)
 					end
 				end
+				Blow.lane(d, lane.Position, (lane * CFrame.new(0, 0, -far)).Position, since, a.radius, "water")
 				if pull > 0 and pull < 1 then
 					for i = 1, if d.low then 6 else 14 do
 						local side = math.sin(i * 2.4) * a.radius
@@ -267,9 +256,9 @@ return {
 					d:disc(spot, a.radius * Ease.outCubic(math.min(1, age / 0.2)), if i == 1 then DEEP else SEA, 0.5 * (1 - Ease.at(age, 0.5, 1.4)), 360)
 					d:ring(spot, a.radius * (0.4 + 0.62 * Ease.outCubic(math.min(1, age / 0.25))), 1.8 * fade * big, LIGHT, fade)
 					d:ring(spot, a.radius * (0.3 + 1.1 * big * Ease.outCubic(math.min(1, age / 0.5))), 0.9 * fade, SEA, 0.8 * fade)
-					crown(d, spot, age, a.radius * 0.86, 9 * big, if i == 1 then 12 else 16)
+					Sea.crown(d, spot, age, a.radius * 0.86, 9 * big, if i == 1 then 12 else 16)
 					if i == 2 then
-						crown(d, spot * CFrame.Angles(0, 0.2, 0), age - 0.06, a.radius * 0.5, 16, 9)
+						Sea.crown(d, spot * CFrame.Angles(0, 0.2, 0), age - 0.06, a.radius * 0.5, 16, 9)
 					end
 					d:sparks(spot * CFrame.new(0, 2, 0), age, { n = if i == 1 then 9 else 18, seed = c.seed + i, color = WOOD, color2 = SAIL, speed = 32 * big, spread = 0.7, gravity = 48, drag = 0.7, size = 1.1, long = 2.2, life = 0.95, from = 3, mat = "smooth", kind = "box" })
 				end

@@ -2,9 +2,11 @@
 -- What Hook Swing looks like: the hook drags a curl of sea water round from right to left, and the curl breaks.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blow = require(script.Parent.Parent.Bosses.Parts.blow)
+local Sea = require(script.Parent.Parent.Bosses.Parts.sea)
 local Ease = Kit.Ease
 
-local WATER, SPRAY, FOAM, DEEP = Color3.fromHex("2C7EA6"), Color3.fromHex("8CC4D6"), Color3.fromHex("9CBCC4"), Color3.fromHex("14405E")
+local WATER, FOAM = Color3.fromHex("2C7EA6"), Color3.fromHex("9CBCC4")
 
 return {
 	["deckhand.attack"] = {
@@ -27,22 +29,22 @@ return {
 			local x = math.min(1, since / a.time)
 			local head = -a.angle / 2 + a.angle * x
 			local fade = 1 - Ease.at(since, a.time, a.time + 0.3)
-			local arc = math.max(2, math.min(a.angle * x, 95) * (0.4 + 0.6 * fade))
-			local back = CFrame.Angles(0, math.rad(head - arc / 2), 0)
 			if fade > 0 then
-				-- the curl: a low deep body, a bright face and a foam lip over it
-				d:wall(floor * back, a.range * 0.9, 1.5 * fade, WATER, 0.7 * fade, arc, 0.9)
-				d:ring(floor * back * CFrame.new(0, 1.7 * fade, 0), a.range * 0.94, 0.7 * fade, FOAM, fade, arc)
-				d:ring(floor * back * CFrame.new(0, 0.7, 0), a.range * 0.68, 2 * fade, WATER, 0.5 * fade, arc * 0.8)
-				d:ring(floor * back, a.range * 0.6, a.range * 0.5, DEEP, 0.3 * fade, arc * 0.7)
-				local tip = floor * CFrame.Angles(0, math.rad(head), 0) * CFrame.new(0, 1.3, -a.range * 0.9)
-				for k = 1, if d.low then 2 else 5 do
-					d:ball(tip * CFrame.new(math.sin(k * 2.1 + t * 20) * 0.7, math.cos(k * 1.7 + t * 16) * 0.7, k * 0.3 - 0.8), (1.5 - k * 0.14) * fade, if k % 2 == 0 then FOAM else WATER, 0.85 * fade, if k % 2 == 0 then "smooth" else nil)
+				-- the curl: steep waves close behind the hook, the first one highest, and foam torn along the edge
+				for k = 0, if d.low then 1 else 3 do
+					local turn = head - k * 15
+					if turn > -a.angle / 2 - 4 then
+						local at = floor * CFrame.Angles(0, math.rad(turn), 0) * CFrame.new(0, 0, -a.range * 0.62) * CFrame.Angles(0, math.pi / 2, 0)
+						Sea.surf(d, at, a.range * 0.75, (3.6 - 0.7 * k) * fade, k + 1, if k == 0 then 2 else 1)
+					end
 				end
-				d:sparks(tip * CFrame.Angles(0, 0, math.pi / 2.6), (t * 4) % 1 * 0.5, { n = 5, seed = c.seed, color = FOAM, color2 = WATER, speed = 14, spread = 0.5, gravity = 30, size = 0.4, life = 0.5, kind = "ball" })
+				local tail = math.rad(math.min(a.angle * x, 80))
+				local mid = floor * CFrame.Angles(0, math.rad(head), 0)
+				Blow.arc(d, mid * CFrame.new(0, 1.6, 0), a.range * 0.98, tail, 0, 1.7 * fade, Sea.torn, fade, "soft")
+				d:emit("spray", mid * CFrame.new(0, 1, -a.range * 0.9), Vector3.new(1.6, 1, 1.6), 0.9, 1.6 * fade)
 			end
 			-- where the curl has passed it breaks, drop by drop
-			local n = if d.low then 6 else 13
+			local n = if d.low then 3 else 6
 			for i = 1, n do
 				local at = (i - 0.5) / n
 				local s = since - at * a.time - 0.05
@@ -50,7 +52,7 @@ return {
 					local lane = floor * CFrame.Angles(0, math.rad(a.angle * (at - 0.5)), 0)
 					local far = a.range * (0.62 + 0.4 * Ease.rand(c.seed + i))
 					local y = s / 0.7
-					d:cone(lane * CFrame.new(0, 0, -far), 0.6 * (1 - y), 3.4 * math.sin(math.pi * math.min(1, y * 1.7)) + 0.05, if i % 2 == 0 then SPRAY else WATER, 0.9 * (1 - y))
+					Sea.jet(d, (lane * CFrame.new(0, 0, -far)).Position, s, 0.9, 3.6, i, lane.LookVector * 0.4)
 					d:ring(lane * CFrame.new(0, 0.04, -far), 0.4 + 1.5 * Ease.outCubic(y), 0.24 * (1 - y), FOAM, 1 - y)
 				end
 			end

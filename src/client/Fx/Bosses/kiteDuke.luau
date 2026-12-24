@@ -2,10 +2,19 @@
 -- What the Kite Duke's attacks look like: strings that stab down from the storm, lightning led by a thread, a kite that falls like a spear, a wall of rain.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blow = require(script.Parent.Parts.blow)
 local Ease = Kit.Ease
 
 local STORM, PALE, DEEP, NIGHT = Color3.fromHex("8C5CF0"), Color3.fromHex("CDB8FF"), Color3.fromHex("3A1E8A"), Color3.fromHex("2A2248")
 local SILK = Color3.fromHex("5B4C98")
+local HOT = Color3.fromHex("F1EAFF")
+local BOLT, GLOW, THREAD = { { DEEP, STORM, DEEP }, { HOT, PALE, HOT } }, { DEEP, STORM, PALE }, { STORM, PALE, HOT }
+local LINE, DOWN = { 0, 0.7, 1 }, { 0.1, 0.8, 1 }
+
+-- a tight thread from a to b that shivers a little
+local function thread(d: any, a: Vector3, b: Vector3, wide: number, alpha: number)
+	d:lick(a, a:Lerp(b, 0.33), a:Lerp(b, 0.66), b, wide * 0.6, wide, THREAD, LINE, alpha, "hard")
+end
 
 local function aim(c: any): CFrame
 	if not c.begin then
@@ -18,20 +27,16 @@ end
 
 -- one bolt out of the sky, with the light, the ring and the sparks where it lands
 local function strike(d: any, at: Vector3, since: number, wide: number, seed: number)
-	local fade = 1 - Ease.at(since, 0.06, 0.34)
+	local fade = 1 - Ease.at(since, 0.08, 0.34)
 	if fade > 0 then
-		local high = at + Vector3.new(6 * (Ease.rand(seed) - 0.5), 34, 6 * (Ease.rand(seed + 3) - 0.5))
-		d:zap(high, at, 0.9 * fade + 0.05, PALE, fade, seed + math.floor(since * 26), 0.3)
-		if not d.low then
-			d:zap(high, at, 0.4 * fade + 0.05, STORM, fade, seed + 5 + math.floor(since * 26), 0.5)
-		end
+		local high = at + Vector3.new(9 * (Ease.rand(seed) - 0.5), 36, 9 * (Ease.rand(seed + 3) - 0.5))
+		Blow.bolt(d, high, at, 0.62 * fade, BOLT, fade, since, seed)
 		d:light(at + Vector3.new(0, 3, 0), STORM, 20, 1.4 * fade)
 	end
+	Blow.land(d, at, since, wide, "storm", seed)
 	local x = Ease.at(since, 0, 0.45)
 	if x < 1 then
-		local floor = CFrame.new(at + Vector3.new(0, 0.14, 0))
-		d:ring(floor, 0.6 + (wide - 0.6) * Ease.outCubic(x), 0.7 * (1 - x) + 0.03, PALE, 1 - x)
-		d:disc(floor, wide * 0.8 * Ease.outQuint(x), STORM, 0.55 * (1 - x))
+		Blow.hoop(d, CFrame.new(at + Vector3.new(0, 0.5, 0)), 0.6 + (wide - 0.6) * Ease.outCubic(x), 0.9 * (1 - x), THREAD, 1 - x, "soft")
 	end
 	d:sparks(CFrame.new(at + Vector3.new(0, 0.3, 0)), since, { n = if d.low then 3 else 6, seed = seed, color = PALE, color2 = STORM, speed = 17, spread = 0.75, gravity = 34, size = 0.26, long = 2.4, life = 0.6 })
 end
@@ -57,14 +62,14 @@ return {
 						local up = 5.5 * (1 - down) + 1.6 * (1 - ready)
 						local tip = (floor * CFrame.new(0, up + 0.1, 0)).Position
 						local top = (floor * CFrame.new(-side * 2, 24, a.range * 0.16)).Position
-						d:beam(top, tip, 0.1 + 0.12 * down * fade, PALE, ready * fade)
+						thread(d, top, tip, 0.07 + 0.12 * down * fade, ready * fade)
 						d:cone(CFrame.new(tip + Vector3.new(0, 1.7, 0)) * CFrame.Angles(math.pi, 0, 0), 0.34 * fade + 0.02, 1.7, STORM, ready * fade)
 						if since > 0 then
-							local x = Ease.at(since, 0, 0.36)
-							d:ring(CFrame.new((floor * CFrame.new(0, 0.14, 0)).Position), 0.5 + (a.radius - 0.3) * Ease.outCubic(x), 0.45 * (1 - x) + 0.02, if k % 2 == 0 then PALE else STORM, 1 - x)
 							-- the strings jump into each other along the floor
 							local here = (floor * CFrame.new(0, 0.7, 0)).Position
-							d:zap(last or (way * CFrame.new(0, 0.7, -2)).Position, here, 0.55 * fade + 0.03, if k % 2 == 0 then STORM else PALE, fade, c.seed + k + math.floor(t * 24), 0.55)
+							local from = last or (way * CFrame.new(0, 0.7, -2)).Position
+							Blow.bolt(d, from, here, 0.3 * fade, BOLT, fade, t, c.seed + k)
+							Blow.arc(d, CFrame.new((floor * CFrame.new(0, 0.4, 0)).Position) * CFrame.Angles(0, k * 2.4, 0), 0.6 + a.radius * Ease.outCubic(Ease.at(since, 0, 0.36)), 0, 2.6, 0.8 * fade, THREAD, fade, "soft")
 							last = here
 							if k % 2 == 0 and not d.low then
 								d:sparks(floor * CFrame.new(0, 0.3, 0), since, { n = 4, seed = c.seed + k + i * 9, color = PALE, color2 = STORM, speed = 13, spread = 0.6, gravity = 30, size = 0.24, long = 2, life = 0.5 })
@@ -72,6 +77,7 @@ return {
 						end
 					end
 					if since > 0 then
+						Blow.lane(d, way.Position, (way * CFrame.new(0, 0, -a.range)).Position, since, a.radius, "storm")
 						d:light((way * CFrame.new(0, 3, -a.range * 0.35)).Position, STORM, 30, 1.2 * fade)
 					end
 				end
@@ -88,7 +94,7 @@ return {
 			local from = c.from.Position
 			local pull = Ease.at(t, 0.6, c.hit) * (1 - Ease.at(t, 2.5, 2.75))
 			if pull > 0 then
-				d:zap(from, from + Vector3.new(3 * math.sin(math.floor(t * 9)), 18, 3 * math.cos(math.floor(t * 7))), 0.5 * pull, PALE, pull, math.floor(t * 20), 0.4)
+				Blow.bolt(d, from + Vector3.new(3 * math.sin(math.floor(t * 9)), 20, 3 * math.cos(math.floor(t * 7))), from, 0.36 * pull, BOLT, pull, t, c.seed)
 				d:light(from, STORM, 16, 0.9 * pull)
 			end
 			for i, spot in c.spots do
@@ -96,7 +102,7 @@ return {
 				if since > -0.55 and since < 0 then
 					-- a thread finds the place, the ring closes on it
 					local x = Ease.at(since, -0.55, 0)
-					d:beam(spot + Vector3.new(0, 30, 0), spot + Vector3.new(0, 30 * (1 - Ease.outCubic(x)), 0), 0.12, PALE, 0.4 + 0.5 * x)
+					thread(d, spot + Vector3.new(0, 30, 0), spot + Vector3.new(0, 30 * (1 - Ease.outCubic(x)), 0), 0.14, 0.4 + 0.5 * x)
 					d:ring(CFrame.new(spot + Vector3.new(0, 0.14, 0)), a.radius * (1 - 0.8 * x), 0.2, STORM, x)
 				elseif since >= 0 and since < 1.3 then
 					strike(d, spot, since, a.radius, c.seed + i * 11)
@@ -124,7 +130,7 @@ return {
 						local k = (t * 1.6 + i / 3) % 1
 						d:ring(floor, a.radius * (1 - 0.85 * k), 0.24, if i == 1 then PALE else STORM, 0.9 * math.sin(math.pi * k) * x)
 					end
-					d:beam(at + Vector3.new(0, 50, 0), at, 0.14, PALE, 0.8 * x)
+					thread(d, at + Vector3.new(0, 50, 0), at, 0.16, 0.8 * x)
 				end
 				-- the folded kite comes down like a spear
 				local fall = Ease.at(since, -0.22, 0)
@@ -134,22 +140,29 @@ return {
 					d:cone(point, 2.1, 12, STORM, 0.95)
 					for i = 0, 3 do
 						local fin = CFrame.new(tip) * CFrame.Angles(0, t * 9 + i * math.pi / 2, 0)
-						d:beam(tip, (fin * CFrame.new(0, 17, -4.2)).Position, 0.34, PALE, 1)
+						local out = (fin * CFrame.new(0, 17, -4.2)).Position
+						d:lick(tip, tip:Lerp(out, 0.4), tip:Lerp(out, 0.8) + Vector3.new(0, 1.6, 0), out, 1.6, 0.1, GLOW, DOWN, 0.95, "soft")
 					end
-					d:beam(tip + Vector3.new(0, 12, 0), tip + Vector3.new(0, 46, 0), 0.9, PALE, 0.8)
+					local tail = tip + Vector3.new(0, 48, 0)
+					d:lick(tail, tail:Lerp(tip, 0.33), tail:Lerp(tip, 0.66), tip, 0.6, 5, GLOW, LINE, 0.95, "soft")
+					Blow.screw(d, CFrame.new(tip + Vector3.new(0, 3, 0)) * CFrame.Angles(math.pi / 2, 0, 0), 24, 4.4, 1.6, t * 16, 1.1, THREAD, 0.9, "hard")
 				end
 				return
 			end
 			-- it opens where it lands: ribs of light, silk between them
 			local open = Ease.outQuint(Ease.at(since, 0, 0.3))
 			local fade = 1 - Ease.at(since, 0.3, 0.95)
-			d:post(CFrame.new(at + Vector3.new(0, 20, 0)), 4.6 * (1 - Ease.at(since, 0, 0.4)) + 0.02, 40, PALE, 0.9 * (1 - Ease.at(since, 0.05, 0.4)))
+			Blow.crater(d, at, since, a.radius * 0.5, 1.6, "storm", c.seed)
+			Blow.land(d, at, since, 11, "storm", c.seed)
+			local flash = 1 - Ease.at(since, 0.06, 0.45)
+			Blow.bolt(d, at + Vector3.new(3, 46, 2), at, 1.5 * flash, BOLT, flash, since, c.seed)
+			Blow.teeth(d, floor, 2 + a.radius * 0.7 * open, 14, 9 * fade, 0.8, 2.6 * fade, GLOW, fade, c.seed)
 			local ribs = if d.low then 6 else 10
 			for i = 1, ribs do
 				local arm = floor * CFrame.Angles(0, i / ribs * 2 * math.pi, 0)
 				local tip = (arm * CFrame.new(0, 2.6 + 3.4 * fade, -a.radius * 0.94 * open)).Position
-				d:beam(at + Vector3.new(0, 0.6, 0), tip, 0.34 * fade + 0.02, if i % 2 == 0 then PALE else STORM, fade)
-				d:zap(tip, (arm * CFrame.new(0, 0.2, -a.radius * open)).Position, 0.3 * fade + 0.02, PALE, fade, c.seed + i + math.floor(t * 22), 0.5)
+				local mid = at + Vector3.new(0, 0.6, 0)
+				d:lick(mid, mid:Lerp(tip, 0.3) + Vector3.new(0, 1.4, 0), mid:Lerp(tip, 0.7) + Vector3.new(0, 1.2, 0), tip, 0.7 * fade, 0.3 * fade, THREAD, LINE, fade, "hard")
 				local sheet = arm * CFrame.Angles(0, math.pi / ribs, 0) * CFrame.new(0, 1.6 + 1.6 * fade, -a.radius * 0.5 * open) * CFrame.Angles(math.rad(14), 0, 0)
 				d:box(sheet, Vector3.new(a.radius * 0.36 * open, 0.1, a.radius * 0.82 * open), if i % 2 == 0 then SILK else NIGHT, 0.62 * fade, "smooth")
 			end

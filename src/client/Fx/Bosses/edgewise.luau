@@ -2,10 +2,14 @@
 -- Edgewise's three attacks: a cut that opens the air, a page that turns across the room, and a hundred cuts at once.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blow = require(script.Parent.Parts.blow)
 local Ease = Kit.Ease
 
 local WHITE, PAPER = Color3.fromHex("DCC38C"), Color3.fromHex("C9B68A")
 local RED, TEAL, INK = Color3.fromHex("B03A44"), Color3.fromHex("3F848C"), Color3.fromHex("42131B")
+local LIGHT = { Color3.fromHex("FBF1D8"), Color3.fromHex("F3DDA0") }
+-- his cuts: wine red or sea green outside, paper white at the edge
+local CUTS = { { { Color3.fromHex("7A1420"), RED }, LIGHT }, { { Color3.fromHex("1C4A52"), TEAL }, LIGHT } }
 
 -- where he stood when it began, turned to where he aims
 local function aim(c: any): CFrame
@@ -39,17 +43,19 @@ return {
 					local long = a.range * run
 					local tilt = if i == 1 then 0.5 else -0.9
 					local mid = base * CFrame.new(0, 0, -long / 2)
-					-- a sheet of light for an instant, then its two halves slip apart
-					local flash = 1 - Ease.at(since, 0, 0.13)
-					local slip = Ease.outCubic(Ease.at(since, 0.03, 0.4))
-					if flash > 0 then
-						d:box(mid * CFrame.new(0, 3.4, 0) * CFrame.Angles(0, 0, tilt), Vector3.new(0.1, 4.6 * flash, long), WHITE, 0.5 * flash)
+					-- three long cuts, one after the other, each bent another way
+					for k = 0, if d.low then 1 else 2 do
+						local own = since - k * 0.035
+						local thin = 1 - Ease.at(own, 0.05, 0.34)
+						if own > -0.06 and thin > 0 then
+							local side = (if i == 1 then 1 else -1) * (k - 0.8)
+							local from = (base * CFrame.new(side * 1.4, 2 + k * 1.3, 1)).Position
+							local far = (base * CFrame.new(side * -1.8, 3.4 - k * 0.7, -long - 2)).Position
+							local over = (base * CFrame.new(side * 5 * tilt, 5.6 - k * 1.6, -long * 0.45)).Position
+							Blow.slash(d, from, over, far, (1.5 - 0.3 * k) * thin, CUTS[(i + k) % 2 + 1], thin)
+						end
 					end
-					local fade = 1 - Ease.at(since, 0.2, 0.55)
-					for side = -1, 1, 2 do
-						d:box(mid * CFrame.new(0, 3.4, 0) * CFrame.Angles(0, 0, tilt) * CFrame.new(side * slip * 0.9, side * slip * 0.7, 0), Vector3.new(0.12, 6, long), if side > 0 then RED else TEAL, 0.3 * fade, "smooth")
-					end
-					d:beam((base * CFrame.new(0, 3.4, 0)).Position, (base * CFrame.new(0, 3.4, -long)).Position, 0.5 * fade, WHITE, fade)
+					Blow.lane(d, base.Position, (base * CFrame.new(0, 0, -a.range)).Position, since, a.radius, "paper")
 					local open = Ease.outCubic(Ease.at(since, 0, 0.14)) * (1 - Ease.at(since, 0.3, 0.6))
 					if open > 0 then
 						slit(d, mid * CFrame.new(0, 0.1, 0), long, open, a.radius * 0.62, 1 - Ease.at(since, 0.45, 0.62))
@@ -116,13 +122,22 @@ return {
 					local fade = 1 - Ease.at(since, 0.1, if last then 0.6 else 0.34)
 					local at = CFrame.new(spot) * CFrame.Angles(0, i * 1.1 + c.seed, 0)
 					local tint = if i % 2 == 0 then RED else TEAL
+					local reach = a.radius * 1.25 * big
 					for side = -1, 1, 2 do
-						local cut = at * CFrame.new(0, 3.2 * big, 0) * CFrame.Angles(0, side * 0.3, side * (0.7 + i % 3 * 0.12))
-						local long = a.radius * 2.6 * big * grow
-						if fade > 0 then
-							d:box(cut, Vector3.new(0.4 * fade * big, long, 0.12), WHITE, 0.9 * fade)
-							d:box(cut * CFrame.new(side * 0.3 * big * (1 - fade), 0, 0.1), Vector3.new(1.5 * fade * big, long * 0.84, 0.06), tint, 0.75 * fade, "smooth")
+						-- two curved cuts cross over the spot, the second a blink after the first
+						local own = since - (side + 1) * 0.02
+						local run = Ease.outCubic(math.clamp((own + 0.05) / 0.09, 0, 1))
+						local thin = 1 - Ease.at(own, 0.06, if last then 0.55 else 0.3)
+						if thin > 0 then
+							local from = (at * CFrame.new(side * reach, 6.4 * big, 0.6)).Position
+							local far = from:Lerp((at * CFrame.new(-side * reach, 0.2, -0.6)).Position, run)
+							local over = from:Lerp(far, 0.5) + (at * CFrame.new(side * 1.6 * big, 1.2 * big, 1.2)).Position - at.Position
+							Blow.slash(d, from, over, far, 1.1 * big * thin, CUTS[if (i + side) % 2 == 0 then 1 else 2], thin)
 						end
+					end
+					Blow.land(d, spot, since, if last then 11 else 5, "paper", c.seed + i)
+					if last then
+						Blow.crater(d, spot, since, 8, 1.3, "paper", c.seed)
 					end
 					local floor = at * CFrame.new(0, 0.12, 0)
 					local open = grow * (1 - Ease.at(since, 0.25, if last then 0.85 else 0.5))
@@ -132,8 +147,7 @@ return {
 					if last then
 						slit(d, floor * CFrame.new(0, 0.02, 0) * CFrame.Angles(0, -0.8, 0), a.radius * 2 * big, open, 0.7 * big, 1)
 						local out = Ease.outCubic(Ease.at(since, 0, 0.5))
-						d:ring(floor, a.radius * (0.6 + 1.7 * out), 1.4 * (1 - out), WHITE, 1 - out)
-						d:ring(floor, a.radius * (0.4 + 1.2 * out), 2.4 * (1 - out), RED, 0.7 * (1 - out))
+						Blow.swell(d, floor, a.radius * (0.6 + 2 * out), 4.6, "paper", 1 - out, c.seed)
 						d:light(spot + Vector3.new(0, 4, 0), PAPER, 34, 3 * fade)
 					end
 					d:sparks(spot + Vector3.new(0, 1.5, 0), since, { n = if last then 26 else 5, seed = c.seed + i, color = PAPER, color2 = tint, speed = if last then 26 else 13, spread = 0.6, gravity = 22, drag = 1.8, size = if last then 0.8 else 0.5, life = if last then 1 else 0.7, mat = "smooth", kind = "box" })

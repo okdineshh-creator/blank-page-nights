@@ -2,10 +2,12 @@
 -- What the Glacier Guard's Ice Slam looks like: the floor cracks under the maul and rows of ice run out from him in a circle.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blow = require(script.Parent.Parent.Bosses.Parts.blow)
 local Ease = Kit.Ease
 
 local ICE, PALE, DEEP = Color3.fromHex("6FB4CC"), Color3.fromHex("A6D0DE"), Color3.fromHex("3C7FB8")
-local ROWS = 5
+local SHARD = { { Color3.fromHex("1F4470"), DEEP, ICE }, { ICE, PALE, Color3.fromHex("F0F7FF") } }
+local ROWS = 3
 
 return {
 	["glacierGuard.attack"] = {
@@ -40,23 +42,23 @@ return {
 			end
 			if radius < a.range + 2 then
 				local fade = 1 - Ease.at(radius, a.range * 0.8, a.range + 2)
-				d:ring(floor, radius, 0.7, PALE, fade)
-				d:wall(floor, radius, 1.5 * fade, ICE, 0.4 * fade, 360, 0.3)
+				Blow.swell(d, floor, radius, 2.6, "ice", fade, c.seed)
 			end
 			-- each row shoots up as the wave goes by, leans outward and sinks again
 			for row = 1, ROWS do
 				local out = a.range * (row - 0.35) / ROWS
 				local mine = since - out / a.speed
 				if mine > 0 and mine < 0.85 then
-					local n = if d.low then 5 + row else 8 + row * 2
+					local n = if d.low then 3 + row else 4 + row * 2
 					local up = Ease.back(math.min(1, mine / 0.13)) * (1 - Ease.at(mine, 0.45, 0.85))
 					for i = 1, n do
 						local pick = Ease.rand(i * 7 + row * 31 + c.seed)
-						local at = floor * CFrame.Angles(0, (i + 0.5 * (row % 2) + 0.3 * pick) / n * 2 * math.pi, 0) * CFrame.new(0, -0.2, -out - 1.2 * pick) * CFrame.Angles(math.rad(-18 - 20 * pick), 0, 0)
-						d:cone(at, 0.5 + 0.35 * pick, (1.6 + 2.2 * pick) * up, if i % 3 == 0 then DEEP else ICE, 0.88)
+						local way = floor * CFrame.Angles(0, (i + 0.5 * (row % 2) + 0.3 * pick) / n * 2 * math.pi, 0)
+						Blow.shards(d, (way * CFrame.new(0, -0.2, -out - 1.2 * pick)).Position, way.LookVector, 3 + 2.4 * pick, up, SHARD, 0.96, i + row, i % 2 + 1)
 					end
 				end
 			end
+			Blow.land(d, floor.Position + c.root.LookVector * 3, since, 8, "ice", c.seed)
 			d:sparks(c.from.Position, since, { n = if d.low then 6 else 16, seed = c.seed, color = PALE, color2 = ICE, speed = 20, spread = 0.6, up = Vector3.new(0, 1, 0), gravity = 40, size = 0.34, long = 1.6, life = 0.8 })
 			d:light((floor * CFrame.new(0, 3, 0)).Position, ICE, 26, math.max(0, 1 - since / 0.6))
 		end,

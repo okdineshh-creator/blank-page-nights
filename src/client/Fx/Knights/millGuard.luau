@@ -2,9 +2,12 @@
 -- What the Mill Guard's Mill Arms look like: five sails of wind as long as the danger ring sweep round and round him.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blow = require(script.Parent.Parent.Bosses.Parts.blow)
 local Ease = Kit.Ease
 
 local AIR, PALE, STORM = Color3.fromHex("8FB4F0"), Color3.fromHex("B4C6D8"), Color3.fromHex("5C74C4")
+local SPREAD = { 0.3, 1 }
+local SAIL, EDGE = { STORM, AIR }, { PALE, Color3.fromHex("E8F0FA") }
 local TURN = 7.4 -- how fast the sails go round
 
 return {
@@ -30,7 +33,7 @@ return {
 				-- the last thump, when the axle hits the floor
 				local x = (since - a.time - 0.35) / 0.4
 				if x < 1 then
-					d:ring(floor * CFrame.new(0, 0, -2), 1 + 6 * Ease.outCubic(x), 0.5 * (1 - x) + 0.02, PALE, 1 - x)
+					Blow.land(d, (floor * CFrame.new(0, 0, -2)).Position, x * 0.4, 7, "wind", c.seed)
 				end
 				return
 			end
@@ -39,18 +42,17 @@ return {
 			for i = 1, n do
 				local arm = spin * CFrame.Angles(0, i / n * 2 * math.pi, 0)
 				local reach = a.radius * open
-				-- a sail: bright front edge, two thin bars, a pale sheet of air behind it
-				d:beam((arm * CFrame.new(0, 2.2, -2)).Position, (arm * CFrame.new(0, 1.4, -reach)).Position, 0.34 * fade, PALE, fade)
-				d:ring(arm * CFrame.new(0, 1.3, 0) * CFrame.Angles(0, 0.36, 0), reach * 0.98, 0.5 * fade, AIR, 0.85 * fade, 40)
-				d:ring(arm * CFrame.new(0, 1.5, 0) * CFrame.Angles(0, 0.3, 0), reach * 0.72, reach * 0.42, STORM, 0.26 * fade, 32)
+				-- a sail of wind: a thin hard edge in front, long soft streaks behind it
+				local near, far = (arm * CFrame.new(0, 2.2, -2)).Position, (arm * CFrame.new(0, 1.2, -reach)).Position
+				d:lick(near, near:Lerp(far, 0.33) + arm.RightVector * -0.9, near:Lerp(far, 0.66) + arm.RightVector * -0.9, far, 0.12 * fade, 0.5 * fade, EDGE, SPREAD, fade, "hard")
+				Blow.arc(d, arm * CFrame.new(0, 1.2, 0), reach * 0.98, -0.95, 0, 2.2 * fade, SAIL, 0.9 * fade, "soft")
+				Blow.arc(d, arm * CFrame.new(0, 1.6, 0), reach * 0.68, -0.8, 0, 2.6 * fade, SAIL, 0.8 * fade, "dark")
 				if not d.low then
-					d:ring(arm * CFrame.new(0, 1.7, 0) * CFrame.Angles(0, 0.28, 0), reach * 0.5, 0.18 * fade, PALE, 0.7 * fade, 30)
+					Blow.arc(d, arm * CFrame.new(0, 2, 0), reach * 0.4, -0.9, 0, 0.5 * fade, EDGE, 0.9 * fade, "hard")
 				end
 			end
-			-- the edge of the storm, close to the floor
-			for i = 0, if d.low then 0 else 1 do
-				d:ring(spin * CFrame.Angles(0, i * math.pi, 0), a.radius * open, 0.3 * fade, if i == 0 then PALE else AIR, 0.9 * fade, 130)
-			end
+			d:emit("dust", spin * CFrame.new(0, 0.3, -a.radius * 0.8), Vector3.new(5, 0.4, 5), 1.3, 1.2 * fade)
+			d:emit("dust", spin * CFrame.new(0, 0.3, a.radius * 0.8), Vector3.new(5, 0.4, 5), 1.3, 1.2 * fade)
 			-- grit and straw carried round
 			for i = 1, if d.low then 5 else 12 do
 				local turn = since * TURN * (0.7 + 0.5 * Ease.rand(i)) + i * 2.4 + c.seed

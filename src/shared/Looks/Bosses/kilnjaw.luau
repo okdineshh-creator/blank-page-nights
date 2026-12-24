@@ -38,11 +38,12 @@ return function(s: Kit.Builder)
 	s:cyl("Hips", 4.3, 0.7, { 0, 0.5, 0 }, "iron", { mat = "metal" })
 	s:cyl("Hips", 3.8, 1.4, { 0, -0.3, 0 }, "slag", { mat = "stone" })
 	s:cyl("Hips", 4.1, 0.4, { 0, -0.7, 0 }, "ironEdge", { mat = "metal", d = 2 })
-	s:cyl("Hips", 2.1, 0.5, { 0, 0.4, -2.0 }, "ironDeep", { mat = "metal", rot = { 90, 0, 0 } })
-	s:cyl("Hips", 1.6, 0.56, { 0, 0.4, -2.02 }, "glow", { mat = "neon", rot = { 90, 0, 0 }, d = 2, shadow = false })
-	for i = -1, 1 do
-		s:box("Hips", { 0.2, 1.7, 0.3 }, { i * 0.44, 0.4, -2.24 }, "ironDeep", { mat = "metal", d = 2 })
-	end
+	-- the belly has burst: a jagged seam of heat between two bent plates, held by one crooked bolt
+	s:tri("Hips", { -0.42, 1.5, -2.12 }, { 0.5, 1.2, -2.12 }, { -0.1, -0.7, -2.2 }, 0.3, "hot", { mat = "neon", shadow = false })
+	s:tri("Hips", { -0.16, 1.1, -2.2 }, { 0.24, 1.0, -2.2 }, { 0.02, -0.1, -2.26 }, 0.3, "glow", { mat = "neon", d = 2, shadow = false })
+	s:tri("Hips", { -0.3, 1.5, -2.2 }, { -2.0, 1.1, -1.5 }, { -0.5, -0.9, -2.3 }, 0.36, "ironDeep", { mat = "metal" })
+	s:tri("Hips", { 0.36, 1.6, -2.2 }, { 1.9, 0.9, -1.6 }, { 0.2, -0.7, -2.3 }, 0.36, "iron", { mat = "metal" })
+	s:box("Hips", { 1.5, 0.3, 0.26 }, { 0.1, 0.5, -2.46 }, "ironEdge", { mat = "metal", rot = { 0, 0, -24 }, d = 2 })
 	-- burnt leather in three strips
 	for i = -1, 1 do
 		local strip = "Strip" .. (i + 2)

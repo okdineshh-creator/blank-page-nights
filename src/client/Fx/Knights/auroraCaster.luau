@@ -2,11 +2,15 @@
 -- What the Aurora Caster's Cold Light looks like: he paints a stroke in the sky, and the northern light falls out of it and freezes.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blow = require(script.Parent.Parent.Bosses.Parts.blow)
 local Ease = Kit.Ease
 
 local GREEN, TEAL, VIOLET = Color3.fromHex("5FD8A0"), Color3.fromHex("56C8E8"), Color3.fromHex("8E6BE8")
 local ICE, PALE = Color3.fromHex("6FB4CC"), Color3.fromHex("A6D0DE")
-local LIGHTS = { GREEN, TEAL, VIOLET, TEAL }
+local GLOWS = { { GREEN, PALE }, { TEAL, PALE }, { VIOLET, PALE } } -- the colours a stroke can have
+local FALLS = { { VIOLET, TEAL, GREEN }, { GREEN, TEAL, PALE }, { TEAL, VIOLET, PALE } } -- each curtain, from the sky down
+local HANG = { 0, 0.5, 0.95 }
+local SHARD = { { Color3.fromHex("1F3F70"), TEAL, GREEN }, { ICE, PALE, Color3.fromHex("F0F7FF") } }
 local SKY = 13 -- how high the stroke is
 local PAINT = 0.55 -- seconds a stroke takes
 
@@ -23,37 +27,32 @@ return {
 					-- the stroke: it gets longer behind a bright wet tip
 					local x = math.min(1, 1 + since / PAINT)
 					local fade = 1 - Ease.at(since, 0, 0.3)
-					d:ring(sky * CFrame.Angles(0, math.pi * x, 0), a.radius * 0.8, 0.9, LIGHTS[1 + i % 3], 0.75 * fade, 350 * x)
-					d:ring(sky * CFrame.new(0, 0.3, 0) * CFrame.Angles(0, math.pi * x, 0), a.radius * 0.8 + 0.5, 0.16, PALE, 0.9 * fade, 350 * x)
-					d:ball(sky * CFrame.Angles(0, 2 * math.pi * x, 0) * CFrame.new(0, 0, -a.radius * 0.8), 0.7 * fade, PALE, fade)
+					local glow = GLOWS[i % 3 + 1]
+					Blow.arc(d, sky, a.radius * 0.8, 0, 6 * x, 1.7 * fade, glow, 0.9 * fade, "soft")
+					Blow.arc(d, sky * CFrame.new(0, 0.3, 0), a.radius * 0.8 + 0.3, 0, 6 * x, 0.3 * fade, glow, fade, "hard")
 				end
 				if since >= 0 and since < 1.5 then
 					local drop = Ease.outQuad(math.min(1, since / 0.1))
 					local fade = 1 - Ease.at(since, 0.22, 0.75)
-					local n = if d.low then 5 else 12
 					if fade > 0 then
-						-- the curtain, green at one end and violet at the other
-						for k = 1, n do
-							local wave = math.sin(k * 1.7 + t * 5)
-							local top = SKY * (1 - Ease.at(since, 0.2, 0.7) * (0.5 + 0.4 * Ease.rand(k)))
-							local low = SKY * (1 - drop)
-							local at = floor * CFrame.Angles(0, k / n * 2 * math.pi + 0.1 * wave, 0) * CFrame.new(0, 0, -a.radius * (0.74 + 0.12 * wave)) * CFrame.Angles(0, 0.4 * wave, 0)
-							if top > low then
-								d:box(at * CFrame.new(0, (top + low) / 2, 0), Vector3.new(4.9 * a.radius / n, top - low, 0.05), LIGHTS[1 + k % 4], 0.34 * fade)
-								d:box(at * CFrame.new(0, low + 0.3, 0), Vector3.new(4.9 * a.radius / n, 0.6, 0.08), PALE, 0.6 * fade)
-							end
+						-- the curtain: a few soft ribbons that sway while they fall, bright where they touch the floor
+						for k = 1, if d.low then 3 else 5 do
+							local turn = k * 1.257 + i
+							local foot = (floor * CFrame.new(math.cos(turn) * a.radius * 0.6, SKY * (1 - drop) + 0.2, math.sin(turn) * a.radius * 0.6)).Position
+							local top = (floor * CFrame.new(math.cos(turn + 0.5) * a.radius * 0.8, SKY, math.sin(turn + 0.5) * a.radius * 0.8)).Position
+							local sway = Vector3.new(math.sin(t * 6 + k), 0, math.cos(t * 5 + k)) * 1.3
+							d:lick(top, top:Lerp(foot, 0.33) + sway, top:Lerp(foot, 0.66) - sway, foot, 0.7 * fade, 1.9 * fade, FALLS[(k + i) % 3 + 1], HANG, 0.85 * fade, "soft")
 						end
-						d:light((floor * CFrame.new(0, 3, 0)).Position, LIGHTS[1 + i % 3], 16, 0.9 * fade)
+						d:light((floor * CFrame.new(0, 3, 0)).Position, TEAL, 16, 0.9 * fade)
 					end
+					Blow.land(d, spot, since, 5, "ice", c.seed + i)
 					-- where it lands it freezes
 					local cold = 1 - Ease.at(since, 1, 1.5)
 					d:disc(floor * CFrame.new(0, 0.08, 0), a.radius * drop, ICE, 0.3 * cold)
-					d:ring(floor * CFrame.new(0, 0.12, 0), a.radius * Ease.outCubic(math.min(1, since / 0.25)), 0.2, PALE, 0.8 * cold)
-					for k = 1, if d.low then 3 else 6 do
-						local turn = k * 2.4 + i
-						local out = a.radius * (0.2 + 0.6 * Ease.rand(k + i * 7))
-						local tall = (1 + 1.7 * Ease.rand(k * 3 + i)) * Ease.back(Ease.at(since, 0.05 + 0.02 * k, 0.2 + 0.02 * k)) * cold
-						d:cone(floor * CFrame.new(math.cos(turn) * out, 0, math.sin(turn) * out) * CFrame.Angles(0, -turn, -0.24), 0.42 * math.min(1, tall), tall, if k % 3 == 0 then VIOLET elseif k % 3 == 1 then ICE else TEAL, 0.85 * cold)
+					Blow.hoop(d, floor * CFrame.new(0, 0.3, 0), a.radius * Ease.outCubic(math.min(1, since / 0.25)), 0.4 * cold, GLOWS[2], 0.8 * cold, "soft")
+					for k = 1, if d.low then 2 else 4 do
+						local way = floor * CFrame.Angles(0, k * 1.571 + i, 0)
+						Blow.shards(d, (way * CFrame.new(0, -0.2, -a.radius * 0.45)).Position, way.LookVector, 2.6 + 1.6 * Ease.rand(k * 3 + i), Ease.back(Ease.at(since, 0.05, 0.2)) * cold, SHARD, 0.96, k + i, 2)
 					end
 				end
 			end

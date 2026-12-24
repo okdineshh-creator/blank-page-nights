@@ -2,9 +2,11 @@
 -- What the Wind Runner's Rush looks like: the air winds up around him, then he drills a tunnel through it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Blow = require(script.Parent.Parent.Bosses.Parts.blow)
 local Ease = Kit.Ease
 
 local AIR, PALE, STORM = Color3.fromHex("8FB4F0"), Color3.fromHex("B4C6D8"), Color3.fromHex("6A5BC8")
+local WIND, EDGE, ALONG = { STORM, AIR }, { PALE, Color3.fromHex("E8F0FA") }, { 0, 1 }
 local RUN = 0.42 -- seconds the charge takes
 
 local function aim(c: any): CFrame
@@ -37,28 +39,16 @@ return {
 			local head = a.range * f
 			local fade = 1 - Ease.at(since, RUN, RUN + 0.45)
 			-- the cut he leaves in the air
-			d:beam(lane.Position, (lane * CFrame.new(0, 0, -head)).Position, 0.34 * fade * fade + 0.02, PALE, fade)
-			for i = 1, if d.low then 3 else 6 do
-				local turn = i / 6 * 2 * math.pi
-				local side = CFrame.new(math.cos(turn) * a.radius * 0.7, math.sin(turn) * 1.3, 0)
-				local tail = math.max(0, head - 9 + 5 * Ease.rand(i + c.seed)) * Ease.at(since, 0.1, RUN + 0.4)
-				d:beam((lane * side * CFrame.new(0, 0, -tail)).Position, (lane * side * CFrame.new(0, 0, -head)).Position, 0.12 * fade, if i % 2 == 0 then AIR else STORM, 0.85 * fade)
+			local tip = (lane * CFrame.new(0, 0, -head)).Position
+			local back = (lane * CFrame.new(0, 0, -math.max(0, head - 14) * Ease.at(since, 0, RUN + 0.4))).Position
+			d:lick(back, back:Lerp(tip, 0.33), back:Lerp(tip, 0.66), tip, 0.3 * fade, 4 * fade, WIND, ALONG, 0.9 * fade, "soft")
+			d:lick(back, back:Lerp(tip, 0.33), back:Lerp(tip, 0.66), tip, 0.04, 0.6 * fade, EDGE, ALONG, fade, "hard")
+			-- ribbons twist round it like a drill
+			for arm = 0, if d.low then 0 else 1 do
+				Blow.screw(d, lane * CFrame.new(0, 0, -head), math.min(head, 11), 2.4, 1.2, since * -26 + arm * math.pi, 0.9 * fade, if arm == 1 then EDGE else WIND, 0.9 * fade, if arm == 1 then "hard" else "soft")
 			end
-			-- three ribbons twist behind him
-			for arm = 0, if d.low then 1 else 2 do
-				local points = {}
-				for k = 0, 7 do
-					local back = k * 1.05
-					if back <= head then
-						local turn = back * 0.75 - since * 26 + arm * 2.09
-						local wide = 0.5 + back * 0.2
-						table.insert(points, (lane * CFrame.new(math.cos(turn) * wide, math.sin(turn) * wide, back - head)).Position)
-					end
-				end
-				if #points > 1 then
-					d:path(points, 0.42 * fade, 0.03, if arm == 1 then PALE else AIR, 0.9 * fade, 0.1)
-				end
-			end
+			local ground = lane * CFrame.new(0, -1.6, 0)
+			Blow.lane(d, ground.Position, (ground * CFrame.new(0, 0, -a.range)).Position, since, a.radius, "wind")
 			-- he breaks through ring after ring of air
 			for i = 0, if d.low then 2 else 4 do
 				local at = 0.04 + i * 0.23
@@ -77,8 +67,8 @@ return {
 			-- brakes: the last push of air fans out in front
 			local stop = (since - RUN) / 0.4
 			if stop > 0 and stop < 1 then
-				d:ring(lane * CFrame.new(0, -1.55, -a.range), 1 + 3.6 * Ease.outCubic(stop), 0.7 * (1 - stop) + 0.03, PALE, 1 - stop, 160)
-				d:ring(lane * CFrame.new(0, -1.5, -a.range), 0.6 + 2.4 * Ease.outCubic(stop), 0.4 * (1 - stop) + 0.03, AIR, 1 - stop, 120)
+				Blow.land(d, (ground * CFrame.new(0, 0, -a.range)).Position, since - RUN, 6, "wind", c.seed)
+				Blow.front(d, ground * CFrame.new(0, 0.8, 4 - a.range), 4 + 5 * Ease.outCubic(stop), 2.2, 1.8 * (1 - stop), EDGE, 1 - stop, "soft")
 			end
 			d:light((lane * CFrame.new(0, 0, -head)).Position, AIR, 14, 1 * fade)
 		end,
