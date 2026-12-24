@@ -1,0 +1,19 @@
+--!strict
+-- Every grimoire. Spells come from the element unless a book lists its own.
+return {
+	{ id = "matchbook", name = "Matchbook", element = "fire", rarity = "common", starter = true, about = "Small, red and easily lit" },
+	{ id = "raindropReader", name = "Raindrop Reader", element = "water", rarity = "common", starter = true, about = "Always a little damp" },
+	{ id = "looseLeaf", name = "Loose Leaf", element = "air", rarity = "common", starter = true, about = "No binding could hold it" },
+	{ id = "mudbound", name = "Mudbound", element = "earth", rarity = "common", starter = true, about = "Dug up, still growing" },
+	{ id = "hearthbook", name = "Hearthbook", element = "fire", rarity = "uncommon", starter = true, about = "A fireplace you can carry" },
+	{ id = "tidepoolTales", name = "Tidepool Tales", element = "water", rarity = "uncommon", starter = true, about = "Something moves between the pages" },
+	{ id = "windbound", name = "Windbound", element = "air", rarity = "uncommon", starter = true, about = "Turns its own pages" },
+	{ id = "rootbound", name = "Rootbound", element = "earth", rarity = "uncommon", starter = true, about = "Water it twice a week" },
+	{ id = "bellHymnal", name = "Bell Hymnal", element = "sound", rarity = "rare", area = "chimewick", about = "Shut it softly" },
+	{ id = "thousandFolds", name = "Thousand Folds", element = "paper", rarity = "rare", area = "paperwood", about = "It is never the same shape twice" },
+	{ id = "moltenLedger", name = "Molten Ledger", element = "glass", rarity = "epic", area = "kilnDeep", about = "The ink is still running" },
+	{ id = "tideAtlas", name = "Tide Atlas", element = "water", rarity = "epic", area = "saltstair", about = "Maps of water that has not happened" },
+	{ id = "kiteAlmanac", name = "Kite Almanac", element = "storm", rarity = "legendary", area = "kiteReach", about = "Hold the string, not the book" },
+	{ id = "frostPsalter", name = "Frost Psalter", element = "frost", rarity = "legendary", area = "mirrorwinter", about = "Breathe on it to read" },
+	{ id = "blankBook", name = "The Blank Book", element = "ink", rarity = "mythic", about = "It is waiting for you to finish" },
+}

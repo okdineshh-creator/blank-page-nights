@@ -1,0 +1,102 @@
+--!strict
+-- XP, ink, prices, book levels, offline pay and rebirth. Pure sums, no Roblox calls.
+local Config = require(script.Parent.Parent.Config)
+local Content = require(script.Parent.Parent.Content)
+local Boosts = require(script.Parent.Boosts)
+
+local Economy = {}
+
+function Economy.xpNeed(level: number, rebirths: number): number
+	return math.floor(Config.Level.xpFirst * Config.Level.xpGrowth ^ (level - 1) * Config.Level.xpPerRebirth ^ rebirths + 0.5)
+end
+
+-- Adds XP and returns how many levels were gained.
+function Economy.addXp(profile: any, amount: number): number
+	profile.xp += amount
+	local gained = 0
+	while profile.level < Config.Level.max do
+		local need = Economy.xpNeed(profile.level, profile.rebirths)
+		if profile.xp < need then
+			break
+		end
+		profile.xp -= need
+		profile.level += 1
+		gained += 1
+	end
+	return gained
+end
+
+function Economy.inkMultiplier(profile: any, boosts: Boosts.Boosts): number
+	return (1 + profile.rebirths * Config.Rebirth.inkPer) * (1 + boosts.ink)
+end
+
+function Economy.bestArea(profile: any): any
+	local best = Content.areas[1]
+	for _, area in Content.openAreas do
+		local save = profile.areas[area.id]
+		if save and save.open then
+			best = area
+		end
+	end
+	return best
+end
+
+-- One altar roll always costs the same effort: a few waves in your best area.
+function Economy.rollPrice(profile: any): number
+	local area = Economy.bestArea(profile)
+	return math.floor(Config.Altar.waves * Config.Pay.ink * Config.Pay.inkArea ^ (area.order - 1) * (1 + profile.rebirths * Config.Rebirth.inkPer) + 0.5)
+end
+
+function Economy.bookPrice(level: number): number
+	return math.floor(Config.Book.price * Config.Book.priceGrowth ^ (level - 1) + 0.5)
+end
+
+function Economy.feedNeed(level: number): number
+	return Config.Book.feedNeed * level
+end
+
+-- A double feeds the book bar. Returns levels gained.
+function Economy.feedBook(profile: any, rarity: string): number
+	local gained = 0
+	profile.bookFeed += Config.Book.feed[rarity]
+	while profile.bookLevel < Config.Book.maxLevel and profile.bookFeed >= Economy.feedNeed(profile.bookLevel) do
+		profile.bookFeed -= Economy.feedNeed(profile.bookLevel)
+		profile.bookLevel += 1
+		gained += 1
+	end
+	return gained
+end
+
+function Economy.canRebirth(profile: any): boolean
+	return profile.level >= Config.Level.rebirth
+end
+
+function Economy.rebirth(profile: any)
+	profile.rebirths += 1
+	profile.level = 1
+	profile.xp = 0
+	profile.ink = 0
+end
+
+-- seconds away -> ink and XP. farm holds the pay per second measured while playing.
+function Economy.offline(profile: any, seconds: number): (number, number, number)
+	local hours = if Boosts.perk(profile, "longSleep") then Config.Offline.longHours else Config.Offline.hours
+	local share = Config.Offline.share * (if Boosts.perk(profile, "deepSleep") then 2 else 1)
+	local counted = math.clamp(seconds, 0, hours * 3600)
+	if seconds < Config.Offline.minSeconds then
+		return 0, 0, 0
+	end
+	return math.floor(profile.farm.ink * counted * share), math.floor(profile.farm.xp * counted * share), counted
+end
+
+function Economy.rank(rebirths: number): string
+	local name = Config.Ranks[1].name
+	for _, rank in Config.Ranks do
+		if rebirths >= rank.rebirths then
+			name = rank.name
+		end
+	end
+	return name
+end
+
+return Economy

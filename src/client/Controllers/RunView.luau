@@ -1,0 +1,534 @@
+--!strict
+-- The fight this player is in, as their phone sees it: enemies, health, cooldowns, and every event in order.
+-- Moves the enemy models and starts every attack's effect. Others read the fields and listen with Run.on.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Content = require(Shared.Content)
+local Ease = require(Shared.Kit.Ease)
+local Feel = require(Shared.Kit.Feel)
+local Net = require(Shared.Net)
+local Shapes = require(Shared.Rules.Shapes)
+local Try = require(Shared.Util.Try)
+local Types = require(Shared.Types)
+local Plain = require(script.Parent.Plain)
+local Pose = require(script.Parent.Pose)
+local State = require(script.Parent.State)
+
+type Sample = { t: number, x: number, z: number, face: number, state: number }
+
+export type Foe = {
+	id: number, kind: string, content: string, name: string, pos: Vector3, face: number,
+	hp: number, max: number, boss: boolean, rig: any, state: number,
+	track: { Sample }, hang: { at: number, time: number, height: number }?, color: Types.Element,
+	act: Pose.Act?, -- a wild beast's own move during an attack
+}
+
+local BEHIND = 0.14 -- seconds the picture runs behind the server, so movement is smooth
+local GONE = 1.2 -- seconds a fallen enemy stays
+
+local me = Players.LocalPlayer
+
+local Run = {
+	area = nil :: string?, phase = "none", -- none barrier fight rest down
+	round = nil :: any, me = { hp = 1, max = 1 },
+	enemies = {} :: { [number]: Foe }, boss = nil :: Foe?, barrier = nil :: any, -- { hp, max, crack, pos }
+	cool = {} :: { [string]: { ready: number, length: number } }, auto = false,
+	centre = nil :: Vector3?, radius = 48,
+}
+
+local listeners: { [string]: { (any) -> () } } = {}
+local Rigs: any, Fx: any, Stage: any, Screen: any = nil, nil, nil, nil
+local late = 0 -- seconds the picture has fallen behind in a hit-stop
+local KIND = { knight = "Knights", boss = "Bosses", beast = "Beasts" }
+
+function Run.on(event: string, fn: (any) -> ()): () -> ()
+	listeners[event] = listeners[event] or {}
+	table.insert(listeners[event], fn)
+	return function()
+		local i = table.find(listeners[event], fn)
+		if i then
+			table.remove(listeners[event], i)
+		end
+	end
+end
+
+local function clock(): number
+	return Workspace:GetServerTimeNow()
+end
+
+local function low(): boolean
+	local view = State.view
+	return view ~= nil and view.settings.effects == "light"
+end
+
+local function calm(): boolean
+	local view = State.view
+	return view ~= nil and view.settings.flashes == "off"
+end
+
+local function flat(x: number, z: number): Vector3
+	return Vector3.new(x, 0, z)
+end
+
+local function stand(pos: Vector3, face: number): CFrame
+	return CFrame.new(pos) * CFrame.Angles(0, math.rad(face), 0)
+end
+
+-- ───────────────────────── enemies ─────────────────────────
+
+local function spawnRig(foe: Foe, at: CFrame): any
+	local rig: any = nil
+	if Rigs then
+		local ok, made = pcall(Rigs.spawn, KIND[foe.kind], foe.content, { at = at, detail = if low() then 1 elseif foe.boss then 3 else 2, colour = 0 })
+		rig = if ok then made else nil
+	end
+	return rig or Plain.rig(foe.kind, foe.content, at)
+end
+
+local function facts(kind: string, id: string): (string, Types.Element)
+	local thing = if kind == "knight" then Content.knight[id] elseif kind == "boss" then Content.boss[id] else Content.beast[id]
+	local element = (thing :: any).element or Content.area[(thing :: any).area].element
+	return thing.name, Content.element[element]
+end
+
+local function addFoe(e: any)
+	local name, color = facts(e.kind, e.content)
+	local foe: Foe = {
+		id = e.id, kind = e.kind, content = e.content, name = name, pos = flat(e.x, e.z), face = e.face, hp = e.hp, max = e.max,
+		boss = e.kind ~= "knight", rig = nil, state = Net.State.spawn, track = {}, hang = nil, color = color, act = nil,
+	}
+	foe.rig = spawnRig(foe, stand(foe.pos, foe.face))
+	foe.rig:play(if foe.boss then "intro" else "spawn")
+	Run.enemies[foe.id] = foe
+	if foe.boss then
+		Run.boss = foe
+	end
+end
+
+local function removeFoe(foe: Foe, fell: boolean)
+	Run.enemies[foe.id] = nil
+	if Run.boss == foe then
+		Run.boss = nil
+	end
+	local rig = foe.rig
+	if fell then
+		rig:colour(1)
+		rig:play("fall")
+		task.delay(GONE, function()
+			rig:Destroy()
+		end)
+	else
+		rig:Destroy()
+	end
+end
+
+local function clearFoes()
+	for _, foe in table.clone(Run.enemies) do
+		removeFoe(foe, false)
+	end
+	Run.boss = nil
+end
+
+local function readSnap(b: buffer)
+	local centre = Run.centre
+	if not centre then
+		return
+	end
+	local snap = Net.unpack(b, centre.X, centre.Z)
+	local now = clock()
+	local t = now - ((now * 1000 - snap.time * 1000) % 4294967296) / 1000
+	for _, s in snap.list do
+		local foe = Run.enemies[s.id]
+		if foe then
+			local track = foe.track
+			local last = track[#track]
+			if not last or t > last.t then
+				table.insert(track, { t = t, x = s.x, z = s.z, face = s.face, state = s.state })
+				if #track > 6 then
+					table.remove(track, 1)
+				end
+			end
+		end
+	end
+end
+
+-- Where a foe is drawn right now: between the two snapshots around that moment.
+local function follow(foe: Foe, t: number)
+	local track = foe.track
+	local a, b = nil :: Sample?, nil :: Sample?
+	for _, s in track do
+		if s.t <= t then
+			a = s
+		elseif not b then
+			b = s
+		end
+	end
+	local state = foe.state
+	if a and b then
+		local x = (t - a.t) / math.max(b.t - a.t, 0.001)
+		foe.pos = flat(a.x + (b.x - a.x) * x, a.z + (b.z - a.z) * x)
+		foe.face = (a.face + Shapes.turn(a.face, b.face) * x) % 360
+		state = a.state
+	elseif a or b then
+		local s = (a or b) :: Sample
+		foe.pos, foe.face, state = flat(s.x, s.z), s.face, s.state
+	end
+	if state ~= foe.state then
+		local before = foe.state
+		foe.state = state
+		if state == Net.State.walk then
+			foe.rig:play("walk")
+		elseif before == Net.State.walk or before == Net.State.spawn then
+			foe.rig:play("idle")
+		end
+	end
+	local up = 0
+	if foe.hang then
+		local since = os.clock() - foe.hang.at
+		up = Ease.lift(since, foe.hang.time, foe.hang.height)
+		if since > foe.hang.time then
+			foe.hang = nil
+		end
+	end
+	local at = stand(foe.pos + Vector3.new(0, up, 0), foe.face)
+	if foe.act then
+		local place, more = Pose.follow(foe.act, at)
+		at = place
+		if not more then
+			foe.act = nil
+		end
+	end
+	foe.rig:move(at)
+end
+
+-- ───────────────────────── effects ─────────────────────────
+
+-- What an effect needs to know. `from` is worked out each time it is read, so it follows the caster.
+local function describe(attack: Types.Attack, e: any, color: Types.Element, o: any): any
+	local to = flat(e.tx, e.tz)
+	local hit = math.max(0, e.hitAt - clock())
+	local spots: { Vector3 }? = nil
+	if e.spots then
+		spots = {}
+		for i, s in e.spots do
+			(spots :: any)[i] = flat(s[1], s[2])
+		end
+	end
+	local fixed: { [string]: any } = {
+		attack = attack, color = color, root = stand(flat(e.x, e.z), e.face), to = to, hit = hit, spots = spots, hits = {},
+		seed = math.floor(e.hitAt * 1000) % 1000, power = math.clamp(attack.damage / 3, 0.2, 1), mine = o.mine, low = low(), calm = calm(),
+		socket = o.socket, bone = o.bone or o.socket,
+		target = function(): Vector3
+			local foe = if e.target then Run.enemies[e.target] else nil
+			return if foe then foe.pos else to
+		end,
+	}
+	return setmetatable(fixed, {
+		__index = function(_, key)
+			return if key == "from" then o.socket(nil) else nil
+		end,
+	})
+end
+
+-- When and where an attack of ours will land on somebody, for sparks that must sit on enemies.
+local function guessHits(attack: Types.Attack, e: any, c: any)
+	local start = clock()
+	local big = attack.damage >= 1 or c.step == 3
+	if attack.shape == "bolt" or attack.shape == "chain" then
+		local gap = if attack.shape == "chain" then 0.07 else attack.gap or 0.08
+		for i, at in c.spots or { c.to } do
+			table.insert(c.hits, { t = c.hit + (i - 1) * gap, at = at, big = big })
+		end
+		return
+	end
+	local aim: Shapes.Aim = { x = e.x, z = e.z, face = e.face, tx = e.tx, tz = e.tz, hitAt = e.hitAt, spots = e.spots, arena = Run.radius }
+	for _, p in Shapes.pieces(attack, aim) do
+		for _, foe in Run.enemies do
+			local body = if foe.boss then 4 else 2
+			for step = 0, if p.till > p.at then 8 else 0 do
+				local at = p.at + (p.till - p.at) * step / 8
+				if Shapes.touches(p, at, foe.pos.X, foe.pos.Z, body) then
+					table.insert(c.hits, { t = math.max(0, at - start), at = foe.pos, big = big })
+					break
+				end
+			end
+		end
+	end
+	table.sort(c.hits, function(a: any, b: any)
+		return a.t < b.t
+	end)
+end
+
+local function show(attack: Types.Attack, c: any)
+	if Fx then
+		local ok, why = pcall(Fx.play, attack.fx, c)
+		if ok then
+			return
+		end
+		warn(`[Blank Page Nights] effect {attack.fx}: {why}`)
+	end
+	Plain.effect(attack, c)
+end
+
+local function onCast(e: any)
+	local attack = Content.attack[e.attack]
+	local caster = Players:GetPlayerByUserId(e.by)
+	if not attack or not caster then
+		return
+	end
+	local mine = caster == me
+	local source = e.source or "book"
+	local color = Pose.color(caster, source)
+	local c = describe(attack, e, color, {
+		mine = mine,
+		socket = function(name: string?)
+			return Pose.from(caster, source, name)
+		end,
+	})
+	c.step = e.step
+	guessHits(attack, e, c)
+	Pose.cast(caster, source, attack, c)
+	local ultimate = string.find(attack.id, "%.ultimate$") or string.find(attack.id, "%.burst$")
+	if ultimate and mine and Stage and not e.short then
+		local info = Pose.info(caster)
+		info.hold = if source == "beast" then 4 else 1.9
+		if pcall(Stage.ultimate, c, info) then
+			return
+		end
+	end
+	c.short = e.short
+	show(attack, c)
+end
+
+local function onWarn(e: any)
+	local attack, foe = Content.attack[e.attack], Run.enemies[e.id]
+	if not attack or not foe then
+		return
+	end
+	local rig = foe.rig
+	local mouth = if foe.kind == "beast" then "Mouth" else "Hand"
+	local c = describe(attack, e, foe.color, {
+		mine = false,
+		socket = function(name: string?)
+			local ok, at = pcall(function()
+				return rig:socket(name or mouth)
+			end)
+			return if ok and at then at else stand(foe.pos + Vector3.new(0, if foe.boss then 7 else 3, 0), foe.face)
+		end,
+		bone = function(name: string)
+			local ok, at = pcall(function()
+				return rig:bone(name)
+			end)
+			return if ok and at then at else stand(foe.pos, foe.face)
+		end,
+	})
+	rig:play(attack.clip or "attack", { hit = c.hit })
+	if foe.kind == "beast" and attack.shape ~= "charge" then
+		foe.act = { fx = attack.fx or attack.id, at = os.clock(), c = c }
+	end
+	c.enemy = true
+	c.hits = { { t = c.hit, at = c.to, big = foe.boss } }
+	show(attack, c)
+end
+
+local function onSeen(userId: number, attackId: string, x: number, z: number, face: number)
+	local attack, caster = Content.attack[attackId], Players:GetPlayerByUserId(userId)
+	if attack and caster and caster ~= me then
+		local dx, dz = Shapes.dir(face)
+		local far = math.min(attack.range or 26, 40)
+		local e = { x = x, z = z, face = face, tx = x + dx * far, tz = z + dz * far, hitAt = clock() + (attack.warn or 0.3), by = userId }
+		local source = if string.find(attackId, "^%l+%.") and Content.beast[string.match(attackId, "^(%w+)%.") or ""] then "beast" else "book"
+		local c = describe(attack, e, Pose.color(caster, source), {
+			mine = false,
+			socket = function(name: string?)
+				return Pose.from(caster, source, name)
+			end,
+		})
+		c.hits = { { t = c.hit, at = c.to, big = false } }
+		Pose.cast(caster, source, attack, c)
+		show(attack, c)
+	end
+end
+
+local function nearest(from: Vector3): Vector3?
+	local best: Vector3?, far = nil, math.huge
+	for _, foe in Run.enemies do
+		local d = (foe.pos - from).Magnitude
+		if d < far then
+			best, far = foe.pos, d
+		end
+	end
+	return best
+end
+
+-- ───────────────────────── events ─────────────────────────
+
+local handle: { [string]: (any) -> () } = {}
+
+function handle.enter(e)
+	clearFoes()
+	Run.area, Run.phase, Run.round, Run.barrier = e.area, "rest", nil, nil
+	Run.centre, Run.radius = flat(e.x, e.z), e.radius
+	Run.me = { hp = e.hp, max = e.max }
+	table.clear(Run.cool)
+end
+function handle.leave(_)
+	clearFoes()
+	Run.area, Run.phase, Run.round, Run.centre, Run.barrier = nil, "none", nil, nil, nil
+end
+function handle.barrier(e)
+	Run.barrier = { hp = e.hp, max = e.max, crack = e.crack, pos = flat(e.x, e.z) }
+	Run.phase = if e.hp > 0 then "barrier" else "rest"
+end
+function handle.round(e)
+	clearFoes()
+	Run.round, Run.phase = e, "fight"
+end
+function handle.spawn(e)
+	for _, one in e do
+		addFoe(one)
+	end
+end
+handle.warn = onWarn
+handle.cast = onCast
+-- Stand-ins and early models cannot do everything yet.
+local function can(rig: any, what: string): boolean
+	return type(rig[what]) == "function"
+end
+
+-- Plays a clip, or another one if this model does not have it.
+local function playOr(rig: any, clip: string, other: string)
+	rig:play(if can(rig, "has") and not rig:has(clip) then other else clip)
+end
+
+-- The body answers a hit: a short stop, a hop back, a throw, or a boss losing its balance.
+local function answer(foe: Foe, e: any, away: Vector3)
+	local rig = foe.rig
+	local blow = Feel.blow(e.lift or (if e.big then 2 else 1), rig.height or 5.5, foe.boss)
+	if can(rig, "freeze") then
+		rig:freeze(blow.stop, blow.shake)
+	end
+	if e.stagger then
+		playOr(rig, "stagger", "hurt")
+	elseif blow.height > 0 and can(rig, "launch") then
+		rig:launch(away, blow.height, blow.time, blow.rest, blow.flips)
+	elseif blow.height > 0 then
+		foe.hang = { at = os.clock(), time = blow.time, height = blow.height }
+	else
+		rig:shove(away, blow.knock)
+		if e.big and not foe.boss and foe.state ~= Net.State.windup then
+			rig:play("hurt")
+		end
+	end
+end
+
+function handle.hit(e)
+	local foe = e.foe
+	if not foe then
+		return
+	end
+	foe.hp = e.hp
+	local attack = Content.attack[e.attack]
+	local caster = Players:GetPlayerByUserId(e.by)
+	foe.rig:flash(if caster then Pose.color(caster, e.source or "book").light else Color3.new(1, 1, 1))
+	local from = Pose.where(caster) or foe.pos
+	local away = Vector3.new(foe.pos.X - from.X, 0, foe.pos.Z - from.Z)
+	answer(foe, e, if away.Magnitude > 0.1 then away.Unit else Vector3.new(0, 0, -1))
+	if e.stun and attack and attack.lift and not foe.boss then
+		foe.hang = { at = os.clock(), time = e.stun, height = attack.lift }
+	end
+end
+function handle.die(e)
+	if e.foe then
+		e.foe.hp = 0
+		removeFoe(e.foe, true)
+	end
+end
+-- A boss loses its balance, then roars.
+function handle.phase(e)
+	local foe = e.foe
+	if foe then
+		foe.act = nil
+		playOr(foe.rig, "stagger", "hurt")
+		task.delay(Config.Fight.roar - 1.1, function()
+			if Run.enemies[foe.id] == foe then
+				foe.rig:play("roar")
+			end
+		end)
+	end
+end
+function handle.hurt(e)
+	Run.me = { hp = e.hp, max = e.max }
+	Pose.hurt(me)
+end
+function handle.heal(e)
+	Run.me = { hp = e.hp, max = e.max }
+end
+function handle.down(_)
+	Run.phase = "down"
+	Run.me.hp = 0
+	Pose.fall(me, true)
+end
+function handle.up(e)
+	Run.me.hp = e.hp
+	Run.phase = "rest"
+	Pose.fall(me, false)
+end
+function handle.clear(_)
+	Run.phase = "rest"
+end
+function handle.auto(e)
+	Run.auto = e.on
+end
+function handle.cool(e)
+	Run.cool[e.slot] = { ready = os.clock() + e.left, length = e.length }
+end
+
+local function take(list: { any })
+	for _, item in list do
+		local e = item.fields
+		if e.id then
+			e.foe = Run.enemies[e.id]
+		end
+		if e.foe then
+			e.pos = e.foe.pos
+		elseif e.x then
+			e.pos = flat(e.x, e.z)
+		end
+		local fn = handle[item.name]
+		if fn then
+			local ok, why = pcall(fn, e)
+			if not ok then
+				warn(`[Blank Page Nights] event {item.name}: {why}`)
+			end
+		end
+		for _, heard in table.clone(listeners[item.name] or {}) do
+			task.spawn(heard, e)
+		end
+	end
+end
+
+function Run.start()
+	local folder = ReplicatedStorage:WaitForChild(Net.Folder)
+	Rigs, Stage, Screen = Try.load(script.Parent, "Rigs"), Try.load(script.Parent, "Stage"), Try.load(script.Parent, "Screen")
+	Fx = Try.load(script.Parent.Parent, "Fx")
+	Pose.nearest = nearest;
+	(folder:WaitForChild("Run") :: RemoteEvent).OnClientEvent:Connect(take);
+	(folder:WaitForChild("Snap") :: UnreliableRemoteEvent).OnClientEvent:Connect(readSnap);
+	(folder:WaitForChild("Seen") :: UnreliableRemoteEvent).OnClientEvent:Connect(onSeen)
+	RunService.RenderStepped:Connect(function(dt)
+		-- a hit-stop holds the picture back for a moment, then it catches up
+		local speed = if Screen and can(Screen, "speed") then Screen.speed() else 1
+		late = if speed < 1 then math.min(late + dt * (1 - speed), 0.3) else late * math.exp(-10 * dt)
+		local t = clock() - BEHIND - late
+		for _, foe in Run.enemies do
+			follow(foe, t)
+		end
+	end)
+end
+
+return Run

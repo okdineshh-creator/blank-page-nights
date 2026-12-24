@@ -1,0 +1,77 @@
+--!strict
+-- Starts everything on this player's side. A missing or broken part never stops the others.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Net = require(Shared.Net)
+local Try = require(Shared.Util.Try)
+
+local Controllers = script:WaitForChild("Controllers")
+local Camera = require(Controllers.Camera)
+local Input = require(Controllers.Input)
+local Plain = require(Controllers.Plain)
+local Pose = require(Controllers.Pose)
+local RunView = require(Controllers.RunView)
+local State = require(Controllers.State)
+
+local function start(part: any, name: string)
+	if part and type(part.start) == "function" then
+		task.spawn(function()
+			local ok, why = pcall(part.start)
+			if not ok then
+				warn(`[Blank Page Nights] {name} did not start: {why}`)
+			end
+		end)
+	end
+end
+
+local UI: any = Try.load(script, "UI")
+local Library: any = Try.load(script, "Library")
+local Fx: any = Try.load(script, "Fx")
+local effects = script:FindFirstChild("Fx")
+local Common = if effects then effects:FindFirstChild("Common") else nil
+
+Pose.start()
+RunView.start()
+Input.start()
+Camera.start()
+for _, name in { "Rigs", "Stage", "Screen", "Sound" } do
+	start(Try.load(Controllers, name), name)
+end
+local World: any = Try.load(Controllers, "World")
+if World then
+	start(World, "World")
+else
+	Plain.wall(RunView)
+end
+start(Fx, "Fx")
+start(Try.load(Common, "Feel"), "Feel")
+start(Library, "Library")
+if UI then
+	start(UI, "UI")
+else
+	Plain.start(RunView, Input)
+end
+
+-- Calls part.name(...) if there is one. Returns false if not.
+local function ask(part: any, name: string, ...: any): boolean
+	local fn = if part then part[name] else nil
+	if type(fn) ~= "function" then
+		return false
+	end
+	fn(...)
+	return true
+end
+
+local folder = ReplicatedStorage:WaitForChild(Net.Folder);
+(folder:WaitForChild("Reveal") :: RemoteEvent).OnClientEvent:Connect(function(result)
+	if not ask(Library, "play", result) and not ask(UI, "reveal", result) then
+		Plain.reveal(result)
+	end
+end);
+(folder:WaitForChild("Toast") :: RemoteEvent).OnClientEvent:Connect(function(text, tone)
+	if not ask(UI, "toast", text, tone) then
+		Plain.toast(text)
+	end
+end)
+
+State.start() -- last, so everybody hears the first view

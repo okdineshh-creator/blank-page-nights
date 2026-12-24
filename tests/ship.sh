@@ -1,0 +1,9 @@
+#!/bin/bash
+# Builds the place file people can open in Studio, with the finished areas inside. Usage: tests/ship.sh v2
+cd "$(dirname "$0")/.." || exit 1
+NAME="BlankPageNights-${1:?give it a version, such as v2}.rbxl"
+HOME_FOLDER="/mnt/project-files/blank-page-nights-play"
+mkdir -p dist "$HOME_FOLDER"
+tools/bin/rojo build default.project.json -o dist/ship.rbxl >/dev/null || exit 1
+tools/bin/lune run tools/world/bake dist/ship.rbxl | tail -1 || exit 1
+cp dist/ship.rbxl "$HOME_FOLDER/$NAME" && ls -la "$HOME_FOLDER"

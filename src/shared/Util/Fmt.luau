@@ -1,0 +1,38 @@
+--!strict
+-- Numbers and times as players read them.
+local Fmt = {}
+
+local SUFFIX = { "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No" }
+
+-- 940 -> "940", 9400 -> "9,400", 12400 -> "12.4K"
+function Fmt.number(n: number): string
+	n = math.floor(n + 0.5)
+	if n < 10000 then
+		local s = tostring(n)
+		return if n >= 1000 then string.sub(s, 1, -4) .. "," .. string.sub(s, -3) else s
+	end
+	local tier = math.min(math.floor(math.log10(n) / 3), #SUFFIX)
+	local v = n / 10 ^ (tier * 3)
+	local text = if v >= 100 then string.format("%.0f", math.floor(v)) else string.format("%.1f", math.floor(v * 10) / 10)
+	return (string.gsub(text, "%.0$", "")) .. SUFFIX[tier]
+end
+
+function Fmt.time(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	if seconds < 60 then
+		return seconds .. "s"
+	elseif seconds < 3600 then
+		return string.format("%d:%02d", seconds // 60, seconds % 60)
+	end
+	return string.format("%dh %dm", seconds // 3600, (seconds % 3600) // 60)
+end
+
+-- 0.0412 -> "4.12%", never rounded away
+function Fmt.percent(share: number): string
+	local s = string.format("%.3f", share * 100)
+	s = string.gsub(s, "0+$", "")
+	s = string.gsub(s, "%.$", "")
+	return s .. "%"
+end
+
+return Fmt

@@ -1,0 +1,117 @@
+--!strict
+-- Everything the game contains, by id. Reads its children; never edit this file to add content.
+--   Content.area.chimewick, Content.areas (in order), Content.knight, Content.boss, Content.beast,
+--   Content.book, Content.spells, Content.element, Content.clan
+-- Looks (models and animation) live in Shared/Looks and are only loaded by clients and tools.
+
+local Types = require(script.Parent.Types)
+
+local Content = {
+	element = require(script.Elements) :: { [string]: Types.Element },
+	clan = require(script.Clans) :: { [string]: Types.Clan },
+	spells = require(script.Spells) :: { [string]: Types.SpellSet },
+	area = {} :: { [string]: Types.Area },
+	areas = {} :: { Types.Area },
+	openAreas = {} :: { Types.Area },
+	knight = {} :: { [string]: Types.Knight },
+	boss = {} :: { [string]: Types.Boss },
+	beast = {} :: { [string]: Types.Beast },
+	beasts = {} :: { Types.Beast },
+	book = {} :: { [string]: Types.Grimoire },
+	books = {} :: { Types.Grimoire },
+	clans = {} :: { Types.Clan },
+	attack = {} :: { [string]: Types.Attack },
+}
+
+-- The fight ground is the same shape everywhere so any area can be tested before it is decorated.
+-- Local coordinates: you arrive at z = 70 looking toward -z, the barrier stands at z = 15,
+-- the first fight circle is behind it.
+local AREA_GAP = 1500
+local RINGS = { { x = 0, z = -60 }, { x = -115, z = -60 }, { x = 115, z = -60 }, { x = 0, z = -175 } }
+
+local function note(attack: any)
+	assert(not Content.attack[attack.id], `two attacks share the id {attack.id}`)
+	attack.fx = attack.fx or attack.id
+	attack.clip = attack.clip or "attack"
+	Content.attack[attack.id] = attack
+end
+
+for _, module in script.Areas:GetChildren() do
+	local pack = require(module) :: any
+	local area = pack.area
+	area.origin = area.origin or { x = (area.order - 1) * AREA_GAP, z = 0 }
+	area.arrive = area.arrive or { x = 0, y = 3, z = 70, face = 0 }
+	area.barrier = area.barrier or { x = 0, z = 15, width = 60, height = 34, face = 0 }
+	area.rings = area.rings or RINGS
+	area.ringRadius = area.ringRadius or 48
+	Content.area[area.id] = area
+	table.insert(Content.areas, area)
+	for _, knight in pack.knights do
+		knight.area = area.id
+		Content.knight[knight.id] = knight
+		note(knight.attack)
+	end
+	for _, boss in pack.bosses do
+		boss.area = area.id
+		Content.boss[boss.id] = boss
+		for _, attack in boss.attacks do
+			note(attack)
+		end
+	end
+end
+table.sort(Content.areas, function(a: Types.Area, b: Types.Area)
+	return a.order < b.order
+end)
+for _, area in Content.areas do
+	if area.open then
+		table.insert(Content.openAreas, area)
+	end
+end
+
+for _, beast in require(script.Beasts) :: { any } do
+	Content.beast[beast.id] = beast
+	table.insert(Content.beasts, beast)
+	beast.special.clip = beast.special.clip or "special"
+	beast.ultimate.clip = beast.ultimate.clip or "ultimate"
+	note(beast.basic)
+	note(beast.special)
+	note(beast.ultimate)
+	for _, attack in beast.wild.attacks do
+		note(attack)
+	end
+end
+
+for _, book in require(script.Grimoires) :: { any } do
+	Content.book[book.id] = book
+	table.insert(Content.books, book)
+end
+
+for _, set in Content.spells do
+	for slot, attack in set :: any do
+		attack.clip = attack.clip or slot
+		note(attack)
+	end
+end
+
+for _, clan in Content.clan do
+	table.insert(Content.clans, clan)
+end
+table.sort(Content.clans, function(a: Types.Clan, b: Types.Clan)
+	return a.order < b.order
+end)
+
+-- The four spells of a book.
+function Content.spellsOf(bookId: string): Types.SpellSet
+	local book = Content.book[bookId]
+	assert(book, `no such book: {bookId}`)
+	local own = book.spells
+	if own then
+		return {
+			basic = Content.attack[own.basic], skill1 = Content.attack[own.skill1],
+			skill2 = Content.attack[own.skill2], burst = Content.attack[own.burst],
+		}
+	end
+	return Content.spells[book.element]
+end
+
+return Content

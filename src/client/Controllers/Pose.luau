@@ -1,0 +1,395 @@
+--!strict
+-- What a player wears and does with their body: the book that floats at their side, the beasts that follow,
+-- and the arm that points when they cast. Works for everybody in the server from the attributes on the Player.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Content = require(Shared.Content)
+local Ease = require(Shared.Kit.Ease)
+local Try = require(Shared.Util.Try)
+local Types = require(Shared.Types)
+local Plain = require(script.Parent.Plain)
+
+-- An attack that carries the beast with it: where it is comes from the effect's own `move`.
+export type Act = { fx: string, at: number, c: any, last: CFrame?, left: number? }
+type Pet = { id: string, rig: any, at: CFrame, moving: boolean, act: Act?, fight: number, c: any }
+type Joints = { right: Motor6D?, left: Motor6D?, waist: Motor6D? }
+type Style = { right: number, left: number, out: number, turn: number, lean: number, time: number, push: number }
+type Body = {
+	player: Player, root: BasePart?, joints: Joints,
+	book: any, bookId: string, tier: number, bookAt: CFrame,
+	pets: { Pet? }, castAt: number, castTo: Vector3?, style: Style,
+}
+
+local FAR = 160 -- studs beyond which others are not dressed
+
+-- What the caster's body does: degrees each arm lifts and opens, the turn and lean of the chest, seconds, and how far the book darts.
+local STYLE: { [string]: Style } = {
+	quick1 = { right = 100, left = 0, out = 8, turn = 16, lean = -5, time = 0.32, push = 1 },
+	quick2 = { right = 0, left = 100, out = 8, turn = -16, lean = -5, time = 0.32, push = 1 },
+	heavy = { right = 115, left = 115, out = 14, turn = 0, lean = -13, time = 0.6, push = 2 },
+	skill = { right = 105, left = 70, out = 20, turn = 10, lean = -8, time = 0.6, push = 1.4 },
+	call = { right = 165, left = 165, out = 26, turn = 0, lean = 12, time = 1.3, push = 0 },
+}
+
+local Pose = {}
+local bodies: { [Player]: Body } = {}
+local Rigs: any, Fx: any = nil, nil
+local me = Players.LocalPlayer
+Pose.nearest = nil :: ((Vector3) -> Vector3?)? -- RunView tells where the nearest enemy is
+
+-- a word written on the Player by the server, "" if there is none
+local function word(player: Player, name: string): string
+	local value = player:GetAttribute(name)
+	return if type(value) == "string" then value else ""
+end
+
+local function level(player: Player, name: string): number
+	local value = player:GetAttribute(name)
+	return if type(value) == "number" then value else 0
+end
+
+local function tierOf(bookLevel: number): number
+	return math.clamp(bookLevel // 5, 0, 4)
+end
+
+local function spawn(kind: string, id: string, options: any): any
+	if Rigs then
+		local ok, rig = pcall(Rigs.spawn, kind, id, options)
+		if ok and rig then
+			return rig
+		end
+	end
+	return Plain.rig(if kind == "Beasts" then "pet" else "book", id, options.at)
+end
+
+local function findJoints(character: Model): Joints
+	local joints: Joints = {}
+	for _, d in character:GetDescendants() do
+		if d:IsA("Motor6D") then
+			if d.Name == "RightShoulder" or d.Name == "Right Shoulder" then
+				joints.right = d
+			elseif d.Name == "LeftShoulder" or d.Name == "Left Shoulder" then
+				joints.left = d
+			elseif d.Name == "Waist" then
+				joints.waist = d
+			end
+		end
+	end
+	return joints
+end
+
+local function body(player: Player): Body
+	local b = bodies[player]
+	if b then
+		return b
+	end
+	local fresh: Body = {
+		player = player, root = nil, joints = {}, book = nil, bookId = "", tier = 0, bookAt = CFrame.new(),
+		pets = {}, castAt = -10, castTo = nil, style = STYLE.quick1,
+	}
+	bodies[player] = fresh
+	return fresh
+end
+
+local function forget(player: Player)
+	local b = bodies[player]
+	if b then
+		if b.book then
+			b.book:Destroy()
+		end
+		for _, pet in b.pets do
+			if pet then
+				pet.rig:Destroy()
+			end
+		end
+		bodies[player] = nil
+	end
+end
+
+-- ───────────────────────── what others ask ─────────────────────────
+
+function Pose.where(player: Player?): Vector3?
+	local character = player and player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") then root.CFrame.Position else nil
+end
+
+-- The colours of what a player attacks with: "book", "beast" or "second".
+function Pose.color(player: Player, source: string): Types.Element
+	local beast = Content.beast[word(player, if source == "second" then "Second" else "Beast")]
+	local book = Content.book[word(player, "Book")]
+	local id = if source ~= "book" and beast then beast.element elseif book then book.element else "ink"
+	return Content.element[id]
+end
+
+-- The place an attack leaves from.
+function Pose.from(player: Player, source: string, name: string?): CFrame
+	local b = bodies[player]
+	if b and source ~= "book" then
+		local pet = b.pets[if source == "second" then 2 else 1]
+		if pet then
+			local ok, at = pcall(function()
+				return pet.rig:socket(name or "Mouth")
+			end)
+			return if ok and at then at else pet.at * CFrame.new(0, 3, -1.5)
+		end
+	end
+	if b and b.root then
+		return if b.book then b.bookAt else b.root.CFrame * CFrame.new(1, 0.6, -1.4)
+	end
+	local at = Pose.where(player)
+	return if at then CFrame.new(at) else CFrame.new()
+end
+
+function Pose.info(player: Player): any
+	local b = bodies[player]
+	local pet = b and b.pets[1]
+	return {
+		beast = if pet then pet.id else nil, rig = if pet then pet.rig else nil, bookRig = if b then b.book else nil,
+		book = word(player, "Book"), tier = tierOf(level(player, "BookLevel")),
+		star = level(player, "BeastStar"), aspect = word(player, "Aspect"),
+	}
+end
+
+local CLIP = { basic = "basic", skill1 = "skill1", skill2 = "skill2", burst = "burst" }
+
+-- The effect files may say where a beast stands during an attack, or between attacks.
+local function moveOf(fx: string, t: number, c: any): CFrame?
+	local has = Fx ~= nil and type(Fx.move) == "function"
+	return if has then Fx.move(fx, t, c) else nil
+end
+
+-- Where a beast stands while its attack moves it, then a short way back to its usual place. The second result
+-- is false once it is over.
+function Pose.follow(act: Act, usual: CFrame): (CFrame, boolean)
+	local now = os.clock()
+	act.c.home = usual
+	local at = if act.left then nil else moveOf(act.fx, now - act.at, act.c)
+	if at then
+		act.last = at
+		return at, true
+	elseif act.last then
+		local left = act.left or now
+		act.left = left
+		local x = (now - left) / 0.25
+		return act.last:Lerp(usual, Ease.smooth(math.min(x, 1))), x < 1
+	end
+	return usual, false
+end
+
+function Pose.cast(player: Player, source: string, attack: Types.Attack, c: any)
+	local b = bodies[player]
+	if not b then
+		return
+	end
+	local clip: string = (CLIP :: any)[string.match(attack.id, "%.(%w+)$") or ""] or "basic"
+	local ultimate = clip == "burst" or string.find(attack.id, "%.ultimate$") ~= nil
+	if source == "book" then
+		local step = c.step or 1
+		b.style = if ultimate then STYLE.call elseif clip ~= "basic" then STYLE.skill elseif step == 3 then STYLE.heavy elseif step == 2 then STYLE.quick2 else STYLE.quick1
+		b.castAt, b.castTo = os.clock(), c.to
+		if b.book then
+			b.book:play(clip, { hit = c.hit, mirror = step == 2, power = if step == 3 then 1.5 else 1 })
+		end
+	else
+		local pet = b.pets[if source == "second" then 2 else 1]
+		if pet then
+			pet.rig:play(attack.clip or "attack", { hit = c.hit })
+			pet.act = { fx = attack.fx or attack.id, at = os.clock(), c = c }
+		end
+		if ultimate then
+			b.style, b.castAt, b.castTo = STYLE.call, os.clock(), c.to
+		end
+	end
+end
+
+function Pose.hurt(player: Player)
+	local character = player.Character
+	if character then
+		local glow = Instance.new("Highlight")
+		glow.FillColor = Color3.fromHex("FF5A3C")
+		glow.FillTransparency, glow.OutlineTransparency = 0.45, 1
+		glow.Parent = character
+		task.delay(0.12, function()
+			glow:Destroy()
+		end)
+	end
+end
+
+-- Lies down for the seconds a fall takes.
+function Pose.fall(player: Player, down: boolean)
+	local character = player.Character
+	local human = character and character:FindFirstChildOfClass("Humanoid")
+	if human and player == me then
+		human.PlatformStand = down
+		human.AutoRotate = not down
+		if not down then
+			human:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end
+	end
+end
+
+-- ───────────────────────── every frame ─────────────────────────
+
+local function dress(b: Body, near: boolean)
+	local player, root = b.player, b.root :: BasePart
+	local want = if near then word(player, "Book") else ""
+	local tier = tierOf(level(player, "BookLevel"))
+	if want ~= b.bookId or (want ~= "" and tier ~= b.tier) then
+		if b.book then
+			b.book:Destroy()
+			b.book = nil
+		end
+		b.bookId, b.tier = want, tier
+		if want ~= "" then
+			b.bookAt = root.CFrame * CFrame.new(-2.2, 0.8, -1)
+			b.book = spawn("Grimoires", want, { at = b.bookAt, tier = tier, detail = if player == me then 3 else 1, colour = 1 })
+		end
+	end
+	for i = 1, 2 do
+		local id = if near then word(player, if i == 1 then "Beast" else "Second") else ""
+		local pet = b.pets[i]
+		if (if pet then pet.id else "") ~= id then
+			if pet then
+				pet.rig:Destroy()
+				b.pets[i] = nil
+			end
+			if Content.beast[id] then
+				local at = root.CFrame * CFrame.new(if i == 1 then 5 else -5, -3, 4)
+				b.pets[i] = { id = id, at = at, moving = false, act = nil, fight = 0, c = nil, rig = spawn("Beasts", id, { at = at, detail = if player == me then 2 else 1, colour = 1 }) }
+			end
+		end
+	end
+end
+
+-- What a beast needs to know to move by itself between attacks.
+local function fightFacts(b: Body, pet: Pet): any
+	local c = pet.c
+	if not c then
+		c = { seed = b.player.UserId % 1000, mine = b.player == me }
+		function c.target(): Vector3
+			local home = c.home.Position
+			local near = if Pose.nearest and b.player == me then Pose.nearest(home) else nil
+			return near or b.castTo or home + c.home.LookVector * 14
+		end
+		pet.c = c
+	end
+	return c
+end
+
+-- Walks a beast to its place beside the player.
+local function heel(b: Body, pet: Pet, i: number, frame: CFrame, dt: number, now: number): (CFrame, boolean)
+	local spot = frame * Vector3.new(if i == 1 then 5.5 else -5.5, 0, 3.5)
+	local goal = Vector3.new(spot.X, frame.Position.Y - 3, spot.Z)
+	local gap = goal - pet.at.Position
+	local speed = math.min(gap.Magnitude * 5, 46)
+	local step = if gap.Magnitude > 0.6 then gap.Unit * math.min(speed * dt, gap.Magnitude) else Vector3.zero
+	local pos = pet.at.Position + step
+	local look = if b.castTo and now - b.castAt < 1.5 then b.castTo - pos else frame.LookVector
+	local away = Vector3.new(look.X, 0, look.Z)
+	local goalFrame = if away.Magnitude > 0.1 then CFrame.lookAt(pos, pos + away) else pet.at.Rotation + pos
+	return CFrame.new(pos) * pet.at.Rotation:Lerp(goalFrame.Rotation, 1 - math.exp(-8 * dt)), step.Magnitude > 2 * dt
+end
+
+local function carryPet(b: Body, pet: Pet, i: number, frame: CFrame, dt: number, now: number)
+	local at, moving = heel(b, pet, i, frame, dt, now)
+	pet.at = at
+	-- between attacks a beast may circle and feint in its own way, as long as its player is fighting
+	local fighting = now - b.castAt < 3
+	pet.fight = math.clamp(pet.fight + (if fighting then dt else -dt) / 0.4, 0, 1)
+	if pet.fight > 0 then
+		local c = fightFacts(b, pet)
+		c.home = at
+		local own = moveOf(pet.id .. ".fight", now, c)
+		if own then
+			moving = moving or (own.Position - (c.last or own.Position)).Magnitude > 2 * dt
+			c.last = own.Position
+			at = at:Lerp(own, Ease.smooth(pet.fight))
+		end
+	end
+	if pet.act then
+		local place, more = Pose.follow(pet.act, at)
+		at = place
+		if not more then
+			pet.act = nil
+		end
+	end
+	if moving ~= pet.moving then
+		pet.moving = moving
+		pet.rig:play(if moving then "walk" else "idle")
+	end
+	pet.rig:move(at)
+end
+
+local function carry(b: Body, dt: number, now: number)
+	local root = b.root :: BasePart
+	local frame = root.CFrame
+	if b.book then
+		local style = b.style
+		local out = Ease.bump(math.clamp((now - b.castAt) / (style.time * 1.4), 0, 1)) * style.push
+		local side = if style.left > style.right then out * 1.6 else 0 -- the left hand sends it past the front
+		local bob = math.sin(now * 2.1) * 0.18
+		local goal = frame * CFrame.new(-2 + out * 0.5 + side, 0.9 + bob + (if style.push == 0 then 1 else 0) * Ease.bump(math.clamp((now - b.castAt) / 1.6, 0, 1)) * 2, -1.1 - out * 0.9)
+			* CFrame.Angles(math.rad(-12), math.rad(14), 0)
+		b.bookAt = b.bookAt:Lerp(goal, 1 - math.exp(-16 * dt))
+		b.book:move(b.bookAt)
+	end
+	for i, pet in b.pets do
+		if pet then
+			carryPet(b, pet, i, frame, dt, now)
+		end
+	end
+end
+
+local function frameStep(dt: number)
+	local now = os.clock()
+	local camera = Workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else Vector3.zero
+	for _, player in Players:GetPlayers() do
+		local b = body(player)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			if root ~= b.root then
+				b.root = root
+				b.joints = findJoints(character :: Model)
+			end
+			dress(b, player == me or (root.CFrame.Position - eye).Magnitude < FAR)
+			carry(b, dt, now)
+		end
+	end
+end
+
+-- The caster's arms and chest follow the spell, after the walk animation has been worked out.
+local function castStep()
+	local now = os.clock()
+	for _, b in bodies do
+		local style, joints = b.style, b.joints
+		local x = (now - b.castAt) / style.time
+		if x >= 0 and x < 1 then
+			local up = Ease.outQuad(Ease.at(x, 0, 0.25)) * (1 - Ease.smooth(Ease.at(x, 0.5, 1)))
+			local right, left, waist = joints.right, joints.left, joints.waist
+			if right and style.right > 0 then
+				right.Transform = right.Transform:Lerp(CFrame.Angles(math.rad(style.right), 0, math.rad(style.out)), up)
+			end
+			if left and style.left > 0 then
+				left.Transform = left.Transform:Lerp(CFrame.Angles(math.rad(style.left), 0, math.rad(-style.out)), up)
+			end
+			if waist then
+				waist.Transform *= CFrame.Angles(math.rad(style.lean) * up, math.rad(style.turn) * up, 0)
+			end
+		end
+	end
+end
+
+function Pose.start()
+	Rigs, Fx = Try.load(script.Parent, "Rigs"), Try.load(script.Parent.Parent, "Fx")
+	RunService.RenderStepped:Connect(frameStep)
+	RunService.Stepped:Connect(castStep)
+	Players.PlayerRemoving:Connect(forget)
+end
+
+return Pose
