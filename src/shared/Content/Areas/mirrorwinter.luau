@@ -3,7 +3,7 @@
 return {
 	area = {
 		id = "mirrorwinter", order = 6, name = "Mirrorwinter", line = "Even the cold went pale", element = "frost", open = true,
-		base = 260000, wild = { "stillwing", "droptooth" },
+		base = 500000, wild = { "stillwing", "droptooth" },
 		rounds = {
 			{ kind = "wave", knights = { snowFencer = 6 } },
 			{ kind = "wave", knights = { snowFencer = 4, auroraCaster = 3 } },

@@ -82,6 +82,14 @@ function Actions.setting(name: string, value: string)
 	end
 	ask("SetSetting", name, value)
 end
+-- The skip button of the tutorial. Guide puts in what happens.
+Actions.onSkip = nil :: (() -> ())?
+function Actions.skipGuide()
+	if Actions.onSkip then
+		Actions.onSkip()
+	end
+end
+
 -- Studio only, see Systems/Cheats
 function Actions.cheat(name: string, value: string?)
 	ask("Cheat", name, value)

@@ -41,6 +41,15 @@ local function block(size: Vector3, color: Color3, alpha: number?, shape: Enum.P
 	return p
 end
 
+local function make(class: string, parent: Instance?, props: { [string]: any }): any
+	local i = Instance.new(class)
+	for name, value in props do
+		(i :: any)[name] = value
+	end
+	i.Parent = parent
+	return i
+end
+
 -- ───────────────────────── stand-in models ─────────────────────────
 
 local SIZE = {
@@ -150,6 +159,25 @@ local function away(parts: { Part }, seconds: number)
 	end)
 end
 
+-- A "!" that pops up over somebody who has just seen the player.
+function Plain.alert(at: Vector3, big: boolean?)
+	local spot = Instance.new("Attachment")
+	spot.Parent = Workspace.Terrain
+	spot.WorldPosition = at
+	local gui = make("BillboardGui", spot, { Size = UDim2.fromScale(1.4, 2.2), Adornee = spot, AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 160 })
+	local mark = make("TextLabel", gui, {
+		Size = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), BackgroundTransparency = 1,
+		Text = "!", TextScaled = true, FontFace = Theme.Font.title, TextColor3 = Theme.Color.gold, TextStrokeTransparency = 0, TextStrokeColor3 = Theme.Color.ink,
+	})
+	local size = make("UIScale", mark, { Scale = 0.2 })
+	TweenService:Create(size, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = if big then 1.6 else 1 }):Play()
+	task.delay(0.7, function()
+		TweenService:Create(mark, TweenInfo.new(0.2), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		task.wait(0.25)
+		spot:Destroy()
+	end)
+end
+
 function Plain.effect(attack: Types.Attack, c: any)
 	local now = Workspace:GetServerTimeNow()
 	if not c.enemy and (attack.shape == "bolt" or attack.shape == "chain") then
@@ -184,15 +212,6 @@ function Plain.effect(attack: Types.Attack, c: any)
 end
 
 -- ───────────────────────── stand-in screens ─────────────────────────
-
-local function make(class: string, parent: Instance?, props: { [string]: any }): any
-	local i = Instance.new(class)
-	for name, value in props do
-		(i :: any)[name] = value
-	end
-	i.Parent = parent
-	return i
-end
 
 local function label(parent: Instance, text: string, size: UDim2, place: UDim2, height: number): TextLabel
 	return make("TextLabel", parent, {

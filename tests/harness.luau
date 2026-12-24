@@ -2,6 +2,7 @@
 -- Starts the built game on the test machine and adds the few Roblox parts the machine itself does not have.
 --   local sim = Harness.server()        a server that has just started
 local Sim = require("../tools/lune/sim")
+local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local V2, V3 = roblox.Vector2, roblox.Vector3
 
@@ -79,13 +80,37 @@ local function sized(class, parent)
 	return i
 end
 
--- options: stores (shared between servers), jobId, studio, quiet
+-- Data stores that take a moment to answer, as the real ones do.
+local function slowStores(sim, seconds)
+	function sim:store(name)
+		local quick, slow = Sim.store(self, name), {}
+		for _, call in { "GetAsync", "SetAsync", "UpdateAsync", "RemoveAsync" } do
+			slow[call] = function(_, ...)
+				sim.env.task.wait(seconds / 2)
+				local out = quick[call](quick, ...)
+				sim.env.task.wait(seconds / 2)
+				return out
+			end
+		end
+		return slow
+	end
+end
+
+-- options: stores (shared between servers), jobId, quiet, strict, storeLag (seconds), flags = { studio, touch }
 function Harness.new(options)
 	options = options or {}
 	local sim = Sim.new("dist/game.rbxl", options)
 	install()
 	sim.game.JobId = options.jobId or "server-1"
+	if options.storeLag then
+		slowStores(sim, options.storeLag)
+	end
 	sim.env.Instance = { new = sized }
+	function sim:join(name, userId)
+		local player = Sim.join(self, name, userId)
+		player.DisplayName = name
+		return player
+	end
 	sim.camera.ViewportSize = V2.new(812, 375)
 	local pads, gui = sim.game:GetService("UserInputService"), sim.game:GetService("GuiService")
 	local touch = options.flags ~= nil and options.flags.touch == true
@@ -102,14 +127,57 @@ function Harness.server(options)
 end
 
 -- Starts the phone side for one player who has joined. Only one player per machine can have it.
+-- In Roblox a model inside a picture hears when the picture is destroyed together with its page. The test machine
+-- does not tell things further down, so models whose picture is gone are taken away here.
+local function tidyPictures(sim, Rigs)
+	local shown, show = {}, Rigs.show
+	Rigs.show = function(kind, id, view, options)
+		local rig = show(kind, id, view, options)
+		table.insert(shown, { rig = rig, view = view })
+		return rig
+	end
+	Sim.signalOf(sim.game:GetService("RunService"), "Stepped"):Connect(function()
+		for i = #shown, 1, -1 do
+			local ok, there = pcall(function()
+				return shown[i].view:IsDescendantOf(sim.game)
+			end)
+			if not ok or not there then
+				pcall(function()
+					shown[i].rig:Destroy()
+				end)
+				table.remove(shown, i)
+			end
+		end
+	end)
+end
+
 function Harness.client(sim, player)
 	local players = sim.game:GetService("Players")
 	sim.keep = { players } -- the machine forgets values of things nobody holds
 	sim.localPlayer, players.LocalPlayer = player, player
+	local function get(name)
+		return sim:need("StarterPlayer/StarterPlayerScripts/Client/Controllers/" .. name)
+	end
+	tidyPictures(sim, get("Rigs"))
 	sim:start("StarterPlayer/StarterPlayerScripts/Client")
 	sim:run(0.5)
-	return function(name)
-		return sim:need("StarterPlayer/StarterPlayerScripts/Client/Controllers/" .. name)
+	return get
+end
+
+-- Counts checks: local check, done = Harness.checks("shop"). done() ends the script, with an error code if one failed.
+function Harness.checks(title)
+	local good, bad = 0, 0
+	local function check(what, ok, more)
+		if ok then
+			good += 1
+		else
+			bad += 1
+			print(`  FAIL {what}{if more ~= nil then ` ({more})` else ""}`)
+		end
+	end
+	return check, function()
+		print(`{title}: {good} checks passed{if bad > 0 then `, {bad} FAILED` else ""}`)
+		process.exit(if bad == 0 then 0 else 1)
 	end
 end
 

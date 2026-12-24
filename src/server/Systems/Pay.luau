@@ -42,9 +42,11 @@ function Pay.count(profile: Types.Profile, name: string, by: number?)
 	profile.stats[name] = (profile.stats[name] or 0) + (by or 1)
 end
 
--- Torn pages with the luck of a clan or an ally: a part of a page becomes a chance of a whole one.
-function Pay.torn(person: Person, pages: number): number
-	local whole = pages * (1 + person.boosts.torn)
+-- Torn pages: later areas and deeper loops hold more, and so does the luck of a clan or an ally. A part of a page
+-- becomes a chance of a whole one.
+function Pay.torn(person: Person, pages: number, area: Types.Area, loop: number): number
+	local V = Config.Vessel
+	local whole = pages * (1 + V.perArea * math.max(0, area.order - 2) + V.perLoop * (loop - 1)) * (1 + person.boosts.torn)
 	local n = math.floor(whole)
 	if Pay.rng() < whole - n then
 		n += 1
@@ -113,7 +115,7 @@ function Pay.round(person: Person, area: Types.Area, info: Rounds.RoundInfo, now
 		won.first = save.captain == 1
 		Pay.count(profile, "captains")
 		if area.order >= 2 then
-			won.torn = Pay.torn(person, Config.Vessel.fromCaptain)
+			won.torn = Pay.torn(person, Config.Vessel.fromCaptain, area, info.loop)
 		end
 		local boss = Content.boss[info.boss or ""]
 		if boss and boss.book then
@@ -127,7 +129,7 @@ function Pay.round(person: Person, area: Types.Area, info: Rounds.RoundInfo, now
 		local before = profile.wild[info.beast] or 0
 		profile.wild[info.beast] = before + 1
 		won.first = before == 0
-		won.torn = Pay.torn(person, if won.first then Config.Vessel.fromWildFirst else Config.Vessel.fromWild)
+		won.torn = Pay.torn(person, if won.first then Config.Vessel.fromWildFirst else Config.Vessel.fromWild, area, info.loop)
 		Pay.count(profile, "wild")
 	end
 	return won

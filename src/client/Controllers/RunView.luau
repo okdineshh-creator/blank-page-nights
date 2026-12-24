@@ -457,6 +457,17 @@ function handle.hit(e)
 		foe.hang = { at = os.clock(), time = e.stun, height = attack.lift }
 	end
 end
+-- An enemy that was strolling has seen the player: it hops, and a mark pops up over it.
+function handle.notice(e)
+	local foe = e.foe
+	if foe then
+		foe.hang = { at = os.clock(), time = 0.34, height = if foe.boss then 0.8 else 1.3 }
+		if can(foe.rig, "has") and foe.rig:has("cheer") then
+			foe.rig:play("cheer")
+		end
+		Plain.alert(foe.pos + Vector3.new(0, (foe.rig.height or 5) + 1.6, 0), foe.boss)
+	end
+end
 function handle.die(e)
 	if e.foe then
 		e.foe.hp = 0

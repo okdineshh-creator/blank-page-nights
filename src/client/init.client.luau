@@ -7,6 +7,7 @@ local Try = require(Shared.Util.Try)
 
 local Controllers = script:WaitForChild("Controllers")
 local Camera = require(Controllers.Camera)
+local Guide = require(Controllers.Guide)
 local Input = require(Controllers.Input)
 local Plain = require(Controllers.Plain)
 local Pose = require(Controllers.Pose)
@@ -53,6 +54,8 @@ if UI then
 else
 	Plain.start(RunView, Input)
 end
+
+Guide.start(UI, Library)
 
 -- Calls part.name(...) if there is one. Returns false if not.
 local function ask(part: any, name: string, ...: any): boolean

@@ -55,6 +55,8 @@ Net.Settings = { -- allowed values
 	music = { "0", "25", "50", "75", "100" },
 	sound = { "0", "25", "50", "75", "100" },
 	buzz = { "on", "off" },
+	guide = { "on", "off" }, -- the gold line on the ground
+	tutorial = { "new", "done" }, -- the steps of the first minute
 }
 
 -- What an enemy is doing, as one byte in the snapshot.

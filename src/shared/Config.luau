@@ -38,7 +38,10 @@ Config.Level = {
 	rebirth = 50,
 	xpFirst = 14,
 	xpGrowth = 1.09,
-	xpPerRebirth = 1.3,
+	-- every rebirth asks for more XP: (1 + rebirths / ease) ^ climb. Steep at first and gentle later, so somebody
+	-- who farms for two weeks still gets a few a day. tests/weeks shows how far that goes
+	rebirthEase = 4,
+	rebirthClimb = 3.1,
 }
 
 Config.Skill = { skill1 = 3, skill2 = 10 } -- level that unlocks each
@@ -86,6 +89,7 @@ Config.Fight = {
 	wild = 40,
 	gap = 2, -- between rounds
 	getUp = 3, -- after falling
+	lesson = 9, -- a longer rest for a new player who can buy the first book level
 	enemyDamage = 0.55, -- scales every enemy attack
 	maxEnemies = 8,
 	regen = 0.04, -- share of health back each second when not hit for 4 seconds
@@ -107,6 +111,8 @@ Config.Fight = {
 	bossRest = 1.1,
 	chainRest = 0.7, -- longer rest for each extra attack in the row
 	liftEvery = 3, -- heavy hits throw knights into the air, each knight at most this often
+	strollFar = 13, -- while nobody is in the circle, enemies walk up to this many studs from their post
+	strollPace = 0.5, -- at this share of their speed
 }
 
 -- Recommended power inside an area = base x step. Later loops keep climbing.
@@ -114,15 +120,15 @@ Config.Steps = {
 	short = { 0.8, 0.9, 1.0, 1.1, 1.25, 1.6 }, -- six rounds
 	long = { 1.0, 1.1, 1.25, 1.4, 1.6, 1.8, 2.0, 2.2, 2.5 }, -- nine rounds
 	wild = 1.15, -- wild beast = captain's step times this
-	loopHealth = 1.08, -- per round after the first pass
-	loopPay = 1.06,
+	loopHealth = 1.05, -- per round after the first pass
+	loopPay = 1.035,
 }
 
 Config.Pay = {
-	xp = 10,
-	xpArea = 2.6,
+	xp = 10, -- a wave in the first area
 	ink = 10,
-	inkArea = 4,
+	xpPower = 0.7, -- a stronger area pays more: (its base / the first base) ^ this
+	inkPower = 1,
 	mid = 2.5, -- a mid boss pays this many waves
 	captain = 6,
 	wild = 5,
@@ -132,11 +138,13 @@ Config.Pay = {
 }
 
 Config.Book = {
-	maxLevel = 20,
+	maxLevel = 50,
 	price = 40,
 	priceGrowth = 1.8,
 	feed = { common = 1, uncommon = 2, rare = 5, epic = 12, legendary = 40, mythic = 100 } :: { [string]: number }, -- a double feeds the bar
 	feedNeed = 10, -- times the current level
+	feedSteep = 20, -- from this level on the bar also grows by feedGrowth each level
+	feedGrowth = 1.25,
 	lookLevels = { 5, 10, 15, 20 },
 }
 
@@ -170,6 +178,8 @@ Config.Vessel = {
 	fromCaptain = 1, -- torn pages per captain, area 2 and up
 	fromWild = 3,
 	fromWildFirst = 6,
+	perArea = 0.25, -- each area after the second gives this much more
+	perLoop = 0.1, -- and so does each loop
 }
 
 Config.Beast = { maxStar = 5, speed = 26 }
@@ -180,19 +190,31 @@ Config.Rebirth = {
 	damagePer = 1,
 	hold = 2, -- seconds to hold the button
 	perks = {
-		{ id = "climb", name = "Auto-climb", text = "Auto moves you to the best area" },
-		{ id = "swift", name = "No waiting", text = "The next wave starts at once" },
-		{ id = "longSleep", name = "Long sleep", text = "Offline pay for 12 hours" },
-		{ id = "fourthAlly", name = "Fourth ally", text = "One more ally in your squad" },
-		{ id = "secondBeast", name = "Second beast", text = "Two beasts fight beside you" },
-		{ id = "deepSleep", name = "Deep sleep", text = "Offline pay is doubled" },
+		-- at = the rebirth that gives it
+		{ id = "climb", at = 1, name = "Auto-climb", text = "Auto moves you to the best area" },
+		{ id = "swift", at = 2, name = "No waiting", text = "The next wave starts at once" },
+		{ id = "longSleep", at = 3, name = "Long sleep", text = "Offline pay for 12 hours" },
+		{ id = "fourthAlly", at = 4, name = "Fourth ally", text = "One more ally in your squad" },
+		{ id = "secondBeast", at = 5, name = "Second beast", text = "Two beasts fight beside you" },
+		{ id = "deepSleep", at = 6, name = "Deep sleep", text = "Offline pay is doubled" },
+		{ id = "headStart", at = 8, name = "Head start", text = "Start again at level 10" },
+		{ id = "pageHunter", at = 10, name = "Page hunter", text = "Twice as many torn pages" },
+		{ id = "quickStudy", at = 15, name = "Quick study", text = "+50% XP" },
+		{ id = "oldFriends", at = 20, name = "Old friends", text = "Allies help twice as much" },
+		{ id = "calling", at = 30, name = "The calling", text = "Ultimates come back 25% sooner" },
 	},
+	headStart = 10,
+	quickStudy = 0.5,
+	calling = 0.25,
 }
 
 Config.Auto = {
 	unlockCaptains = 1, -- captains beaten before the switch appears
-	losses = 2, -- losses in a row before it steps back
-	comfort = 1.2, -- it goes where power is at least this many times recommended
+	comfort = 1.5, -- it goes to the area where power is at least this many times the first wave's
+	-- and takes a round only with this many times its recommended power. Otherwise it starts its best loop again
+	need = { barrier = 0, wave = 0.85, mid = 1.05, captain = 1.25, wild = 1.15 } :: { [string]: number },
+	losses = 2, -- after this many losses in a row it asks for more
+	care = 1.15, -- by this factor
 }
 
 Config.Shop = {
@@ -214,6 +236,10 @@ Config.Ranks = {
 	{ name = "High Knight", rebirths = 6 },
 	{ name = "Star Knight", rebirths = 10 },
 	{ name = "Crown Knight", rebirths = 20 },
+	{ name = "Dawn Knight", rebirths = 30 },
+	{ name = "Night Sovereign", rebirths = 45 },
+	{ name = "Living Legend", rebirths = 60 },
+	{ name = "Endless", rebirths = 80 },
 }
 Config.TopRank = "First Quill" -- the ten strongest players
 

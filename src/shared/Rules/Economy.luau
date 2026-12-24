@@ -3,11 +3,13 @@
 local Config = require(script.Parent.Parent.Config)
 local Content = require(script.Parent.Parent.Content)
 local Boosts = require(script.Parent.Boosts)
+local Rounds = require(script.Parent.Rounds)
 
 local Economy = {}
 
 function Economy.xpNeed(level: number, rebirths: number): number
-	return math.floor(Config.Level.xpFirst * Config.Level.xpGrowth ^ (level - 1) * Config.Level.xpPerRebirth ^ rebirths + 0.5)
+	local L = Config.Level
+	return math.floor(L.xpFirst * L.xpGrowth ^ (level - 1) * (1 + rebirths / L.rebirthEase) ^ L.rebirthClimb + 0.5)
 end
 
 -- Adds XP and returns how many levels were gained.
@@ -47,8 +49,8 @@ end
 
 -- One altar roll always costs the same effort: a few waves in your best area.
 function Economy.rollPrice(profile: any): number
-	local area = Economy.bestArea(profile)
-	return math.floor(Config.Altar.waves * Config.Pay.ink * Config.Pay.inkArea ^ (area.order - 1) * (1 + profile.rebirths * Config.Rebirth.inkPer) + 0.5)
+	local _, ink = Rounds.wavePay(Economy.bestArea(profile))
+	return math.floor(Config.Altar.waves * ink * (1 + profile.rebirths * Config.Rebirth.inkPer) + 0.5)
 end
 
 function Economy.bookPrice(level: number): number
@@ -56,7 +58,8 @@ function Economy.bookPrice(level: number): number
 end
 
 function Economy.feedNeed(level: number): number
-	return Config.Book.feedNeed * level
+	local B = Config.Book
+	return math.floor(B.feedNeed * level * B.feedGrowth ^ math.max(0, level - B.feedSteep) + 0.5)
 end
 
 -- A double feeds the book bar. Returns levels gained.
@@ -77,7 +80,7 @@ end
 
 function Economy.rebirth(profile: any)
 	profile.rebirths += 1
-	profile.level = 1
+	profile.level = if Boosts.perk(profile, "headStart") then Config.Rebirth.headStart else 1
 	profile.xp = 0
 	profile.ink = 0
 end

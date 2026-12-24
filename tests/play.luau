@@ -1,6 +1,7 @@
 --!nocheck
 -- Pacing: one pretend player plays the whole game loop and the times are held against the goals in Config.Milestones.
--- Usage: tools/bin/lune run tests/play [minutes] [hand|auto] [seed]
+-- Usage: tools/bin/lune run tests/play [minutes] [hand|auto] [seed] [doubleXp,doubleInk,...]
+-- The last word names shop items the player owns from the start, to see how much faster paying is.
 local Bot = require("./bot")
 local Harness = require("./harness")
 local process = require("@lune/process")
@@ -8,6 +9,15 @@ local process = require("@lune/process")
 local minutes, kind, seed = tonumber(process.args[1]) or 50, process.args[2] or "hand", tonumber(process.args[3]) or 5
 local sim = Harness.server()
 local bot = Bot.new(sim, "Tester", 101, { kind = kind, dodge = 0.7, seed = seed })
+if process.args[4] then
+	sim:run(1)
+	local People, Shop = sim:need("ServerScriptService/Server/Systems/People"), sim:need("ReplicatedStorage/Shared/Rules/Shop")
+	local person = People.get(bot.player)
+	for id in string.gmatch(process.args[4], "%a+%d*") do
+		Shop.give(person.profile, sim:need("ReplicatedStorage/Shared/Content").shopItem[id])
+	end
+	People.changed(person, true)
+end
 Bot.play(sim, { bot }, minutes * 60)
 
 local view = bot.view

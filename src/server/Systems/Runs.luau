@@ -7,6 +7,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Boosts = require(Shared.Rules.Boosts)
 local Config = require(Shared.Config)
 local Content = require(Shared.Content)
+local Economy = require(Shared.Rules.Economy)
 local Net = require(Shared.Net)
 local Rounds = require(Shared.Rules.Rounds)
 local Types = require(Shared.Types)
@@ -25,7 +26,7 @@ export type Run = {
 	fight: Fight.Fight, phase: string, -- arrive barrier rest fight down
 	number: number, info: Rounds.RoundInfo?, startAt: number, losses: number,
 	wild: string?, -- a beast that waits after the captain
-	wall: number?, wallAt: number, -- loop that beat auto-farm, and the power it had then
+	care: number, -- auto-farm wants this many times more strength, raised when it is beaten anyway
 	awaySince: number?, out: { { name: string, fields: { [any]: any } } }, fell: { number }, seq: number, snap: string,
 }
 
@@ -84,18 +85,26 @@ function Runs.allowed(profile: Types.Profile, area: Area): (boolean, string?)
 	return true, nil
 end
 
--- The round to start with: where you stopped, or the deepest loop you can win.
-function Runs.startNumber(profile: Types.Profile, area: Area, power: number): number
+-- Would auto-farm win this round?
+local function sure(info: Rounds.RoundInfo, power: number, care: number): boolean
+	return power >= info.recommended * Config.Auto.need[info.kind] * care
+end
+
+-- The round to start with: where you stopped, or the deepest loop you can win. Auto-farm passes its care and gets
+-- the deepest loop in which it also beats the captain.
+function Runs.startNumber(profile: Types.Profile, area: Area, power: number, care: number?): number
 	local save = profile.areas[area.id]
 	local n = Rounds.count(area)
 	if not save then
 		return 1
 	elseif save.captain == 0 then
-		return math.clamp(math.floor(save.colour / 100 * n + 0.5) + 1, 1, n)
+		local next = math.clamp(math.floor(save.colour / 100 * n + 0.5) + 1, 1, n)
+		return if care and not sure(Rounds.get(area, next), power, care) then 1 else next
 	end
 	local loop = 1
 	for i = 2, save.depth do
-		if Rounds.get(area, (i - 1) * n + 1).recommended <= power then
+		local fits = if care then sure(Rounds.get(area, i * n), power, care) else Rounds.get(area, (i - 1) * n + 1).recommended <= power
+		if fits then
 			loop = i
 		end
 	end
@@ -180,6 +189,12 @@ local function nextRound(run: Run): Rounds.RoundInfo
 	return Rounds.get(run.area, run.number, if #wild > 0 then wild[loop % #wild + 1] else nil)
 end
 
+-- A new player who can pay for the first book level gets a quiet moment for it: the tutorial points at the button.
+local function firstLesson(run: Run): boolean
+	local profile = run.person.profile
+	return profile.settings.tutorial == "new" and profile.bookLevel == 1 and not run.person.auto and profile.ink >= Economy.bookPrice(profile.bookLevel)
+end
+
 local function rest(run: Run, now: number, seconds: number)
 	run.phase, run.startAt, run.awaySince = "rest", now + seconds, nil
 end
@@ -210,16 +225,20 @@ local function unbeaten(area: Area, profile: Types.Profile): string?
 	return nil
 end
 
--- Auto-farm stays under the loop that beat it until the player is a tenth stronger.
+-- Auto-farm only takes rounds it can win. Before one that is too strong it starts its best loop again.
+function Runs.sensible(profile: Types.Profile, area: Area, info: Rounds.RoundInfo, power: number, care: number): number
+	local ahead = if info.index == 1 and info.loop > 1 then Rounds.get(area, info.loop * Rounds.count(area)) else info
+	return if sure(ahead, power, care) then info.number else Runs.startNumber(profile, area, power, care)
+end
+
 local function holdBack(run: Run)
-	local n = Rounds.count(run.area)
-	local top = run.wall
-	if top and (run.number - 1) // n + 1 >= top then
-		if run.person.stats.power >= run.wallAt * 1.1 then
-			run.wall = nil
-		else
-			run.number = math.max(1, run.number - n)
-		end
+	local person = run.person
+	if run.wild and not sure(nextRound(run), person.stats.power, run.care) then
+		run.wild = nil -- it comes back after the next captain
+		run.number += 1
+	end
+	if not run.wild then
+		run.number = Runs.sensible(person.profile, run.area, nextRound(run), person.stats.power, run.care)
 	end
 end
 
@@ -246,15 +265,15 @@ local function win(run: Run, now: number)
 	run.losses = 0
 	if info.kind ~= "barrier" and not run.wild then
 		run.number += 1
-		if person.auto then
-			holdBack(run)
-		end
 	end
 	rest(run, now, if info.kind == "barrier" then 1.6 elseif Boosts.perk(profile, "swift") then 0.4 else Config.Fight.gap)
 	for _, fn in wins do
 		fn(person, area, info, won)
 	end
 	People.changed(person, won.levels > 0)
+	if person.auto then
+		holdBack(run)
+	end
 end
 
 -- Losing takes nothing away, and what was beaten still pays a little, so everybody gets there in the end.
@@ -281,11 +300,10 @@ local function lose(run: Run, now: number)
 		run.wild, run.losses = nil, 0 -- it comes back after the next captain
 		run.number += 1
 	elseif run.person.auto then
-		local n = Rounds.count(run.area)
-		local loop = (run.number - 1) // n + 1
-		run.wall, run.wallAt, run.losses = math.max(2, loop), run.person.stats.power, 0
-		run.number = math.max(0, loop - 2) * n + 1
-		say(run, "auto", { on = true, loop = math.max(1, loop - 1) })
+		run.care *= Config.Auto.care
+		run.losses = 0
+		run.number = Runs.startNumber(run.person.profile, run.area, run.person.stats.power, run.care)
+		say(run, "auto", { on = true, loop = (run.number - 1) // Rounds.count(run.area) + 1 })
 	end
 end
 
@@ -339,8 +357,8 @@ function Runs.enter(person: Person, id: string, walk: boolean?): boolean
 	local x, z = area.origin.x + at.x, area.origin.z + at.z
 	local run: Run = {
 		person = person, area = area, ring = ring, x = x, z = z, fight = nil :: any, phase = "arrive",
-		number = Runs.startNumber(profile, area, person.stats.power), info = nil, startAt = 0, losses = 0, wild = nil,
-		wall = nil, wallAt = 0, awaySince = nil, out = {}, fell = { x, z }, seq = 0, snap = "",
+		number = Runs.startNumber(profile, area, person.stats.power, if person.auto then 1 else nil), info = nil, startAt = 0,
+		losses = 0, wild = nil, care = 1, awaySince = nil, out = {}, fell = { x, z }, seq = 0, snap = "",
 	}
 	run.fight = Fight.new({ x = x, z = z, radius = area.ringRadius, emit = hear(run), rng = math.random :: any, now = now })
 	run.fight:join(person.player.UserId, person.stats).auto = person.auto
@@ -397,7 +415,7 @@ function Runs.setAuto(person: Person, on: boolean)
 		if f then
 			f.auto = on
 		end
-		run.wall, run.losses = nil, 0
+		run.care, run.losses = 1, 0
 		say(run, "auto", { on = on, loop = (run.number - 1) // Rounds.count(run.area) + 1 })
 	elseif on then
 		Runs.enter(person, Runs.best(person).id)
@@ -479,7 +497,8 @@ local function stepRun(run: Run, now: number, dt: number)
 		end
 	elseif run.phase == "rest" then
 		keepNear(run, now, fighter.here)
-		if now >= run.startAt and fighter.here and x and not climb(run) then
+		-- they come even while the player is elsewhere, and stroll around until somebody steps into the circle
+		if now >= run.startAt + (if firstLesson(run) then Config.Fight.lesson else 0) and x and not climb(run) then
 			begin(run)
 		end
 	elseif run.phase == "fight" then

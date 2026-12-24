@@ -14,7 +14,7 @@ local Plain = require(script.Parent.Plain)
 
 -- An attack that carries the beast with it: where it is comes from the effect's own `move`.
 export type Act = { fx: string, at: number, c: any, last: CFrame?, left: number? }
-type Pet = { id: string, rig: any, at: CFrame, moving: boolean, act: Act?, fight: number, c: any }
+type Pet = { id: string, rig: any, at: CFrame, clip: string, act: Act?, fight: number, c: any, small: number, size: number }
 type Joints = { right: Motor6D?, left: Motor6D?, waist: Motor6D? }
 type Style = { right: number, left: number, out: number, turn: number, lean: number, time: number, push: number }
 type Body = {
@@ -24,6 +24,10 @@ type Body = {
 }
 
 local FAR = 160 -- studs beyond which others are not dressed
+-- The open book floats at chest height, a little in front and beside the arm: small, below the enemies, pages to the reader.
+local BOOK = { scale = 0.5, at = Vector3.new(-2.7, 0.45, -1.9), tip = 22, reach = 1.4 }
+-- Beasts trot behind, one on each side, about half as tall as the player. Among the enemies they grow.
+local PET = { tall = 2.7, big = 0.85, at = Vector3.new(4.6, 0, 2.6) }
 
 -- What the caster's body does: degrees each arm lifts and opens, the turn and lean of the chest, seconds, and how far the book darts.
 local STYLE: { [string]: Style } = {
@@ -138,7 +142,8 @@ function Pose.from(player: Player, source: string, name: string?): CFrame
 		end
 	end
 	if b and b.root then
-		return if b.book then b.bookAt else b.root.CFrame * CFrame.new(1, 0.6, -1.4)
+		-- the pages look at the reader, but magic flies the way the player looks
+		return if b.book then b.root.CFrame.Rotation + b.bookAt.Position else b.root.CFrame * CFrame.new(1, 0.6, -1.4)
 	end
 	local at = Pose.where(player)
 	return if at then CFrame.new(at) else CFrame.new()
@@ -234,6 +239,14 @@ end
 
 -- ───────────────────────── every frame ─────────────────────────
 
+local function petScale(id: string): number
+	local rigs: any = Rigs
+	local ok, sheet = pcall(function(): any
+		return rigs.sheet("Beasts", id)
+	end)
+	return if ok and sheet then sheet.info.side or math.min(1, PET.tall / sheet.height) else 0.5
+end
+
 local function dress(b: Body, near: boolean)
 	local player, root = b.player, b.root :: BasePart
 	local want = if near then word(player, "Book") else ""
@@ -245,8 +258,8 @@ local function dress(b: Body, near: boolean)
 		end
 		b.bookId, b.tier = want, tier
 		if want ~= "" then
-			b.bookAt = root.CFrame * CFrame.new(-2.2, 0.8, -1)
-			b.book = spawn("Grimoires", want, { at = b.bookAt, tier = tier, detail = if player == me then 3 else 1, colour = 1 })
+			b.bookAt = root.CFrame * CFrame.new(BOOK.at)
+			b.book = spawn("Grimoires", want, { at = b.bookAt, tier = tier, detail = if player == me then 3 else 1, colour = 1, scale = BOOK.scale })
 		end
 	end
 	for i = 1, 2 do
@@ -259,7 +272,9 @@ local function dress(b: Body, near: boolean)
 			end
 			if Content.beast[id] then
 				local at = root.CFrame * CFrame.new(if i == 1 then 5 else -5, -3, 4)
-				b.pets[i] = { id = id, at = at, moving = false, act = nil, fight = 0, c = nil, rig = spawn("Beasts", id, { at = at, detail = if player == me then 2 else 1, colour = 1 }) }
+				local small = petScale(id)
+				local rig = spawn("Beasts", id, { at = at, detail = if player == me then 2 else 1, colour = 1, scale = small })
+				b.pets[i] = { id = id, at = at, clip = "idle", act = nil, fight = 0, c = nil, rig = rig, small = small, size = small }
 			end
 		end
 	end
@@ -282,7 +297,7 @@ end
 
 -- Walks a beast to its place beside the player.
 local function heel(b: Body, pet: Pet, i: number, frame: CFrame, dt: number, now: number): (CFrame, boolean)
-	local spot = frame * Vector3.new(if i == 1 then 5.5 else -5.5, 0, 3.5)
+	local spot = frame * Vector3.new(if i == 1 then PET.at.X else -PET.at.X, 0, PET.at.Z)
 	local goal = Vector3.new(spot.X, frame.Position.Y - 3, spot.Z)
 	local gap = goal - pet.at.Position
 	local speed = math.min(gap.Magnitude * 5, 46)
@@ -292,6 +307,28 @@ local function heel(b: Body, pet: Pet, i: number, frame: CFrame, dt: number, now
 	local away = Vector3.new(look.X, 0, look.Z)
 	local goalFrame = if away.Magnitude > 0.1 then CFrame.lookAt(pos, pos + away) else pet.at.Rotation + pos
 	return CFrame.new(pos) * pet.at.Rotation:Lerp(goalFrame.Rotation, 1 - math.exp(-8 * dt)), step.Magnitude > 2 * dt
+end
+
+-- Small beside the player, bigger while it circles among the enemies, biggest while it strikes.
+local function swell(pet: Pet, dt: number)
+	local k = if pet.act then 1 else Ease.smooth(pet.fight) * 0.6
+	local goal = pet.small + (math.max(PET.big, pet.small) - pet.small) * k
+	pet.size += (goal - pet.size) * (1 - math.exp(-9 * dt))
+	if math.abs(pet.size - goal) < 0.01 then
+		pet.size = goal
+	end
+	local rig: any = pet.rig
+	local shown: number? = rig.scale -- stand-ins have none
+	if shown and (math.abs(pet.size - shown) > 0.03 or (pet.size == goal and shown ~= goal)) then
+		rig:resize(pet.size)
+	end
+end
+
+-- Some beasts roll or swing instead of walking while they fight. Their effect file names the clip.
+local function ownStep(id: string): string
+	local fx: any = Fx
+	local entry = if fx then fx.entry(id .. ".fight") else nil
+	return if entry and entry.clip then entry.clip else "walk"
 end
 
 local function carryPet(b: Body, pet: Pet, i: number, frame: CFrame, dt: number, now: number)
@@ -317,25 +354,44 @@ local function carryPet(b: Body, pet: Pet, i: number, frame: CFrame, dt: number,
 			pet.act = nil
 		end
 	end
-	if moving ~= pet.moving then
-		pet.moving = moving
-		pet.rig:play(if moving then "walk" else "idle")
+	local clip = if not moving then "idle" elseif pet.fight > 0.2 then ownStep(pet.id) else "walk"
+	if clip ~= pet.clip then
+		pet.clip = clip
+		pet.rig:play(clip)
 	end
+	swell(pet, dt)
 	pet.rig:move(at)
+end
+
+-- Beside the arm and a little in front. It darts at the enemy with every spell, rises for the big one, and always
+-- shows its pages to whoever reads it: the camera for our own book, the player for everybody else's.
+local function carryBook(b: Body, frame: CFrame, dt: number, now: number)
+	local style = b.style
+	local out = Ease.bump(math.clamp((now - b.castAt) / (style.time * 1.4), 0, 1)) * style.push * BOOK.reach
+	local rise = if style.push == 0 then Ease.bump(math.clamp((now - b.castAt) / 1.6, 0, 1)) * 1.6 else 0
+	local side = if style.left > style.right then out * 0.9 else 0 -- the left hand sends it past the front
+	local sway = Vector3.new(math.sin(now * 1.3) * 0.12, math.sin(now * 2.1) * 0.16, 0)
+	local at = frame * (BOOK.at + sway + Vector3.new(side, rise, -out))
+	local camera = Workspace.CurrentCamera
+	local reader = if b.player == me and camera then camera.CFrame.Position else frame * Vector3.new(0, 3, 9)
+	local toward = reader - at
+	local flat = Vector3.new(toward.X, 0, toward.Z)
+	if flat.Magnitude < 0.5 then
+		flat = -frame.LookVector
+	end
+	local lean = math.rad(BOOK.tip + math.sin(now * 1.7) * 3)
+	-- on a skill or a burst it whips once all the way round, on plain spells the pages stay with the reader
+	local whirl = if style == STYLE.skill or style == STYLE.call then Ease.outCubic(math.clamp((now - b.castAt) / 0.6, 0, 1)) * math.pi * 2 else 0
+	local goal = CFrame.lookAt(at, at + flat) * CFrame.Angles(0, whirl, 0) * CFrame.Angles(lean, 0, math.sin(now * 1.3) * 0.05)
+	b.bookAt = b.bookAt:Lerp(goal, 1 - math.exp(-16 * dt))
+	b.book:move(b.bookAt)
 end
 
 local function carry(b: Body, dt: number, now: number)
 	local root = b.root :: BasePart
 	local frame = root.CFrame
 	if b.book then
-		local style = b.style
-		local out = Ease.bump(math.clamp((now - b.castAt) / (style.time * 1.4), 0, 1)) * style.push
-		local side = if style.left > style.right then out * 1.6 else 0 -- the left hand sends it past the front
-		local bob = math.sin(now * 2.1) * 0.18
-		local goal = frame * CFrame.new(-2 + out * 0.5 + side, 0.9 + bob + (if style.push == 0 then 1 else 0) * Ease.bump(math.clamp((now - b.castAt) / 1.6, 0, 1)) * 2, -1.1 - out * 0.9)
-			* CFrame.Angles(math.rad(-12), math.rad(14), 0)
-		b.bookAt = b.bookAt:Lerp(goal, 1 - math.exp(-16 * dt))
-		b.book:move(b.bookAt)
+		carryBook(b, frame, dt, now)
 	end
 	for i, pet in b.pets do
 		if pet then

@@ -9,7 +9,7 @@ local Types = require(Shared.Types)
 local Blank = {}
 Blank.Version = 1
 
-local SETTINGS = { effects = "auto", flashes = "on", shake = "on", music = "50", sound = "75", buzz = "on" }
+local SETTINGS = { effects = "auto", flashes = "on", shake = "on", music = "50", sound = "75", buzz = "on", guide = "on", tutorial = "new" }
 
 function Blank.new(now: number): Types.Profile
 	return {

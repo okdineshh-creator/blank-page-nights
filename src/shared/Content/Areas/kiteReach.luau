@@ -3,7 +3,7 @@
 return {
 	area = {
 		id = "kiteReach", order = 5, name = "Kite Reach", line = "Someone cut every string", element = "storm", open = true,
-		base = 42000, wild = { "ribbonray", "stormtrunk" },
+		base = 60000, wild = { "ribbonray", "stormtrunk" },
 		rounds = {
 			{ kind = "wave", knights = { windRunner = 6 } },
 			{ kind = "wave", knights = { windRunner = 4, spoolCaster = 3 } },

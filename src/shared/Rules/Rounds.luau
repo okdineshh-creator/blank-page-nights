@@ -88,10 +88,17 @@ local function depth(area: any, info: RoundInfo): number
 	return first ^ Config.Pay.stepPower * Config.Steps.loopPay ^ past
 end
 
+-- XP and ink of one plain wave in an area: a stronger area pays more.
+function Rounds.wavePay(area: any): (number, number)
+	local strength = area.base / Config.Power.base
+	return Config.Pay.xp * strength ^ Config.Pay.xpPower, Config.Pay.ink * strength ^ Config.Pay.inkPower
+end
+
 -- Before boosts and rebirth.
 function Rounds.pay(area: any, info: RoundInfo): (number, number)
 	local w = worth(info) * depth(area, info)
-	return Config.Pay.xp * Config.Pay.xpArea ^ (area.order - 1) * w, Config.Pay.ink * Config.Pay.inkArea ^ (area.order - 1) * w
+	local xp, ink = Rounds.wavePay(area)
+	return xp * w, ink * w
 end
 
 -- Seconds the fight should last when power equals recommended.

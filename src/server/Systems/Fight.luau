@@ -41,6 +41,7 @@ export type Foe = {
 	attacks: { Attack }, ready: { [string]: number }, nextAt: number, last: string,
 	phase: number, phases: { number }, busyUntil: number, strikeAt: number, stunUntil: number, slowUntil: number, slow: number,
 	dash: { Shapes.Piece }?, helper: boolean, chain: number, liftAt: number,
+	post: { number }, strollAt: number, strollTo: { number }?, look: number, -- what it does while nobody is there
 }
 
 -- One attack of a player: who it is from, how hard it hits, and what it does to those it touches.
@@ -379,7 +380,7 @@ local function spawnFoe(self: Fight, o: { [string]: any }): Foe
 		boss = o.boss == true, captain = o.captain == true, damage = self.foePower, attacks = o.attacks or {}, ready = {},
 		nextAt = now + (o.wait or 1), last = "", phase = o.phase or 1, phases = o.phases or {},
 		busyUntil = now + (o.enter or 0.5), strikeAt = 0, stunUntil = 0, slowUntil = 0, slow = 1, dash = nil, helper = o.helper == true,
-		chain = 0, liftAt = 0,
+		chain = 0, liftAt = 0, post = { o.x, o.z }, strollAt = 0, strollTo = nil, look = 0,
 	}
 	self.foes[foe.id] = foe
 	return foe
@@ -423,8 +424,9 @@ function Fight.begin(self: Fight, info: { kind: string, knights: { [string]: num
 		table.sort(line)
 		for i, id in line do
 			local k = Content.knight[id]
-			local spread = (i - (#line + 1) / 2) * 0.34
-			local x, z = around(self, side + spread, self.radius * (if k.role == "caster" then 0.78 else 0.58) + (i % 2) * 5)
+			-- a loose crowd: every one somewhere else, casters at the back
+			local spread = (i - (#line + 1) / 2) * 0.42 + (self.rng() - 0.5) * 0.3
+			local x, z = around(self, side + spread, self.radius * (if k.role == "caster" then 0.7 else 0.38) + self.rng() * 12)
 			table.insert(list, card(spawnFoe(self, {
 				kind = "knight", content = id, x = x, z = z, hp = max(1, math.floor(health * k.health / weight + 0.5)),
 				body = if k.role == "heavy" then 2.6 else 1.6, speed = k.speed, reach = k.reach, role = k.role, attacks = { k.attack },
@@ -717,6 +719,56 @@ local function keepInside(self: Fight, foe: Foe)
 	end
 end
 
+local function face(foe: Foe, to: number, most: number)
+	foe.face = (foe.face + max(-most, min(most, Shapes.turn(foe.face, to)))) % 360
+end
+
+-- Nobody has come yet: it strolls around its post, stops, looks about, and strolls on.
+local function stroll(self: Fight, foe: Foe, dt: number)
+	local now, to = self.now, foe.strollTo
+	if now >= foe.strollAt then
+		if to then
+			to, foe.strollAt = nil, now + 0.6 + self.rng() * 1.8
+			foe.look = foe.face + (self.rng() - 0.5) * 220
+		else
+			local turn, far = self.rng() * 2 * math.pi, 3 + self.rng() * F.strollFar
+			to, foe.strollAt = { foe.post[1] + math.cos(turn) * far, foe.post[2] + math.sin(turn) * far }, now + 3.5
+		end
+		foe.strollTo = to
+	end
+	if not to then
+		foe.state = S.idle
+		face(foe, foe.look, 130 * dt)
+		return
+	end
+	local dx, dz = to[1] - foe.x, to[2] - foe.z
+	local far = sqrt(dx * dx + dz * dz)
+	if far < 0.6 then
+		foe.strollAt = now
+		return
+	end
+	local pace = min(foe.speed * F.strollPace * dt, far)
+	foe.x += dx / far * pace
+	foe.z += dz / far * pace
+	foe.state = S.walk
+	face(foe, Shapes.faceTo(foe.x, foe.z, to[1], to[2]), 260 * dt)
+	keepInside(self, foe)
+end
+
+-- It sees a player after a stroll: a moment of surprise, then the fight.
+local function notice(self: Fight, foe: Foe, f: Fighter): boolean
+	if foe.strollAt == 0 then
+		return false
+	end
+	foe.strollAt, foe.strollTo = 0, nil
+	foe.state = S.idle
+	foe.face = Shapes.faceTo(foe.x, foe.z, f.x, f.z)
+	foe.busyUntil = self.now + 0.35 + self.rng() * 0.45
+	foe.nextAt = max(foe.nextAt, foe.busyUntil + 0.3)
+	self.emit("notice", { id = foe.id })
+	return true
+end
+
 local function think(self: Fight, foe: Foe, dt: number)
 	local now = self.now
 	if foe.kind == "barrier" then
@@ -747,7 +799,9 @@ local function think(self: Fight, foe: Foe, dt: number)
 	end
 	local f, far = prey(self, foe)
 	if not f then
-		foe.state = S.idle
+		stroll(self, foe, dt)
+		return
+	elseif notice(self, foe, f) then
 		return
 	end
 	if now >= foe.nextAt and (foe.boss or windups(self) < self.attackers) then
@@ -793,8 +847,7 @@ local function think(self: Fight, foe: Foe, dt: number)
 	else
 		foe.state = S.idle
 	end
-	local turn = Shapes.turn(foe.face, Shapes.faceTo(foe.x, foe.z, f.x, f.z))
-	foe.face = (foe.face + max(-420 * dt, min(420 * dt, turn))) % 360
+	face(foe, Shapes.faceTo(foe.x, foe.z, f.x, f.z), 420 * dt)
 end
 
 -- ───────────────────────── every step ─────────────────────────
