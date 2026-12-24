@@ -21,14 +21,14 @@ Day is the baseline. The square always has it. Each area then picks a preset and
 |---|---|---|---|
 | ClockTime | 14.3 (14:18) | 16.3 (16:18) | 2.4 (02:24) |
 | GeographicLatitude | 52 | 60 | 32 |
-| Brightness | 3 | 2.6 | 2.2 |
-| ExposureCompensation | 0.05 | 0.1 | 0.25 |
-| Ambient | 104, 102, 138 | 112, 88, 130 | 84, 84, 140 |
-| OutdoorAmbient | 140, 148, 196 | 150, 120, 170 | 112, 118, 186 |
-| ColorShift_Top | 64, 48, 22 | 140, 72, 20 | 40, 52, 96 |
+| Brightness | 2.4 | 2.1 | 1.6 |
+| ExposureCompensation | 0 | 0 | 0 |
+| Ambient | 78, 77, 108 | 84, 66, 106 | 62, 62, 108 |
+| OutdoorAmbient | 100, 108, 152 | 110, 88, 128 | 90, 96, 160 |
+| ColorShift_Top | 40, 30, 16 | 92, 48, 18 | 24, 32, 64 |
 | ColorShift_Bottom | 18, 20, 44 | 40, 24, 60 | 20, 20, 46 |
 | ShadowSoftness | 0.12 | 0.18 | 0.25 |
-| EnvironmentDiffuseScale | 0.6 | 0.55 | 0.5 |
+| EnvironmentDiffuseScale | 0.45 | 0.55 | 0.5 |
 | EnvironmentSpecularScale | 0.35 | 0.45 | 0.5 |
 
 **Atmosphere**
@@ -46,7 +46,7 @@ Day is the baseline. The square always has it. Each area then picks a preset and
 
 | Property | Day | Sunset | Night |
 |---|---|---|---|
-| Brightness | 0.01 | 0.01 | 0.02 |
+| Brightness | 0 | 0 | 0 |
 | Contrast | 0.07 | 0.08 | 0.07 |
 | Saturation | 0.14 | 0.16 | 0.16 |
 | TintColor | 255, 251, 241 | 255, 241, 226 | 240, 242, 255 |
@@ -55,9 +55,9 @@ Day is the baseline. The square always has it. Each area then picks a preset and
 
 | Property | Day | Sunset | Night |
 |---|---|---|---|
-| Intensity | 0.35 | 0.5 | 0.7 |
-| Size | 22 | 26 | 28 |
-| Threshold | 1.5 | 1.3 | 1.1 |
+| Intensity | 0.2 | 0.28 | 0.32 |
+| Size | 18 | 20 | 20 |
+| Threshold | 2 | 1.9 | 1.8 |
 
 **SunRaysEffect**
 
@@ -96,7 +96,9 @@ Same for all three: `LightingStyle` Realistic, `PrioritizeLightingQuality` on, `
 **What to look for first**
 
 - Shadows should look blue-violet, not black. Too dark: raise `OutdoorAmbient`. Too grey: raise the blue in it.
-- White walls should not glow. If they do, lower `Brightness` to 2.6 or raise the bloom `Threshold`.
+- White walls should not glow. If they do, lower `Brightness` to 2 or raise the bloom `Threshold`.
+- Street lamps should make small warm pools. A Roblox lamp is at full strength for most of its range, so ours stay near `Brightness` 0.3 and `Range` 20. At 1 they burn cream walls out to white.
+- Neon looks about half again as bright as its colour, so paint it about a third darker than you want to see it.
 - Mountains should fade to pale blue. Too foggy: lower `Density` by 0.04 at a time.
 - The light should come over your left shoulder when you face the barrier. The game checks this and corrects the clock itself.
 - Depth of field only blurs what is more than about 350 studs away. If it looks odd, set `FarIntensity` to 0.

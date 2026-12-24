@@ -89,6 +89,18 @@ local HOLD: { [string]: (Pen, any) -> () } = {
 			add("ball" .. i, "ball", 0.62, 0.62, 0.62, 0, 0, 0, c)
 		end
 	end,
+	crate = function(add)
+		add("hold", "box", 1.9, 1.7, 1.7, 0, 0, -0.3, "D8AE78")
+		add("hold", "box", 2, 0.3, 1.8, 0, 0.3, -0.3, "7A4E34")
+	end,
+	-- two flags to talk to ships with
+	flags = function(add)
+		for side = -1, 1, 2 do
+			local arm = if side < 0 then "armL" else "armR"
+			add(arm, "cyl", 0.12, 2, 0.12, 0, -2.2, 0, "8A6242")
+			add(arm, "wedge", 0.1, 1.2, 1.2, 0, -2.5, 0.6, if side < 0 then "E4573F" else "F4B942")
+		end
+	end,
 	hammer = function(add)
 		add("armR", "cyl", 0.16, 2.2, 0.16, 0, -1.4, -0.9, "8A6242", CFrame.Angles(1.57, 0, 0))
 		add("armR", "box", 0.7, 0.7, 1.1, 0, -1.4, -1.9, "6B6677", CFrame.Angles(1.57, 0, 0))
@@ -349,6 +361,16 @@ function Folk.pose(p: Person, now: number): { [string]: CFrame }
 		rx, lx = if beat < 0.7 then 0.7 + 1.9 * beat / 0.7 else 2.6 - 1.9 * (beat - 0.7) / 0.12, 0.8
 		rx = max(0.7, rx)
 		nod = -0.2
+	elseif job == "signal" then
+		-- a new letter every second and a half
+		local function letter(k: number): (number, number)
+			return ({ 0.4, 1.57, 2.4, 3, 0.9 })[k % 5 + 1], ({ 2.4, 0.4, 1.57, 0.9, 3 })[(k * 2 + 1) % 5 + 1]
+		end
+		local k = t / 1.5
+		local l0, r0 = letter(math.floor(k))
+		local l1, r1 = letter(math.floor(k) + 1)
+		local f = math.clamp((k % 1) * 3, 0, 1)
+		lx, rx, lz, rz = 0, 0, -(l0 + (l1 - l0) * f), r0 + (r1 - r0) * f
 	elseif job == "blow" then
 		bodyTurn, nod = 0.35 * sin(t * 0.7), -0.12
 	elseif job == "sell" then
@@ -366,7 +388,7 @@ function Folk.pose(p: Person, now: number): { [string]: CFrame }
 		end
 	end
 	local hold = p.spec.hold
-	if hold == "books" or hold == "tray" then
+	if hold == "books" or hold == "tray" or hold == "crate" then
 		lx, rx, lz, rz = 1.05, 1.05, 0.12, -0.12
 	elseif hold == "pipe" then
 		lx, rx, lz, rz = 1.25, 1.05, 0.4, -0.35

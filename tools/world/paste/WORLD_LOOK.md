@@ -21,7 +21,9 @@ Same for all three: `LightingStyle` Realistic, `PrioritizeLightingQuality` on, `
 **What to look for first**
 
 - Shadows should look blue-violet, not black. Too dark: raise `OutdoorAmbient`. Too grey: raise the blue in it.
-- White walls should not glow. If they do, lower `Brightness` to 2.6 or raise the bloom `Threshold`.
+- White walls should not glow. If they do, lower `Brightness` to 2 or raise the bloom `Threshold`.
+- Street lamps should make small warm pools. A Roblox lamp is at full strength for most of its range, so ours stay near `Brightness` 0.3 and `Range` 20. At 1 they burn cream walls out to white.
+- Neon looks about half again as bright as its colour, so paint it about a third darker than you want to see it.
 - Mountains should fade to pale blue. Too foggy: lower `Density` by 0.04 at a time.
 - The light should come over your left shoulder when you face the barrier. The game checks this and corrects the clock itself.
 - Depth of field only blurs what is more than about 350 studs away. If it looks odd, set `FarIntensity` to 0.
