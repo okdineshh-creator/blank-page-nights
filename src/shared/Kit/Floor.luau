@@ -31,7 +31,7 @@ function Floor.pieces(c: any): { Piece }
 		spots = list
 	end
 	return Shapes.pieces(c.attack, {
-		x = at.X, z = at.Z, face = Shapes.faceTo(0, 0, look.X, look.Z), tx = c.to.X, tz = c.to.Z, hitAt = c.hit, spots = spots, arena = c.arena or 54,
+		x = at.X, z = at.Z, face = Shapes.faceTo(0, 0, look.X, look.Z), tx = c.to.X, tz = c.to.Z, hitAt = c.hit, spots = spots, arena = c.arena or 54, way = c.way,
 	})
 end
 
@@ -59,6 +59,22 @@ local function arrows(d: Draw, cf: CFrame, wide: number, long: number, t: number
 			end
 		end
 	end
+end
+
+-- The way through a ring: a green lane from the ring, wherever it is by now, to the edge.
+local function lane(d: Draw, cf: CFrame, p: Piece, from: number, now: number, alpha: number)
+	local long = p.range - from
+	if long < 1 then
+		return
+	end
+	d:ring(cf * CFrame.new(0, 0.02, 0), p.range, long, CALM, 0.8 * alpha, p.angle)
+	d:ring(cf * CFrame.new(0, 0.05, 0), p.range, LINE * 1.6, SAFE, alpha, p.angle)
+	for side = -1, 1, 2 do
+		d:box(cf * CFrame.Angles(0, math.rad(side * p.angle / 2), 0) * CFrame.new(0, 0.05, -from - long / 2), Vector3.new(LINE * 1.6, 0.06, long), SAFE, alpha)
+	end
+	-- light runs along it, against the ring: come in here
+	local run = (now * 0.9) % 1
+	d:ring(cf * CFrame.new(0, 0.05, 0), p.range - long * run, 0.5, SAFE, 0.8 * alpha * math.min(1, run * 5, (1 - run) * 5), p.angle * 0.8)
 end
 
 -- x: 0 when it appears, 1 when it lands. after: seconds since it landed, below 0 before
@@ -100,16 +116,24 @@ local function mark(d: Draw, p: Piece, now: number, x: number, after: number, fi
 		outline(d, cf, p.radius * pop, p.range, color, edge)
 		d:ring(flat(p.x, p.z, p.face), p.range, 0.5, DANGER, 0.4 * gone, math.min(360, p.angle + 12))
 	elseif p.kind == "ring" then
-		local cf = flat(p.x, p.z)
+		-- a ring with an opening is drawn from behind it, and the opening is a lane of its own
+		local arc = 360 - p.angle
+		local cf = flat(p.x, p.z, p.face + 180)
 		local front = math.clamp((now - p.at) * p.speed, 0, p.range)
-		d:ring(cf, p.range, LINE, DANGER, 0.5 * gone)
+		if p.angle > 0 then
+			lane(d, flat(p.x, p.z, p.face), p, math.max(front, 3), now, (if first then 1 else 0.4) * pop * gone)
+		end
+		d:ring(cf, p.range, LINE, DANGER, 0.5 * gone, arc)
 		if front <= 0 then
+			if p.angle > 0 and first then
+				d:disc(cf, p.range * pop, color, 0.13 + 0.1 * last, arc)
+			end
 			d:disc(cf, math.max(p.radius, 2.4) * pop, color, base + 0.1)
 			d:ring(cf * CFrame.new(0, 0.05, 0), math.max(p.radius, 2.4) * (2.2 - 1.2 * x), LINE, color, edge)
 		else
 			local thick = math.min(p.radius, front)
-			d:ring(cf * CFrame.new(0, 0.05, 0), front, thick, DANGER, 0.55 * gone)
-			d:ring(cf * CFrame.new(0, 0.08, 0), front, LINE, HOT, gone)
+			d:ring(cf * CFrame.new(0, 0.05, 0), front, thick, DANGER, 0.55 * gone, arc)
+			d:ring(cf * CFrame.new(0, 0.08, 0), front, LINE, HOT, gone, arc)
 		end
 	elseif p.kind == "flood" then
 		local cf = flat(p.x, p.z)
@@ -131,7 +155,7 @@ end
 
 -- Draws every blow that is on its way. now: seconds since the attack started. False once all have landed.
 function Floor.warn(d: Draw, now: number, pieces: { Piece }): boolean
-	local busy, shown = false, 0
+	local busy, shown, soon = false, 0, math.huge
 	local spot: string? = nil
 	for i, p in pieces do
 		local still = p.till > p.at -- a piece that moves stays until it arrives
@@ -145,8 +169,11 @@ function Floor.warn(d: Draw, now: number, pieces: { Piece }): boolean
 				if here ~= spot or now > over then
 					spot = here
 					shown += 1
+					soon = math.min(soon, p.at)
 					local x = Ease.at(now, from, math.max(p.at, from + 0.01))
-					mark(d, p, now, x, now - over, shown <= 3 or p.kind == "circle")
+					-- what lands next is drawn strongly, and of two rings only the one that comes first
+					local first = if p.kind == "ring" then shown == 1 else shown <= 3 or p.at <= soon or p.kind == "circle"
+					mark(d, p, now, x, now - over, first)
 				end
 			end
 		end

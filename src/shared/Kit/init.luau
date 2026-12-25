@@ -23,6 +23,7 @@ return {
 	Generic = require(script.Generic),
 	Cloth = require(script.Cloth),
 	Avatar = require(script.Avatar),
+	Stroll = require(script.Stroll),
 	Legs = require(script.Legs),
 	Cutscene = Cutscene,
 	Depth = Depth,

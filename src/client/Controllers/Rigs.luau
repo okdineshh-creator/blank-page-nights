@@ -302,7 +302,12 @@ local function paintAura(self: Rig, dt: number, eye: CFrame, light: boolean?)
 	c.root = if sheet.info.floats then at else CFrame.new(at.X, at.Y, at.Z) * at.Rotation
 	c.face, c.big = pose.face, pose.big
 	-- who looks, and from where. Other people's books and everything else in low detail gets the light version
-	c.eye, c.low = self.lens or eye, light or layer.low or self.detail < 2
+	-- (auras think in the size the model was drawn in, so the camera is brought to the same measure)
+	local from = self.lens or eye
+	if self.scale ~= 1 then
+		from = from.Rotation + at.Position + (from.Position - at.Position) / self.scale
+	end
+	c.eye, c.low = from, light or layer.low or self.detail < 2
 	d.eye, d.low = c.eye, c.low
 	c.power = 0.35 + 0.65 * self.colourNow
 	for _, fn in sheet.auras do

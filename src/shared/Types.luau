@@ -49,6 +49,7 @@ export type Attack = {
 	stun: number?, -- seconds
 	lift: number?, -- a stunned enemy hangs this many studs in the air, moved by Kit.Ease.lift
 	slow: number?, -- 0.5 = half speed for 2 seconds
+	force: number?, -- how hard a body takes it (Kit/Feel), where the kind of attack alone would say something else: 3 throws it
 	busy: number?, -- a beast's special: its own basics wait so many seconds, so that nothing cuts a long move off
 	grip: number?, -- a beast's special: whoever stands where it will land cannot walk or strike for so many seconds, from the start of the move
 	heal: number?, -- share of damage given back as health
@@ -57,6 +58,10 @@ export type Attack = {
 	fx: string?, -- client effect, default = id
 	phase: number?, -- bosses: first phase in which it is used, default 1
 	weight: number?, -- bosses: how often it is picked, default 1
+	turn: number?, -- ring, star: every further blow is turned by so many degrees. A ring with an angle leaves an opening that wide
+	waves: number?, -- star: how often all its lines land, count = how many lines
+	hunt: number?, -- bosses: so many marks one after the other, gap seconds apart, each where the player stands by then
+	leap: boolean?, -- bosses: it jumps to the mark and lands with the blow
 }
 
 -- ───────────────────────── content ─────────────────────────
@@ -110,6 +115,7 @@ export type Boss = {
 	reach: number,
 	phases: { number }, -- health shares that start phase 2, 3: { 0.66, 0.33 }
 	attacks: { Attack },
+	rows: { { string } }, -- how it puts them together in each phase, read by Systems/Bosses
 	lines: { intro: string, fall: string },
 	book: string?, -- captain's own grimoire
 }

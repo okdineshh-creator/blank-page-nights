@@ -10,6 +10,7 @@ local DrawModule = require(Shared.Kit.Draw)
 local Emits = require(Shared.Kit.Emits)
 local Paint = require(Shared.Looks.Areas.Paint)
 local Try = require(Shared.Util.Try)
+local Tempo = require(script.Parent.Tempo)
 
 local Painter = {}
 
@@ -74,7 +75,7 @@ function Painter.home(): Instance
 	return f :: Folder
 end
 
--- shape: ball box cyl wedge
+-- shape: ball box cyl wedge corner
 function Painter.part(shape: string, mat: string, shadow: boolean?): Part
 	local p = Instance.new("Part")
 	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.Massless, p.CastShadow = true, false, false, false, true, shadow == true
@@ -84,6 +85,8 @@ function Painter.part(shape: string, mat: string, shadow: boolean?): Part
 		p.Shape = Enum.PartType.Cylinder
 	elseif shape == "wedge" then
 		p.Shape = Enum.PartType.Wedge
+	elseif shape == "corner" then
+		p.Shape = Enum.PartType.CornerWedge
 	elseif shape == "ball" then
 		if mat == "field" then
 			p.Shape = Enum.PartType.Ball
@@ -741,7 +744,7 @@ function Painter.pass(dt: number): number
 	elseif Screen and Screen.speed then
 		speed = (Screen :: any).speed()
 	end
-	local real = math.min(dt, 0.25)
+	local real = math.min(dt, 0.25) * Tempo.rate
 	local pass = real * speed
 	if speed < 1 then
 		late = math.min(late + real - pass, 0.2)

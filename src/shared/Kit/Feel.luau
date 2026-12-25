@@ -23,7 +23,9 @@ Feel.Blows = {
 -- for attacks that hit many times: their last beat throws.
 function Feel.power(attack: any, heavy: boolean?, since: number?): number
 	local slot = string.match(attack.id, "%.(%a+)%d*$") or ""
-	if attack.lift then
+	if attack.force then
+		return attack.force
+	elseif attack.lift then
 		return 2 -- it hangs in the air already
 	elseif slot == "ultimate" or slot == "burst" then
 		return 4

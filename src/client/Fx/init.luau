@@ -8,13 +8,15 @@ local Shapes = require(Shared.Rules.Shapes)
 local Try = require(Shared.Util.Try)
 local Controllers = script.Parent:WaitForChild("Controllers")
 local Painter = require(Controllers.Painter)
+local Tempo = require(Controllers.Tempo)
 
-export type Entry = { length: any, draw: any, cues: { any }?, hit: number?, scene: any?, move: any?, after: any?, stay: number?, blows: any? }
+export type Entry = { length: any, draw: any, cues: { any }?, hit: number?, scene: any?, move: any?, after: any?, stay: number?, blows: any?, foes: any? }
 type Cue = { at: number, kind: string, value: any, more: any? }
 type Playing = {
 	id: string, entry: Entry, c: any, t: number, length: number, line: any?, -- line: for scenes with a clock of their own
 	cues: { Cue }, nextCue: number, layer: Painter.Layer?, d: any, began: number, pieces: any?, broken: boolean, mine: boolean,
 	great: boolean, warned: boolean, -- great: the attack of the scene that is on. warned: its marks on the ground are still up
+	loose: boolean?, -- its hold on the enemies failed
 	depth: Kit.Depth?, after: any?, stay: number, -- what stays on the ground after the first blow, and for how long
 }
 
@@ -73,6 +75,26 @@ function Fx.move(id: string, t: number, c: any): CFrame?
 	return if ok and typeof(at) == "CFrame" then at else nil
 end
 
+-- Where an enemy is drawn while an effect has hold of it: lifted, pulled, tilted. at: where it really stands. An entry says it with
+-- foes = function(t, c, at, foe) -> CFrame?   t is the time of its own scene. Only the picture moves, the fight knows nothing of it.
+function Fx.foe(at: CFrame, foe: any): CFrame
+	for _, p in playing do
+		if p.entry.foes and not p.broken and not p.loose and p.t <= p.length then
+			local own: number? = if p.line then Kit.Cutscene.clock(p.line, p.t) else p.t
+			if own then
+				local ok, to = pcall(p.entry.foes, own, p.c, at, foe)
+				if ok and typeof(to) == "CFrame" then
+					at = to
+				elseif not ok then
+					p.loose = true -- it lets go of them for good, the rest of the picture goes on
+					warn("Effect " .. p.id .. " could not hold an enemy: " .. tostring(to))
+				end
+			end
+		end
+	end
+	return at
+end
+
 -- ───────────── cues ─────────────
 -- When each blow of an attack lands, for { "each", ... }.
 local function beats(c: any): (number, number)
@@ -92,13 +114,14 @@ local function cuesOf(entry: Entry, c: any, line: any?): { Cue }
 	end
 	for _, cue in entry.cues or {} do
 		local at = cue[1]
+		local after = cue.after or 0 -- { "hit", "sound", "dob.boom", after = 0.4 }: so long after the blow, or before it
 		if at == "hit" then
-			add(c.hit, cue)
+			add(math.max(0, c.hit + after), cue)
 		elseif at == "each" or at == "last" then
 			local n, gap = beats(c)
 			n = math.min(n, 16)
 			for i = if at == "each" then 1 else n, n do
-				add(c.hit + (i - 1) * gap, cue)
+				add(math.max(0, c.hit + (i - 1) * gap + after), cue)
 			end
 		elseif type(at) == "number" then
 			local when: number = at
@@ -248,7 +271,7 @@ function Fx.play(id: string, c: any, scene: any?): () -> ()
 	end
 	local one: Playing = {
 		id = id, entry = entry, c = c, t = 0, length = length, line = line, cues = cues, nextCue = 1,
-		layer = (paint :: any).layer, d = (paint :: any).d, began = os.clock(), pieces = pieces, broken = false, mine = c.mine == true or c.enemy == true,
+		layer = (paint :: any).layer, d = (paint :: any).d, began = Tempo.clock(), pieces = pieces, broken = false, mine = c.mine == true or c.enemy == true,
 		great = scene ~= nil, warned = pieces ~= nil,
 		depth = depth, after = after, stay = stay,
 	}
@@ -298,7 +321,7 @@ local function show(p: Playing, dt: number, camera: CFrame): boolean
 	local d = p.d
 	d.low, d.eye = layer.low, camera
 	-- warnings run on the real clock: they must not wait for a hit-stop
-	p.warned = p.pieces ~= nil and Kit.Floor.warn(d, os.clock() - p.began, p.pieces)
+	p.warned = p.pieces ~= nil and Kit.Floor.warn(d, Tempo.clock() - p.began, p.pieces)
 	if t <= p.length and not p.broken then
 		local own: number? = if p.line then Kit.Cutscene.clock(p.line, t) else t
 		if own then

@@ -13,7 +13,7 @@ local Blaze = require(script.Parent.Blaze)
 local DrawModule = require(script.Parent.Draw)
 
 type D = DrawModule.Draw
-export type Style = { shell: string, dark: Color3, glow: Color3, hot: Color3, title: string? }
+export type Style = { shell: string, dark: Color3, glow: Color3, hot: Color3, title: string?, still: boolean? } -- still: the Kid does not spin into it
 export type Cast = {
 	root: CFrame, -- on the ground where the Adult stands, turned the way it looks
 	from: CFrame, -- where the Kid hung when it began
@@ -61,7 +61,7 @@ function Change.kid(t: number, c: Cast): CFrame
 	local lift = UP * c.tall * 0.22 * Ease.bump(x)
 	local shiver = math.max(0, t - 0.3) * 0.08
 	local p = a:Lerp(b, x) + lift + Vector3.new(sin(t * 61) * shiver, 0, cos(t * 53) * shiver)
-	return CFrame.new(p) * c.from.Rotation:Lerp(c.root.Rotation, Ease.smooth(Ease.at(t, 0, 0.3))) * CFrame.Angles(0, TAU * Ease.inCubic(Ease.at(t, 0.5, 1)), 0)
+	return CFrame.new(p) * c.from.Rotation:Lerp(c.root.Rotation, Ease.smooth(Ease.at(t, 0, 0.3))) * CFrame.Angles(0, if c.style.still then 0 else TAU * Ease.inCubic(Ease.at(t, 0.5, 1)), 0)
 end
 
 -- ───── the shell ─────

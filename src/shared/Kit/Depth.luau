@@ -58,6 +58,9 @@ function Depth.of(id: string, short: boolean?): Depth
 	end
 	local beast = Content.beast[string.match(id, "^(.-)%.ultimate$") or ""]
 	if beast then
+		if (beast :: any).depth then -- one whose scene is longer brings its own numbers in its row
+			return (beast :: any).depth
+		end
 		return if (beast :: any).rank == "DEVIL" then Depth.By.devil else Depth.By[beast.rarity] or Depth.By.rare
 	end
 	return Depth.Burst

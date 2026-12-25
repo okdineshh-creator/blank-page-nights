@@ -22,7 +22,7 @@ export type Opts = {
 	long: number?, -- only for curve: how far the pieces overlap. 2.5 shows soft rings, 4 is smooth
 }
 export type Shape = {
-	kind: string, -- box ball cyl wedge cone
+	kind: string, -- box ball cyl wedge corner cone
 	bone: number,
 	size: Vector3,
 	offset: CFrame,
@@ -222,6 +222,10 @@ end
 -- Ramp: tall at the back (+z), slope faces up and forward.
 function Sheet.wedge(self: Builder, bone: string, size: V, at: V?, color: string, o: Opts?)
 	add(self, "wedge", bone, size, at, color, o)
+end
+-- A real point in one part: a square foot, its tip above the corner at +x and -z. Claws, thorns, teeth. Looks/Ten has thorn, which lays it.
+function Sheet.corner(self: Builder, bone: string, size: V, at: V?, color: string, o: Opts?)
+	add(self, "corner", bone, size, at, color, o)
 end
 
 -- Pointed shape: horns, teeth, icicles, flames. Base at `at`, point along its own +y.
