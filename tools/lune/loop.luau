@@ -655,9 +655,9 @@ end
 
 -- ───────────────────────── the film ─────────────────────────
 
-for _, event in { "enter", "gate", "round", "clear", "drop", "follow", "take", "over", "leave" } do -- what happens when, to choose the length of a film
+for _, event in { "enter", "gate", "round", "clear", "drop", "follow", "take", "over", "leave", "phase", "open", "ultimate", "down" } do -- what happens when, to choose the length of a film
 	Run.on(event, function(e)
-		print(string.format("%6.2f  %s %s", if began < math.huge then filmed() else sim.now - start - 1000, event, tostring(e.kind or e.how or (e.ids and #e.ids) or (e.list and #e.list) or "")))
+		print(string.format("%6.2f  %s %s", if began < math.huge then filmed() else sim.now - start - 1000, event, tostring(e.kind or e.how or e.attack or (e.ids and #e.ids) or (e.list and #e.list) or "")))
 	end)
 end
 
