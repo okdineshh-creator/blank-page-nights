@@ -116,7 +116,9 @@ local function aim(at: Vector3, view: any): (Vector3?, boolean)
 	if Run.phase == "gate" and Goals.beastFirst(view) then
 		return signs.forge, true
 	elseif Run.phase == "gate" then
-		return Run.front(), true
+		-- too weak for what comes next: the line leads back to what makes the player stronger, where it can be reached on foot
+		local home = if Run.gate and Run.gate.weak and Run.round and Run.area == HUB.id then signs[whereTo(view)] else nil
+		return if home then climb(at, home) else Run.front(), true
 	elseif Run.phase == "fight" and centre then
 		return if apart(at, centre) > Run.radius - 2 then centre else nil, true -- outside the circle: back into it
 	elseif Run.phase == "hub" then
@@ -290,7 +292,7 @@ local function atWall(view: any): string?
 	elseif fresh("loot", 5) then
 		return "loot"
 	end
-	return if waves <= 3 then "choice" else nil
+	return if waves <= 3 and not (Run.gate and Run.gate.weak) then "choice" else nil
 end
 
 local function inFight(): string?

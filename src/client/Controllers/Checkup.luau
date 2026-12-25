@@ -75,13 +75,12 @@ local function stand(at: Vector3)
 	end
 end
 
--- breaks the wall in front and waits for the wave behind it
+-- walks through the barrier in front and waits for the wave behind it
 local function toFight(): string?
 	local came = hold(15, function()
 		local front = Run.front()
 		if Run.phase == "gate" and front then
 			stand(front)
-			Actions.breakWall()
 		end
 		return Run.phase == "fight"
 	end)

@@ -1,5 +1,5 @@
 --!strict
--- The run this player is in, as their phone sees it: enemies, walls, health, cooldowns, and every event in order.
+-- The run this player is in, as their phone sees it: enemies, barriers, health, cooldowns, and every event in order.
 -- Moves the enemy models and starts every attack's effect. Others read the fields and listen with Run.on.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +13,7 @@ local Ease = require(Shared.Kit.Ease)
 local Feel = require(Shared.Kit.Feel)
 local Net = require(Shared.Net)
 local Path = require(Shared.Rules.Path)
+local Rounds = require(Shared.Rules.Rounds)
 local Shapes = require(Shared.Rules.Shapes)
 local Try = require(Shared.Util.Try)
 local Types = require(Shared.Types)
@@ -23,9 +24,13 @@ local State = require(script.Parent.State)
 
 type Sample = { t: number, x: number, z: number, face: number, state: number }
 
+-- A barrier: where it stands, and what the round behind it asks for. next = it leads into the next level
+export type Wall = { n: number, x: number, z: number, face: number, width: number, height: number, recommended: number, round: number, boss: string?, next: boolean? }
+
 export type Foe = {
 	id: number, kind: string, content: string, name: string, pos: Vector3, face: number,
 	hp: number, max: number, boss: boolean, rig: any, state: number,
+	size: number?, -- so many times as big as usual
 	track: { Sample }, hang: { at: number, time: number, height: number }?, color: Types.Element,
 	act: Pose.Act?, -- a wild beast's own move during an attack
 	fires: { () -> () }?, -- puts out the ground it set on fire
@@ -33,14 +38,19 @@ export type Foe = {
 
 local BEHIND = 0.14 -- seconds the picture runs behind the server, so movement is smooth
 local GONE = 1.2 -- seconds a fallen enemy stays
+local HIGH = 17 -- how high a barrier stands
+local BEFORE, BEYOND = 8, 12 -- studs: where to walk while a barrier is whole, and once it has burst
 
 local me = Players.LocalPlayer
 
 local Run = {
 	area = nil :: string?, phase = "hub", -- hub gate fight down
 	level = 1, tier = 1, index = 1, count = 1, bonus = 0, -- only during a run
-	gate = nil :: any, -- the last "gate" event while its wall stands
-	barrier = nil :: any, -- that wall: { id, hp, max, crack, pos }
+	gate = nil :: any, -- between two rounds: the last "gate" event, what waits behind the next barrier. open = it has burst
+	barrier = nil :: any, -- the barrier behind this round: { hp, max, crack, pos }, hp = the share of the round's health that is left
+	-- the barriers that still stand, in the order the player meets them. "walls" says when this changes. In the lobby it is
+	-- the first one of the level behind the door
+	walls = {} :: { Wall },
 	round = nil :: any, me = { hp = 1, max = 1 },
 	enemies = {} :: { [number]: Foe }, boss = nil :: Foe?,
 	small = {} :: { [number]: Foe }, -- the little ones that pour in: not counted, no bar, nothing to aim at
@@ -51,7 +61,8 @@ local Run = {
 	-- (no place while the next level is on its way)
 	race = nil :: { from: number, waves: number, x: number?, z: number? }?,
 }
-local origin = Vector3.zero -- enemy places arrive relative to this
+local origin = Vector3.zero -- enemy places arrive relative to this, the middle of the circle that is fought in
+local asked: { number } = {} -- what every barrier of this level asks for
 
 local listeners: { [string]: { (any) -> () } } = {}
 local Rigs: any, Fx: any, Stage: any, Screen: any = nil, nil, nil, nil
@@ -71,25 +82,27 @@ function Run.on(event: string, fn: (any) -> ()): () -> ()
 	end
 end
 
--- Where to walk next to get somewhere in this level: between two circles the way leads through the gap of their wall.
+-- Where to walk next to get somewhere in this level: between two circles the way leads through the gap of their barrier.
 function Run.way(at: Vector3, to: Vector3): Vector3
 	local area = if Run.area then Content.area[Run.area] else nil
 	if not area then
 		return to
 	end
 	local o = area.origin
-	local x, z = Path.next(at.X - o.x, at.Z - o.z, to.X - o.x, to.Z - o.z)
+	local x, z = Path.next(at.X - o.x, at.Z - o.z, to.X - o.x, to.Z - o.z, area)
 	return Vector3.new(o.x + x, 0, o.z + z)
 end
 
--- The spot in front of the wall that stands now, or nil if there is no way on.
+-- Between two rounds, where the way on leads: up to the barrier, and once it has burst through it. nil = there is no way on,
+-- or auto-farm goes home from here.
 function Run.front(): Vector3?
 	local gate = Run.gate
-	if not gate or gate.shut then
+	if not gate or gate.shut or (gate.stay and Run.auto) then
 		return nil
 	end
 	local dx, dz = Shapes.dir(gate.face)
-	return Vector3.new(gate.x - dx * 11, 0, gate.z - dz * 11)
+	local far = if gate.open then BEYOND else -BEFORE
+	return Vector3.new(gate.x + dx * far, 0, gate.z + dz * far)
 end
 
 local function clock(): number
@@ -120,7 +133,7 @@ end
 local function spawnRig(foe: Foe, at: CFrame): any
 	local rig: any = nil
 	if Rigs then
-		local size = if foe.kind == "beast" and not foe.boss then ANIMAL else nil
+		local size = if foe.kind == "beast" and not foe.boss then ANIMAL * (foe.size or 1) else foe.size
 		local ok, made = pcall(Rigs.spawn, KIND[foe.kind], foe.content, { at = at, detail = if low() then 1 elseif foe.boss then 3 else 2, colour = COLOUR, scale = size })
 		rig = if ok then made else nil
 	end
@@ -144,7 +157,7 @@ local function addFoe(e: any)
 	local name, color = facts(e.kind, e.content)
 	local foe: Foe = {
 		id = e.id, kind = e.kind, content = e.content, name = name, pos = flat(e.x, e.z), face = e.face, hp = e.hp, max = e.max,
-		boss = e.kind ~= "knight" and not e.small, rig = nil, state = Net.State.spawn, track = {}, hang = nil, color = color, act = nil,
+		boss = e.kind ~= "knight" and not e.small, size = e.size, rig = nil, state = Net.State.spawn, track = {}, hang = nil, color = color, act = nil,
 	}
 	foe.rig = spawnRig(foe, stand(foe.pos, foe.face))
 	foe.rig:play(if foe.boss and not (Run.race and Run.round and Run.round.known) then "intro" else "spawn")
@@ -459,6 +472,40 @@ end
 
 local handle: { [string]: (any) -> () } = {}
 
+local function tell(name: string, e: any)
+	for _, heard in table.clone(listeners[name] or {}) do
+		task.spawn(heard, e)
+	end
+end
+
+-- The barriers from round `first` on. asks = what the rounds ask for
+local function walls(area: any, asks: { number }, first: number)
+	local list: { Wall } = {}
+	for n = first, #asks do
+		local wall, round = Path.wall(area, n), area.rounds[n]
+		table.insert(list, {
+			n = n, x = area.origin.x + wall.x, z = area.origin.z + wall.z, face = wall.face, width = wall.width, height = HIGH,
+			recommended = asks[n], round = if round then n else 1, boss = if round then round.boss else nil, next = if round then nil else true,
+		})
+	end
+	Run.walls = list
+	tell("walls", list)
+end
+
+-- In the lobby: what the level behind the door asks for.
+local atDoor = 0
+local function door()
+	local view = State.view
+	if not view or Run.phase ~= "hub" then
+		return
+	end
+	local asks = Rounds.get(math.clamp(view.place, 1, math.max(1, view.level)), 1).recommended
+	if asks ~= atDoor then
+		atDoor = asks
+		walls(Content.areas[1], { asks }, 1)
+	end
+end
+
 local function clearAll()
 	clearFoes()
 	if Fx then
@@ -485,6 +532,8 @@ function handle.enter(e)
 	if Run.race then
 		Run.race = { from = Run.race.from, waves = Run.race.waves }
 	end
+	asked = if e.opening then {} else e.asks or {}
+	walls(Content.area[e.area], asked, 1)
 end
 -- The run is over. "leave" follows when the player is back in the lobby, after a fall three seconds later.
 function handle.over(e)
@@ -502,6 +551,8 @@ function handle.leave(_)
 	end
 	clearAll()
 	Run.area, Run.phase, Run.round, Run.centre, Run.gate, Run.barrier, Run.race = nil, "hub", nil, nil, nil, nil, nil
+	atDoor = 0
+	door()
 end
 function handle.gate(e)
 	Run.phase, Run.gate, Run.bonus, Run.race = "gate", e, e.bonus, e.race
@@ -512,14 +563,18 @@ function handle.gate(e)
 		Run.index, Run.count = e.index, e.count
 	end
 end
+-- It cracks while the round in front of it loses its health, bursts with the last enemy, and is whole again when they return.
 function handle.barrier(e)
-	Run.barrier = { id = e.id, hp = e.hp, max = e.max, crack = e.crack, pos = flat(e.x, e.z) }
-	if e.hp <= 0 then
-		Run.gate = nil
+	Run.barrier = { hp = e.hp, max = e.max, crack = e.crack, pos = flat(e.x, e.z) }
+	local n = if Run.round then Run.round.index + 1 else 1
+	local area = Content.area[Run.area or ""]
+	if area and (e.hp <= 0 or e.crack == 0) then
+		walls(area, asked, if e.hp <= 0 then n + 1 else n)
 	end
 end
 function handle.round(e)
 	clearFoes()
+	origin = flat(e.x, e.z)
 	Run.round, Run.phase, Run.gate, Run.barrier, Run.inside, Run.race = e, "fight", nil, nil, false, e.race
 	Run.index, Run.count, Run.bonus = e.index, e.count, e.bonus
 	Run.centre, Run.radius = flat(e.x, e.z), e.radius
@@ -685,13 +740,7 @@ function handle.cool(e)
 	Run.cool[e.slot] = { ready = os.clock() + e.left, length = e.length }
 end
 
-local function tell(name: string, e: any)
-	for _, heard in table.clone(listeners[name] or {}) do
-		task.spawn(heard, e)
-	end
-end
-
--- The wall is open, but the fight only counts once the player has walked in.
+-- The barrier is open, but the fight only counts once the player has walked in.
 local function lookInside()
 	local character, centre = me.Character, Run.centre
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -734,6 +783,7 @@ function Run.start()
 	(folder:WaitForChild("Run") :: RemoteEvent).OnClientEvent:Connect(take);
 	(folder:WaitForChild("Snap") :: UnreliableRemoteEvent).OnClientEvent:Connect(readSnap);
 	(folder:WaitForChild("Seen") :: UnreliableRemoteEvent).OnClientEvent:Connect(onSeen)
+	State.on("*", door)
 	RunService.RenderStepped:Connect(function(dt)
 		-- a hit-stop holds the picture back for a moment, then it catches up
 		local speed = if Screen and can(Screen, "speed") then Screen.speed() else 1

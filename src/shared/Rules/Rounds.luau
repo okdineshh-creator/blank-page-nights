@@ -1,9 +1,10 @@
 --!strict
--- The rounds of a level: who waits behind each wall, how strong they are and what they pay.
+-- The rounds of a level: who waits behind each barrier, how strong they are and what they pay.
 -- A level is the list of its area, from the first wave to the captain. Levels go on without end, see Rules/Levels.
 local Config = require(script.Parent.Parent.Config)
 local Content = require(script.Parent.Parent.Content)
 local Levels = require(script.Parent.Levels)
+local Path = require(script.Parent.Path)
 
 local Rounds = {}
 
@@ -18,7 +19,7 @@ export type RoundInfo = {
 	beast: string?,
 	enraged: boolean?, -- the mid boss, once a player meets it for the second time
 	recommended: number,
-	circle: number, -- which of the four circles it is fought in
+	circle: number, -- which circle of the area it is fought in, see Rules/Path
 }
 
 function Rounds.count(n: number): number
@@ -43,14 +44,13 @@ local function beastInstead(area: any, tier: number): string?
 	return if tier % 2 == 0 and #list > 0 then list[(tier // 2) % #list + 1] else nil
 end
 
--- The animals that run with the knights: one from the second wave on, two after the mid boss. New players meet the
--- first ones after their first mid boss.
+-- The animal that runs with the knights from the second wave on. New players meet the first one after their first mid boss.
 local function animals(area: any, level: number, index: number): { [string]: number }?
 	local list = Config.Animals[area.id]
 	if not list or index < (if level == 1 then 5 else 2) then
 		return nil
 	end
-	return { [list[(index + level) % #list + 1]] = if index > 4 then 2 else 1 }
+	return { [list[(index + level) % #list + 1]] = 1 }
 end
 
 function Rounds.get(n: number, index: number): RoundInfo
@@ -61,7 +61,7 @@ function Rounds.get(n: number, index: number): RoundInfo
 	local info: RoundInfo = {
 		level = level.n, index = index, count = #area.rounds, kind = round.kind, knights = round.knights, boss = round.boss,
 		recommended = math.floor(level.base * Config.Steps.rounds[index] + 0.5),
-		circle = Config.Path[index],
+		circle = Path.circle(area, index),
 	}
 	if round.kind == "wave" then
 		info.beasts = animals(area, level.n, index)
@@ -76,12 +76,19 @@ function Rounds.get(n: number, index: number): RoundInfo
 	return info
 end
 
--- The extra fight after a captain, while a wild beast that lives here has never been beaten.
+-- A wild beast in the place of the mid boss.
 function Rounds.wild(n: number, beast: string): RoundInfo
-	local last = Rounds.get(n, Rounds.count(n))
-	last.kind, last.boss, last.beast, last.enraged = "wild", nil, beast, nil
-	last.recommended = math.floor(last.recommended * Config.Steps.wild + 0.5)
-	return last
+	local rounds = Levels.get(n).area.rounds
+	local index = #rounds
+	for i, round in rounds do
+		if round.kind == "mid" then
+			index = i
+		end
+	end
+	local info = Rounds.get(n, index)
+	info.kind, info.boss, info.beast, info.enraged = "wild", nil, beast, nil
+	info.recommended = math.floor(info.recommended * Config.Steps.wild + 0.5)
+	return info
 end
 
 function Rounds.unbeaten(profile: any, n: number): string?
@@ -92,6 +99,14 @@ function Rounds.unbeaten(profile: any, n: number): string?
 		end
 	end
 	return nil
+end
+
+-- What this player meets there: in a level they have beaten, a wild beast that they have never beaten takes the place of the
+-- mid boss.
+function Rounds.meet(profile: any, n: number, index: number): RoundInfo
+	local info = Rounds.get(n, index)
+	local beast = if info.kind == "mid" and n <= profile.cleared then Rounds.unbeaten(profile, n) else nil
+	return if beast then Rounds.wild(n, beast) else info
 end
 
 -- How many plain waves a round is worth.

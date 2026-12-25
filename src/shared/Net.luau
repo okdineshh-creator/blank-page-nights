@@ -16,8 +16,7 @@ Net.Requests = {
 	Opening = { args = {}, rate = 1, burst = 3 }, -- the first short fight. view.opening says that it is still to come
 	ChooseClan = { args = { "id" }, rate = 1, burst = 2 },
 	EnterLevel = { args = { "int:1:100000" }, rate = 1, burst = 3 }, -- starts a run
-	Leave = { args = {}, rate = 1, burst = 3 }, -- ends it and goes home. Safe at a wall, giving up during a fight
-	BreakWall = { args = {}, rate = 2, burst = 3 }, -- the book turns to the wall and breaks it
+	Leave = { args = {}, rate = 1, burst = 3 }, -- ends it and goes home. Safe between two rounds, giving up during a fight
 	Cast = { args = { "id", "int:0:65535?" }, rate = 12, burst = 14 }, -- slot, enemy id tapped (or nothing)
 	Dodge = { args = {}, rate = 2, burst = 3 },
 	SetAuto = { args = { "bool" }, rate = 2, burst = 4 },

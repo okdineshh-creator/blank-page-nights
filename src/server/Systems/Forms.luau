@@ -26,11 +26,8 @@ local function fighting(person: Person, was: any): string
 		return "kid"
 	elseif run.phase == "fight" then
 		return "adult"
-	elseif run.phase == "gate" then
-		local _, wall = next(run.fight.foes)
-		if wall and wall.hp < wall.max then -- the first blow against the wall
-			return "adult"
-		end
+	elseif run.phase == "gate" and run.open then -- the barrier has burst, enemies wait behind it
+		return "adult"
 	end
 	return if was == "adult" then "adult" else "kid"
 end

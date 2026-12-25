@@ -1,6 +1,6 @@
 --!strict
--- Walls the scenery does not draw itself: a tall sheet of paper across the way, with a wax seal in the colour of the area.
--- It cracks with every hit and bursts into scraps. Where the world has its own wall (World.seal says so) nothing is drawn.
+-- Barriers the scenery does not draw itself: a tall sheet of paper across the way, with a wax seal in the colour of the area.
+-- It cracks and bursts into scraps. Where the world has its own barrier (World.seal says so) nothing is drawn.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Content = require(Shared.Content)
@@ -39,6 +39,10 @@ local function drop()
 end
 
 local function stand(e: any)
+	local burst: boolean = e.open == true
+	if burst then
+		return
+	end
 	drop()
 	local drawn = World and World.seal
 	if drawn and drawn(e.x, e.z) then
@@ -112,7 +116,7 @@ end
 
 local function hit(e: any)
 	if wall then
-		wall.crack, wall.hitAt = e.crack, if e.hp < e.max then os.clock() else 0
+		wall.crack, wall.hitAt = e.crack, if e.crack > 0 then os.clock() else 0
 		if e.hp <= 0 then
 			wall.burst = os.clock()
 			wall.body.CanCollide = false
@@ -130,7 +134,7 @@ function Gate.start()
 	end
 	Run.on("round", function()
 		if wall and not wall.burst then
-			drop() -- the enemies came back before it was broken
+			drop()
 		end
 	end)
 	Painter.each(6, frame)

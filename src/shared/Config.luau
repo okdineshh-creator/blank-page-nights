@@ -91,10 +91,11 @@ Config.Fight = {
 	getUp = 3, -- after falling, before the lobby
 	back = 25, -- seconds after a won round until the same enemies return
 	breath = 0.2, -- share of health a won round gives back
-	wall = 2.2, -- seconds of damage a wall takes
-	wallReach = 34, -- how close you have to be for a spell to go to the wall
-	wallWait = 1, -- a wall that has just gone up cannot be hit for this long, so the last spell of a fight never breaks it
-	onward = 1.1, -- from the last wall of a level to the next level
+	burst = 0.35, -- from the last enemy of a round to the burst of the barrier behind it: the last blow, a breath, the burst
+	onward = 0.8, -- from the last barrier of a level to the next level
+	-- a wave of few enemies: each of them hits as hard as `of` / their number, at most `most` times, and is `size` bigger for
+	-- every one that is missing
+	few = { of = 5, most = 2.4, size = 0.11 },
 	enemyDamage = 0.55, -- scales every enemy attack
 	maxEnemies = 8,
 	regen = 0.04, -- share of health back each second when not hit for 4 seconds
@@ -145,7 +146,7 @@ Config.Steps = {
 	wild = 1.15, -- the wild beast after a captain = the captain's step times this
 }
 
--- The way through the four circles of an area: 1 middle, 2 left, 3 right, 4 far. Captains wait in the far one.
+-- Only for a land that still has the old shape, four circles: 1 middle, 2 left, 3 right, 4 far. See Rules/Path
 Config.Path = { 1, 3, 1, 2, 1, 3, 1, 4 }
 
 -- Enemies have a fixed strength, so growing stronger is felt. Only somebody weaker gets help. Rules/Adapt
@@ -159,7 +160,8 @@ Config.Race = {
 	ahead = 4, -- so many times as strong as the next round asks for: from here on nobody waits at a wall
 	flight = 0.24, -- a blow needs at most this many seconds to get there
 	enter = 0.2, -- enemies and bosses are there this fast
-	onward = 0.2, -- from the last wall of a level into the next level
+	open = 0.15, -- from the last enemy of a round to the next round: the barrier bursts in that time
+	onward = 0.2, -- from the last barrier of a level into the next level
 	show = 1.4, -- a boss that you have not beaten yet may show itself for this long
 	speed = 84, -- studs a second between two circles, a player walks 20
 	wish = 1.5, -- a button pressed while you dash is remembered this long
@@ -167,7 +169,8 @@ Config.Race = {
 	pay = 0.15, -- a round won in the race takes a seventh of the time and pays this share of its power and ink. Loot falls as always
 }
 
--- The walls of an area, by the circle they lead into; 5 is the way on to the next level. face = the way in, 0 is toward -z.
+-- The first barrier is the same in every land. The others here belong to the old shape too, by the circle they lead into; 5 is
+-- the way on to the next level. face = the way in, 0 is toward -z.
 Config.Walls = {
 	{ x = 0, z = 15, width = 60, face = 0 },
 	{ x = -57.5, z = -60, width = 22, face = 90 },

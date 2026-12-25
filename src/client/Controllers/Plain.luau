@@ -287,9 +287,7 @@ end
 local function menu(gui: Instance, Run: any)
 	local left = list(gui, "Menu", UDim2.new(0, 12, 0, 96), Vector2.zero)
 	local go = button(left, "", function()
-		if Run.phase == "gate" then
-			Actions.breakWall()
-		elseif State.view then
+		if Run.phase ~= "gate" and State.view then
 			Actions.enterLevel(math.min(State.view.place, State.view.level))
 		end
 	end)
@@ -307,7 +305,7 @@ local function menu(gui: Instance, Run: any)
 		if not view then
 			return
 		end
-		go.Text = if Run.phase == "gate" then "Break the wall" else `Go to Level {math.min(view.place, view.level)}`
+		go.Text = if Run.phase == "gate" then "Walk on" else `Go to Level {math.min(view.place, view.level)}`
 		up.Text = `Book level {view.bookLevel}: {Fmt.number(view.bookPrice)} ink`
 		roll.Text = `Roll a book: {Fmt.number(view.rollPrice)} ink`
 		vessel.Text = `Vessel: {view.torn}/{Config.Vessel.pages} pages`
