@@ -217,18 +217,19 @@ return function(s: Kit.Builder)
 	local function puff(): any
 		return J(play, cheeks(-0.6), { Chest = { -8, 22, 0 }, Head = { 20, -22, 0 }, Hips = { -6, 0, 0, 0, -0.1, -0.35 }, BrowL = { 0, 0, 0, 0, 0.12 }, BrowR = { 0, 0, 0, 0, 0.12 } })
 	end
-	local bubbles: { any } = { { 0, {} }, { 0.26, J(play, cheeks(0.2)), "back" } }
-	for _, at in { 0.52, 0.82, 1.12 } do
-		table.insert(bubbles, { at - 0.12, sip(0.6), "out" })
-		table.insert(bubbles, { at, puff(), "in" })
+	-- five of them, half a second apart. The last one is the biggest, and he can hardly hold it
+	local bubbles: { any } = { { 0, {} }, { 0.14, sip(0.4), "back" } }
+	for i = 0, 3 do
+		table.insert(bubbles, { 0.2 + i * 0.5, sip(0.7), "out" })
+		table.insert(bubbles, { 0.32 + i * 0.5, puff(), "in" })
+		table.insert(bubbles, { 0.46 + i * 0.5, puff() })
 	end
-	-- the last one is the biggest, and he can hardly hold it
-	for _, row in { { 1.27, sip(1), "out" }, { 1.4, J(puff(), { Hips = { -12, 0, 0, 0, -0.2, -0.6 } }), "in" }, { 1.5, J(puff(), { Hips = { 8, 0, 0, 0, 0, 0.7 } }), "out" }, { 1.8, sip(0.5) }, { 1.92, puff(), "in" }, { 2.2, sip(0.5) }, { 2.32, puff(), "in" }, { 2.6, J(play, cheeks(0.1)) }, { 3.0, {} } } do
+	for _, row in { { 2.12, sip(1.05), "out" }, { 2.22, sip(1.1) }, { 2.32, J(puff(), { Hips = { -12, 0, 0, 0, -0.2, -0.6 } }), "in" }, { 2.5, J(puff(), { Hips = { 8, 0, 0, 0, 0, 0.7 } }), "out" }, { 2.8, J(play, cheeks(0.1)) }, { 3.1, {} } } do
 		table.insert(bubbles, row)
 	end
 	s:clip("attack1", {
-		length = 3.1, hit = 1.4, keys = Moves.poses(bubbles), faces = { { 0, "open" }, { 0.3, "blink" }, { 1.18, "angry" }, { 1.5, "happy" }, { 2.8, "open" } },
-		cues = { { 0.4, "breath" }, { 0.52, "note" }, { 0.82, "note" }, { 1.12, "note" }, { 1.4, "note" }, { 1.92, "note" }, { 2.32, "note" } },
+		length = 3.1, hit = 1.25, keys = Moves.poses(bubbles), faces = { { 0, "open" }, { 0.16, "blink" }, { 0.32, "angry" }, { 2.4, "happy" }, { 2.9, "open" } },
+		cues = { { 0.32, "note" }, { 0.82, "note" }, { 1.32, "note" }, { 1.82, "note" }, { 2.32, "note" } },
 	})
 
 	-- one breath in, all the way from the toes, and one breath out
@@ -269,17 +270,48 @@ return function(s: Kit.Builder)
 	})
 	local tumble = J(cheeks(-0.3), { Chest = { 14, 0, 0 }, Head = { 20, 0, 0 }, ArmR = { 16, 0, 40 }, ForeR = { -60, 0, 0 }, Pipe = { -48, -7, -20 }, ArmL = { 40, 0, -90 }, LegL = { 60, 0, -24 }, LegR = { 30, 0, 24 } })
 	local sit = J(cheeks(0.2), { Hips = { 14, 0, 0, 0, -4, 0.4 }, Chest = { -10, 0, 0 }, Head = { -8, 0, 0 }, ArmL = { 10, 0, -50 }, ArmR = { 0, 0, 10 }, LegL = { 76, 0, -26 }, LegR = { 76, 0, 26 }, FootL = { 20, 0, -10 }, FootR = { 20, 0, 10 }, Lid = { 30, 0, 0 } })
+	-- the clap throws him head over heels, he drops on his seat, and he is so round that he bounces once more
 	s:clip("attack3", {
-		length = 2.9, hit = 1.1,
+		length = 4.1, hit = 1.2,
 		keys = Moves.poses({
-			{ 0, {} }, { 0.16, J(cheeks(-1), { Hips = { -8, 0, 0, 0, -0.6 }, Chest = { -16, 0, 0 }, LegL = { 30, 0, -14 }, LegR = { 30, 0, 14 } }), "out" }, { 0.4, float(0.5, 1), "back" }, { 0.56, float(0.72, -1) }, { 0.72, float(0.88, 1) }, { 0.86, float(1, -1) }, { 0.97, float(1.08, 0.6) },
-			{ 1.1, clap, "in" }, { 1.17, J(clap, cheeks(-1), { Hips = { -8, 0, 0, 0, 2.4, 0 } }), "out" },
-			-- blown backwards head over heels
-			{ 1.42, J(tumble, { Hips = { 170, 0, 20, 0, 3.6, 0.9 } }), "out" }, { 1.8, J(sit, { Hips = { 374, 0, 0, 0, -4, 0.4 } }), "in" }, { 1.81, sit, "hold" }, { 1.92, J(sit, { Hips = { 8, 0, 0, 0, -3.5, 0.4 }, Lid = { 80, 0, 0 } }), "out" }, { 2.02, J(sit, { Lid = { 0, 0, 0 } }), "in" },
-			{ 2.3, J(sit, { Head = { 14, 0, 8 } }) }, { 2.6, { Hips = { -8, 0, 0, 0, 0.2 }, Chest = { -8, 0, 0 } }, "back" }, { 2.85, {} },
+			{ 0, {} }, { 0.16, J(cheeks(-1), { Hips = { -8, 0, 0, 0, -0.6 }, Chest = { -16, 0, 0 }, LegL = { 30, 0, -14 }, LegR = { 30, 0, 14 } }), "out" }, { 0.42, float(0.5, 1), "back" }, { 0.6, float(0.72, -1) }, { 0.78, float(0.88, 1) }, { 0.94, float(1, -1) }, { 1.06, float(1.08, 0.6) },
+			{ 1.2, clap, "in" }, { 1.27, J(clap, cheeks(-1), { Hips = { -8, 0, 0, 0, 2.4, 0 } }), "out" },
+			{ 1.62, J(tumble, { Hips = { 170, 0, 20, 0, 6.4, 0.9 } }), "out" }, { 2.13, J(sit, { Hips = { 374, 0, 0, 0, -4, 0.4 } }), "in" }, { 2.14, sit, "hold" }, { 2.24, J(sit, cheeks(0.7), { Hips = { 8, 0, 0, 0, -4.2, 0.4 }, Lid = { 80, 0, 0 } }), "out" },
+			{ 2.62, J(tumble, cheeks(0.5), { Hips = { -14, 0, 8, 0, 3.4, 0.4 }, Lid = { 100, 0, 0 } }), "out" }, { 3.08, J(sit, cheeks(0.3), { Lid = { 40, 0, 0 } }), "in" }, { 3.18, J(sit, cheeks(-0.4), { Hips = { 8, 0, 0, 0, -4.3, 0.4 }, Lid = { 80, 0, 0 } }), "out" }, { 3.3, J(sit, { Lid = { 0, 0, 0 } }), "in" },
+			{ 3.5, J(sit, { Head = { 14, 0, 8 } }) }, { 3.8, { Hips = { -8, 0, 0, 0, 0.2 }, Chest = { -8, 0, 0 } }, "back" }, { 4.05, {} },
 		}),
-		faces = { { 0, "blink" }, { 0.5, "hurt" }, { 1.06, "angry" }, { 1.2, "hurt" }, { 1.85, "blink" }, { 2.2, "happy" }, { 2.7, "open" } },
-		cues = { { 0.24, "breath" }, { 0.6, "breath" }, { 1.1, "burst" }, { 1.8, "crash" }, { 2.02, "clank" } },
+		faces = { { 0, "blink" }, { 0.5, "hurt" }, { 1.16, "angry" }, { 1.3, "hurt" }, { 2.2, "blink" }, { 2.4, "hurt" }, { 3.2, "happy" }, { 3.9, "open" } },
+		cues = { { 0.24, "breath" }, { 0.6, "breath" }, { 1.2, "burst" }, { 2.13, "crash" }, { 3.08, "crash" }, { 3.3, "clank" } },
+	})
+	-- breathes in until his feet leave the floor, sails over there like a ball, and bursts. After that he is flat
+	local function ball(k: number, turn: number, up: number): any
+		return J(float(k, 0), { Hips = { turn, 0, 0, 0, -3 * k, 0 }, Root = { 0, 0, 0, 0, up }, LegL = { 40, 0, -20 }, LegR = { 40, 0, 20 } })
+	end
+	local empty = J(cheeks(-1), lips(0.3), { Hips = { 24, 0, 0, 0, -2.6, 0.2 }, Chest = { 34, 0, 0 }, Head = { 26, 0, 0 }, ArmL = { 30, 0, -40 }, ArmR = { 10, 0, 16 }, LegL = { 56, 0, -26 }, LegR = { 50, 0, 26 }, FootL = { -30, 0, -10 }, FootR = { -30, 0, 10 }, Lid = { 110, 0, 0 } })
+	s:clip("attack4", {
+		length = 3.1, hit = 1.4,
+		keys = Moves.poses({
+			{ 0, {} }, { 0.16, J(cheeks(-1), lips(0.4), { Hips = { -8, 0, 0, 0, -0.7 }, Chest = { -20, 0, 0 }, Head = { -12, 0, 0 }, LegL = { 30, 0, -14 }, LegR = { 30, 0, 14 } }), "out" },
+			{ 0.4, float(0.5, 0.6), "back" }, { 0.52, float(0.46, -0.4) }, { 0.72, float(0.9, 0.6), "back" }, { 0.86, J(float(1.1, 0), { Hips = { 10, 0, 0, 0, -3.9, 0 }, LegL = { 50, 0, -20 }, LegR = { 50, 0, 20 } }), "in" },
+			{ 1.14, ball(1.3, -190, 11), "out" }, { 1.38, ball(1.42, -352, 0.6), "in" }, { 1.4, J(ball(1.42, 0, 0), { Hips = { 0, 0, 0, 0, -1.6, 0 } }), "hold" },
+			{ 1.48, empty, "out" }, { 1.62, J(empty, { Hips = { -6, 0, 0, 0, 0.5, 0 }, Lid = { -30, 0, 0 } }) }, { 1.78, J(empty, { Hips = { 4, 0, 0, 0, -0.2, 0 } }) }, { 2.2, J(empty, { Head = { -10, 0, 8 }, Lid = { -60, 0, 0 } }) },
+			{ 2.6, J(cheeks(0.3), { Hips = { -6, 0, 0, 0, 0.1 }, Chest = { -6, 0, 0 } }), "back" }, { 3.05, {} },
+		}),
+		faces = { { 0, "blink" }, { 0.4, "hurt" }, { 0.86, "angry" }, { 1.42, "hurt" }, { 2.1, "blink" }, { 2.6, "open" } },
+		cues = { { 0.2, "breath" }, { 0.5, "breath" }, { 0.86, "whoosh" }, { 1.4, "burst" }, { 1.62, "clank" } },
+	})
+	-- not a breath left in him: he sits where he is, his cheeks hang, and every try to fill them whistles out again
+	local function flop(k: number, nod: number, up: number?): any
+		return J(sit, cheeks(k), { Hips = { 10, 0, 0, 0, (up or 0) - 4, 0.4 }, Chest = { 26 - 12 * math.max(0, k), 0, 0 }, Head = { nod, 0, nod * 0.4 }, ArmR = { 10, 0, 6 }, Lid = { if k < 0 then 40 else 0, 0, 0 } })
+	end
+	s:clip("tired", {
+		length = 2.5, fade = 0.06,
+		keys = Moves.poses({
+			{ 0, {} }, { 0.12, J(cheeks(-0.6), { Hips = { -10, 0, 0, 0, 0.5 }, ArmL = { 60, 0, -60 }, Head = { -10, 0, 0 } }), "out" }, { 0.36, flop(-0.9, 34), "in" }, { 0.46, flop(-0.7, 26, 0.5), "out" }, { 0.58, flop(-0.8, 34), "in" },
+			{ 0.86, flop(0.45, 12) }, { 1.12, flop(-0.9, 36) }, { 1.42, flop(0.5, 10) }, { 1.7, flop(-0.9, 36) }, { 1.92, flop(-0.2, 30) }, { 2.2, J(cheeks(0.4), { Hips = { -8, 0, 0, 0, 0.3 }, Chest = { -10, 0, 0 } }), "back" }, { 2.48, {} },
+		}),
+		waves = { { "CheekL", "z", 0.12, 0.14 }, { "CheekR", "z", 0.12, 0.14, 0.5 } },
+		faces = { { 0, "hurt" }, { 0.5, "blink" }, { 0.86, "hurt" }, { 2.1, "angry" }, { 2.4, "open" } }, cues = { { 0.36, "crash" }, { 0.8, "breath" }, { 1.38, "breath" }, { 2.2, "clank" } },
 	})
 
 	-- floats down like a paper lantern and lets the air out

@@ -1,5 +1,6 @@
 --!strict
--- What the Kite Duke's attacks look like: strings that stab down from the storm, lightning led by a thread, a kite that falls like a spear, a wall of rain.
+-- What the Kite Duke's attacks look like: strings that stab down from the storm, lightning led by a thread, a kite that falls like a spear,
+-- a wall of rain, and a wheel of strings that turns while lightning runs along it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Blow = require(script.Parent.Parts.blow)
@@ -43,75 +44,74 @@ end
 
 return {
 	["kiteDuke.strings"] = {
-		length = 2.6,
+		length = 1.8,
 		draw = function(d: any, t: number, c: any)
-			local a = c.attack
+			local a, i = c.attack, c.n or 1
 			local way = aim(c)
+			local since = t - c.hit
+			if since < -0.45 or since > 0.5 then
+				return
+			end
 			local n = if d.low then 4 else 7
-			for i = 0, a.count - 1 do
-				local since = t - c.hit - i * a.gap
-				if since > -0.4 and since < 0.5 then
-					local ready = Ease.at(since, -0.4, -0.1)
-					local down = Ease.inCubic(Ease.at(since, -0.09, 0))
-					local fade = 1 - Ease.at(since, 0.16, 0.5)
-					local last: Vector3? = nil
-					for k = 1, n do
-						-- a needle on a string: it hangs over the lane, then stabs
-						local side = ((k + i) % 2 * 2 - 1) * a.radius * 0.45
-						local floor = way * CFrame.new(side, 0, -a.range * k / n)
-						local up = 5.5 * (1 - down) + 1.6 * (1 - ready)
-						local tip = (floor * CFrame.new(0, up + 0.1, 0)).Position
-						local top = (floor * CFrame.new(-side * 2, 24, a.range * 0.16)).Position
-						thread(d, top, tip, 0.07 + 0.12 * down * fade, ready * fade)
-						d:cone(CFrame.new(tip + Vector3.new(0, 1.7, 0)) * CFrame.Angles(math.pi, 0, 0), 0.34 * fade + 0.02, 1.7, STORM, ready * fade)
-						if since > 0 then
-							-- the strings jump into each other along the floor
-							local here = (floor * CFrame.new(0, 0.7, 0)).Position
-							local from = last or (way * CFrame.new(0, 0.7, -2)).Position
-							Blow.bolt(d, from, here, 0.3 * fade, BOLT, fade, t, c.seed + k)
-							Blow.arc(d, CFrame.new((floor * CFrame.new(0, 0.4, 0)).Position) * CFrame.Angles(0, k * 2.4, 0), 0.6 + a.radius * Ease.outCubic(Ease.at(since, 0, 0.36)), 0, 2.6, 0.8 * fade, THREAD, fade, "soft")
-							last = here
-							if k % 2 == 0 and not d.low then
-								d:sparks(floor * CFrame.new(0, 0.3, 0), since, { n = 4, seed = c.seed + k + i * 9, color = PALE, color2 = STORM, speed = 13, spread = 0.6, gravity = 30, size = 0.24, long = 2, life = 0.5 })
-							end
-						end
-					end
-					if since > 0 then
-						Blow.lane(d, way.Position, (way * CFrame.new(0, 0, -a.range)).Position, since, a.radius, "storm")
-						d:light((way * CFrame.new(0, 3, -a.range * 0.35)).Position, STORM, 30, 1.2 * fade)
+			local ready = Ease.at(since, -0.45, -0.12)
+			local down = Ease.inCubic(Ease.at(since, -0.09, 0))
+			local fade = 1 - Ease.at(since, 0.16, 0.5)
+			local last: Vector3? = nil
+			for k = 1, n do
+				-- a needle on a string: it hangs over the lane, then stabs
+				local side = ((k + i) % 2 * 2 - 1) * a.radius * 0.45
+				local floor = way * CFrame.new(side, 0, -a.range * k / n)
+				local up = 5.5 * (1 - down) + 1.6 * (1 - ready)
+				local tip = (floor * CFrame.new(0, up + 0.1, 0)).Position
+				local top = (floor * CFrame.new(-side * 2, 24, a.range * 0.16)).Position
+				thread(d, top, tip, 0.07 + 0.12 * down * fade, ready * fade)
+				d:cone(CFrame.new(tip + Vector3.new(0, 1.7, 0)) * CFrame.Angles(math.pi, 0, 0), 0.34 * fade + 0.02, 1.7, STORM, ready * fade)
+				if since > 0 then
+					-- the strings jump into each other along the floor
+					local here = (floor * CFrame.new(0, 0.7, 0)).Position
+					local from = last or (way * CFrame.new(0, 0.7, -2)).Position
+					Blow.bolt(d, from, here, 0.3 * fade, BOLT, fade, t, c.seed + k)
+					Blow.arc(d, CFrame.new((floor * CFrame.new(0, 0.4, 0)).Position) * CFrame.Angles(0, k * 2.4, 0), 0.6 + a.radius * Ease.outCubic(Ease.at(since, 0, 0.36)), 0, 2.6, 0.8 * fade, THREAD, fade, "soft")
+					last = here
+					if k % 2 == 0 and not d.low then
+						d:sparks(floor * CFrame.new(0, 0.3, 0), since, { n = 4, seed = c.seed + k + i * 9, color = PALE, color2 = STORM, speed = 13, spread = 0.6, gravity = 30, size = 0.24, long = 2, life = 0.5 })
 					end
 				end
 			end
+			if since > 0 then
+				Blow.lane(d, way.Position, (way * CFrame.new(0, 0, -a.range)).Position, since, a.radius, "storm")
+				d:light((way * CFrame.new(0, 3, -a.range * 0.35)).Position, STORM, 30, 1.2 * fade)
+			end
 		end,
-		cues = { { 0.45, "sound", "kiteDuke.tighten" }, { "each", "sound", "kiteDuke.stab" }, { "each", "shake", 0.28 }, { "hit", "stop", 0.05 } },
+		cues = { { "hit", "sound", "kiteDuke.tighten", after = -0.5 }, { "hit", "sound", "kiteDuke.stab" }, { "hit", "shake", 0.3 } },
 	},
 
 	["kiteDuke.bolts"] = {
-		length = 3.4,
+		length = 2.6,
 		draw = function(d: any, t: number, c: any)
-			local a = c.attack
-			-- the storm drinks from his sword first
-			local from = c.from.Position
-			local pull = Ease.at(t, 0.6, c.hit) * (1 - Ease.at(t, 2.5, 2.75))
-			if pull > 0 then
-				Blow.bolt(d, from + Vector3.new(3 * math.sin(math.floor(t * 9)), 20, 3 * math.cos(math.floor(t * 7))), from, 0.36 * pull, BOLT, pull, t, c.seed)
-				d:light(from, STORM, 16, 0.9 * pull)
-			end
-			for i, spot in c.spots do
-				local since = t - c.hit - (i - 1) * a.gap
-				if since > -0.55 and since < 0 then
-					-- a thread finds the place, the ring closes on it
-					local x = Ease.at(since, -0.55, 0)
-					thread(d, spot + Vector3.new(0, 30, 0), spot + Vector3.new(0, 30 * (1 - Ease.outCubic(x)), 0), 0.14, 0.4 + 0.5 * x)
-					d:ring(CFrame.new(spot + Vector3.new(0, 0.14, 0)), a.radius * (1 - 0.8 * x), 0.2, STORM, x)
-				elseif since >= 0 and since < 1.3 then
-					strike(d, spot, since, a.radius, c.seed + i * 11)
-					local burn = 1 - Ease.at(since, 0.3, 1.3)
-					d:disc(CFrame.new(spot + Vector3.new(0, 0.1, 0)), a.radius * 0.55, NIGHT, 0.55 * burn)
+			local a, i = c.attack, c.n or 1
+			local spot: Vector3 = c.to
+			local since = t - c.hit
+			-- the storm drinks from his sword as long as bolts are to come
+			if i == 1 then
+				local from = c.from.Position
+				local pull = Ease.at(t, 0.5, c.hit) * (1 - Ease.at(since, (a.hunt or 1) * a.gap - 0.2, (a.hunt or 1) * a.gap + 0.05))
+				if pull > 0 then
+					Blow.bolt(d, from + Vector3.new(3 * math.sin(math.floor(t * 9)), 20, 3 * math.cos(math.floor(t * 7))), from, 0.36 * pull, BOLT, pull, t, c.seed)
+					d:light(from, STORM, 16, 0.9 * pull)
 				end
 			end
+			if since > -0.6 and since < 0 then
+				-- a thread finds the place, the ring closes on it
+				local x = Ease.at(since, -0.6, 0)
+				thread(d, spot + Vector3.new(0, 30, 0), spot + Vector3.new(0, 30 * (1 - Ease.outCubic(x)), 0), 0.16, 0.4 + 0.5 * x)
+				d:ring(CFrame.new(spot + Vector3.new(0, 0.44, 0)), a.radius * (1 - 0.8 * x), 0.24, STORM, x)
+			elseif since >= 0 and since < 1.3 then
+				strike(d, spot, since, a.radius, c.seed + i * 11)
+				d:disc(CFrame.new(spot + Vector3.new(0, 0.1, 0)), a.radius * 0.55, NIGHT, 0.55 * (1 - Ease.at(since, 0.3, 1.3)))
+			end
 		end,
-		cues = { { 0.6, "sound", "kiteDuke.call" }, { "each", "sound", "kiteDuke.bolt" }, { "each", "shake", 0.2 }, { "hit", "flash", 0.15 } },
+		cues = { { "hit", "sound", "kiteDuke.call", after = -0.4 }, { "hit", "sound", "kiteDuke.bolt" }, { "hit", "shake", 0.22 } },
 	},
 
 	["kiteDuke.dive"] = {
@@ -178,7 +178,7 @@ return {
 			end
 			d:light(at + Vector3.new(0, 5, 0), STORM, 40, 2 * (1 - Ease.at(since, 0.05, 0.7)))
 		end,
-		cues = { { 0.36, "sound", "kiteDuke.release" }, { 1.2, "sound", "kiteDuke.fall" }, { "hit", "sound", "kiteDuke.crash" }, { "hit", "stop", 0.07 }, { "hit", "flash", 0.35 }, { "hit", "shake", 0.7 } },
+		cues = { { "hit", "sound", "kiteDuke.release", after = -1.14 }, { "hit", "sound", "kiteDuke.fall", after = -0.3 }, { "hit", "sound", "kiteDuke.crash" }, { "hit", "stop", 0.07 }, { "hit", "flash", 0.35 }, { "hit", "shake", 0.7 } },
 	},
 
 	["kiteDuke.wall"] = {
@@ -244,6 +244,74 @@ return {
 				d:ring(way * CFrame.new(0, 0.2, 0), 2 + 16 * Ease.outCubic(last), 1 * (1 - last) + 0.02, STORM, 1 - last)
 			end
 		end,
-		cues = { { 0.4, "sound", "kiteDuke.gather" }, { "hit", "sound", "kiteDuke.wall" }, { "hit", "stop", 0.08 }, { "hit", "impact", 0.06 }, { "hit", "flash", 0.35 }, { "hit", "shake", 0.8 }, { 2.4, "shake", 0.4 }, { 3.5, "sound", "kiteDuke.break" }, { 3.5, "shake", 0.6 } },
+		cues = { { "hit", "sound", "kiteDuke.gather", after = -0.9 }, { "hit", "sound", "kiteDuke.wall" }, { "hit", "stop", 0.08 }, { "hit", "impact", 0.06 }, { "hit", "flash", 0.35 }, { "hit", "shake", 0.8 }, { "hit", "shake", 0.4, after = 1.1 }, { "hit", "sound", "kiteDuke.break", after = 2.2 }, { "hit", "shake", 0.6, after = 2.2 } },
+	},
+	-- the wheel: five strings run from the storm above him down to the edge, like the ribs of an umbrella. Lightning runs along the
+	-- floor under them, the umbrella turns a little, and again
+	["kiteDuke.wheel"] = {
+		length = 5.6,
+		draw = function(d: any, t: number, c: any)
+			local a = c.attack
+			local waves = a.waves or 1
+			local rays = Blow.rays(c)
+			local mid = c.root.Position + Vector3.new(0, 0.45, 0)
+			local hub = mid + Vector3.new(0, 30, 0)
+			local since = t - c.hit
+			local over = Ease.at(since - (waves - 1) * a.gap, 0.25, 0.7)
+			local shown = Ease.outCubic(Ease.at(t, 0.15, 0.9)) * (1 - over)
+			-- which wave comes next, and how far the strings have turned towards it
+			local wave = math.clamp(math.floor(since / a.gap) + 2, 1, waves)
+			local turned = if wave == 1 then 1 else Ease.back(Ease.at((since % a.gap) / a.gap, 0.12, 0.7))
+			if shown > 0.02 then
+				-- the storm above: a wheel of cloud light with five spokes
+				for i = 0, if d.low then 1 else 3 do
+					d:ring(CFrame.new(hub) * CFrame.Angles(0, t * (2.4 - 0.5 * i), 0), (5 + 4.5 * i) * shown, 0.9 - 0.15 * i, if i % 2 == 0 then STORM else DEEP, 0.75 * shown, 250)
+				end
+				for i = 1, a.count do
+					local new, old = rays[(wave - 1) * a.count + i], rays[(math.max(1, wave - 1) - 1) * a.count + i]
+					local way = old.at:Lerp(new.at, turned)
+					local foot = (way * CFrame.new(0, 0.6, -a.range * 0.96 * shown)).Position
+					local spoke = (CFrame.new(0, 30, 0) * way * CFrame.new(0, 0, -11 * shown)).Position
+					d:lick(hub, hub:Lerp(spoke, 0.5), spoke, foot, 0.26, 0.2, THREAD, LINE, 0.95 * shown, "hard")
+					-- a needle at its end draws the line on the floor
+					d:cone(CFrame.new(foot + Vector3.new(0, 2.4, 0)) * CFrame.Angles(math.pi, 0, 0), 0.5 * shown, 2.6, PALE, shown)
+					if not d.low then
+						thread(d, mid + Vector3.new(0, 0.3, 0), foot, 0.12, 0.5 * shown)
+					end
+				end
+				d:light(hub, STORM, 40, 0.8 * shown)
+			end
+			for i, ray in rays do
+				local late = t - ray.hit
+				if late > 0 and late < 0.6 then
+					local run = Ease.outQuad(math.min(1, late / 0.12))
+					local fade = 1 - Ease.at(late, 0.14, 0.6)
+					local from, to = (ray.at * CFrame.new(0, 1.1, -3)).Position, (ray.at * CFrame.new(0, 1.1, -3 - (a.range - 3) * run)).Position
+					Blow.bolt(d, from, to, 0.75 * fade, BOLT, fade, t, c.seed + i)
+					-- a curtain of light hangs between the string and the floor
+					local high = 11 * fade
+					for k = 1, if d.low then 2 else 4 do
+						local at = from:Lerp(to, (k - 0.4) / 4)
+						d:box(CFrame.lookAt(at + Vector3.new(0, high / 2, 0), to + Vector3.new(0, high / 2, 0)), Vector3.new(0.16, high * (1 - 0.12 * k), (a.range - 3) * run / 4 * 0.9), if k % 2 == 0 then DEEP else STORM, 0.5 * fade)
+					end
+					Blow.lane(d, ray.at.Position, (ray.at * CFrame.new(0, 0, -a.range)).Position, late, a.radius, "storm")
+					if not d.low or i % 2 == 0 then
+						d:sparks(ray.at * CFrame.new(0, 0.4, -a.range * 0.5), late, { n = 5, seed = c.seed + i, color = PALE, color2 = STORM, speed = 17, spread = 0.7, gravity = 32, size = 0.28, long = 2.4, life = 0.6 })
+					end
+				end
+			end
+			for w = 0, waves - 1 do
+				local late = since - w * a.gap
+				if late > 0 and late < 0.5 then
+					Blow.bolt(d, hub, mid, 0.9 * (1 - late * 2), BOLT, 1 - late * 2, t, c.seed + w * 5)
+					Blow.land(d, mid, late, 10 + w, "storm", c.seed + w)
+					Blow.hoop(d, CFrame.new(mid), 3 + 40 * Ease.outCubic(late * 2), 1.6 * (1 - late * 2), THREAD, 1 - late * 2, "soft")
+				end
+			end
+		end,
+		cues = {
+			{ "hit", "sound", "kiteDuke.gather", after = -1.2 }, { "hit", "sound", "kiteDuke.tighten", after = -0.5 }, { "each", "sound", "storm.zap" }, { "each", "sound", "kiteDuke.bolt" }, { "each", "shake", 0.38 },
+			{ "last", "sound", "storm.thunder" }, { "last", "stop", 0.08 }, { "last", "impact", 0.06 }, { "last", "flash", 0.22 }, { "last", "shake", 0.8 },
+		},
 	},
 }

@@ -1,5 +1,6 @@
 --!strict
--- Old Kilnjaw's four attacks: a river of molten glass, a floor that bites, a furnace roar, and the blow that makes the ground grow teeth.
+-- Old Kilnjaw's attacks: a river of molten glass, a floor that bites, a furnace roar, fists that make the ground grow teeth,
+-- and the door of the kiln itself, thrown open.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Blaze = require(script.Parent.Parts.blaze)
@@ -31,6 +32,8 @@ local function heat(x: number): Color3
 end
 
 local FLAME = { FIRE, LIGHT }
+local SLAG = Color3.fromHex("473A3E")
+local BEAT = 0.3 -- a fist lands so long before the glass breaks out
 
 -- one tooth of glass with fire inside; the point looks along +y
 local function tooth(d: any, at: CFrame, r: number, h: number, alpha: number)
@@ -109,7 +112,7 @@ return {
 				d:sparks(head * CFrame.Angles(-1, 0, 0), since, { n = 10, seed = c.seed + 7, color = LIGHT, color2 = FIRE, speed = 26, spread = 0.5, gravity = 30, size = 0.6, life = 0.6, kind = "ball" })
 			end
 		end,
-		cues = { { 0.34, "sound", "kilnjaw.gargle" }, { "hit", "sound", "kilnjaw.river" }, { "hit", "flash", 0.12 }, { "hit", "shake", 0.6 }, { 2.02, "sound", "kilnjaw.shut" }, { 2.02, "shake", 0.25 } },
+		cues = { { "hit", "sound", "kilnjaw.gargle", after = -0.86 }, { "hit", "sound", "kilnjaw.river" }, { "hit", "flash", 0.12 }, { "hit", "shake", 0.6 }, { "hit", "sound", "kilnjaw.shut", after = 0.82 }, { "hit", "shake", 0.25, after = 0.82 } },
 	},
 	["kilnjaw.bite"] = {
 		length = 2.8,
@@ -156,8 +159,8 @@ return {
 			end
 		end,
 		cues = {
-			{ 0.3, "sound", "kilnjaw.open" }, { "hit", "stop", 0.05 }, { "hit", "sound", "kilnjaw.bite" }, { "hit", "flash", 0.16 }, { "hit", "shake", 0.75 },
-			{ 1.35, "sound", "kilnjaw.bite" }, { 1.35, "shake", 0.4 }, { 1.5, "sound", "kilnjaw.crumble" },
+			{ "hit", "sound", "kilnjaw.open", after = -0.9 }, { "hit", "sound", "kilnjaw.jump", after = -0.5 }, { "hit", "stop", 0.07 }, { "hit", "impact", 0.06 }, { "hit", "sound", "kilnjaw.bite" }, { "hit", "sound", "any.slam" }, { "hit", "flash", 0.16 }, { "hit", "shake", 0.85 },
+			{ "hit", "sound", "kilnjaw.bite", after = 0.15 }, { "hit", "shake", 0.4, after = 0.15 }, { "hit", "sound", "kilnjaw.crumble", after = 0.3 },
 		},
 	},
 	["kilnjaw.roar"] = {
@@ -198,72 +201,159 @@ return {
 			d:disc(floor, a.range * Ease.outQuad(math.min(1, since / 0.3)), EMBER, 0.35 * (1 - Ease.at(since, 0.9, 1.6)), a.angle)
 			d:light((mouth * CFrame.new(0, 0, -9)).Position, FIRE, 42, 2.8 * (1 - Ease.at(since, 0.7, 1)))
 		end,
-		cues = { { 0.4, "sound", "kilnjaw.inhale" }, { "hit", "sound", "kilnjaw.roar" }, { "hit", "flash", 0.18 }, { "hit", "shake", 0.8 }, { 1.7, "shake", 0.4 } },
+		cues = { { "hit", "sound", "kilnjaw.inhale", after = -0.9 }, { "hit", "sound", "kilnjaw.roar" }, { "hit", "flash", 0.18 }, { "hit", "shake", 0.8 }, { "hit", "shake", 0.4, after = 0.4 } },
 	},
+	-- his fists beat the floor in turn. Every beat sends a crack to where the player stands, and there the glass breaks out
 	["kilnjaw.shatter"] = {
-		length = 4.6,
+		length = 2.8,
 		draw = function(d: any, t: number, c: any)
-			local a = c.attack
+			local a, i, spot = c.attack, c.n or 1, c.to
 			c.begin = c.begin or c.root
-			local floor = c.begin * CFrame.new(0, 0.12, 0)
 			local since = t - c.hit
-			local fists = floor * CFrame.new(0, 0, -8)
-			-- both fists light up over his head
-			local hot = Ease.at(t, 0.5, 0.95) * (1 - Ease.at(since, -0.02, 0.03))
+			local beat = since + BEAT
+			local both = i == 1 or i == a.hunt
+			local big = if both then 1 else 0.55
+			local fist = c.begin * CFrame.new(if both then 0 elseif i % 2 == 0 then 3.6 else -3.6, 0.12, -8)
+			local hot = Ease.at(beat, -0.5, -0.1) * (1 - Ease.at(beat, -0.02, 0.03))
 			if hot > 0 then
-				d:light((floor * CFrame.new(0, 14, 0)).Position, FIRE, 26, 2 * hot)
-				d:ring(fists, 9 - 5 * hot, 0.5, FIRE, 0.8 * hot)
+				d:light((fist * CFrame.new(0, 13, 4)).Position, FIRE, 26, 2 * hot * big)
 			end
-			-- he beats the floor four times: a hard ring each time
-			for i, at in { 0, 0.44, 0.82, 1.22 } do
-				local age = since - at
-				if age > 0 and age < 0.7 then
-					local big = if i == 1 then 1 elseif i == 4 then 0.8 else 0.5
-					local out = Ease.outCubic(math.min(1, age / 0.45))
-					local fade = 1 - Ease.at(age, 0.1, 0.6)
-					Blow.land(d, fists.Position, age, 14 * big, "fire", c.seed + i)
-					Fire.blast(d, fists.Position, age, 13 * big)
-					Blow.swell(d, fists, 2 + 17 * big * out, 5 * big, "stone", fade, c.seed + i)
-					d:sparks(fists, age, { n = if i == 1 then 16 else 7, seed = c.seed + i, color = LIGHT, color2 = FIRE, speed = 34 * big, spread = 0.55, gravity = 40, drag = 1, size = 0.7, long = 1.6, life = 0.8 })
+			if beat > 0 and beat < 0.7 then
+				local out = Ease.outCubic(math.min(1, beat / 0.45))
+				Blow.land(d, fist.Position, beat, 14 * big, "fire", c.seed + i)
+				Fire.blast(d, fist.Position, beat, 13 * big)
+				Blow.swell(d, fist, 2 + 15 * big * out, 5 * big, "stone", 1 - Ease.at(beat, 0.1, 0.6), c.seed + i)
+				d:sparks(fist, beat, { n = if both then 14 else 6, seed = c.seed + i, color = LIGHT, color2 = FIRE, speed = 34 * big, spread = 0.55, gravity = 40, drag = 1, size = 0.7, long = 1.6, life = 0.8 })
+			end
+			if both then
+				Blow.crater(d, fist.Position, beat, 6.5, 0.9, "fire", c.seed + i)
+			end
+			if beat > 0 and since < 0.5 then
+				-- the crack races over the floor
+				local run = Ease.at(beat, 0, BEAT - 0.02)
+				local from = fist.Position
+				local to = from:Lerp(Vector3.new(spot.X, from.Y, spot.Z), run)
+				local thin = 1 - Ease.at(since, 0.1, 0.5)
+				d:zap(from, to, 1.3 * thin, CRUST, 1, c.seed + i * 11, 0.09)
+				d:zap(from + Vector3.new(0, 0.3, 0), to + Vector3.new(0, 0.3, 0), 0.6 * thin, if since < 0 then LIGHT else FIRE, 1, c.seed + i * 11, 0.09)
+				if since < 0 then
+					Fire.tongue(d, to, Vector3.yAxis, 4.4, 0.35 + 0.3 * run, t, c.seed + i, Fire.fireTone, true)
 				end
 			end
-			Blow.crater(d, fists.Position, since, 8, 2.6, "fire", c.seed)
-			for i, spot in c.spots do
-				local age = since - (i - 1) * a.gap
-				local from = fists.Position
-				if age > -0.3 and age < 0.5 then
-					-- a crack runs out of his fists to the place that will break
-					local run = Ease.at(age, -0.3, -0.02)
-					local to = from:Lerp(Vector3.new(spot.X, from.Y, spot.Z), run)
-					d:zap(from, to, 0.9 * (1 - Ease.at(age, 0.1, 0.5)), CRUST, 1, c.seed + i * 11, 0.09)
-					d:zap(from + Vector3.new(0, 0.08, 0), to + Vector3.new(0, 0.08, 0), 0.4 * (1 - Ease.at(age, 0.1, 0.5)), if age < 0 then LIGHT else FIRE, 1, c.seed + i * 11, 0.09)
+			if since > 0 and since < 1.3 then
+				local ground = CFrame.new(spot + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, i * 1.3, 0)
+				local up = Ease.back(math.min(1, since / 0.1))
+				local left = 1 - Ease.at(since, 0.42, 0.56)
+				local tall = if i == a.hunt then 1.4 else 1
+				if left > 0 then
+					tooth(d, ground * CFrame.new(0, -0.5, 0) * CFrame.Angles(0.06, 0, 0.05), 2.1 * left * tall, (10 + i % 3) * up * left * tall, 1)
+					for k = 1, if d.low then 2 else 4 do
+						local lean = ground * CFrame.Angles(0, k * 1.57, 0) * CFrame.new(0, -0.4, -2.3) * CFrame.Angles(-0.5, 0, 0)
+						d:cone(lean, 1.4 * left * tall, (5.4 + 1.8 * (k % 2)) * up * left * tall, if k % 2 == 0 then GLASS else PALE, 0.8, "glass")
+					end
 				end
-				if age > 0 and age < 1.3 then
-					local ground = CFrame.new(spot + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, i * 1.3, 0)
-					local up = Ease.back(math.min(1, age / 0.1))
-					local left = 1 - Ease.at(age, 0.42, 0.56)
-					if left > 0 then
-						tooth(d, ground * CFrame.new(0, -0.5, 0) * CFrame.Angles(0.06, 0, 0.05), 2.1 * left, (10 + (i % 3)) * up * left, 1)
-						for k = 1, if d.low then 2 else 4 do
-							local lean = ground * CFrame.Angles(0, k * 1.57, 0) * CFrame.new(0, -0.4, -2.3) * CFrame.Angles(-0.5, 0, 0)
-							d:cone(lean, 1.4 * left, (5.4 + 1.8 * (k % 2)) * up * left, if k % 2 == 0 then GLASS else PALE, 0.8, "glass")
-						end
-					end
-					local fade = 1 - Ease.at(age, 0.08, 0.5)
-					Blow.land(d, spot, age, 6, "fire", c.seed + i)
-					Fire.blast(d, spot, age, 5)
-					Fire.char(d, spot, a.radius * 0.9 * Ease.outCubic(math.min(1, age / 0.2)), 1 - Ease.at(age, 0.6, 1.3), c.seed + i, true)
-					Blow.hoop(d, ground * CFrame.new(0, 0.5, 0), a.radius * (0.3 + 0.7 * Ease.outCubic(math.min(1, age / 0.25))), 1.4 * fade, FLAME, fade, "soft")
-					if age > 0.42 then
-						-- it cannot hold that shape for long
-						d:sparks(ground * CFrame.new(0, 3.6, 0), age - 0.42, { n = 9, seed = c.seed + i * 3, color = PALE, color2 = GLASS, speed = 21, spread = 0.9, gravity = 36, drag = 1, size = 0.85, long = 1.8, life = 0.85, from = 1.4, mat = "glass", kind = "box" })
-					end
+				local fade = 1 - Ease.at(since, 0.08, 0.5)
+				Blow.land(d, spot, since, 6 * tall, "fire", c.seed + i)
+				Fire.blast(d, spot, since, 5 * tall)
+				Fire.char(d, spot, a.radius * 0.9 * Ease.outCubic(math.min(1, since / 0.2)), 1 - Ease.at(since, 0.6, 1.3), c.seed + i, true)
+				Blow.hoop(d, ground * CFrame.new(0, 0.5, 0), a.radius * (0.3 + 0.7 * Ease.outCubic(math.min(1, since / 0.25))), 1.4 * fade, FLAME, fade, "soft")
+				if since > 0.42 then
+					-- it cannot hold that shape for long
+					d:sparks(ground * CFrame.new(0, 3.6, 0), since - 0.42, { n = 9, seed = c.seed + i * 3, color = PALE, color2 = GLASS, speed = 21, spread = 0.9, gravity = 36, drag = 1, size = 0.85, long = 1.8, life = 0.85, from = 1.4, mat = "glass", kind = "box" })
 				end
 			end
 		end,
+		cues = { { "hit", "sound", "any.slam", after = -BEAT }, { "hit", "shake", 0.45, after = -BEAT }, { "hit", "sound", "kilnjaw.spire" }, { "hit", "shake", 0.25 } },
+	},
+	-- the whole floor is a kiln, and he throws its door open: the stone cracks, boils, and goes up. Three cold stones hold
+	["kilnjaw.open"] = {
+		length = 5,
+		draw = function(d: any, t: number, c: any)
+			local a = c.attack
+			local since = t - c.hit
+			local x = math.min(1, t / c.hit)
+			local floor = CFrame.new(c.centre + Vector3.new(0, 0.12, 0))
+			local spots = c.spots or {}
+			if not c.boil then
+				-- places that boil: anywhere but near a cold stone
+				c.boil = {}
+				for i = 1, 30 do
+					local turn, far = i * 2.4 + c.seed, c.arena * math.sqrt((i - 0.5) / 30) * 0.94
+					local at = floor * Vector3.new(math.cos(turn) * far, 0, math.sin(turn) * far)
+					local free = true
+					for _, spot in spots do
+						free = free and (Vector3.new(spot.X, at.Y, spot.Z) - at).Magnitude > a.radius + 3
+					end
+					if free then
+						table.insert(c.boil, at)
+					end
+				end
+			end
+			local gone = Ease.at(since, 0.7, 1.9)
+			Fire.veins(d, floor * CFrame.Angles(0, c.seed, 0), c.arena, 1.05 * Ease.outQuad(x), { arms = 9, steps = 5, seed = 4, wide = 0.013 * (1 + 0.6 * x), heat = 0.25 + 0.75 * x - 0.6 * gone, alpha = 1 - gone, t = t, tone = Fire.fireTone, fire = 0.7 * x * (1 - Ease.at(since, 0.2, 0.7)), bare = true })
+			for i, spot in spots do
+				-- the cold stones: a low wall of slag round each of them, and it holds
+				local up = Ease.back(Ease.at(t, 0.25 + 0.1 * i, 0.6 + 0.1 * i)) * (1 - Ease.at(since, 1.2, 1.8))
+				local n = if d.low then 6 else 11
+				for k = 1, if up > 0.03 then n else 0 do
+					local tall = 1.5 + 1.2 * Ease.rand(k + i * 7)
+					local way = CFrame.new(spot) * CFrame.Angles(0, k / n * 2 * math.pi, 0) * CFrame.new(0, tall * (up - 0.55), -a.radius - 0.5)
+					d:box(way * CFrame.Angles(0.24, 0, 0.12 * math.sin(k * 3)), Vector3.new(a.radius * 5 / n, tall, 1), if k % 2 == 0 then CRUST else SLAG, 1, "slate")
+				end
+			end
+			if since < 0 then
+				-- blisters of hot glass swell and burst, more and more of them
+				for i, at in c.boil do
+					local own = (t * (0.8 + 0.5 * Ease.rand(i)) + Ease.rand(i * 3)) % 1
+					if i / #c.boil < x * 1.2 and (not d.low or i % 3 == 0) then
+						local size = 4.6 * math.sqrt(own) * (0.5 + 0.5 * x)
+						if own < 0.86 then
+							d:ball(at, Vector3.new(size, size * 0.8, size), heat(0.62 - 0.4 * x), 1)
+						else
+							d:ring(CFrame.new(at + Vector3.new(0, 0.5, 0)), size * (0.5 + 2 * (own - 0.86)), 0.5, LIGHT, 1 - (own - 0.86) * 7)
+						end
+						if i % 4 == 0 then
+							d:emit("embers", CFrame.new(at), Vector3.new(6, 2, 6), 1.2, 1.4 * x)
+						end
+					end
+				end
+				-- and all the heat goes into him first
+				local core = c.root * CFrame.new(0, 7, -2)
+				for i = 1, if d.low then 5 else 12 do
+					local age = (t * (1 + x) + i * 0.137) % 1
+					local lane = core * CFrame.Angles(0, i * 2.4, 0) * CFrame.Angles(-0.35 * Ease.rand(i), 0, 0)
+					local far = 24 * (1 - age) ^ 1.5
+					d:beam((lane * CFrame.new(0, 0, -far)).Position, (lane * CFrame.new(0, 0, -far - 4 * (1 - age))).Position, 0.34, if i % 3 == 0 then LIGHT else FIRE, x * math.sin(age * math.pi))
+				end
+				d:light(core.Position, FIRE, 24 + 22 * x, 2.6 * x)
+				return
+			end
+			-- it all goes up at once, from him to the wall
+			local out = Ease.outQuad(math.min(1, since / 0.45))
+			local fade = 1 - Ease.at(since, 0.3, 0.75)
+			local foot = c.root.Position
+			Fire.front(d, foot, t, 4 + c.arena * 1.1 * out, 11 * fade, fade, Fire.fireTone)
+			Blow.swell(d, CFrame.new(foot + Vector3.new(0, 0.12, 0)), 6 + c.arena * 1.1 * out, 7, "fire", fade, c.seed)
+			Blow.land(d, foot, since, 26, "fire", c.seed)
+			Fire.blast(d, foot + Vector3.new(0, 6, 0), since, 20)
+			for i, at in c.boil do
+				local late = since - 0.4 * (at - foot).Magnitude / c.arena
+				if i % 4 == 1 and i < (if d.low then 9 else 26) then
+					Fire.column(d, at, late, late / 0.95, 4.4, 24, c.seed + i, false, Fire.fireTone)
+				elseif i % 2 == 0 and not d.low then
+					Blow.land(d, at, late, 9, "fire", c.seed + i)
+				end
+			end
+			for i, spot in spots do
+				-- the fire breaks on the cold stones and flies up around them
+				local late = since - 0.1
+				Blow.teeth(d, CFrame.new(spot + Vector3.new(0, 1, 0)) * CFrame.Angles(0, i, 0), a.radius + 1.6, 14, 8 * fade * math.min(1, late * 8), 0.3, 2.4, FLAME, if late > 0 then fade else 0, c.seed + i)
+			end
+			d:light(foot + Vector3.new(0, 9, 0), LIGHT, 60, 3.4 * fade)
+		end,
 		cues = {
-			{ 0.62, "sound", "kilnjaw.jump" }, { "hit", "stop", 0.08 }, { "hit", "impact", 0.06 }, { "hit", "sound", "kilnjaw.slam" }, { "hit", "flash", 0.24 }, { "hit", "shake", 1 },
-			{ 1.54, "shake", 0.5 }, { 1.92, "shake", 0.5 }, { 2.32, "sound", "kilnjaw.slam" }, { 2.32, "shake", 0.7 }, { "each", "sound", "kilnjaw.spire" }, { "each", "shake", 0.2 },
+			{ "hit", "sound", "kilnjaw.gargle", after = -2.3 }, { "hit", "sound", "kilnjaw.inhale", after = -1.5 }, { "hit", "sound", "kilnjaw.gargle", after = -0.8 }, { "hit", "shake", 0.15, after = -1.7 }, { "hit", "shake", 0.25, after = -1.1 }, { "hit", "shake", 0.35, after = -0.5 },
+			{ "hit", "sound", "kilnjaw.roar" }, { "hit", "sound", "any.slam" }, { "hit", "sound", "any.boom.big" }, { "hit", "stop", 0.09 }, { "hit", "impact", 0.06 }, { "hit", "flash", 0.22 }, { "hit", "shake", 1 }, { "hit", "sound", "kilnjaw.crumble", after = 1.2 },
 		},
 	},
 }

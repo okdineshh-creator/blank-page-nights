@@ -207,13 +207,14 @@ return function(s: Kit.Builder)
 	local thrust = { Hips = { -14, 40, 0, 0, -0.95, -1.5 }, Chest = { -8, 28, 0 }, Head = { 14, -62, 0 }, LegL = { 62, 0, -8 }, ShinL = { -52, 0, 0 }, LegR = { -40, 0, 10 }, ShinR = { -12, 0, 0 }, FootR = { 30, 0, 0 }, R = { 0.6, 6.0, -4.7 }, L = { -2.8, 5.0, 1.0 }, hold = { Spear = { -91, 0, 0 } } }
 	local aimedAgain = J(aimed, { Hips = { 8, -78, 0, 0, -0.6, 0.5 }, Head = { -4, 98, 0 }, R = { 2.2, 7.7, 2.1 } })
 	s:clip("attack1", {
-		length = 2.6, hit = 1,
+		length = 3.2, hit = 1.15,
 		keys = J(Moves.act(s, {
-			{ 0, pose({}) }, { 0.26, pose({ Head = { 20, 0, 0 }, Hips = { 4, -10, 0, 0, -0.06 } }) }, { 0.46, pose({ Head = { -6, 14, 0 } }), "in" }, { 0.7, aimed, "back" }, { 0.87, J(aimed, { Hips = { 8, -66, 0, 0, -0.56, 0.66 }, Head = { -4, 88, 0 }, R = { 2.3, 7.4, 2.1 } }) },
-			{ 1, thrust, "in" }, { 1.08, J(thrust, { Hips = { -16, 46, 0, 0, -1.05, -1.7 }, R = { 0.5, 5.9, -5 } }), "out" }, { 1.3, J(thrust, { Hips = { -10, 34, 0, 0, -0.84, -1.3 } }) }, { 1.47, aimedAgain, "out" },
-			{ 1.6, thrust, "in" }, { 1.7, J(thrust, { Hips = { -20, 52, 0, 0, -1.16, -1.9 }, R = { 0.4, 5.7, -5.2 } }), "out" }, { 2.05, J(thrust, { Hips = { -16, 46, 0, 0, -1.05, -1.7 } }) }, { 2.5, pose({}), "back" },
-		}, HOLD), vane({ { 0, 0, 0, 0, e = "lin" }, { 0.1, 0, 40, 0, e = "lin" }, { 0.42, 0, 900, 0, e = "lin" }, { 0.56, 0, 1080, 0, e = "back" } }, 2.6)),
-		faces = { { 0, "angry" }, { 2.2, "open" } }, cues = { { 0.12, "creak" }, { 0.56, "clank" }, { 0.92, "whoosh" }, { 1.54, "whoosh" } },
+			{ 0, pose({}) }, { 0.26, pose({ Head = { 20, 0, 0 }, Hips = { 4, -10, 0, 0, -0.06 } }) }, { 0.5, pose({ Head = { -6, 14, 0 } }), "in" }, { 0.8, aimed, "back" }, { 1.0, J(aimed, { Hips = { 8, -66, 0, 0, -0.56, 0.66 }, Head = { -4, 88, 0 }, R = { 2.3, 7.4, 2.1 } }) },
+			{ 1.15, thrust, "in" }, { 1.23, J(thrust, { Hips = { -16, 46, 0, 0, -1.05, -1.7 }, R = { 0.5, 5.9, -5 } }), "out" }, { 1.5, aimedAgain, "out" }, { 1.6, aimedAgain },
+			{ 1.7, thrust, "in" }, { 1.78, J(thrust, { Hips = { -16, 46, 0, 0, -1.05, -1.7 }, R = { 0.5, 5.9, -5 } }), "out" }, { 2.03, J(aimedAgain, { Hips = { 10, -84, 0, 0, -0.7, 0.7 } }), "out" }, { 2.15, J(aimedAgain, { Hips = { 12, -88, 0, 0, -0.76, 0.9 } }) },
+			{ 2.25, thrust, "in" }, { 2.35, J(thrust, { Hips = { -20, 52, 0, 0, -1.16, -1.9 }, R = { 0.4, 5.7, -5.2 } }), "out" }, { 2.7, J(thrust, { Hips = { -16, 46, 0, 0, -1.05, -1.7 } }) }, { 3.1, pose({}), "back" },
+		}, HOLD), vane({ { 0, 0, 0, 0, e = "lin" }, { 0.1, 0, 40, 0, e = "lin" }, { 0.48, 0, 900, 0, e = "lin" }, { 0.64, 0, 1080, 0, e = "back" }, { 1.25, 0, 1080, 0 }, { 1.45, 0, 1440, 0, e = "back" }, { 1.8, 0, 1440, 0 }, { 2, 0, 1800, 0, e = "back" } }, 3.2)),
+		faces = { { 0, "angry" }, { 2.8, "open" } }, cues = { { 0.12, "creak" }, { 0.64, "clank" }, { 1.07, "whoosh" }, { 1.62, "whoosh" }, { 2.17, "whoosh" } },
 	})
 
 	-- Hard Gust: turns the spear in front of him until it hums, then pushes the whole wind out
@@ -243,6 +244,47 @@ return function(s: Kit.Builder)
 			{ 2.94, J(out(268, -8), { Hips = { 8, 0, -8, 0, -0.3 } }), "out" }, { 3.2, J(pose({}), { Root = { 0, 340, 0 }, Hips = { 4, 0, 5, 0, -0.1 }, LegR = { 16, 0, 7 }, hold = { Spear = { 0, 0, 0 } } }) }, { 3.4, J(pose({}), { Root = { 0, 360, 0 }, Hips = { 0, -14, -4, 0, -0.1 } }) }, { 3.69, J(pose({}), { Root = { 0, 360, 0 } }) }, { 3.7, pose({}), "hold" },
 		}, HOLD), vane({ { 0, 0, 0, 0, e = "lin" }, { 1.1, 0, -360, 0, e = "in" }, { 2.7, 0, -2520, 0, e = "lin" }, { 3.6, 0, -3240, 0, e = "out" } }, 3.7)),
 		faces = { { 0, "angry" }, { 2.8, "hurt" }, { 3.4, "blink" }, { 3.55, "open" } }, cues = { { 0.4, "creak" }, { 1.1, "whoosh" }, { 1.5, "whoosh" }, { 1.9, "whoosh" }, { 2.3, "whoosh" }, { 2.7, "whoosh" }, { 3.4, "step" } },
+	})
+
+	-- Wind Rose: stamps the spear into the floor and turns on it like a clockwork, a quarter with every stamp
+	local function rise(turn: number, high: number): any
+		return { Root = { 0, turn, 0, 0, high, 0 }, Hips = { 8, 0, 0, 0, 0.1 }, Chest = { 12, 0, 0 }, Head = { 6, 0, 0 }, LegL = { 14, 0, -10 }, ShinL = { -40, 0, 0 }, LegR = { 4, 0, 10 }, ShinR = { -30, 0, 0 }, R = { 1.2, 9.2, -2 }, L = { -0.6, 8.4, -2.4 }, hold = { Spear = { 0, turn, 0 } } }
+	end
+	local function stamp(turn: number, low: number): any
+		return { Root = { 0, turn, 0 }, Hips = { -8, 0, 0, 0, -1 - low }, Chest = { -16, 0, 0 }, Head = { 20, 0, 0 }, LegL = { 40, 0, -20 }, ShinL = { -62, 0, 0 }, LegR = { 34, 0, 20 }, ShinR = { -58, 0, 0 }, R = { 0.9, 5.6 - low, -2.6 }, L = { -0.6, 6.6 - low, -2.8 }, hold = { Spear = { 0, turn, 0 } } }
+	end
+	local rose: { any } = { { 0, pose({}) }, { 0.35, pose({ Hips = { -6, 0, 0, 0, -0.7 }, Head = { 14, 0, 0 }, R = { 1.8, 4.9, -2 }, L = { -0.4, 5.4, -2.2 } }), "out" }, { 0.9, rise(0, 0.6), "out" }, { 1.24, rise(0, 1.2) } }
+	local needle: { any } = { { 0, 0, 0, 0, e = "lin" }, { 1.24, 0, 1440, 0, e = "out" } }
+	for i = 0, 3 do
+		local at = 1.4 + i * 0.75
+		table.insert(rose, { at, stamp(i * 90, 0.3), "in" })
+		table.insert(rose, { at + 0.1, stamp(i * 90, 0), "out" })
+		if i < 3 then
+			table.insert(rose, { at + 0.44, rise((i + 1) * 90, 0.9), "out" })
+			table.insert(rose, { at + 0.62, rise((i + 1) * 90, 1.3) })
+			table.insert(needle, { at + 0.1, 0, 1440 + i * 315, 0 })
+			table.insert(needle, { at + 0.4, 0, 1440 + (i + 1) * 315, 0, e = "back" })
+		end
+	end
+	table.insert(rose, { 4.2, stamp(270, 0.4) })
+	table.insert(rose, { 4.6, J(pose({}), { Root = { 0, 360, 0 }, hold = { Spear = { 0, 360, 0 } } }), "back" })
+	table.insert(rose, { 4.79, J(pose({}), { Root = { 0, 360, 0 }, hold = { Spear = { 0, 360, 0 } } }) })
+	table.insert(rose, { 4.8, pose({}), "hold" })
+	s:clip("attack4", {
+		length = 4.8, hit = 1.4, keys = J(Moves.act(s, rose, HOLD), vane(needle, 4.8)), faces = { { 0, "angry" }, { 4.3, "blink" }, { 4.5, "open" } },
+		cues = { { 0.3, "creak" }, { 1.4, "clank" }, { 1.8, "creak" }, { 2.15, "clank" }, { 2.55, "creak" }, { 2.9, "clank" }, { 3.3, "creak" }, { 3.65, "clank" }, { 4.4, "step" } },
+	})
+	-- no wind left: he hangs on his spear like a flag on a still day, and the arrow on his helm tips over
+	local function lull(k: number): any
+		return { Hips = { -14 - 3 * k, 0, 0, 0, -1.6 + 0.25 * k, 0.5 }, Chest = { -32 + 16 * k, 0, 4 - 8 * k }, Head = { -8 + 26 * k, 0, 6 - 12 * k }, LegL = { 50, 0, -14 }, ShinL = { -76, 0, 0 }, LegR = { 24, 0, 14 }, ShinR = { -70, 0, 0 }, R = { 1.1, 5.4 + 0.3 * k, -2.9 }, L = { -0.1, 4.7 + 0.3 * k, -3 }, hold = { Spear = { 4, 0, -3 } } }
+	end
+	s:clip("tired", {
+		length = 2.5, fade = 0.06,
+		keys = J(Moves.act(s, {
+			{ 0, pose({}) }, { 0.12, pose({ Hips = { 10, 0, 0, 0, -0.1, 0.4 }, Chest = { 12, 0, 0 }, Head = { 14, 0, 0 }, L = { -3.2, 6.4, -0.4 } }), "out" }, { 0.36, lull(0), "in" }, { 0.48, lull(0.4), "out" }, { 0.6, lull(0.1) },
+			{ 0.88, lull(1) }, { 1.16, lull(0) }, { 1.46, lull(1) }, { 1.76, lull(0) }, { 1.98, lull(0.4) }, { 2.24, pose({ Hips = { 4, -14, 0, 0, 0.1 }, Chest = { 6, 0, 0 }, Head = { 8, 14, 0 } }), "back" }, { 2.48, pose({}) },
+		}, HOLD), { Vane = { { 0, 0, 0, 0 }, { 0.4, 0, 260, 0, e = "out" }, { 0.7, 0, 300, 24, e = "back" }, { 1.9, 0, 306, 24 }, { 2.2, 0, 360, 0, e = "back" }, { 2.49, 0, 360, 0 }, { 2.5, 0, 0, 0, e = "hold" } } }),
+		faces = { { 0, "hurt" }, { 0.6, "blink" }, { 0.9, "hurt" }, { 2.1, "angry" }, { 2.4, "open" } }, cues = { { 0.34, "clank" }, { 0.7, "creak" }, { 1.46, "creak" }, { 2.2, "clank" } },
 	})
 
 	-- "Wind's from... there."

@@ -255,24 +255,35 @@ return function(s: Kit.Builder)
 		{ 0.4, Moves.join(coat(-18, -4, 0, -0.18), both(36, -18, 14, 0), { Head = { -16, 0, 0 } }) }, { 0.5, Moves.join(coat(-18, 4, 0, -0.22), both(28, -10, 12, 0), { Head = { -18, 0, 0 } }) },
 		{ 0.68, Moves.join(coat(-26, 0, 0, -0.42), both(10, -10, 14, 0), { Head = { -24, 0, 0 } }), "out" }, { 0.82, Moves.join(coat(24, 0, 0, 0.3), both(166, 60, 0, 0.4), { Head = { 22, 0, 0 } }), "in" }, { 0.96, Moves.join(coat(28, 0, 0, 0.34), both(170, 72, 0, 0.45), { Head = { 26, 0, 0 } }), "out" },
 	}
-	for i = 0, 6 do
-		table.insert(flock, { 1.1 + i * 0.22, beat(if i % 2 == 0 then "R" else "L"), "back" })
+	for i = 0, 5 do
+		table.insert(flock, { 1.15 + i * 0.5, beat(if i % 2 == 0 then "R" else "L"), "back" })
+		table.insert(flock, { 1.42 + i * 0.5, Moves.join(coat(20, 0, 0, 0.28), both(150, 66, 2, 0.35), { Head = { 20, 0, 0 } }), "out" })
 	end
-	table.insert(flock, { 2.85, REST })
+	table.insert(flock, { 4.3, REST })
 	s:clip("attack2", {
-		length = 3, hit = 1.1, keys = Moves.poses(flock), faces = { { 0, "open" }, { 0.75, "happy" }, { 2.6, "open" } },
-		cues = { { 0.2, "crumple" }, { 0.35, "crumple" }, { 0.5, "crumple" }, { 0.82, "throw" }, { 1.1, "whoosh" }, { 1.54, "whoosh" }, { 1.98, "whoosh" }, { 2.42, "whoosh" } },
+		length = 4.4, hit = 1.15, keys = Moves.poses(flock), faces = { { 0, "open" }, { 0.75, "happy" }, { 4, "open" } },
+		cues = { { 0.2, "crumple" }, { 0.35, "crumple" }, { 0.5, "crumple" }, { 0.82, "throw" }, { 1.15, "whoosh" }, { 1.65, "whoosh" }, { 2.15, "whoosh" }, { 2.65, "whoosh" }, { 3.15, "whoosh" }, { 3.65, "whoosh" } },
 	})
-	-- folds herself flat, then springs open. Twice
+	-- folds herself flat, then springs open. Three times, each time wider
 	local flat = Moves.join(coat(0, 0, 0, -0.9), both(54, -20, 12, 0), { Head = { -16, 0, 0 } })
 	local wide = Moves.join(coat(6, 0, 0, 0.5), both(16, 72, -4, 0.5), { Head = { 14, 0, 0 }, FanL = { 0, 0, 26 }, FanR = { 0, 0, -26 } })
+	local springs: { any } = { { 0, REST }, { 0.2, coat(0, 0, 0, 0.12), "out" }, { 0.66, Moves.join(flat, coat(0, 0, 0, -0.74)), "in" }, { 1.17, flat } }
+	for i = 0, 2 do
+		local at, turn = 1.3 + i * 1.05, if i % 2 == 0 then 0 else 40
+		table.insert(springs, { at, Moves.join(wide, coat(6, 0, -turn / 2, 0.5 + 0.1 * i)), "in" })
+		table.insert(springs, { at + 0.1, Moves.join(wide, coat(9, 0, -turn / 2, 0.62 + 0.14 * i)), "out" })
+		if i < 2 then
+			table.insert(springs, { at + 0.42, Moves.join(wide, coat(4, 0, 0, 0.3)) })
+			table.insert(springs, { at + 0.76, Moves.join(flat, coat(0, 0, 40 - turn, -0.9)), "in" })
+			table.insert(springs, { at + 0.93, Moves.join(flat, coat(0, 0, 40 - turn, -0.94)) })
+		end
+	end
+	for _, row in { { 3.9, Moves.join(wide, coat(4, 0, 0, 0.3)) }, { 4.5, REST } } do
+		table.insert(springs, row)
+	end
 	s:clip("attack3", {
-		length = 3.3, hit = 1.2,
-		keys = Moves.poses({
-			{ 0, REST }, { 0.2, coat(0, 0, 0, 0.12), "out" }, { 0.62, Moves.join(flat, coat(0, 0, 0, -0.74)), "in" }, { 1.07, flat }, { 1.2, wide, "in" }, { 1.3, Moves.join(wide, coat(8, 0, 0, 0.62)), "out" },
-			{ 1.55, Moves.join(wide, coat(4, 0, 0, 0.3)) }, { 1.97, Moves.join(flat, coat(0, 0, 40, -0.92)), "in" }, { 2.1, Moves.join(wide, coat(8, 0, -20, 0.62)), "in" }, { 2.2, Moves.join(wide, coat(12, 0, -20, 0.78)), "out" }, { 2.5, Moves.join(wide, coat(4, 0, -8, 0.3)) }, { 3.1, REST },
-		}),
-		faces = { { 0, "blink" }, { 1.15, "happy" }, { 1.6, "blink" }, { 2.05, "angry" }, { 2.8, "open" } }, cues = { { 0.4, "crumple" }, { 1.2, "unfold" }, { 1.75, "crumple" }, { 2.1, "unfold" } },
+		length = 4.6, hit = 1.3, keys = Moves.poses(springs), faces = { { 0, "blink" }, { 1.25, "happy" }, { 1.8, "blink" }, { 2.3, "angry" }, { 4.2, "open" } },
+		cues = { { 0.45, "crumple" }, { 1.3, "unfold" }, { 2, "crumple" }, { 2.35, "unfold" }, { 3.05, "crumple" }, { 3.4, "unfold" } },
 	})
 	-- crumples up like a letter she does not like, gets smaller and smaller, and bursts
 	local function crush(open: number, mess: number): any
@@ -284,16 +295,37 @@ return function(s: Kit.Builder)
 		end
 		return pose
 	end
+	local function hop(pose: any, y: number, turn: number?): any
+		return Moves.join(pose, { Root = { turn or 0, 0, 0, 0, y, 0 } })
+	end
 	s:clip("attack4", {
 		length = 3.4, hit = 1.7,
 		keys = Moves.poses({
-			{ 0, REST }, { 0.24, coat(14, 0, 0, 0.16), "out" }, { 0.5, crush(-0.5, 0.8), "in" }, { 0.62, crush(-0.42, 0.6) }, { 0.86, crush(-0.76, 1.1), "in" }, { 0.96, crush(-0.7, 0.9) }, { 1.16, crush(-0.9, 1.3), "in" },
-			{ 1.24, crush(-0.86, 1.2) }, { 1.32, crush(-0.92, 1.35) }, { 1.4, crush(-0.87, 1.2) }, { 1.48, crush(-0.94, 1.4) }, { 1.57, crush(-0.98, 1.5) },
-			{ 1.7, Moves.join(coat(20, 0, 0, 0.7), both(150, 60, -6, 0.8), { Head = { 28, 0, 0 }, FanL = { 0, 0, 40 }, FanR = { 0, 0, -40 } }), "in" }, { 1.84, Moves.join(coat(28, 0, 0, 0.92), both(158, 74, -8, 1.0), { Head = { 34, 0, 0 }, FanL = { 0, 0, 46 }, FanR = { 0, 0, -46 } }), "out" },
+			{ 0, REST }, { 0.24, coat(14, 0, 0, 0.16), "out" }, { 0.5, crush(-0.5, 0.8), "in" }, { 0.62, crush(-0.42, 0.6) }, { 0.86, crush(-0.76, 1.1), "in" }, { 0.96, crush(-0.7, 0.9) }, { 1.1, crush(-0.9, 1.3), "in" },
+			{ 1.2, hop(crush(-0.98, 1.5), 0) }, { 1.48, hop(crush(-0.86, 1.2), 13, -200), "out" }, { 1.66, hop(crush(-0.98, 1.5), 1.2, -360), "in" }, { 1.67, crush(-0.98, 1.5), "hold" },
+			{ 1.73, Moves.join(coat(20, 0, 0, 0.7), both(150, 60, -6, 0.8), { Head = { 28, 0, 0 }, FanL = { 0, 0, 40 }, FanR = { 0, 0, -40 } }), "in" }, { 1.86, Moves.join(coat(28, 0, 0, 0.92), both(158, 74, -8, 1.0), { Head = { 34, 0, 0 }, FanL = { 0, 0, 46 }, FanR = { 0, 0, -46 } }), "out" },
 			{ 2.3, Moves.join(coat(16, 0, 0, 0.5), both(130, 66, -6, 0.5), { Head = { 20, 0, 0 }, FanL = { 0, 0, 30 }, FanR = { 0, 0, -30 } }) }, { 2.75, coat(-8, 0, 0, -0.1) }, { 3.0, coat(3, 0, 0, 0.05) }, { 3.25, REST },
 		}),
 		faces = { { 0, "open" }, { 0.4, "hurt" }, { 1.62, "angry" }, { 2.6, "happy" }, { 3.2, "open" } },
-		cues = { { 0.5, "crumple" }, { 0.86, "crumple" }, { 1.16, "crumple" }, { 1.4, "crumple" }, { 1.7, "burst" } },
+		cues = { { 0.5, "crumple" }, { 0.86, "crumple" }, { 1.1, "crumple" }, { 1.22, "whoosh" }, { 1.7, "burst" } },
+	})
+	-- takes hold of the floor behind her, pulls it up over her head and slams it down. Three times
+	local folds: { any } = { { 0, REST } }
+	for i = 0, 2 do
+		local at, side = 2.1 + i * 1.7, if i % 2 == 0 then 6 else -6
+		for _, row in {
+			{ at - 1.35, Moves.join(coat(34, side, 0, -0.3), both(-46, 34, -6, 0.5), { Head = { -10, side * 2, 0 } }), "out" }, { at - 0.9, Moves.join(coat(58, side, 0, 0.1), both(-20, 58, -4, 0.9), { Head = { -18, 0, 0 } }) },
+			{ at - 0.4, Moves.join(coat(36, 0, 0, 0.62), both(166, 52, 4, 1.1), { Head = { 20, 0, 0 }, FanL = { 0, 0, 30 }, FanR = { 0, 0, -30 } }), "out" }, { at - 0.16, Moves.join(coat(44, 0, 0, 0.7), both(174, 48, 6, 1.2), { Head = { 26, 0, 0 }, FanL = { 0, 0, 34 }, FanR = { 0, 0, -34 } }) },
+			{ at, Moves.join(coat(-92, 0, 0, 0.1), both(70, 22, -8, 1.2), { Head = { 44, 0, 0 } }), "in" }, { at + 0.12, Moves.join(coat(-104, 0, 0, 0.06), both(66, 24, -8, 1.4), { Head = { 52, 0, 0 } }), "out" },
+			{ at + 0.3, Moves.join(coat(-88, 0, 0, 0.06), both(64, 24, -8, 1.1), { Head = { 44, 0, 0 } }) },
+		} do
+			table.insert(folds, row)
+		end
+	end
+	table.insert(folds, { 6.4, REST })
+	s:clip("attack5", {
+		length = 6.5, hit = 2.1, keys = Moves.poses(folds), faces = { { 0, "open" }, { 0.7, "angry" }, { 6, "open" } },
+		cues = { { 0.75, "crumple" }, { 1.2, "breath" }, { 1.7, "unfold" }, { 2.1, "crash" }, { 3.4, "unfold" }, { 3.8, "crash" }, { 5.1, "unfold" }, { 5.5, "crash" } },
 	})
 	-- a small parcel with a bun on it. Pop, pop, pop, and a good long stretch
 	local shut = Moves.join(coat(0, 0, 0, -0.97), both(60, -24, 14, 0), { Head = { -26, 0, 0 } })
@@ -324,6 +356,19 @@ return function(s: Kit.Builder)
 			{ 0.52, Moves.join(coat(34, 8, 0, 0.1), both(40, 30, 0, 0), { Head = { 16, 0, 10 } }) }, { 0.7, Moves.join(coat(-18, -6, 0, -0.06), { Head = { -8, 0, -8 } }) }, { 0.86, coat(8, 0, 0, 0.03) }, { 1.05, REST },
 		}),
 		faces = { { 0, "hurt" }, { 0.8, "open" } }, cues = { { 0.05, "crumple" }, { 0.32, "flip" } },
+	})
+	-- out of breath: every fold lets go at once, she sinks into her own coat and fans herself with both sleeves
+	local function slump(side: number, open: number, fan: number): any
+		return Moves.join(coat(-30, side, 0, open), sleeve("L", 40 + fan, 26, 10, 0.2), sleeve("R", 40 - fan, 26, 10, 0.2), { Head = { -26 + fan * 0.3, side, side * 1.2 }, FanL = { 0, 0, -26 }, FanR = { 0, 0, 26 }, Bird = { 0, 0, 0, 0, 1.2, 0 } })
+	end
+	s:clip("tired", {
+		length = 2.5, fade = 0.06,
+		keys = Moves.poses({
+			{ 0, REST }, { 0.12, Moves.join(coat(24, 0, 0, 0.5), both(120, 60, 0, 0.6), { Head = { 20, 0, 0 } }), "out" }, { 0.36, slump(0, -0.86, 0), "in" }, { 0.5, slump(6, -0.66, 12), "out" }, { 0.8, slump(12, -0.78, -12) }, { 1.1, slump(4, -0.68, 12) },
+			{ 1.4, slump(-8, -0.8, -12) }, { 1.7, slump(-12, -0.7, 12) }, { 1.98, slump(0, -0.88, 0) }, { 2.2, Moves.join(coat(10, 0, 0, 0.3), both(20, 30, 0, 0.2)), "back" }, { 2.5, REST },
+		}),
+		waves = { { "WingL", "rz", 30, 0.24 }, { "WingR", "rz", -30, 0.24 } },
+		faces = { { 0, "hurt" }, { 2, "angry" }, { 2.4, "open" } }, cues = { { 0.3, "crumple" }, { 0.8, "breath" }, { 1.4, "breath" }, { 2.1, "unfold" } },
 	})
 	-- folds herself away, one pleat after the other, and nods off. The crane keeps watch on her bun
 	local neat = Moves.join(both(56, -22, 14, 0), { Head = { -14, 0, 14 } })

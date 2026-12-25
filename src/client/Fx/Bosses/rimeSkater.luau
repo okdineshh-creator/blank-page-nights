@@ -1,5 +1,6 @@
 --!strict
--- What Rime's attacks look like: two bright cuts and walls of snow, a wave from a hard stop, and three rings of flying ice.
+-- What Rime's attacks look like: two bright cuts and walls of snow, a wave from a hard stop, rings of flying ice with a way through,
+-- and the Axel, which breaks the ice open where he lands.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Blow = require(script.Parent.Parts.blow)
@@ -77,7 +78,7 @@ end
 
 return {
 	["rimeSkater.glide"] = {
-		length = 4.2,
+		length = 3.1,
 		draw = function(d: any, t: number, c: any)
 			local a = c.attack
 			if t < c.hit then
@@ -90,16 +91,10 @@ return {
 				d:light((c.root * CFrame.new(0, 1, 0)).Position, ICE, 14, 0.7 * x)
 				return
 			end
-			local lane = aim(c)
-			local back = lane * CFrame.new(0, 0, -a.range) * CFrame.Angles(0, math.pi, 0)
-			for i = 0, a.count - 1 do
-				local since = t - c.hit - i * (RUN + a.gap)
-				glide(d, if i % 2 == 0 then lane else back, a.range, since, c.seed + i * 9)
-			end
+			glide(d, aim(c), a.range, t - c.hit, c.seed)
 		end,
 		cues = {
-			{ 0.35, "sound", "rimeSkater.chime" }, { "hit", "sound", "rimeSkater.gust" }, { "hit", "shake", 0.25 }, { 1.37, "shake", 0.4 }, { 1.37, "sound", "rimeSkater.icicle" },
-			{ 2.17, "sound", "rimeSkater.gust" }, { 2.17, "shake", 0.25 }, { 2.59, "shake", 0.45 }, { 2.59, "sound", "rimeSkater.icicle" },
+			{ "hit", "sound", "rimeSkater.chime", after = -0.6 }, { "hit", "sound", "rimeSkater.gust" }, { "hit", "shake", 0.3 }, { "hit", "shake", 0.45, after = 0.42 }, { "hit", "sound", "rimeSkater.icicle", after = 0.42 },
 		},
 	},
 	["rimeSkater.spray"] = {
@@ -150,17 +145,18 @@ return {
 			end
 			d:light((lane * CFrame.new(0, 3, -8)).Position, PALE, 28, math.max(0, 1 - since / 0.4))
 		end,
-		cues = { { 0.62, "sound", "rimeSkater.whoosh" }, { "hit", "sound", "rimeSkater.gust" }, { "hit", "shake", 0.5 }, { "hit", "stop", 0.05 }, { 1.05, "sound", "rimeSkater.icicle" } },
+		cues = { { "hit", "sound", "rimeSkater.whoosh", after = -0.28 }, { "hit", "sound", "rimeSkater.gust" }, { "hit", "shake", 0.5 }, { "hit", "stop", 0.05 }, { "hit", "sound", "rimeSkater.icicle", after = 0.15 } },
 	},
 	["rimeSkater.spin"] = {
-		length = 4.2,
+		length = 5.4,
 		draw = function(d: any, t: number, c: any)
 			local a = c.attack
-			local floor = c.root * CFrame.new(0, 0.1, 0)
-			for i = 1, a.count do
+			local gap = math.rad(a.angle)
+			for i, at in Blow.rings(c) do
 				local since = t - c.hit - (i - 1) * a.gap
 				local last = i == a.count
 				local seed = c.seed + i * 13
+				local floor = at * CFrame.new(0, 0.1, 0)
 				if since > -0.42 and since < 0 then
 					-- a twist of cold air goes up with him
 					local x = 1 + since / 0.42
@@ -183,13 +179,14 @@ return {
 						d:light((floor * CFrame.new(0, 2, 0)).Position, ICE, 26, star)
 					end
 					if fade > 0 then
-						-- the ring is a wave of cold with skate blades flying in it
-						Blow.hoop(d, floor * CFrame.new(0, 0.7, 0), radius, 1.5, WAKE, 0.8 * fade, "soft")
-						Blow.teeth(d, floor, radius, 14, 3.2 * fade, 0.8, 1.6, WAKE, 0.8 * fade, seed)
+						-- the ring is a wave of cold with skate blades flying in it. It leaves one way open
+						Blow.hoop(d, floor * CFrame.new(0, 0.7, 0), radius, 1.5, WAKE, 0.8 * fade, "soft", a.angle)
+						Blow.teeth(d, floor, radius, 14, 3.2 * fade, 0.8, 1.6, WAKE, 0.8 * fade, seed, a.angle)
 						local n = if d.low then 5 else 9
 						for k = 1, n do
-							local at = k / n * 2 * math.pi + since * (if i % 2 == 0 then 2.4 else -2.4) + i
-							Blow.arc(d, floor * CFrame.new(0, 1.1, 0), radius, at - 9 / math.max(6, radius), at, 0.5 * fade, CUT, fade, "hard")
+							local on = (k / n + since * (if i % 2 == 0 then 0.42 else -0.42)) % 1
+							local tip = gap / 2 + on * (2 * math.pi - gap)
+							Blow.arc(d, floor * CFrame.new(0, 1.1, 0), radius, math.max(gap / 2, tip - 9 / math.max(6, radius)), tip, 0.5 * fade, CUT, fade, "hard")
 						end
 					end
 					if last and since < 1.5 then
@@ -205,7 +202,67 @@ return {
 			end
 		end,
 		cues = {
-			{ "each", "sound", "rimeSkater.icicle" }, { "hit", "shake", 0.3 }, { 1.6, "shake", 0.4 }, { 2.2, "sound", "rimeSkater.freeze" }, { 2.2, "flash", 0.5 }, { 2.2, "stop", 0.08 }, { 2.2, "impact", 0.06 }, { 2.2, "shake", 0.9 },
+			{ "each", "sound", "rimeSkater.icicle" }, { "each", "shake", 0.35 }, { "last", "sound", "rimeSkater.freeze" }, { "last", "flash", 0.24 }, { "last", "stop", 0.08 }, { "last", "impact", 0.06 }, { "last", "shake", 0.9 },
+		},
+	},
+	-- the Axel: four times round high over the ring, and down on one blade. The ice opens round it like a flower
+	["rimeSkater.axel"] = {
+		length = 2.8,
+		draw = function(d: any, t: number, c: any)
+			local a = c.attack
+			local floor = CFrame.new(c.to + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, c.seed, 0)
+			local since = t - c.hit
+			if since < 0 then
+				-- the cuts of his blade are on the floor before he is: they wind themselves up on the place where he comes down
+				local x = Ease.at(t, 0.35, c.hit)
+				for i = 0, if d.low then 1 else 2 do
+					local turn = t * (4 + 5 * x) + i * 2.094
+					Blow.arc(d, floor * CFrame.new(0, 0.4, 0), (a.radius - 0.6) * (1 - 0.6 * x) + 0.3 * i, turn, turn + 1.8, 0.8 * x, CUT, x, "hard")
+				end
+				local fall = Ease.at(since, -0.34, 0)
+				for k = 0, if d.low then 2 else 5 do
+					d:ring(floor * CFrame.new(0, (3 + k * 3) * (1 - fall) + 0.6 * k, 0) * CFrame.Angles(0, -t * 24 + k, 0), 2.6 - 0.25 * k, 0.32, if k % 2 == 0 then PALE else ICE, 0.85 * fall, 220)
+				end
+				return
+			end
+			local out = Ease.outCubic(math.min(1, since / 0.42))
+			local radius = a.radius - 0.6
+			Blow.land(d, floor.Position, since, 13, "ice", c.seed)
+			local flash = 1 - Ease.at(since, 0.05, 0.4)
+			d:light((floor * CFrame.new(0, 3, 0)).Position, PALE, 40, 1.4 * flash)
+			-- long cuts run out from the blade
+			local star = 1 - Ease.at(since, 0.5, 1.1)
+			for k = 1, if d.low then 6 else 11 do
+				local way = floor * CFrame.Angles(0, k * 0.571 + 0.2 * Ease.rand(k), 0)
+				local long = radius * (if k % 2 == 0 then 1 else 0.62) * Ease.outQuint(math.min(1, since / 0.13))
+				d:lick(way.Position, (way * CFrame.new(0.4, 0, -long * 0.33)).Position, (way * CFrame.new(-0.3, 0, -long * 0.66)).Position, (way * CFrame.new(0, 0, -long)).Position, 0.7 * star, 0.1, CUT, LINE, star, "hard")
+			end
+			if since < 0.62 then
+				-- the snow round him is thrown up in a wreath and falls over outward
+				local n = if d.low then 6 else 11
+				local r = 2.4 + (radius - 3.4) * out
+				local tall = 6.4 * math.sin(math.pi * math.min(1, 0.26 + since / 0.8))
+				for i = 1, n do
+					Sea.surf(d, floor * CFrame.Angles(0, i / n * 2 * math.pi, 0) * CFrame.new(0, 0, -r), 2 * math.pi * r / n * 1.2, tall * (0.8 + 0.3 * Ease.rand(i * 3 + c.seed)), i, 1, Sea.snow)
+				end
+				Blow.hoop(d, floor * CFrame.new(0, 0.6, 0), 1 + radius * out, 2 * (1 - since / 0.62), WAKE, 1 - since / 0.62, "soft")
+				d:emit("sparkle", floor * CFrame.new(0, 1, 0), Vector3.new(9, 0.6, 9), 1.5, 2)
+			end
+			-- then the ice stands open like petals: a low wreath inside, a high one outside
+			local stay = 1 - Ease.at(since, 0.7, 1.05)
+			for row = 1, if d.low then 1 else 2 do
+				local n = 5 + 3 * row
+				for i = 1, n do
+					local pick = Ease.rand(i * 5 + row * 17 + c.seed)
+					local way = floor * CFrame.Angles(0, (i + 0.5 * row) / n * 2 * math.pi, 0)
+					Blow.shards(d, (way * CFrame.new(0, -0.2, -radius * (0.24 + 0.32 * row))).Position, way.LookVector, 2.6 + 2.2 * row + 1.8 * pick, Ease.back(Ease.at(since, 0.03 * row + 0.05 * pick, 0.12 + 0.08 * row)) * stay, SHARD, 0.96, i + row * 7, 3)
+				end
+			end
+			d:sparks(floor * CFrame.new(0, 1, 0), since, { n = if d.low then 8 else 20, seed = c.seed, color = PALE, color2 = ICE, speed = 30, spread = 0.6, up = Vector3.new(0, 1, 0), gravity = 44, size = 0.4, long = 2, life = 0.9 })
+		end,
+		cues = {
+			{ "hit", "sound", "rimeSkater.whoosh", after = -0.7 }, { "hit", "sound", "rimeSkater.chime", after = -0.4 }, { "hit", "sound", "rimeSkater.icebreak" }, { "hit", "sound", "rimeSkater.gust" }, { "hit", "stop", 0.07 }, { "hit", "impact", 0.06 }, { "hit", "flash", 0.2 }, { "hit", "shake", 0.8 },
+			{ "hit", "sound", "rimeSkater.icicle", after = 0.1 },
 		},
 	},
 }

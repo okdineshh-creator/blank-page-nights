@@ -152,7 +152,7 @@ return function(s: Kit.Builder)
 		}),
 		cues = { { 0.05, "skate" }, { 0.65, "skate" } },
 	})
-	-- Long Glide: goggles down, one deep crouch, and he is gone. Turns on the spot and comes back
+	-- Long Glide: goggles down, one deep crouch, and he is gone
 	local coil = { Hips = { -40, 0, 0, 0, -2.1, 1.1 }, Chest = { -34, -24, 0 }, Head = { 66, 22, 0 }, LegL = { 104, 0, -6 }, ShinL = { -122, 0, 0 }, FootL = { 58, 0, 0 }, LegR = { 40, -10, 16 }, ShinR = { -112, 0, 0 }, FootR = { 96, 0, 0 }, L = { -0.5, 3.4, -2.6 }, R = { 2.2, 5.4, 1.6 }, Visor = DOWN }
 	local fly = { Hips = { -58, 0, 0, 0, -2.0, -0.6 }, Chest = { -18, 26, 0 }, Head = { 72, -22, 0 }, LegL = { 112, 0, -4 }, ShinL = { -96, 0, 0 }, FootL = { 42, 0, 0 }, LegR = { -20, 0, 14 }, ShinR = { -14, 0, 0 }, FootR = { 40, 0, 0 }, L = { -2.6, 4.2, 0.9 }, R = { 0.6, 3.4, -4.1 }, Visor = DOWN }
 	local brake = { Hips = { 0, 78, 24, 0, -1.5, 0.9 }, Chest = { -14, -20, 6 }, Head = { 16, -56, 0 }, LegL = { 30, 0, 24 }, ShinL = { -34, 0, 0 }, FootL = { 10, 0, -14 }, LegR = { 6, 0, 34 }, ShinR = { -12, 0, 0 }, FootR = { 10, 0, -14 }, L = { -2.2, 6.6, 1.6 }, R = { 1.8, 4.4, 0.2 }, Visor = DOWN }
@@ -160,14 +160,13 @@ return function(s: Kit.Builder)
 		return pose(J(p, { Root = { 0, turn, 0 } }))
 	end
 	s:clip("attack1", {
-		length = 3.5, hit = 0.95,
+		length = 2.4, hit = 1.1,
 		keys = Moves.act(s, {
-			{ 0, pose({ Root = { 0, 0, 0 }, Visor = UP }) }, { 0.2, pose({ Root = { 0, 0, 0 }, Head = { 14, 0, 0 }, Visor = DOWN, R = { 0.7, 8.4, -1.2 } }) }, { 0.6, way(coil, 0) }, { 0.82, way(J(coil, { Hips = { -42, 0, 0, 0, -2.3, 1.5 }, R = { 2.4, 5.6, 1.9 } }), 0) },
-			{ 0.95, way(fly, 0), "in" }, { 1.16, way(J(fly, { Hips = { -60, 0, 0, 0, -2.1, -0.9 } }), 0) }, { 1.37, way(fly, 0) }, { 1.5, way(brake, 0), "out" }, { 1.7, way(brake, 20) }, { 1.96, way(coil, 180) }, { 2.04, way(J(coil, { Hips = { -42, 0, 0, 0, -2.3, 1.5 } }), 180) },
-			{ 2.17, way(Moves.flip(fly), 180), "in" }, { 2.4, way(J(Moves.flip(fly), { Hips = { -60, 0, 0, 0, -2.1, -0.9 } }), 180) }, { 2.59, way(Moves.flip(fly), 180) }, { 2.72, way(brake, 180), "out" }, { 2.96, way(brake, 200) }, { 3.36, way({ Visor = DOWN }, 360) }, { 3.48, way({ Visor = UP }, 360) }, { 3.49, pose({ Root = { 0, 0, 0 } }), "hold" },
+			{ 0, pose({ Root = { 0, 0, 0 }, Visor = UP }) }, { 0.2, pose({ Root = { 0, 0, 0 }, Head = { 14, 0, 0 }, Visor = DOWN, R = { 0.7, 8.4, -1.2 } }) }, { 0.64, way(coil, 0) }, { 0.96, way(J(coil, { Hips = { -42, 0, 0, 0, -2.3, 1.5 }, R = { 2.4, 5.6, 1.9 } }), 0) },
+			{ 1.1, way(fly, 0), "in" }, { 1.31, way(J(fly, { Hips = { -60, 0, 0, 0, -2.1, -0.9 } }), 0) }, { 1.52, way(fly, 0) }, { 1.65, way(brake, 0), "out" }, { 1.86, way(brake, 14) }, { 2.16, way({ Visor = DOWN }, 0) }, { 2.38, way({ Visor = UP }, 0) },
 		}),
-		faces = { { 0, "angry" }, { 1.5, "happy" }, { 1.8, "angry" }, { 2.8, "happy" }, { 3.3, "open" } },
-		cues = { { 0.18, "clank" }, { 0.95, "skate" }, { 1.42, "snow" }, { 2.17, "skate" }, { 2.64, "snow" } },
+		faces = { { 0, "angry" }, { 1.66, "happy" }, { 2.2, "open" } },
+		cues = { { 0.18, "clank" }, { 1.1, "skate" }, { 1.57, "snow" } },
 	})
 	-- Snow Spray: a hop, both blades sideways, and everything on the lake comes at you
 	local hop = { Root = { 0, 0, 0, 0, 1.7, 0.6 }, Hips = { 6, 84, -20, 0, -0.5 }, Chest = { -10, -30, -6 }, Head = { 10, -60, 0 }, LegL = { 70, 0, -20 }, ShinL = { -100, 0, 0 }, FootL = { 20, 0, 0 }, LegR = { 60, 0, -26 }, ShinR = { -96, 0, 0 }, FootR = { 20, 0, 0 }, L = { -1.9, 8.6, 0.9 }, R = { 2.0, 8.8, 0.6 }, Visor = DOWN }
@@ -189,15 +188,41 @@ return function(s: Kit.Builder)
 		return pose(J(p, { Root = { 0, -360 * turns, 0, 0, y, 0 } }))
 	end
 	s:clip("attack3", {
-		length = 3.5, hit = 1,
+		length = 4.3, hit = 1.2,
 		keys = Moves.act(s, {
-			{ 0, pose({ Root = { 0, 0, 0 }, Visor = UP }) }, { 0.16, pose({ Root = { 0, 0, 0 }, Visor = DOWN }) }, { 0.46, turned(crouch, -0.12, 0) }, { 0.56, turned(tight, 0.2, 1), "in" }, { 0.76, turned(tight, 1.3, 3.8), "out" }, { 0.9, turned(tight, 2.5, 2.6), "lin" },
-			{ 1, turned(land, 3, 0), "lin" }, { 1.1, turned(crouch, 3.05, 0), "out" }, { 1.18, turned(tight, 3.3, 1), "in" }, { 1.36, turned(tight, 4.4, 4.8), "out" }, { 1.5, turned(tight, 5.5, 3.2), "lin" },
-			{ 1.6, turned(Moves.flip(land), 6, 0), "lin" }, { 1.7, turned(crouch, 6.05, 0), "out" }, { 1.78, turned(tight, 6.3, 1.2), "in" }, { 1.98, turned(tight, 8, 7), "out" }, { 2.1, turned(tight, 9.4, 4.6), "lin" },
-			{ 2.2, turned(nail, 10, 0), "lin" }, { 2.3, turned(J(nail, { Hips = { -38, 0, 0, 0, -2.9, 0.4 } }), 10, 0), "out" }, { 2.8, turned(nail, 10, 0) }, { 3.2, turned({ Visor = DOWN }, 10, 0) }, { 3.48, turned({ Visor = UP }, 10, 0) }, { 3.49, pose({ Root = { 0, 0, 0 } }), "hold" },
+			{ 0, pose({ Root = { 0, 0, 0 }, Visor = UP }) }, { 0.18, pose({ Root = { 0, 0, 0 }, Visor = DOWN }) }, { 0.6, turned(crouch, -0.12, 0) }, { 0.72, turned(tight, 0.2, 1), "in" }, { 0.94, turned(tight, 1.3, 4.6), "out" }, { 1.09, turned(tight, 2.5, 3), "lin" },
+			{ 1.2, turned(land, 3, 0), "lin" }, { 1.31, turned(crouch, 3.05, 0), "out" }, { 1.44, turned(crouch, 3.1, 0) }, { 1.54, turned(tight, 3.3, 1), "in" }, { 1.78, turned(tight, 4.6, 6.4), "out" }, { 1.94, turned(tight, 5.6, 4.2), "lin" },
+			{ 2.05, turned(Moves.flip(land), 6, 0), "lin" }, { 2.16, turned(crouch, 6.05, 0), "out" }, { 2.29, turned(crouch, 6.1, 0) }, { 2.39, turned(tight, 6.4, 1.2), "in" }, { 2.64, turned(tight, 8, 9), "out" }, { 2.79, turned(tight, 9.4, 6), "lin" },
+			{ 2.9, turned(nail, 10, 0), "lin" }, { 3, turned(J(nail, { Hips = { -38, 0, 0, 0, -2.9, 0.4 } }), 10, 0), "out" }, { 3.5, turned(nail, 10, 0) }, { 3.95, turned({ Visor = DOWN }, 10, 0) }, { 4.25, turned({ Visor = UP }, 10, 0) }, { 4.29, pose({ Root = { 0, 0, 0 } }), "hold" },
 		}),
-		faces = { { 0, "angry" }, { 2.6, "happy" }, { 3.2, "open" } },
-		cues = { { 0.14, "clank" }, { 0.54, "whoosh" }, { 1, "skate" }, { 1.16, "whoosh" }, { 1.6, "skate" }, { 1.76, "whoosh" }, { 2.2, "land" } },
+		faces = { { 0, "angry" }, { 3.3, "happy" }, { 3.9, "open" } },
+		cues = { { 0.16, "clank" }, { 0.7, "whoosh" }, { 1.2, "skate" }, { 1.52, "whoosh" }, { 2.05, "skate" }, { 2.37, "whoosh" }, { 2.9, "land" } },
+	})
+	-- Axel: off one foot, forward and up, four times round, and down on one blade
+	local off = { Hips = { -8, 0, 0, 0, 0.2, -0.4 }, Chest = { 8, 0, 0 }, Head = { 6, 0, 0 }, LegL = { -20, 0, -4 }, ShinL = { -6, 0, 0 }, FootL = { -30, 0, 0 }, LegR = { 92, 0, 8 }, ShinR = { -46, 0, 0 }, FootR = { -10, 0, 0 }, L = { -2.1, 10, -2 }, R = { 2.1, 10, -2 }, Visor = DOWN }
+	s:clip("attack4", {
+		length = 2.7, hit = 1.3,
+		keys = Moves.act(s, {
+			{ 0, pose({ Root = { 0, 0, 0 }, Visor = UP }) }, { 0.16, pose({ Root = { 0, 0, 0 }, Visor = DOWN }) }, { 0.46, turned(J(crouch, { Hips = { -44, 0, 0, 0, -2.2, 0.8 }, Head = { 56, 0, 0 }, L = { -2.2, 5, 2.6 }, R = { 2.2, 5, 2.6 } }), 0, 0) }, { 0.64, turned(off, 0, 4), "in" },
+			{ 0.92, turned(tight, 1.3, 12), "out" }, { 1.16, turned(tight, 3.1, 10.4), "lin" }, { 1.3, turned(land, 4, 0), "in" }, { 1.4, turned(J(land, { Hips = { -38, 0, 0, 0, -2.5, 0 }, Head = { 44, 0, 0 } }), 4.02, 0), "out" }, { 1.9, turned(J(land, { Hips = { -26, 0, 0, 0, -1.6, 0 } }), 4.1, 0) },
+			{ 2.3, turned({ Visor = DOWN }, 4, 0) }, { 2.6, turned({ Visor = UP }, 4, 0) }, { 2.69, pose({ Root = { 0, 0, 0 } }), "hold" },
+		}),
+		faces = { { 0, "angry" }, { 1.5, "happy" }, { 2.3, "open" } }, cues = { { 0.14, "clank" }, { 0.6, "skate" }, { 0.72, "whoosh" }, { 1.3, "land" }, { 1.34, "snow" } },
+	})
+	-- out of breath: hands on his knees, and his skates slide apart without asking him
+	local function spent(k: number, apart: number): any
+		return pose({
+			Root = { 0, 0, 0 }, Hips = { -44 - 4 * k, 0, 0, 0, -1.5 - 1.1 * apart, 1 }, Chest = { -36 + 14 * k, 0, 0 }, Head = { 2 + 26 * k, 0, 0 }, LegL = { 62, 0, -9 - 20 * apart }, ShinL = { -58, 0, 0 }, FootL = { 40, 0, 12 * apart }, LegR = { 60, 0, 9 + 20 * apart }, ShinR = { -58, 0, 0 }, FootR = { 42, 0, -12 * apart },
+			L = { -1.7 - 1.1 * apart, 3.5 - 0.7 * apart, -2.2 }, R = { 1.7 + 1.1 * apart, 3.5 - 0.7 * apart, -2.2 }, Visor = UP,
+		})
+	end
+	s:clip("tired", {
+		length = 2.5, fade = 0.06,
+		keys = Moves.act(s, {
+			{ 0, pose({ Root = { 0, 0, 0 }, Visor = DOWN }) }, { 0.12, pose({ Root = { 0, 0, 0 }, Hips = { 12, 0, -8, 0.2, -0.8, 0.5 }, Chest = { 14, 0, 0 }, Head = { 0, 0, 8 }, LegL = { 60, 0, -8 }, ShinL = { -14, 0, 0 }, FootL = { 20, 0, 0 }, L = { -3, 8, 0.4 }, R = { 2.8, 5.6, 1.4 }, Visor = DOWN }), "out" }, { 0.36, spent(0, 0), "in" }, { 0.5, spent(0.5, 0.05), "out" }, { 0.62, spent(0.1, 0.1) },
+			{ 0.88, spent(1, 0.3) }, { 1.16, spent(0, 0.5) }, { 1.46, spent(1, 0.75) }, { 1.76, spent(0, 1) }, { 1.96, spent(0.3, 1.1) }, { 2.2, pose({ Root = { 0, 0, 0 }, Hips = { -6, 0, 0, 0, -0.3 }, Chest = { -4, 0, 0 }, Head = { 8, 0, 0 }, L = { -2.7, 6.6, 0 }, R = { 2.7, 6.6, 0 }, Visor = UP }), "back" }, { 2.48, pose({ Root = { 0, 0, 0 } }) },
+		}),
+		faces = { { 0, "hurt" }, { 0.6, "blink" }, { 0.86, "hurt" }, { 1.8, "open" }, { 2.1, "angry" }, { 2.4, "open" } }, cues = { { 0.05, "skate" }, { 0.34, "snow" }, { 1.5, "skate" }, { 2.14, "clank" } },
 	})
 	-- comes in on one long curve, stops sideways in a cloud of snow, and puts his hands back where they belong
 	s:clip("intro", {

@@ -1,5 +1,5 @@
 --!strict
--- Chain Sal's attacks: a whole ship swung round on a chain, the same ship thrown like a hook, and a hull that drops out of the sky twice.
+-- Chain Sal's attacks: a whole ship swung round on a chain, the same ship thrown like a hook, and a fleet that drops out of the sky.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 
@@ -157,7 +157,7 @@ return {
 			d:light((turn * CFrame.new(0, 6, -reach * 0.7)).Position, SEA, 30, 1.2 * Ease.bump(math.clamp((since + 0.3) / (a.time + 0.6), 0, 1)))
 		end,
 		cues = {
-			{ 0.4, "sound", "chainSal.whirl" }, { "hit", "sound", "chainSal.swing" }, { "hit", "stop", 0.05 }, { "hit", "shake", 0.7 }, { "hit", "flash", 0.12 }, { 2.15, "shake", 0.4 }, { 2.8, "sound", "chainSal.catch" }, { 2.8, "shake", 0.5 },
+			{ "hit", "sound", "chainSal.whirl", after = -1.1 }, { "hit", "sound", "chainSal.swing" }, { "hit", "stop", 0.05 }, { "hit", "shake", 0.7 }, { "hit", "flash", 0.12 }, { "hit", "shake", 0.4, after = 0.65 }, { "hit", "sound", "chainSal.catch", after = 1.3 }, { "hit", "shake", 0.5, after = 1.3 },
 		},
 	},
 	["chainSal.yank"] = {
@@ -210,86 +210,65 @@ return {
 			end
 		end,
 		cues = {
-			{ 0.3, "sound", "chainSal.whirl" }, { 0.86, "sound", "chainSal.throw" }, { "hit", "sound", "chainSal.hook" }, { "hit", "stop", 0.05 }, { "hit", "shake", 0.5 }, { 1.3, "sound", "chainSal.pull" }, { 1.3, "shake", 0.35 },
+			{ "hit", "sound", "chainSal.whirl", after = -0.7 }, { "hit", "sound", "chainSal.throw", after = -0.14 }, { "hit", "sound", "chainSal.hook" }, { "hit", "stop", 0.05 }, { "hit", "shake", 0.5 }, { "hit", "sound", "chainSal.pull", after = 0.3 }, { "hit", "shake", 0.35, after = 0.3 },
 		},
 	},
+	-- one ship for every mark. It comes down bow first, stands in the floor like a knife, breaks and sinks
 	["chainSal.hull"] = {
-		length = 4,
+		length = 3,
 		draw = function(d: any, t: number, c: any)
-			local a = c.attack
+			local a, i = c.attack, c.n or 1
 			local since = t - c.hit
-			local again = since - a.gap
-			local spot = CFrame.new(c.to + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, 0.6, 0)
+			local last = i == a.hunt
+			local size = if last then 1.4 else 1.15
+			local spot = CFrame.new(c.to + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, c.seed + i * 1.9, 0)
 			local hand = c.from.Position
-			local SIZE = 1.62
-			-- how high the ship hangs: hauled up in three jerks, let go, hauled up again, let go for good
-			local function jerks(x: number): number
-				return (Ease.back(math.clamp(x * 3, 0, 1)) + Ease.back(math.clamp(x * 3 - 1, 0, 1)) + Ease.back(math.clamp(x * 3 - 2, 0, 1))) / 3
-			end
-			local high = if since < 0 then 30 + 16 * jerks(Ease.at(since, -0.74, -0.3)) elseif since < 0.2 then 0 else 34 * jerks(Ease.at(since, 0.2, 0.66))
-			local drop = if since < 0.2 then Ease.at(since, -0.16, 0) else Ease.at(again, -0.15, 0)
-			high *= 1 - Ease.inQuad(drop)
-			if since > -1 and again < 0.02 then
-				local sway = math.sin(t * 5) * 0.12 * math.min(1, high / 20)
-				local bump = if since > 0 and since < 0.2 then math.sin(since * 40) * 0.1 else 0
-				local at = spot * CFrame.new(0, 4.2 + high, 0) * CFrame.Angles(sway + bump, 0, sway * 0.8 + 0.1)
-				ship(d, at, SIZE)
-				chain(d, (at * CFrame.new(0, 12 * SIZE, -1)).Position, (at * CFrame.new(0, 12 * SIZE + 34, -1)).Position, 1.7, Vector3.zero)
-				-- its shadow
-				d:disc(spot, 4 + 8 * (1 - math.min(1, high / 46)), DARK, 0.5 * (1 - math.min(0.75, high / 60)), 360, "smooth")
-				if high > 6 then
-					for i = 1, if d.low then 3 else 7 do
-						local age = (t * 1.5 + i * 0.143) % 1
-						d:ball(spot * CFrame.new(math.sin(i * 2.1) * 4, (high + 1) * (1 - age * age), math.cos(i * 2.9) * 7), Vector3.new(0.5, 1.6, 0.5), SPRAY, 0.8, "smooth")
+			if since > -1.05 and since < 1.35 then
+				-- hauled up over the mark, a jerk of the chain, and she lets go
+				local hang = 30 + 34 * (1 - Ease.back(Ease.at(since, -1.05, -0.55)))
+				local high = hang * (1 - Ease.inQuad(Ease.at(since, -0.22, 0)))
+				local split, sink = Ease.inQuad(Ease.at(since, 0.45, 1.1)), Ease.inQuad(Ease.at(since, 0.6, 1.3))
+				local shiver = if since > 0 then 0.1 * math.sin(since * 46) * math.max(0, 1 - since * 2.4) else 0.05 * math.sin(t * 6)
+				local down = spot * CFrame.new(0, 6.4 * size + high, 0) * CFrame.Angles(-1.571 + 0.14 + shiver, 0, 0) * CFrame.Angles(0, 0, 0.5)
+				if split <= 0 then
+					ship(d, down, size)
+				else
+					-- it breaks in the middle: the stern falls over, the bow goes straight down
+					half(d, down * CFrame.new(0, 0, 0) - Vector3.new(0, 13 * size * sink, 0), size, true)
+					half(d, (spot * CFrame.new(0, 7.4 * size - 11 * size * sink, 3 * split) * CFrame.Angles(-1.43 + 1.5 * split, 0, 0)), size, false)
+					sail(d, spot * CFrame.new(0, 13 * size - 17 * size * sink, 4 + 6 * split) * CFrame.Angles(1.2 * split, 0.4, 0.3), 7 * size)
+				end
+				if since < 0 then
+					local tail = (down * CFrame.new(0, 0, 6 * size)).Position
+					chain(d, tail, tail + Vector3.new(0, 30, 0), 1.3, Vector3.new(math.sin(t * 9) * (1 - math.min(1, -since * 3)) * 2, 0, 0))
+					d:disc(spot, a.radius * (0.35 + 0.5 * (1 - high / 64)), DARK, 0.5 * (1 - math.min(0.75, high / 70)), 360, "smooth")
+					for k = 1, if d.low then 2 else 5 do
+						local age = (t * 1.5 + k * 0.2) % 1
+						d:ball(spot * CFrame.new(math.sin(k * 2.1) * 3, (high + 1) * (1 - age * age), math.cos(k * 2.9) * 3), Vector3.new(0.5, 1.6, 0.5), SPRAY, 0.8, "smooth")
 					end
 				end
 			end
 			-- the other end of the chain runs from the sky into her hands
-			if since > -1 and again < 0.3 then
-				local slip = 1 - Ease.at(again, 0, 0.3)
-				chain(d, hand, hand + Vector3.new(0, 40 * slip, 0), 1.05, Vector3.new(math.sin(t * 9) * 0.5, 0, 0))
+			if since > -0.72 and since < 0.04 then
+				chain(d, hand, hand + Vector3.new(0, 40, 0), 1.05, Vector3.new(math.sin(t * 9) * 0.5, 0, 0))
 			end
-			for i, age in { since, again } do
-				local big = if i == 1 then 1 else 1.35
-				if age > 0 and age < 1.5 then
-					local fade = 1 - Ease.at(age, 0.1, 0.55)
-					d:disc(spot, a.radius * Ease.outCubic(math.min(1, age / 0.2)), if i == 1 then DEEP else SEA, 0.5 * (1 - Ease.at(age, 0.5, 1.4)), 360)
-					d:ring(spot, a.radius * (0.4 + 0.62 * Ease.outCubic(math.min(1, age / 0.25))), 1.8 * fade * big, LIGHT, fade)
-					d:ring(spot, a.radius * (0.3 + 1.1 * big * Ease.outCubic(math.min(1, age / 0.5))), 0.9 * fade, SEA, 0.8 * fade)
-					Sea.crown(d, spot, age, a.radius * 0.86, 9 * big, if i == 1 then 12 else 16)
-					if i == 2 then
-						Sea.crown(d, spot * CFrame.Angles(0, 0.2, 0), age - 0.06, a.radius * 0.5, 16, 9)
-					end
-					d:sparks(spot * CFrame.new(0, 2, 0), age, { n = if i == 1 then 9 else 18, seed = c.seed + i, color = WOOD, color2 = SAIL, speed = 32 * big, spread = 0.7, gravity = 48, drag = 0.7, size = 1.1, long = 2.2, life = 0.95, from = 3, mat = "smooth", kind = "box" })
+			if since > 0 and since < 1.5 then
+				local fade = 1 - Ease.at(since, 0.1, 0.55)
+				local big = if last then 1.4 else 1
+				d:disc(spot, a.radius * Ease.outCubic(math.min(1, since / 0.2)), DEEP, 0.55 * (1 - Ease.at(since, 0.8, 1.5)), 360)
+				d:ring(spot, a.radius * (0.4 + 0.62 * Ease.outCubic(math.min(1, since / 0.25))), 1.6 * fade, LIGHT, fade)
+				Sea.crown(d, spot, since, a.radius * 0.86, 10 * big, if last then 14 else 10)
+				Blow.land(d, c.to, since, a.radius * 1.4 * big, "water", c.seed + i)
+				if last then
+					Sea.crown(d, spot * CFrame.Angles(0, 0.2, 0), since - 0.06, a.radius * 0.5, 17, 8)
+					Blow.crater(d, c.to, since, 7, 1, "water", c.seed)
 				end
+				d:sparks(spot * CFrame.new(0, 2, 0), since, { n = 9 * big, seed = c.seed + i, color = WOOD, color2 = SAIL, speed = 30 * big, spread = 0.7, gravity = 48, drag = 0.7, size = 1.1, long = 2.2, life = 0.95, from = 3, mat = "smooth", kind = "box" })
+				-- and once more when it breaks
+				d:sparks(spot * CFrame.new(0, 5, 0), since - 0.5, { n = 8, seed = c.seed + i * 5, color = WOOD, color2 = BRASS, speed = 20, spread = 0.9, gravity = 44, drag = 0.8, size = 1, long = 2, life = 0.8, from = 2, mat = "smooth", kind = "box" })
+				d:light((spot * CFrame.new(0, 8, 0)).Position, SEA, 34, 2 * math.max(0, 1 - since / 0.35))
 			end
-			if again > 0 and again < 1.7 then
-				-- the second time it breaks in the middle, and both halves go down
-				local open = Ease.outCubic(math.min(1, again / 0.3))
-				local sink = Ease.inQuad(Ease.at(again, 0.5, 1.6))
-				for side = -1, 1, 2 do
-					local at = spot * CFrame.new(0, 3.6 - 13 * sink, side * (4 + 2.4 * open)) * CFrame.Angles(side * -(0.62 * open + 0.5 * sink), 0, side * 0.12 * open)
-					local front = side == -1
-					half(d, at * CFrame.new(0, 0, side * -4), SIZE, front)
-					-- splinters where it broke
-					for i = -1, 1 do
-						d:cone(at * CFrame.new(i * 3, -1 + math.abs(i) * 1.6, side * -3.6) * CFrame.Angles(side * -1.4, 0, i * 0.3), 0.9, 4.4 - math.abs(i), DARK)
-					end
-					if side == 1 then
-						d:box(at * CFrame.new(0, 5, 1.6), Vector3.new(6.4, 4, 5), WOOD, 1, "smooth")
-						d:box(at * CFrame.new(0, 7.3, 1.6), Vector3.new(7.6, 0.9, 6.2), PATCH, 1, "smooth")
-					else
-						local mast = at * CFrame.new(0, 2, 1) * CFrame.Angles(0, 0, 0.9 * open)
-						d:box(mast * CFrame.new(0, 7.5, 0), Vector3.new(1, 15, 1), DARK, 1, "smooth")
-						sail(d, mast * CFrame.new(0, 9, -1.6), 10.6)
-					end
-				end
-			end
-			d:light((spot * CFrame.new(0, 8, 0)).Position, SEA, 34, 2 * math.max(1 - math.abs(since) / 0.3, 1 - math.abs(again) / 0.4, 0))
 		end,
-		cues = {
-			{ 0.4, "sound", "chainSal.throw" }, { 0.68, "sound", "chainSal.haul" }, { "hit", "sound", "chainSal.drop" }, { "hit", "stop", 0.06 }, { "hit", "shake", 0.8 }, { "hit", "flash", 0.14 }, { 1.62, "sound", "chainSal.haul" },
-			{ 2.3, "sound", "chainSal.wreck" }, { 2.3, "stop", 0.09 }, { 2.3, "impact", 0.06 }, { 2.3, "shake", 1 }, { 2.3, "flash", 0.24 },
-		},
+		cues = { { "hit", "sound", "chainSal.haul", after = -1 }, { "hit", "sound", "chainSal.drop" }, { "hit", "shake", 0.5 }, { "hit", "sound", "chainSal.wreck", after = 0.45 }, { "hit", "shake", 0.15, after = 0.5 } },
 	},
 }

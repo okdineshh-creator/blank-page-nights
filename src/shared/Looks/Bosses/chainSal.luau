@@ -315,7 +315,7 @@ return function(s: Kit.Builder)
 		faces = { { 0, "happy" }, { 0.76, "angry" }, { 1.5, "happy" }, { 2.2, "open" } }, cues = { { 0.3, "swoosh" }, { 0.55, "swoosh" }, { 0.86, "swoosh" }, { 1.0, "clang" }, { 1.3, "clank" }, { 1.7, "swoosh" }, { 2.04, "clank" } },
 	})
 
-	-- finisher: throws the chain over the sky and rings a ship like a bell, twice
+	-- throws the chain over the sky and rings a ship like a bell. Four times, and the last time she jumps for it
 	local up = { Hips = { 6, -16, 0, 0, 0.1, 0 }, Chest = { 12, -14, 0 }, Head = { 24, 34, -6 }, R = { 2.1, 10.85, -1.5, 1, 0, 0.3 }, L = { 0.4, 9.65, -2.6, -1, -0.4, -0.6 }, LegL = { 6, 0, -8 }, LegR = { -6, 0, 8 } }
 	local down = { Hips = { -18, -6, 0, 0, -0.75, -0.5 }, Chest = { -30, -8, 0 }, Head = { 26, 14, 0 }, R = { 1.5, 3.45, -3.0 }, L = { 0.2, 4.35, -3.1 }, LegL = { 42, 0, -22 }, LegR = { 42, 0, 22 }, FootL = { -20, 0, 0 }, FootR = { -20, 0, 0 } }
 	local function climb(side: number, low: number): any
@@ -326,20 +326,45 @@ return function(s: Kit.Builder)
 	local function air(y: number): any
 		return { Root = { 0, 0, 0, 0, y, 0 } }
 	end
+	local ring: { any } = {
+		{ 0, chain(0, 0, 0) }, { 0.18, J(down, { Hips = { -8, 0, 0, 0, -0.7 }, Chest = { -20, 0, 0 }, R = { 2.8, 7.75, -1.8 }, L = { -0.4, 5.75, -2.8 } }, chain(-40, 0, 0)), "out" }, { 0.36, J(up, air(1.2), chain(174, 0, 0)), "in" }, { 0.37, J(up, air(1.2), GONE), "lin" }, { 0.48, J(up, GONE) },
+		{ 0.64, J(climb(1, -0.3), GONE), "back" }, { 0.8, J(climb(-1, -0.4), GONE), "back" }, { 0.96, J(climb(1, -0.4), GONE), "back" },
+	}
+	for i = 0, 3 do
+		local at, last = 1.35 + i * 0.75, i == 3
+		if i > 0 then
+			table.insert(ring, { at - 0.52, J(climb(1, -0.3), GONE), "back" })
+			table.insert(ring, { at - 0.36, J(climb(-1, -0.4), GONE), "back" })
+		end
+		table.insert(ring, { at - 0.24, J(up, { Hips = { 2, -16, 0, 0, -0.5 } }, GONE) })
+		table.insert(ring, { at - 0.12, J(up, fly, air(if last then 5 else 2), { Hips = { if last then 18 else 12, -16, 0, 0, 0, 0.3 } }, GONE, hair(-10, -16, -24)), "out" })
+		table.insert(ring, { at, if last then J(thud, GONE, hair(18, 30, 44)) else J(down, GONE, hair(14, 24, 34)), "in" })
+		table.insert(ring, { at + 0.1, if last then J(thud, air(0.6), GONE) else J(down, { Hips = { -14, -6, 0, 0, -0.45, -0.4 } }, GONE), "out" })
+	end
+	for _, row in {
+		{ 3.72, J(thud, GONE), "in" }, { 4.0, J(thud, { Head = { 24, 0, 0 }, Chest = { 0, 0, 0 }, R = { 2.6, 3.4, -1.6 }, L = { -2.6, 3.4, -1.6 } }, GONE) }, { 4.2, J(up, { R = { 3.2, 10.35, -1.0 }, L = { -3, 7.75, -1 }, Head = { 24, 0, 0 } }, GONE), "out" },
+		{ 4.21, J(up, { R = { 3.2, 10.35, -1.0 }, L = { -3, 7.75, -1 }, Head = { 24, 0, 0 } }, chain(172, 0, 0)), "lin" }, { 4.42, J(stand, { Hips = { -6, -6, 0, 0, -0.6 }, R = { 3.6, 8.15, -1.4 } }, chain(4, 0, 6, 4)), "in" }, { 4.6, J(stand, chain(-8, 0, -6)), "back" }, { 4.85, chain(0, 0, 0) },
+	} do
+		table.insert(ring, row)
+	end
 	s:clip("attack3", {
-		length = 4.1, hit = 1.4,
+		length = 4.9, hit = 1.35, keys = act(ring), faces = { { 0, "angry" }, { 3.7, "blink" }, { 4.1, "happy" }, { 4.7, "open" } },
+		cues = { { 0.34, "swoosh" }, { 0.64, "clank" }, { 0.8, "clank" }, { 0.96, "clank" }, { 1.58, "clank" }, { 1.74, "clank" }, { 2.33, "clank" }, { 2.49, "clank" }, { 3.08, "clank" }, { 3.24, "clank" }, { 3.6, "crash" }, { 4.42, "clank" } },
+	})
+	-- the ship was heavier than she is: bent double, both hands on her knees, her hair hangs in her face
+	local function puffed(k: number): any
+		return J({
+			Hips = { -14 - 4 * k, 0, 0, 0, -1.1 - 0.25 * k, 0.5 }, Chest = { -40 + 16 * k, 0, 3 - 6 * k }, Head = { -6 + 26 * k, 0, 4 - 10 * k }, R = { 1.7, 4.3, -2.0, 1, 0, 0.2 }, L = { -1.7, 4.3, -2.0, -1, 0, 0.2 },
+			LegL = { 40, 0, -16 }, LegR = { 40, 0, 16 }, FootL = { -22, 0, 0 }, FootR = { -22, 0, 0 },
+		}, chain(16, 0, 26, 4, 6), hair(-24 + 6 * k, -34 + 10 * k, -44 + 14 * k))
+	end
+	s:clip("tired", {
+		length = 2.5, fade = 0.06,
 		keys = act({
-			{ 0, chain(0, 0, 0) }, { 0.2, J(down, { Hips = { -8, 0, 0, 0, -0.7 }, Chest = { -20, 0, 0 }, R = { 2.8, 7.75, -1.8 }, L = { -0.4, 5.75, -2.8 } }, chain(-40, 0, 0)), "out" }, { 0.38, J(up, air(1.2), chain(174, 0, 0)), "in" }, { 0.39, J(up, air(1.2), GONE), "lin" }, { 0.52, J(up, GONE) },
-			-- hauls it up hand over hand
-			{ 0.68, J(climb(1, -0.3), GONE), "back" }, { 0.84, J(climb(-1, -0.4), GONE), "back" }, { 1.0, J(climb(1, -0.4), GONE), "back" }, { 1.12, J(up, { Hips = { 2, -16, 0, 0, -0.5 } }, GONE) }, { 1.27, J(up, fly, air(2.6), { Hips = { 12, -16, 0, 0, 0, 0.2 } }, GONE, hair(-8, -14, -20)), "out" },
-			{ 1.4, J(down, GONE, hair(14, 24, 34)), "in" }, { 1.5, J(down, { Hips = { -14, -6, 0, 0, -0.45, -0.4 } }, GONE), "out" }, { 1.62, J(climb(1, -0.3), GONE), "back" }, { 1.76, J(climb(-1, -0.4), GONE), "back" }, { 1.9, J(climb(1, -0.5), GONE), "back" }, { 2.0, J(up, { Hips = { 0, -16, 0, 0, -0.6 } }, GONE) },
-			{ 2.17, J(up, fly, air(4.8), { Hips = { 18, -16, 0, 0, 0, 0.4 }, Chest = { 20, -14, 0 } }, GONE, hair(-14, -20, -30)), "out" },
-			-- lands sitting down
-			{ 2.3, J(thud, GONE, hair(18, 30, 44)), "in" }, { 2.4, J(thud, air(0.5), GONE), "out" }, { 2.52, J(thud, GONE), "in" }, { 2.95, J(thud, { Head = { 24, 0, 0 }, Chest = { 0, 0, 0 }, R = { 2.6, 3.4, -1.6 }, L = { -2.6, 3.4, -1.6 } }, GONE) },
-			{ 3.2, J(down, { R = { 3, 6.75, -1 }, L = { -2.4, 5.55, -1.4 }, Head = { 30, 0, 0 } }, GONE) }, { 3.34, J(up, { R = { 3.2, 10.35, -1.0 }, L = { -3, 7.75, -1 }, Head = { 24, 0, 0 } }, GONE), "out" }, { 3.35, J(up, { R = { 3.2, 10.35, -1.0 }, L = { -3, 7.75, -1 }, Head = { 24, 0, 0 } }, chain(172, 0, 0)), "lin" },
-			{ 3.56, J(stand, { Hips = { -6, -6, 0, 0, -0.6 }, R = { 3.6, 8.15, -1.4 } }, chain(4, 0, 6, 4)), "in" }, { 3.74, J(stand, chain(-8, 0, -6)), "back" }, { 4.05, chain(0, 0, 0) },
+			{ 0, chain(0, 0, 0) }, { 0.12, J({ Hips = { 8, 0, 0, 0, 0.1, 0.5 }, Chest = { 10, 0, 0 }, R = { 3.2, 7.4, 0.4 }, L = { -3.2, 7.4, 0.4 } }, chain(-30, 0, 20), hair(10, 14, 20)), "out" }, { 0.34, puffed(0), "in" }, { 0.48, puffed(0.4), "out" }, { 0.6, puffed(0.1) },
+			{ 0.86, puffed(1) }, { 1.14, puffed(0) }, { 1.44, puffed(1) }, { 1.74, puffed(0) }, { 1.96, puffed(0.3) }, { 2.2, J(proud, { Hips = { 8, -10, 0, 0, 0.1, 0.4 } }, chain(-20, 0, 10), hair(16, 22, 30)), "back" }, { 2.48, chain(0, 0, 0) },
 		}),
-		faces = { { 0, "angry" }, { 2.4, "blink" }, { 2.8, "happy" }, { 3.8, "open" } }, cues = { { 0.36, "swoosh" }, { 0.68, "clank" }, { 0.84, "clank" }, { 1.0, "clank" }, { 1.4, "crash" }, { 1.62, "clank" }, { 1.76, "clank" }, { 1.9, "clank" }, { 2.3, "crash" }, { 3.56, "clank" } },
+		faces = { { 0, "hurt" }, { 0.6, "blink" }, { 0.9, "hurt" }, { 2.1, "angry" }, { 2.4, "open" } }, cues = { { 0.34, "stomp" }, { 0.82, "breath" }, { 1.4, "breath" }, { 2.2, "clank" } },
 	})
 
 	-- comes down from the sky standing on her own ship

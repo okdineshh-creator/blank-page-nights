@@ -45,6 +45,29 @@ function Blaze.jet(d: any, a: Vector3, b: Vector3, wide: number, t: number, on: 
 	d:light(a:Lerp(b, 0.6), TONE.glow, wide * 8, 1.3 * on)
 end
 
+-- Fire that runs outward in a ring and leaves an opening where `floor` looks. r: where it is now, gap: degrees, on fades it
+function Blaze.ring(d: any, floor: CFrame, t: number, r: number, high: number, on: number, gap: number)
+	if on <= 0.03 or r < 1 then
+		return
+	end
+	local open = math.rad(gap)
+	local full = 2 * math.pi - open
+	local n = if d.low then 6 else 11
+	for i = 1, n do
+		local at = floor * CFrame.Angles(0, open / 2 + (i - 0.5) / n * full, 0) * CFrame.new(0, high * 0.12, -r) * CFrame.Angles(math.rad(-24), 0, 0)
+		d:emit("blaze", at, Vector3.new(r * full / n, high * 0.16, 2.4), high / 3.6, 1.5 * on)
+		if i % 2 == 0 then
+			d:emit("roll", at * CFrame.new(0, 0, 3), Vector3.new(r * full / n, 0.5, 2), high / 5, 0.22 * on)
+		end
+	end
+	local many = if d.low then 8 else 15
+	for i = 1, many do
+		local way = floor * CFrame.Angles(0, open / 2 + (i - 0.5 + 0.5 * (rand(i) - 0.5)) / many * full, 0)
+		local own = (t * 3.1 + rand(i * 3.3)) % 1
+		Kit.Blaze.tongue(d, way * Vector3.new(0, 0, -r), UP + way.LookVector * 0.55, high * (0.8 + 0.5 * rand(i * 1.7)) * on, 0.12 + own * 0.8, t, i * 1.31, TONE, i % 2 == 0)
+	end
+end
+
 -- Flames leave the middle of `floor` and run outward inside an angle; the ground behind them goes on burning for a moment.
 -- sweep: seconds from the right side to the left one, 0 = everywhere at once
 export type Wave = { range: number, angle: number, tall: number, sweep: number, time: number, lanes: number, seed: number }

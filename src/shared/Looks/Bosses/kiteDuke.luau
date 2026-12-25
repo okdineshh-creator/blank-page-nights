@@ -237,14 +237,14 @@ return function(s: Kit.Builder)
 	local pullR = J(pose(kick), { Hips = { -18, -34, 0, 0, -0.7, -1 }, Chest = { -10, -14, 0 }, Head = { 20, 44, 0 }, R = { 3.6, 6.8, 0.2 }, L = { -0.7, 9, -4.6 }, hold = { Rod = { -150, 0, -34 } } }, wings(10))
 	local pullBoth = J(pose(kick), { Hips = { -30, 0, 0, 0, -1.2, -1.4 }, Chest = { -16, 0, 0 }, Head = { 34, 0, 0 }, R = { 2.2, 6.2, -3.4 }, L = { -2.2, 6.2, -3.4 }, hold = { Rod = { -120, 0, 0 } } }, wings(-14))
 	s:clip("attack1", {
-		length = 2.7, hit = 0.95,
+		length = 2.95, hit = 1.1,
 		keys = Moves.act(s, {
-			{ 0, pose(wings(0)) }, { 0.4, J(pose({ Hips = { 8, -20, 3, 0, 0.4 }, Head = { 12, 12, 0 }, R = { 3.4, 9.4, 0.4 }, L = { -1.7, 13.6, -1.7 } }), wings(30)) }, { 0.82, J(pose({ Hips = { 14, -34, 6, 0, 0.8, 0.5 }, Chest = { 10, -10, 0 }, Head = { 10, 36, 0 }, LegL = { 40, 0, -4 }, ShinL = { -50, 0, 0 }, R = { 3.3, 10, 1.2 }, L = { -1.2, 14.1, -1.1 } }), wings(40)) },
-			{ 0.95, pullL, "in" }, { 1.04, J(pullL, { Hips = { -24, 36, 0, 0, -0.9, -1.2 } }), "out" }, { 1.27, J(pose({ Hips = { 12, 30, -6, 0, 0.7, 0.4 }, Chest = { 10, 10, 0 }, Head = { 4, -30, 0 }, LegR = { 40, 0, 4 }, ShinR = { -50, 0, 0 }, R = { 1.5, 14, -0.6 }, L = { -2.8, 10, 0.6 }, hold = { Rod = { 10, 0, 0 } } }), wings(40)), "out" },
-			{ 1.4, pullR, "in" }, { 1.49, J(pullR, { Hips = { -22, -40, 0, 0, -0.9, -1.2 } }), "out" }, { 1.72, J(pose({ Hips = { 16, 0, 0, 0, 1.7, 0.6 }, Chest = { 14, 0, 0 }, Head = { 10, 0, 0 }, LegL = { 76, 0, -8 }, ShinL = { -90, 0, 0 }, LegR = { 76, 0, 8 }, ShinR = { -90, 0, 0 }, R = { 1.7, 14.6, -0.8 }, L = { -1.7, 14.6, -0.8 }, hold = { Rod = { 20, 0, 0 } } }), wings(56)), "out" },
-			{ 1.85, pullBoth, "in" }, { 1.95, J(pullBoth, { Hips = { -36, 0, 0, 0, -1.5, -1.7 } }), "out" }, { 2.25, J(pullBoth, { Hips = { -26, 0, 0, 0, -1, -1.2 } }) }, { 2.7, pose(wings(0)), "back" },
+			{ 0, pose(wings(0)) }, { 0.46, J(pose({ Hips = { 8, -20, 3, 0, 0.4 }, Head = { 12, 12, 0 }, R = { 3.4, 9.4, 0.4 }, L = { -1.7, 13.6, -1.7 } }), wings(30)) }, { 0.95, J(pose({ Hips = { 14, -34, 6, 0, 0.8, 0.5 }, Chest = { 10, -10, 0 }, Head = { 10, 36, 0 }, LegL = { 40, 0, -4 }, ShinL = { -50, 0, 0 }, R = { 3.3, 10, 1.2 }, L = { -1.2, 14.1, -1.1 } }), wings(40)) },
+			{ 1.1, pullL, "in" }, { 1.2, J(pullL, { Hips = { -24, 36, 0, 0, -0.9, -1.2 } }), "out" }, { 1.46, J(pose({ Hips = { 12, 30, -6, 0, 0.7, 0.4 }, Chest = { 10, 10, 0 }, Head = { 4, -30, 0 }, LegR = { 40, 0, 4 }, ShinR = { -50, 0, 0 }, R = { 1.5, 14, -0.6 }, L = { -2.8, 10, 0.6 }, hold = { Rod = { 10, 0, 0 } } }), wings(40)), "out" },
+			{ 1.6, pullR, "in" }, { 1.7, J(pullR, { Hips = { -22, -40, 0, 0, -0.9, -1.2 } }), "out" }, { 1.96, J(pose({ Hips = { 16, 0, 0, 0, 1.7, 0.6 }, Chest = { 14, 0, 0 }, Head = { 10, 0, 0 }, LegL = { 76, 0, -8 }, ShinL = { -90, 0, 0 }, LegR = { 76, 0, 8 }, ShinR = { -90, 0, 0 }, R = { 1.7, 14.6, -0.8 }, L = { -1.7, 14.6, -0.8 }, hold = { Rod = { 20, 0, 0 } } }), wings(56)), "out" },
+			{ 2.1, pullBoth, "in" }, { 2.2, J(pullBoth, { Hips = { -36, 0, 0, 0, -1.5, -1.7 } }), "out" }, { 2.5, J(pullBoth, { Hips = { -26, 0, 0, 0, -1, -1.2 } }) }, { 2.95, pose(wings(0)), "back" },
 		}, HOLD),
-		faces = { { 0, "angry" }, { 2.3, "open" } }, cues = { { 0.5, "creak" }, { 0.9, "whoosh" }, { 1.36, "whoosh" }, { 1.81, "whoosh" } },
+		faces = { { 0, "angry" }, { 2.55, "open" } }, cues = { { 0.58, "creak" }, { 1.04, "whoosh" }, { 1.54, "whoosh" }, { 2.04, "whoosh" } },
 	})
 
 	-- Kite Lightning: the sword goes up into the storm, his other hand says where it comes down
@@ -253,28 +253,34 @@ return function(s: Kit.Builder)
 		return J(pose(tower), { L = { x, y, z }, Hips = { 6, turn, 0, 0, 0.7 }, Head = { 2, -turn * 0.4, 0 } }, wings(-16))
 	end
 	s:clip("attack2", {
-		length = 3.3, hit = 1,
+		length = 4.4, hit = 1.1,
 		keys = Moves.act(s, {
-			{ 0, pose(wings(0)) }, { 0.4, J(pose({ Hips = { -18, 0, 0, 0, -0.6 }, Chest = { -14, 0, 0 }, Head = { 6, 0, 0 }, LegL = { 50, 0, -4 }, ShinL = { -70, 0, 0 }, LegR = { 40, 0, 4 }, ShinR = { -74, 0, 0 }, R = { 2, 7, -2.4 }, L = { -2, 7.6, -2.4 } }), wings(50)), "out" }, { 0.87, J(pose(tower), { L = { -3.6, 9.2, 0.8 } }, wings(-10)), "in" },
-			{ 1, point(-3.9, 11.4, -1.4, 0), "back" }, { 1.3, point(-1.2, 11.8, -4.0, 14) }, { 1.6, point(-3.8, 10.8, -2.2, -12) }, { 1.9, point(-0.7, 11, -4.2, 16) }, { 2.2, point(-3.9, 11.8, -1.6, -12) }, { 2.46, point(-1.6, 13.8, -1.6, 0) },
-			{ 2.6, J(pose(kick), { Hips = { -24, 0, 0, 0, -0.6, -0.8 }, Chest = { -10, 0, 0 }, Head = { 26, 0, 0 }, R = { 1.2, 7.2, -4.2 }, L = { -2.6, 7.8, -2.6 }, hold = { Rod = { -104, 0, 0 } } }, wings(12)), "in" }, { 2.85, J(pose(kick), { Hips = { -20, 0, 0, 0, -0.5, -0.7 }, Chest = { -10, 0, 0 }, Head = { 24, 0, 0 }, R = { 1.2, 7.2, -4.1 }, L = { -2.6, 7.8, -2.6 }, hold = { Rod = { -106, 0, 0 } } }, wings(12)) }, { 3.3, pose(wings(0)), "back" },
+			{ 0, pose(wings(0)) }, { 0.44, J(pose({ Hips = { -18, 0, 0, 0, -0.6 }, Chest = { -14, 0, 0 }, Head = { 6, 0, 0 }, LegL = { 50, 0, -4 }, ShinL = { -70, 0, 0 }, LegR = { 40, 0, 4 }, ShinR = { -74, 0, 0 }, R = { 2, 7, -2.4 }, L = { -2, 7.6, -2.4 } }), wings(50)), "out" }, { 0.96, J(pose(tower), { L = { -3.6, 9.2, 0.8 } }, wings(-10)), "in" },
+			{ 1.1, point(-3.9, 11.4, -1.4, 0), "back" }, { 1.52, point(-1.2, 11.8, -4.0, 14), "back" }, { 1.94, point(-3.8, 10.8, -2.2, -12), "back" }, { 2.36, point(-0.7, 11, -4.2, 16), "back" }, { 2.78, point(-3.9, 11.8, -1.6, -12), "back" }, { 3.2, point(-1.0, 11.4, -4.1, 14), "back" }, { 3.44, point(-1.6, 13.8, -1.6, 0) },
+			{ 3.62, J(pose(kick), { Hips = { -24, 0, 0, 0, -0.6, -0.8 }, Chest = { -10, 0, 0 }, Head = { 26, 0, 0 }, R = { 1.2, 7.2, -4.2 }, L = { -2.6, 7.8, -2.6 }, hold = { Rod = { -104, 0, 0 } } }, wings(12)), "in" }, { 3.9, J(pose(kick), { Hips = { -20, 0, 0, 0, -0.5, -0.7 }, Chest = { -10, 0, 0 }, Head = { 24, 0, 0 }, R = { 1.2, 7.2, -4.1 }, L = { -2.6, 7.8, -2.6 }, hold = { Rod = { -106, 0, 0 } } }, wings(12)) }, { 4.4, pose(wings(0)), "back" },
 		}, HOLD),
-		faces = { { 0, "angry" }, { 2.9, "open" } }, cues = { { 0.7, "whoosh" }, { 2.55, "whoosh" } },
+		faces = { { 0, "angry" }, { 4, "open" } }, cues = { { 0.77, "whoosh" }, { 3.56, "whoosh" } },
 	})
 
-	-- Royal Dive: the kite lets go. Without it he is a man on one knee, until it has fallen on you
+	-- Royal Dive: the kite tears him up into the storm, folds itself shut, and both come down as one spear
 	local knee = { Hips = { -8, 0, 0, 0, -4.55 }, Chest = { -4, 0, 0 }, Head = { 6, 0, 0 }, LegL = { 82, 0, -7 }, ShinL = { -78, 0, 0 }, FootL = { 4, 0, 0 }, LegR = { 10, 0, 8 }, ShinR = { -88, 0, 0 }, FootR = { -34, 0, 0 } }
-	local far = { Kite = { -40, 0, 0, 0, 46, -6 } }
+	local function spear(high: number): any
+		return J(pose({ Root = { 0, 0, 0, 0, high, 0 }, Hips = { -14, 0, 0, 0, 0.4 }, Chest = { -20, 0, 0 }, Head = { -24, 0, 0 }, LegL = { -4, 0, -2 }, ShinL = { -8, 0, 0 }, LegR = { -8, 0, 2 }, ShinR = { -14, 0, 0 }, R = { 0.5, 6.4, -2.9 }, L = { -0.4, 7, -2.9 }, hold = { Rod = { -178, 0, 0 } } }), wings(84), { Kite = { 6, 0, 0, 0, 0.4 } })
+	end
+	local function planted(deep: number): any
+		return J(pose(knee), { Root = { 0, 0, 0 }, Hips = { -22 - 3 * deep, 0, 0, 0, -4.6 - 0.2 * deep, -0.3 }, Chest = { -20 - 4 * deep, 0, 0 }, Head = { 20, 0, 0 }, R = { 0.6, 4 - 0.3 * deep, -3.6 }, L = { -0.4, 4.6 - 0.3 * deep, -3.6 }, hold = { Rod = { -178, 0, 0 } } })
+	end
 	s:clip("attack3", {
-		length = 3.6, hit = 1.5,
+		length = 3.2, hit = 1.45,
 		keys = Moves.act(s, {
-			{ 0, J(pose(wings(0)), { Kite = { 0, 0, 0 } }) }, { 0.3, J(pose({ Hips = { 6, 0, 0, 0, 0.9 }, Head = { 26, 0, 0 }, LegL = { 40, 0, -4 }, ShinL = { -60, 0, 0 }, R = { 2.2, 13.2, -1.4 }, L = { -2.2, 13.8, -1.4 }, hold = { Rod = { -10, 0, 0 } } }), wings(60), { Kite = { 4, 0, 0, 0, -0.8 } }), "out" }, { 0.44, J(pose({ Hips = { 2, 0, 0, 0, 1.2 }, Head = { 30, 0, 0 }, R = { 2.4, 13.6, -1 }, L = { -2.2, 14.2, -1 }, hold = { Rod = { -10, 0, 0 } } }), wings(80), { Kite = { -20, 0, 0, 0, 5, -1 } }), "in" },
-			{ 0.78, J(pose(knee), { Head = { 26, 0, 0 }, R = { 2.8, 4.6, -1.4 }, L = { -2.4, 2.0, -2.4 } }, wings(80), far), "in" }, { 1.05, J(pose(knee), { Hips = { 2, 0, 0, 0, -4.3 }, Head = { 28, 0, 0 }, R = { 1.8, 8.6, -0.9 }, L = { -2.6, 4.4, -2 }, hold = { Rod = { 4, 0, 0 } } }, wings(80), far), "out" }, { 1.37, J(pose(knee), { Hips = { 10, 0, 0, 0, -4.2 }, Chest = { 14, 0, 0 }, Head = { 20, 0, 0 }, R = { 1.9, 9.8, 0.9 }, L = { -2.8, 7, -2.8 }, hold = { Rod = { 34, 0, 0 } } }, wings(80), far) },
-			{ 1.5, J(pose(knee), { Hips = { -20, 10, 0, 0, -4.6, -0.6 }, Chest = { -16, 8, 0 }, Head = { 30, -16, 0 }, R = { 0.7, 4.2, -4.6 }, L = { -3.2, 4, 0.4 }, hold = { Rod = { -96, 0, 0 } } }, wings(80), far), "in" }, { 1.6, J(pose(knee), { Hips = { -24, 12, 0, 0, -4.7, -0.8 }, Chest = { -18, 8, 0 }, Head = { 34, -16, 0 }, R = { 0.7, 3.8, -4.8 }, L = { -3.2, 4, 0.6 }, hold = { Rod = { -96, 0, 0 } } }, wings(80), far), "out" }, { 2.25, J(pose(knee), { Hips = { -14, 8, 0, 0, -4.6, -0.5 }, Chest = { -12, 6, 0 }, Head = { 24, -12, 0 }, R = { 0.9, 4.6, -4.4 }, L = { -2.8, 3.4, -0.6 }, hold = { Rod = { -98, 0, 0 } } }, wings(80), far) },
-			-- the kite comes back and picks him up like a doll
-			{ 2.62, J(pose(knee), { Head = { 34, 0, 0 }, R = { 2.6, 6, -2 }, L = { -2.2, 8.4, -1.6 } }, wings(30), { Kite = { 6, 0, 0, 0, -1.4 } }), "out" }, { 2.86, J(pose(kick), { Hips = { 6, 0, 5, 0, 1.5 }, Head = { -20, 0, 0 }, R = { 2.8, 12.6, -0.6 }, L = { -2.8, 13.2, -0.6 } }, wings(-20), { Kite = { -6, 0, 0, 0, 0.8 } }), "in" }, { 3.2, J(pose({ Hips = { -4, -6, -3, 0, -0.4 } }), wings(12), { Kite = { 0, 0, 0 } }) }, { 3.6, J(pose(wings(0)), { Kite = { 0, 0, 0 } }) },
+			{ 0, J(pose(wings(0)), { Root = { 0, 0, 0 }, Kite = { 0, 0, 0 } }) }, { 0.3, J(pose({ Root = { 0, 0, 0 }, Hips = { -24, 0, 0, 0, -1.6 }, Chest = { -14, 0, 0 }, Head = { 40, 0, 0 }, LegL = { 60, 0, -6 }, ShinL = { -86, 0, 0 }, LegR = { 50, 0, 6 }, ShinR = { -86, 0, 0 }, R = { 2.4, 9.4, -1.4 }, L = { -2.2, 9.8, -1.4 } }), wings(44), { Kite = { 6, 0, 0, 0, -1.6 } }), "out" },
+			{ 0.56, J(pose({ Root = { 0, 0, 0, 0, 6, 0 }, Hips = { 4, 0, 0, 0, 0.6 }, Chest = { 12, 0, 0 }, Head = { 30, 0, 0 }, LegL = { -10, 0, -4 }, LegR = { -16, 0, 4 }, R = { 2.6, 14.2, -0.6 }, L = { -2.6, 14.4, -0.6 }, hold = { Rod = { -10, 0, 0 } } }), wings(-24), { Kite = { -8, 0, 0, 0, 0.8 } }), "in" },
+			{ 0.9, J(spear(14), { Hips = { 10, 0, 0, 0, 0.4 }, Chest = { 14, 0, 0 }, Head = { -30, 0, 0 }, LegL = { 50, 0, -6 }, ShinL = { -80, 0, 0 }, LegR = { 40, 0, 6 }, ShinR = { -80, 0, 0 }, R = { 0.8, 13, -1.6 }, L = { -0.8, 13.4, -1.6 } }, wings(20)), "out" }, { 1.2, J(spear(14.6), wings(80)) },
+			{ 1.45, J(planted(1), wings(84), { Kite = { -14, 0, 0, 0, 0, 1 } }), "in" }, { 1.55, J(planted(2), wings(-30), { Kite = { -8, 0, 0, 0, -1, 1.2 } }), "out" }, { 1.8, J(planted(0), wings(-10), { Kite = { -4, 0, 0, 0, -0.4, 1 } }) }, { 2.25, J(planted(0.4), wings(16), { Kite = { 0, 0, 0, 0, -0.8, 0.8 } }) },
+			-- the kite opens and picks him up like a doll
+			{ 2.62, J(pose(kick), { Root = { 0, 0, 0 }, Hips = { 6, 0, 5, 0, 1.5 }, Head = { -20, 0, 0 }, R = { 2.8, 12.6, -0.6 }, L = { -2.8, 13.2, -0.6 } }, wings(-20), { Kite = { -6, 0, 0, 0, 0.8 } }), "in" }, { 2.9, J(pose({ Root = { 0, 0, 0 }, Hips = { -4, -6, -3, 0, -0.4 } }), wings(12), { Kite = { 0, 0, 0 } }) }, { 3.2, J(pose(wings(0)), { Root = { 0, 0, 0 }, Kite = { 0, 0, 0 } }) },
 		}, HOLD),
-		faces = { { 0, "angry" }, { 2.5, "hurt" }, { 3.1, "blink" }, { 3.4, "open" } }, cues = { { 0.36, "whoosh" }, { 0.76, "land" }, { 1.46, "whoosh" }, { 2.5, "whoosh" } },
+		faces = { { 0, "angry" }, { 2.5, "open" } }, cues = { { 0.42, "whoosh" }, { 1.18, "whoosh" }, { 1.45, "land" }, { 2.5, "whoosh" } },
 	})
 
 	-- Storm Wall: he is flung round on his own strings like a stone on a rope, and the storm hangs from his sword
@@ -289,6 +295,44 @@ return function(s: Kit.Builder)
 			{ 3.8, J(pose({ Root = { 0, 262, 0, 0, 0.8 }, Hips = { -20, 0, -16, 0, 0.2, -0.8 }, Head = { -10, 0, 10 }, R = { 3.6, 9, -0.6 }, L = { -3.4, 12, -0.6 }, Kite = { 0, 0, 8 } }), wings(20)), "out" }, { 4.15, J(pose({ Root = { 0, 350, 0 }, Hips = { -6, -8, 6 }, Kite = { 0, 0, -3 } }), wings(6)) }, { 4.39, J(pose(wings(0)), { Root = { 0, 360, 0 }, Kite = { 0, 0, 0 } }) }, { 4.4, J(pose(wings(0)), { Root = { 0, 0, 0 }, Kite = { 0, 0, 0 } }), "hold" },
 		}, HOLD),
 		faces = { { 0, "angry" }, { 3.7, "hurt" }, { 4.05, "blink" }, { 4.25, "open" } }, cues = { { 0.5, "creak" }, { 1.24, "whoosh" }, { 1.8, "whoosh" }, { 2.35, "whoosh" }, { 2.9, "whoosh" }, { 3.4, "whoosh" } },
+	})
+
+	-- Storm Wheel: he hangs in the middle like the man who turns a carousel, and every pull lets the lightning run
+	local function reach(turn: number, high: number): any
+		return J(pose({ Root = { 0, turn, 0, 0, 0.6 + high }, Hips = { 10, 0, 0, 0, 0.8 }, Chest = { 16, 0, 0 }, Head = { 16, 0, 0 }, LegL = { 52, 0, -8 }, ShinL = { -84, 0, 0 }, LegR = { 40, 0, 8 }, ShinR = { -84, 0, 0 }, R = { 2.6, 14.4, -0.8 }, L = { -2.6, 14.6, -0.8 }, Kite = { 0, 0, 0, 0, 1.2 }, hold = { Rod = { 8, turn, -14 } } }), wings(40))
+	end
+	local function haul(turn: number, low: number): any
+		return J(pose({ Root = { 0, turn, 0, 0, 0.4 }, Hips = { -26, 0, 0, 0, -1.3 - low, -0.6 }, Chest = { -18, 0, 0 }, Head = { 32, 0, 0 }, LegL = { -18, 0, -14 }, ShinL = { -36, 0, 0 }, LegR = { -24, 0, 14 }, ShinR = { -42, 0, 0 }, R = { 2.6, 6.2 - low, -3 }, L = { -2.6, 6.4 - low, -3 }, Kite = { 0, 0, 0, 0, -0.8 }, hold = { Rod = { -118, turn, -10 } } }), wings(-18))
+	end
+	local calm = J(pose(wings(0)), { Root = { 0, 0, 0 }, Kite = { 0, 0, 0 } })
+	local wheel: { any } = { { 0, calm }, { 0.45, J(calm, { Hips = { -14, 0, 0, 0, -0.9 }, Chest = { -10, 0, 0 }, Head = { 20, 0, 0 }, LegL = { 50, 0, -4 }, ShinL = { -70, 0, 0 } }, wings(56)), "out" }, { 1.05, reach(-20, 0.4), "out" }, { 1.54, reach(-34, 1) } }
+	for i = 0, 4 do
+		local at, turn = 1.7 + i * 0.65, i * 72
+		table.insert(wheel, { at, haul(turn, 0.3), "in" })
+		table.insert(wheel, { at + 0.1, haul(turn + 6, 0), "out" })
+		if i < 4 then
+			table.insert(wheel, { at + 0.4, reach(turn + 40, 0.6), "out" })
+			table.insert(wheel, { at + 0.54, reach(turn + 48, 1) })
+		end
+	end
+	table.insert(wheel, { 4.75, haul(300, 0) })
+	table.insert(wheel, { 5.29, J(calm, { Root = { 0, 360, 0 } }), "back" })
+	table.insert(wheel, { 5.3, calm, "hold" })
+	s:clip("attack5", {
+		length = 5.3, hit = 1.7, keys = Moves.act(s, wheel, HOLD), faces = { { 0, "angry" }, { 4.8, "blink" }, { 5, "open" } },
+		cues = { { 0.6, "creak" }, { 1.64, "whoosh" }, { 2.29, "whoosh" }, { 2.94, "whoosh" }, { 3.59, "whoosh" }, { 4.24, "whoosh" } },
+	})
+	-- no wind under the kite: it comes down on his back like a wet coat, and he is only a man on his knees
+	local function sunk(k: number): any
+		return J(pose({ Root = { 0, 0, 0 }, Hips = { -10 - 2 * k, 0, 0, 0, -4.9 + 0.15 * k, 0.3 }, Chest = { -36 + 16 * k, 0, 3 - 6 * k }, Head = { -14 + 26 * k, 0, 5 - 10 * k }, LegL = { 6, 0, -11 }, ShinL = { -92, 0, 0 }, FootL = { -30, 0, 0 }, LegR = { 6, 0, 11 }, ShinR = { -92, 0, 0 }, FootR = { -30, 0, 0 }, R = { 2.4, 1.9 + 0.3 * k, -3.2 }, L = { -2.2, 1.1 + 0.3 * k, -3.6 }, hold = { Rod = { -94, -18, 0 } } }), wings(58 - 12 * k), { Kite = { -34 + 6 * k, 0, 10 - 4 * k, 0, -2.6 + 0.5 * k, 1.6 } })
+	end
+	s:clip("tired", {
+		length = 2.5, fade = 0.06,
+		keys = Moves.act(s, {
+			{ 0, calm }, { 0.12, J(calm, { Hips = { 12, 0, 6, 0, 0.7 }, Chest = { 14, 0, 0 }, Head = { 20, 0, 0 }, R = { 3.6, 11, -0.6 }, L = { -3.4, 12.4, -0.6 } }, wings(-24)), "out" }, { 0.36, sunk(0), "in" }, { 0.48, sunk(0.5), "out" }, { 0.6, sunk(0.1) },
+			{ 0.88, sunk(1) }, { 1.16, sunk(0) }, { 1.46, sunk(1) }, { 1.76, sunk(0) }, { 1.96, sunk(0.4) }, { 2.2, J(calm, { Hips = { 8, -6, 0, 0, 1.1 }, Head = { -10, 6, 0 }, LegL = { 30, 0, -4 }, ShinL = { -50, 0, 0 }, R = { 2.8, 12, -0.8 }, L = { -2.8, 12.8, -0.8 } }, wings(-20)), "in" }, { 2.48, calm },
+		}, HOLD),
+		faces = { { 0, "hurt" }, { 0.6, "blink" }, { 0.9, "hurt" }, { 2.05, "angry" }, { 2.4, "open" } }, cues = { { 0.34, "land" }, { 0.7, "creak" }, { 1.46, "creak" }, { 2.1, "whoosh" } },
 	})
 
 	-- comes down from the storm like an empty coat. Then the strings pull tight and somebody is in it

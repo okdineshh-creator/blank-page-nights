@@ -1,6 +1,6 @@
 --!strict
--- Grandmother Crease's four attacks: a sleeve as long as the room, a flock of cranes, rings of folded paper,
--- and a letter crumpled so small that it bursts.
+-- Grandmother Crease's attacks: a sleeve as long as the room, a flock of cranes, rings of folded paper, a letter crumpled so
+-- small that it bursts, and the whole floor folded in half.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Blow = require(script.Parent.Parts.blow)
@@ -97,93 +97,92 @@ return {
 				d:sparks(base * CFrame.new(0, 0.6, -a.range * (k / rows - 0.1)), late, { n = 8, seed = c.seed + k, color = WHITE, color2 = RED, speed = 24, spread = 0.7, gravity = 26, drag = 1.6, size = 0.8, life = 1.1, mat = "smooth", kind = "box" })
 			end
 		end,
-		cues = { { 0.3, "sound", "crease.fold" }, { 0.75, "sound", "crease.fold" }, { "hit", "sound", "crease.slam" }, { "hit", "sound", "any.slam" }, { "hit", "flash", 0.25 }, { "hit", "stop", 0.09 }, { "hit", "impact", 0.06 }, { "hit", "shake", 0.8 }, { 1.85, "sound", "crease.roll" } },
+		cues = { { "hit", "sound", "crease.fold", after = -0.9 }, { "hit", "sound", "crease.fold", after = -0.45 }, { "hit", "sound", "crease.slam" }, { "hit", "sound", "any.slam" }, { "hit", "flash", 0.25 }, { "hit", "stop", 0.09 }, { "hit", "impact", 0.06 }, { "hit", "shake", 0.8 }, { "hit", "sound", "crease.roll", after = 0.65 } },
 	},
+	-- one crane for every mark. They follow the player, and the last one is as big as a cart
 	["grandmotherCrease.cranes"] = {
-		length = 3.6,
+		length = 2.5,
 		draw = function(d: any, t: number, c: any)
-			local a = c.attack
+			local a, i, spot = c.attack, c.n or 1, c.to
 			local base = aim(c)
-			local thrown = c.hit - 0.28
-			for i, spot in c.spots do
-				local land = c.hit + (i - 1) * a.gap
-				local since = t - land
-				local tint = TINTS[(i - 1) % 3 + 1]
-				if t > thrown and since < 0 then
-					local x = (t - thrown) / (land - thrown)
-					local side = if i % 2 == 0 then 1 else -1
-					local from = (base * CFrame.new(side * 3, 17, -1)).Position
-					local high = base * CFrame.new(side * (6 + i * 1.5), 27 + i % 3 * 2, 2 - i)
-					local function place(back: number): Vector3
-						local u = math.clamp(x - back, 0, 1) ^ 1.3
-						return from:Lerp(high.Position, u):Lerp(high.Position:Lerp(spot + Vector3.new(0, 0.6, 0), u), u)
-					end
-					local nose, tail = place(0), place(0.04)
-					if (nose - tail).Magnitude > 0.02 then
-						local dive = Ease.at(x, 0.6, 0.85)
-						local flap = math.sin(t * 16 + i) * (1 - dive) + 1.1 * dive
-						S.crane(d, CFrame.lookAt(nose, nose * 2 - tail), 2.1, flap, tint, if tint == PAPER then RED else PAPER, 1)
-						d:lick(place(0.26), place(0.18), place(0.1), tail, 0.1, 1.1, FEATHER[tint] or FEATHER[PAPER], FEATHER_FADE, 1, "soft")
-					end
-				elseif since >= 0 and since < 0.9 then
-					local out = Ease.outCubic(math.min(1, since / 0.3))
-					local gone = 1 - Ease.at(since, 0.12, 0.6)
-					local floor = CFrame.new(spot + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, i, 0)
-					d:ring(floor, a.radius * (0.3 + 0.75 * out), 0.9 * gone, WHITE, gone)
-					Blow.land(d, spot, since, a.radius * 1.3, "paper", c.seed + i)
-					-- the crane bursts open into sharp folds that stand in the floor
-					for k = 1, if d.low then 3 else 5 do
-						local turn = CFrame.new(spot) * CFrame.Angles(0, i + k * 1.257, 0)
-						local tall = a.radius * (0.8 + 0.3 * (k % 2)) * Ease.back(math.min(1, since / 0.14)) * gone
-						S.spike(d, c, (turn * CFrame.new(0, -0.2, -a.radius * 0.28)).Position, 0.9, tall, 0.6, turn.LookVector, DEEP, tint, PAPER, 1)
-					end
-					d:sparks(spot + Vector3.new(0, 1, 0), since, { n = 6, seed = c.seed + i, color = PAPER, color2 = tint, speed = 16, spread = 0.5, gravity = 22, drag = 2, size = 0.55, life = 0.8, mat = "smooth", kind = "box" })
+			local since = t - c.hit
+			local tint = TINTS[(i - 1) % 3 + 1]
+			local big = if i == a.hunt then 1.6 else 1
+			local x = 1 + since / math.min(0.85, c.hit)
+			if x > 0 and since < 0 then
+				local side = if i % 2 == 0 then 1 else -1
+				local from = (base * CFrame.new(side * 3, 12, -1)).Position
+				local high = (base * CFrame.new(side * (7 + i), 19 + i % 3 * 2, 1)).Position
+				local function place(back: number): Vector3
+					local u = math.clamp(x - back, 0, 1) ^ 1.3
+					return from:Lerp(high, u):Lerp(high:Lerp(spot + Vector3.new(0, 0.6, 0), u), u)
 				end
+				local nose, tail = place(0), place(0.04)
+				if (nose - tail).Magnitude > 0.02 then
+					local dive = Ease.at(x, 0.6, 0.85)
+					local flap = math.sin(t * 16 + i) * (1 - dive) + 1.1 * dive
+					S.crane(d, CFrame.lookAt(nose, nose * 2 - tail), 2.1 * big, flap, tint, if tint == PAPER then RED else PAPER, 1)
+					d:lick(place(0.26), place(0.18), place(0.1), tail, 0.1, 1.1 * big, FEATHER[tint] or FEATHER[PAPER], FEATHER_FADE, 1, "soft")
+				end
+			elseif since >= 0 and since < 0.9 then
+				local out = Ease.outCubic(math.min(1, since / 0.3))
+				local gone = 1 - Ease.at(since, 0.12, 0.6)
+				local floor = CFrame.new(spot + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, i, 0)
+				d:ring(floor, a.radius * (0.3 + 0.75 * out), 0.9 * gone, WHITE, gone)
+				Blow.land(d, spot, since, a.radius * 1.3 * big, "paper", c.seed + i)
+				-- the crane bursts open into sharp folds that stand in the floor
+				for k = 1, if d.low then 3 else 5 do
+					local turn = CFrame.new(spot) * CFrame.Angles(0, i + k * 1.257, 0)
+					local tall = a.radius * (0.8 + 0.3 * (k % 2)) * big * Ease.back(math.min(1, since / 0.14)) * gone
+					S.spike(d, c, (turn * CFrame.new(0, -0.2, -a.radius * 0.28)).Position, 0.9 * big, tall, 0.6, turn.LookVector, DEEP, tint, PAPER, 1)
+				end
+				d:sparks(spot + Vector3.new(0, 1, 0), since, { n = 6, seed = c.seed + i, color = PAPER, color2 = tint, speed = 16 * big, spread = 0.5, gravity = 22, drag = 2, size = 0.55, life = 0.8, mat = "smooth", kind = "box" })
 			end
 		end,
-		cues = { { 0.2, "sound", "crease.fold" }, { 0.82, "sound", "crease.cranes" }, { "each", "sound", "crease.burst" }, { "each", "shake", 0.2 } },
+		cues = { { "hit", "sound", "crease.cranes", after = -0.7 }, { "hit", "sound", "crease.burst" }, { "hit", "shake", 0.25 } },
 	},
 	["grandmotherCrease.unfold"] = {
-		length = 4.2,
+		length = 5.6,
 		draw = function(d: any, t: number, c: any)
 			local a = c.attack
-			for ring = 0, (a.count or 1) - 1 do
-				local since = t - c.hit - ring * a.gap
+			local open = math.rad(a.angle or 0)
+			for i, ring in Blow.rings(c) do
+				local since = t - c.hit - (i - 1) * a.gap
 				local r = since * a.speed
-				if since > 0 and r < a.range + 6 then
-					local fade = 1 - Ease.at(r, a.range - 8, a.range + 6)
-					local floor = c.root * CFrame.new(0, 0.12, 0)
-					-- a folding screen runs outward: tall pleats of heavy paper, hanging over the way they run, dust under them
-					local n = if d.low then 14 else 26
-					local wide = 2 * math.pi * r / n
-					local tall = (5 + ring * 1.4) * math.min(1, since * 5) * (0.5 + 0.5 * fade)
-					for i = 1, n do
-						local way = if i % 2 == 0 then 1 else -1
-						local pleat = floor * CFrame.Angles(0, i / n * 2 * math.pi, 0) * CFrame.new(0, 0, -r) * CFrame.Angles(-0.42, way * 0.62, 0)
-						local h = tall * (0.92 + 0.12 * math.sin(i * 2.1 + since * 9))
-						d:box(pleat * CFrame.new(0, h / 2, 0), Vector3.new(wide * 1.2, h, 0.16), SCREEN[ring % 2 + 1][i % 2 + 1], fade, "smooth")
-						d:box(pleat * CFrame.new(0, h, 0), Vector3.new(wide * 1.22, 0.3, 0.26), if i % 6 == 0 then GOLD else PAPER, fade, "smooth")
+				if since > 0 and r < a.range + 4 then
+					local fade = 1 - Ease.at(r, a.range - 8, a.range + 4)
+					-- a folding screen runs outward: tall pleats of heavy paper, hanging over the way they run, dust under them.
+					-- One panel is missing in it
+					local n = if d.low then 12 else 22
+					local wide = (2 * math.pi - open) * r / n
+					local tall = (4.4 + i * 1.1) * math.min(1, since * 5) * (0.5 + 0.5 * fade)
+					for k = 1, n do
+						local way = if k % 2 == 0 then 1 else -1
+						local pleat = ring * CFrame.Angles(0, open / 2 + (k - 0.5) / n * (2 * math.pi - open), 0) * CFrame.new(0, 0.12, -r) * CFrame.Angles(-0.42, way * 0.62, 0)
+						local h = tall * (0.92 + 0.12 * math.sin(k * 2.1 + since * 9))
+						d:box(pleat * CFrame.new(0, h / 2, 0), Vector3.new(wide * 1.2, h, 0.16), SCREEN[i % 2 + 1][k % 2 + 1], fade, "smooth")
+						d:box(pleat * CFrame.new(0, h, 0), Vector3.new(wide * 1.22, 0.3, 0.26), if k == 1 or k == n then GOLD else PAPER, fade, "smooth")
 					end
-					Blow.swell(d, floor, r + 0.8, 2.4, "paper", fade, ring)
+					Blow.swell(d, ring * CFrame.new(0, 0.12, 0), r + 0.8, 2.4, "paper", fade, i, a.angle)
 				end
-				Blow.land(d, c.root.Position, since, 9, "paper", c.seed + ring)
+				Blow.land(d, ring.Position, since, 9, "paper", c.seed + i)
 				if since >= 0 and since < 0.5 then
-					d:light(c.root.Position + Vector3.new(0, 6, 0), PAPER, 36, 2.4 * (1 - since * 2))
-					d:sparks(c.root.Position + Vector3.new(0, 3, 0), since, { n = 14, seed = c.seed + ring, color = PAPER, color2 = GOLD, speed = 26, spread = 0.7, gravity = 24, drag = 1.6, size = 0.7, life = 1, mat = "smooth", kind = "box" })
+					d:light(ring.Position + Vector3.new(0, 6, 0), PAPER, 36, 2.4 * (1 - since * 2))
+					d:sparks(ring.Position + Vector3.new(0, 3, 0), since, { n = 14, seed = c.seed + i, color = PAPER, color2 = GOLD, speed = 26, spread = 0.7, gravity = 24, drag = 1.6, size = 0.7, life = 1, mat = "smooth", kind = "box" })
 				end
 			end
 		end,
-		cues = { { 0.6, "sound", "crease.fold" }, { "hit", "sound", "crease.unfold" }, { "hit", "shake", 0.4 }, { 2.1, "sound", "crease.unfold" }, { 2.1, "shake", 0.5 } },
+		cues = { { "hit", "sound", "crease.fold", after = -0.6 }, { "each", "sound", "crease.unfold" }, { "each", "shake", 0.4 }, { "last", "sound", "any.slam" }, { "last", "shake", 0.6 } },
 	},
 	["grandmotherCrease.crumple"] = {
 		length = 3.6,
 		draw = function(d: any, t: number, c: any)
 			local a = c.attack
-			local base = c.root
+			local base = CFrame.new(c.to) * c.root.Rotation
 			local since = t - c.hit
 			if since < 0 then
-				-- every loose sheet in the room is pulled in and crushed
-				local x = Ease.at(t, 0.3, c.hit)
+				-- every loose sheet in the room is pulled in and crushed where she will come down
+				local x = Ease.at(since, -1.2, 0)
 				for i = 1, if d.low then 9 else 20 do
 					local own = (x * 2.2 + Ease.rand(i * 2.3)) % 1
 					local r = a.radius * 1.4 * (1 - own * own)
@@ -219,8 +218,54 @@ return {
 			d:sparks(base.Position + Vector3.new(0, 5, 0), since, { n = 34, seed = c.seed, color = PAPER, color2 = RED, speed = 34, spread = 0.7, gravity = 24, drag = 1.3, size = 0.95, life = 1.5, mat = "smooth", kind = "box" })
 		end,
 		cues = {
-			{ 0.5, "sound", "crease.fold" }, { 0.9, "sound", "crease.fold" }, { 1.3, "sound", "crease.fold" }, { "hit", "sound", "crease.crumple" },
+			{ "hit", "sound", "crease.fold", after = -1.2 }, { "hit", "sound", "crease.fold", after = -0.8 }, { "hit", "sound", "crease.fold", after = -0.4 }, { "hit", "sound", "crease.crumple" },
 			{ "hit", "stop", 0.08 }, { "hit", "impact", 0.06 }, { "hit", "shake", 0.8 },
+		},
+	},
+	-- the floor is a sheet of paper: its other half stands up behind her, bends over and slams down on the half that is marked
+	["grandmotherCrease.fold"] = {
+		length = 3.4,
+		draw = function(d: any, t: number, c: any)
+			local a = c.attack
+			local base = aim(c)
+			local since = t - c.hit
+			local lift = Ease.at(since, -1.35, 0)
+			local gone = 1 - Ease.at(since, 0.35, 0.85)
+			if lift <= 0 or gone <= 0 then
+				return
+			end
+			local reach = math.min(a.range, c.arena)
+			local n = if d.low then 6 else 9
+			local deep = reach / n
+			local turn = math.pi * (0.42 * Ease.outCubic(math.min(1, lift * 1.7)) + 0.58 * Ease.at(lift, 0.45, 1) ^ 2.6)
+			local curl = 0.1 * math.sin(lift * math.pi) -- the far edge hangs behind
+			local at = base * CFrame.new(0, 0.2, 0)
+			for k = 1, n do
+				local far = (k - 0.5) * deep
+				local wide = 2 * math.sqrt(math.max(1, reach * reach - far * far))
+				local angle = math.max(0, turn - curl * k * (if turn < 3.1 then 1 else 0))
+				-- a strip of the sheet: it hangs on the one before, 0 = flat behind her, half a turn = flat in front of her
+				local tip = at * CFrame.Angles(-angle, 0, 0) * CFrame.new(0, 0, deep)
+				local mid = at * CFrame.Angles(-angle, 0, 0) * CFrame.new(0, 0, deep / 2)
+				local alpha = (if since < 0 then 0.9 - 0.45 * Ease.at(turn, 1.4, 2.4) else 0.8) * gone * math.min(1, lift * 5)
+				d:box(mid, Vector3.new(wide, 0.16, deep * 1.02), if k % 3 == 0 then RED else PAPER, alpha, "smooth")
+				d:box(tip * CFrame.new(0, 0.05, 0), Vector3.new(wide, 0.26, 0.34), if k == n then GOLD else DEEP, alpha, "smooth")
+				at = CFrame.new(tip.Position) * base.Rotation
+			end
+			-- the crease runs through her from one end of the circle to the other
+			d:box(base * CFrame.new(0, 0.24, 0), Vector3.new(reach * 2, 0.12, 0.7 + 0.5 * math.sin(t * 14)), GOLD, math.min(1, lift * 3) * gone)
+			if since >= 0 then
+				for k = -2, 2 do
+					Blow.land(d, (base * CFrame.new(k * reach * 0.34, 0, -reach * (0.62 - 0.12 * math.abs(k)))).Position, since - 0.02 * math.abs(k), 15, "paper", c.seed + k)
+				end
+				Blow.lane(d, (base * CFrame.new(-reach * 0.8, 0, -reach * 0.45)).Position, (base * CFrame.new(reach * 0.8, 0, -reach * 0.45)).Position, since, 16, "paper")
+				d:light((base * CFrame.new(0, 8, -18)).Position, PAPER, 60, 3 * (1 - math.min(1, since / 0.5)))
+				d:sparks(base * CFrame.new(0, 1, -reach * 0.5), since, { n = 30, seed = c.seed, color = PAPER, color2 = RED, from = 14, speed = 32, spread = 0.8, gravity = 26, drag = 1.4, size = 0.95, life = 1.2, mat = "smooth", kind = "box" })
+			end
+		end,
+		cues = {
+			{ "hit", "sound", "crease.fold", after = -1.3 }, { "hit", "sound", "crease.fold", after = -0.8 }, { "hit", "sound", "any.wind", after = -0.6 }, { "hit", "sound", "crease.slam" }, { "hit", "sound", "any.slam" },
+			{ "hit", "shake", 0.2, after = -0.9 }, { "hit", "stop", 0.07 }, { "hit", "impact", 0.05 }, { "hit", "flash", 0.16 }, { "hit", "shake", 0.9 },
 		},
 	},
 }

@@ -427,14 +427,28 @@ return function(s: Kit.Builder)
 	end
 	local lifted = J(raise(9, 1), moon(-4.6, 11.4, 2.4, -20))
 	s:clip("attack4", {
-		length = 4.5, hit = 1.1, waves = rolling(0.4, 0.8),
-		keys = sea(4.5, 9, act({
-			{ 0, {} }, { 0.3, J({ Hips = { -8, -10, 0, 0, -0.8 }, Chest = { -12, -10, 0 }, Head = { 14, 14, 0 }, R = { 4.6, 6.2, -1.0 } }, point(-60, 0, 20), swell(-0.7)), "out" }, { 0.66, raise(2.2, 1), "out" }, { 0.97, J(raise(3, 1), { Hips = { 18, -18, 0, 0, 0, 1.2 } }) }, { 1.1, smash(0.8), "in" }, { 1.2, J(smash(0.4), {}), "out" }, { 1.28, smash(0.7) },
-			{ 1.56, J(raise(3, -1), { R = { 3.4, 11.4, 1.0 } }), "out" }, { 1.77, J(raise(3.8, -1), { R = { 3.4, 11.4, 1.4 }, Hips = { 18, 16, 0, 0, 0, 1.2 } }) }, { 1.9, smash(0.8), "in" }, { 2.0, J(smash(0.4), {}), "out" },
-			{ 2.36, lifted, "out" }, { 2.57, J(lifted, { Root = { 0, 0, 0, 0, 10.4, 0 }, Hips = { 22, -20, 0, 0, 0, 1.4 }, Chest = { 30, -20, 6 } }), "out" }, { 2.7, J(smash(1.4), { Chest = { -40, 8, 0 } }), "in" }, { 2.8, J(smash(0.7), {}), "out" }, { 2.92, smash(1.2), "in" }, { 3.4, J(smash(0.9), { Head = { 10, 0, 0 } }) },
-			{ 3.9, J({ Hips = { -2, 0, 0, 0, -0.3 }, Chest = { -4, 0, 0 }, R = { 5.4, 9.2, -1.4 } }, point(-200, 0, 20)) }, { 4.4, point(-188, 0, 8) }, { 4.41, {}, "hold" },
+		length = 5.3, hit = 1.3, waves = rolling(0.4, 0.8),
+		keys = sea(5.3, 10, act({
+			{ 0, {} }, { 0.32, J({ Hips = { -8, -10, 0, 0, -0.8 }, Chest = { -12, -10, 0 }, Head = { 14, 14, 0 }, R = { 4.6, 6.2, -1.0 } }, point(-60, 0, 20), swell(-0.7)), "out" }, { 0.78, raise(2.4, 1), "out" }, { 1.14, J(raise(3.2, 1), { Hips = { 18, -18, 0, 0, 0, 1.2 } }) }, { 1.3, smash(0.8), "in" }, { 1.4, J(smash(0.4), {}), "out" }, { 1.5, smash(0.7) },
+			{ 1.9, J(raise(3.4, -1), { R = { 3.4, 11.4, 1.0 } }), "out" }, { 2.2, J(raise(4.2, -1), { R = { 3.4, 11.4, 1.4 }, Hips = { 18, 16, 0, 0, 0, 1.2 } }) }, { 2.35, smash(0.8), "in" }, { 2.46, J(smash(0.4), {}), "out" }, { 2.56, smash(0.7) },
+			{ 3.0, lifted, "out" }, { 3.25, J(lifted, { Root = { 0, 0, 0, 0, 10.4, 0 }, Hips = { 22, -20, 0, 0, 0, 1.4 }, Chest = { 30, -20, 6 } }), "out" }, { 3.4, J(smash(1.4), { Chest = { -40, 8, 0 } }), "in" }, { 3.5, J(smash(0.7), {}), "out" }, { 3.62, smash(1.2), "in" }, { 4.1, J(smash(0.9), { Head = { 10, 0, 0 } }) },
+			{ 4.6, J({ Hips = { -2, 0, 0, 0, -0.3 }, Chest = { -4, 0, 0 }, R = { 5.4, 9.2, -1.4 } }, point(-200, 0, 20)) }, { 5.15, point(-188, 0, 8) }, { 5.16, {}, "hold" },
 		})),
-		faces = { { 0, "angry" }, { 3.1, "blink" }, { 3.9, "open" } }, cues = { { 0.6, "creak" }, { 1.1, "crash" }, { 1.9, "crash" }, { 2.3, "swoosh" }, { 2.7, "crash" } },
+		faces = { { 0, "angry" }, { 3.8, "blink" }, { 4.6, "open" } }, cues = { { 0.6, "creak" }, { 1.3, "crash" }, { 2.35, "crash" }, { 2.9, "swoosh" }, { 3.4, "crash" } },
+	})
+	-- low water: the sea has run out from under him, the moon hangs at his elbow, and he leans on the anchor like on a stick
+	local function ebb(k: number): any
+		return J(swell(-2 + 0.7 * k), moon(-5.2, 9.2 + 0.9 * k, 1.2, -46 + 6 * k), {
+			Hips = { -10 - 3 * k, 8, 0, 0, -2.3 + 0.4 * k, 0.4 }, Chest = { -34 + 16 * k, 10, -5 + 7 * k }, Head = { -8 + 26 * k, -10, 8 - 12 * k }, R = { 2.8, 6.6 + 0.4 * k, -4 }, L = { -2.2, 4.4 + 0.3 * k, -3 },
+		}, point(6, 0, -6))
+	end
+	s:clip("tired", {
+		length = 2.5, fade = 0.06, waves = rolling(0.25, 1.2),
+		keys = sea(2.5, 2, act({
+			{ 0, {} }, { 0.12, J({ Hips = { 8, 0, 0, 0, 0.4, 0.8 }, Chest = { 14, 0, 0 }, R = { 4.6, 9.6, -1.6 }, L = { -3.4, 10, -1.4 } }, point(-150, 0, 16), swell(1)), "out" }, { 0.36, ebb(0), "in" }, { 0.48, ebb(0.4), "out" }, { 0.6, ebb(0.1) },
+			{ 0.88, ebb(1) }, { 1.16, ebb(0) }, { 1.46, ebb(1) }, { 1.76, ebb(0) }, { 1.98, ebb(0.4) }, { 2.24, J({ Hips = { 4, 0, 0, 0, 0.3 }, Chest = { 6, 0, 0 }, R = { 5, 9.8, -1.2 } }, point(-170, 0, 14), swell(1.2)), "back" }, { 2.48, point(-188, 0, 8) }, { 2.49, {}, "hold" },
+		})),
+		faces = { { 0, "hurt" }, { 0.6, "blink" }, { 0.9, "hurt" }, { 2.1, "angry" }, { 2.4, "open" } }, cues = { { 0.34, "splash" }, { 0.84, "creak" }, { 1.42, "creak" }, { 2.2, "swoosh" } },
 	})
 
 	-- an old boat drifts in upside down. Then somebody looks out from under it

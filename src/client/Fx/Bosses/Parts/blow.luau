@@ -232,6 +232,21 @@ function Blow.rings(c: any): { CFrame }
 	return c.rings
 end
 
+-- The lines of a star, each as a place that looks along it, with the moment it strikes and the wave it belongs to
+function Blow.rays(c: any): { { at: CFrame, hit: number, wave: number } }
+	if not c.rays then
+		local out = {}
+		for i, p in Kit.Floor.pieces(c) do
+			out[i] = {
+				at = CFrame.new(p.x, c.root.Position.Y, p.z) * CFrame.Angles(0, math.rad(p.face), 0),
+				hit = p.at, wave = math.ceil(i / (c.attack.count or 6)),
+			}
+		end
+		c.rays = out
+	end
+	return c.rays
+end
+
 -- One hit on the floor. size: about how far it reaches, in studs
 function Blow.land(d: any, at: Vector3, since: number, size: number, kind: string, seed: number)
 	if since < 0 or since > 0.45 then

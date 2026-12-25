@@ -1,5 +1,6 @@
 --!strict
--- The Tidewright's attacks: an anchor that parts the floor like a sea, the high tide, a whirlpool, and three waves, each bigger than the last.
+-- The Tidewright's attacks: an anchor that parts the floor like a sea, the high tide, a whirlpool, and three waves, each bigger than the last
+-- and each with one way through.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 
@@ -91,7 +92,7 @@ return {
 			d:light((lane * CFrame.new(0, 5, -far * out)).Position, SEA, 28, 1.6 * Ease.bump(Ease.at(since, -0.05, 0.6)))
 		end,
 		cues = {
-			{ 1.02, "sound", "tidewright.throw" }, { "hit", "sound", "tidewright.anchor" }, { "hit", "stop", 0.06 }, { "hit", "shake", 0.7 }, { "hit", "flash", 0.14 }, { 1.4, "sound", "tidewright.chain" }, { 1.82, "shake", 0.25 },
+			{ "hit", "sound", "tidewright.throw", after = -0.08 }, { "hit", "sound", "tidewright.anchor" }, { "hit", "stop", 0.06 }, { "hit", "shake", 0.7 }, { "hit", "flash", 0.14 }, { "hit", "sound", "tidewright.chain", after = 0.3 }, { "hit", "shake", 0.25, after = 0.72 },
 		},
 	},
 	["tidewright.tide"] = {
@@ -151,7 +152,7 @@ return {
 			d:light((mid * CFrame.new(0, 16, 0)).Position, if since < 0 then MOON else SEA, 60, if since < 0 then 0.5 * Ease.at(t, 0.9, 2.5) else 2.4 * (1 - Ease.at(since, 0, 0.7)))
 		end,
 		cues = {
-			{ 0.55, "sound", "tidewright.hook" }, { 0.86, "sound", "tidewright.rise" }, { 1.3, "sound", "tidewright.rise" }, { 1.3, "shake", 0.2 }, { 1.78, "sound", "tidewright.rise" }, { 1.78, "shake", 0.35 },
+			{ "hit", "sound", "tidewright.hook", after = -2.05 }, { "hit", "sound", "tidewright.rise", after = -1.74 }, { "hit", "sound", "tidewright.rise", after = -1.3 }, { "hit", "shake", 0.2, after = -1.3 }, { "hit", "sound", "tidewright.rise", after = -0.82 }, { "hit", "shake", 0.35, after = -0.82 },
 			{ "hit", "sound", "tidewright.tide" }, { "hit", "stop", 0.07 }, { "hit", "shake", 1 }, { "hit", "flash", 0.2 },
 		},
 	},
@@ -209,19 +210,21 @@ return {
 			Sea.crown(d, mid, since - a.time - 0.12, 6, 13, 9)
 		end,
 		cues = {
-			{ "hit", "sound", "tidewright.stir" }, { "hit", "shake", 0.45 }, { "hit", "stop", 0.04 }, { 2.1, "sound", "tidewright.pull" }, { 3.1, "sound", "tidewright.pull" }, { 3.72, "shake", 0.4 },
+			{ "hit", "sound", "tidewright.stir" }, { "hit", "shake", 0.45 }, { "hit", "stop", 0.04 }, { "hit", "sound", "tidewright.pull", after = 1 }, { "hit", "sound", "tidewright.pull", after = 2 }, { "hit", "shake", 0.4, after = 2.62 },
 		},
 	},
 	["tidewright.waves"] = {
-		length = 5,
+		length = 5.8,
 		draw = function(d: any, t: number, c: any)
 			local a = c.attack
+			local rings = Blow.rings(c)
 			c.begin = c.begin or c.root
 			local floor = c.begin * CFrame.new(0, 0.12, 0)
 			local since = t - c.hit
 			local head = floor * CFrame.new(0, 0, -9)
+			local final = since - (#rings - 1) * a.gap
 			-- before the last blow the sea climbs up under him
-			local spout = Ease.at(since, 0.9, 1.3) * (1 - Ease.at(since, 1.5, 1.62))
+			local spout = Ease.at(final, -0.7, -0.3) * (1 - Ease.at(final, -0.1, 0.02))
 			if spout > 0.02 then
 				for i = 1, if d.low then 7 else 16 do
 					local x = i / 16
@@ -231,43 +234,48 @@ return {
 				end
 				Sea.crown(d, floor, 0.12 + 0.05 * math.sin(t * 20), 7.5, 5, 9)
 			end
-			for i = 0, a.count - 1 do
-				local age = since - i * a.gap
-				local big = 0.8 + 0.35 * i
-				if age > 0 and age < a.range / a.speed + 0.25 then
+			local closed = 360 - a.angle
+			for i, at in rings do
+				local age = since - (i - 1) * a.gap
+				local big = 0.45 + 0.35 * i
+				local stop = a.range / a.speed
+				if age > 0 and age < stop + 0.25 then
 					local r = a.speed * age
-					local low = 1 - Ease.at(age, a.range / a.speed - 0.1, a.range / a.speed + 0.25)
-					local tall = (2.6 + 2.0 * Ease.at(age, 0, 0.7)) * big * low
-					d:ring(floor, r + 0.6, 3.4 * low, DEEP, 0.85 * low, 360)
-					d:ring(floor * CFrame.new(0, 0.05, 0), math.max(0.5, r - 3), 0.7, LIGHT, 0.8 * low, 360)
+					local low = 1 - Ease.at(age, stop - 0.1, stop + 0.25)
+					local tall = (2.6 + 2 * Ease.at(age, 0, 0.7)) * big * low
+					local away = at * CFrame.new(0, 0.12, 0) * CFrame.Angles(0, math.pi, 0) -- the side without the way through
+					d:ring(away, r + 0.6, 3.4 * low, DEEP, 0.85 * low, closed)
+					d:ring(away * CFrame.new(0, 0.05, 0), math.max(0.5, r - 3), 0.7, LIGHT, 0.8 * low, closed)
 					if r > 3 and tall > 0.1 then
-						local n = if d.low then 9 else 15
-						local w = r * 6.283 / n
+						local n = if d.low then 8 else 13
+						local w = r * math.rad(closed) / n
 						for k = 1, n do
-							Sea.surf(d, floor * CFrame.Angles(0, k * 6.283 / n + i * 0.3, 0) * CFrame.new(0, 0, -r), w, tall * (0.86 + 0.14 * math.sin(k * 2.4 + t * 9)), k, if i == a.count - 1 then 2 else 1)
+							local turn = CFrame.Angles(0, math.rad(a.angle / 2 + (k - 0.5) / n * closed), 0)
+							-- the two ends of the wave stand up like gate posts
+							local post = if k == 1 or k == n then 1.35 else 0.86 + 0.14 * math.sin(k * 2.4 + t * 9)
+							Sea.surf(d, at * turn * CFrame.new(0, 0.12, -r), w, tall * post, k, if i == #rings then 2 else 1)
 						end
 					end
 				end
-				Sea.crown(d, head, age, 5.5 * big, 9 * big, 10 + 3 * i)
+				Sea.crown(d, head, age, 5.5 * big, 9 * big, 7 + 3 * i)
 				if age > 0 and age < 0.6 then
 					d:ring(head, 2 + 12 * big * Ease.outCubic(math.min(1, age / 0.35)), 1.7 * big * (1 - Ease.at(age, 0.05, 0.5)), LIGHT, 1 - Ease.at(age, 0.05, 0.5))
-					d:sparks(head, age, { n = 8 + 6 * i, seed = c.seed + i, color = SPRAY, color2 = SEA, speed = 34 * big, spread = 0.65, gravity = 48, drag = 0.7, size = 1.1, long = 1.5, life = 0.6, mat = "smooth" })
+					d:sparks(head, age, { n = 2 + 6 * i, seed = c.seed + i, color = SPRAY, color2 = SEA, speed = 34 * big, spread = 0.65, gravity = 48, drag = 0.7, size = 1.1, long = 1.5, life = 0.6, mat = "smooth" })
 				end
 				d:light((head * CFrame.new(0, 4, 0)).Position, SEA, 30, 2 * big * (1 - math.clamp(math.abs(age) / 0.3, 0, 1)))
 			end
 			-- what went up has to come down: rain after the last one
-			local rain = since - a.gap * 2
-			if rain > 0.25 and rain < 1.7 then
+			if final > 0.25 and final < 1.7 then
 				for i = 1, if d.low then 8 else 14 do
-					local x = (rain * 1.9 + i * 0.173) % 1
+					local x = (final * 1.9 + i * 0.173) % 1
 					local at = floor * CFrame.Angles(0, i * 2.4, 0) * CFrame.new(0, 26 * (1 - x), -(3 + 26 * ((i * 0.618) % 1)))
-					d:box(at, Vector3.new(0.16, 2.6, 0.16), LIGHT, 0.7 * (1 - Ease.at(rain, 1.2, 1.7)), "smooth")
+					d:box(at, Vector3.new(0.16, 2.6, 0.16), LIGHT, 0.7 * (1 - Ease.at(final, 1.2, 1.7)), "smooth")
 				end
 			end
 		end,
 		cues = {
-			{ 0.66, "sound", "tidewright.lift" }, { "each", "sound", "tidewright.wave" }, { "hit", "shake", 0.6 }, { "hit", "stop", 0.05 }, { 1.9, "shake", 0.7 }, { 1.9, "stop", 0.05 }, { 2.1, "sound", "tidewright.lift" },
-			{ 2.7, "stop", 0.1 }, { 2.7, "impact", 0.06 }, { 2.7, "shake", 1 }, { 2.7, "flash", 0.26 },
+			{ "hit", "sound", "tidewright.lift", after = -0.44 }, { "each", "sound", "tidewright.wave" }, { "each", "shake", 0.55 }, { "hit", "stop", 0.05 }, { "last", "sound", "tidewright.lift", after = -0.65 },
+			{ "last", "sound", "any.slam" }, { "last", "stop", 0.09 }, { "last", "impact", 0.06 }, { "last", "shake", 1 }, { "last", "flash", 0.22 },
 		},
 	},
 }

@@ -1,5 +1,6 @@
 --!strict
--- What the Weathervane Rook's attacks look like: a compass of wind that picks the way, an arrow as long as the lane, and a storm he turns like a clock hand.
+-- What the Weathervane Rook's attacks look like: arrows as long as the lane, a push of wind, a storm he turns like a clock hand,
+-- and the wind rose, which lets four winds go at once.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Blow = require(script.Parent.Parts.blow)
@@ -30,49 +31,57 @@ local function arrow(d: any, tip: CFrame, long: number, wide: number, thick: num
 	end
 end
 
+-- a compass on the floor: two rings and a mark for each of the eight winds
+local function compass(d: any, dial: CFrame, r: number, alpha: number)
+	d:ring(dial, r, 0.034 * r, AIR, 0.9 * alpha)
+	d:ring(dial, r * 0.82, 0.014 * r, PALE, 0.7 * alpha)
+	for i = 1, if d.low then 4 else 8 do
+		local mark = dial * CFrame.Angles(0, i * math.pi / 4, 0)
+		d:beam((mark * CFrame.new(0, 0, -0.85 * r)).Position, (mark * CFrame.new(0, 0, -0.98 * r)).Position, 0.027 * r, PALE, 0.8 * alpha)
+	end
+end
+
 return {
+	-- one arrow after the other, and each is aimed anew: the needle at his feet shows where the next one will go
 	["weathervaneRook.point"] = {
-		length = 2.5,
+		length = 2,
 		draw = function(d: any, t: number, c: any)
-			local a = c.attack
+			local a, i = c.attack, c.n or 1
 			local way = aim(c)
-			-- the compass at his feet: the needle spins, then snaps to the lane
-			local shown = Ease.at(t, 0.05, 0.3) * (1 - Ease.at(t, c.hit + a.gap, c.hit + a.gap + 0.3))
+			local since = t - c.hit
+			local shown = Ease.at(t, 0.05, 0.3) * (1 - Ease.at(since, 0.02, 0.3))
 			if shown > 0 then
 				local dial = way * CFrame.new(0, 0.16, 0)
 				local left = 1 - Ease.outCubic(Ease.at(t, 0.05, 0.6))
-				d:ring(dial, 6 * shown, 0.2, AIR, 0.9 * shown)
-				d:ring(dial, 4.9 * shown, 0.08, PALE, 0.7 * shown)
-				for i = 1, if d.low then 4 else 8 do
-					local mark = dial * CFrame.Angles(0, i * math.pi / 4, 0)
-					d:beam((mark * CFrame.new(0, 0, -5.1 * shown)).Position, (mark * CFrame.new(0, 0, -5.9 * shown)).Position, 0.16, PALE, 0.8 * shown)
+				if i == 1 then
+					compass(d, dial, 6 * shown, shown)
 				end
 				arrow(d, dial * CFrame.Angles(0, left * 19, 0) * CFrame.new(0, 0, -6.8 * shown), 11 * shown, 0.9, 0.24, shown)
 			end
-			for i = 0, a.count - 1 do
-				local since = t - c.hit - i * a.gap
-				if since > 0 and since < 0.75 then
-					local lane = way * CFrame.new(0, 3.2 - 0.6 * i, 0)
-					local head = a.range * Ease.outQuad(math.min(1, since / 0.2))
-					local fade = 1 - Ease.at(since, 0.22, 0.75)
-					arrow(d, lane * CFrame.new(0, 0, -head), math.min(head, 26) * fade, a.radius * 0.8, 0.8 * fade + 0.04, fade)
-					-- the arrow drags the air behind it into a screw that tears the floor up
-					local nose = lane * CFrame.new(0, 0, -head)
-					local long = math.min(head, 44) * (1 - 0.4 * (1 - fade))
-					for arm = 0, if d.low then 1 else 2 do
-						local spin = arm * 2.094 - since * 16
-						Blow.screw(d, nose, long, a.radius * (0.8 + 0.8 * since), 1.25, spin, 3.4 * fade, WIND, fade, "soft")
-						Blow.screw(d, nose, long * 0.9, a.radius * (0.7 + 0.7 * since), 1.25, spin + 0.25, 0.8 * fade, EDGE, fade, "hard")
-					end
-					Blow.lane(d, way.Position, (way * CFrame.new(0, 0, -a.range)).Position, since, a.radius, "wind")
-					for k = 0, if d.low then 1 else 3 do
-						d:sparks(way * CFrame.new(0, 0.3, -a.range * (0.15 + k * 0.25)), since - 0.04 * k, { n = 5, seed = c.seed + k + i * 7, color = PALE, color2 = AIR, speed = 12, spread = 0.7, gravity = 24, size = 0.26, long = 2, life = 0.55 })
-					end
-					d:light((lane * CFrame.new(0, 0, -head)).Position, AIR, 18, 1 * fade)
+			if since > 0 and since < 0.75 then
+				local lane = way * CFrame.new(0, 3.4 - 0.5 * i, 0)
+				local head = a.range * Ease.outQuad(math.min(1, since / 0.2))
+				local fade = 1 - Ease.at(since, 0.22, 0.75)
+				arrow(d, lane * CFrame.new(0, 0, -head), math.min(head, 26) * fade, a.radius * 0.8, 0.8 * fade + 0.04, fade)
+				-- the arrow drags the air behind it into a screw that tears the floor up
+				local nose = lane * CFrame.new(0, 0, -head)
+				local long = math.min(head, 44) * (1 - 0.4 * (1 - fade))
+				for arm = 0, if d.low then 1 else 2 do
+					local spin = arm * 2.094 - since * 16
+					Blow.screw(d, nose, long, a.radius * (0.8 + 0.8 * since), 1.25, spin, 3.4 * fade, WIND, fade, "soft")
+					Blow.screw(d, nose, long * 0.9, a.radius * (0.7 + 0.7 * since), 1.25, spin + 0.25, 0.8 * fade, EDGE, fade, "hard")
 				end
+				Blow.lane(d, way.Position, (way * CFrame.new(0, 0, -a.range)).Position, since, a.radius, "wind")
+				for k = 0, if d.low then 1 else 3 do
+					d:sparks(way * CFrame.new(0, 0.3, -a.range * (0.15 + k * 0.25)), since - 0.04 * k, { n = 5, seed = c.seed + k + i * 7, color = PALE, color2 = AIR, speed = 12, spread = 0.7, gravity = 24, size = 0.26, long = 2, life = 0.55 })
+				end
+				if i == a.hunt then
+					Blow.land(d, (way * CFrame.new(0, 0, -a.range * 0.55)).Position, since, 12, "storm", c.seed)
+				end
+				d:light((lane * CFrame.new(0, 0, -head)).Position, AIR, 18, 1 * fade)
 			end
 		end,
-		cues = { { 0.1, "sound", "weathervaneRook.turn" }, { 0.56, "sound", "weathervaneRook.lock" }, { "each", "sound", "weathervaneRook.arrow" }, { "each", "shake", 0.28 }, { "hit", "stop", 0.05 } },
+		cues = { { "hit", "sound", "weathervaneRook.turn", after = -0.9 }, { "hit", "sound", "weathervaneRook.lock", after = -0.44 }, { "hit", "sound", "weathervaneRook.arrow" }, { "hit", "shake", 0.3 } },
 	},
 
 	["weathervaneRook.gust"] = {
@@ -131,7 +140,7 @@ return {
 			end
 			d:light((way * CFrame.new(0, 4, -8 - 20 * Ease.at(since, 0, 0.4))).Position, AIR, 26, 1.2 * (1 - Ease.at(since, 0.1, 0.7)))
 		end,
-		cues = { { 0.3, "sound", "weathervaneRook.wheel" }, { "hit", "sound", "weathervaneRook.gust" }, { "hit", "shake", 0.45 }, { "hit", "stop", 0.06 } },
+		cues = { { "hit", "sound", "weathervaneRook.wheel", after = -0.7 }, { "hit", "sound", "weathervaneRook.gust" }, { "hit", "shake", 0.45 }, { "hit", "stop", 0.06 } },
 	},
 
 	["weathervaneRook.spin"] = {
@@ -214,8 +223,73 @@ return {
 			end
 		end,
 		cues = {
-			{ 0.35, "sound", "weathervaneRook.wind" }, { "hit", "sound", "weathervaneRook.spin" }, { "hit", "sound", "storm.thunder" }, { "hit", "flash", 0.3 }, { "hit", "stop", 0.08 }, { "hit", "impact", 0.06 }, { "hit", "shake", 0.6 },
-			{ 1.6, "sound", "storm.zap" }, { 2, "sound", "storm.zap" }, { 2, "shake", 0.3 }, { 2.4, "sound", "storm.zap" }, { 2.7, "sound", "storm.thunder" }, { 2.7, "shake", 0.7 },
+			{ "hit", "sound", "weathervaneRook.wind", after = -0.75 }, { "hit", "sound", "weathervaneRook.spin" }, { "hit", "sound", "storm.thunder" }, { "hit", "flash", 0.3 }, { "hit", "stop", 0.08 }, { "hit", "impact", 0.06 }, { "hit", "shake", 0.6 },
+			{ "hit", "sound", "storm.zap", after = 0.5 }, { "hit", "sound", "storm.zap", after = 0.9 }, { "hit", "shake", 0.3, after = 0.9 }, { "hit", "sound", "storm.zap", after = 1.3 }, { "hit", "sound", "storm.thunder", after = 1.6 }, { "hit", "shake", 0.7, after = 1.6 },
+		},
+	},
+	-- the wind rose: he stamps the spear into the middle of it, four winds run out, the rose turns, and again
+	["weathervaneRook.rose"] = {
+		length = 5.2,
+		draw = function(d: any, t: number, c: any)
+			local a = c.attack
+			local waves = a.waves or 1
+			local rays = Blow.rays(c)
+			local mid = CFrame.new(c.root.Position + Vector3.new(0, 0.45, 0))
+			local last = t - c.hit - (waves - 1) * a.gap
+			local shown = Ease.back(Ease.at(t, 0.1, 0.5)) * (1 - Ease.at(last, 0.35, 0.8))
+			if shown > 0.02 then
+				-- the needles lie on the lines that come next, and jump on with every stamp
+				local wave = math.clamp(math.floor((t - c.hit) / a.gap) + 2, 1, waves)
+				local jump = Ease.back(math.clamp(((t - c.hit) % a.gap) / 0.22, 0, 1))
+				local turn = if t < c.hit then 1 - Ease.outCubic(Ease.at(t, 0.2, 0.9)) else (1 - jump) * 0.13
+				compass(d, mid * CFrame.Angles(0, t * 0.4, 0), 14 * shown, shown)
+				for _, ray in rays do
+					if ray.wave == wave then
+						arrow(d, CFrame.new(0, 0.45, 0) * ray.at * CFrame.Angles(0, turn * 6, 0) * CFrame.new(0, 0, -15 * shown), 13 * shown, 1.7, 0.42, shown)
+					end
+				end
+			end
+			for i, ray in rays do
+				local since = t - ray.hit
+				if since > 0 and since < 0.8 then
+					local head = 5 + (a.range - 5) * Ease.outQuad(math.min(1, since / 0.24))
+					local tail = head * Ease.inQuad(Ease.at(since, 0.16, 0.8))
+					local fade = 1 - Ease.at(since, 0.3, 0.8)
+					-- a wind stands up on its line like a sail and runs to the wall
+					for k = 0, if d.low then 1 else 3 do
+						local high = 1.2 + 2.1 * k
+						local lean = (if k % 2 == 0 then 1 else -1) * (0.6 + 0.5 * k) * math.sin(since * 14 + i + k)
+						d:lick((ray.at * CFrame.new(0, high * 0.7, -tail)).Position, (ray.at * CFrame.new(lean, high, -tail - (head - tail) * 0.33)).Position, (ray.at * CFrame.new(-lean, high, -tail - (head - tail) * 0.68)).Position, (ray.at * CFrame.new(0, high * 0.8, -head)).Position,
+							0.4, (if k == 0 then 1.2 else 4.4 - 0.5 * k) * fade, if k == 0 then EDGE else WIND, GROW, 0.85 * fade, if k == 0 then "hard" elseif k % 2 == 0 then "soft" else "dark")
+					end
+					Blow.screw(d, ray.at * CFrame.new(0, 3, -head), math.min(30, head - tail), a.radius * 0.85, 1.2, since * -18 + i, 1 * fade, EDGE, fade, "hard")
+					Blow.lane(d, ray.at.Position, (ray.at * CFrame.new(0, 0, -a.range)).Position, since, a.radius, "wind")
+					-- slabs of the floor fly up along it
+					for k = 1, if d.low then 2 else 5 do
+						local late = since - 0.24 * k / 5
+						if late > 0 then
+							local at = ray.at * CFrame.new(a.radius * 0.7 * (Ease.rand(k + i) * 2 - 1), 16 * late - 30 * late * late, -a.range * (k - 0.3) / 5)
+							d:box(at * CFrame.Angles(late * 9 + k, late * 6, i), Vector3.new(1.6, 0.6, 1.2) * (0.7 + 0.6 * Ease.rand(k * 3 + i)) * fade, if k % 2 == 0 then STONE else DARK, 1, "cloth")
+						end
+					end
+				end
+			end
+			for w = 0, waves - 1 do
+				local since = t - c.hit - w * a.gap
+				if since > -0.02 and since < 0.5 then
+					-- lightning comes down the spear with every stamp
+					if since < 0.14 then
+						Blow.bolt(d, mid.Position + Vector3.new(2, 40, 1), mid.Position + Vector3.new(0, 9, 0), 0.6, BOLT, 1 - math.max(0, since) / 0.18, t, c.seed + w)
+					end
+					Blow.land(d, mid.Position, since, 10 + 1.5 * w, "storm", c.seed + w)
+					Blow.swell(d, mid, 4 + 26 * since, 2.8, "wind", 1 - since * 2, c.seed + w)
+				end
+			end
+			d:light((mid * CFrame.new(0, 5, 0)).Position, AIR, 28, 0.9 * shown)
+		end,
+		cues = {
+			{ "hit", "sound", "weathervaneRook.turn", after = -1 }, { "hit", "sound", "weathervaneRook.lock", after = -0.44 }, { "each", "sound", "weathervaneRook.arrow" }, { "each", "sound", "storm.zap" }, { "each", "shake", 0.4 },
+			{ "last", "sound", "storm.thunder" }, { "last", "stop", 0.08 }, { "last", "impact", 0.06 }, { "last", "shake", 0.8 }, { "last", "flash", 0.2 },
 		},
 	},
 }

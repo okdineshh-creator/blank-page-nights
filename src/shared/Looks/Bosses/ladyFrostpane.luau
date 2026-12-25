@@ -185,30 +185,30 @@ return function(s: Kit.Builder)
 	-- Falling Panes: the fan goes up, and every flick brings another window down
 	local up = { Root = { 0, 0, 0, 0, 1.1, 0.4 }, Hips = { 6, -10, 0 }, Chest = { 12, -16, 0 }, Head = { 10, 20, 0 }, R = { 2.7, 14.6, 0.4 }, L = { -3.4, 8.6, -0.6 }, hold = { Fan = { 26, 0, -14 } } }
 	local down = { Root = { 0, 0, 0, 0, 0.3, -0.5 }, Hips = { -8, 14, 0 }, Chest = { -14, 14, 0 }, Head = { 8, -24, 0 }, R = { 0.8, 8.4, -4.3 }, L = { -3, 7.4, 1 }, hold = { Fan = { -104, 0, 0 } } }
-	local shards = { { 0, pose({}) }, { 0.5, pose(up) }, { 0.82, pose(up, flare(14), { Root = { 0, 0, 0, 0, 1.4, 0.6 }, hold = { Fan = { 40, 0, -14 } } }) }, { 0.95, pose(down, flare(-6)), "in" } }
-	for i = 1, 4 do
-		local t = 0.95 + i * 0.36
+	local shards = { { 0, pose({}) }, { 0.55, pose(up) }, { 0.96, pose(up, flare(14), { Root = { 0, 0, 0, 0, 1.4, 0.6 }, hold = { Fan = { 40, 0, -14 } } }) }, { 1.1, pose(down, flare(-6)), "in" } }
+	for i = 1, 5 do
+		local t = 1.1 + i * 0.45
 		local across = if i % 2 == 0 then 1 else -1
-		table.insert(shards, { t - 0.2, pose(down, { R = { 1.6 - across * 1.4, 11.4, -2.8 }, hold = { Fan = { -10, 0, across * 24 } }, Chest = { 0, across * -12, 0 } }) })
-		table.insert(shards, { t - 0.04, pose(down, { R = { 1.4 + across * 1.8, 8.2, -4.0 }, hold = { Fan = { -96, 0, across * -20 } }, Chest = { -12, across * 14, 0 } }), "in" })
+		table.insert(shards, { t - 0.22, pose(down, { R = { 1.6 - across * 1.4, 11.8, -2.6 }, hold = { Fan = { -10, 0, across * 24 } }, Chest = { 2, across * -14, 0 } }) })
+		table.insert(shards, { t, pose(down, flare(-4), { R = { 1.4 + across * 1.8, 8, -4.1 }, hold = { Fan = { -98, 0, across * -20 } }, Chest = { -14, across * 16, 0 } }), "in" })
 	end
-	table.insert(shards, { 2.7, pose(down, { R = { 2.4, 8.6, -3 }, hold = { Fan = { -60, 0, -20 } } }) })
-	table.insert(shards, { 3.2, pose({}) })
+	table.insert(shards, { 3.65, pose(down, { R = { 2.4, 8.6, -3 }, hold = { Fan = { -60, 0, -20 } } }) })
+	table.insert(shards, { 4.1, pose({}) })
 	s:clip("attack1", {
-		length = 3.3, hit = 0.95, keys = Moves.act(s, shards, HOLD),
-		faces = { { 0, "angry" }, { 2.8, "open" } }, cues = { { 0.06, "chime" }, { 0.9, "whoosh" }, { 1.26, "whoosh" }, { 1.98, "whoosh" } },
+		length = 4.2, hit = 1.1, keys = Moves.act(s, shards, HOLD),
+		faces = { { 0, "angry" }, { 3.7, "open" } }, cues = { { 0.06, "chime" }, { 1.05, "whoosh" }, { 1.5, "whoosh" }, { 2.4, "whoosh" }, { 3.3, "whoosh" } },
 	})
 	-- Hall of Panes: the shut fan points down the hall, three times, and each time the whole gown answers
 	local draw = { Root = { 0, 0, 0, 0, 0.7, 0.9 }, Hips = { 4, -30, 0 }, Chest = { 8, -30, 0 }, Head = { 0, 58, 0 }, R = { 2.4, 11.4, 2 }, L = { -1.6, 10.2, -3.2 }, hold = { Fan = { -84, 0, 0 } } }
 	local thrust = { Root = { 0, 0, 0, 0, 0.3, -1.1 }, Hips = { -10, 24, 0 }, Chest = { -10, 26, 0 }, Head = { 8, -48, 0 }, R = { 0.5, 9.6, -5.2 }, L = { -2.8, 7.4, 1.6 }, hold = { Fan = { -90, 0, 0 } } }
 	s:clip("attack2", {
-		length = 3.1, hit = 1,
+		length = 3.2, hit = 1.1,
 		keys = Moves.act(s, {
-			{ 0, pose({}) }, { 0.2, pose(fan(0)), "in" }, { 0.6, pose(fan(0), draw) }, { 0.87, pose(fan(0), draw, flare(-8), { Root = { 0, 0, 0, 0, 0.8, 1.3 } }) }, { 1, pose(fan(0), thrust, flare(16)), "in" }, { 1.24, pose(fan(0), thrust, { Root = { 0, 0, 0, 0, 0.4, -0.8 } }) },
-			{ 1.38, pose(fan(0), draw, flare(-8)) }, { 1.5, pose(fan(0), thrust, flare(18)), "in" }, { 1.7, pose(fan(0), thrust) }, { 1.88, pose(fan(0), draw, flare(-10), { Root = { 0, 0, 0, 0, 1.5, 1.4 } }) },
-			{ 2, pose(fan(1), thrust, flare(30), { Root = { 0, 0, 0, 0, 0.3, -1.8 }, hold = { Fan = { -20, 0, 0 } } }), "in" }, { 2.5, pose(fan(1), thrust, flare(12), { hold = { Fan = { -20, 0, 0 } } }) }, { 3, pose({}) },
+			{ 0, pose({}) }, { 0.22, pose(fan(0)), "in" }, { 0.66, pose(fan(0), draw) }, { 0.96, pose(fan(0), draw, flare(-8), { Root = { 0, 0, 0, 0, 0.8, 1.3 } }) }, { 1.1, pose(fan(0), thrust, flare(16)), "in" }, { 1.32, pose(fan(0), thrust, { Root = { 0, 0, 0, 0, 0.4, -0.8 } }) },
+			{ 1.47, pose(fan(0), draw, flare(-8)) }, { 1.6, pose(fan(0), thrust, flare(18)), "in" }, { 1.8, pose(fan(0), thrust) }, { 1.97, pose(fan(0), draw, flare(-10), { Root = { 0, 0, 0, 0, 1.5, 1.4 } }) },
+			{ 2.1, pose(fan(1), thrust, flare(30), { Root = { 0, 0, 0, 0, 0.3, -1.8 }, hold = { Fan = { -20, 0, 0 } } }), "in" }, { 2.6, pose(fan(1), thrust, flare(12), { hold = { Fan = { -20, 0, 0 } } }) }, { 3.1, pose({}) },
 		}, HOLD),
-		faces = { { 0, "angry" }, { 2.6, "open" } }, cues = { { 0.18, "clink" }, { 0.95, "whoosh" }, { 1.45, "whoosh" }, { 1.95, "whoosh" } },
+		faces = { { 0, "angry" }, { 2.7, "open" } }, cues = { { 0.2, "clink" }, { 1.05, "whoosh" }, { 1.55, "whoosh" }, { 2.05, "whoosh" } },
 	})
 	-- Deep Freeze: the gown opens like a flower, everything goes up, and then nothing moves any more
 	local bloom = { Root = { 0, 0, 0, 0, 3.2, 0 }, Hips = { 8, 0, 0 }, Chest = { 14, 0, 0 }, Head = { 16, 0, 0 }, R = { 5.2, 10.6, -0.4 }, L = { -5.2, 10.6, -0.4 }, hold = { Fan = { 0, 0, -60 } } }
@@ -231,16 +231,53 @@ return function(s: Kit.Builder)
 	local hug = { Root = { 0, 0, 0, 0, 0.4, 0 }, Hips = { -12, 0, 0 }, Chest = { -18, 0, 0 }, Head = { -22, 0, 0 }, L = { 1.2, 9.6, -1.5 }, R = { -1.0, 9.0, -1.7 }, hold = { Fan = { 180, 0, 30 } } }
 	local DARK = { 0, 0, 0, 0, -9, 0 }
 	local gone = { Hips = { 0, 0, 0, 0, -26, 0 }, Core = DARK }
+	local apart: { any } = {
+		{ 0, pose({ Skirt = { 0, 0, 0 } }) }, { 0.42, pose(fan(0), touch, { Skirt = { 0, 0, 0 } }) }, { 0.74, pose(fan(0), hug, { Skirt = { 0, 0, 0 } }) }, { 0.9, pose(fan(0), hug, flare(10), { Chest = { -14, 6, 0 }, Skirt = { 0, 4, 0 } }) }, { 1.05, pose(fan(0), hug, flare(-8), { Chest = { -20, -6, 0 }, Skirt = { 0, -4, 0 } }) },
+		{ 1.22, pose(fan(0), hug, flare(-10), { Root = { 0, 0, 0, 0, 0.9, 0 }, Skirt = { 0, 0, 0 } }) }, { 1.35, pose(fan(0), hug, ring(3, 1, 0), { Root = { 0, 0, 0, 0, 0.9, 0 }, Chest = { 20, 0, 0 }, Head = { 30, 0, 0 }, Skirt = { 0, 10, 0 } }), "in" }, { 1.38, pose(fan(0), hug, gone, ring(4, 1.4, 0), { Skirt = { 0, 14, 0 } }), "lin" },
+	}
+	for i = 0, 3 do
+		-- the panes shoot out with every ring and are pulled in again for the next one
+		local t = 1.35 + i * 0.9
+		table.insert(apart, { t + 0.24, pose(fan(0), hug, gone, ring(10 + i, 2.4 + 0.6 * i, i * 2 + 1), { Skirt = { 0, 60 + 200 * i, 0 } }), "out" })
+		if i < 3 then
+			table.insert(apart, { t + 0.86, pose(fan(0), hug, gone, ring(4, 3, i * 2 + 2), { Skirt = { 0, 160 + 200 * i, 0 } }), "in" })
+		end
+	end
+	table.insert(apart, { 4.9, pose(fan(0), hug, gone, ring(2, 1, 7.33), { Skirt = { 0, 710, 0 } }), "in" })
+	table.insert(apart, { 5, pose(fan(0), hug, flare(12), { Skirt = { 0, 720, 0 } }), "out" })
+	table.insert(apart, { 5.22, pose(fan(1), { Root = { 0, 0, 0, 0, 1, 0 }, Chest = { 14, 0, 0 }, Head = { 10, 0, 0 }, R = { 4.2, 10.8, -1.4 }, L = { -4.2, 10.8, -1.4 }, Skirt = { 0, 720, 0 } }), "out" })
+	table.insert(apart, { 5.65, pose({ Skirt = { 0, 720, 0 } }) })
+	table.insert(apart, { 5.69, pose({ Skirt = { 0, 0, 0 } }), "hold" })
 	s:clip("attack4", {
-		length = 4.6, hit = 1.1,
+		length = 5.7, hit = 1.35, keys = Moves.act(s, apart, HOLD),
+		faces = { { 0, "hurt" }, { 5, "angry" }, { 5.6, "open" } }, cues = { { 0.44, "chime" }, { 0.76, "creak" }, { 4.95, "clink" }, { 5.2, "clink" } },
+	})
+	-- Through the Mirror: she folds her gown shut and sinks into the glass, and comes up through another one with the fan first
+	local function under(y: number): any
+		return { Root = { 0, 0, 0, 0, y, 0 } }
+	end
+	local rush = { Hips = { -14, 0, 0 }, Chest = { 18, 10, 0 }, Head = { 22, 0, 0 }, R = { 1.6, 14.8, -1.2 }, L = { -3.2, 6.4, 0.6 }, hold = { Fan = { 8, 0, 0 } } }
+	s:clip("attack5", {
+		length = 3, hit = 1.45,
 		keys = Moves.act(s, {
-			{ 0, pose({ Skirt = { 0, 0, 0 } }) }, { 0.35, pose(fan(0), touch, { Skirt = { 0, 0, 0 } }) }, { 0.6, pose(fan(0), hug, { Skirt = { 0, 0, 0 } }) }, { 0.72, pose(fan(0), hug, flare(10), { Chest = { -14, 6, 0 }, Skirt = { 0, 4, 0 } }) }, { 0.84, pose(fan(0), hug, flare(-8), { Chest = { -20, -6, 0 }, Skirt = { 0, -4, 0 } }) },
-			{ 0.98, pose(fan(0), hug, flare(-10), { Root = { 0, 0, 0, 0, 0.9, 0 }, Skirt = { 0, 0, 0 } }) }, { 1.1, pose(fan(0), hug, ring(3, 1, 0), { Root = { 0, 0, 0, 0, 0.9, 0 }, Chest = { 20, 0, 0 }, Head = { 30, 0, 0 }, Skirt = { 0, 10, 0 } }), "in" }, { 1.13, pose(fan(0), hug, gone, ring(4, 1.4, 0), { Skirt = { 0, 14, 0 } }), "lin" },
-			{ 1.35, pose(fan(0), hug, gone, ring(10, 2.4, 1), { Skirt = { 0, 60, 0 } }), "out" }, { 1.62, pose(fan(0), hug, gone, ring(5, 3, 2), { Skirt = { 0, 150, 0 } }), "in" }, { 1.88, pose(fan(0), hug, gone, ring(11, 3.4, 3), { Skirt = { 0, 230, 0 } }), "out" }, { 2.17, pose(fan(0), hug, gone, ring(5, 3, 4), { Skirt = { 0, 330, 0 } }), "in" },
-			{ 2.44, pose(fan(0), hug, gone, ring(12, 4, 5), { Skirt = { 0, 420, 0 } }), "out" }, { 2.72, pose(fan(0), hug, gone, ring(4, 5, 6), { Skirt = { 0, 540, 0 } }), "in" }, { 3.05, pose(fan(0), hug, gone, ring(13, 5, 7), { Skirt = { 0, 620, 0 } }), "out" },
-			{ 3.5, pose(fan(0), hug, gone, ring(2, 1, 7.33), { Skirt = { 0, 710, 0 } }), "in" }, { 3.6, pose(fan(0), hug, flare(12), { Skirt = { 0, 720, 0 } }), "out" }, { 3.86, pose(fan(1), { Root = { 0, 0, 0, 0, 1, 0 }, Chest = { 14, 0, 0 }, Head = { 10, 0, 0 }, R = { 4.2, 10.8, -1.4 }, L = { -4.2, 10.8, -1.4 }, Skirt = { 0, 720, 0 } }), "out" }, { 4.4, pose({ Skirt = { 0, 720, 0 } }) }, { 4.59, pose({ Skirt = { 0, 0, 0 } }), "hold" },
+			{ 0, pose({}) }, { 0.26, pose(fan(0), touch, under(0.8)) }, { 0.42, pose(fan(0), hug, flare(-12), under(1.3)) }, { 0.64, pose(fan(0), hug, flare(-14), under(-17)), "in" }, { 1.26, pose(fan(0), rush, flare(-14), under(-17)), "hold" }, { 1.45, pose(fan(0), rush, flare(10), under(1)), "in" },
+			{ 1.55, pose(fan(1), rush, flare(58), under(3)), "out" }, { 1.8, pose(fan(1), rush, flare(40), under(2.4), { R = { 3.4, 13, -0.8 }, hold = { Fan = { 0, 0, -40 } } }) }, { 2.2, pose(fan(1), flare(14), under(0.8), { R = { 3.4, 9.4, -2 } }) }, { 2.9, pose({}) },
 		}, HOLD),
-		faces = { { 0, "hurt" }, { 3.6, "angry" }, { 4.4, "open" } }, cues = { { 0.36, "chime" }, { 0.62, "creak" }, { 3.55, "clink" }, { 3.84, "clink" } },
+		faces = { { 0, "angry" }, { 2.4, "open" } }, cues = { { 0.24, "chime" }, { 0.44, "whoosh" }, { 1.4, "whoosh" }, { 1.5, "clink" } },
+	})
+	-- the crack in her face opens: she sinks down in the middle of her gown and holds herself together with one hand
+	local function low(k: number): any
+		return pose(fan(0), flare(44 + 5 * k), {
+			Root = { 0, 0, 0, 0, 0, 0 }, Hips = { -8, 0, 0, 0, -3.6 + 0.3 * k, 0 }, Chest = { -30 + 14 * k, 8, 5 }, Head = { -20 + 16 * k, 14, 10 - 6 * k }, L = { -1.2, 7.7 + 0.8 * k, -2.2 }, R = { 3, 3.4 + 0.2 * k, -2.4 }, hold = { Fan = { 176, 0, -10 } },
+		})
+	end
+	s:clip("tired", {
+		length = 2.5, fade = 0.06,
+		keys = Moves.act(s, {
+			{ 0, pose({}) }, { 0.12, pose(flare(30), { Root = { 0, 0, 0, 0, 0.8, 0.8 }, Hips = { 10, 0, 6 }, Chest = { 18, -10, 6 }, Head = { 6, -20, -8 }, R = { 4, 10, 0 }, L = { -3.6, 9.6, 0 } }), "out" }, { 0.36, low(0), "in" }, { 0.48, low(0.5), "out" }, { 0.6, low(0.1) },
+			{ 0.88, low(1) }, { 1.16, low(0) }, { 1.46, low(1) }, { 1.76, low(0) }, { 1.98, low(0.4) }, { 2.22, pose(fan(1), flare(18), { Root = { 0, 0, 0, 0, 1.2, 0 }, Chest = { 12, 0, 0 }, Head = { 8, 0, 0 }, R = { 3.8, 10.4, -1.4 }, L = { -3.8, 9.8, -1.4 } }), "back" }, { 2.48, pose({}) },
+		}, HOLD),
+		faces = { { 0, "hurt" }, { 0.6, "blink" }, { 0.9, "hurt" }, { 2.1, "angry" }, { 2.4, "open" } }, cues = { { 0.3, "clink" }, { 0.36, "creak" }, { 1.46, "creak" }, { 2.16, "chime" } },
 	})
 	-- the panes come down one after another and stand in a circle; she rises in the middle of them
 	local function falling(t: number): any

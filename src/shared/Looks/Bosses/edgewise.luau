@@ -263,29 +263,53 @@ return function(s: Kit.Builder)
 		length = 2.8, hit = 1, keys = page, faces = { { 0, "angry" }, { 2.1, "happy" }, { 2.6, "open" } },
 		cues = { { 0.1, "flip" }, { 0.95, "whoosh" }, { 1.0, "swing" }, { 1.4, "swing" }, { 1.8, "flip" } },
 	})
-	-- salutes, turns to a line, and is suddenly in eight places. The ninth cut comes from above
+	-- salutes, turns to a line, and is suddenly in six places, one after the other. The seventh cut comes from above
 	local SALUTE = { ArmR = { 70, 0, -20 }, ForeR = { 60, 0, -20 }, Blade = { -23.9, 0.1, -0.7 }, ArmL = { 0, 0, 20 }, ForeL = { 0, 0, 60 }, Head = { -8, 0, 0 }, Chest = { 3, 0, 0 } }
 	local rows: { any } = { { 0, REST }, { 0.26, SALUTE, "out" }, { 0.62, SALUTE }, { 0.87, Moves.with(THIN, { Hips = { 0, 90, 0, 0, 0.3, 0 } }), "in" }, { 0.96, Moves.with(THIN, { Hips = { 0, 90, 0, 0, 0.4, 0 } }) } }
-	local places = { { -3.4, 0, -3 }, { 3.2, 1.6, -4 }, { -1, 3.2, -1 }, { 4.2, 0, 0 }, { -4.4, 1.2, -1 }, { 0.6, 0, -5 }, { 2.6, 3.4, -2 }, { -2.6, 0.4, -4 } }
-	local cuts = { LUNGE, UPPER, SLASH, UPPER, LUNGE, SLASH, UPPER, SLASH }
+	local places = { { -3.4, 0, -3 }, { 3.2, 1.6, -4 }, { -1, 3.2, -1 }, { 4.2, 0, 0 }, { -4.4, 1.2, -1 }, { 0.6, 0, -5 } }
+	local cuts = { LUNGE, UPPER, SLASH, UPPER, LUNGE, SLASH }
+	local BEAT = 0.4 -- seconds between two cuts, as in Content/Areas
 	for i, p in places do
-		local pose, at = cuts[i], 1 + (i - 1) * 0.18
+		local pose, at = cuts[i], 1 + (i - 1) * BEAT
 		local side = if i % 2 == 0 then 1 else -1
 		local function put(extra: number, lean: number): any
 			return Moves.with(pose, { Hips = { 0, 80 + side * 24 + extra, 0, p[1], pose.Hips[5] + p[2], p[3] - 1.4 * lean }, Chest = { 0, 0, pose.Chest[3] * lean } })
 		end
 		table.insert(rows, { at - 0.03, put(0, 0.2), "hold" })
-		table.insert(rows, { at + (if i == 8 then 0.03 else 0.1), put(side * 14, 1.3), "out" })
+		table.insert(rows, { at + 0.08, put(side * 14, 1.3), "out" })
+		if i < #places then -- only a line is left of him until the next cut
+			table.insert(rows, { at + 0.2, put(side * 16, 1.4) })
+			table.insert(rows, { at + 0.27, Moves.with(THIN, { Hips = { 0, 90, 0, p[1], 0.4, p[3] } }), "in" })
+		end
 	end
+	local top = 1 + #places * BEAT
 	for _, row in {
-		{ 2.3, Moves.with(OVER, { Hips = { 0, 80, 0, 0, 6.2, 1.4 } }), "hold" }, { 2.34, Moves.with(OVER, { Hips = { 0, 80, 0, 0, 6.6, 1.4 } }) }, { 2.44, SLASH, "in" }, { 2.52, Moves.with(SLASH, { Chest = { 0, 0, -36 }, Hips = { 0, 80, 0, 0, -2.3, -3 } }), "out" },
-		{ 2.95, SLASH }, { 3.3, SALUTE, "back" }, { 3.5, SALUTE }, { 3.8, REST },
+		{ top - 0.16, Moves.with(OVER, { Hips = { 0, 80, 0, 0, 6.2, 1.4 } }), "hold" }, { top - 0.1, Moves.with(OVER, { Hips = { 0, 80, 0, 0, 6.6, 1.4 } }) }, { top, SLASH, "in" }, { top + 0.08, Moves.with(SLASH, { Chest = { 0, 0, -36 }, Hips = { 0, 80, 0, 0, -2.3, -3 } }), "out" },
+		{ top + 0.5, SLASH }, { top + 0.8, SALUTE, "back" }, { top + 1, SALUTE }, { top + 1.3, REST },
 	} do
 		table.insert(rows, row)
 	end
 	s:clip("attack3", {
-		length = 3.8, hit = 1, keys = Moves.poses(rows), faces = { { 0, "open" }, { 0.6, "blink" }, { 0.9, "angry" }, { 3.2, "happy" }, { 3.7, "open" } },
-		cues = { { 0.26, "tap" }, { 0.8, "flip" }, { 1.0, "cut" }, { 1.18, "cut" }, { 1.36, "cut" }, { 1.54, "cut" }, { 1.72, "cut" }, { 1.9, "cut" }, { 2.08, "cut" }, { 2.26, "cut" }, { 2.44, "crash" } },
+		length = top + 1.3, hit = 1, keys = Moves.poses(rows), faces = { { 0, "open" }, { 0.6, "blink" }, { 0.9, "angry" }, { top + 0.7, "happy" }, { top + 1.2, "open" } },
+		cues = { { 0.26, "tap" }, { 0.8, "flip" }, { 1.24, "flip" }, { 2.04, "flip" }, { 2.84, "flip" }, { top, "crash" } },
+	})
+	-- spins three times on one foot with the blade out, each time all the way round and faster than the eye
+	local star: { any } = { { 0, REST }, { 0.42, coil, "out" }, { 1.22, Moves.with(coil, { Hips = { 0, -146, 0, 0, -1.7, 0.6 } }) } }
+	for k = 0, 2 do
+		local at, turn = 1.4 + k * 0.8, 360 * k
+		table.insert(star, { at, wing(turn + 226, 0.2 + k * 0.3), "in" })
+		table.insert(star, { at + 0.13, wing(turn + 262, 0.3 + k * 0.4), "out" })
+		if k < 2 then
+			table.insert(star, { at + 0.45, Moves.with(coil, { Hips = { 0, turn + 248, 0, 0, -1.5, 0.5 } }) })
+			table.insert(star, { at + 0.63, Moves.with(coil, { Hips = { 0, turn + 214, 0, 0, -1.8, 0.6 } }) })
+		end
+	end
+	for _, row in { { 3.5, Moves.with(wing(1080, 0.4), { Head = { 0, -20, 0 } }), "out" }, { 3.51, Moves.with(wing(0, 0.4), { Head = { 0, -20, 0 } }), "hold" }, { 3.8, SALUTE, "back" }, { 4, SALUTE }, { 4.3, REST } } do
+		table.insert(star, row)
+	end
+	s:clip("attack4", {
+		length = 4.3, hit = 1.4, keys = Moves.poses(star), faces = { { 0, "angry" }, { 3.6, "happy" }, { 4.2, "open" } },
+		cues = { { 0.1, "flip" }, { 0.42, "breath" }, { 1.36, "whoosh" }, { 2.16, "whoosh" }, { 2.96, "whoosh" }, { 3.6, "tap" } },
 	})
 	-- a line comes down from the sky. It turns, and is the wrong one. It turns again, and bows
 	local BOW = { Chest = { -34, 0, 0 }, Head = { -16, 0, 0 }, ArmR = { 0, 0, 70 }, ForeR = { -34, 0, 20 }, Blade = { 9.3, -1.6, -18.9 }, ArmL = { 60, 0, 40 }, ForeL = { 40, 0, 50 }, LegL = { 26, 0, 0 }, LegR = { -10, 0, 0 } }
@@ -318,6 +342,22 @@ return function(s: Kit.Builder)
 			{ 0.5, { Hips = { 0, 0, 0, 0, 0, 1.0 }, Chest = { 34, 0, 0 }, Head = { 16, 0, 0 } } }, { 0.66, { Chest = { -20, 0, 0 }, Head = { -10, 0, 0 }, Hips = { 0, 0, 0, 0, 0, 0.6 } } }, { 0.8, { Chest = { 12, 0, 0 } } }, { 0.92, { Chest = { -6, 0, 0 } } }, { 1.1, REST },
 		}),
 		faces = { { 0, "hurt" }, { 0.9, "angry" } }, cues = { { 0.05, "crumple" }, { 0.32, "flip" } },
+	})
+	-- out of breath: he hangs over his own waist like a sheet on a line, and the hat goes round
+	local HUNG = {
+		Hips = { 0, 0, 0, 0, -1.2, 0.6 }, Chest = { -104, 0, 0 }, Head = { -34, 0, 0 }, ArmL = { 96, 0, 6 }, ArmR = { 96, 0, -6 }, ForeL = { 6, 0, 0 }, ForeR = { 6, 0, 0 }, Blade = { -70, 0, 0 },
+		LegL = { 34, 0, -4 }, ShinL = { -62, 0, 0 }, LegR = { 30, 0, 4 }, ShinR = { -56, 0, 0 },
+	}
+	local function hang(sway: number, sink: number): any
+		return Moves.with(HUNG, { Chest = { -104 - sink * 6, 0, sway }, Head = { -34 + sink * 10, 0, sway * 1.6 }, ArmL = { 96, 0, 6 + sway * 1.4 }, ArmR = { 96, 0, -6 + sway * 1.4 }, Hips = { 0, 0, 0, 0, -1.2 - 0.25 * sink, 0.6 } })
+	end
+	s:clip("tired", {
+		length = 2.5, fade = 0.06,
+		keys = Moves.poses({
+			{ 0, REST }, { 0.12, { Chest = { 20, 0, 0 }, Head = { 18, 0, 0 }, ArmL = { 0, 0, -60 }, ArmR = { 0, 0, 60 } }, "out" }, { 0.34, hang(0, 1.4), "in" }, { 0.48, hang(4, -0.4), "out" },
+			{ 0.8, hang(9, 1) }, { 1.12, hang(0, 0) }, { 1.44, hang(-9, 1) }, { 1.76, hang(0, 0) }, { 2, hang(5, 1.2) }, { 2.2, { Chest = { 24, 0, 0 }, Head = { 20, 0, 0 }, ArmL = { 0, 0, -50 }, ArmR = { 0, 0, 50 }, Hips = { 0, 0, 0, 0, 0.5, 0 } }, "back" }, { 2.5, REST },
+		}),
+		faces = { { 0, "hurt" }, { 2.1, "angry" } }, cues = { { 0.3, "crumple" }, { 0.8, "breath" }, { 1.44, "breath" }, { 2.1, "flip" } },
 	})
 	-- a cut runs across him. The top half slides off and floats down, the bottom half folds up
 	s:clip("fall", {

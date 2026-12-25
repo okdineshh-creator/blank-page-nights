@@ -252,19 +252,24 @@ return function(s: Kit.Builder)
 	-- opens as wide as a door, then there is no door
 	local gape = J(jaw(62), tongs(34), { Hips = { 8, 0, 0, 0, 0.3, 1.4 }, Chest = { 20, 0, 0 }, Head = { 20, 0, 0 }, ArmR = { 26, 0, 58 }, ForeR = { -10, 0, 0 }, ArmL = { 26, 0, -58 }, ForeL = { -30, 0, 0 }, LegL = { 20, 0, -8 }, LegR = { -20, 0, 8 } })
 	local snap = J(jaw(-5), tongs(-6), { Hips = { -20, 0, 0, 0, -1, -2.4 }, Chest = { -34, 0, 0 }, Head = { 10, 0, 0, 0, 0, -0.8 }, ArmR = { 54, 0, -34 }, ForeR = { 20, 0, 0 }, ArmL = { 50, 0, 34 }, ForeL = { 0, 0, 0 }, LegL = { 46, 0, -10 }, LegR = { -40, 0, 10 }, FootR = { 40, 0, 0 }, FootL = { -24, 0, 0 } })
+	local function hop(pose: any, up: number): any
+		return J(pose, { Root = { 0, 0, 0, 0, up }, LegL = { 46, 0, -14 }, LegR = { 30, 0, 14 }, FootL = { 20, 0, 0 }, FootR = { 20, 0, 0 } })
+	end
+	local crouch = J(gape, jaw(40), { Hips = { -8, 0, 0, 0, -2.3, 0.8 }, Chest = { -8, 0, 0 }, LegL = { 60, 0, -16 }, LegR = { 60, 0, 16 }, FootL = { -34, 0, 0 }, FootR = { -34, 0, 0 } })
+	-- and he brings the mouth to you: one jump, one bite
 	local chew: { any } = {
-		{ 0, {} }, { 0.3, J(gape, jaw(34)), "out" }, { 0.5, shiver(J(gape, jaw(44)), 1, 1.5) }, { 0.7, shiver(J(gape, jaw(52)), -1, 1.5) }, { 0.9, shiver(J(gape, jaw(58)), 1, 1.5) }, { 1.07, J(gape, { Hips = { 12, 0, 0, 0, 0.5, 1.9 } }) },
-		{ 1.2, snap, "in" }, { 1.27, J(snap, jaw(12), { Hips = { -14, 0, 0, 0, -0.5, -2.2 } }), "out" }, { 1.35, snap, "in" },
+		{ 0, {} }, { 0.26, J(gape, jaw(34)), "out" }, { 0.42, shiver(J(gape, jaw(46)), 1, 1.5) }, { 0.58, shiver(J(gape, jaw(54)), -1, 1.5) }, { 0.88, crouch, "in" },
+		{ 1.14, hop(gape, 11.5), "out" }, { 1.37, hop(J(gape, { Chest = { -4, 0, 0 } }), 1.6), "in" }, { 1.4, snap, "in" }, { 1.48, J(snap, jaw(12), { Hips = { -14, 0, 0, 0, -0.5, -2.2 } }), "out" }, { 1.56, snap, "in" },
 	}
 	for i = 1, 5 do
 		local side = if i % 2 == 0 then 1 else -1
-		table.insert(chew, { 1.38 + i * 0.12, J(snap, { Head = { 10, side * 26, side * 10, 0, 0, -0.8 }, Chest = { -30, side * 10, 0 } }) })
+		table.insert(chew, { 1.58 + i * 0.12, J(snap, { Head = { 10, side * 26, side * 10, 0, 0, -0.8 }, Chest = { -30, side * 10, 0 } }) })
 	end
-	table.insert(chew, { 2.2, J(jaw(10), { Hips = { 4, 0, 0, 0, 0, 0 }, Head = { 10, 0, 0 } }) })
-	table.insert(chew, { 2.55, {} })
+	table.insert(chew, { 2.4, J(jaw(10), { Hips = { 4, 0, 0, 0, 0, 0 }, Head = { 10, 0, 0 } }) })
+	table.insert(chew, { 2.75, {} })
 	s:clip("attack2", {
-		length = 2.6, hit = 1.2, keys = Moves.poses(chew), faces = { { 0, "open" }, { 0.2, "angry" }, { 1.9, "happy" }, { 2.4, "open" } },
-		cues = { { 0.3, "breath" }, { 1.2, "clang" }, { 1.35, "clank" }, { 1.5, "scrape" }, { 1.74, "scrape" } },
+		length = 2.8, hit = 1.4, keys = Moves.poses(chew), faces = { { 0, "open" }, { 0.2, "angry" }, { 2.1, "happy" }, { 2.6, "open" } },
+		cues = { { 0.3, "breath" }, { 0.9, "whoosh" }, { 1.4, "clang" }, { 1.56, "clank" }, { 1.72, "scrape" }, { 1.96, "scrape" } },
 	})
 
 	-- folds up around the fire until it is too much for him
@@ -287,19 +292,60 @@ return function(s: Kit.Builder)
 		cues = { { 0.3, "clank" }, { 0.8, "breath" }, { 1.3, "scream" }, { 2.5, "clang" } },
 	})
 
-	-- finisher: jumps with both fists over his head and breaks the floor, then beats on what is left
+	-- jumps with both fists over his head and breaks the floor, then beats it left and right, half a second apart
 	local high = J(jaw(30), tongs(16), { Hips = { 14, 0, 0, 0, 3.2, 0.4 }, Chest = { 24, 0, 0 }, Head = { 10, 0, 0 }, ArmR = { 131, 0, -4 }, ForeR = { -42, 0, 0 }, ArmL = { 131, 0, 6 }, ForeL = { -72, 0, 0 }, LegL = { 40, 0, -14 }, LegR = { 20, 0, 14 }, FootL = { 24, 0, 0 }, FootR = { 24, 0, 0 } })
 	local slam = J(jaw(-4), tongs(-4), { Hips = { -24, 0, 0, 0, -2.3, -0.8 }, Chest = { -32, 0, 0 }, Head = { 22, 0, 0 }, ArmR = { 50.7, 0, -14.7 }, ForeR = { 30.5, 0, 0 }, ArmL = { 35.3, 0, 36.8 }, ForeL = { 45.3, 0, 0 }, LegL = { 66, 0, -20 }, LegR = { 66, 0, 20 }, FootL = { -30, 0, 0 }, FootR = { -30, 0, 0 } })
 	local liftR = J(slam, jaw(24), { Hips = { -14, 0, -6, 0, -2, -0.6 }, Chest = { -20, -24, 0 }, ArmR = { 118, 0, 10 }, ForeR = { 10, 0, 0 } })
 	local liftL = J(slam, jaw(24), tongs(20), { Hips = { -14, 0, 6, 0, -2, -0.6 }, Chest = { -20, 24, 0 }, ArmL = { 118, 0, -10 }, ForeL = { -20, 0, 0 } })
+	local both = J(high, jaw(40), { Hips = { 6, 0, 0, 0, -0.6, 0.2 }, LegL = { 20, 0, -14 }, LegR = { 20, 0, 14 }, FootL = { 0, 0, 0 }, FootR = { 0, 0, 0 } })
+	local pound: { any } = {
+		{ 0, {} }, { 0.2, J(slam, jaw(6), { Hips = { -8, 0, 0, 0, -2.4, 0.4 }, Chest = { -20, 0, 0 }, ArmR = { -30, 0, 20 }, ForeR = { 0, 0, 0 }, ArmL = { -30, 0, -20 }, ForeL = { 64, 0, 0 } }), "out" },
+		{ 0.5, J(high, { Hips = { 18, 0, 0, 0, 4, 0.6 } }), "out" }, { 0.7, J(high, { Hips = { 22, 0, 0, 0, 4.2, 0.7 }, Chest = { 28, 0, 0 } }) }, { 0.85, slam, "in" },
+	}
+	for i = 1, 5 do
+		local at, up = 0.85 + i * 0.5, if i == 5 then both elseif i % 2 == 1 then liftR else liftL
+		table.insert(pound, { at - 0.42, J(slam, jaw(20), { Hips = { -22, 0, 0, 0, -1.8, -0.7 } }), "out" })
+		table.insert(pound, { at - 0.2, up, "out" })
+		table.insert(pound, { at - 0.1, up })
+		table.insert(pound, { at, slam, "in" })
+	end
+	table.insert(pound, { 3.7, shiver(slam, 1, 2) })
+	table.insert(pound, { 4.15, {} })
 	s:clip("attack4", {
-		length = 3.6, hit = 1.1,
+		length = 4.2, hit = 1.15, keys = Moves.poses(pound), faces = { { 0, "angry" }, { 3.6, "blink" }, { 4, "open" } },
+		cues = { { 0.4, "breath" }, { 0.85, "crash" }, { 1.35, "crash" }, { 1.85, "clang" }, { 2.35, "crash" }, { 2.85, "clang" }, { 3.35, "crash" } },
+	})
+
+	-- the door of the kiln: he folds up around all the heat of the room, lifts it over his head, and tears it open
+	local door: { any } = { { 0, {} }, { 0.34, hug, "back" } }
+	for i = 0, 11 do
+		table.insert(door, { 0.44 + i * 0.1, shiver(J(hug, jaw(i * 0.8), { Hips = { -8 - 0.4 * i, 0, 0, 0, -1.5 - 0.06 * i, 0.3 } }), if i % 2 == 0 then 1 else -1, 0.6 + i * 0.28) })
+	end
+	table.insert(door, { 1.86, J(both, jaw(12), { Head = { 24, 0, 0 } }), "out" })
+	for i = 0, 4 do
+		table.insert(door, { 1.96 + i * 0.09, shiver(J(both, jaw(14 + i * 5), { Hips = { 8, 0, 0, 0, -0.5 + 0.1 * i, 0.3 }, Head = { 24, 0, 0 } }), if i % 2 == 0 then 1 else -1, 2.6) })
+	end
+	table.insert(door, { 2.5, J(bellow, { Hips = { 10, 0, 0, 0, 1, -0.4 } }), "in" })
+	for i = 1, 9 do
+		table.insert(door, { 2.5 + i * 0.1, shiver(J(bellow, { Hips = { 8, 0, 0, 0, 0.9 - 0.08 * i, -0.4 } }), if i % 2 == 0 then 1 else -1, 2.6) })
+	end
+	table.insert(door, { 3.75, J(jaw(14), { Hips = { -6, 0, 0, 0, -0.5 }, Chest = { -10, 0, 0 }, Head = { -10, 0, 0 } }) })
+	table.insert(door, { 4.15, {} })
+	s:clip("attack5", {
+		length = 4.2, hit = 2.5, keys = Moves.poses(door), faces = { { 0, "blink" }, { 1.5, "hurt" }, { 2.4, "angry" }, { 3.8, "open" } },
+		cues = { { 0.34, "clank" }, { 0.8, "breath" }, { 1.3, "breath" }, { 1.86, "scrape" }, { 2.5, "scream" }, { 3.75, "clang" } },
+	})
+	-- burnt out: down on both fists, the jaw hangs open, and every breath rattles
+	local function pant(k: number): any
+		return J(slam, jaw(34 + 16 * k), tongs(6), { Hips = { -20 + 4 * k, 0, 0, 0, -2.5 + 0.4 * k, -0.7 }, Chest = { -34 + 12 * k, 0, 0 }, Head = { -14 + 16 * k, 0, 6 - 10 * k } })
+	end
+	s:clip("tired", {
+		length = 2.5, fade = 0.06,
 		keys = Moves.poses({
-			{ 0, {} }, { 0.26, J(slam, jaw(6), { Hips = { -8, 0, 0, 0, -2.4, 0.4 }, Chest = { -20, 0, 0 }, ArmR = { -30, 0, 20 }, ForeR = { 0, 0, 0 }, ArmL = { -30, 0, -20 }, ForeL = { 64, 0, 0 } }), "out" }, { 0.62, high, "out" }, { 0.8, J(high, { Hips = { 18, 0, 0, 0, 4, 0.6 } }), "out" }, { 0.97, J(high, { Hips = { 22, 0, 0, 0, 4.2, 0.7 }, Chest = { 28, 0, 0 } }) },
-			{ 1.1, slam, "in" }, { 1.18, J(slam, jaw(20), { Hips = { -22, 0, 0, 0, -1.8, -0.7 } }), "out" }, { 1.28, slam, "in" },
-			{ 1.42, liftR, "out" }, { 1.54, slam, "in" }, { 1.8, liftL, "out" }, { 1.92, slam, "in" }, { 2.18, J(high, { Hips = { 0, 0, 0, 0, 0, 0 }, LegL = { 0, 0, -10 }, LegR = { 0, 0, 10 }, FootL = { 0, 0, 0 }, FootR = { 0, 0, 0 } }), "out" }, { 2.32, slam, "in" }, { 2.9, shiver(slam, 1, 2) }, { 3.55, {} },
+			{ 0, {} }, { 0.12, J(jaw(30), { Hips = { 8, 0, 0, 0, 0.2, 0.6 }, Chest = { 12, 0, 0 }, ArmR = { 40, 0, 30 }, ArmL = { 40, 0, -30 } }), "out" }, { 0.34, pant(0), "in" }, { 0.46, pant(0.5), "out" }, { 0.56, pant(0.1) },
+			{ 0.84, pant(1) }, { 1.12, pant(0) }, { 1.42, pant(1) }, { 1.72, pant(0) }, { 1.9, shiver(pant(0.2), 1, 3) }, { 2.0, shiver(pant(0.3), -1, 3) }, { 2.22, J(jaw(4), { Hips = { 4, 0, 0, 0, -0.4 }, Chest = { 6, 0, 0 }, ArmR = { 20, 0, 24 }, ArmL = { 20, 0, -24 } }), "back" }, { 2.48, {} },
 		}),
-		faces = { { 0, "angry" }, { 3.0, "blink" }, { 3.4, "open" } }, cues = { { 0.62, "breath" }, { 1.1, "crash" }, { 1.54, "crash" }, { 1.92, "clang" }, { 2.32, "crash" } },
+		faces = { { 0, "hurt" }, { 0.6, "blink" }, { 2.05, "angry" }, { 2.4, "open" } }, cues = { { 0.34, "crash" }, { 0.8, "breath" }, { 1.4, "breath" }, { 2.22, "clang" } },
 	})
 
 	-- a cold heap of slag. A spark. Then the whole furnace
