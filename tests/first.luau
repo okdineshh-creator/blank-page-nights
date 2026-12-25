@@ -9,11 +9,14 @@ local Enum = roblox.Enum
 local check, done = Harness.checks("first")
 
 local READ, TAP, PACE, STEP = 2.5, 0.8, 16, 0.1 -- seconds to look at a new page, between two presses, studs a second
+local TEACH = 1.6 -- seconds until a new player has understood a lesson and presses
 
 local sim = Harness.server({ strict = false, opening = true })
 local player = sim:join("Newcomer", 88)
 local get = Harness.client(sim, player)
 local State, Actions, Run = get("State"), get("Actions"), get("RunView")
+local Input, Tempo = get("Input"), get("Tempo")
+local waiting = nil -- what the player is about to do
 local UI = sim:need("StarterPlayer/StarterPlayerScripts/Client/UI")
 local Library = sim:need("StarterPlayer/StarterPlayerScripts/Client/Library")
 local V3, CF = sim.env.Vector3, sim.env.CFrame
@@ -47,6 +50,9 @@ local function pass(seconds, until_)
 	while clock < stop - 0.01 and not (until_ and until_()) do
 		sim:run(STEP)
 		clock += STEP
+		if waiting then
+			waiting()
+		end
 	end
 	return until_ == nil or until_()
 end
@@ -117,16 +123,46 @@ Run.on("cast", function(e)
 	end
 end)
 
--- 1. grimoire, ten seconds of fighting, clan
+-- 1. grimoire, the first fight with its three lessons, clan. Every lesson is read, then its button is pressed
+local lessons, slowest, least = {}, 1, 1
+Run.on("lesson", function(e)
+	if e.step then
+		table.insert(lessons, e.step)
+		mark("lesson: " .. e.step)
+		local slot, at = e.slot, clock + TEACH
+		waiting = function()
+			if clock >= at then
+				waiting = nil
+				player.Character:FindFirstChildOfClass("Humanoid").MoveDirection = V3.zero
+				Input.press(slot)
+				Input.release(slot)
+			end
+		end
+	end
+end)
+Run.on("miss", function(e)
+	if e.perfect then
+		mark("a perfect dodge")
+	end
+end)
+Run.on("opened", function()
+	mark("the first fight is won")
+end)
 choose("Fire")
-check("the opening fight begins", pass(5, function()
+check("the first fight begins", pass(5, function()
 	return Run.phase == "fight"
 end))
-mark("the opening fight begins")
-check("it ends by itself", pass(30, function()
+mark("the first fight begins")
+check("it ends by itself", pass(100, function()
+	slowest, least = math.min(slowest, Tempo.rate), math.min(least, Run.me.hp / Run.me.max)
 	return Run.phase == "hub"
 end), Run.phase)
 mark("back in the lobby")
+check("attack, dash and ultimate, one after the other", table.concat(lessons, " ") == "attack dash ultimate", table.concat(lessons, " "))
+check("the world was slow meanwhile and runs as usual again", slowest < 0.3 and Tempo.rate == 1 and Tempo.lag() == 0, `{slowest} {Tempo.rate} {Tempo.lag()}`)
+check("the player was never close to falling", least >= 0.3, string.format("%.2f", least))
+check("the dash was a perfect one", marks["a perfect dodge"] ~= nil)
+check("longer than before, but no more than a minute", clock - marks["the first fight begins"] > 20 and clock - marks["the first fight begins"] < 60, clock - marks["the first fight begins"])
 steps(3, "after the opening fight")
 local clan = sim:need("ReplicatedStorage/Shared/Content").clans[1].name
 choose(clan)
