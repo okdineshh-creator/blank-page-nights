@@ -235,4 +235,28 @@ for _, row in { { 1, 3 }, { 10, 3 }, { 1, 2 }, { 10, 2 }, { 1, 1 }, { 10, 1 } } 
 	local most = ({ 90, 260, 560 })[row[2]]
 	check(string.format("rank %d, %s", row[1], ({ "far away", "nearby", "yourself" })[row[2]]), pieces <= most and hem(pose) == hem(pose), `{pieces} pieces`)
 end
+
+-- 9. avatars of other shapes: slim ones, small ones, a head that sits deep between the shoulders. The face stays free at every rank
+local Bodies = require("../tools/lune/bodies")(sim.env, sim:need("ReplicatedStorage/Shared/Kit"))
+local robe = sim:need("ReplicatedStorage/Shared/Looks/Robes/robe")
+for _, name in Bodies.order do
+	local body = Bodies.list[name]
+	local front, low, high = -9, -9, -9
+	for rank = 1, 10 do
+		for fine = 1, 3 do
+			local s, own = Bodies.figure(`{name} {rank} {fine}`, body)
+			robe(s, { clan = "saltHerons", rank = rank, fine = fine, body = body })
+			local before, behind = Bodies.cover(s:finish(), body, own)
+			front = math.max(front, before)
+			if rank >= 6 then
+				high = math.max(high, behind)
+			else
+				low = math.max(low, behind)
+			end
+		end
+	end
+	local told = string.format("in front %.2f of the head, behind %.2f, tall collars %.2f", front, low, high)
+	print(`{name}: {told}`)
+	check(`{name}: nothing of the robe covers the face`, front < 0.4 and low < 0.62 and high < 0.9, told)
+end
 done()

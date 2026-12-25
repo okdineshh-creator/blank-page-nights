@@ -183,6 +183,10 @@ for _, row in BODIES do
 	local leg = dressed(me, kind, size)
 	human = me.Character:FindFirstChildOfClass("Humanoid")
 	sim:run(1.1)
+	if kind == "constraint" then
+		local _, body = Robes.measure(me.Character)
+		check(`{name}: the robe knows how high chin and arms are`, math.abs(body.chin - 0.8 * size.Y) < 0.01 and math.abs(body.arms - 0.755 * size.Y) < 0.02, `{body.chin}, {body.arms}`)
+	end
 	Stroll.toggle()
 	sim:run(0.8)
 	local w = Stroll.of(me)
@@ -229,6 +233,22 @@ for _, row in BODIES do
 	Stroll.toggle()
 	sim:run(3.2)
 	check(`{name}: afterwards the hands are back and the animation has its joints`, (old or hand.LocalTransparencyModifier == 0) and Stroll.of(me) == nil and Robes.of(me).pose.wind == nil and Pose.calm[me] == nil)
+end
+
+-- the box around the upper body of many modern avatars reaches up the neck, so the head sits deeper than its upper edge
+local Bodies = require("../tools/lune/bodies")(sim.env, sim:need("ReplicatedStorage/Shared/Kit"))
+dressed(me, "constraint", V3.new(0.65, 1.1, 0.75))
+for _, row in built[me].rows do
+	if row.part.Name == "Head" then
+		row.at = CF.new(0, 0.38, 0)
+		row.carrier.NeckRigAttachment.CFrame = row.at
+	end
+end
+sim:run(1.2)
+do
+	local _, body = Robes.measure(me.Character)
+	local front, behind = Bodies.cover(Robes.of(me).sheet, body)
+	check("a deep head: its face is free", math.abs(body.chin - 0.38) < 0.01 and front < 0.4 and behind < 0.62, string.format("chin %.2f, in front %.2f, behind %.2f", body.chin, front, behind))
 end
 dressed(me, "constraint", V3.new(1, 1, 1))
 human = me.Character:FindFirstChildOfClass("Humanoid")

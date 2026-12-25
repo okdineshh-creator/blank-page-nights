@@ -11,7 +11,7 @@ local Try = require(Shared.Util.Try)
 local Painter = require(script.Parent.Painter)
 local Rigs = require(script.Parent.Rigs)
 
-type Body = { chest: Vector3, hips: Vector3, head: Vector3, arm: Vector3, fore: Vector3, leg: Vector3, shin: Vector3 }
+type Body = Kit.Body
 type Limb = { bone: string, index: number, part: BasePart, shift: CFrame }
 type Near = { player: Player, far: number }
 type Worn = {
@@ -50,6 +50,13 @@ local function clothes(character: Model): number
 	return most
 end
 
+-- How high the middle of a limb is above the middle of the chest while the avatar stands at rest: both carry the same joint.
+-- nil: the old body, or one that somebody built without these points
+local function above(chest: BasePart?, limb: BasePart?, joint: string): number?
+	local a, b = chest and chest:FindFirstChild(joint), limb and limb:FindFirstChild(joint)
+	return if a and b and a:IsA("Attachment") and b:IsA("Attachment") then a.CFrame.Position.Y - b.CFrame.Position.Y else nil
+end
+
 -- the limbs that lead, and how big they are. nil while the avatar is still loading
 local function measure(character: Model): ({ Limb }?, Body?, string)
 	local new = part(character, "UpperTorso") ~= nil
@@ -72,14 +79,18 @@ local function measure(character: Model): ({ Limb }?, Body?, string)
 		table.insert(limbs, { bone = bone, index = 0, part = p, shift = at })
 	end
 	local head = size.Head
+	local chest, skull, upper = part(character, "UpperTorso"), part(character, "Head"), part(character, "RightUpperArm")
+	local neck, shoulder = above(chest, skull, "NeckRigAttachment"), above(chest, upper, "RightShoulderRigAttachment")
 	local body: Body = {
-		chest = size.Chest, hips = size.Hips, head = Vector3.new(math.clamp(head.X, 0.6, 1.5), math.clamp(head.Y, 0.6, 1.8), math.clamp(head.Z, 0.6, 1.5)),
+		chin = if neck and skull then neck - skull.Size.Y / 2 else nil, arms = if shoulder and upper then shoulder + upper.Size.Y / 2 else nil,
+		chest = size.Chest, hips = size.Hips, head = Vector3.new(math.clamp(head.X, 0.5, 1.5), math.clamp(head.Y, 0.5, 1.8), math.clamp(head.Z, 0.5, 1.5)),
 		arm = size.ArmL:Max(size.ArmR), fore = size.ForeL:Max(size.ForeR), leg = size.LegL:Max(size.LegR), shin = size.ShinL:Max(size.ShinR),
 	}
 	local shape = ""
 	for _, v in { body.chest, body.hips, body.arm, body.fore, body.leg, body.shin, body.head } do
 		shape ..= string.format("%.1f%.1f%.1f", v.X, v.Y, v.Z)
 	end
+	shape ..= string.format("%.1f%.1f", body.chin or 9, body.arms or 9)
 	return limbs, body, shape
 end
 
