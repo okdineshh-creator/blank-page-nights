@@ -145,7 +145,7 @@ local DUSK: { [string]: Mood } = {
 local AWE = { 0, 0, 0.35, 0.72, 0.9, 1 } -- how far it goes, by the size of the find
 
 -- the dark before a devil and the light after it, both in its own colour
-local function devilMoods(look: Ranks.Look?): (Mood, Mood)
+local function devilMoods(look: Ranks.Look?, low: boolean): (Mood, Mood)
 	if not look then
 		return MOODS.void, MOODS.hell
 	end
@@ -159,6 +159,9 @@ local function devilMoods(look: Ranks.Look?): (Mood, Mood)
 			mood.ambient, mood.sun, mood.back, mood.tint = Ranks.ash(mood.ambient), Ranks.ash(mood.sun), Ranks.ash(mood.back), Ranks.ash(mood.tint)
 		end
 		hell.bloom = 0.5 -- their edges and their fire are thin white lines, a strong glow would make clouds of them
+		if low then -- a weak phone has no lamps, and black clothes swallow what is left
+			hell.ambient, hell.sunPower = hell.ambient:Lerp(WHITE, 0.14), 1.7
+		end
 	end
 	return void, hell
 end
@@ -316,7 +319,7 @@ function Show.new(hand: Hand, win: Win, o: Options): Show
 	end
 	local home = table.clone(MOODS.lit)
 	home.sun, home.ambient = home.sun:Lerp(win.tone.light, 0.45), home.ambient:Lerp(win.tone.main, 0.2)
-	local void, hell = devilMoods(win.look)
+	local void, hell = devilMoods(win.look, hand.low)
 	local work = if o.work and not book then Forge.new(o.work) else nil
 	local forging = table.clone(MOODS.lit)
 	local tint: Color3? = nil
@@ -867,7 +870,11 @@ function Show.update(self: Show, dt: number)
 			hand:cue("shake", 0.3 + 0.08 * self.win.order)
 		end
 		if passed(self, len.climb * 0.62 + blink(self)) then
-			hand:cue("flash", self:color(), 0.2 + self.win.order * 0.06)
+			if self.win.look and self.win.look.ink then -- its light has no colour: strong, it would be a grey fog in front of a black shape
+				hand:cue("flash", WHITE, 0.3)
+			else
+				hand:cue("flash", self:color(), 0.2 + self.win.order * 0.06)
+			end
 		end
 		if passed(self, len.climb * 0.62 - (if self.win.devil then Devil.Rear else 0)) then
 			hand:cue("clip", "arrive", 0)
@@ -2554,7 +2561,11 @@ function Show.devil(self: Show, d: Draw, vessel: CFrame?)
 				d:emit("burst", CF(mid + far), V3(8, 8, 4), 2.6, 1.6, Devil.tone(look).pour)
 				d:emit("fireball", CF(V3(0, top + 0.5, 2) + far), V3(12, 0.6, 6), 1.5, 0.8, Devil.tone(look).core)
 			end
-			d:sparks(mid, q, { n = 34, seed = 47, color = color, color2 = look.hot, speed = 52, gravity = 8, drag = 1.6, size = 0.34, long = 6, life = 1 })
+			-- and what flies away from there flies to the sides and back, never through its legs at the camera
+			d:sparks(mid + far, q, {
+				n = 34, seed = 47, color = color, color2 = look.hot, speed = 52, gravity = 8, drag = 1.6, size = 0.34, long = 6, life = 1,
+				up = if look.ink then V3(0, 0.3, 1) else nil, spread = if look.ink then 0.5 else nil,
+			})
 		end
 		on(d, "arrive")
 		local after = if d.low then 0.45 else 0 -- a weak phone gets it when the sun has stopped growing

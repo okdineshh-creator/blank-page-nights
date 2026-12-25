@@ -431,10 +431,13 @@ run("real", function()
 		p.sim:run(1)
 	end
 	-- closes a card, and the one behind it if it was a devil's
+	local function bookOf(devil) -- nil for one of the ten whose grimoire is not written yet
+		return p.sim:need("ReplicatedStorage/Shared/Content").book[p.sim:need("ReplicatedStorage/Shared/Content/Born").books[devil] or ""]
+	end
 	local function away(devil)
 		p.press("close")
-		if devil then
-			local book = p.sim:need("ReplicatedStorage/Shared/Content").book[p.sim:need("ReplicatedStorage/Shared/Content/Born").books[devil]]
+		local book = devil and bookOf(devil)
+		if book then
 			check("its grimoire has a card of its own", wait(p, "Continue", false, 6) < 6 and p.words()[book.name], book.name)
 			p.press("close")
 		end
@@ -442,7 +445,7 @@ run("real", function()
 	end
 	show = forge("Ultra Luck", "beast.S", 1, "ultra")
 	if show then
-		finish("Ultra Luck", if show.win.devil then "See its grimoire" else "Continue")
+		finish("Ultra Luck", if show.win.devil and bookOf(show.win.id) then "See its grimoire" else "Continue")
 		check("Ultra Luck gives S or better", show.win.step >= 7, show.win.letter)
 		away(show.win.devil and show.win.id)
 	end
@@ -450,15 +453,21 @@ run("real", function()
 	local Grind = p.sim:need("ReplicatedStorage/Shared/Content/Grind")
 	local odds, from = Grind.Beast.devilChance, Grind.Beast.devilFrom
 	Grind.Beast.devilChance, Grind.Beast.devilFrom = 100, 0 -- and the lock on the first level is off
+	local all = Grind.Beast.born.devil
+	Grind.Beast.born.devil = if process.args[2] then { [process.args[2]] = 1 } else all -- "real halfpast" makes this one come
 	show = forge("the devil", "beast.F", 1, "none") -- out of the poorest forge there is
-	Grind.Beast.devilChance, Grind.Beast.devilFrom = odds, from
+	Grind.Beast.devilChance, Grind.Beast.devilFrom, Grind.Beast.born.devil = odds, from, all
 	if show then
-		print(string.format("  the devil: %.1f s", finish("the devil", "See its grimoire")))
+		local book = bookOf(show.win.id) -- any of them can come
+		print(string.format("  the devil: %.1f s, %s, %s", finish("the devil", if book then "See its grimoire" else "Continue"), show.win.name, if book then "with " .. book.name else "it has no grimoire yet"))
 		check("the devil has to come", show.win.devil and Grind.Beast.devils[show.win.id] ~= nil, show.win.id)
 		check("nothing gives it away before", show.luck ~= "ultra" and not show.sure)
-		local book = p.sim:need("ReplicatedStorage/Shared/Content/Born").books[show.win.id] -- any of them can come
-		check("and brings its grimoire", show.gift and show.gift.id == book, show.gift and show.gift.id)
-		check("the grimoire is saved", p.profile().books[book] ~= nil, book)
+		if book then
+			check("and brings its grimoire", show.gift and show.gift.id == book.id, show.gift and show.gift.id)
+			check("the grimoire is saved", p.profile().books[book.id] ~= nil, book.id)
+		else
+			check("and no empty place for a grimoire", show.gift == nil, show.gift and show.gift.id)
+		end
 		away(show.win.id)
 	end
 	check("free at the end", not p.Library.busy())

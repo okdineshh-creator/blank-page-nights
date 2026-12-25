@@ -592,7 +592,7 @@ local function capture()
 	frame.ui = p.list
 	frame.uik = p.k
 	if flash and not plan.calm and clock - flash.at < 0.32 then
-		frame.flash = { hex(flash.color), round(flash.alpha * (1 - (clock - flash.at) / 0.32)) }
+		frame.flash = { hex(flash.color), round(flash.alpha * (1 - (clock - flash.at) / 0.32) ^ 2) } -- fades as in init.luau
 	end
 	local out = frame
 	frame = nil
