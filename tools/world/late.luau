@@ -187,7 +187,34 @@ People.get(player).profile.might = 3e4 -- strong enough to get through, not so s
 People.changed(People.get(player))
 Actions.setting("effects", "light")
 sim:run(6)
-local over = false
+-- Past the goal and with a close camera: the marker that hops over the goal must not stand in front of the camera
+local function marker()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local front, gate = Run.front(), Run.gate
+	if not root or not front then
+		return
+	end
+	local way = (V3.new(gate.x, 0, gate.z) - V3.new(front.X, 0, front.Z)).Unit
+	local pos = V3.new(front.X, 3, front.Z) + way * 8
+	root.CFrame = CF.lookAt(pos, pos + way)
+	local eye = sim.game:GetService("Workspace").CurrentCamera
+	eye.CFrame = CF.lookAt(pos - way * 14 + V3.new(0, 6, 0), pos + V3.new(0, 2, 0))
+	local big = 0
+	for _ = 1, 20 do
+		sim:run(0.05)
+		for _, d in sim.game:GetDescendants() do
+			if d.ClassName == "ConeHandleAdornment" and d.Transparency < 0.9 and d.Adornee and d.Visible then
+				local at = (d.Adornee.CFrame * d.CFrame).Position
+				if (V3.new(at.X, 0, at.Z) - front).Magnitude < 1 then
+					big = math.max(big, d.Height / (at - eye.CFrame.Position).Magnitude)
+				end
+			end
+		end
+	end
+	check("the marker over the goal does not fill the screen", big < 0.15, big)
+end
+
+local over, marked = false, false
 Run.on("captain", function()
 	over = true
 end)
@@ -197,6 +224,9 @@ for _ = 1, 3000 do
 	local here = if root then root.CFrame.Position else V3.zero
 	if Run.phase == "hub" then
 		walk(V3.new(0, 0, 24))
+	elseif Run.phase == "gate" and Run.front() and not marked then
+		marked = true
+		marker()
 	elseif Run.phase == "gate" and Run.front() then
 		if walk(Run.way(here, Run.front())) < 5 or (Run.front() - V3.new(here.X, 0, here.Z)).Magnitude < 5 then
 			Actions.breakWall()

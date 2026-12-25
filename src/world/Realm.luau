@@ -103,9 +103,10 @@ function Realm.ring(w: W, i: number, emblem: (() -> ())?)
 				w:box(8.3, 0.6, 7.6, 0, -0.42 + w:rand(-0.03, 0.03), 0, if k % 3 == 0 then "ringStoneB" else "ringStone", { shade = false, tint = w:rand(-0.16, 0.04), r = { 0, w:rand(-1.6, 1.6), 0 } })
 			end
 		end)
-		w:around(26, 38.5, function(k)
-			w:fineIf(k % 2 == 0, function()
-				w:box(9.4, 0.6, 0.5, 0, -0.4, 0, "groove", { shade = false })
+		-- weak phones see every third piece of the groove
+		w:around(39, 38.5, function(k)
+			w:fineIf(k % 3 ~= 1, function()
+				w:box(6.27, 0.6, 0.5, 0, -0.4, 0, "groove", { shade = false })
 			end)
 		end)
 		-- weak phones see one plain stone here instead of the two inner rows

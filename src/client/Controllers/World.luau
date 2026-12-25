@@ -2,7 +2,6 @@
 -- The world as this player sees it. Pages stay blank until waves are cleared, then colour runs out from where the last
 -- enemy fell. Also the colours of the terrain, the light of each area and the skyline. The rest is in Looks/Areas: Seals,
 -- Motion (scenery), Folk (people) and Air (scraps, motes, mist). How the parts are named: src/world/init.luau.
-local ContentProvider = game:GetService("ContentProvider")
 local MaterialService = game:GetService("MaterialService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,6 +9,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
 local Content = require(Shared.Content)
 local Ease = require(Shared.Kit.Ease)
 local Areas = Shared.Looks.Areas
@@ -223,7 +223,9 @@ end
 
 local ground: any = nil -- the Terrain, if it can be painted here
 local painted = -1 -- the percent the land shows now
+local flow = -1 -- the percent the colour has reached on its way over the land
 local SPREAD = 3 -- seconds the colour takes to run over the land
+local WHOLE = 80 -- from this percent on, the land has all of its colour
 
 -- Paints the terrain for the area the player is in. Its colours belong to this screen only.
 local function paintLand(percent: number)
@@ -231,19 +233,20 @@ local function paintLand(percent: number)
 	if not ground or not land or percent == painted then
 		return
 	end
-	painted = percent
+	painted, flow = percent, percent
+	local part = math.min(1, percent / WHOLE)
 	for list, names in land do
 		if type(names) == "table" then
 			for name, text in names do
 				local hex, slot = string.match(text, "^(%x+) (%w+)$")
 				local whole = Color3.fromHex(hex :: string)
-				local mix = if list == "home" then 1 else percent / 100
+				local mix = if list == "home" then 1 else part
 				ground:SetMaterialColor((Enum.Material :: any)[name], Paint.blank(slot :: string, whole):Lerp(whole, mix))
 			end
 		end
 	end
 	if land.water then
-		ground.WaterColor = Color3.fromHex("DAD6DC"):Lerp(Color3.fromHex(land.water), if here == HUB then 1 else percent / 100)
+		ground.WaterColor = Color3.fromHex("DAD6DC"):Lerp(Color3.fromHex(land.water), if here == HUB then 1 else part)
 	end
 end
 
@@ -251,10 +254,10 @@ end
 local function soakLand(dt: number)
 	local want = shown[here] or 0
 	if painted ~= want then
-		local step = math.max(1, 100 * dt / SPREAD)
-		local next = if math.abs(want - painted) <= step then want else painted + step * math.sign(want - painted)
-		if next == want or math.floor(next / 8) ~= math.floor(painted / 8) then
-			paintLand(next)
+		local step = 100 * dt / SPREAD
+		flow = if math.abs(want - flow) <= step then want else flow + step * math.sign(want - flow)
+		if flow == want or math.abs(flow - painted) >= 8 then
+			paintLand(flow)
 		end
 	end
 end
@@ -335,11 +338,6 @@ local function startBlocks()
 		end
 	end
 	if RunService:IsStudio() then
-		ContentProvider:PreloadAsync({ Paint.BLOCKS.pictures.ColorMap }, function(_: string, status: Enum.AssetFetchStatus)
-			if status == Enum.AssetFetchStatus.Failure then
-				showBlocks(0)
-			end
-		end)
 		return
 	end
 	local function read()
@@ -582,7 +580,7 @@ function World.start()
 	far.Name = "Skyline"
 	far.Parent = Workspace
 	for _, area in Content.areas do
-		shown[area.id] = 0
+		shown[area.id] = Config.World.colour
 	end
 	watch(home, areaOf)
 	watch(far, areaOf)
@@ -598,7 +596,7 @@ function World.start()
 		local function read()
 			for _, area in Content.areas do
 				local mine = save(area.id)
-				local percent = if mine then mine.colour else 0
+				local percent = if mine then mine.colour else Config.World.colour -- a land has no save before its first win
 				if percent < shown[area.id] or (percent > shown[area.id] and Run.area ~= area.id) then
 					World.colour(area.id, percent)
 				end

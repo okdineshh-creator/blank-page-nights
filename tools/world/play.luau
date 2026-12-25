@@ -65,7 +65,11 @@ local function life(id)
 end
 life("chimewick")
 
-tally("chimewick", 0)
+-- a new player has no save for any land yet and still sees each of them in its start colour
+local START = require("./load")("src/shared/Config").World.colour
+assert(tally("chimewick", START) == 0, "a new player sees the first land without its start colour")
+World.colour("chimewick", 0)
+assert(tally("chimewick", 0) == 0, "the page cannot be blanked")
 local before = os.clock()
 World.colour("chimewick", 50, Vector3.new(0, 0, -60))
 sim:run(8)
@@ -74,8 +78,30 @@ assert(tally("chimewick", 50) == 0, "the wave left parts unpainted")
 World.colour("chimewick", 100, Vector3.new(0, 0, -175))
 sim:run(8)
 assert(tally("chimewick", 100) == 0, "the last wave left parts unpainted")
+World.colour("chimewick", START)
+assert(tally("chimewick", START) == 0, "a rebirth should take a land back to its start colour")
+
+-- the ground: whole for a new player, white when the page is blank, and it comes back with the wave
+local terrain, land = place:GetService("Workspace").Terrain, require("./load")("src/shared/Looks/Areas/chimewick").land.page
+local function groundIs(whole)
+	local off = 0
+	for name, text in land do
+		local slot, colour = string.match(text, " (%w+)$"), roblox.Color3.fromHex(string.sub(text, 1, 6))
+		local want, c = if whole then colour else Paint.blank(slot, colour), terrain:GetMaterialColor(roblox.Enum.Material[name])
+		off = math.max(off, math.abs(c.R - want.R) + math.abs(c.G - want.G) + math.abs(c.B - want.B))
+	end
+	return off < 0.02
+end
+sim:run(4)
+assert(groundIs(true), "the ground does not have its whole colour from the start")
 World.colour("chimewick", 0)
-assert(tally("chimewick", 0) == 0, "a rebirth should blank the page")
+sim:run(4)
+assert(groundIs(false), "the ground stays when the page is blanked")
+World.colour("chimewick", 100, Vector3.new(0, 0, -60))
+sim:run(4)
+assert(groundIs(true), "the colour of the ground does not come back after a wave")
+print("the ground goes white and gets its colour back")
+World.colour("chimewick", START)
 -- every other finished area: walk in, paint it, look for mistakes
 local function stand(x, z)
 	local root = player.Character.HumanoidRootPart
@@ -91,6 +117,7 @@ for _, area in Content.areas do
 	if area.id ~= "chimewick" and model:FindFirstChild(area.id) and model[area.id]:FindFirstChild("Main") then
 		stand(area.origin.x, area.origin.z + 70)
 		sim:run(1)
+		assert(tally(area.id, START) == 0, area.id .. " does not start in its start colour")
 		World.colour(area.id, 100, Vector3.new(area.origin.x, 0, area.origin.z - 60))
 		sim:run(8)
 		assert(tally(area.id, 100) == 0, area.id .. " left parts unpainted")

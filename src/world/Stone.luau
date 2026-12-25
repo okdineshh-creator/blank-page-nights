@@ -590,9 +590,11 @@ end
 -- ───────────── seals ─────────────
 -- the light of a seal around the current place, r wide, facing -z: rings of writing that turn against each other
 function Stone.seal(w: W, r: number, color: string, pale: string)
-	local function band(n: number, far: number, wide: number, tone: string, part: number)
+	local function band(n: number, far: number, wide: number, tone: string)
+		-- so long that the pieces meet at their outer corners, else the circle shows notches there
+		local long = 2 * (far + wide / 2) * math.tan(rad(180 / n)) + 0.02
 		for k = 1, n do
-			w:box(2 * math.pi * far / n * part, wide, 0.3, sin(rad(k * 360 / n)) * far, cos(rad(k * 360 / n)) * far, 0, tone, { r = { 0, 0, -k * 360 / n }, shade = false })
+			w:box(long, wide, 0.3, sin(rad(k * 360 / n)) * far, cos(rad(k * 360 / n)) * far, 0, tone, { r = { 0, 0, -k * 360 / n }, shade = false })
 		end
 	end
 	local function turning(speed: number, back: number, draw: () -> ())
@@ -605,9 +607,9 @@ function Stone.seal(w: W, r: number, color: string, pale: string)
 	end
 	local large = r > 9
 	turning(46, 0, function()
-		band(if large then 24 else 18, r, 0.5, pale, 1.02)
+		band(if large then 36 else 30, r, 0.5, pale)
 		w:fine(function()
-			band(if large then 18 else 14, r * 0.8, 0.3, color, 1.02)
+			band(if large then 30 else 24, r * 0.8, 0.3, color)
 			local n = if large then 10 else 6
 			for k = 1, n do
 				local a = k * 360 / n
@@ -631,7 +633,7 @@ function Stone.seal(w: W, r: number, color: string, pale: string)
 			end
 		end
 		w:fine(function()
-			band(if large then 16 else 12, r * 0.4, 0.35, pale, 1.02)
+			band(if large then 24 else 18, r * 0.4, 0.35, pale)
 		end)
 	end)
 	Stone.nib(w, r * 0.58, pale)
