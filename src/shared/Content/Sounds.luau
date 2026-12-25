@@ -126,6 +126,7 @@ local effects1: Rows = {
 	["old.sound.scale"] = { file = "bpn-effects-1", cuts = { { 84.01, 84.48 } }, climb = true, most = 5, tune = true },
 	["blot.wet"] = { file = "bpn-effects-1", cuts = { { 140.91, 141.35 }, { 141.47, 141.91 }, { 142.03, 142.47 }, { 142.59, 143.03 } }, pitch = 1.3, volume = 0.6, most = 2, gap = 0.13 }, -- pieces of ink.splat
 	["blot.pop"] = { file = "bpn-effects-1", cuts = { { 106.43, 106.81 }, { 106.93, 107.31 }, { 107.43, 107.81 } }, volume = 1.15, climb = true, most = 5, gap = 0.066, chain = 0.5, weight = 2 }, -- pieces of glass.bubble
+	["train.hop"] = { file = "bpn-effects-1", cuts = { { 34.59, 35.01 } }, pitch = 1.5, volume = 0.35, most = 2, gap = 0.09 }, -- pieces of coin.get
 	["old.strikethrough.cut"] = { file = "bpn-effects-1", cuts = { { 93.9, 94.34 }, { 94.46, 94.9 }, { 95.02, 95.46 } }, most = 3, pitch = 0.9 }, -- pieces of paper.cut
 	["old.quillflock.burst"] = { file = "bpn-effects-1", cuts = { { 64.72, 67.04 } }, most = 1, weight = 8, pitch = 0.8 }, -- pieces of air.burst
 	["old.bottomwell.rise"] = { file = "bpn-effects-1", cuts = { { 146.56, 147.73 } }, most = 1, weight = 4, pitch = 0.8 }, -- pieces of ink.charge
@@ -832,6 +833,7 @@ local effects5: Rows = {
 	["library.chain"] = { file = "bpn-effects-5", cuts = { { 206.13, 206.9 }, { 207.02, 207.79 } }, most = 3, weight = 6, spare = "old.library.chain" },
 	["porthole.hop"] = { file = "bpn-effects-5", cuts = { { 257.08, 257.9 }, { 258.02, 258.84 } } },
 	["porthole.squeak"] = { file = "bpn-effects-5", cuts = { { 254.26, 255.08 }, { 255.2, 256.02 }, { 256.14, 256.96 } }, most = 2 },
+	["train.pop"] = { file = "bpn-effects-5", cuts = { { 185, 185.26 }, { 185.38, 185.64 } }, volume = 1.15, climb = true, most = 6, gap = 0.075, chain = 0.55, also = { { at = 0, name = "glass.bubble", pitch = 1.25, volume = 0.4 } } }, -- pieces of train.gain
 	["cinderhound.cry"] = { file = "bpn-effects-5", cuts = { { 127.8, 128.92 }, { 129.04, 130.16 } }, most = 2, gap = 0.3, spare = "old.emberhound.cry", pitch = 1.26, volume = 0.9 }, -- pieces of emberhound.cry
 	["cinderhound.roar"] = { file = "bpn-effects-5", cuts = { { 130.28, 133 } }, most = 1, weight = 6, spare = "old.emberhound.roar", pitch = 1.26, volume = 0.9 }, -- pieces of emberhound.roar
 	["cinderhound.growl"] = { file = "bpn-effects-5", cuts = { { 133.12, 134.34 }, { 134.46, 135.68 } }, most = 1, gap = 0.6, spare = "old.emberhound.growl", pitch = 1.26, volume = 0.9 }, -- pieces of emberhound.growl

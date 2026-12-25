@@ -50,7 +50,8 @@ local effects: SoundGroup, music: SoundGroup
 local home, homeMood = "", "calm" -- the music of the place you are in
 local quietTill, stillTill, breathTill, still = 0, 0, 0, 1
 local levels: { [string]: { volume: number, pitch: number } } = {} -- see Sound.level
-local tape = { music = 1, effects = 1, till = 0, now = 1 } -- see Sound.slow
+local STOPPED = 0.03 -- how fast the tape still runs while time stands still: too slow to be heard
+local tape = { music = 1, effects = 1, till = 0, now = 1, stop = 0, began = 0 } -- see Sound.slow and Sound.freeze
 local lesson = { on = false, till = 0, beat = 0 } -- see Sound.lesson
 
 -- ───────────────────────── settings and files ─────────────────────────
@@ -362,7 +363,7 @@ local function start(name: string, options: Options?): boolean
 		return false
 	end
 	-- On a slowed tape a clean note goes down with the music, and all else as far as Sound.slow says.
-	local pitch = pitchOf(name, entry, o, since) * what.pitch * (if entry.tune then tape.now elseif place and now < tape.till then tape.effects else 1)
+	local pitch = pitchOf(name, entry, o, since) * what.pitch * (if entry.tune and now >= tape.stop then tape.now elseif place and now < tape.till then tape.effects else 1)
 	lastPlayed[name] = now
 	local cut, take = pickCut(real, entry.cuts)
 	local late = if real == what.name then Sounds.late[name] else nil
@@ -382,7 +383,7 @@ local function start(name: string, options: Options?): boolean
 	voice.long, voice.held = nil, 0
 	if entry.long then
 		local level = levels[name]
-		voice.tune = entry.tune == true
+		voice.tune = entry.tune == true and now >= tape.stop
 		voice.long, voice.pitch = sound.Volume, if voice.tune then pitch / tape.now else pitch
 		voice.loud, voice.high = if level then level.volume else 1, if level then level.pitch else 1
 		voice.born = if soft then now else now - RISE
@@ -404,7 +405,8 @@ end
 
 -- name: from Content/Sounds, "<creature>.<word>" or "<word>". Returns false if nothing is played.
 -- "hush" is a breath of silence before a great blow, see Sound.breath, only for the player whose blow it is. "hush.long"
--- lasts twice as long, for one dry sound in the middle of it, like a door that shuts.
+-- lasts twice as long, for one dry sound in the middle of it, like a door that shuts. "time.stop" and "time.go", see
+-- Sound.freeze, are for that player only as well.
 function Sound.play(name: string, options: Options?): boolean
 	if Sound.fast and TOO_SLOW[name] then
 		return false
@@ -414,6 +416,13 @@ function Sound.play(name: string, options: Options?): boolean
 			return false
 		end
 		Sound.breath(options and options.seconds or if name == "hush" then 0.22 else 0.42)
+		return true
+	end
+	if name == "time.stop" or name == "time.go" then
+		if options and (options.volume or 1) < 1 then
+			return false
+		end
+		Sound.freeze(if name == "time.go" then 0 else options and options.seconds or 8)
 		return true
 	end
 	local entry = Sounds.list[name]
@@ -485,6 +494,17 @@ function Sound.breath(seconds: number)
 	stillTill, breathTill = math.max(stillTill, now + seconds), now + seconds - 0.03
 end
 
+-- Time stands still: the music runs down like a record under a hand, and the wind, the fires and all else that goes on are
+-- silent with it. What begins from now on is heard as always. freeze(0) lets everything run on where it stood, and so
+-- does the end of the seconds.
+function Sound.freeze(seconds: number)
+	local now = os.clock()
+	if seconds > 0 and now >= tape.stop then
+		tape.began = now
+	end
+	tape.stop = now + seconds
+end
+
 -- ───────────────────────── music ─────────────────────────
 -- A track has up to three layers of the same length that start together: calm, fight and boss. Changing the mood only
 -- fades layers in and out, so the tune never breaks.
@@ -536,7 +556,7 @@ end
 -- led by it. Whether that time counts from the start of the file or of our piece of it shows when the song begins.
 local function follow(deck: Deck, dt: number)
 	local told = deck.layers.calm.TimePosition
-	deck.stuck = if told == deck.told then deck.stuck + dt else 0
+	deck.stuck = if told == deck.told and tape.now > 0.5 then deck.stuck + dt else 0
 	deck.told = told
 	if deck.stuck > 0.5 then
 		deck.base = nil -- it does not play
@@ -554,6 +574,11 @@ local function follow(deck: Deck, dt: number)
 	deck.at = (if math.abs(off) > 0.25 then real else at + off * (1 - math.exp(-dt * 2))) % deck.length
 end
 
+-- A tape that hardly moves only rumbles, so it goes silent on the last bit.
+local function turning(): number
+	return math.clamp((tape.now - 0.05) / 0.25, 0, 1)
+end
+
 local function fadeDecks(dt: number)
 	local top = decks[#decks]
 	local late = top ~= nil and top.on and not top.going -- the new music is still loading: the one before it goes on until then
@@ -569,7 +594,7 @@ local function fadeDecks(dt: number)
 			local loud = deck.loud[layer]
 			loud += math.clamp(goal - loud, -dt / FADE, dt / FADE)
 			deck.loud[layer] = loud
-			sound.Volume = (track.volume or 0.5) * SONG * loud
+			sound.Volume = (track.volume or 0.5) * SONG * loud * turning()
 			sound.PlaybackSpeed = tape.now
 			heard = heard or loud > 0
 		end
@@ -610,7 +635,7 @@ local function fadeAirs(dt: number)
 		local goal = if one.name ~= home then 0 elseif show then 0.2 else 1
 		here = here or one.name == home
 		one.loud += math.clamp(goal - one.loud, -dt / FADE, dt / FADE)
-		one.sound.Volume = AIR * one.loud * still
+		one.sound.Volume = AIR * one.loud * still * turning()
 		if one.name ~= home and one.loud <= 0 then
 			one.sound:Destroy()
 			table.remove(airs, i)
@@ -689,8 +714,9 @@ end
 
 local low: EqualizerSoundEffect, hall: ReverbSoundEffect
 local function slowTape(dt: number)
-	local goal = if os.clock() < tape.till then tape.music else 1
-	tape.now += (goal - tape.now) * (1 - math.exp(-dt * 5))
+	local now = os.clock()
+	local goal = if now < tape.stop then STOPPED elseif now < tape.till then tape.music else 1
+	tape.now += (goal - tape.now) * (1 - math.exp(-dt * (if now < tape.stop then 9 else 5)))
 	if math.abs(goal - tape.now) < 0.001 then
 		tape.now = goal
 	end
@@ -723,6 +749,9 @@ local function every(dt: number)
 		if v.long then -- it would go round forever
 			local level = levels[v.name]
 			local near = 1 - math.exp(-dt * 12)
+			if now < tape.stop and v.born < tape.began then
+				v.held = now
+			end
 			v.loud += ((if level then level.volume else 1) - v.loud) * near
 			v.high += ((if level then level.pitch else 1) - v.high) * near
 			v.sound.Volume = v.long * v.loud * math.clamp((now - v.born) / RISE, 0, 1) * math.clamp((v.free - now) / FADE, 0, 1) * math.clamp((now - v.held) / 0.4, 0, 1)
