@@ -397,6 +397,42 @@ if not only or only == "old" then
 		sim:run(3)
 	end
 	check(`{n} old saves with animals and with Beelzebub load, and nobody loses a beast`, bad == "", bad)
+
+	-- somebody forged every devil before their grimoires were written, all but one
+	local books, said = sim:need("ReplicatedStorage/Shared/Content/Grind").Beast.books, {}
+	local first, own = next(books)
+	local p = Blank.new(now)
+	p.book, p.books, p.clan, p.forges, p.cleared = "matchbook", { matchbook = { n = 1 }, [own] = { n = 2 } }, "lanternMoths", 5, 4
+	for devil in books do
+		p.beasts[devil] = { star = 0, aspect = "bright", rank = "DEVIL", level = 2, factor = 1 }
+	end
+	p.beast = first
+	sim:spawn(function()
+		store:SetAsync("User_900", { data = serde.decode("json", serde.encode("json", p)) })
+	end)
+	sim:run(1)
+	table.insert(sim.taps, function(_, name, text)
+		if name == "Toast" then
+			table.insert(said, text)
+		end
+	end)
+	for visit, news in { count(books) - 1, 0 } do
+		table.clear(said)
+		local player = sim:join("Devils", 900)
+		sim:run(3)
+		local q, missing = sim.People.get(player).profile, {}
+		for devil, book in books do
+			local has = q.books[book]
+			if not has or has.n ~= (if book == own then 2 else 1) or book ~= own and visit == 1 and not string.find(table.concat(said, "|"), `{Content.beast[devil].name} brought you its grimoire, {Content.book[book].name}`, 1, true) then
+				table.insert(missing, book)
+			end
+		end
+		check(`visit {visit}: every devil has brought its grimoire, once`, #missing == 0, table.concat(missing, " "))
+		check(`visit {visit}: and it is said {news} times`, #said == news, table.concat(said, " | "))
+		check(`visit {visit}: the better book is in the hand`, q.books[q.book] and Content.book[q.book].rarity == "mythic", q.book)
+		sim:leave(player)
+		sim:run(15) -- two saves of one player need a few seconds between them
+	end
 	clean("old saves", sim)
 end
 done()
