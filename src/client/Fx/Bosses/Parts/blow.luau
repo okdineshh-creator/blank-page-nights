@@ -130,15 +130,18 @@ function Blow.swell(d: any, floor: CFrame, radius: number, tall: number, kind: s
 end
 
 -- A cut through the air from a to b over mid: pointed at both ends, thickest in the middle. tone: glow colours, then core
+-- Every layer lies a little nearer to the eye than the one before, or the body of the cut would cover its bright core.
 function Blow.slash(d: any, a: Vector3, mid: Vector3, b: Vector3, wide: number, tone: { { Color3 } }, alpha: number)
 	if wide < 0.04 or alpha < 0.04 then
 		return
 	end
-	local run = (b - a) * 0.22
+	local run, bend = (b - a) * 0.22, (mid - a:Lerp(b, 0.5)) * 0.24
+	local way = if d.eye then d.eye.Position - mid else Vector3.zero
+	local near = if way.Magnitude > 1 then way.Unit * 0.14 else Vector3.zero
 	for i, look in SLASH do
-		local w = wide * look.wide
-		d:lick(a, a:Lerp(mid, 0.4) + (mid - a:Lerp(b, 0.5)) * 0.24, mid - run, mid, 0.02, w, tone[look.tone], EVEN, alpha * look.alpha, look.kind)
-		d:lick(mid, mid + run, b:Lerp(mid, 0.4) + (mid - a:Lerp(b, 0.5)) * 0.24, b, w, 0.02, tone[look.tone], EVEN, alpha * look.alpha, look.kind)
+		local w, p, q, m = wide * look.wide, a + near * i, b + near * i, mid + near * i
+		d:lick(p, p:Lerp(m, 0.4) + bend, m - run, m, 0.02, w, tone[look.tone], EVEN, alpha * look.alpha, look.kind)
+		d:lick(m, m + run, q:Lerp(m, 0.4) + bend, q, w, 0.02, tone[look.tone], EVEN, alpha * look.alpha, look.kind)
 	end
 end
 
