@@ -34,9 +34,10 @@ Every enemy can leave loot on the ground. Walk over it and it flies into your ba
 | **SS** | Dawn Gem | The first light, kept | glass | 0.6 waves of ink |
 
 - Level 1 leaves mostly rank F, and every level is a little better. Strong enemies leave more: a small knight about 0.7, a heavy one 2, a boss 5, a captain or a wild beast 9. Any piece can jump a rank, and again.
-- Every captain always leaves a **trophy**. That captain's own grimoire is forged from those.
+- Every captain leaves a **trophy**. That captain's own grimoire is forged from those.
+- **Enemies that are no match for you leave less.** Up to 4 times the power a round asks for they leave everything, at 8 times half of it, and never less than 25%. So the speed run brings more loot than a fair fight, but not a hundred bags an hour. What a piece can be stays the same.
 - **Loot belongs to the level it dropped on.** Emblems from level 1 only forge at level 1, emblems from level 2 at level 2. You can always go back to an earlier level for more. Beasts fight on every level, and every emblem can be sold.
-- From level 2 on, the last boss of a level leaves a **Devil Emblem** in 2% of fights. No luck and no item changes that. It is the only emblem that fits every level.
+- From level 2 on, the last boss of a level leaves a **Devil Emblem** in 2% of fights, if it is a match for you: with more than 4 times the power it asks for you get none. No luck and no item changes that. After one, no boss leaves you another for 60 minutes. It is the only emblem that fits every level.
 - **The bag holds 40 pieces.** Ink buys 5 more places as often as you like. When it is full, a better piece takes the place of the worst one.
 - **Go home and the bag is safe in your chest. Fall and everything in it is lost.** The chest itself has no limit and is never touched.
 - The merchant in the lobby buys loot for ink. The price follows the level the loot is from. You can let the lower ranks sell by themselves.
@@ -116,14 +117,14 @@ Devils are a rank of their own, above SS. Nobody messes with them.
 - So far: Naberius with the grimoire Black Window, Infernal Overlord with the grimoire Cinderbound. You never get one twice until you have them all.
 
 ### Beasts that follow you home
-When a boss falls, a beast can follow you home. In the middle of a level that happens in 6% of fights, after the last boss in 14%. The first last boss you ever beat always brings one. Who it is:
+When a boss falls, a beast can follow you home. In the middle of a level that happens in 6% of fights, after the last boss in 14%. The first last boss you ever beat always brings one. After one has come, the next needs at least 10 minutes. Who it is:
 
 | Tier | Chance | Beasts | Fights with this share of your power |
 |---|---|---|---|
-| Common | 60% | opens when every tier has a finished beast | 28% |
-| Uncommon | 25% | opens when every tier has a finished beast | 40% |
-| Rare | 11% | opens when every tier has a finished beast | 58% |
-| Legendary | 4% | opens when every tier has a finished beast | 80% |
+| Common | 60% | **Ash Imp** 30%, **Cinder Hound** 30% | 28% |
+| Uncommon | 25% | **Bone Crawler** 12.5%, **Gloom Bat** 12.5% | 40% |
+| Rare | 11% | **Hellmaw Serpent** 11% | 58% |
+| Legendary | 4% | **Crimson Archfiend Drake** 4% | 80% |
 
 - Luck, inks, clans, passes and Robux change none of these chances, and none of these beasts is a devil. The server decides, and the beast is saved at once.
 - A second one of the same kind makes yours stronger, as in the forge.
@@ -240,6 +241,12 @@ One beast walks at your side and fights by itself. Its special and its ultimate 
 | **Gatewarden** | Legendary | Storm | It stood at the wall for a thousand years and counted everyone who went through | Portcullis | Nobody Passes |
 | **Duskwyrm** | Mythic | Ink | It wrote the first evening. It has been angry about every morning since | Falling Night | The First Night |
 | **Hivecrown** | Mythic | Earth | You heard one fly and thought nothing of it. It was counting you | Two Stings | Only One Fly |
+| **Ash Imp** | Common | Fire | Small, scrappy and never sorry. It bites the hand that feeds it, then asks for more | Spark Handful | The Whole Box |
+| **Cinder Hound** | Common | Fire | You can always see where it has been. Where it is now is harder | Burning Trail | Dead Heat |
+| **Bone Crawler** | Uncommon | Earth | Its skull cracked on the first day. Nothing has got through since | Rib Cage | The Old Bones |
+| **Gloom Bat** | Uncommon | Ink | Its wings are torn and the dark shows through. That is how it hides | Blackout | Nightfall |
+| **Hellmaw Serpent** | Rare | Fire | Its jaw opens wider than the door. What goes in stays warm for a week | Swallowed Fire | The Open Jaw |
+| **Crimson Archfiend Drake** | Legendary | Fire | It burned the sky once and kept the colour | Shed Flame | The Red Sky |
 | **Naberius** | Mythic | Frost | Every window is his. He looks out of the one you just closed. | Shut the Box | The Smallest Room |
 | **Infernal Overlord** | Mythic | Fire | They crowned it for the fire. The crown broke. The fire did not go out. | Crown of Cinders | Burn the Page |
 

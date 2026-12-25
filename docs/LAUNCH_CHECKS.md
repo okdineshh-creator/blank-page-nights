@@ -28,10 +28,12 @@ By hand, once the game is published and still private: join from the Roblox app,
 - One test purchase of a pass and of a product in the private game: it arrives once, and it is still there after a rejoin.
 - Items that touch chances show their exact chances before anybody pays, and are hidden where they are not allowed.
 
-## 4. Settings of the game in Creator Hub
+## 4. Settings of the game
+
+In Creator Hub, except the avatar type:
 
 - 20 players in a server.
-- Avatar type R15.
+- Avatar type R15, in Studio: tab **Avatar** (or the menu **File**), **Avatar Settings**, the three dots at the top, **R15 Only**, then publish. If it is forgotten nothing breaks, because robe and cape fit the old kind of body too, but poses look stiffer on it.
 - Phones, tablets, computers and consoles are on.
 - The whole questionnaire about content is filled in. Fights against monsters without blood, repeated. Paid random items: yes.
 
@@ -104,4 +106,8 @@ Later, when the game is published and still private, five minutes on a real phon
 7. There is no TEST tab. With a keyboard, K, J and L do nothing.
 8. The sounds play, and one purchase of a pass and of a product arrives once.
 
-Sources: [publish a game](https://create.roblox.com/docs/production/publishing/publish-experiences-and-places), [Kids and Select](https://create.roblox.com/docs/production/publishing/kids-and-select), [paid random items](https://create.roblox.com/docs/production/monetization/paid-random-items), [developer products](https://create.roblox.com/docs/production/monetization/developer-products), [passes](https://create.roblox.com/docs/production/monetization/passes), [limits for speed](https://create.roblox.com/docs/performance-optimization/improve), [testing modes in Studio](https://create.roblox.com/docs/studio/testing-modes), [phones in Studio](https://create.roblox.com/docs/studio/device-simulator), [tests on a real phone](https://create.roblox.com/docs/performance-optimization/test-on-hardware).
+## 11. The first day: where to look
+
+In Creator Hub, open the game, then **Analytics**, then **Funnel**. The onboarding chart shows how many new players get to each of these steps: joined, grimoire chosen, first fight, clan, first beast, first barrier, first wave, first boss, first main boss, second area, rebirth. The step with the biggest drop is the first thing to improve. Studio sends nothing to this chart, only the published game does.
+
+Sources: [avatar settings](https://create.roblox.com/docs/studio/avatar-settings), [publish a game](https://create.roblox.com/docs/production/publishing/publish-experiences-and-places), [Kids and Select](https://create.roblox.com/docs/production/publishing/kids-and-select), [paid random items](https://create.roblox.com/docs/production/monetization/paid-random-items), [developer products](https://create.roblox.com/docs/production/monetization/developer-products), [funnel charts](https://create.roblox.com/docs/production/analytics/funnel-events), [passes](https://create.roblox.com/docs/production/monetization/passes), [limits for speed](https://create.roblox.com/docs/performance-optimization/improve), [testing modes in Studio](https://create.roblox.com/docs/studio/testing-modes), [phones in Studio](https://create.roblox.com/docs/studio/device-simulator), [tests on a real phone](https://create.roblox.com/docs/performance-optimization/test-on-hardware).

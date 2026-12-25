@@ -82,13 +82,14 @@ Studio shows neon about half again as bright as its colour, so light colours tur
 |---|---|
 | `tools/look.sh knight ringer attack!` | The blow itself in eight frames, with its trail |
 | `tools/play.sh amberhorn.special` | Beast, clip and effect together |
-| `tools/ingame.sh fx water.skill1 '!dob.attack1'` | Effects through the game's own player, `!` = cast by an enemy |
+| `tools/ingame.sh fx water.skill1 '!dob.attack1' '@bossEnter'` | Effects through the game's own player, `!` = cast by an enemy, `@` = a shared moment from `Fx/Common` |
 | `tools/ingame.sh stage puddle.ultimate film` | An ultimate through the player's camera |
 | `tools/ingame.sh crowd film` | Everybody standing around: do they look alive? |
 | `tools/ingame.sh robe all 1,6,10 front,back,run,dash,cast` | The robe: clans, ranks, views. `fine=1` is what others look like from afar |
 | `tools/ingame.sh cape saltHerons 6 film` | The cape on the test course: stand, walk, run, turn round, dash, stop, jump, spin. `close` = near the camera, numbers instead of `film` = stills at these seconds, `on=1,-11,280` = on the finished map |
 | `tools/battle.sh bond=4 rank=7 seconds=37` | A whole fight on the finished map with the screens and the game's own sounds. Without sound files it stays silent |
 | `tools/battle.sh play=first seconds=58.5` | The first minute of a new player: grimoire, first fight, clan, forge, first barrier, first wave. It does what `tests/first.luau` does, so change the steps there (`tools/lune/newcomer.luau` only adds the fingers) |
+| `lune run tools/lune/loop -- out/x.json play=first seconds=200 stills=events` | Plays a new player's first minutes and takes a picture after every event. After the first wave a pretend player goes on. Then `node tools/duel/shoot.js out/x.json x-w.jpg` and `node tools/view/screens.js out/x.json x-w.jpg x.jpg` |
 | `tools/ingame.sh party 4,6,8,10 film` | Four players, one of each clan, on the finished square. First `lune run tools/world/look chimewick out/world/evening.json 100 0 sunset` |
 | `tools/ingame.sh many` | How long a frame takes with 24 knights |
 | `tools/fight.sh stills="2 5 9 12"` | **The real game**: server, phone and screens with a test player. Without `stills` it makes a film |
