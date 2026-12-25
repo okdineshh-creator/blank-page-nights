@@ -20,6 +20,7 @@ for (let i = 0; i < args.length; i++) if (args[i].startsWith("--")) opt[args[i].
     await page.goto("file://" + path.join(__dirname, "lens.html")); await page.waitForFunction("window.ready3");
     if (spec.nofolk) { const go = new Set((world.frames[0]?.moved || []).map((m) => m[0])); world.shapes = world.shapes.filter((q, i) => !(go.has(i) && q[9] < 14 && q[10] > 20)); } // nobody in the town
     if (spec.clear) world.shapes = world.shapes.filter((s) => !spec.clear.some(([x, z, r, low = 0.6, high = 1e9]) => (s[8] - x) ** 2 + (s[10] - z) ** 2 < r * r && s[9] + Math.abs(s[6]) / 2 > low && s[9] < high));
+    if (spec.veil) world.shapes = world.shapes.filter((s) => !(s[2] < 0.2 && s[6] > 15 && Math.hypot(s[8] - spec.veil[0], s[10] - spec.veil[1]) < spec.veil[2])); // shafts of light in which somebody stands: the game hides them too
     if (spec.nomist) world.mists = [];
     await page.evaluate((d) => window.open3(d), { world, size: [+W, +H], focus: spec.focus || [0, 0, 0], shadow: spec.shadow || 60, lamps: spec.lamps || 7, glows: spec.glows || 5, env: spec.env, sharp: spec.sharp });
     const walls = spec.walls ? JSON.parse(fs.readFileSync(`${T}/walls/${spec.area}.json`)) : null;

@@ -12,3 +12,8 @@ save('s_frost',s2('frost','mirrorwinter','pennyHares',220,145))
 save('s_storm',s2('storm','kiteReach','thornOwls',210,135,light='night'))
 save('s_sound',s2('sound','chimewick','pennyHares',30,-45,light=None))
 save('s_glass',s2('glass','kilnDeep','thornOwls',150,95,d0=44,d1=40,f=56,clear=[[0,-1112,80,20]]))
+# the spells once more, closer to what the player sees in Studio: flames glow, the gale and the paper cranes instead of water and glass
+s=s2('fire','chimewick','lanternMoths',215,140,recolor={'#ff7a1a':['#c24c0a','neon'],'#a8320a':['#8c1c06','neon'],'#ffd27a':['#ffc45a','neon']},extra=dict(embers=[dict(n=260,at=[0,0,0],box=[36,24,36],rise=9,size=.34,c=['#ff8a2a','#ffb04a','#ff5a14','#ffd98a'],b=5)],lights=[dict(at=[0,9,0],c='#ff7a28',r=60,power=9)])); save('s_fire2',s)
+s=s2('air','kiteReach','saltHerons',220,150,d0=33,d1=25,f=64,hide=[dict(c='#28c8ff'),dict(c='#ff3050'),dict(c='#78ff5a')]); s['speed']=[[0,1],[8,1],[11,1.7]]
+s['cam']['keys']=[dict(n=0,l=[0,8,0],o=[222,32,-6.0],f=60,r=16),dict(n=8,l=[0,10,0],o=[190,27,-7.5],f=64,r=2),dict(n=22,l=[0,15,0],o=[140,25,-12.5],f=80,r=-16)]; save('s_air',s)
+s=s2('paper','paperwood','thornOwls',150,215,d0=34,d1=27,f=60,r0=-14,r1=14); save('s_paper',s)
