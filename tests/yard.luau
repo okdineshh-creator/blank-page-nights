@@ -119,6 +119,8 @@ if process.args[1] == "phone" then
 	sim:run(3)
 	check("the phone sees the training", State.view.training ~= nil and State.view.training.target == `L{top}S1`)
 	check("the ring closes around the target", sim.actions.GrindStrike ~= nil)
+	local usual = get("Pose").info(me.player)
+	check("beasts that train do not walk beside their player as well", usual.rig and not usual.rig.shown and usual.secondRig and not usual.secondRig.shown, `{usual.beast} and {usual.second}`)
 	for _ = 1, 6 do
 		strikeIn(me, 0)
 		sim.actions.GrindStrike("GrindStrike", sim.env.Enum.UserInputState.Begin)
@@ -191,6 +193,7 @@ if process.args[1] == "phone" then
 	sim:run(5) -- the chapter opens in front of the player
 	give(me, function(profile)
 		profile.might = 15000 * profile.might / personOf(me).steady
+		profile.settings.race = "off" -- a speed run takes the middle note by itself, and here the cards are looked at
 	end)
 	Actions.ask("Twin", "tideAtlas")
 	Actions.ask("Curse", 3)

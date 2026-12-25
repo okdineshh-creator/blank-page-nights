@@ -27,7 +27,7 @@ type Actor = {
 }
 type Trainer = {
 	player: Player, key: string, target: Rules.Target, stand: Stands.Stand, side: number, team: { Actor },
-	blow: number, due: { { at: number, big: boolean, from: Actor } }, bank: number, mine: boolean, hidden: any,
+	blow: number, due: { { at: number, big: boolean, from: Actor } }, bank: number, mine: boolean, hidden: { any },
 }
 type Near = { player: Player, key: string, spot: string, far: number, side: number }
 
@@ -39,7 +39,7 @@ local SIDES = { 36, -36, 82, -82, 126 } -- degrees around a target. The front is
 local FAR = 170 -- studs. Nobody is drawn beyond
 local PLAY = 42 -- studs from your target within which the ring shows
 local RUN = 44 -- studs a second a beast runs to its place
-local SIZE = { one = 0.8, more = 0.62, wide = 4.2 } -- how big beasts are here, alone or in a team, and their widest radius
+local SIZE = { low = 5.6, rank = 0.45, wide = 9, team = 0.7 } -- studs a beast is high here, more with every rank, how far its longest part may reach, and the share in a team
 local GOLD, PALE = Theme.Color.gold, Theme.Color.goldPale
 
 local me = Players.LocalPlayer
@@ -66,17 +66,20 @@ end
 -- ───────────── beasts ─────────────
 
 local function sizeOf(id: string, team: number): number
-	local sheet = Rigs.sheet("Beasts", id)
-	return math.min(if team > 1 then SIZE.more else SIZE.one, SIZE.wide / math.max(sheet.radius, 1))
+	local sheet, word = Rigs.sheet("Beasts", id), (Content.beast[id] :: any).rank or ""
+	local rank = Content.rank[word]
+	local order = if rank then rank.order elseif word == "DEVIL" then #Content.ranks + 2 else 0
+	local tall = SIZE.low + SIZE.rank * order
+	return math.min(1, tall / sheet.height, SIZE.wide / sheet.radius) * (if team > 1 then SIZE.team else 1)
 end
 
 -- Side by side, the first one in the middle.
 local function standOf(at: CFrame, i: number, team: number): CFrame
 	local x, z = 0, 0
 	if team == 2 then
-		x = if i == 1 then -2.4 else 2.6
+		x = if i == 1 then -3 else 3
 	elseif i > 1 then
-		x, z = if i == 2 then -4 else 4, 1.6
+		x, z = if i == 2 then -5 else 5, 1.6
 	end
 	return at * CFrame.new(x, 0, z)
 end
@@ -372,7 +375,7 @@ local function make(near: Near): Trainer?
 		return nil
 	end
 	local t: Trainer = {
-		player = player, key = near.key, target = station.target, stand = stand, side = near.side, team = {}, blow = 0, due = {}, bank = 0, mine = player == me, hidden = nil,
+		player = player, key = near.key, target = station.target, stand = stand, side = near.side, team = {}, blow = 0, due = {}, bank = 0, mine = player == me, hidden = {},
 	}
 	local ids = string.split(parts[2] or "", ",")
 	if ids[1] == "" then
@@ -392,8 +395,8 @@ local function drop(t: Trainer)
 	for _, a in t.team do
 		a.rig:Destroy()
 	end
-	if t.hidden then
-		t.hidden:show(true)
+	for _, rig in t.hidden do
+		rig:show(true)
 	end
 	drawn[t.player] = nil
 end
@@ -408,24 +411,23 @@ local function moveTo(t: Trainer, side: number)
 	end
 end
 
--- The beast cannot be in two places: while it trains, its player walks alone. The same goes for the book.
+-- Beasts cannot be in two places: while they train, their player walks alone. The same goes for the book.
 local function hideUsual(t: Trainer)
 	local info = Pose.info(t.player)
-	local usual = nil
+	local usual: { any } = {}
 	for _, a in t.team do
-		if a.book then
-			usual = info.bookRig
-		elseif a.id == info.beast then
-			usual = info.rig
+		local rig: any = if a.book then info.bookRig elseif a.id == info.beast then info.rig elseif a.id == info.second then info.secondRig else nil
+		if rig then
+			table.insert(usual, rig)
+			rig:show(false)
 		end
 	end
-	if t.hidden and t.hidden ~= usual then
-		t.hidden:show(true)
+	for _, rig in t.hidden do
+		if not table.find(usual, rig) then
+			rig:show(true)
+		end
 	end
 	t.hidden = usual
-	if usual and usual.show then
-		usual:show(false)
-	end
 end
 
 -- Twice a second: who trains, and which of them are near enough.
