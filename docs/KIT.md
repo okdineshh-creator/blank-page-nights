@@ -31,6 +31,7 @@ A piece of a model may be `mat = "stone"`, `"marble"`, `"brick"`, `"wood"`, `"cl
 - `s:drive(fn)` moves bones from other bones, `pose:chase(name, want, dt, stiff, damp)` is a spring with a memory. The skirt and the sleeves of the robe use both.
 - **The robe** is `Looks/Robes/robe.luau`: `robe(s, { clan, rank, fine, body })`. Ten ranks, one per row of `Config.Ranks`. `Looks/Robes/marks.luau` has the four clan marks. `Controllers/Robes.luau` puts it on every player whose attribute `Robe` is not false. The avatar's own limbs hold the bones, so it fits every body and every animation. You wear the fine one (422 pieces, up to 579 at the top rank), the nearest players one of 180 to 259, everybody else one of about 40.
 - `Robes.of(player)` is the figure of somebody's robe, `Robes.blow(player, push)` a gust for it.
+- **Avatars of other shapes:** the box around the upper body of many modern avatars reaches up the neck, so never hang anything from its upper edge. `Kit.Avatar.shoulder(body)` says how high the shoulders really are, `body.chin` and `body.arms` come from the joints. In the real Studio a slim avatar's face vanished behind the collar before that (25 Dec). Look at any change of the robe on six shapes: `tools/ingame.sh fit saltHerons 1,6 all back,front`; `tests/cloth` fails when something covers a face.
 - `Kit.Standin(accent, { clan, rank, fine, bare })` is the player in pictures and films. It wears the robe by itself.
 - In `Rigs.build`: `worn = function(rig)` runs before every move and may fill `rig.pose.held[bone] = CFrame`, `loose = true` throws the parts away in the end instead of keeping them for the next one.
 
@@ -117,6 +118,7 @@ Studio shows neon about half again as bright as its colour, so light colours tur
 | `tools/beast.sh deadweight` | Every check of one finished beast or devil at once, 7 to 10 minutes (`quick` behind the id: 3 minutes): errors, every attack against a full wave, home, a fall or a swap in the middle, twenty players, what stays behind (pieces, sounds, sky, light, screens, the player's body), pieces and time per picture on a weak phone. Answers in `out/beast/<id>` |
 | `tools/ingame.sh stage puddle.ultimate film` | An ultimate through the player's camera |
 | `tools/ingame.sh crowd film` | Everybody standing around: do they look alive? |
+| `tools/ingame.sh fit saltHerons 1,6 all back,front,side,game` | The robe on six body shapes, `slim` is like the avatar in our Studio pictures. `fine=1`, `bond=4` as below |
 | `tools/ingame.sh robe all 1,6,10 front,back,run,dash,cast` | The robe: clans, ranks, views. `fine=1` is what others look like from afar |
 | `tools/ingame.sh cape saltHerons 6 film` | The cape on the test course: stand, walk, run, turn round, dash, stop, jump, spin. `close` = near the camera, numbers instead of `film` = stills at these seconds, `on=1,-11,280` = on the finished map |
 | `tools/battle.sh bond=4 rank=7 seconds=37` | A whole fight on the finished map with the screens and the game's own sounds. Without sound files it stays silent |
