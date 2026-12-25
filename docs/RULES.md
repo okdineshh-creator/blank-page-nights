@@ -1,20 +1,25 @@
 # Blank Page Nights: the rules
 
-*Draft 2, 25 Dec 2026, for the new loop: walls, levels, a bag you can lose, training, forging, rebirth every six levels. Written straight from the game's data. Numbers may still move while a test bot plays the game. Every name, knight, boss, beast and book here is our own.*
+*Version 0.16.0, 25 Dec 2026: one straight line to every level, barriers that burst by themselves, a bag you can lose, training, forging, rebirth every six levels. Written straight from the game's data. Numbers may still move while a test bot plays the game. Every name, knight, boss, beast and book here is our own.*
 
 ## The game in one minute
 1. The Unwriter wiped the colour out of the world. You are an ink knight with one blank book.
-2. Pick fire, water, air or earth and press your hand on the page. You get **one free grimoire**, uncommon 25% of the time and otherwise common. Then choose a clan.
-3. Go through the gate into **Level 1**. Break the wall, beat the wave, collect the loot. **After every second wave a boss appears.**
-4. Then choose: break the next wall and earn more with every wave, or **go home and keep your bag**. If you fall, the bag is lost.
-5. You attack only with your **grimoire** and your **beast**. They fight by themselves; your own taps go first.
-6. In the lobby you sell loot, forge grimoires, beasts and power-ups from it, raise your spells, and let your beast train.
-7. After Level 6 you can be **reborn**. Your power starts again, everything else stays, and you grow faster than ever.
+2. Pick fire, water, air or earth and press your hand on the page. You get **one free grimoire**, uncommon 25% of the time and otherwise common.
+3. Your first fight begins at once. Time nearly stands still while it teaches you to attack, to dash and to use your ultimate, and you always win it. Then choose a clan and **forge your first beast**.
+4. Go through the gate into **Level 1**. Beat the wave, collect the loot. The barrier behind it bursts with the last enemy. **After three waves comes a boss, after three more the main boss of the level.**
+5. After every fight you choose: go on and earn more with every wave, or **go home and keep your bag**. If you fall, the bag is lost.
+6. You attack only with your **grimoire** and your **beast**. They fight by themselves; your own taps go first. Nothing dodges for you, and a boss asks for it.
+7. The first wave is easy to win. After it you have to grow: train at Power Level Grinding, sell loot, forge grimoires and beasts, raise your spells.
+8. After Level 6 you can be **reborn**. Your power starts again, everything else stays, and you grow faster than ever.
 
 ## A run
-- **The wall.** Every wave stands behind a wall. One or two spells break it.
-- **The clock.** After a win a new wall stands and a clock runs for 25 seconds. Break the wall for the next wave, go home, or wait: then the same enemies come back, so you can stay in one place and farm.
-- **The way on.** Behind a captain's wall lies the next level. The run goes on, with the same bag.
+- **One straight line.** A level is eight circles behind each other, with a barrier between them. The first barrier opens when you walk up to it.
+- **The barrier** cracks while the enemies before it lose health, and bursts with the last of them. Nobody has to hit it. It shows the power the next round asks for, and its colour says whether you are strong enough.
+- **Few enemies, each a real opponent.** The first wave of the game has two. The fewer they are, the harder each one hits, up to 2.4 times.
+- **The clock.** After a win a clock runs for 25 seconds. Walk on, go home, or wait: then the same enemies come back, so you can stay in one place and farm.
+- **The way on.** Behind the last barrier of a level lies the next level. The run goes on, with the same bag.
+- **Enemies never grow with you.** A round is as strong as its number says, so every bit of power is felt. Whoever has 4 times the power the next round asks for runs through without a stop.
+- **Too weak for the number?** Then grow first: train at Power Level Grinding, forge, raise your spells. Every fall in the same round takes 5% off its enemies, down to 80%, so nobody is stuck for good.
 - **Run bonus.** Every new wave in a run adds 4% to power, ink and loot luck, up to 100%. It ends with the run.
 - **Falling** ends the run. You lose the bag, your place in the level and the run bonus. Power, ink, grimoires, beasts, allies, forged upgrades and opened levels stay. Three seconds later you are in the lobby.
 - Everybody fights their own waves, so nobody steals kills, and friends nearby raise your ink.
@@ -120,7 +125,7 @@ Devils are a rank of their own, above SS. Nobody messes with them.
 - Nobody pays for nothing: Devil Ink is not sold before a player has reached level 2, and a forge with emblems from level 1 never uses one up. Five Devil Emblems belong to no level, so for them the highest level a player has reached counts.
 - In countries that forbid paid random items it is hidden, and everybody there keeps the normal chance.
 - A devil adds 25 times your own power straight from the forge, a beast of rank SS once. It needs no upgrade: even at the last stage of its bond an SS beast adds 2 times.
-- So far: Naberius with the grimoire Black Window, Infernal Overlord with the grimoire Cinderbound. You never get one twice until you have them all.
+- So far: Naberius with the grimoire Black Window, Deadweight, Infernal Overlord with the grimoire Cinderbound. You never get one twice until you have them all.
 
 ### Beasts that follow you home
 When a boss falls, a beast can follow you home. In the middle of a level that happens in 6% of fights, after the last boss in 14%. The first last boss you ever beat always brings one. After one has come, the next needs at least 10 minutes. Who it is:
@@ -256,6 +261,7 @@ One beast walks at your side and fights by itself. Its special and its ultimate 
 | **Crimson Archfiend Drake** | Legendary | Fire | It burned the sky once and kept the colour | Shed Flame | The Red Sky |
 | **Infernal Colossus** | Legendary | Earth | Every step shakes the ground. Nobody has seen it run yet | Chain Quake | The Mountain Roars |
 | **Naberius** | Mythic | Frost | Every window is his. He looks out of the one you just closed. | Shut the Box | The Smallest Room |
+| **Deadweight** | Mythic | Earth | It never runs after anyone. Sooner or later they all fall its way. | Gravity Crush | Dead Centre |
 | **Infernal Overlord** | Mythic | Fire | They crowned it for the fire. The crown broke. The fire did not go out. | Crown of Cinders | Burn the Page |
 
 ### The rarer the beast, the bigger the ultimate
@@ -270,18 +276,18 @@ One beast walks at your side and fights by itself. Its special and its ultimate 
 | Mythic | 3 s | 3 | 10 s | Yes | Yes | Yes |
 
 ## Power Level Grinding
-A hill beside the square with stations where your beast attacks a target for power. Every level has eight stations of its own, and every rebirth has one. The hill shows six levels at a time.
+A hill beside the square with stations where your beast attacks a target for power. Every level has eight stations of its own, and every rebirth has one. The hill shows three levels at a time.
 
 | Station | Number on level 1 | On level 2 | Opens |
 |---|---|---|---|
-| **War Post** | 5x | 25x | The start |
-| **Watch Bell** | 10x | 30x | Win wave 2 |
-| **Paper Flock** | 15x | 35x | Win wave 4 |
-| **Stone Golem** | 20x | 40x | Win wave 6 |
-| **Iron Heart** | 40x | 80x | 10 Robux, for this level, forever |
-| **Silver Heart** | 60x | 120x | 20 Robux, for this level, forever |
-| **Ruby Heart** | 80x | 160x | 30 Robux, for this level, forever |
-| **Golden Heart** | 100x | 200x | 59 Robux, for this level, forever |
+| **War Post** | 5x | 40x | The start |
+| **Watch Bell** | 10x | 60x | Win wave 2 |
+| **Paper Flock** | 15x | 80x | Win wave 4 |
+| **Stone Golem** | 20x | 100x | Win wave 6 |
+| **Iron Heart** | 40x | 200x | 10 Robux, for this level, forever |
+| **Silver Heart** | 60x | 300x | 20 Robux, for this level, forever |
+| **Ruby Heart** | 80x | 400x | 30 Robux, for this level, forever |
+| **Golden Heart** | 100x | 500x | 59 Robux, for this level, forever |
 
 - A ring closes around the target. A strike when it meets the stone warms the training up, to 3 times the power. Alone the beast trains on slowly.
 - One emblem turns up every 60 seconds, twice as often when the training is hot. Stations for Robux find better ones, with the exact chances on their page. Where paid chances are not allowed, they find what a free station finds.
@@ -289,21 +295,21 @@ A hill beside the square with stations where your beast attacks a target for pow
 - Others who train at the same time help: 3% more for each, up to 10.
 
 ## Levels
-Levels go on without end. Levels 1 to 6 are the areas below; after that they start again, stronger each time. Beating a captain opens the next level. Every rebirth opens 6 more.
+Levels go on without end. Levels 1 to 6 are the areas below; after that they start again, stronger each time. Beating the main boss of a level opens the next one. Every rebirth opens 6 more.
 
 ### Level 1: Chimewick
-*Every bell went quiet.* Sound magic. Power asked: 800 to 2,050.
+*Every bell went quiet.* Sound magic. Power asked: 1,000 to 19K.
 
 | Who |  | Fights with | As your ally |
 |---|---|---|---|
 | **Ringer** | Light knight. Rings first, asks later | Hand Bell | +3% damage (common) |
 | **Chorister** | Caster knight. Holds one note for an hour | High Note | Ultimate 5% sooner (uncommon) |
 | **Belfry Guard** | Heavy knight. Wears the door, carries the roof | Bell Slam | +12% health (rare) |
-| **Dob the Drum** | Boss. He is the band | Boom Boom Boom, Belly Bounce, Stick Rain |  |
-| **Crackbell** | Captain. Wears the bell he broke | Bell Drop, Long Toll, Broken Note, Rope Swing | Forge its trophies into Bell Hymnal |
+| **Dob the Drum** | Boss. He is the band | Boom Boom Boom, Belly Bounce, Stick Rain, Drum Solo |  |
+| **Crackbell** | Captain. Wears the bell he broke | Bell Drop, Long Toll, Broken Note, Rope Swing, Little Bells, The Last Toll | Forge its trophies into Bell Hymnal |
 
 ### Level 2: Paperwood
-*The trees forgot their folds.* Paper magic. Power asked: 2,160 to 5,535.
+*The trees forgot their folds.* Paper magic. Power asked: 22K to 101K.
 
 | Who |  | Fights with | As your ally |
 |---|---|---|---|
@@ -316,7 +322,7 @@ Levels go on without end. Levels 1 to 6 are the areas below; after that they sta
 Wild beasts here: Ember Hound, Amberhorn.
 
 ### Level 3: Kiln Deep
-*The fires were told to stop.* Glass magic. Power asked: 5,832 to 14.9K.
+*The fires were told to stop.* Glass magic. Power asked: 110K to 507K.
 
 | Who |  | Fights with | As your ally |
 |---|---|---|---|
@@ -329,7 +335,7 @@ Wild beasts here: Ember Hound, Amberhorn.
 Wild beasts here: Smokestack, Candlehorn.
 
 ### Level 4: Saltstair Harbor
-*The tide left and never wrote.* Water magic. Power asked: 15.7K to 40.3K.
+*The tide left and never wrote.* Water magic. Power asked: 550K to 2.1M.
 
 | Who |  | Fights with | As your ally |
 |---|---|---|---|
@@ -342,7 +348,7 @@ Wild beasts here: Smokestack, Candlehorn.
 Wild beasts here: Puddle, Porthole.
 
 ### Level 5: Kite Reach
-*Someone cut every string.* Storm magic. Power asked: 42.5K to 108K.
+*Someone cut every string.* Storm magic. Power asked: 2.3M to 7.9M.
 
 | Who |  | Fights with | As your ally |
 |---|---|---|---|
@@ -355,7 +361,7 @@ Wild beasts here: Puddle, Porthole.
 Wild beasts here: Ribbonray, Stormtrunk.
 
 ### Level 6: Mirrorwinter
-*Even the cold went pale.* Frost magic. Power asked: 114K to 294K.
+*Even the cold went pale.* Frost magic. Power asked: 8.5M to 23.7M.
 
 | Who |  | Fights with | As your ally |
 |---|---|---|---|
@@ -418,7 +424,7 @@ Captains and wild beasts leave torn pages. 20 of them fill a vessel in the Endle
 Allies stand in your squad and give the boosts from the tables above, 3 at a time. A double gives a star, up to 5.
 
 ## Farming while away
-- **Auto-farm** plays the runs for you: it breaks walls, collects loot and goes home when the bag is full. It never dodges, so playing yourself is still faster.
+- **Auto-farm** plays the runs for you: it walks on through the barriers, uses the ultimate, collects loot, goes home where the next round is too strong and trains on the hill until it is strong enough. It never dodges, so playing yourself is still faster.
 - **Training** goes on in the lobby for as long as you are in the game.
 - **Offline pay** is 25% of your farm speed for up to 8 hours. Roblox disconnects idle players after 20 minutes, so this takes over from there.
 

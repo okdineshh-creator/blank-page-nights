@@ -58,6 +58,8 @@ A devil has a Kid that floats behind the player and an Adult for the whole fight
 ## The joints of a player's body
 - **Never look for `Motor6D` alone.** Since 27 May 2026 Roblox builds the bodies of players with `AnimationConstraint` instead, and by the end of 2026 every game gets them (devforum.roblox.com/t/4656414, create.roblox.com/docs/reference/engine/classes/AnimationConstraint). A search for `Motor6D` then finds nothing and says nothing.
 - `Controllers/Joints.luau` knows both, and the old body with six parts: `Joints.of(character)` gives them by name (`RightShoulder`, `Waist`, `LeftKnee`), `Joints.pose(joint, turn, share)` lays our turn over the animation, `Joints.add(joint, turn)` adds to it. Do it in `RunService.PreSimulation`, after the animation of this frame and before it is drawn.
+- Seen in the real Studio on 25 Dec: `RightShoulder` is an `AnimationConstraint` and lies in `RightUpperArm`.
+- **Never write `Transform *= turn` yourself.** Roblox lets the animations of a body far away rest for some frames (`Animator.EvaluationThrottled`). Then your own turn of the last frame still stands in the joint, and the limb spins. `Joints.add` always starts from what the animation wrote.
 
 ## Neon
 Studio shows neon about half again as bright as its colour, so light colours turn white. `Painter` and `Rigs` darken it once with `Paint.glow` for everything that stands in the world. Materials do the opposite: of a colour, cloth keeps a sixth of the light, granite a fifth, slate and metal about 60 %. `Paint.body` gives that back in the same two places, so always choose the colour you want to see. `STRENGTH` above it turns the correction down for everything at once. Give neon pieces their real colour and never darken them yourself. The preview tools brighten neon by the same share, so pictures come out right.
@@ -112,7 +114,7 @@ Studio shows neon about half again as bright as its colour, so light colours tur
 | `tools/look.sh knight ringer attack!` | The blow itself in eight frames, with its trail |
 | `tools/play.sh amberhorn.special` | Beast, clip and effect together |
 | `tools/ingame.sh fx water.skill1 '!dob.attack1' '@bossEnter'` | Effects through the game's own player, `!` = cast by an enemy, `@` = a shared moment from `Fx/Common` |
-| `tools/beast.sh deadweight` | Every check of one finished beast or devil at once, 6 to 9 minutes (`quick` behind the id: 3 minutes): errors, every attack against a full wave, home, a fall or a swap in the middle, twenty players, what stays behind (pieces, sounds, sky, light, screens, the player's body), pieces and time per picture on a weak phone. Answers in `out/beast/<id>` |
+| `tools/beast.sh deadweight` | Every check of one finished beast or devil at once, 7 to 10 minutes (`quick` behind the id: 3 minutes): errors, every attack against a full wave, home, a fall or a swap in the middle, twenty players, what stays behind (pieces, sounds, sky, light, screens, the player's body), pieces and time per picture on a weak phone. Answers in `out/beast/<id>` |
 | `tools/ingame.sh stage puddle.ultimate film` | An ultimate through the player's camera |
 | `tools/ingame.sh crowd film` | Everybody standing around: do they look alive? |
 | `tools/ingame.sh robe all 1,6,10 front,back,run,dash,cast` | The robe: clans, ranks, views. `fine=1` is what others look like from afar |

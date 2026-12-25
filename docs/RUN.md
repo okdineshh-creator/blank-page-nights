@@ -87,7 +87,7 @@ Server calls (`script.Parent.<X>`), all to be registered in your `start()`:
 - `Runs.inLobby(person)` true while no run is on.
 - `People.onJoin(fn(person))` after a save has loaded, `View.extra(fn(person, out))` to add worked-out fields to the view.
 - `Pay.ink(profile, n)` gives ink, `Pay.spend(person, n) -> boolean` takes it or refuses, `Pay.train(person, waves) -> number` gives the power that so many won waves in the best open level would give. Then `People.changed(person)`.
-- `Economy.waveInk(profile)` = ink of one plain wave in the best open level, for prices. `Economy.pace` = plain waves a player wins per second while fighting, so training can be set to a share of it. Training stays clearly below fighting; offline pay is 25%.
+- `Economy.waveInk(profile)` = ink of one plain wave in the best open level, for prices. `Economy.pace` = plain waves a player wins per second while fighting, for gifts and the bond. Power is earned on the hill above all: a striking player gets there about what the next round asks for, fights bring loot, ink and a smaller share of power. Offline pay is 25%.
 - `Link.on(name, fn(player, ...))` and `People.get(player)` as before.
 
 No hard wall: `might` has no upper end, book levels have none, levels have none. Every wave gives a fixed share of its own recommended power, so staying in one place gets slower and slower but never stops.
