@@ -1,6 +1,6 @@
 # Blank Page Nights: the rules
 
-*Version 0.16.0, 25 Dec 2026: one straight line to every level, barriers that burst by themselves, a bag you can lose, training, forging, rebirth every six levels. Written straight from the game's data. Numbers may still move while a test bot plays the game. Every name, knight, boss, beast and book here is our own.*
+*Version 0.16.3, 25 Dec 2026: one straight line to every level, barriers that burst by themselves, a bag you can lose, training, forging, rebirth every six levels. Written straight from the game's data. Numbers may still move while a test bot plays the game. Every name, knight, boss, beast and book here is our own.*
 
 ## The game in one minute
 1. The Unwriter wiped the colour out of the world. You are an ink knight with one blank book.
@@ -61,27 +61,27 @@ The forge has a ring of 5 sockets. Drag any loot you like into them: that is you
 
 At the forge you pick the level, and only emblems of that level go in. Every level makes the beast 5% stronger than the level before. When you forge the same beast on a later level, it moves up to that level.
 
-**3 beasts in a row, then the forge rests.** All 3 come back 40 minutes after the last one, also while you are away. A new player waits less: 5 minutes for the first 3, 15 minutes for the next 3. The very first beast does not count, and grimoires, skills and stars need no heat. The Hot Forge from the Robux shop takes the rest away for 24 hours. While it runs, 4 of 100 forges come out as S and 1 as SS where the emblems alone bring less. It never makes a beast worse, and the chance of a devil stays the same.
+**3 beasts in a row, then the forge rests.** All 3 come back 40 minutes after the last one, also while you are away. A new player waits less: 5 minutes for the first 3, 15 minutes for the next 3. The very first beast does not count, and grimoires, skills and stars need no heat. The Hot Forge from the Robux shop takes the rest away for 24 hours. While it runs, 4 of 100 forges come out as S and 1 as SS where the emblems alone bring less. It never makes a beast worse, and the chance of a devil stays the same. It brings no free Ultra Luck either: only 3 beasts between two rests fill that bar, as they do without it.
 
 **The very first beast is sure.** Right after the grimoire and the clan the chest holds 4 Paper Scraps, and the forge has only 4 sockets open, one scrap each. It takes four steps by hand: lay in, heat, strike, open. The beast belongs to your grimoire: Fire brings Ember Hound, Water brings Drownlight, Earth brings Cairnhorn, Air brings Tollwing. It always starts with rank F, so nobody has a better start than anybody else.
 
 | Rank | F | E | D | C | B | A | S | SS |
 |---|---|---|---|---|---|---|---|---|
-| Luck on the dial it asks for | 0% | 140% | 200% | 300% | 400% | 600% | 1,500% | 5,000% |
+| Luck on the dial it asks for | 0% | 115% | 170% | 220% | 400% | 600% | 2,500% | 7,500% |
 
 So this is what five emblems of one kind bring, the better your own luck gets:
 
 | Five emblems, and your own luck is | 100% | 150% | 200% | 300% | 500% | 1,000% | 2,000% |
 |---|---|---|---|---|---|---|---|
-| Paper Scrap | F | E | D | C | B | A | S |
-| Ink Shard | E | D | D | B | A | A | S |
-| Bent Gear | D | C | B | A | A | S | S |
-| Old Bone | C | B | A | A | S | S | SS |
-| Bright Feather | B | A | A | A | S | S | SS |
-| Deep Scale | A | A | A | S | S | SS | SS |
-| Storm Horn | A | A | S | S | S | SS | SS |
-| Dawn Gem | A | S | S | S | SS | SS | SS |
-| Paper Scraps with a **Lucky Ink** | D | C | B | A | A | S | S |
+| Paper Scrap | F | E | D | C | B | A | A |
+| Ink Shard | E | D | C | B | A | A | S |
+| Bent Gear | D | C | B | A | A | A | S |
+| Old Bone | C | B | A | A | A | S | S |
+| Bright Feather | B | A | A | A | A | S | SS |
+| Deep Scale | A | A | A | A | S | S | SS |
+| Storm Horn | A | A | A | S | S | SS | SS |
+| Dawn Gem | A | A | S | S | S | SS | SS |
+| Paper Scraps with a **Lucky Ink** | D | C | B | A | A | A | S |
 | Paper Scraps with an **Ultra Luck** | S | S | S | S | S | S | SS |
 | Dawn Gems with an **Ultra Luck** | S | SS | SS | SS | SS | SS | SS |
 
@@ -98,7 +98,7 @@ So this is what five emblems of one kind bring, the better your own luck gets:
 | **Duskwyrm** | SS | Ink Shard, Devil Emblem |
 
 - **Ultra Luck** gives S for sure, and SS when the luck on the dial is 1,500% or more.
-- You earn Ultra Luck by playing: every rebirth brings one, and every beast you forge fills a bar that gives one when it is full.
+- You earn Ultra Luck by playing: every beast you forge fills a bar that gives one when it is full. Your first rebirth fills 100% of it, every later one 25%.
 - **Lucky Ink** doubles your luck for one forge. Wild beasts leave one each time you beat them.
 - Ink buys both as well: a Lucky Ink for 20 waves of ink on your best level, an Ultra Luck for 400. Each one costs a little more than the last.
 - A beast you have already rises to the better rank, or your bond with it grows, and it keeps the better forge factor. Loot of its rank raises the bond too.
@@ -316,8 +316,8 @@ Levels go on without end. Levels 1 to 6 are the areas below; after that they sta
 | **Snipper** | Light knight. Runs with scissors. Is scissors | Snip | 3% shorter waits (common) |
 | **Plane Thrower** | Caster knight. Never misses a deadline | Paper Planes | +6% power gain (uncommon) |
 | **Box Knight** | Heavy knight. Fragile. This side up | Box Charge | +10% ink (rare) |
-| **Edgewise** | Boss. Thin as a promise | Thin Cut, Quarter Turn, Hundred Cuts |  |
-| **Grandmother Crease** | Captain. She unfolds | Long Sleeve, Crane Flock, Unfold, Crumple | Forge its trophies into Thousand Folds |
+| **Edgewise** | Boss. Thin as a promise | Thin Cut, Quarter Turn, Hundred Cuts, Paper Star |  |
+| **Grandmother Crease** | Captain. She unfolds | Long Sleeve, Crane Flock, Unfold, Crumple, Fold in Half | Forge its trophies into Thousand Folds |
 
 Wild beasts here: Ember Hound, Amberhorn.
 
@@ -329,8 +329,8 @@ Wild beasts here: Ember Hound, Amberhorn.
 | **Stoker** | Light knight. Feeds the fire, forgets lunch | Hot Shovel | +4% damage (common) |
 | **Bottler** | Caster knight. Every bottle is a bad idea | Hot Bottle | +6% torn pages (uncommon) |
 | **Furnace Guard** | Heavy knight. Open the door and see | Open Door | +7% damage (rare) |
-| **Puff Cullet** | Boss. All cheeks, no mercy | Slow Bubbles, Big Breath, Cheek Pop |  |
-| **Old Kilnjaw** | Captain. He never cooled down | Glass River, Kiln Bite, Furnace Roar, Shatter Floor | Forge its trophies into Molten Ledger |
+| **Puff Cullet** | Boss. All cheeks, no mercy | Slow Bubbles, Big Breath, Cheek Pop, Puffed Up |  |
+| **Old Kilnjaw** | Captain. He never cooled down | Glass River, Kiln Bite, Furnace Roar, Shatter Floor, Kiln Open | Forge its trophies into Molten Ledger |
 
 Wild beasts here: Smokestack, Candlehorn.
 
@@ -355,8 +355,8 @@ Wild beasts here: Puddle, Porthole.
 | **Wind Runner** | Light knight. Late for a fall | Rush | 5% shorter waits (common) |
 | **Spool Caster** | Caster knight. All strings attached | Live Wire | +6% damage (uncommon) |
 | **Mill Guard** | Heavy knight. Stand back, he turns | Mill Arms | +15% power gain (rare) |
-| **Weathervane Rook** | Boss. Points at trouble | He Points, Hard Gust, Full Spin |  |
-| **The Kite Duke** | Captain. Hangs from the storm | Pull the Strings, Kite Lightning, Royal Dive, Storm Wall | Forge its trophies into Kite Almanac |
+| **Weathervane Rook** | Boss. Points at trouble | He Points, Hard Gust, Full Spin, Wind Rose |  |
+| **The Kite Duke** | Captain. Hangs from the storm | Pull the Strings, Kite Lightning, Royal Dive, Storm Wall, Storm Wheel | Forge its trophies into Kite Almanac |
 
 Wild beasts here: Ribbonray, Stormtrunk.
 
@@ -368,8 +368,8 @@ Wild beasts here: Ribbonray, Stormtrunk.
 | **Snow Fencer** | Light knight. One step, one point | Long Lunge | +5% damage (common) |
 | **Aurora Caster** | Caster knight. Paints with cold light | Cold Light | +8% luck on books (uncommon) |
 | **Glacier Guard** | Heavy knight. Arrives in a thousand years | Ice Slam | +9% damage (rare) |
-| **Rime the Skater** | Boss. Leaves lines behind | Long Glide, Snow Spray, Spin Jump |  |
-| **Lady Frostpane** | Captain. Do not lean on her | Falling Panes, Cold Hall, Deep Freeze, Break Apart | Forge its trophies into Frost Psalter |
+| **Rime the Skater** | Boss. Leaves lines behind | Long Glide, Snow Spray, Spin Jump, Axel |  |
+| **Lady Frostpane** | Captain. Do not lean on her | Falling Panes, Cold Hall, Deep Freeze, Break Apart, Through the Mirror | Forge its trophies into Frost Psalter |
 
 Wild beasts here: Stillwing, Droptooth.
 
