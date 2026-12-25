@@ -8,7 +8,7 @@ export type Mix = { name: string, share: number, radius: number }
 local Chapters = {}
 
 Chapters.every = 5 -- rebirths between two chapters
-local GROWTH = 1.6 -- how much more each blank chapter gives than the last one
+local STEP = 13 -- each blank chapter gives this much more than the one before. Growing by a share, they would run away from the levels
 local MOST = 1e300 -- power counts no further, see Rules/Power
 
 Chapters.list = {
@@ -42,7 +42,7 @@ function Chapters.get(n: number): Chapter
 	local last = #Chapters.list
 	return {
 		id = `blank{n}`, at = n * Chapters.every, name = `Chapter {Chapters.roman(n)}`, text = "Blank. Yours to write", big = true,
-		times = math.min(MOST, math.floor(Chapters.list[last].times * GROWTH ^ (n - last) + 0.5)), sealed = true,
+		times = Chapters.list[last].times + STEP * (n - last), sealed = true,
 	}
 end
 
@@ -156,7 +156,7 @@ Chapters.colossus = {
 	time = 12, -- seconds the beast stays a giant
 	grow = 0.9, -- seconds until it is one
 	gap = 1.4, share = 2.6, radius = 18, after = 0.5, -- its blows, and how long a foot takes to come down
-	size = 3.4, -- how much bigger
+	size = 1.9, -- how much bigger than in a fight: 15 studs for the smallest, 40 for a devil
 }
 
 -- ───────────── Open Page ─────────────

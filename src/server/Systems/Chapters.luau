@@ -92,7 +92,12 @@ local function offer(person: Person, info: any)
 		local s = stateOf(person)
 		take(person, s, 2)
 		s.offer, s.til = Rules.draw(Pay.rng), Workspace:GetServerTimeNow() + Rules.choose
-		View.push(person)
+		local run = person.run :: Runs.Run?
+		if run and run.race then
+			take(person, s, 2) -- nobody stops a race to read three cards
+		else
+			View.push(person)
+		end
 	end
 end
 

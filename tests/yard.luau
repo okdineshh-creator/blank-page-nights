@@ -4,6 +4,7 @@
 -- With "phone" the whole phone side runs too, for one player among other trainers: does anything there go wrong?
 local Bot = require("./bot")
 local Harness = require("./harness")
+local Sim = require("../tools/lune/sim")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 
@@ -131,6 +132,59 @@ if process.args[1] == "phone" then
 		check(id .. " on the phone", State.view.training and State.view.training.target == id)
 	end
 	print(string.format("  45 s at the stations took %.1f s", os.clock() - clock))
+	-- twenty on the hill, everybody strikes: the phone draws only the nearest ones
+	local Painter = get("Painter")
+	local function busy(seconds) -- machine time for one second, and the most pieces of light and stone at once
+		local began, most = os.clock(), 0
+		for _ = 1, seconds * 4 do
+			sim:run(0.25)
+			most = math.max(most, (select(2, Painter.count())))
+			for _, bot in bots do
+				if bot ~= me and bot.view.training then
+					strike(bot)
+				end
+			end
+		end
+		return (os.clock() - began) / seconds, most
+	end
+	local few, fewPieces = busy(6)
+	local late = {}
+	for i = 5, 20 do
+		late[i] = Bot.new(sim, "Trainer" .. i, 200 + i, { seed = i * 5, element = ({ "fire", "water", "air", "earth" })[i % 4 + 1] })
+		bots[i] = late[i]
+	end
+	for _ = 1, 3 do
+		sim:run(1)
+		for _, bot in late do
+			bot:think()
+		end
+	end
+	for i, bot in late do
+		stand(bot, FIRST)
+		local profile = personOf(bot).profile
+		profile.rebirths, profile.cleared, profile.settings.tutorial, profile.beast = 19, top, "done", BEASTS[i % 4 + 1]
+		for _, id in BEASTS do
+			profile.beasts[id] = { star = 0, aspect = "", rank = "F", level = 1 }
+		end
+		People.changed(personOf(bot), true)
+		bot:ask("Train", ({ "R19", "R18", "R17", `L{top}S1`, `L{top}S2` })[i % 5 + 1], profile.beast)
+	end
+	sim:run(3)
+	local many, manyPieces = busy(6)
+	check("twenty on the hill", (function()
+		local n = 0
+		for _, bot in bots do
+			n += if bot.view.training then 1 else 0
+		end
+		return n
+	end)() == 20)
+	check("the phone keeps up with them", manyPieces < 3000 and #sim.errors == 0, `{manyPieces} pieces, {sim.errors[1]}`)
+	print(string.format("  a second with 4 trainers takes the machine %.2f s and %d pieces, with 20 trainers %.2f s and %d pieces", few, fewPieces, many, manyPieces))
+	for i, bot in late do
+		sim:leave(bot.player)
+		bots[i] = nil
+	end
+	sim:run(2)
 	give(me, function(profile)
 		profile.rebirths = 20
 	end)
@@ -422,6 +476,122 @@ sim:leave(one.player)
 sim:run(3)
 check("no errors so far", #sim.errors == 0, sim.errors[1])
 
+-- ───────────── paying and leaving ─────────────
+
+-- The money can arrive when its player has gone. Roblox asks again when they are back: then the station is there, for
+-- the level it was meant for, once and no more.
+local market, golden = Harness.market, Content.shopItem.station59
+golden.productId = 959
+local function pay(purchase)
+	local answer = { word = "none" }
+	sim:spawn(function()
+		answer.word = market.receipt({ PlayerId = 103, ProductId = golden.productId, PurchaseId = purchase, CurrencySpent = 59 }).Name
+	end)
+	return answer
+end
+local three
+local function come()
+	three = Bot.new(sim, "Three", 103, { seed = 6 })
+end
+local function owned() -- "L1P L2P"
+	local list = {}
+	for id in personOf(three).profile.yard.own do
+		table.insert(list, id)
+	end
+	table.sort(list)
+	return table.concat(list, " ")
+end
+come()
+sim:run(0.5)
+begin(three)
+give(three, function(profile)
+	own(profile, FLAME)
+	profile.cleared, profile.forges = 3, 1
+end)
+three:ask("BuyStation", "L2P")
+sim:run(1)
+local window = market.prompts[#market.prompts]
+check("the payment window opens, nothing is given yet", window and window.number == golden.productId and owned() == "", owned())
+sim:leave(three.player)
+sim:run(3)
+local answer = pay("s1")
+sim:run(2)
+check("not granted while they are away", answer.word == "NotProcessedYet", answer.word)
+come()
+answer = pay("s1") -- Roblox asks before the save has loaded
+sim:run(3)
+check("back again, the station of level 2 is theirs", answer.word == "PurchaseGranted" and owned() == "L2P", `{answer.word} {owned()}`)
+pay("s1")
+sim:run(2)
+check("the same payment gives nothing twice", owned() == "L2P", owned())
+pay("s2")
+sim:run(2)
+check("a second payment is never for nothing", owned() == "L2P L4P", owned())
+answer = pay("s3") -- and they leave in the same moment
+sim:leave(three.player)
+sim:run(5)
+come()
+if answer.word ~= "PurchaseGranted" then
+	pay("s3")
+end
+sim:run(3)
+check("paid and gone at once: it is there, and only once", owned() == "L2P L3P L4P", owned())
+golden.productId = 0
+
+-- ───────────── rebirth, with and without the item that keeps the power ─────────────
+
+local function rebirth()
+	three:ask("Rebirth")
+	sim:run(2.5)
+	return personOf(three).profile
+end
+local function ready(rebirths) -- strong, and at the level where this rebirth waits
+	give(three, function(profile)
+		profile.cleared, profile.might = Levels.cap(rebirths - 1) - 1, 5e6
+	end)
+end
+stand(three, FIRST)
+three:ask("Train", "L2P", FLAME)
+ready(1)
+local kept = rebirth()
+check("a rebirth starts the power over", kept.rebirths == 1 and kept.might < 5e5, kept.might)
+check("levels, beasts and stations stay", kept.cleared == 5 and kept.beasts[FLAME] ~= nil and owned() == "L2P L3P L4P", owned())
+check("the training goes on, at the station the rebirth has opened", three.view.training and three.view.training.target == "R1" and three.view.training.rate > 0)
+check("the next one waits six levels higher", rebirth().rebirths == 1)
+
+local keeper = Content.shopItem.keepPower
+keeper.productId = 960
+ready(2)
+Sim.signalOf(sim.game:GetService("MarketplaceService"), "PromptGamePassPurchaseFinished"):Fire(three.player, keeper.productId, true)
+sim:run(0.5)
+kept = rebirth()
+check("no rebirth while the item is still being booked", kept.rebirths == 1 and kept.might >= 5e6, kept.might)
+market.owned[`103 {keeper.productId}`] = true
+sim:run(5)
+check("then it is theirs", kept.owned.keepPower == true)
+local before = personOf(three).steady
+kept = rebirth()
+check("with it the power stays and grows", kept.rebirths == 2 and kept.might >= 5e6 and personOf(three).steady > before, kept.might)
+check("the next one waits six levels higher with it too", rebirth().rebirths == 2)
+sim:leave(three.player)
+sim:run(3)
+come()
+sim:run(2)
+kept = personOf(three).profile
+check("and it is still so on another day", kept.rebirths == 2 and kept.might >= 5e6 and kept.owned.keepPower == true, kept.might)
+keeper.productId = 0
+sim:leave(three.player)
+
+-- power that is never lost must not run away from the levels: what a chapter gives stays far below what its levels ask for
+local L = sim:need("ReplicatedStorage/Shared/Config").Level
+local most = L.later ^ (L.rebirth * Rules.every)
+for n = 1, 400 do
+	if Rules.get(n).times > most / 10 or Rules.get(n).times <= (if n == 1 then 1 else Rules.get(n - 1).times) then
+		check(`chapter {n} gives more than the last one and less than the levels ask for`, false, Rules.get(n).times)
+	end
+end
+check("no errors after paying and rebirths", #sim.errors == 0, sim.errors[1])
+
 -- ───────────── twenty at once ─────────────
 
 local crowd = {}
@@ -489,6 +659,7 @@ local function strength(profile, power) -- in hundredths of what level 1 asks fo
 end
 give(hero, function(profile)
 	profile.rebirths, profile.cleared = 20, 1
+	profile.settings.race = "off" -- a speed run takes the middle note by itself, and here the cards are looked at
 	profile.books.tideAtlas = { n = 1 }
 	profile.beasts.emberhound = { star = 0, aspect = "", rank = "F", level = 1 }
 	profile.beast = "emberhound"
