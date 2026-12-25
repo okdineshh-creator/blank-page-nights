@@ -154,9 +154,12 @@ local function count(e: any, color: Color3)
 	end
 end
 
+local blowOnWall = 0 -- the last one, which in a speed run is far more than the wall holds
+
 local function onHit(e: any)
 	local foe = e.foe
 	if not foe then
+		blowOnWall = if e.burn then 0 else e.n
 		return
 	end
 	local caster = Players:GetPlayerByUserId(e.by)
@@ -206,11 +209,15 @@ local function onDie(e: any)
 	local boss = foe ~= nil and foe.boss
 	if boss or e.last then
 		local caster = Players:GetPlayerByUserId(e.by)
-		Screen.slow(if boss then 1 else 0.6)
+		if not Run.race then -- a race never slows down
+			Screen.slow(if boss then 1 else 0.6)
+		end
 		Screen.lines(if boss then 1 else 0.6)
 		Screen.impact(if boss then 0.09 else 0.06)
 		Screen.buzz(1)
-		Sound.duck(if boss then 1.6 else 0.8)
+		if not Run.race then
+			Sound.duck(if boss then 1.6 else 0.8)
+		end
 		play("finish", at, if caster then Pose.color(caster, "book") else color, { size = if boss then 1.9 else 1.15 })
 	end
 	play("fall", at, color, { size = if boss then 2.4 else 1, lite = crowded() > CROWD })
@@ -248,10 +255,12 @@ local function onBarrier(e: any)
 	local more = { root = spot, wide = wall.width, tall = wall.height }
 	local at = (spot * CFrame.new(0, 7, -1)).Position
 	if e.hp < wallHp then
-		Screen.number("barrier", at + Vector3.new(0, 3, 0), wallHp - e.hp, { color = color.light, big = e.crack > crack })
+		Screen.number("barrier", at + Vector3.new(0, 3, 0), if Run.race then blowOnWall else wallHp - e.hp, { color = color.light, big = e.crack > crack })
 	end
 	if e.hp <= 0 and wallHp > 0 then
-		Screen.slow(0.5)
+		if not Run.race then
+			Screen.slow(0.5)
+		end
 		Screen.lines(0.8)
 		Screen.buzz(1)
 		play("barrierBreak", e.pos, color, more)

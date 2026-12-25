@@ -16,6 +16,7 @@ local Sound = require(Controllers.Sound)
 local HUB = "city"
 local GROUND = { chimewick = "stone", paperwood = "leaf", kilnDeep = "stone", saltstair = "wood", kiteReach = "grass", mirrorwinter = "snow" } :: { [string]: string }
 local REST = 2.4 -- seconds after a wave before the music calms down. The next wave usually comes first
+local QUICK, RUNNING = 8, 8 -- whoever wins a fight in under 8 seconds runs from wall to wall: the battle music goes on for 8
 local CALL = { 24, 50 } -- seconds between two calls of your beast while nobody fights
 local TICKS = 5 -- the clock is heard for the last seconds before beaten enemies come back
 local FIRE = { every = 11, near = 90 } -- the forge crackles while you are this near
@@ -37,6 +38,19 @@ local function mood(name: string)
 	Sound.music(Run.area or HUB, name)
 end
 
+local began, quick, turn = 0, false, 0 -- when the fight began, was the last one a quick one, and the newest change of music
+
+-- The music calms down after so many seconds, unless something else happens first.
+local function rest(seconds: number)
+	turn += 1
+	local mine = turn
+	task.delay(seconds, function()
+		if mine == turn and Run.phase ~= "fight" then
+			mood("calm")
+		end
+	end)
+end
+
 local bonus = 0 -- the run bonus that was heard last
 local WIN = { wave = "win.wave", mid = "win.boss", captain = "win.captain", wild = "win.beast" } :: { [string]: string }
 
@@ -44,6 +58,7 @@ local function onRound(e: any)
 	if e.again then
 		Sound.play("foes.back")
 	end
+	began, turn = os.clock(), turn + 1
 	mood(if e.kind == "wave" then "fight" else "boss")
 end
 
@@ -55,11 +70,11 @@ local function onClear(e: any)
 		bonus = e.bonus
 		later(1.5, "bonus.up", nil)
 	end
-	task.delay(if e.kind == "wave" then REST else 0.4, function()
-		if Run.phase ~= "fight" then
-			mood("calm")
-		end
-	end)
+	quick = os.clock() - began < QUICK
+	if quick and e.kind ~= "wave" then
+		mood("fight")
+	end
+	rest(if quick then RUNNING elseif e.kind == "wave" then REST else 0.4)
 end
 
 -- ───────────────────────── the run: walls, the clock, loot, going home ─────────────────────────
@@ -76,7 +91,13 @@ local function onEnter(e: any)
 		Sound.play("book.open")
 	end
 	reached = e.level
-	mood("calm")
+	if further and quick then
+		mood("fight")
+		rest(RUNNING)
+	else
+		quick = false
+		mood("calm")
+	end
 	Sound.play(if further then "run.next" else "place.enter")
 end
 
@@ -189,16 +210,19 @@ local function onDie(e: any)
 	end
 end
 
--- A beast follows you home (Controllers/Follow draws it and plays the light that breaks out of the ground): it calls once it
--- stands there, then it flies into your book.
-local COMES = { call = 1.85, goes = 3.45, inside = 4 } -- seconds after the boss has fallen
+-- A beast follows you home. Controllers/Follow draws it and plays the light that breaks out of the ground beside you: the
+-- beast calls once it stands there, runs along, then flies into your book.
+local COMES = { call = 1.8, goes = 3.8, inside = 4.3 } -- seconds after the boss has fallen, the same as in Follow
 local GREAT = { rare = true, legendary = true }
 
 local function onFollow(e: any)
-	local at = Vector3.new(e.x, 5, e.z)
+	local function beside(): Vector3
+		local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+		return if root and root:IsA("BasePart") then root.CFrame * Vector3.new(4, 3, -4) else Vector3.new(e.x, 5, e.z)
+	end
 	Sound.duck(COMES.inside)
-	later(COMES.call, e.id .. (if GREAT[e.tier] then ".roar" else ".cry"), { at = at })
-	later(COMES.goes, "ink.charge", { at = at, pitch = 1.35, volume = 0.8 })
+	later(COMES.call, e.id .. (if GREAT[e.tier] then ".roar" else ".cry"), { at = beside })
+	later(COMES.goes, "ink.charge", { at = beside, pitch = 1.35, volume = 0.8 })
 	later(COMES.inside, "book.close", nil)
 	later(COMES.inside, if GREAT[e.tier] then "loot.best" else "loot.fine", nil)
 end
