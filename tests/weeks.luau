@@ -127,6 +127,7 @@ local function home()
 	end
 	if Economy.canRebirth(profile) then
 		Economy.rebirth(profile)
+		looter:reborn()
 		mark("r" .. profile.rebirths)
 		reborn[profile.rebirths] = now / 3600
 		local took = now - bornAt

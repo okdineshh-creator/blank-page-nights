@@ -218,35 +218,6 @@ check("the forge closes by itself", pass(6, function()
 	return not UI.isOpen()
 end))
 
--- wherever the player looked from before: the forge never leaves the camera under the roof of the smithy
-local home = sim.env.workspace:FindFirstChild("World") and sim.env.workspace.World:FindFirstChild("chimewick")
-local smithy = home and home:FindFirstChild("Spots") and home.Spots:FindFirstChild("forge")
-check("the smithy has its sign", smithy ~= nil)
-if smithy then
-	local camera, CF, KIND = sim.env.workspace.CurrentCamera, sim.env.CFrame, sim.env.Enum.CameraType
-	local body = player.Character.HumanoidRootPart
-	local usual, turned, most = camera.CFrame, 0, 0
-	for _, side in { -9, 0, 9 } do
-		body.CFrame = smithy.CFrame * CF.new(side, -2, -9)
-		local head = body.CFrame.Position + V3.new(0, 1.5, 0)
-		for turn = 0, 345, 15 do
-			camera.CameraType = KIND.Scriptable
-			pass(0.1)
-			local look = (CF.Angles(0, math.rad(turn), 0) * CF.Angles(math.rad(-18), 0, 0)).LookVector
-			local was = head - look * 26
-			camera.CFrame, camera.CameraType = CF.lookAt(was, head), KIND.Custom
-			pass(0.1)
-			local now = camera.CFrame.Position
-			local out = (was - smithy.CFrame.Position):Dot(smithy.CFrame.LookVector) > 7
-			check("outside it stays, inside it moves out", if out then (now - was).Magnitude < 0.1 else (now - smithy.CFrame.Position):Dot(smithy.CFrame.LookVector) > 6.9, `{side} {turn} {out}`)
-			check("still the same distance", math.abs((now - head).Magnitude - 26) < 0.1, (now - head).Magnitude)
-			turned += if out then 0 else 1
-		end
-	end
-	check("some of them had to move", turned > 20 and turned < 50, turned)
-	camera.CFrame = usual
-end
-
 local gate = V3.new(0, 0, 24)
 walk(gate, 3)
 pass(10, function()

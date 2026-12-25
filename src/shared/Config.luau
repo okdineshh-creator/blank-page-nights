@@ -4,7 +4,7 @@
 
 local Config = {}
 
-Config.Version = "0.16.1"
+Config.Version = "0.16.3"
 Config.StoreName = "BlankPageNights_v1"
 Config.MaxPlayers = 20 -- also set in Studio: Game Settings > Places > Max players
 
@@ -139,12 +139,13 @@ Config.Boss = {
 	between = { 0.4, 0.3, 0.2 }, -- seconds between two attacks of a row
 	settle = 0.25, -- after the last one
 	rest = { 1.3, 1, 0.7 }, -- before the next row
-	open = 2.2, openHits = 1.5, -- out of breath for this long after a row with a !, and every hit counts so many times
+	open = 2.2, openHits = 1.5, openUltimate = 2.5, -- out of breath for this long after a row with a !, and hits count so many times
+	ultimate = { mid = 0.34, captain = 0.25 }, -- but one ultimate never takes more of its health than this at the recommended power
 	chase = 1.4, -- it runs after a player out of reach for this long, then does something else
 	hurry = 2.2, stalk = 1.5, -- so many times its speed while it runs, and between two rows
 	leap = 0.5, -- a jump takes this long
 	beside = 35, -- degrees between the player and the nearer edge of the first opening in a ring
-	lead = 14, -- marks that follow lie up to this many studs ahead of a running player
+	look = 0.25, run = 22, -- it judges where a player runs to by the last moment, and by this many studs a second at most
 }
 
 -- The very first fight, right after the choice of a grimoire. It is always won, and three times the world slows down until the

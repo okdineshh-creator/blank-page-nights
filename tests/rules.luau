@@ -19,9 +19,9 @@ end
 
 -- content is complete and consistent
 check("8 areas, 6 open", #Content.areas == 8 and #Content.openAreas == 6)
-local SHAPES = { bolt = 1, burst = 1, fan = 1, ring = 1, line = 1, rain = 1, zone = 1, chain = 1, orbit = 1, sweep = 1, charge = 1, summon = 1, flood = 1 }
+local SHAPES = { bolt = 1, burst = 1, fan = 1, ring = 1, line = 1, rain = 1, zone = 1, chain = 1, orbit = 1, sweep = 1, charge = 1, summon = 1, flood = 1, star = 1 }
 local STATS = { damage = 1, ink = 1, gain = 1, health = 1, speed = 1, luck = 1, torn = 1, ultimate = 1 }
-local needs = { burst = { "radius" }, fan = { "range", "angle" }, ring = { "range", "speed", "radius" }, line = { "range", "radius" }, rain = { "count", "gap", "range", "radius" }, zone = { "radius", "time", "gap" }, chain = { "count", "range" }, orbit = { "radius", "time", "gap" }, sweep = { "range", "angle", "time", "radius" }, charge = { "range", "radius" }, flood = { "count", "radius" }, bolt = { "speed" }, summon = { "count", "summon" } }
+local needs = { burst = { "radius" }, fan = { "range", "angle" }, ring = { "range", "speed", "radius" }, line = { "range", "radius" }, rain = { "count", "gap", "range", "radius" }, zone = { "radius", "time", "gap" }, chain = { "count", "range" }, orbit = { "radius", "time", "gap" }, sweep = { "range", "angle", "time", "radius" }, charge = { "range", "radius" }, flood = { "count", "radius" }, bolt = { "speed" }, summon = { "count", "summon" }, star = { "count", "range", "radius" } }
 for id, a in Content.attack do
 	check(id .. " shape", SHAPES[a.shape] ~= nil, a.shape)
 	for _, field in needs[a.shape] do

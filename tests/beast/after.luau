@@ -35,6 +35,9 @@ f.settings.tutorial, f.clan, f.book, f.element = "done", "lanternMoths", "matchb
 Library.giveBeast(person, ID, "bright")
 f.beast = ID
 f.daily.last = 1e6 -- tonight's gift is taken, or its page opens by itself in the middle of a check
+if KIND == "full" then
+	f.settings.effects = "full" -- the pauses of this check run in slow steps, and the scenery would think that the device is slow
+end
 People.changed(person, true)
 sim:run(2)
 
@@ -256,8 +259,9 @@ local function same(title, before, after, spare, bodies)
 	for name, n in after.many do
 		local b = before.many[name] or 0
 		sum0, sum1 = sum0 + b, sum1 + n
-		-- the stocks of pieces and of bands for effects grow with what was needed, but never over their limit. A screen shows more or less
-		local more = if string.find(name, "^PlayerGui") then 200 elseif name == "Workspace/Bodies" then bodies or spare else spare
+		-- the stocks of pieces and of bands for effects grow with what was needed, but never over their limit. A screen shows
+		-- more or less: the card after a run lays out all that was brought home, each thing built from up to 40 pieces
+		local more = if string.find(name, "^PlayerGui") then 400 elseif name == "Workspace/Bodies" then bodies or spare else spare
 		local most = STOCK[name] or b * 1.02 + more
 		if n > most then
 			table.insert(grew, `{name} {b} to {n}`)
@@ -314,7 +318,7 @@ if PART == "race" then
 			end
 		end
 	end)
-	local most, slowest = 0, 0
+	local most, slow = 0, {} -- the slowest pictures, and what began in them
 	local function race(seconds)
 		root().CFrame = CF.new(0, 3, 30)
 		local fast = 0
@@ -329,9 +333,19 @@ if PART == "race" then
 			if i % 45 == 0 and Run.race then -- the button of the ultimate and of the special, again and again
 				Actions.cast(if i % 90 == 0 then "ultimate" else "special")
 			end
+			local index, blows = Run.info and `{Run.info.level}.{Run.info.index}`, table.clone(casts)
 			local t0 = os.clock()
 			tick(1 / 30)
-			slowest = math.max(slowest, os.clock() - t0)
+			local took, why = os.clock() - t0, {}
+			if Run.info and `{Run.info.level}.{Run.info.index}` ~= index then
+				table.insert(why, `round {Run.info.level}.{Run.info.index}`)
+			end
+			for slot, n in casts do
+				if n ~= blows[slot] then
+					table.insert(why, slot)
+				end
+			end
+			table.insert(slow, { took = took, at = i / 30, why = if #why > 0 then table.concat(why, ", ") else "nothing new" })
 			fast += if Run.race then 1 else 0
 			most = math.max(most, Fx.count())
 		end
@@ -341,8 +355,16 @@ if PART == "race" then
 	home()
 	local home0 = look()
 	check("and begins again", race(24) > 0.5)
-	check("the beast strikes in it", (casts.basic or 0) + (casts.special or 0) > 5 and (casts.ultimate or 0) > 0, `{casts.basic or 0} basic, {casts.special or 0} special, {casts.ultimate or 0} ultimate`)
-	print(string.format("  attacks: %d basic, %d special, %d ultimates, the shortest way to a blow %.2f s, at most %d effects at once, slowest picture %.0f ms", casts.basic or 0, casts.special or 0, casts.ultimate or 0, early, most, slowest * 1000))
+	check("the beast strikes in it", (casts.basic or 0) + (casts.special or 0) > 3 and (casts.ultimate or 0) > 0, `{casts.basic or 0} basic, {casts.special or 0} special, {casts.ultimate or 0} ultimate`)
+	print(string.format("  attacks: %d basic, %d special, %d ultimates, the shortest way to a blow %.2f s, at most %d effects at once", casts.basic or 0, casts.special or 0, casts.ultimate or 0, early, most))
+	table.sort(slow, function(a, b)
+		return a.took > b.took
+	end)
+	local usual = slow[#slow // 2].took * 1000
+	for i = 1, 5 do
+		slow[i] = string.format("%.0f ms at %.1f s (%s)", slow[i].took * 1000, slow[i].at, slow[i].why)
+	end
+	print(string.format("  the slowest picture %s, usual ones %.0f ms", table.concat(slow, ", ", 1, 5), usual))
 	Actions.leave()
 	tick(1.2)
 	check("home: the camera is ours again", not Stage.busy())

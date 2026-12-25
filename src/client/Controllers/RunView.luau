@@ -720,10 +720,10 @@ function handle.hit(e)
 	foe.hp = e.hp
 	local attack = Content.attack[e.attack]
 	local caster = Players:GetPlayerByUserId(e.by)
-	foe.rig:flash(if caster then Pose.color(caster, e.source or "book").light else Color3.new(1, 1, 1))
 	if e.burn then
 		return -- burning ground moves nobody
 	end
+	foe.rig:flash(if caster then Pose.color(caster, e.source or "book").light else Color3.new(1, 1, 1), if not foe.boss then 1 elseif e.big then 0.5 else 0.22)
 	local from = Pose.where(caster) or foe.pos
 	local away = Vector3.new(foe.pos.X - from.X, 0, foe.pos.Z - from.Z)
 	answer(foe, e, if away.Magnitude > 0.1 then away.Unit else Vector3.new(0, 0, -1))
