@@ -29,6 +29,15 @@ function Sight.how(part: Instance): number
 	return if house then STEPS[house.step] else 0
 end
 
+-- the words of a sign do not fade with the board they stand on
+local function veil(part: BasePart, step: number)
+	part.LocalTransparencyModifier = math.max(STEPS[step], Sight.rest(part))
+	local words = part:FindFirstChildOfClass("SurfaceGui")
+	if words then
+		words.Enabled = step < #STEPS
+	end
+end
+
 function Sight.add(part: BasePart)
 	local group = part.Parent
 	local key = group and group:GetAttribute("House")
@@ -47,13 +56,16 @@ function Sight.add(part: BasePart)
 	house.parts[part] = if wall then { inv = cf:Inverse(), half = half, at = at, reach = reach } else false
 	house.reach = math.max(house.reach, (at - house.at).Magnitude + reach)
 	if house.step > 1 then
-		part.LocalTransparencyModifier = math.max(STEPS[house.step], Sight.rest(part))
+		veil(part, house.step)
 	end
 end
 
 function Sight.drop(part: Instance)
 	local house = houseOf[part]
 	if house then
+		if house.step > 1 then
+			veil(part :: BasePart, 1) -- a phone that loads it again may get it back the way it was
+		end
 		houseOf[part] = nil
 		house.parts[part :: BasePart] = nil
 	end
@@ -118,7 +130,7 @@ end
 local function show(house: House, step: number)
 	house.step = step
 	for part in house.parts do
-		part.LocalTransparencyModifier = math.max(STEPS[step], Sight.rest(part))
+		veil(part, step)
 	end
 end
 

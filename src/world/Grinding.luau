@@ -17,8 +17,9 @@ local FIRST = 10 -- where the first step begins
 local WIDE = 132
 local LANE = 8 -- half the width of the stairs
 local TOP = FIRST + STEPS * DEEP
--- where the stations of a step stand, the weakest on the left. Those for Robux look out between the free ones in front of them
-local ROWS = { { 46, 18, -18, -46 }, { 57, 32, -32, -57 } }
+-- Where the stations of a step stand. The two weakest free ones stand beside the stairs: they are what somebody new sees
+-- first. Those for Robux look out between the free ones in front of them, the weakest on the left.
+local ROWS = { { 18, -18, 46, -46 }, { 57, 32, -32, -57 } }
 local AHEAD = 7 -- the beast's place, counted from the front edge of a step
 
 -- the ground the hill needs, for the land under it and the trees around it: x, z -> how far outside. In the town's own numbers

@@ -159,6 +159,18 @@ sim:run(1)
 local after = hut()
 print(`the forge hut: {before} of {pieces} pieces, {during} while it stands before the camera, {after} afterwards`)
 assert(pieces > 10 and before == pieces and during == 0 and after == pieces, "the forge hut does not make room for the camera")
+local gate, word = model.chimewick.Spots.gate_saltstair.CFrame * Vector3.new(0, 0, -7), nil
+for _, d in model.chimewick.Main:GetDescendants() do
+	if d:IsA("TextLabel") and d.Text == Content.area.saltstair.name then
+		word = d.Parent
+	end
+end
+stand(gate.X, gate.Z)
+sim:run(1)
+assert(not word.Enabled, "the name of a gate hangs in the air while the gate has made room for the camera")
+stand(0, 70)
+sim:run(1)
+assert(word.Enabled, "the name of a gate does not come back")
 
 -- the first fight of the game slows down for its lessons: the scenery slows down with it and goes on without a jump
 local Tempo = client("Tempo")
