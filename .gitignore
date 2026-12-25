@@ -1,3 +1,7 @@
 dist/
 out/
 sourcemap.json
+node_modules/
+package-lock.json
+.base/
+__pycache__/

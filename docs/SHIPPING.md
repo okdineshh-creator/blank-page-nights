@@ -3,9 +3,7 @@
 Everything needed is in the repository. No shared folder, no account and no internet are needed to build and test. Written 25 Dec 2026 for whoever continues on another account.
 
 ## Once
-- `tools/bin` holds the programs for Linux (x86-64): Rojo 7.8.1, Lune 0.11.2, luau-lsp 1.71.0, StyLua, Selene. On a Mac install the same versions and put them on the PATH.
-- `chmod +x tools/bin/* tools/*.sh tools/*/*.sh tests/*.sh`
-- Every command runs from the top folder of the clone, with `export PATH="$PWD/tools/bin:$PATH"`.
+`bash tools/setup.sh` looks at every program, fetches what is missing and says when all is well. Every command runs from the top folder of the clone, with `export PATH="$PWD/tools/bin:$PATH"`. What each program and each tool is for: [SETUP.md](SETUP.md).
 
 ## Every version
 1. Raise `Config.Version` in `src/shared/Config.luau`.
@@ -13,7 +11,7 @@ Everything needed is in the repository. No shared folder, no account and no inte
 3. `bash tools/test.sh` builds the game and plays 36 tests, 6 to 8 minutes with four cores. Only some: `bash tools/test.sh first phone`. Logs are in `out/tests`. Three more tests stand beside it: `bash tools/test.sh moments odds unbeatable`.
 4. The game as it is after publishing, with the map arriving late. Not beside step 3, because both use the same file:
    `rojo build default.project.json -o dist/game.rbxl && lune run tools/world/bake dist/game.rbxl && lune run tools/world/late`
-5. `bash tests/ship.sh v17` makes the place file with the finished map inside. In a plain clone it lands in `dist/play`.
+5. `bash tests/ship.sh v17` makes the place file with the finished map inside. In a plain clone it lands in `play/`.
 6. `bash tests/shipcheck.sh first live race bosses phone` plays tests in that finished file itself.
 7. Open the file in Roblox Studio. The card at the bottom must show the new version. Press Play, then **TEST > Check the whole game**, about 5 minutes. Red or yellow lines in Output are real problems.
 8. Publish: `PUBLISH-STEPS.md` in the play folder has every click. A newer file goes over the same game with **File > Publish As > Overwrite**. Plain Publish would make a second game. Opening the game to players is the owner's decision.
