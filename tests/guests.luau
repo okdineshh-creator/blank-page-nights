@@ -95,7 +95,15 @@ local function visit(until_)
 		local _rubbish = table.create(8192, 0)
 		least = math.min(least, gcinfo())
 	end
-	return census(), least
+	-- counted a few times: the server's own small jobs (dressing a statue, reading a board) come and go, what stays behind stays
+	local fewest = census()
+	for _ = 1, 4 do
+		sim:run(3.3)
+		for name, n in census() do
+			fewest[name] = math.min(fewest[name] or 0, n)
+		end
+	end
+	return fewest, least
 end
 
 visit(FIRST / 2) -- some things are only made when somebody needs them for the first time

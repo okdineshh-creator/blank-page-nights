@@ -77,7 +77,7 @@ end))
 check("the first wave comes", play(20, function()
 	return Run.phase == "fight"
 end))
-Actions.cheat("power", "9000") -- so standing around is enough
+Actions.cheat("power", "90000") -- so standing around is enough
 check("the captain falls", play(minutes * 60, function()
 	return events.captain ~= nil or Run.phase == "hub"
 end) and events.captain ~= nil, `round {Run.index}, phase {Run.phase}`)

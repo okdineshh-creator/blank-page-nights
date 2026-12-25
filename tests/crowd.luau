@@ -22,12 +22,13 @@ local stuck, low, high = 0, math.huge, 0
 for i, bot in bots do
 	local level = bot.view.level or 0
 	low, high = math.min(low, level), math.max(high, level)
-	if not bot.times.firstCaptain then
-		stuck += if bot.kind == "hand" then 1 else 0 -- whoever only watches needs about ten minutes, sometimes a few more
-		print(`  no captain yet: {bot.name} ({bot.kind}), level {level}, fell {bot.falls} times`)
+	if not bot.times.wave2 then
+		stuck += if bot.kind == "hand" then 1 else 0 -- whoever only watches needs about nine minutes, sometimes a few more
+		print(`  second wave not won yet: {bot.name} ({bot.kind}), level {level}, fell {bot.falls} times`)
 	end
+	print(`  {bot.name} ({bot.kind}): wave 2 {if bot.times.wave2 then string.format("%.1f", bot.times.wave2) else "-"}, first boss {if bot.times.firstMid then string.format("%.1f", bot.times.firstMid) else "-"} minutes`)
 end
-print(`20 players, {minutes} minutes: levels {low} to {high}, {stuck} who play by hand never beat a captain, errors {#sim.errors}`)
+print(`20 players, {minutes} minutes: levels {low} to {high}, {stuck} who play by hand never won the second wave, errors {#sim.errors}`)
 local total = 0
 for name, count in sim.sent do
 	local rate = count / (minutes * 60) / 20

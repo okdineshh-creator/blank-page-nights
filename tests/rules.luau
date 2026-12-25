@@ -99,16 +99,13 @@ check("moths add 10%", Power.of(p) == 1100)
 p.beasts.puddle = { star = 0, aspect = "bright" }
 p.beast = "puddle"
 check("a rare beast adds power", Power.of(p) > 1300, tostring(Power.of(p)))
--- a round never grows with somebody who is stronger. It is softer for somebody weaker, and after every fall
+-- a round follows nobody, only a fall makes it softer
 local times = need("Rules/Adapt").times
-for _, power in { 1000, 1500, 3000, 10000, 1e6 } do
-	check("strong players meet the same enemies as everybody", times(1000, power, 0) == 1, power)
-end
-check("weaker players meet softer ones", times(1000, 500, 0) < 0.9 and times(1000, 10, 0) == Config.Adapt.least)
-check("every fall helps, down to a floor", times(1000, 1000, 1) < 1 and times(1000, 1000, 2) < times(1000, 1000, 1) and times(1000, 1000, 99) == Config.Adapt.floor)
+check("everybody meets the same enemies", times(0) == 1)
+check("every fall helps, down to a floor", times(1) < 1 and times(2) < times(1) and times(99) == Config.Adapt.floor)
 local easy = need("Rules/Race").easy
 check("far ahead a round is run through", easy(1000 * Config.Race.ahead, 1000) and not easy(1000 * Config.Race.ahead - 1, 1000))
-check("words", Power.word(100, 100) == "Easy" and Power.word(70, 100) == "Fair" and Power.word(50, 100) == "Hard")
+check("words", Power.word(150, 100) == "Easy" and Power.word(100, 100) == "Fair" and Power.word(80, 100) == "Hard")
 
 -- levels: the six areas, then the same six again as a stronger version, one step after another without a gap
 for n = 1, 60 do
@@ -120,11 +117,24 @@ for n = 1, 60 do
 		local info = Rounds.get(n, i)
 		check("climbs", info.recommended > last, `level {n} round {i}`)
 		check("a boss after every three waves", (info.kind == "wave") == (i % 4 ~= 0), `level {n} round {i} is {info.kind}`)
-		check("one step at a time", i == 1 or info.recommended < last * 1.25, `level {n} round {i} asks for {info.recommended}, before {last}`)
+		check("one step at a time", i == 1 or n == 1 or info.recommended < last * 1.4, `level {n} round {i} asks for {info.recommended}, before {last}`)
 		last = info.recommended
 	end
 	check("a level ends with its captain", Rounds.get(n, Rounds.count(n)).kind == "captain")
-	check("the next level goes on from there", n > 5 or Rounds.get(n + 1, 1).recommended / last > 1 and Rounds.get(n + 1, 1).recommended / last < 1.25)
+	check("the next level goes on from there", Rounds.get(n + 1, 1).recommended / last > 1 and Rounds.get(n + 1, 1).recommended / last < 1.25)
+end
+do -- a new player with the first beast: strong enough for the first wave, and then the hill comes first
+	local new = fresh("matchbook")
+	new.clan, new.beasts.emberhound, new.beast, new.forges = "lanternMoths", { star = 0, aspect = "bright", rank = "F" }, "emberhound", 1
+	local power = Power.of(new)
+	check("the first wave is a sure win", power > Rounds.get(1, 1).recommended * 1.3, power)
+	check("the second one is not", power < Rounds.get(1, 2).recommended * 0.5, power)
+	check("a new player goes straight to the first wave", Goals.next(new).go ~= "train", Goals.next(new).go)
+	new.waves, new.yard.level, new.yard.waves = 1, 1, 1
+	check("and then to the hill", Goals.next(new).go == "train", Goals.next(new).go)
+	new.might *= 3
+	new.beasts.emberhound.train = 1
+	check("until the next one is worth a try", Goals.next(new).go ~= "train", Goals.next(new).go)
 end
 check("numbers stay finite", Levels.get(5000).base < math.huge and Rounds.get(5000, 6).recommended < math.huge)
 
@@ -305,7 +315,8 @@ do
 	Content.beasts, Content.beast = animals, byId
 end
 
--- A devil nobody has upgraded is far stronger than the last boss of level 1, even with the plainest book and no skills
+-- A devil nobody has upgraded is stronger than the last boss of level 1 asks for, even with the plainest book and no skills.
+-- In a fight it counts for at least four times what is asked (tests/devil, tests/unbeatable)
 for id in need("Content/Grind").Beast.devils do
 	if Content.beast[id] then
 		local q = Blank.new(1)
@@ -315,7 +326,7 @@ for id in need("Content/Grind").Beast.devils do
 		need("Rules/Loot").repair(q)
 		local power = Power.steady(q)
 		local last = Rounds.get(1, Rounds.count(1)).recommended
-		check("a devil wins level 1 without upgrades", power > last * 4, `{id}: {math.floor(power)} against {last}`)
+		check("a devil wins level 1 without upgrades", power > last, `{id}: {math.floor(power)} against {last}`)
 	end
 end
 

@@ -1,8 +1,8 @@
 --!nocheck
 -- A pretend player for tests. It only knows what a phone knows: it listens to the server's messages, walks its
 -- character and sends the same requests. Two kinds: "hand" reacts after a quarter second, gets out of most
--- warnings and spends its ink at home; "auto" switches auto-farm on as soon as it can and mostly watches.
--- Both fetch the loot between two rounds and take it to the forge.
+-- warnings, spends its ink at home and strikes on the hill; "auto" switches auto-farm on as soon as it can and mostly watches.
+-- Both fetch the loot between two rounds, take it to the forge, and train where the gold line says so.
 local Looter = require("./looter")
 local Sim = require("../tools/lune/sim")
 
@@ -12,6 +12,7 @@ Bot.__index = Bot
 local SPEED, DASH, REACT = 20, 62, 0.25
 local FETCH = 14 -- seconds between two rounds it spends on picking up loot at the most
 local STROLL, WATCH = 8, 4 -- seconds from the gate to the forge, and to look at what came out of it
+local AIM = 0.18 -- seconds a strike on the hill is off at the most
 
 local function near(x, z, tx, tz)
 	return math.sqrt((x - tx) ^ 2 + (z - tz) ^ 2)
@@ -29,6 +30,7 @@ function Bot.new(sim, name, id, options)
 		Rounds = sim:need("ReplicatedStorage/Shared/Rules/Rounds"), Combo = sim:need("ReplicatedStorage/Shared/Rules/Combo"),
 		Path = sim:need("ReplicatedStorage/Shared/Rules/Path"), Farm = sim:need("ReplicatedStorage/Shared/Rules/Farm"),
 		Skills = sim:need("ReplicatedStorage/Shared/Rules/Skills"), Levels = sim:need("ReplicatedStorage/Shared/Rules/Levels"),
+		Yard = sim:need("ReplicatedStorage/Shared/Rules/Yard"), hill = 0, strikeAt = 0,
 		view = {}, foes = {}, warns = {}, run = nil, phase = "hub", ready = {}, log = {}, times = {}, reveals = {}, toasts = {},
 		nextThink = 0, homeAt = 0, dash = nil, down = false, falls = 0, homes = 0, rounds = {}, state = (options.seed or id) % 2147483646 + 1,
 		pieces = {}, forged = {},
@@ -168,6 +170,8 @@ function Bot:on_clear(e)
 	})
 	if e.kind == "mid" then
 		self:mark("firstMid")
+	elseif e.level == 1 then
+		self:mark("wave" .. e.index)
 	end
 end
 function Bot:on_drop(e)
@@ -294,7 +298,9 @@ end
 -- barrier once it has decided to, see decide.
 function Bot:choose(x, z)
 	local run, now = self.run, self:clock()
-	if not run then
+	if not run and self.trains then
+		return self.trains.X, self.trains.Z
+	elseif not run then
 		return if self.setsOut then 0 else x, if self.setsOut then 24 else z
 	elseif self.phase == "gate" then
 		local gate, piece = self.gate, self:piece(x, z)
@@ -389,7 +395,7 @@ function Bot:decide()
 	if self:piece(x, z) and self.sim.now < self.gateAt + FETCH then
 		return
 	end
-	local fair = power >= gate.recommended * (if gate.kind == "wave" then 0.75 else 0.95)
+	local fair = power >= gate.recommended * (if gate.kind == "wave" then 0.95 else 1.05)
 	local new = gate.level > self.view.cleared -- with a full bag it only turns back on a level it has beaten before
 	if fair and not gate.shut and (new or not self:loaded()) then
 		self.goes = true
@@ -447,6 +453,31 @@ function Bot:shop()
 	return false
 end
 
+-- To the best station of the hill. It stands on the plate, and a hand player strikes in time.
+function Bot:train()
+	local best = self.Yard.best(self.view)
+	local spot = self.sim.game:GetService("Workspace"):FindFirstChild(best.spot, true)
+	self.trains = spot and spot.CFrame.Position
+	if self.view.yard.target ~= best.id then
+		self:ask("Train", best.id, "")
+	end
+end
+
+function Bot:strike(dt)
+	local training = self.view.training
+	if not self.trains or not training or self.phase ~= "hub" then
+		return
+	end
+	self.hill += dt
+	local now, pulse = self:clock(), self.Yard.pulse(self.Yard.get(self.view, training.target).target)
+	if self.kind == "hand" and now >= self.strikeAt then
+		if self.strikeAt > 0 then
+			self:ask("Strike", math.floor((now - training.since) * 1000))
+		end
+		self.strikeAt = (math.floor(now / pulse + 0.5) + 1) * pulse + (self:random() - 0.5) * 2 * AIM
+	end
+end
+
 function Bot:auto(on)
 	if (self.autoOn or false) ~= on then
 		self.autoOn = on
@@ -466,7 +497,11 @@ function Bot:think()
 		self.setsOut = false
 		if self:shop() then
 			self:auto(false) -- else it would set out in the middle of it
+		elseif v.goal.go == "train" then
+			self:auto(false)
+			self:train()
 		elseif self.sim.now > self.homeAt + 3 then
+			self.trains = nil
 			self:auto(self.kind == "auto" and (v.stats.captains or 0) >= 1)
 			if v.cleared == 0 then
 				self.setsOut = true -- the first time on foot
@@ -481,6 +516,7 @@ end
 
 function Bot:step(dt)
 	self:walk(dt)
+	self:strike(dt)
 	if not (self.kind == "auto" and self.autoOn) then
 		self:press()
 	end

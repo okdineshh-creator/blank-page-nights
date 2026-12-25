@@ -1,6 +1,7 @@
 --!nocheck
 -- Pacing: one pretend player plays the whole game loop and the times are held against the goals in Config.Milestones.
--- Usage: tools/bin/lune run tests/play [minutes] [hand|auto] [seed] [doubleXp,doubleInk,...]
+-- Usage: tools/bin/lune run tests/play [minutes] [hand|new|auto] [seed] [doubleXp,doubleInk,...] [Pay.power=0.05;Level.later=1.6]
+-- hand gets out of 7 attacks of 10, new = a beginner out of 3. The goals are made for hand.
 -- The last word names shop items the player owns from the start, to see how much faster paying is. It can also hold
 -- "devil" (one at your side from the first minute) and "bare" (never forges, buys, learns or trains anything).
 local Bot = require("./bot")
@@ -9,8 +10,9 @@ local process = require("@lune/process")
 
 local minutes, kind, seed = tonumber(process.args[1]) or 50, process.args[2] or "hand", tonumber(process.args[3]) or 5
 local sim = Harness.server()
-local bot = Bot.new(sim, "Tester", 101, { kind = kind, dodge = 0.7, seed = seed })
-if process.args[4] then
+Harness.change(sim, process.args[5] or "")
+local bot = Bot.new(sim, "Tester", 101, { kind = if kind == "new" then "hand" else kind, dodge = if kind == "new" then 0.3 else 0.7, seed = seed })
+if (process.args[4] or "") ~= "" then
 	sim:run(1)
 	local People, Shop = sim:need("ServerScriptService/Server/Systems/People"), sim:need("ReplicatedStorage/Shared/Rules/Shop")
 	local person = People.get(bot.player)
@@ -40,7 +42,7 @@ end
 Bot.play(sim, { bot }, minutes * 60)
 
 local view = bot.view
-print(`{kind} player, {minutes} minutes: level {view.level} open, power {view.power}, rebirths {view.rebirths}, fell {bot.falls} times, went home {bot.homes} times, errors {#sim.errors}`)
+print(`{kind} player, {minutes} minutes: level {view.level} open, power {view.power}, rebirths {view.rebirths}, fell {bot.falls} times, went home {bot.homes} times, {bot.hill // 60} minutes on the hill, errors {#sim.errors}`)
 for i = 1, math.min(3, #sim.errors) do
 	print("  " .. tostring(sim.errors[i]))
 end

@@ -34,6 +34,7 @@ Pay.book(f, "matchbook")
 f.settings.tutorial, f.clan, f.book, f.element = "done", "lanternMoths", "matchbook", "fire"
 Library.giveBeast(person, ID, "bright")
 f.beast = ID
+f.daily.last = 1e6 -- tonight's gift is taken, or its page opens by itself in the middle of a check
 People.changed(person, true)
 sim:run(2)
 
@@ -249,13 +250,15 @@ local function look()
 end
 local MOVES = { ["Lighting.ClockTime"] = true } -- goes on by itself
 local STOCK = { ["Workspace/Painted"] = 4800, ["Workspace/Terrain"] = 1200 }
-local function same(title, before, after, spare)
+-- bodies = so many pieces of finished bodies may wait for the next enemies (one body of a knight has up to 400)
+local function same(title, before, after, spare, bodies)
 	local grew, sum0, sum1 = {}, 0, 0
 	for name, n in after.many do
 		local b = before.many[name] or 0
 		sum0, sum1 = sum0 + b, sum1 + n
 		-- the stocks of pieces and of bands for effects grow with what was needed, but never over their limit. A screen shows more or less
-		local most = STOCK[name] or b * 1.02 + (if string.find(name, "^PlayerGui") then 200 else spare)
+		local more = if string.find(name, "^PlayerGui") then 200 elseif name == "Workspace/Bodies" then bodies or spare else spare
+		local most = STOCK[name] or b * 1.02 + more
 		if n > most then
 			table.insert(grew, `{name} {b} to {n}`)
 		end
@@ -293,7 +296,7 @@ end
 
 -- ───────────── a speed run ─────────────
 if PART == "race" then
-	local Cheats, Rounds, Config = system("Cheats"), sim:need("ReplicatedStorage/Shared/Rules/Rounds"), sim:need("ReplicatedStorage/Shared/Config")
+	local Cheats, Rounds = system("Cheats"), sim:need("ReplicatedStorage/Shared/Rules/Rounds")
 	Cheats.run(person, "level", "9")
 	f.beast, f.forges, f.place, f.tour = ID, 3, 1, nil
 	Cheats.run(person, "power", tostring(Rounds.get(9, 1).recommended))
@@ -313,9 +316,16 @@ if PART == "race" then
 	end)
 	local most, slowest = 0, 0
 	local function race(seconds)
-		root().CFrame = CF.new(0, 3, Config.Walls[1].z + 9)
-		local fast, pressed = 0, 0
+		root().CFrame = CF.new(0, 3, 30)
+		local fast = 0
 		for i = 1, seconds * 30 do
+			-- through the gate and up to the first barrier, the only one that waits for somebody
+			local front = Run.front()
+			if Run.phase == "hub" then
+				root().CFrame = CF.new(0, 3, math.max(24, root().CFrame.Position.Z - 0.7))
+			elseif Run.phase == "gate" and not Run.race and front then
+				root().CFrame = CF.new(front.X, 3, front.Z)
+			end
 			if i % 45 == 0 and Run.race then -- the button of the ultimate and of the special, again and again
 				Actions.cast(if i % 90 == 0 then "ultimate" else "special")
 			end
@@ -337,7 +347,7 @@ if PART == "race" then
 	tick(1.2)
 	check("home: the camera is ours again", not Stage.busy())
 	home()
-	same("home after a speed run", home0, look(), 40)
+	same("home after a speed run", home0, look(), 40, 450)
 	check("no errors", #sim.errors == 0, sim.errors[1])
 	done()
 	return

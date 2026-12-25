@@ -1,16 +1,20 @@
 --!nocheck
 -- The long climb, worked out in a minute instead of played: how far somebody gets in days of farming. Fights are not
--- simulated; how long a round takes at which strength comes from the test bot (tests/play). Everything else is the
--- game's own code: rounds, pay, loot, forge, skills, prices, chapters, rebirth.
+-- simulated; how long a round takes at which strength and how often it is lost comes from pretend players in real fights.
+-- Everything else is the game's own code: rounds, pay, stations, loot, forge, skills, prices, chapters, rebirth.
+-- Whoever is too weak for the next new round trains on the hill until it is worth a try.
 -- Usage: tools/bin/lune run tests/weeks [hours] [hand|auto|yard] [doubleXp,doubleInk,...] [Level.later=1.6;Pay.power=0.05]
---   yard = at night (8 hours of every day) the beast trains in the lobby instead of fighting
---   without anything it plays two days and checks the pace that all prices are made for
+--   hand = plays and strikes with their own hands and loses now and then
+--   auto = lets everything run by itself: stands on a station without striking, fights only what it surely wins
+--   yard = the same, and at night (8 hours of every day) it stays on the station
+--   without anything it plays 30 hours by hand and checks the pace. "48 auto '' '' check" does the same for two days left alone
 --   an item can also be "devil": a new player who has one from the first minute. Grind.Beast.power.devil=30 tries its strength
 local Harness = require("./harness")
 local Looter = require("./looter")
 local process = require("@lune/process")
 
-local hours, kind, bought, changes = tonumber(process.args[1]) or 48, process.args[2] or "auto", process.args[3] or "", process.args[4] or ""
+local hours, kind, bought, changes = tonumber(process.args[1]) or 30, process.args[2] or "hand", process.args[3] or "", process.args[4] or ""
+local HAND = kind == "hand"
 local sim = Harness.new({ quiet = true })
 local function system(name)
 	return sim:need("ServerScriptService/Server/Systems/" .. name)
@@ -19,19 +23,9 @@ local function shared(name)
 	return sim:need("ReplicatedStorage/Shared/" .. name)
 end
 local Config, Content = shared("Config"), shared("Content")
--- numbers to try without touching the file
-for path, value in string.gmatch(changes, "([%w%.]+)=([%d%.]+)") do
-	local names = string.split(path, ".")
-	local own = names[1] == "Grind"
-	local at = if own then Content.grind else Config
-	for i = if own then 2 else 1, #names - 1 do
-		at = at[names[i]]
-	end
-	local last = names[#names]
-	at[if tonumber(last) then tonumber(last) else last] = tonumber(value)
-end
+Harness.change(sim, changes)
 local Economy, Rounds, Levels, Farm, Odds = shared("Rules/Economy"), shared("Rules/Rounds"), shared("Rules/Levels"), shared("Rules/Farm"), shared("Rules/Odds")
-local Adapt, Race = shared("Rules/Adapt"), shared("Rules/Race")
+local Race, Goals = shared("Rules/Race"), shared("Rules/Goals")
 local Skills, Boosts, Shop, Yard = shared("Rules/Skills"), shared("Rules/Boosts"), shared("Rules/Shop"), shared("Rules/Yard")
 local Blank, People, Pay, Library = system("Blank"), system("People"), system("Pay"), system("Library")
 
@@ -43,11 +37,15 @@ end
 Pay.rng = rng
 
 -- seconds a round takes when power equals recommended, how much faster it gets with more power, and the least it takes
-local LONG = { wave = { 19, 0.55, 3 }, mid = { 14, 0.6, 3 }, captain = { 35, 0.5, 6 }, wild = { 42, 0.8, 4 } }
+local LONG = if HAND
+	then { wave = { 32, 0.9, 3 }, mid = { 47, 1.2, 4 }, captain = { 60, 1.2, 6 }, wild = { 47, 1.2, 4 } }
+	else { wave = { 36, 0.95, 3 }, mid = { 60, 1.2, 4 }, captain = { 80, 1.3, 6 }, wild = { 60, 1.2, 4 } }
 local RACE = { wave = 1, mid = 1.6, captain = 2.6, wild = 2.6 } -- the speed run of somebody far ahead, see tests/race
 local GAP = 4.4 -- from the last enemy of one round to the first of the next, with loot and wall
-local HOME = if kind == "hand" then 40 else 14 -- the way home, a look at the forge and the way back
-local FAIR = { wave = 0.75, mid = 0.95, captain = 0.95, wild = 0.95 } -- what a hand player dares
+local HOME = if HAND then 40 else 14 -- the way home, a look at the forge and the way back
+local FAIR = if HAND then { wave = 1, mid = 1.05, captain = 1.1, wild = 1.1 } else Config.Auto.need -- what this player dares
+local HILL, FALL = 15, 20 -- seconds for the way to the hill, and that a lost fight lasts before the lobby
+local WARM, KEPT = 16, 0.85 -- seconds until a striking player is warm, and how much of the most they keep
 
 local profile = Blank.new(0)
 local person = People.add({ Name = "Model", UserId = 1, Parent = nil }, profile)
@@ -64,6 +62,7 @@ end
 People.changed(person)
 local looter = Looter.new(sim, profile, rng)
 
+local trained, falls = 0, 0 -- seconds on the hill, lost fights
 local now, marks, seenMark, fights, homes = 0, {}, {}, 0, 0
 local won, pace = 0, 0 -- power won in this run, and what a second of the last runs brought, with the way home
 local stood = { 0, 0, 0 } -- the best free station against fighting, the golden one, seconds
@@ -71,8 +70,11 @@ local bornAt, longest = 0, { 0, 0 }
 local reached, reborn = {}, {} -- hours -> level, rebirth -> its hour
 local function mark(what)
 	if not seenMark[what] then
-		seenMark[what] = true
+		seenMark[what] = now / 60
 		table.insert(marks, string.format("%s %s", what, if now < 7200 then string.format("%.0fm", now / 60) else string.format("%.1fh", now / 3600)))
+		if what == "level 2" or what == "r1" then
+			table.insert(marks, string.format("(%.0fm of it on the hill)", trained / 60))
+		end
 	end
 end
 looter.said = function(what)
@@ -139,45 +141,61 @@ local function home()
 end
 
 local function dares(info)
-	return if kind == "hand" then person.stats.power >= info.recommended * FAIR[info.kind] else Farm.sure(info, person.stats.power, 1)
+	return person.stats.power >= info.recommended * FAIR[info.kind]
+end
+
+-- On the hill until the next new round is worth a try, and as long as the gold line leads there.
+local function grind()
+	local warm, new = 0, Goals.ahead(profile)
+	if dares(new) and not Goals.weak(profile) then
+		return
+	end
+	now += HILL
+	while not dares(new) or (HAND and Goals.weak(profile)) do
+		local step = if warm < WARM then 2 else 10
+		warm += step
+		now += step
+		trained += step
+		local heat = if HAND then 1 + (Yard.heat.most - 1) * math.min(1, warm / WARM) * KEPT else 1
+		Economy.learn(profile, person.boosts, Yard.pay(profile, person.boosts, Yard.best(profile).times * heat, #Yard.team(profile, profile.beast), step))
+		People.changed(person)
+	end
+end
+
+-- Somebody who is as strong as the round asks for loses one fight in four.
+local function loses(info)
+	return HAND and rng() > 0.75 + 0.8 * (person.stats.power / info.recommended - 1)
 end
 
 -- One run, from the first wall until it is time to go home.
 local function run()
-	local n = Farm.level(profile, person.stats.power, 1)
-	if not Boosts.perk(profile, "climb") and kind ~= "hand" then
-		n = math.min(n, Levels.top(profile))
-	end
+	local n = if HAND then Levels.top(profile) else Farm.level(profile, person.stats.power, 1)
 	local waves = 0
 	while n <= Levels.top(profile) do
-		local seen = {}
-		for i = 1, Rounds.count(n) + 1 do
-			local info
-			if i > Rounds.count(n) then -- the wild beast after the captain
-				for _, id in Rounds.wildIn(Levels.get(n).area, Levels.get(n).tier) do
-					if (profile.wild[id] or 0) == 0 and not seen[id] then
-						info = Rounds.wild(n, id)
-						seen[id] = true
-						break
-					end
-				end
-				if not info then
-					break
-				end
-			else
-				info = Rounds.get(n, i)
-			end
+		for i = 1, Rounds.count(n) do
+			local info = Rounds.meet(profile, n, i)
 			if not dares(info) then
 				return
 			end
 			local long, race = LONG[info.kind], Race.easy(person.stats.power, info.recommended)
-			local enemies = info.recommended * Adapt.times(info.recommended, person.stats.power, 0)
-			now += if race then RACE[info.kind] else GAP + math.max(long[3], long[1] * (person.stats.power / enemies) ^ -long[2])
+			if not race and loses(info) then
+				now += GAP + FALL
+				falls += 1
+				profile.bag = {}
+				return
+			end
+			now += if race then RACE[info.kind] else GAP + math.max(long[3], long[1] * (person.stats.power / info.recommended) ^ -long[2])
 			fights += 1
+			if n == 1 then
+				mark(if info.kind == "wave" then `wave {i}` elseif info.kind == "mid" then "first boss" else "main boss")
+			end
 			local bonus = math.min(Config.Bonus.most, Config.Bonus.step * waves)
 			waves += 1
 			won += Pay.round(person, info, bonus, now, race).power
-			local row = Levels.get(n).area.rounds[math.min(i, Rounds.count(n))]
+			if n == Levels.top(profile) and i < Rounds.count(n) then
+				profile.yard.level, profile.yard.waves = n, math.max(if profile.yard.level == n then profile.yard.waves else 0, i)
+			end
+			local row = Levels.get(n).area.rounds[i]
 			looter.now = now
 			local full = looter:round(n, row, bonus)
 			People.changed(person)
@@ -244,6 +262,7 @@ while now < hours * 3600 do
 	won = 0
 	run()
 	home()
+	grind()
 	pace += 0.2 * (won / (now - from) - pace)
 	local free, golden = standing()
 	stood[1] += free * (now - from)
@@ -255,15 +274,29 @@ while now < hours * 3600 do
 	end
 end
 print("  " .. table.concat(marks, ", "))
-print(string.format("  longest wait for a rebirth: %.1f hours, before rebirth %d", longest[1] / 3600, longest[2]))
+print(string.format("  longest wait for a rebirth: %.1f hours, before rebirth %d. %d%% of the time on the hill, %d fights lost", longest[1] / 3600, longest[2], trained / now * 100, falls))
 print(string.format("  standing at a station while nobody strikes pays %.2f of a fight, at the golden one %.2f", stood[1] / stood[3], stood[2] / stood[3]))
 
-if #process.args == 0 then
-	local check, done = Harness.checks("weeks")
-	check("the first rebirth takes 10 to 40 minutes", reborn[1] > 1 / 6 and reborn[1] < 2 / 3, reborn[1])
-	check("the first unlock comes on the first evening, the last one of six does not", reborn[5] < 3 and reborn[30] > 6, `{reborn[5]} and {reborn[30]} hours`)
-	check("a day of farming ends between level 150 and 400", reached[24] > 150 and reached[24] < 400, reached[24])
-	check("the second day still gets on", reached[48] > reached[24] * 1.15, reached[48])
-	check("fighting pays at least twice as much as standing at a free station", stood[1] / stood[3] < 0.5, stood[1] / stood[3])
+-- the pace every price and every step of the climb is made for, in minutes and hours
+local CHECKED = process.args[5] == "check"
+if #process.args == 0 or CHECKED then
+	local check, done = Harness.checks(if CHECKED then "weeks, left alone" else "weeks")
+	local function between(what, from, to)
+		local at = seenMark[what] or math.huge
+		check(`{what} after {from} to {to} minutes`, at >= from and at <= to, at)
+	end
+	if CHECKED then
+		check("who lets everything run by itself gets on every day", reached[48] > reached[24] * 1.15, `{reached[24]} and {reached[48]}`)
+		between("r1", 60, 150)
+	else
+		between("wave 1", 0, 2)
+		between("wave 2", 3, 9)
+		between("first boss", 6, 16)
+		between("level 2", 14, 28)
+		between("r1", 40, 80)
+		check("the first unlock comes on the first evening, the last one of six does not", reborn[5] < 4 and reborn[30] > 8, `{reborn[5]} and {reborn[30]} hours`)
+		check("a day of play ends between level 200 and 450", reached[24] > 200 and reached[24] < 450, reached[24])
+	end
+	check("nobody waits longer than three hours for a rebirth", longest[1] < 3 * 3600, longest[1] / 3600)
 	done()
 end

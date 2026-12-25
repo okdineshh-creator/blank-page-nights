@@ -361,5 +361,21 @@ for _, one in crowd do
 	after += if Stroll.of(one) then 1 else 0
 end
 check("and stop again", after == 0, after)
+
+-- ───────────── Roblox lets the animations of somebody far away rest ─────────────
+
+for _, kind in { "motor", "constraint" } do
+	dressed(crowd[1], kind, V3.one)
+	local waist, lean = Joints.of(crowd[1].Character).Waist, CF.Angles(-0.2, 0.1, 0)
+	waist.item.Transform = SWING
+	for _ = 1, 10 do
+		Joints.add(waist, lean)
+	end
+	check(`{kind}: a turn on top of a resting animation stays one turn`, waist.item.Transform:FuzzyEq(SWING * lean, 1e-4))
+	waist.item.Transform = CF.new()
+	Joints.add(waist, lean)
+	check(`{kind}: and it follows the animation again`, waist.item.Transform:FuzzyEq(lean, 1e-4))
+end
+
 check("no errors", #sim.errors == 0, sim.errors[1])
 done()

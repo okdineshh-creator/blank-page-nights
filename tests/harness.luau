@@ -207,7 +207,6 @@ function Harness.client(sim, player)
 	return get
 end
 
--- Counts checks: local check, done = Harness.checks("shop"). done() ends the script, with an error code if one failed.
 -- Brings a player through the barrier ahead: up to it, so that it bursts, then a few studs behind it. The next round begins.
 function Harness.onward(sim, person)
 	local run = person.run
@@ -220,6 +219,23 @@ function Harness.onward(sim, person)
 	end
 end
 
+-- Numbers to try without touching a file: "Level.later=1.6;Pay.power=0.05". Grind. in front means Content/Grind, else Config.
+function Harness.change(sim, changes)
+	local Config, grind = sim:need("ReplicatedStorage/Shared/Config"), sim:need("ReplicatedStorage/Shared/Content").grind
+	for path, value in string.gmatch(changes, "([%w%.]+)=([%d%.]+)") do
+		local names = string.split(path, ".")
+		local at, first = Config, 1
+		if names[1] == "Grind" then
+			at, first = grind, 2
+		end
+		for i = first, #names - 1 do
+			at = at[tonumber(names[i]) or names[i]]
+		end
+		at[tonumber(names[#names]) or names[#names]] = tonumber(value)
+	end
+end
+
+-- Counts checks: local check, done = Harness.checks("shop"). done() ends the script, with an error code if one failed.
 function Harness.checks(title)
 	local good, bad = 0, 0
 	local function check(what, ok, more)
