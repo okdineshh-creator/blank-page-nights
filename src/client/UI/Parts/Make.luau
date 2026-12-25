@@ -37,11 +37,26 @@ function Make.box(parent: Instance?, size: UDim2, position: UDim2?, props: Props
 	return Make.new("Frame", parent, all)
 end
 
+-- Roblox draws a line with sharp joints square at the corners, even around a circle. So what is round needs round joints
+local function joint(parent: Instance): Enum.LineJoinMode
+	local corner = parent:FindFirstChildOfClass("UICorner")
+	local bent = corner ~= nil and (corner.CornerRadius.Scale > 0 or corner.CornerRadius.Offset > 1)
+	return if bent then Enum.LineJoinMode.Round else Enum.LineJoinMode.Miter
+end
+local function bend(parent: Instance, radius: UDim): UICorner
+	local corner = Make.new("UICorner", parent, { CornerRadius = radius })
+	for _, line in parent:GetChildren() do
+		if line:IsA("UIStroke") then
+			line.LineJoinMode = joint(parent)
+		end
+	end
+	return corner
+end
 function Make.corner(parent: Instance, units: number): UICorner
-	return Make.new("UICorner", parent, { CornerRadius = UDim.new(0, Fit.px(units)) })
+	return bend(parent, UDim.new(0, Fit.px(units)))
 end
 function Make.round(parent: Instance): UICorner
-	return Make.new("UICorner", parent, { CornerRadius = UDim.new(0.5, 0) })
+	return bend(parent, UDim.new(0.5, 0))
 end
 -- smooths the edges of anything turned. Roblox leaves turned frames jagged without it
 function Make.smooth(parent: Instance): UICorner
@@ -52,7 +67,7 @@ end
 function Make.stroke(parent: Instance, color: Color3, thickness: number, alpha: number?): UIStroke
 	return Make.new("UIStroke", parent, {
 		Color = color, Thickness = math.max(1, thickness * Fit.unit), Transparency = 1 - (alpha or 1),
-		ApplyStrokeMode = Enum.ApplyStrokeMode.Border, LineJoinMode = Enum.LineJoinMode.Miter,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border, LineJoinMode = joint(parent),
 	})
 end
 -- outline around letters

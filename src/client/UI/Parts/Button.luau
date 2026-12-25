@@ -156,6 +156,10 @@ function Button.lines(b: TextButton, words: string, sub: string, size: number, o
 		end
 		return Make.word(row, kind, high, text, color, { Name = "Words" })
 	end
+	local foil = face:FindFirstChild("Foil") :: Frame?
+	if foil then
+		foil.Size = UDim2.fromScale(1, 0.53) -- on gold the first line stands on the light half and the second one on the dark half
+	end
 	-- the second line is smaller, so both stand a little lower to be in the middle together
 	return line(size * -0.88, size, o.icon, words, "number"), line(size * 0.12 + 1, size * 0.72, o.subIcon, sub, "label")
 end
