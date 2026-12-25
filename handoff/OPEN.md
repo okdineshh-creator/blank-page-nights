@@ -30,11 +30,11 @@ Done: the sneak peek (the owner likes it), the shots, and the whole film as one 
 
 ## 5. Known faults and limits
 - Training hill, seen in Studio with 16.4, to be mended for 16.6: the words on the stairs are cut by the edges of the steps (`src/world/Grinding.luau`, `Row01` needs about 1.55 instead of 0.75), and the words on the plates in front of the stations are turned by 90 degrees (`Stands.luau`, function `write`).
+- In 16.5 the collar of the robe can cover the face of a slim avatar (seen in Studio). Mended in the code, comes with the next version.
 - Whoever gets Deadweight or Halfpast in 16.5 gets them without their books. The code here has both books and hands a missing one over at the next join, so the next version mends it.
 - The town draws 700 to 1,000 objects in Studio, the goal for weak phones is 500.
 - One pause of 1.2 seconds in the first fight was seen once in Studio (16.4). Cause unknown.
 - Walls show plain stone in the published game on purpose, because Roblox's wall pictures failed there: `handoff/notes/published-vs-studio.md`.
-- Some links in `play/PUBLISH-STEPS.md` and `play/LOAD-INTO-STUDIO.md` point to a folder of the first account. The same files are in this repository.
 
 ## 6. Never seen in the real Studio or on a phone
 Bosses with the new rows of attacks, Aura Walk in motion, book pages, market, shop, boss bar, "You fell", the 28 nights, leaderboards with real players, two players on one server, a real purchase, saving over two servers, a real phone or tablet, a controller. The first Studio test of a new session should start there.

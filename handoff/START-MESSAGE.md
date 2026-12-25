@@ -12,5 +12,5 @@ How I want it:
 - Start with what stands at the top of handoff/OPEN.md, my ten devils go on beside it.
 - If this is a project, every part gets its own thread, at most two at the same time. This is a Pro plan, so waste no usage.
 - After every big change: a few plain lines, a picture or a film, and which file I should open.
-- Save to GitHub all the time, in small steps.
+- Save to GitHub all the time, in small steps. When the tests pass, bring your work into the default branch yourself, you do not have to ask me for that.
 ```
