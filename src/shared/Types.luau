@@ -49,6 +49,8 @@ export type Attack = {
 	stun: number?, -- seconds
 	lift: number?, -- a stunned enemy hangs this many studs in the air, moved by Kit.Ease.lift
 	slow: number?, -- 0.5 = half speed for 2 seconds
+	busy: number?, -- a beast's special: its own basics wait so many seconds, so that nothing cuts a long move off
+	grip: number?, -- a beast's special: whoever stands where it will land cannot walk or strike for so many seconds, from the start of the move
 	heal: number?, -- share of damage given back as health
 	summon: string?,
 	clip: string?, -- animation clip played by the attacker, default "attack"
