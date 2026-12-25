@@ -1,10 +1,12 @@
 --!strict
 -- Everything a look or effect file needs: local Kit = require(ReplicatedStorage.Shared.Kit)
+local Avatar = require(script.Avatar)
 local Sheet = require(script.Sheet)
 local Draw = require(script.Draw)
 local Cutscene = require(script.Cutscene)
 local Depth = require(script.Depth)
 
+export type Body = Avatar.Body
 export type Builder = Sheet.Builder
 export type Sheet = Sheet.Sheet
 export type Draw = Draw.Draw
@@ -22,7 +24,7 @@ return {
 	Floor = require(script.Floor),
 	Generic = require(script.Generic),
 	Cloth = require(script.Cloth),
-	Avatar = require(script.Avatar),
+	Avatar = Avatar,
 	Stroll = require(script.Stroll),
 	Legs = require(script.Legs),
 	Cutscene = Cutscene,

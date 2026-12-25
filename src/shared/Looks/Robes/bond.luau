@@ -19,7 +19,7 @@ return function(s: SheetModule.Builder, o: Wear)
 	s.colors.coal, s.colors.shade = COAL, SHADE:Lerp(o.main, 0.1)
 	s.colors.edge, s.colors.hot = o.main, o.light
 	local c, h, a, f = b.chest, b.hips, b.arm, b.fore
-	local hw, hh, hd = c.X / 2, c.Y / 2, c.Z / 2
+	local hw, hh, hd = c.X / 2, Avatar.shoulder(b), c.Z / 2
 	local burn: Opts = { mat = "neon", shadow = false }
 	local function lit(rot: { number }?): Opts
 		return { rot = rot, mat = "neon", shadow = false }
