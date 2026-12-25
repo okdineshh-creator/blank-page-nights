@@ -1,30 +1,40 @@
 # Load the newest version into Studio
 
-The newest file is `BlankPageNights-v15.rbxl`, in this folder. It is a complete place, so there is nothing to copy or paste. It does not touch the older game.
+The newest file is `BlankPageNights-v16.1.rbxl`, in this folder. It is a complete place, so there is nothing to copy or paste. It does not touch the older game.
 
 ## Is it the right file?
-As soon as Studio has opened it, **before you press Play**, you see the lobby as in `v15-what-you-see-first.jpg`. At the bottom a card says **Blank Page Nights, version 0.15.0**. If you see anything else, another file is open. While you play, the version stands small in the bottom left corner.
+As soon as Studio has opened it, **before you press Play**, you see the lobby as in `v16-what-you-see-first.jpg`. At the bottom a card says **Blank Page Nights, version 0.16.1**. If you see anything else, another file is open. While you play, the version stands small in the bottom left corner.
 
 ## Open and play
-1. Save `BlankPageNights-v15.rbxl` on your computer (Mac or Windows).
+1. Save `BlankPageNights-v16.1.rbxl` on your computer (Mac or Windows).
 2. In Roblox Studio choose **File > Open from File...** and pick it. It opens as its own place.
 3. Press **Play** (F5).
-4. Pick a grimoire and fight at once. Then pick a clan, follow the gold arrows to the forge, make your first beast, and break the barrier.
+4. Pick a grimoire. The first fight teaches attack, dodge and ultimate in slow motion, and you always win it. Then pick a clan, follow the gold arrows to the forge, make your first beast, and walk up to the first barrier: it opens by itself.
 
 If you have played an older version in Studio before, click **TEST** on the left edge and then **Start over** to see the new start.
 
 ## The one thing that helps us most
-Click **TEST** on the left edge, then **Check the whole game**. For about 4 minutes the game plays itself: the new start, every page, all six levels, a boss and the ultimate of every beast. Then a dark page shows the frame rate of each part and every error. **Send one screenshot of that page.** Your save comes back afterwards.
+Click **TEST** on the left edge, then **Check the whole game**. For about 5 minutes the game plays itself: the new start, every page, all six levels, a boss and the ultimate of every beast. Then a dark page shows the frame rate of each part and every error. **Send one screenshot of that page.** Your save comes back afterwards.
 
 ## Controls
-Your grimoire and your beast fight by themselves. Your own buttons go first: click or **F** casts the first spell, **Q** and **E** the two skills, **R** the beast's special, **G** the ultimate, **Space** or **Shift** dodges, **B** breaks the barrier. **WASD** walks.
+Your grimoire and your beast fight by themselves. Your own buttons go first: click or **F** casts the first spell, **Q** and **E** the two skills, **R** the beast's special, **G** the ultimate, **Space** or **Shift** dodges, **V** is the Aura Walk. **WASD** walks. Nobody has to hit a barrier any more.
 
-## What is new in version 15
-- **The forge has your new rules.** The same emblems with the same luck always make the same beast, and the page shows before you strike which rank you reach and how much luck the next one asks for. E asks for 140 % luck, D 200 %, C 300 %, B 400 %, A 600 %, S 1,500 %, SS 5,000 %. Three beasts in a row, then the forge rests, also while you are away: 5 minutes the first time, 15 the second time, then always 40, as you chose. Your sure first beast does not count. The chance of a devil stays exactly as it was, and 0 in level 1.
-- **The paid skip for 59 Robux is built:** 24 hours without rest, and 5 of 100 forges come out as S or SS on top. It stays hidden until it has its number from Creator Hub, like every other item.
-- **Ready for your ten devils.** Fights can wait for ultimates as long as in your videos, and effects can lift and pull the real enemies.
-- **Found in your real Studio and repaired:** the first land was paper white for a new player and its cliffs stayed white, round rings and spell signs got square corners, and the stone blocks on the walls vanished when you pressed Play.
-- **Every ultimate gives the camera back to the enemies,** and nothing of a broken barrier stays in the gate, on slow computers too.
+## New in 16.1
+- The two red lines that version 16 wrote into Output at every start are gone.
+- The power sign hangs free in front of every barrier, nothing cuts it any more.
+
+## What is new in version 16: your wishes of this morning
+- **Barriers break by themselves.** They crack while the wave dies and burst with the last enemy. Walk through, and the next wave comes. Stay, and the same enemies return after 25 seconds. You can go home between two waves at any time.
+- **Every level is one straight line** in all six lands: eight arenas behind each other, the main boss at the end, the last barrier leads into the next level.
+- **Every barrier shows the power you need** for the wave behind it, with the power icon, green, yellow or red for you. The same icon stands at the training stations.
+- **The first fight is longer and teaches.** Time nearly stops three times: attack, dodge, ultimate. You always win it, and your first beast comes right after.
+- **Real enemies instead of many.** The first waves have two big, strong ones. They get stronger first and more later.
+- **Harder, with a reason to train.** A new player wins the first wave and is then too weak for the second one. Train on the hill, sell, forge, come back. Measured with pretend players on the real server code: wave 2 after about 5 minutes, wave 3 after 6, the first boss after 8 to 10, level 2 after 16 to 21, the first rebirth after about an hour. After a lost fight the game says what makes you stronger.
+- **Bosses are a real fight.** At the recommended power, standing still and only pressing skills loses. Dodging the marked blows and using skills, grimoire and ultimate wins. The automatic fight does not dodge for you there. Much stronger players and devils still run through.
+- **Fewer, wider training stations.** A new player sees eight: four free ones in front (5x, 10x, 15x, 20x) and on the step behind them the four for Robux (40x, 60x, 80x, 100x). Every sign shows the number and the power icon. Strike when the ring closes: hot training pays up to three times as much. The numbers that pop up grow with the multiplier, and after one, two, three and four and a half minutes without a break an aura builds up around you. It gives no power, it only shows off.
+- **Aura Walk:** press V, or its button on a phone. Hands in the pockets, slow heavy steps, the ground lights up under them.
+
+New in version 15: the forge with your rules (same emblems and same luck make the same beast, three in a row, then 5, 15 and always 40 minutes of rest, the 59 Robux skip), the repairs from your real Studio.
 
 New in version 14: beasts that follow you home after a boss (Common 60 %, Uncommon 25 %, Rare 11 %, Legendary 4 %, the last boss of your first level always brings one), sounds and a clear picture for the speed run, the dark evening look from the first fight on, a forge that fits iPhones with a notch, barriers that open however late the map arrives, plain stone walls in the published game until Roblox has repaired its wall pictures.
 
@@ -33,7 +43,7 @@ New in version 13: the speed run itself (from four times the power a wave asks f
 New in versions 11 and 12: **Power Level Grinding** on the hill east of the lobby, evening light, the new start with the ten second fight and your first beast, three waves and then a boss, three shops to walk up to, three big leaderboards, daily rewards for 28 days, the bonus for playing with friends, the smooth cape.
 
 ## The TEST tab (Studio only, it does not exist in the live game)
-- **See a beast:** click **Next beast**, then **Go to level 1** and break the wall with **B** or a click.
+- **See a beast:** click **Next beast**, then **Go to level 1** and walk up to the first barrier.
 - **See the devil:** click **Next devil**. The Kid floats beside you and changes when the fight begins.
 - **See the daily looks and the friend bonus:** click **Next daily look** or **One more friend**.
 - **Speed run** puts you far ahead at the first barrier of level 1. From there it goes by itself.
@@ -46,13 +56,12 @@ New in versions 11 and 12: **Power Level Grinding** on the hill east of the lobb
 - **L** changes the time of day in the lobby. **K** plays a sample summon, **J** the long first one.
 
 ## What Output should say
-Open **View > Output**. About 3 seconds after Play there is a line `[Blank Page Nights] version 0.15.0`, then one line per part. `OK` means the part works, `LOOK Shop 0 of 26 items` is expected for now. Red text is a real problem, but the check page above collects it for you.
+Open **View > Output**. About 3 seconds after Play there is a line `[Blank Page Nights] version 0.16.1`, then one line per part. `OK` means the part works, `LOOK Shop 0 of 26 items` is expected for now. Red text is a real problem, but the check page above collects it for you.
 
 ## Test saving, sounds and shop
 Saving, sounds and the shop need a published place, and it can stay private. [PUBLISH-STEPS.md](/mnt/project-files/blank-page-nights-play/PUBLISH-STEPS.md) has every click in the right order: **step 3** makes the private game, **step 6** puts a newer file over it (**File > Publish As**, then **Overwrite**, so that you never end up with two games). Only step 10 opens it to players, and that is your decision alone.
 
 ## Known gaps
-- Two devils are in the game, the Infernal Overlord and Naberius. More come after the release.
+- Three devils are in the game: the Infernal Overlord, Naberius and Deadweight, the first of your own ten. The other nine come one by one.
 - The shop needs numbers from Creator Hub. In Studio every item can be tried for free.
-- **Version 14 was played in your real Studio** as a new player, from the grimoire to wave 4: everything worked, without one red line. It ran at about 50 pictures a second in town and in fights, and 26 for a moment while a wall breaks. What was found there is repaired in this version.
-- **This version itself** has passed on our test machine only: 32 tests with whole runs, among them the speed run, the devils and every grimoire, every page, the forge from the first emblem to the beast, 20 pretend players at once, payments, old saves, two servers and a crash. A phone and real saving still need a look.
+- **This version** has passed on our test machine only: 36 tests with whole runs from the first grimoire to the first rebirth, both bosses of level 1 fought with and without dodging, the speed run, the devils, every page, 20 pretend players at once, payments, old saves, two servers and a crash. Version 15 was played in your real Studio this morning at 08:18 without one red or yellow line. How smooth it feels when a barrier bursts, a phone and real saving still need a look.
