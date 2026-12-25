@@ -218,8 +218,37 @@ local function say(foe: any, word: string, chance: number, gap: number, volume: 
 	})
 end
 
+-- You can hear when to dodge a boss: a wind rises and breaks off in the moment of the blow.
+local RISE = { swell = 1, low = 0.7, high = 1.4, gap = 0.3 } -- seconds boss.rise swells at its own pitch, how low and high it may be, and the time between two
+local rose = 0
+local function rise(foe: any, hitAt: number?)
+	local now = os.clock()
+	local left = (hitAt or 0) - Workspace:GetServerTimeNow()
+	if left < 0.3 or now - rose < RISE.gap then
+		return
+	end
+	rose = now
+	local pitch = math.clamp(RISE.swell / left, RISE.low, RISE.high)
+	task.delay(math.max(0, left - RISE.swell / pitch), function()
+		if Run.enemies[foe.id] == foe then
+			Sound.play("boss.rise", { pitch = pitch, at = foe.pos + Vector3.new(0, 6, 0) })
+		end
+	end)
+end
+
+-- After a great row of blows a boss is tired for a moment: now is the time to strike.
+local function onOpen(e: any)
+	if e.foe then
+		Sound.duck(0.8)
+		Sound.play("boss.open", { at = e.foe.pos + Vector3.new(0, 6, 0) })
+	end
+end
+
 local function onWarn(e: any)
 	local foe = e.foe
+	if foe and foe.boss then
+		rise(foe, e.hitAt)
+	end
 	if not foe then
 		return
 	elseif foe.kind == "knight" then
@@ -455,6 +484,9 @@ function Heard.step(at: Vector3)
 	if stride % 2 == 0 then
 		Sound.play("me.cloth", { at = at })
 	end
+	if Sound.ago("stroll.step") < 1 then
+		return -- the proud walk has steps of its own
+	end
 	if Sound.play("step." .. (GROUND[Run.area or HUB] or "stone"), { at = at }) then
 		local character = me.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -490,6 +522,7 @@ function Heard.start(fx: any)
 		mood("calm")
 	end)
 	Run.on("warn", onWarn)
+	Run.on("open", onOpen)
 	Run.on("hit", onHit)
 	Run.on("die", onDie)
 	Run.on("spawn", onSpawn)

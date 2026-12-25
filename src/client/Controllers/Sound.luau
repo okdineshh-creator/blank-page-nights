@@ -15,8 +15,12 @@ type Options = {
 	step: number?, heavy: boolean?, -- combo step: the second is higher, the heavy one deep with a thump under it
 	seconds: number?, -- only for sounds made to go on, like fire.crackle: this long, then they fade out. Asked for again before that, they simply go on
 }
-type Voice = { sound: Sound, spot: Attachment, id: string, name: string, free: number, weight: number, at: any?, long: number?, born: number, pitch: number, loud: number, high: number, held: number }
-type Deck = { name: string, layers: { [string]: Sound }, loud: { [string]: number }, mood: string, on: boolean, going: boolean }
+type Voice = { sound: Sound, spot: Attachment, id: string, name: string, free: number, weight: number, at: any?, long: number?, born: number, pitch: number, loud: number, high: number, held: number, tune: boolean }
+type Deck = {
+	name: string, layers: { [string]: Sound }, loud: { [string]: number }, mood: string, on: boolean, going: boolean,
+	from: number, length: number, -- where the song lies in its file, and how long it is before it begins again
+	at: number, base: number?, told: number, stuck: number, -- where it is now, see follow
+}
 type Air = { name: string, sound: Sound, loud: number }
 type Kept = { sound: Sound, there: boolean, lost: boolean, since: number }
 
@@ -32,6 +36,7 @@ local RISE = 0.3 -- and for a quiet long one, like a hum or a fire, to be there
 local FAR = 220 -- studs. Nothing is heard from further away
 local NEAR = 34 -- full loudness up to here
 local AIR = 0.75 -- how loud the background life of a place is
+local HELD = 0.35 -- seconds. This long after the last Sound.slow the tape runs at its usual speed again
 local OPEN = 36 -- voices that are kept, each with the file it played last. To open another file costs a moment, and a hit cannot wait
 local LATEST = 25 -- seconds. If a file has not said by then that it has arrived, its sounds are played all the same
 
@@ -45,6 +50,8 @@ local effects: SoundGroup, music: SoundGroup
 local home, homeMood = "", "calm" -- the music of the place you are in
 local quietTill, stillTill, breathTill, still = 0, 0, 0, 1
 local levels: { [string]: { volume: number, pitch: number } } = {} -- see Sound.level
+local tape = { music = 1, effects = 1, till = 0, now = 1 } -- see Sound.slow
+local lesson = { on = false, till = 0, beat = 0 } -- see Sound.lesson
 
 -- ───────────────────────── settings and files ─────────────────────────
 
@@ -155,7 +162,7 @@ local function newVoice(): Voice
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
 	sound.SoundGroup = effects
 	sound.Parent = spot
-	local voice: Voice = { sound = sound, spot = spot, id = "", name = "", free = 0, weight = 0, at = nil, long = nil, born = 0, pitch = 1, loud = 1, high = 1, held = 0 }
+	local voice: Voice = { sound = sound, spot = spot, id = "", name = "", free = 0, weight = 0, at = nil, long = nil, born = 0, pitch = 1, loud = 1, high = 1, held = 0, tune = false }
 	table.insert(voices, voice)
 	return voice
 end
@@ -354,7 +361,8 @@ local function start(name: string, options: Options?): boolean
 	if not voice then
 		return false
 	end
-	local pitch = pitchOf(name, entry, o, since) * what.pitch
+	-- On a slowed tape a clean note goes down with the music, and all else as far as Sound.slow says.
+	local pitch = pitchOf(name, entry, o, since) * what.pitch * (if entry.tune then tape.now elseif place and now < tape.till then tape.effects else 1)
 	lastPlayed[name] = now
 	local cut, take = pickCut(real, entry.cuts)
 	local late = if real == what.name then Sounds.late[name] else nil
@@ -374,7 +382,8 @@ local function start(name: string, options: Options?): boolean
 	voice.long, voice.held = nil, 0
 	if entry.long then
 		local level = levels[name]
-		voice.long, voice.pitch = sound.Volume, pitch
+		voice.tune = entry.tune == true
+		voice.long, voice.pitch = sound.Volume, if voice.tune then pitch / tape.now else pitch
 		voice.loud, voice.high = if level then level.volume else 1, if level then level.pitch else 1
 		voice.born = if soft then now else now - RISE
 		sound.Volume, sound.PlaybackSpeed = if voice.born == now then 0 else sound.Volume * voice.loud, pitch * voice.high
@@ -385,6 +394,10 @@ local function start(name: string, options: Options?): boolean
 	sound:Play()
 	if heavy and real ~= "heavy" then
 		Sound.play("heavy", { at = o.at })
+	end
+	for _, more in entry.also or {} do -- built out of several sounds
+		local with: Options = { at = o.at, pitch = (o.pitch or 1) * (more.pitch or 1), volume = (o.volume or 1) * (more.volume or 1) }
+		task.delay(more.at, Sound.play, more.name, with)
 	end
 	return true
 end
@@ -417,6 +430,11 @@ function Sound.play(name: string, options: Options?): boolean
 		end
 	end
 	return start(name, options)
+end
+
+-- Seconds since a sound was played last.
+function Sound.ago(name: string): number
+	return os.clock() - (lastPlayed[name] or -math.huge)
 end
 
 -- Ends a sound that goes on, before its seconds are over.
@@ -494,7 +512,8 @@ local function newDeck(name: string, mood: string): Deck?
 	if not from or idOf(from.file) == "" then
 		return nil
 	end
-	local deck: Deck = { name = name, layers = {}, loud = {}, mood = mood, on = true, going = false }
+	local calm = from.layers.calm
+	local deck: Deck = { name = name, layers = {}, loud = {}, mood = mood, on = true, going = false, from = calm[1], length = calm[2] - calm[1], at = 0, told = 0, stuck = 0 }
 	local all: { Instance } = {}
 	for layer, region in from.layers do
 		local sound = newLoop(name .. "." .. layer, from.file, region, music)
@@ -513,6 +532,28 @@ local function newDeck(name: string, mood: string): Deck?
 	return deck
 end
 
+-- Where the song is now. The time Roblox tells for a sound moves in little jumps, so ours runs by itself and is only
+-- led by it. Whether that time counts from the start of the file or of our piece of it shows when the song begins.
+local function follow(deck: Deck, dt: number)
+	local told = deck.layers.calm.TimePosition
+	deck.stuck = if told == deck.told then deck.stuck + dt else 0
+	deck.told = told
+	if deck.stuck > 0.5 then
+		deck.base = nil -- it does not play
+		return
+	end
+	if not deck.base then
+		if told <= 0.02 or told == deck.from then
+			return -- not a sound of it yet
+		end
+		deck.base = if told > deck.from - 0.3 then deck.from else 0
+	end
+	local real = (told - (deck.base or 0)) % deck.length
+	local at = deck.at + dt * tape.now
+	local off = (real - at + deck.length / 2) % deck.length - deck.length / 2
+	deck.at = (if math.abs(off) > 0.25 then real else at + off * (1 - math.exp(-dt * 2))) % deck.length
+end
+
 local function fadeDecks(dt: number)
 	local top = decks[#decks]
 	local late = top ~= nil and top.on and not top.going -- the new music is still loading: the one before it goes on until then
@@ -529,7 +570,11 @@ local function fadeDecks(dt: number)
 			loud += math.clamp(goal - loud, -dt / FADE, dt / FADE)
 			deck.loud[layer] = loud
 			sound.Volume = (track.volume or 0.5) * SONG * loud
+			sound.PlaybackSpeed = tape.now
 			heard = heard or loud > 0
+		end
+		if deck.going then
+			follow(deck, dt)
 		end
 		if not deck.on and not heard then
 			for _, sound in deck.layers do
@@ -597,10 +642,25 @@ function Sound.music(name: string?, mood: string?)
 	end
 	switch(name, mood or "calm")
 end
+-- The song that is on now and how many seconds of it have been played. For everything that wants to keep its beat.
+function Sound.song(): (string?, number)
+	local top = decks[#decks]
+	if top and top.on and top.going and top.base then
+		return top.name, top.at
+	end
+	return nil, 0
+end
 
 -- Music steps back for a moment, so a big sound has room.
 function Sound.duck(seconds: number)
 	quietTill = math.max(quietTill, os.clock() + seconds)
+end
+
+-- As if somebody held back the tape: the music gets slower and deeper and stands in a great hall. 1 is the usual speed,
+-- 0.85 a proud walk, 0.7 deep slow motion. `effects` does the same to all that happens in the world from now on.
+-- Say it again in every frame while it lasts, then nobody can forget to end it.
+function Sound.slow(speed: number, effects: number?)
+	tape.music, tape.effects, tape.till = speed, effects or 1, os.clock() + HELD
 end
 
 -- ───────────────────────── start ─────────────────────────
@@ -612,8 +672,41 @@ local function group(name: string): SoundGroup
 	return g
 end
 
+-- Slow motion while somebody learns something: the world sinks away with a dark breath, your heart beats while it lasts,
+-- and with a rush everything runs on again. Say it in every frame while it lasts, nothing else is needed.
+function Sound.lesson()
+	local now = os.clock()
+	Sound.slow(0.7, 0.75)
+	if not lesson.on then
+		lesson.on, lesson.beat = true, now + 0.6
+		Sound.play("slow.in")
+	elseif now >= lesson.beat then
+		lesson.beat = now + 0.95
+		Sound.play("me.heart", { volume = 1.5 })
+	end
+	lesson.till = now + 0.2
+end
+
+local low: EqualizerSoundEffect, hall: ReverbSoundEffect
+local function slowTape(dt: number)
+	local goal = if os.clock() < tape.till then tape.music else 1
+	tape.now += (goal - tape.now) * (1 - math.exp(-dt * 5))
+	if math.abs(goal - tape.now) < 0.001 then
+		tape.now = goal
+	end
+	local deep = math.clamp((1 - tape.now) / 0.15, 0, 1)
+	low.Enabled, hall.Enabled = deep > 0, deep > 0 and not light() -- the hall is too much for a weak phone
+	low.LowGain, low.HighGain = 4 * deep, -5 * deep
+	hall.WetLevel = -40 + 30 * deep
+end
+
 local quiet = 1
 local function every(dt: number)
+	slowTape(dt)
+	if lesson.on and os.clock() > lesson.till then
+		lesson.on = false
+		Sound.play("slow.out")
+	end
 	still = if os.clock() < stillTill then math.max(0, still - dt * 40) else math.min(1, still + dt * 1.6)
 	fadeDecks(dt)
 	fadeAirs(dt)
@@ -633,7 +726,7 @@ local function every(dt: number)
 			v.loud += ((if level then level.volume else 1) - v.loud) * near
 			v.high += ((if level then level.pitch else 1) - v.high) * near
 			v.sound.Volume = v.long * v.loud * math.clamp((now - v.born) / RISE, 0, 1) * math.clamp((v.free - now) / FADE, 0, 1) * math.clamp((now - v.held) / 0.4, 0, 1)
-			v.sound.PlaybackSpeed = v.pitch * v.high
+			v.sound.PlaybackSpeed = v.pitch * v.high * (if v.tune then tape.now else 1)
 			if v.free <= now then
 				v.sound:Stop()
 				v.long = nil
@@ -645,6 +738,9 @@ end
 
 function Sound.start()
 	effects, music = group("Effects"), group("Music")
+	low, hall = Instance.new("EqualizerSoundEffect"), Instance.new("ReverbSoundEffect")
+	low.MidGain, low.Enabled, low.Parent = 0, false, music
+	hall.DecayTime, hall.DryLevel, hall.Enabled, hall.Parent = 2.4, 0, false, music
 	RunService.Heartbeat:Connect(every)
 	for _, file in { "bpn-effects-1", "bpn-effects-5", "bpn-effects-6", "bpn-effects-2", "bpn-effects-4", "bpn-effects-3" } do -- the most needed first
 		local id = idOf(file)

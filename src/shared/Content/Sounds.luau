@@ -16,6 +16,7 @@ export type Entry = {
 	tune: boolean?, -- a clean note, so its pitch does not wander
 	reach: number?, -- heard this many times further than others
 	spare: string?, -- the sound that plays while the file above is not uploaded
+	also: { { at: number, name: string, pitch: number?, volume: number? } }?, -- and these with it, `at` seconds later
 }
 export type Track = {
 	file: string, volume: number,
@@ -311,6 +312,15 @@ local effects2: Rows = {
 	["old.ladyFrostpane.end"] = { file = "bpn-effects-2", cuts = { { 282.37, 284.59 } }, most = 1, weight = 6 },
 	["blot.come"] = { file = "bpn-effects-2", cuts = { { 61.44, 61.96 }, { 62.08, 62.6 }, { 62.72, 63.24 } }, volume = 0.8, most = 4, gap = 0.099, chain = 0.5 }, -- pieces of any.bubble
 	["blot.bite"] = { file = "bpn-effects-2", cuts = { { 46.88, 47.4 }, { 47.52, 48.04 } }, pitch = 1.5, volume = 0.6, most = 2, gap = 0.099 }, -- pieces of any.bite
+	["aura.bass"] = { file = "bpn-effects-2", cuts = { { 26.96, 28.58 } }, pitch = 0.913, volume = 0.85, most = 2, gap = 0.1, weight = 2, tune = true }, -- pieces of any.boom.big
+	["aura.tap"] = { file = "bpn-effects-2", cuts = { { 24.88, 25.8 }, { 25.92, 26.84 } }, pitch = 0.99, volume = 0.72, most = 2, gap = 0.1, weight = 2, tune = true }, -- pieces of any.boom
+	["aura.step"] = { file = "bpn-effects-2", cuts = { { 120.17, 121.29 } }, pitch = 1.92, volume = 0.8, most = 2, weight = 3, tune = true, also = { { at = 0.52, name = "any.boom.big", pitch = 0.913, volume = 0.9 }, { at = 0.52, name = "library.down", pitch = 1, volume = 0.6 } } }, -- pieces of library.hush
+	["aura.full"] = { file = "bpn-effects-2", cuts = { { 120.17, 121.29 } }, volume = 1, most = 1, weight = 6, tune = true, also = { { at = 1, name = "any.boom.big", pitch = 0.913, volume = 1.1 }, { at = 1, name = "library.down", pitch = 0.75, volume = 0.9 }, { at = 1.02, name = "any.bell.big", volume = 0.6 } } }, -- pieces of library.hush
+	["boss.rise"] = { file = "bpn-effects-2", cuts = { { 120.17, 121.29 } }, volume = 0.75, most = 2, gap = 0.2, weight = 3, tune = true }, -- pieces of library.hush
+	["boss.open"] = { file = "bpn-effects-2", cuts = { { 19.18, 21.8 } }, pitch = 1.5, volume = 0.8, most = 1, gap = 0.5, weight = 4, tune = true, also = { { at = 0.12, name = "any.heave", pitch = 0.7, volume = 1.4 } } }, -- pieces of any.bell.big
+	["slow.in"] = { file = "bpn-effects-2", cuts = { { 153.21, 154.33 } }, pitch = 0.8, volume = 1.6, most = 1, gap = 0.5, weight = 3, also = { { at = 0, name = "library.down", pitch = 1.3, volume = 0.35 } } }, -- pieces of any.dark
+	["slow.out"] = { file = "bpn-effects-2", cuts = { { 120.17, 121.29 } }, pitch = 2.4, volume = 0.8, most = 1, gap = 0.5, weight = 3 }, -- pieces of library.hush
+	["stroll.on"] = { file = "bpn-effects-2", cuts = { { 10.54, 11.36 }, { 11.48, 12.3 } }, pitch = 0.62, volume = 1.2, most = 1, gap = 0.3, weight = 2, tune = true, also = { { at = 0.2, name = "any.dark", pitch = 0.6, volume = 0.9 } } }, -- pieces of any.breath
 	["ashimp.step"] = { file = "bpn-effects-2", cuts = { { 175.43, 175.61 }, { 175.73, 175.91 }, { 176.03, 176.21 } }, most = 3, gap = 0.07, pitch = 1.14, volume = 0.9 }, -- pieces of foe.step
 	["gloombat.step"] = { file = "bpn-effects-2", cuts = { { 175.43, 175.61 }, { 175.73, 175.91 }, { 176.03, 176.21 } }, most = 3, gap = 0.07, pitch = 1.24, volume = 0.9 }, -- pieces of foe.step
 	["old.halfpast.stop"] = { file = "bpn-effects-2", cuts = { { 121.41, 122.13 } }, weight = 5, pitch = 0.8 }, -- pieces of library.snap
@@ -555,6 +565,9 @@ local effects4: Rows = {
 	["blot.chirp"] = { file = "bpn-effects-4", cuts = { { 377.39, 378.81 }, { 378.93, 380.35 } }, pitch = 1.6, volume = 1.1, most = 1, gap = 1.2 }, -- pieces of imp.kid
 	["blot.jump"] = { file = "bpn-effects-4", cuts = { { 287.73, 288.25 }, { 288.37, 288.89 }, { 289.01, 289.53 } }, pitch = 1.4, volume = 0.5, most = 2, gap = 0.099 }, -- pieces of imp.dart
 	["ground.sound"] = { file = "bpn-effects-4", cuts = { { 38.774, 42.7195 } }, pitch = 0.75, volume = 1.1, most = 1, long = true }, -- pieces of seal.hum
+	["aura.hum"] = { file = "bpn-effects-4", cuts = { { 38.774, 42.7195 } }, pitch = 0.5, volume = 2.1, most = 1, long = true, tune = true }, -- pieces of seal.hum
+	["stroll.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, pitch = 0.94, volume = 0.6, most = 2, gap = 0.1 }, -- pieces of devil.step
+	["stroll.hum"] = { file = "bpn-effects-4", cuts = { { 38.774, 42.7195 } }, pitch = 0.5, volume = 1, most = 1, long = true, tune = true }, -- pieces of seal.hum
 	["cinderhound.gallop"] = { file = "bpn-effects-4", cuts = { { 250.89, 253.01 } }, most = 1, weight = 3, pitch = 1.26, volume = 0.9 }, -- pieces of andras.gallop
 	["cinderhound.howl"] = { file = "bpn-effects-4", cuts = { { 247.85, 250.77 } }, most = 1, weight = 5, pitch = 1.26, volume = 0.9 }, -- pieces of andras.howl
 	["ashimp.cry"] = { file = "bpn-effects-4", cuts = { { 280.94, 281.91 }, { 282.03, 283 }, { 283.12, 284.09 } }, most = 2, gap = 0.2, pitch = 1.14, volume = 0.9 }, -- pieces of imp.cry
