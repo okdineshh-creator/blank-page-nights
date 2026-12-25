@@ -19,6 +19,7 @@ local Air = require(Areas.Air)
 local Content = require(Shared.Content)
 local Paint = require(Areas.Paint)
 local Theme = require(Shared.Theme)
+local Ways = require(Areas.Ways)
 local Kit = require(script.Kit)
 local Land = require(script.Land)
 local Pattern = require(script.Pattern)
@@ -70,6 +71,17 @@ local function hidden(parent: Instance, name: string, size: Vector3, cf: CFrame)
 	local p = part(parent, name, size, cf)
 	p.Transparency, p.CastShadow = 1, false
 	return p
+end
+
+-- where characters appear, until the server has their save and moves them. Without it Roblox drops them at 0, 100, 0
+local function spawnPlace(parent: Instance, size: Vector3, cf: CFrame)
+	local p = Instance.new("SpawnLocation")
+	p.Name = "spawn"
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.Transparency, p.Neutral, p.Duration = 1, true, 0
+	p.Size, p.CFrame = size, cf
+	p.Parent = parent
 end
 
 local function draw(parent: Instance, s: Kit.Shape, move: CFrame)
@@ -185,12 +197,60 @@ local function folder(parent: Instance, class: string, name: string): any
 	return f
 end
 
+-- ───────────── where people walk ─────────────
+local FRONT = 16 -- in front of this z nobody fights. Behind it the camera would jump at every pillar that is solid
+local THICK, KNEE, HEAD = 3, 1.7, 5 -- studs: what counts as thick, what one steps over, what one walks under
+
+local function extents(s: Kit.Shape): (number, number, number)
+	local r, u, b, h = s.cf.RightVector, s.cf.UpVector, s.cf.LookVector, s.size / 2
+	return math.abs(r.X) * h.X + math.abs(u.X) * h.Y + math.abs(b.X) * h.Z, math.abs(r.Y) * h.X + math.abs(u.Y) * h.Y + math.abs(b.Y) * h.Z,
+		math.abs(r.Z) * h.X + math.abs(u.Z) * h.Y + math.abs(b.Z) * h.Z
+end
+
+-- nobody walks through a tower or a trunk: what stands still, thick and as high as a body is solid
+local function firm(w: Kit.Kit)
+	for _, s in w.shapes do
+		local at = s.cf.Position
+		local _, high = extents(s)
+		if s.mover == 0 and not (s.fine or s.far) and s.a == 1 and s.mat ~= "neon" and s.cf.UpVector.Y > 0.9 and at.Z > FRONT and math.abs(at.X) < 100 then
+			s.solid = s.solid or (math.min(s.size.X, s.size.Z) >= THICK and at.Y - high < KNEE and at.Y + high > HEAD)
+		end
+	end
+end
+
+-- what stands in the way in the square, for the gold arrows
+local function ways(w: Kit.Kit): string
+	local list = {}
+	local function add(cf: CFrame, x: number, z: number)
+		local look = cf.LookVector
+		table.insert(list, { cf.Position.X, cf.Position.Z, math.atan2(look.X, look.Z), x, z })
+	end
+	for _, m in w.marks do
+		if m.name == "edge" and m.cf.Position.Z > 12 and m.cf.Position.X < 120 then
+			add(m.cf, m.size.X / 2, m.size.Z / 2)
+		end
+	end
+	for _, s in w.shapes do
+		local at = s.cf.Position
+		local x, high, z = extents(s)
+		if s.solid and at.Z > FRONT and at.X < 106 and at.Y + high > KNEE and at.Y - high < HEAD then
+			if s.cf.UpVector.Y > 0.99 then
+				add(s.cf, s.size.X / 2, s.size.Z / 2)
+			else
+				add(CFrame.new(at), x, z)
+			end
+		end
+	end
+	return Ways.write(list, 0, 70)
+end
+
 -- One area: its model, and its skyline.
 function Build.area(id: string): (Model, Model)
 	local look = require((Areas :: any)[id]) :: any
 	local w = Kit.new(look.seed)
 	local plan = require((script :: any)[id]) :: (Kit.Kit) -> ()
 	plan(w)
+	firm(w)
 	local at = Plan.order(w)
 	local origin = Content.area[id].origin
 	local move = CFrame.new(origin.x, 0, origin.z)
@@ -202,6 +262,10 @@ function Build.area(id: string): (Model, Model)
 	-- always there on every phone, so nobody falls while the rest is still loading
 	local floor = folder(model, "Model", "Floor")
 	floor.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	if id == Content.areas[1].id then
+		local text = folder(floor, "StringValue", "Ways")
+		text.Value = ways(w)
+	end
 	local homes: { [string]: Instance } = {}
 	for _, name in { "Main", "Detail", "Move", "Named", "Spots" } do
 		homes[name] = folder(model, "Folder", name)
@@ -289,6 +353,8 @@ function Build.area(id: string): (Model, Model)
 	for _, m in w.marks do
 		if m.name == "floor" or m.name == "edge" then
 			hidden(floor, m.name, m.size, move * m.cf).CanCollide = true
+		elseif m.name == "spawn" then
+			spawnPlace(floor, m.size, move * m.cf)
 		elseif m.name == "barrier" then
 			hidden(sealOf(m.seal), "Wall", m.size, move * m.cf).CanCollide = true
 		else

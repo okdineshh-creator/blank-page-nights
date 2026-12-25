@@ -73,17 +73,20 @@ function Realm.marks(w: W, yard: boolean)
 	w:mark("floor", 0, -2, -120, { 420, 4, 276 })
 	if yard then
 		w:mark("floor", 0, -2, 64, { 130, 4, 100 })
-		w:fence({ { 30, 15 }, { 48, 24 }, { 54, 52 }, { 48, 84 }, { 28, 102 }, { 0, 107 }, { -28, 102 }, { -48, 84 }, { -54, 52 }, { -48, 24 }, { -30, 15 } })
+		w:fence({ { 30, 15 }, { 30, 28 }, { 49, 28 }, { 54, 52 }, { 48, 84 }, { 28, 102 }, { 0, 107 }, { -28, 102 }, { -48, 84 }, { -54, 52 }, { -49, 28 }, { -30, 28 }, { -30, 15 } })
 	end
-	-- the middle court, with three openings
+	-- the middle court, with three openings. Its first corners lie behind the feet of the great gate
 	for side = -1, 1, 2 do
-		w:fence({ { side * 30, 13 }, { side * 57.5, 13 }, { side * 57.5, -49 } })
+		w:fence({ { side * 30, 16 }, { side * 30, -7 }, { side * 57.5, -7 } })
+		w:fence({ { side * 57.5, 2 }, { side * 57.5, -49 } })
 		w:fence({ { side * 57.5, -71 }, { side * 57.5, -117.5 }, { side * 11, -117.5 } })
 		-- the side courts
 		w:fence({ { side * 57.5, -2 }, { side * 84, 2 }, { side * 146, 2 }, { side * 176, -28 }, { side * 176, -92 }, { side * 146, -122 }, { side * 84, -122 }, { side * 57.5, -117.5 } })
 		-- the far court
 		w:fence({ { side * 57.5, -117.5 }, { side * 61, -142 }, { side * 61, -206 }, { side * 42, -226 }, { side * 13, -226 } })
 	end
+	-- a few steps behind the last seal, so nobody runs over the edge while the next level loads
+	w:fence({ { -13, -226 }, { -13, -246 }, { 13, -246 }, { 13, -226 } })
 end
 
 -- ───────────── the duel rings ─────────────

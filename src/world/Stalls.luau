@@ -26,6 +26,7 @@ local function frame(w: W, post: string, front: string, top: string)
 	end
 	w:on(13, 3.3, 2.4, 0, 0, -2.6, front, { solid = true })
 	w:on(13.9, 0.5, 3.3, 0, 3.3, -2.6, top)
+	w:mark("edge", 0, 6, 0.9, { 13.4, 12, 9.4 }) -- only the keeper stands behind the counter
 end
 
 -- the board over the counter that says what this stall is for. It can be read from the other end of the square
