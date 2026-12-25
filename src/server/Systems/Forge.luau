@@ -262,6 +262,17 @@ local function reborn(person: Person)
 	end
 end
 
+-- A devil brings its own grimoire. Whoever forged one before that book was written gets it the next time they come in.
+local function owed(person: Person)
+	local profile = person.profile
+	for devil, book in Grind.Beast.books do
+		if profile.beasts[devil] and not profile.books[book] then
+			Pay.book(profile, book)
+			Link.toast(person.player, `{Content.beast[devil].name} brought you its grimoire, {Content.book[book].name}!`, "good")
+		end
+	end
+end
+
 function Forge.start()
 	local function on(name: string, fn: (Person, ...any) -> ())
 		Link.on(name, function(player, ...)
@@ -275,6 +286,7 @@ function Forge.start()
 	on("ForgeWork", work)
 	on("Enhance", enhance)
 	People.onJoin(reborn)
+	People.onJoin(owed)
 	People.onChange(reborn)
 	-- a beaten wild beast leaves a drop of Lucky Ink
 	Runs.onWin(function(person, _area, info)
