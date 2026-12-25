@@ -165,7 +165,8 @@ local function server(jobId)
 	return sim, sim:need(Systems .. "People"), sim:need(Systems .. "Pay")
 end
 local turn = 0 -- how many chances were drawn since a listener was called
-local function falls(person, captain, level, phase)
+local function falls(person, captain, level, phase, soon) -- soon = right after the last one, nil = the rest is over
+	person.profile.followAt = if soon then person.profile.followAt else 0
 	for _, fn in hooks do
 		turn = 0
 		fn(person, { kind = "boss", content = "crackbell", role = "boss", boss = true, captain = captain, x = 4, z = -60, last = true }, { level = level, bonus = 0, phase = phase or "fight" })
@@ -257,6 +258,22 @@ do
 	end
 	check("with every star it fills the Ultra Luck bar instead", own.star == most and said[#said].fields.full == true and a.profile.ultraBar > 0)
 
+	-- strong players run through weak levels in seconds: after one has come, all bosses bring nobody for a while
+	local rest, came = Tiers.rest, a.profile.follows
+	falls(a, true, 3, nil, true)
+	falls(a, false, 9, nil, true)
+	check("then there is a rest", a.profile.follows == came and Tiers.wait(a.profile, sim.env.workspace:GetServerTimeNow()) > rest - 60)
+	a.profile.followAt -= rest - 30
+	falls(a, true, 3, nil, true)
+	check("nobody comes before it is over", a.profile.follows == came)
+	a.profile.followAt -= 31
+	falls(a, true, 3, nil, true)
+	check("and then the next one can", a.profile.follows == came + 1)
+	falls(b, true, 3)
+	local other = b.profile.follows
+	falls(b, true, 3, nil, true)
+	check("nothing bought makes the rest shorter", b.profile.follows == other)
+
 	-- somebody who lies on the ground gets nobody, and falling later takes nobody away
 	local count = #said
 	legend(3)
@@ -265,6 +282,7 @@ do
 	sim:run(2)
 	local errors = Harness.real and Harness.real(sim) or sim.errors
 	check("no errors", #errors == 0, errors[1])
+	a.profile.followAt = 1234567
 	sim:leave(poor)
 	sim:leave(rich)
 	sim:run(6)
@@ -276,6 +294,7 @@ do
 	sim:run(2)
 	local p = People.get(again).profile
 	check("it is still there on the next server", p.beasts.colossus ~= nil and p.beasts.colossus.level == 7 and p.beast == "colossus" and p.follows > 0)
+	check("and so is the rest: coming back does not end it", p.followAt == 1234567, p.followAt)
 end
 
 -- ───────────── on the phone ─────────────

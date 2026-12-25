@@ -51,4 +51,7 @@ return {
 	beasts = if whole then beasts else {}, -- who is in the game, the common ones first
 	-- how often one follows you at all, in percent for every boss that falls: in the middle of a level, and the last one
 	chance = { mid = 6, captain = 14 } :: { [string]: number },
+	-- and seconds until the next one can follow. Strong players run through weak levels in seconds, and without a rest the
+	-- bosses there would bring one every minute
+	rest = 600,
 }

@@ -1,7 +1,7 @@
 --!strict
 -- Gloom Bat, an Uncommon beast that follows players home after boss fights. See init.luau beside this file.
 return {
-	open = false,
+	open = true,
 	id = "gloombat", name = "Gloom Bat", title = "Only there when it likes", element = "ink", tier = "uncommon", area = "kilnDeep",
 	about = "Its wings are torn and the dark shows through. That is how it hides",
 	basic = { id = "gloombat.basic", name = "Wing Rake", shape = "bolt", speed = 95, damage = 0.5, cooldown = 1.2 },

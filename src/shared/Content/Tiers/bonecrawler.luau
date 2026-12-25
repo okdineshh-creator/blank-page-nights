@@ -1,7 +1,7 @@
 --!strict
 -- Bone Crawler, an Uncommon beast that follows players home after boss fights. See init.luau beside this file.
 return {
-	open = false,
+	open = true,
 	id = "bonecrawler", name = "Bone Crawler", title = "Carries its own wall", element = "earth", tier = "uncommon", area = "kilnDeep",
 	about = "Its skull cracked on the first day. Nothing has got through since",
 	basic = { id = "bonecrawler.basic", name = "Skull Butt", shape = "bolt", speed = 65, damage = 0.6, cooldown = 1.5 },

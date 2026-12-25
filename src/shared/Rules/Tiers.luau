@@ -7,6 +7,7 @@ export type Follower = { id: string, tier: string, units: number }
 
 local Tiers = {}
 Tiers.Total = 100000 -- units that make 100%, as in Rules/Odds
+Tiers.rest = Content.rest -- seconds from one to the next at the least
 
 -- Is there anybody who could follow? Only while every tier has at least one finished beast.
 function Tiers.open(): boolean
@@ -16,6 +17,12 @@ end
 -- How likely it is, in percent, that one follows when a boss falls. who: "mid" in the middle of a level, "captain" at its end
 function Tiers.chance(who: string): number
 	return if Tiers.open() then Content.chance[who] or 0 else 0
+end
+
+-- Seconds until the next one can follow this player, 0 = with the next boss. now = the server's clock
+function Tiers.wait(profile: any, now: number): number
+	local gone = now - (profile.followAt or 0)
+	return if gone < 0 then 0 else math.max(0, Content.rest - gone)
 end
 
 -- And if one does, who it is: always 100% together, the common ones first.

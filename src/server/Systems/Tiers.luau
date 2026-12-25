@@ -17,7 +17,7 @@ local Runs = require(script.Parent.Runs)
 type Person = People.Person
 
 local Tiers = {}
-local ARRIVE = 4.2 -- seconds until the beast has flown into the grimoire, see client/Controllers/Follow
+local ARRIVE = 4.5 -- seconds until the beast has flown into the grimoire, see client/Controllers/Follow
 
 local function news(person: Person, beast: any)
 	for _, other in People.all() do
@@ -32,7 +32,10 @@ local function fell(person: Person, foe: Runs.Fallen, run: Runs.Run)
 		return
 	end
 	local profile = person.profile :: any
-	local who = LootRules.who(foe)
+	local who, now = LootRules.who(foe), workspace:GetServerTimeNow()
+	if Rules.wait(profile, now) > 0 then
+		return
+	end
 	-- whoever has never had one gets the first from the last boss of a level, so that everybody learns about them
 	local id = Rules.roll(who, Pay.rng, who == "captain" and profile.follows == 0)
 	if not id then
@@ -40,6 +43,7 @@ local function fell(person: Person, foe: Runs.Fallen, run: Runs.Run)
 	end
 	local beast, held = Content.beast[id] :: any, profile.beast
 	profile.follows += 1
+	profile.followAt = math.floor(now)
 	local item = Forge.give(person, { id = id, rank = beast.rank }, 1, run.level)
 	local best = profile.beast
 	profile.beast = held -- a stronger one only takes its place at your side once it has arrived, see below
