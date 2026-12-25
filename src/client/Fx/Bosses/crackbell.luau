@@ -11,6 +11,7 @@ local BRONZE, IRON, ROPE, INK = Color3.fromHex("C08434"), Color3.fromHex("3B3747
 
 local SOLID = { 1, 1 }
 local CRACK = { { Color3.fromHex("8A5A12"), GOLD }, { Color3.fromHex("FBEBBE"), PALE } }
+local QUIET = { Color3.fromHex("2B7059"), Color3.fromHex("8FE8BC") }
 local SWEEP, EDGE = { Color3.fromHex("8A5A12"), Color3.fromHex("D8A03C") }, { Color3.fromHex("F3DDA0") }
 
 -- a bell of dark bronze that lets the player be seen, lip down at `at`
@@ -35,18 +36,20 @@ local function ghostBell(d: any, at: CFrame, radius: number, alpha: number)
 	d:ring(at * CFrame.new(0, y + radius * 0.7, 0) * CFrame.Angles(math.rad(90), 0, 0), radius * 0.2, radius * 0.07, BRONZE, alpha)
 end
 
--- one toll: a broken wave of sound. It runs outward as a jagged line, and the floor smokes under it
-local function toll(d: any, at: CFrame, r: number, reach: number)
+-- one toll: a broken wave of sound. It runs outward as a jagged line, and the floor smokes under it.
+-- gap: its opening in degrees, where `at` looks
+local function toll(d: any, at: CFrame, r: number, reach: number, gap: number?)
 	if r <= 1 or r > reach + 1.5 then
 		return
 	end
 	local k = math.clamp((reach + 1.5 - r) / 6, 0, 1)
-	Blow.swell(d, at, r, 2.1, "bell", k, 3)
+	Blow.swell(d, at, r, 2.1, "bell", k, 3, gap)
 	local n = if d.low then 14 else 26
+	local open = math.rad(gap or 0)
 	local last = nil
 	for i = 0, n do
 		local high = (if i % 2 == 0 then 1.2 else 4.6 + 1.6 * math.sin(i % n * 2.7)) * k
-		local here = at * CFrame.Angles(0, i / n * 2 * math.pi, 0) * Vector3.new(0, high, -r - (if i % 2 == 0 then 0 else 1.4))
+		local here = at * CFrame.Angles(0, open / 2 + i / n * (2 * math.pi - open), 0) * Vector3.new(0, high, -r - (if i % 2 == 0 then 0 else 1.4))
 		if last then
 			d:lick(last, last:Lerp(here, 0.33), last:Lerp(here, 0.66), here, 0.34 * k, 0.34 * k, EDGE, SOLID, k, "hard")
 			d:lick(last, last:Lerp(here, 0.33), last:Lerp(here, 0.66), here, 1.5 * k, 1.5 * k, SWEEP, SOLID, 0.8 * k, "soft")
@@ -62,9 +65,9 @@ return {
 			local at = CFrame.new(c.to) * c.root.Rotation
 			local r = c.attack.radius
 			local since = t - c.hit
-			if t > 0.5 and since < 0 then
+			if since > -1 and since < 0 then
 				-- a shadow that grows, and the bell high above it
-				local x = Ease.at(t, 0.5, c.hit)
+				local x = 1 + since
 				d:disc(at * CFrame.new(0, 0.07, 0), r * (0.35 + 0.65 * x), INK, 0.5 * x)
 				local fall = Ease.at(since, -0.62, 0)
 				if fall > 0 then
@@ -82,19 +85,19 @@ return {
 				d:light(c.to + Vector3.new(0, 6, 0), GOLD, 40, 3 * (1 - x))
 			end
 		end,
-		cues = { { 0.55, "sound", "crackbell.clank" }, { 1.0, "sound", "crackbell.fall" }, { "hit", "sound", "crackbell.bell.big" }, { "hit", "shake", 0.8 } },
+		cues = { { "hit", "sound", "crackbell.clank", after = -0.9 }, { "hit", "sound", "crackbell.fall", after = -0.5 }, { "hit", "sound", "crackbell.bell.big" }, { "hit", "shake", 0.8 }, { "hit", "stop", 0.06 } },
 	},
 	["crackbell.toll"] = {
-		length = 4.7,
+		length = 5.6,
 		draw = function(d: any, t: number, c: any)
 			local a = c.attack
-			for i = 0, a.count - 1 do
-				local since = t - c.hit - i * a.gap
+			for i, ring in Blow.rings(c) do
+				local since = t - c.hit - (i - 1) * a.gap
 				if since >= 0 then
-					toll(d, c.root, since * a.speed, a.range)
+					toll(d, ring, since * a.speed, a.range, a.angle)
 					if since < 0.55 then
 						local x = since / 0.55
-						local side = if i == 0 then 1 else -1
+						local side = if i % 2 == 1 then 1 else -1
 						local spot = c.root * CFrame.new(side * 2.8, 4.8, -4.4)
 						Blow.land(d, (c.root * CFrame.new(side * 2.8, 0, -4.4)).Position, since, 7, "bell", c.seed + i)
 						for k = 0, 2 do
@@ -107,7 +110,7 @@ return {
 				end
 			end
 		end,
-		cues = { { "hit", "sound", "crackbell.bell" }, { "hit", "shake", 0.45 }, { 2.4, "sound", "crackbell.bell" }, { 2.4, "shake", 0.45 } },
+		cues = { { "each", "sound", "crackbell.bell" }, { "each", "shake", 0.45 } },
 	},
 	["crackbell.note"] = {
 		length = 2.3,
@@ -117,7 +120,7 @@ return {
 			local since = t - c.hit
 			if since < 0 then
 				-- light is dragged into the crack while he pulls it open
-				local x = Ease.at(t, 0.35, c.hit)
+				local x = Ease.at(since, -0.9, 0)
 				if x > 0 then
 					for i = 1, if d.low then 5 else 10 do
 						local s = (t * 1.6 + i * 0.37) % 1
@@ -162,7 +165,7 @@ return {
 				d:light(crack.Position, GOLD, 40, 3 * (1 - since / 0.5))
 			end
 		end,
-		cues = { { 0.4, "sound", "crackbell.crack" }, { "hit", "sound", "crackbell.scream" }, { "hit", "shake", 0.6 } },
+		cues = { { "hit", "sound", "crackbell.crack", after = -0.85 }, { "hit", "sound", "crackbell.scream" }, { "hit", "shake", 0.6 } },
 	},
 	["crackbell.swing"] = {
 		length = 5,
@@ -179,8 +182,8 @@ return {
 			local since = t - c.hit
 			if since < 0 then
 				-- faster and wider above his head
-				local x = Ease.at(t, 0.5, c.hit)
-				if t > 0.5 then
+				local x = Ease.at(since, -0.9, 0)
+				if x > 0 then
 					local turn = -(x * x * 2.4 + x * 1.2) * 2 * math.pi + math.rad(half) + 3.6 * 2 * math.pi
 					local r = 5 + 9 * x
 					local at = c.root * CFrame.Angles(0, -turn, 0) * CFrame.new(0, 17 - 3 * x, -r)
@@ -237,6 +240,82 @@ return {
 				d:light(head.Position, GOLD, 24, 1.4)
 			end
 		end,
-		cues = { { 0.5, "sound", "crackbell.whirl" }, { 0.95, "sound", "crackbell.whirl" }, { "hit", "sound", "crackbell.swing" }, { "hit", "shake", 0.35 }, { 2.5, "sound", "crackbell.bell.big" }, { 2.5, "shake", 0.9 } },
+		cues = { { "hit", "sound", "crackbell.whirl", after = -0.85 }, { "hit", "sound", "crackbell.whirl", after = -0.42 }, { "hit", "sound", "crackbell.swing" }, { "hit", "shake", 0.35 }, { "hit", "sound", "crackbell.bell.big", after = 1.1 }, { "hit", "shake", 0.9, after = 1.1 } },
+	},
+	-- one of the little bells he shakes off: it drops on the mark that follows the player, rings and rolls away
+	["crackbell.bells"] = {
+		length = 2.6,
+		draw = function(d: any, t: number, c: any)
+			local since = t - c.hit
+			local r = c.attack.radius
+			local n = c.n or 1
+			local at = CFrame.new(c.to) * CFrame.Angles(0, n * 2.1, 0)
+			if since < 0 then
+				local x = Ease.at(since, -0.55, 0)
+				if x > 0 then
+					ghostBell(d, at * CFrame.new(0, 40 * (1 - x * x), 0) * CFrame.Angles(0.3 * (1 - x), 0, 0.3 * (1 - x)), r * 0.62, 1)
+					local top = c.to + Vector3.new(0, 40 * (1 - x * x) + r, 0)
+					d:lick(top + Vector3.new(0, 18, 0), top + Vector3.new(0, 12, 0), top + Vector3.new(0, 6, 0), top, 0.3, r * 0.8, SWEEP, SOLID, 0.6 * x, "soft")
+				end
+				return
+			end
+			local x = math.min(1, since / 0.5)
+			local tilt = Ease.outQuad(math.min(1, since / 0.7)) * 1.3
+			local hop = 3 * Ease.bump(math.min(1, since / 0.45))
+			ghostBell(d, at * CFrame.new(0, hop, 0) * CFrame.Angles(0, 0, tilt), r * 0.62, 1 - Ease.at(since, 0.45, 0.85))
+			Blow.land(d, c.to, since, r * 1.6, "bell", c.seed + n)
+			for k = 0, 1 do
+				local own = Ease.at(since, 0.08 * k, 0.4 + 0.1 * k)
+				Blow.hoop(d, at * CFrame.new(0, 1 + k, 0), r * (0.4 + 0.9 * own), 1.1 * (1 - own), if k == 0 then EDGE else SWEEP, 1 - own, if k == 0 then "hard" else "soft")
+			end
+			d:sparks(at * CFrame.new(0, 0.4, 0), since, { n = 9, seed = c.seed + n, color = GOLD, color2 = PALE, speed = 19, spread = 0.8, gravity = 50, size = 0.4, long = 2.4, life = 0.5 })
+			d:light(c.to + Vector3.new(0, 4, 0), GOLD, 22, 1.8 * (1 - x))
+		end,
+		cues = { { "hit", "sound", "crackbell.bell" }, { "hit", "shake", 0.22 } },
+	},
+	-- the bell he broke, as big as the whole circle, comes down over everybody. Only under its three cracks nobody is hurt
+	["crackbell.last"] = {
+		length = 4.8,
+		draw = function(d: any, t: number, c: any)
+			local since = t - c.hit
+			local floor = CFrame.new(c.centre)
+			local wide = c.arena - 2
+			if since < 0 then
+				local x = t / c.hit
+				local fall = Ease.at(since, -0.7, 0)
+				d:disc(floor * CFrame.new(0, 0.07, 0), wide * (0.5 + 0.5 * x), INK, 0.4 * x)
+				local up = 34 * (1 - fall * fall * fall) + 6 * math.sin(t * 2.2) * (1 - fall)
+				ghostBell(d, floor * CFrame.new(0, up, 0) * CFrame.Angles(0.05 * math.sin(t * 2.6) * (1 - fall), 0, 0.07 * math.sin(t * 2.1) * (1 - fall)), wide, 0.55 * math.min(1, x * 2))
+				-- his own bell hums louder and louder
+				local heart = c.root * CFrame.new(0, 7, 0)
+				for i = 0, 1 do
+					local k = (t * 1.6 + i * 0.5) % 1
+					Blow.hoop(d, heart, 5 + 12 * (1 - k), 0.5 + 0.8 * x, SWEEP, x * k, "soft")
+				end
+				d:light(heart.Position, GOLD, 20 + 30 * x, 2 * x)
+				return
+			end
+			local shake = 0.03 * math.sin(since * 50) * math.max(0, 1 - since * 1.6)
+			ghostBell(d, floor * CFrame.Angles(shake, 0, shake), wide, 0.6 * (1 - Ease.at(since, 0.25, 0.9)))
+			for i = 0, if d.low then 1 else 2 do
+				toll(d, floor, wide - (since - 0.1 * i) * 70, wide)
+			end
+			local foot = (c.root * CFrame.new(0, 0, -5)).Position
+			Blow.land(d, foot, since, 26, "bell", c.seed)
+			Blow.crater(d, foot, since, 11, 1.9, "bell", c.seed)
+			for i = 1, if d.low then 3 else 8 do
+				local turn = i * 0.785 + c.seed
+				Blow.land(d, c.centre + Vector3.new(math.cos(turn) * (wide - 5), 0, math.sin(turn) * (wide - 5)), since - 0.02 * i, 14, "bell", c.seed + i)
+			end
+			d:light(foot + Vector3.new(0, 8, 0), GOLD, 60, 3.4 * (1 - math.min(1, since / 0.7)))
+			for _, spot in c.spots or {} do
+				local fade = 1 - Ease.at(since, 0.15, 0.8)
+				Blow.hoop(d, CFrame.new(spot + Vector3.new(0, 1.2, 0)), c.attack.radius, 2.2 * fade, QUIET, fade, "soft")
+			end
+		end,
+		cues = {
+			{ "hit", "sound", "crackbell.bell", after = -2.1 }, { "hit", "sound", "crackbell.bell", after = -1.3 }, { "hit", "sound", "crackbell.fall", after = -0.6 }, { "hit", "shake", 0.2, after = -1.3 }, { "hit", "shake", 0.3, after = -0.6 },
+			{ "hit", "sound", "crackbell.bell.big" }, { "hit", "sound", "any.slam" }, { "hit", "stop", 0.1 }, { "hit", "impact", 0.06 }, { "hit", "flash", 0.22 }, { "hit", "shake", 1 }, { "hit", "sound", "crackbell.bell.big", after = 0.5 },
+		},
 	},
 }

@@ -83,15 +83,17 @@ end
 
 local EVEN = { 1, 1 }
 -- A whole ring of light or water, standing at `radius` around cf. wide: how thick its ribbon is
-function Blow.hoop(d: any, cf: CFrame, radius: number, wide: number, colors: { Color3 }, alpha: number, look: string?)
+-- gap: an opening in it, so many degrees wide, where cf looks
+function Blow.hoop(d: any, cf: CFrame, radius: number, wide: number, colors: { Color3 }, alpha: number, look: string?, gap: number?)
 	if radius < 0.4 or wide < 0.03 or alpha < 0.03 then
 		return
 	end
 	local n = if d.low then 5 else 7
-	local step = 2 * math.pi / n
+	local open = math.rad(gap or 0)
+	local step = (2 * math.pi - open) / n
 	local pull = 4 / 3 * math.tan(step / 4) * radius
 	for k = 1, n do
-		local a, b = step * (k - 1), step * k
+		local a, b = open / 2 + step * (k - 1), open / 2 + step * k
 		local p, q = cf * Vector3.new(math.sin(a) * radius, 0, -math.cos(a) * radius), cf * Vector3.new(math.sin(b) * radius, 0, -math.cos(b) * radius)
 		local u, v = cf:VectorToWorldSpace(Vector3.new(math.cos(a), 0, math.sin(a)) * pull), cf:VectorToWorldSpace(Vector3.new(math.cos(b), 0, math.sin(b)) * pull)
 		d:lick(p, p + u, q - v, q, wide, wide, colors, EVEN, alpha, look)
@@ -99,10 +101,12 @@ function Blow.hoop(d: any, cf: CFrame, radius: number, wide: number, colors: { C
 end
 
 -- Tongues that stand on a ring and are blown outward by it. tall: how high, lean: how far they hang over (0 to 1)
-function Blow.teeth(d: any, cf: CFrame, radius: number, n: number, tall: number, lean: number, wide: number, colors: { Color3 }, alpha: number, seed: number)
-	for i = 1, if d.low then math.ceil(n / 2) else n do
+function Blow.teeth(d: any, cf: CFrame, radius: number, n: number, tall: number, lean: number, wide: number, colors: { Color3 }, alpha: number, seed: number, gap: number?)
+	local open = math.rad(gap or 0)
+	n = if d.low then math.ceil(n / 2) else n
+	for i = 1, n do
 		local s = seed + i * 1.37
-		local way = cf * CFrame.Angles(0, (i + 0.6 * rand(s)) / n * 2 * math.pi, 0)
+		local way = cf * CFrame.Angles(0, open / 2 + (i - 0.6 * rand(s)) / n * (2 * math.pi - open), 0)
 		local h = tall * (0.6 + 0.8 * rand(s + 1))
 		local foot = way * Vector3.new(0, 0, -radius)
 		local tip = way * Vector3.new(0, h, -radius - h * lean)
@@ -111,20 +115,21 @@ function Blow.teeth(d: any, cf: CFrame, radius: number, n: number, tall: number,
 end
 
 -- A shock wave that runs outward in a ring: a dark belly, a bright torn edge that hangs over, dust thrown up under it.
--- radius: how far it got, tall: how high it stands
-function Blow.swell(d: any, floor: CFrame, radius: number, tall: number, kind: string, alpha: number, seed: number)
+-- radius: how far it got, tall: how high it stands, gap: an opening where floor looks
+function Blow.swell(d: any, floor: CFrame, radius: number, tall: number, kind: string, alpha: number, seed: number, gap: number?)
 	if radius < 1 or alpha < 0.04 then
 		return
 	end
 	local look = KIND[kind]
 	local h = tall * alpha
-	Blow.hoop(d, floor * CFrame.new(0, h * 0.4, 0), radius - h * 0.3, h * 1.5, BELLY[kind], 0.85 * alpha, "dark")
-	Blow.hoop(d, floor * CFrame.new(0, h * 0.8, 0), radius, h * 0.55, EDGE[kind], alpha, "soft")
-	Blow.hoop(d, floor * CFrame.new(0, 0.25, 0), radius + 0.6, 0.3, FLASH[kind], alpha, "hard")
-	Blow.teeth(d, floor * CFrame.new(0, h * 0.7, 0), radius, 16, h * 0.9, 1.4, h * 0.6, EDGE[kind], alpha, seed)
+	Blow.hoop(d, floor * CFrame.new(0, h * 0.4, 0), radius - h * 0.3, h * 1.5, BELLY[kind], 0.85 * alpha, "dark", gap)
+	Blow.hoop(d, floor * CFrame.new(0, h * 0.8, 0), radius, h * 0.55, EDGE[kind], alpha, "soft", gap)
+	Blow.hoop(d, floor * CFrame.new(0, 0.25, 0), radius + 0.6, 0.3, FLASH[kind], alpha, "hard", gap)
+	Blow.teeth(d, floor * CFrame.new(0, h * 0.7, 0), radius, 16, h * 0.9, 1.4, h * 0.6, EDGE[kind], alpha, seed, gap)
 	local n = if d.low then 3 else 7
+	local open = math.rad(gap or 0)
 	for i = 1, n do
-		local at = floor * CFrame.Angles(0, (i + 0.4 * rand(seed + i)) / n * 2 * math.pi, 0) * CFrame.new(0, 0.4, -radius)
+		local at = floor * CFrame.Angles(0, open / 2 + (i - 0.5 + 0.3 * rand(seed + i)) / n * (2 * math.pi - open), 0) * CFrame.new(0, 0.4, -radius)
 		d:emit(look.bits, at, Vector3.new(radius * 0.8, 0.4, 1.5), 1.1, 0.5 * alpha, look.dust)
 	end
 end
@@ -213,6 +218,18 @@ end
 -- The floor breaks open: slabs stand up around a hole, its seams glow and cool down. Only for the biggest blows
 function Blow.crater(d: any, at: Vector3, since: number, r: number, stay: number, kind: string, seed: number)
 	Kit.Blaze.crater(d, at, since, r, stay, seed, HOLE[kind], not d.low)
+end
+
+-- The rings of an attack, each as a place on the floor that looks into its opening. Worked out once
+function Blow.rings(c: any): { CFrame }
+	if not c.rings then
+		local out = {}
+		for i, p in Kit.Floor.pieces(c) do
+			out[i] = CFrame.new(p.x, c.root.Position.Y, p.z) * CFrame.Angles(0, math.rad(p.face), 0)
+		end
+		c.rings = out
+	end
+	return c.rings
 end
 
 -- One hit on the floor. size: about how far it reaches, in studs
