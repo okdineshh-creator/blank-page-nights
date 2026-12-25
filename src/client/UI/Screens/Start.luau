@@ -1,5 +1,6 @@
 --!strict
 -- The first minute: pick a kind of magic, watch the free book arrive (the Library shows that), then choose a clan.
+local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Config = require(Shared:WaitForChild("Config"))
@@ -140,8 +141,8 @@ function Start.build(clean: any, hide: (boolean) -> (), wait: number?)
 				elseif shown == "clan" and not needClan then
 					task.wait(0.7)
 					away()
-				elseif not needBook and view.clan ~= "" then
-					return
+				elseif not needBook and view.clan ~= "" and not RunService:IsStudio() then
+					return -- in Studio the TEST tab can start everything over
 				end
 			end
 			task.wait(0.2)
