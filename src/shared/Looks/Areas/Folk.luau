@@ -16,6 +16,7 @@ local sin, cos, abs, max, min = math.sin, math.cos, math.abs, math.max, math.min
 local SEEN = 17 -- studs, closer than this and they turn their head
 local HELLO = 10 -- closer than this and they wave
 local ROOM = 3.4 -- closer than this and they hop aside
+local FRONT = 14 -- studs, closer than this to the camera and one person fills the picture
 
 -- picked in turn when a person does not say
 local COATS = { "3D4A5C", "5C2B2E", "4A4438", "34483C", "57422F", "3A3550", "6A6152", "2F4852" }
@@ -498,7 +499,7 @@ local MATERIAL = { smooth = Enum.Material.SmoothPlastic, metal = Enum.Material.M
 local SHAPE = { box = Enum.PartType.Block, ball = Enum.PartType.Ball, cyl = Enum.PartType.Cylinder, wedge = Enum.PartType.Wedge }
 local TALK = { "Hello!", "Good day!", "Nice book!", "Go get them!" }
 
-type Body = { p: Person, parts: { BasePart }, rel: { CFrame }, limb: { string }, head: BasePart, folder: Folder, inside: boolean }
+type Body = { p: Person, parts: { BasePart }, rel: { CFrame }, limb: { string }, head: BasePart, folder: Folder, inside: boolean, faded: number }
 local all: { Body } = {}
 local folder: Folder? = nil
 local talk: { string } = TALK
@@ -512,7 +513,7 @@ Folk.sound = nil :: ((string, Vector3, number) -> ())?
 local function build(p: Person): Body
 	local home = Instance.new("Folder")
 	home.Name = p.spec.job or "walk"
-	local b: Body = { p = p, parts = {}, rel = {}, limb = {}, head = nil :: any, folder = home, inside = false }
+	local b: Body = { p = p, parts = {}, rel = {}, limb = {}, head = nil :: any, folder = home, inside = false, faded = 0 }
 	for _, bit in p.bits do
 		local d = Instance.new("Part")
 		d.Name = bit.limb
@@ -607,6 +608,20 @@ function Folk.cheer(at: Vector3, seconds: number)
 	end
 end
 
+-- Whoever walks right past the camera fades away for that moment. When the camera is close to the player, only what is closer
+-- still has to go, so nobody the player walks up to vanishes.
+local function makeRoom(b: Body, eye: Vector3, me: Vector3)
+	local most = min(if b.faded > 0 then FRONT + 2 else FRONT, (eye - me).Magnitude / 2)
+	local near = not b.p.cat and (b.p.at + Vector3.new(0, 3.5, 0) - eye).Magnitude < most
+	local faded = math.clamp(b.faded + (if near then 0.5 else -0.5), 0, 1)
+	if faded ~= b.faded then
+		b.faded = faded
+		for _, d in b.parts do
+			d.LocalTransparencyModifier = faded
+		end
+	end
+end
+
 local parts: { BasePart }, places: { CFrame } = {}, {}
 
 function Folk.step(now: number, dt: number, eye: Vector3, me: Vector3, speed: number)
@@ -633,6 +648,7 @@ function Folk.step(now: number, dt: number, eye: Vector3, me: Vector3, speed: nu
 					Folk.sound(if b.p.cat then "cat" else "hammer", b.p.at + Vector3.new(0, 2, 0), 0.9 + b.p.phase * 0.37 % 0.25)
 				end
 			end
+			makeRoom(b, eye, me)
 			local pose = Folk.pose(b.p, now)
 			for k, d in b.parts do
 				table.insert(parts, d)

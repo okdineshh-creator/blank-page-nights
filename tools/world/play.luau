@@ -172,6 +172,27 @@ stand(0, 70)
 sim:run(1)
 assert(word.Enabled, "the name of a gate does not come back")
 
+-- somebody who walks right past the camera would fill the picture: they fade away and come back
+local guard = place:GetService("Workspace").Folk.guard
+local function solid() -- how many pieces of the guard can be seen
+	local n = 0
+	for _, d in guard:GetChildren() do
+		local set, how = pcall(function()
+			return d.LocalTransparencyModifier
+		end)
+		n += if set and how > 0.9 then 0 else 1
+	end
+	return n
+end
+local post = guard:GetChildren()[1].CFrame.Position
+stand(post.X + 4, post.Z - 20)
+sim:run(1)
+local passing = solid()
+stand(0, 70)
+sim:run(1)
+print(`a guard: {passing} of {#guard:GetChildren()} pieces right before the camera, {solid()} afterwards`)
+assert(passing == 0 and solid() == #guard:GetChildren(), "people fill the picture when they stand before the camera")
+
 -- the first fight of the game slows down for its lessons: the scenery slows down with it and goes on without a jump
 local Tempo = client("Tempo")
 local function drifted(rate, seconds)
