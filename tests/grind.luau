@@ -176,7 +176,7 @@ if HOURS >= 30 then
 			print("  TOO FAR OFF: " .. words)
 		end
 	end
-	need(half.beast < 0.1, "the first beast within 6 minutes")
+	need(half.beast < 0.12, "the first full bag, and with it the first beast of one's own finds, within 7 minutes") -- the sure first one comes before the first wave
 	need(half.A > 0.5 and half.A < 3, "the first A within half an hour to 3 hours")
 	need(half.S > 1 and half.S < 5, "the first S within 1 to 5 hours")
 	need(half.SS > 1.5 and half.SS < 12, "the first SS within 1.5 to 12 hours")
