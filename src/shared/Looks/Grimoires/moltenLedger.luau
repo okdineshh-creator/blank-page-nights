@@ -297,15 +297,15 @@ return function(s: Kit.Builder, tier: number?)
 		if wheel > 0.02 then
 			-- a wheel window with no wall around it
 			local mid = c.bone("Rose")
-			d:ring(mid * UP, 2.86 * wheel, 0.07, GOLD, 0.9 * power)
-			d:ring(mid * UP, 2.3 * wheel, 0.05, WINE, 0.9 * power)
+			d:ring(mid * UP, 2.42 * wheel, 0.06, GOLD, 0.9 * power)
+			d:ring(mid * UP, 1.96 * wheel, 0.05, WINE, 0.9 * power)
 			local n = if d.low then 8 else 16
 			for i = 1, n do
 				local a = i * 6.2832 / n
 				local dir = CFrame.Angles(0, 0, a)
-				d:disc(mid * dir * CFrame.new(2.58 * wheel, 0, 0) * UP, 0.23 * wheel, PANES[i % 4 + 1], 0.62 * power)
+				d:disc(mid * dir * CFrame.new(2.19 * wheel, 0, 0) * UP, 0.19 * wheel, PANES[i % 4 + 1], 0.62 * power)
 				if i % 2 == 0 then
-					d:box(mid * CFrame.Angles(0, 0, a + 3.1416 / n) * CFrame.new(2.58 * wheel, 0, 0), Vector3.new(0.56 * wheel, 0.05, 0.05), GOLD, 0.8 * power)
+					d:box(mid * CFrame.Angles(0, 0, a + 3.1416 / n) * CFrame.new(2.19 * wheel, 0, 0), Vector3.new(0.46 * wheel, 0.05, 0.05), GOLD, 0.8 * power)
 				end
 			end
 		end
