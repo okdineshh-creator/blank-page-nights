@@ -23,9 +23,13 @@ local Run = require(script.Parent.RunView)
 local Sound = require(script.Parent.Sound)
 local Stage = require(script.Parent.Stage)
 local State = require(script.Parent.State)
+local Tempo = require(script.Parent.Tempo)
 
+local START = 1.2 -- seconds before the colour sets out: the wall that bursts at the end of a wave comes first
 local WAVE = 95 -- studs a second the colour travels
 local SOAK = 0.5 -- seconds one object takes to fill with colour
+local STEPS = 4 -- in so many steps, because every change of a part costs time
+local HOP = 170 -- studs from the middle of the wave, up to there things hop as the colour hits them
 local FADE = 3 -- seconds from one light to the next
 local HUB = Content.openAreas[1].id
 
@@ -156,7 +160,7 @@ end
 
 -- ───────────────────────── the colour wave ─────────────────────────
 
-type Soak = { from: number, parts: { Instance }, rest: { [Instance]: CFrame } }
+type Soak = { from: number, parts: { Instance }, rest: { [Instance]: CFrame }, mix: number }
 local soaking: { Soak } = {}
 
 -- Paints area id up to percent, starting at from (world position). It never goes back, except after a rebirth.
@@ -184,8 +188,8 @@ function World.colour(id: string, percent: number, from: Vector3?)
 			local at: any = if group:IsA("Model") then group:GetAttribute("At") else nil
 			if at and at > before and at <= percent then
 				local far = ((group :: Model):GetPivot().Position - from).Magnitude
-				local soak: Soak = { from = now + math.min(far / WAVE, 5), parts = group:GetDescendants(), rest = {} }
-				if group.Parent and group.Parent.Name ~= "Move" and root.Parent == home then
+				local soak: Soak = { from = now + START + math.min(far / WAVE, 5), parts = group:GetDescendants(), rest = {}, mix = 0 }
+				if far < HOP and group.Parent and group.Parent.Name ~= "Move" and root.Parent == home then
 					for _, d in soak.parts do
 						local look = lookOf(d.Name)
 						if d:IsA("BasePart") and look and not look.flat then
@@ -205,8 +209,12 @@ local function soak(now: number)
 		local t = (now - s.from) / SOAK
 		if t >= 0 then
 			local x = math.min(1, t)
-			for _, d in s.parts do
-				paint(d, Ease.outQuad(x))
+			local mix = math.ceil(x * STEPS) / STEPS
+			if mix > s.mix then
+				s.mix = mix
+				for _, d in s.parts do
+					paint(d, mix)
+				end
 			end
 			-- everything hops a little as the colour hits it, like a page popping up
 			for d, rest in s.rest do
@@ -224,6 +232,7 @@ end
 local ground: any = nil -- the Terrain, if it can be painted here
 local painted = -1 -- the percent the land shows now
 local flow = -1 -- the percent the colour has reached on its way over the land
+local laid = "" -- the place and the mix the terrain has been given
 local SPREAD = 3 -- seconds the colour takes to run over the land
 local WHOLE = 80 -- from this percent on, the land has all of its colour
 
@@ -235,6 +244,10 @@ local function paintLand(percent: number)
 	end
 	painted, flow = percent, percent
 	local part = math.min(1, percent / WHOLE)
+	if laid == `{here} {part}` then
+		return
+	end
+	laid = `{here} {part}`
 	for list, names in land do
 		if type(names) == "table" then
 			for name, text in names do
@@ -434,6 +447,16 @@ local function flicker(now: number)
 	end
 end
 
+-- Roblox moves smoke, motes and mist by itself. When the fight slows down, they have to be told.
+local function drift(rate: number)
+	for d in nightly do
+		if d:IsA("ParticleEmitter") then
+			d.TimeScale = rate
+		end
+	end
+	Air.drift(rate)
+end
+
 -- ───────────────────────── coming and going ─────────────────────────
 
 local function skyline(id: string)
@@ -624,8 +647,14 @@ function World.start()
 
 	local tick, frames, slow, since = 0, 0, 0, os.clock()
 	local last = place()
+	local clock, rate = since, 1 -- the clock of all that lives out there: it slows down with the lessons of the first fight
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
+		clock += dt * Tempo.rate
+		if rate ~= Tempo.rate then
+			rate = Tempo.rate
+			drift(rate)
+		end
 		step(now)
 		-- moving scenery needs no more than 30 pictures a second
 		tick += dt
@@ -633,15 +662,15 @@ function World.start()
 			local eye, me = Workspace.CurrentCamera.CFrame.Position, place()
 			local run = (me - last) * Vector3.new(1, 0, 1) / tick
 			local speed = if run.Magnitude < 90 then run.Magnitude else 0 -- a jump to another area is not running
-			Motion.step(now, tick, eye, me, speed, weak)
-			Folk.step(now, tick, eye, me, speed)
+			Motion.step(clock, tick * rate, eye, me, speed, weak)
+			Folk.step(clock, tick * rate, eye, me, speed)
 			if not inShow() then
 				if speed > 9 and not weak then
-					Air.kick(me - Vector3.new(0, 2.7, 0), run.Unit * -1, now)
+					Air.kick(me - Vector3.new(0, 2.7, 0), run.Unit * -1, clock)
 				end
-				Air.step(now, eye)
+				Air.step(clock, eye)
 			end
-			flicker(now)
+			flicker(clock)
 			soakLand(tick)
 			tick, last = 0, me
 		end

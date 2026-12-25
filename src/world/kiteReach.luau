@@ -220,7 +220,7 @@ local function gale(w: W)
 end
 
 local function courts(w: W)
-	for i = 1, 4 do
+	for i in Realm.RINGS do
 		Realm.ring(w, i, function()
 			gale(w)
 		end)
@@ -241,7 +241,7 @@ local function courts(w: W)
 			w:wedge(1.6, 6, 3, 0, 1.7, 2.8, "stoneB", { r = { 0, 180, 0 } })
 		end)
 	end)
-	Realm.around(w, function(kind, i)
+	Realm.around(w, function(kind, i, lamp)
 		if kind == 1 then
 			if i % 3 == 0 then
 				pennant(w, 22, 15, if i % 2 == 0 then "clothA" else "clothB")
@@ -265,13 +265,15 @@ local function courts(w: W)
 					w:box(1.5, 1.5, 1.5, 0, 0, 0, "sealLight", { r = { 45, 0, 45 }, shade = false })
 				end)
 			end)
-			w:light(0, 5.6, 0, "sealLight", 26, 0.9)
+			if lamp then
+				w:light(0, 5.6, 0, "sealLight", 26, 0.9)
+			end
 		else
 			Relic.stone(w, 15, "groove")
 		end
 	end)
 	-- cloud that blows over the edge and lies between the stones
-	for _, m in { { -196, 20, 120, 60 }, { 190, -60, 60, 120 }, { 0, -250, 150, 40 }, { -80, -130, 50, 40 }, { 84, -128, 50, 40 }, { -62, 60, 20, 70 }, { 66, 40, 20, 60 } } do
+	for _, m in { { -92, -180, 60, 160 }, { 94, -320, 60, 160 }, { -94, -560, 60, 160 }, { 96, -720, 60, 160 }, { 0, -944, 150, 40 }, { -62, 60, 20, 70 }, { 66, 40, 20, 60 } } do
 		w:object(m[1], under(m[1], m[2]) + 2, m[2], 0, function()
 			w:mist(m[3], m[4], 0, 4, 0, 1)
 		end)
@@ -279,9 +281,9 @@ local function courts(w: W)
 end
 
 -- ───────────── the stormanchor ─────────────
-local ANCHOR = { -128, -262 }
+local ANCHOR = { -108, -936 }
 local function anchor(w: W)
-	w:object(ANCHOR[1], under(ANCHOR[1], ANCHOR[2]) - 16, ANCHOR[2], 28, function()
+	w:object(ANCHOR[1], under(ANCHOR[1], ANCHOR[2]) + 12, ANCHOR[2], 28, function()
 		w:colourLast()
 		w:put(0, 0, 0, 0, function()
 			Relic.anchor(w, 176, "sealLight")
@@ -299,7 +301,9 @@ local function caught(w: W)
 		w:bar(a[1], a[2], a[3], b[1], b[2], b[3], wide, "stormGlass", { a = 0.42 })
 		w:bar(a[1], a[2], a[3], b[1], b[2], b[3], wide * 0.36, "sealPale", { shade = false })
 	end
-	w:object(75, under(75, -136) - 1, -136, 24, function()
+	local x, z = Realm.niche(3)
+	x -= 16
+	w:object(x, under(x, z) - 1, z, 24, function()
 		w:colourLast()
 		local spine = { { 0, -4, 0 }, { 5, 11, -1 }, { -5, 20, 1 }, { 4, 34, 0 }, { -4, 42, -2 }, { 6, 57, 1 }, { 0, 74, 0 } }
 		for k = 1, #spine - 1 do
@@ -338,7 +342,9 @@ end
 -- a tower of the fortress. It came down roof first, and somebody's lamp still burns in it
 local function fallen(w: W)
 	local d = 18
-	w:object(-76, under(-76, -138) - 1, -138, 40, function()
+	local x, z = Realm.niche(4)
+	x += 14
+	w:object(x, under(x, z) - 1, z, 40, function()
 		w:put(8, 35, 0, 0, function()
 			for k = 0, 2 do
 				w:on(d - (k % 2) * 0.5, 11.6, d - (k % 2) * 0.5, 0, k * 11.5, 0, if k == 1 then "stoneB" else "stone")
@@ -377,7 +383,7 @@ end
 
 -- what grows and lies on the open ground
 local function ground(w: W)
-	Realm.meadow(w, Plot, "Grass", 150, function(i)
+	Realm.meadow(w, Plot, "Grass", 180, function(i)
 		if i % 9 == 0 then
 			Stone.rubble(w, 4, 3, 2.4, "stoneB")
 		elseif i % 13 == 0 then
@@ -471,17 +477,17 @@ local function half(w: W, side: number)
 	end
 end
 
-local HEART = { 5, 166, -474 }
+local HEART = { 5, 166, -1164 }
 local function fortress(w: W)
 	w:object(0, 0, 0, 0, function()
 		w:colourLast()
 		w:far(function()
-			w:put(-100, 124, -468, 12, function()
+			w:put(-100, 124, -1158, 12, function()
 				w:moving("bob", 3, 13, function()
 					half(w, -1)
 				end)
 			end, 2, 7)
-			w:put(110, 146, -486, -14, function()
+			w:put(110, 146, -1176, -14, function()
 				w:moving("bob", 3.4, 15, function()
 					half(w, 1)
 				end)
@@ -516,7 +522,7 @@ local function fortress(w: W)
 					end)
 				end
 			end)
-			for k, b in { { -64, 146, -464, 3.4 }, { 64, 176, -480, 4.3 }, { -60, 188, -466, 5.7 }, { 68, 138, -480, 6.9 } } do
+			for k, b in { { -64, 146, -1154, 3.4 }, { 64, 176, -1170, 4.3 }, { -60, 188, -1156, 5.7 }, { 68, 138, -1170, 6.9 } } do
 				w:moving("blink", 1, b[4], function()
 					bolt(w, HEART, { b[1], b[2], b[3] }, 6, 2.2, if k % 2 == 0 then "sealPale" else "boltPale")
 				end)
@@ -527,7 +533,7 @@ local function fortress(w: W)
 	w:object(0, 0, 0, 0, function()
 		w:far(function()
 			local x, z = ANCHOR[1], ANCHOR[2]
-			Stone.chain(w, { x + 34, under(x, z) + 146, z - 16 }, { -112, 98, -446 }, 9, 15, "rustIron")
+			Stone.chain(w, { x + 34, under(x, z) + 146, z - 16 }, { -112, 98, -1136 }, 9, 15, "rustIron")
 		end)
 	end)
 end
@@ -535,19 +541,19 @@ end
 -- ───────────── in the sky ─────────────
 local function sky(w: W)
 	-- masts on the horns
-	for i, r in { { -196, -58, 58 }, { 196, -112, 62 }, { 92, 70, 40 }, { -98, -220, 46 }, { 102, -226, 52 }, { -90, 94, 34 } } do
+	for i, r in { { 92, 70, 40 }, { -90, 94, 34 }, { -100, -118, 58 }, { 102, -174, 62 }, { -117, -406, 60 }, { 104, -702, 56 }, { -120, -864, 62 }, { 102, -928, 52 } } do
 		w:object(r[1], under(r[1], r[2]) - 3, r[2], i * 30, function()
 			Relic.rod(w, r[3], "sealLight", "boltPale")
 		end)
 	end
 	-- the war kites
-	for i, k in { { 35, 8, 82, 104, 112, -24, 46, 164 }, { 166, 16, -10, 214, 92, -90, 40, 146 }, { -176, 14, -14, -220, 104, -96, 46, 206 }, { -64, 6, -128, -84, 118, -216, 38, 192 }, { 62, 6, -214, 128, 116, -262, 40, 160 }, { -47, 6, 96, -104, 84, 30, 34, 214 } } do
+	for i, k in { { 35, 8, 82, 104, 112, -24, 46, 164 }, { -47, 6, 96, -104, 84, 30, 34, 214 }, { 60, 6, -117, 116, 92, -200, 40, 146 }, { -60, 6, -232, -118, 104, -318, 46, 206 }, { 60, 6, -347, 124, 100, -432, 44, 150 }, { -60, 6, -462, -98, 118, -552, 38, 192 }, { 60, 6, -692, 128, 116, -752, 40, 160 } } do
 		w:object(0, 0, 0, 0, function()
 			Relic.kite(w, { k[1], k[2], k[3] }, { k[4], k[5], k[6] }, k[7], k[8], if i % 2 == 0 then "clothB" else "clothA", "clothOld")
 		end)
 	end
 	-- pieces of the land that went up with the storm
-	for i, f in { { -236, 60, 40, 62, 50 }, { 250, 96, -70, 74, 70 }, { -262, 132, -190, 58, 60 }, { 196, 150, -236, 50, 50 }, { -150, 168, -120, 34, 30 }, { 152, 134, 60, 40, 40 }, { 300, 40, 130, 80, 0 } } do
+	for i, f in { { -236, 60, 40, 62, 50 }, { 240, 96, -140, 74, 70 }, { -240, 132, -330, 58, 60 }, { 190, 150, -480, 50, 50 }, { -170, 168, -640, 40, 30 }, { 152, 134, 60, 40, 40 }, { 230, 90, -800, 70, 50 } } do
 		w:object(f[1], f[2], f[3], i * 77, function()
 			w:far(function()
 				Relic.island(w, f[4], f[5], "sealLight", function()
@@ -564,7 +570,7 @@ local function sky(w: W)
 	end
 	-- far lightning
 	w:far(function()
-		for i, b in { { -560, -640, 7.3 }, { 420, -780, 9.1 }, { -240, -860, 11.7 }, { 700, -420, 13.3 } } do
+		for i, b in { { -560, -900, 7.3 }, { 420, -1400, 9.1 }, { -240, -1500, 11.7 }, { 700, -600, 13.3 } } do
 			w:object(b[1], 0, b[2], 0, function()
 				w:moving("blink", 1, b[3], function()
 					bolt(w, { w:rand(-40, 40), 420, 0 }, { 0, -40, 0 }, 8, 5, "boltPale")
@@ -576,7 +582,7 @@ end
 
 -- ───────────── on the rock ─────────────
 local function rocks(w: W)
-	for i, c in { { -160, 8, 22, 40 }, { 158, 14, 20, 34 }, { -186, -108, 26, 62 }, { 184, -70, 24, 58 }, { 146, -140, 24, 46 }, { -140, -140, 22, 44 }, { 78, -200, 20, 40 }, { -78, -196, 20, 46 }, { 70, 112, 24, 44 }, { -62, 116, 22, 36 } } do
+	for i, c in { { 70, 112, 24, 44 }, { -62, 116, 22, 36 }, { -86, -36, 22, 40 }, { 86, -84, 20, 36 }, { -86, -206, 26, 62 }, { 88, -262, 24, 58 }, { -84, -352, 22, 44 }, { 88, -524, 24, 46 }, { -86, -636, 20, 50 }, { 88, -770, 22, 44 } } do
 		w:object(c[1], under(c[1], c[2]) - 12, c[2], i * 60, function()
 			if i % 2 == 0 then
 				Wild.crag(w, c[3], c[4])
@@ -585,7 +591,7 @@ local function rocks(w: W)
 			end
 		end)
 	end
-	Realm.scatter(w, Plot, { -330, 330, -330, 170 }, 150, function(x, z, h, out, steep)
+	Realm.scatter(w, Plot, { -200, 200, -1000, 170 }, 190, function(x, z, h, out, steep)
 		if out < 9 or steep > 1.2 or h < -50 or (math.abs(x) < 52 and z > 4 and z < 110) then
 			return nil
 		end
@@ -606,7 +612,7 @@ local function rocks(w: W)
 		end
 	end)
 	-- the sea of clouds
-	w:object(0, 0, -80, 0, function()
+	w:object(0, 0, -500, 0, function()
 		w:colourFirst()
 		w:far(function()
 			for k, y in { -74, -66, -57 } do
@@ -645,7 +651,7 @@ return function(w: W)
 	Realm.plaque(w, 17, 34, 3, 66, "The Torn Fortress", { "Built too high for any army,", "until an army learned to fly." })
 	Realm.plaque(w, -17, 34, -3, 66, "The Stormanchor", { "Its chain holds what is left", "of the fortress in the sky." })
 	Realm.plaque(w, 24, 74, 6, 62, "The War Kites", { "Their riders are gone.", "The kites did not notice." })
-	Realm.plaque(w, 42, -103, 0, -60, "The Glass Bolt", { "The last strike of the war.", "Its light never got out." })
-	Realm.plaque(w, -42, -103, 0, -60, "The Fallen Tower", { "It came down roof first.", "Somebody's lamp still burns in it." })
+	Realm.plaque(w, 55, -660, 20, -642, "The Glass Bolt", { "The last strike of the war.", "Its light never got out." })
+	Realm.plaque(w, -55, -775, -20, -757, "The Fallen Tower", { "It came down roof first.", "Somebody's lamp still burns in it." })
 	Realm.sky(w, { high = 300, snow = 0.5, plain = -84 })
 end

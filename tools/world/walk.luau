@@ -11,7 +11,7 @@ local Build = load("src/world")
 local Content = load("src/shared/Content")
 
 local STEP, HEAD, BODY = 1.6, 5, 1.2 -- studs: how high feet climb, how tall a player is, the room they need beside a wall
-local X0, Z0, NX, NZ = -270, -260, 600, 480 -- the field, in cells of one stud
+local X0, Z0, NX, NZ = -270, -960, 600, 1180 -- the field, in cells of one stud
 local WAYS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
 local FALL = 60 -- studs: nobody means to jump down this far
 local PLACES = { "chimewick", "paperwood", "kilnDeep", "saltstair", "kiteReach", "mirrorwinter" }

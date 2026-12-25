@@ -31,7 +31,7 @@ return {
 		{ from = 25, job = "guard", at = { 38, -8 }, face = { 0, -50 }, wear = "armour", hat = "bare", coat = "22345A", say = { "The first ring holds." } },
 		{ from = 50, route = { { -52, -110, 0, 3 }, { -40, -118 }, { -30, -116, 0, 3 } }, wear = "cloak", hat = "hood", coat = "57506B", hold = "books", say = { "These stones name every rider who fell." } },
 		{ from = 75, job = "read", at = { 52, -140 }, face = { 30, -160 }, wear = "robe", hat = "bare", beard = true, coat = "4A2A5E", hold = "open", say = { "The writing is not a warning. It is an apology." } },
-		{ from = 100, job = "talk", at = { -30, -222 }, face = { 0, -190 }, wear = "armour", hat = "bare", coat = "2F3E55", say = { "It is cold behind that gate. Take care." } },
+		{ from = 100, job = "talk", at = { -34, -911 }, face = { 0, -880 }, wear = "armour", hat = "bare", coat = "2F3E55", say = { "It is cold behind that gate. Take care." } },
 	},
 	-- only for tools/world/look.luau
 	preview = {
@@ -40,9 +40,9 @@ return {
 		cams = {
 			{ name = "arrive", p = { 0, 11.5, 97 }, l = { 0, 14, 40 }, f = 70, focus = { 0, 0, 20 } },
 			{ name = "fight", p = { 0, 14, -8 }, l = { 0, 19, -90 }, f = 70, focus = { 0, 0, -90 } },
-			{ name = "side", p = { 76, 13, -40 }, l = { 150, 14, -74 }, f = 70, focus = { 110, 0, -60 } },
-			{ name = "last", p = { 0, 14, -126 }, l = { 0, 24, -230 }, f = 70, focus = { 0, 0, -190 } },
-			{ name = "above", p = { -230, 170, 190 }, l = { 10, 20, -120 }, f = 60, focus = { 0, 0, -90 }, shadow = 360 },
+			{ name = "side", p = { 26, 13, -232 }, l = { 92, 15, -296 }, f = 70, focus = { 60, 0, -290 } },
+			{ name = "last", p = { 0, 14, -806 }, l = { 0, 24, -912 }, f = 70, focus = { 0, 0, -880 } },
+			{ name = "above", p = { 70, 300, 150 }, l = { 0, 0, -300 }, f = 60, focus = { 0, 0, -260 }, shadow = 360 },
 			{ name = "left", p = { 20, 12, 84 }, l = { -60, 16, 40 }, f = 70, focus = { -30, 0, 60 } },
 		},
 	},

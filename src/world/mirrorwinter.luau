@@ -168,7 +168,7 @@ local function star(w: W)
 end
 
 local function courts(w: W)
-	for i = 1, 4 do
+	for i in Realm.RINGS do
 		Realm.ring(w, i, function()
 			star(w)
 		end)
@@ -188,7 +188,7 @@ local function courts(w: W)
 			Stone.glyph(w, -side * 0.2, 4 + k * 2.8, -1.65, 1.1, "groove")
 		end
 	end)
-	Realm.around(w, function(kind, i)
+	Realm.around(w, function(kind, i, lamp)
 		if kind == 1 then
 			if i % 3 == 0 then
 				Stone.column(w, 3.2, 21, ({ 0.5, 0.8, 1, 0.4 })[i % 4 + 1])
@@ -200,13 +200,13 @@ local function courts(w: W)
 			w:on(4.4, 2.6, 4.4, 0, -0.6, 0, "stoneB")
 			w:on(5.2, 0.8, 5.2, 0, 2, 0, "frost")
 			w:put(0, 2.8, 0, 0, function()
-				Stone.brazier(w, 5.4)
+				Stone.brazier(w, 5.4, not lamp)
 			end)
 		else
 			Relic.stone(w, 15, "groove")
 		end
 	end)
-	for _, m in { { 0, -96, 90, 24 }, { 0, -256, 160, 40 }, { 120, 0, 90, 20 }, { -120, -118, 90, 20 } } do
+	for _, m in { { 0, -117, 90, 24 }, { 0, -347, 90, 24 }, { 0, -692, 90, 24 }, { 0, -946, 160, 40 } } do
 		w:object(m[1], 0, m[2], 0, function()
 			w:mist(m[3], m[4], 0, 3, 0, 0.8)
 		end)
@@ -270,17 +270,14 @@ local function army(w: W)
 			end
 		end
 	end
-	-- they come over the drifts beside the courts, always outside the rings
-	host(-78, -262, -62, 3, 5, 12)
-	host(80, -264, 62, 3, 5, 12)
-	host(-72, -140, -90, 2, 3, 11)
-	host(72, -142, 90, 2, 3, 11)
-	host(118, 12, 180, 1, 5, 11)
-	host(-118, 12, 180, 1, 5, 11)
-	host(-120, -132, 0, 1, 5, 11)
-	host(120, -132, 0, 1, 5, 11)
-	-- captains, twice as tall, on the ledges
-	for i, c in { { -186, -76, -90, 26 }, { 188, -44, 90, 28 }, { -66, -214, -70, 24 }, { 70, -210, 70, 24 } } do
+	-- they come out of the open places in the cliffs, always outside the rings
+	for k, n in Realm.NICHES do
+		host(n[1] * 80, Realm.RINGS[n[2]][2] - 2, n[1] * 90, 2, if k > 2 then 5 else 4, 12)
+	end
+	host(-80, -954, -62, 2, 5, 12)
+	host(82, -956, 62, 2, 5, 12)
+	-- captains, twice as tall, on the ledges beside the rings of the bosses
+	for i, c in { { -86, -388, -90, 26 }, { 86, -424, 90, 28 }, { -90, -846, -90, 24 }, { 90, -888, 90, 24 } } do
 		w:object(c[1], under(c[1], c[2]) - 1, c[2], c[3], function()
 			w:put(0, 0.2, c[4] * 0.4, 0, function()
 				Relic.shards(w, c[4] * 0.3, 4, c[4] * 0.6)
@@ -297,9 +294,9 @@ local function arrow(w: W, x: number, y: number, z: number, dx: number, dy: numb
 	w:bar(x, y, z, x + dx * 1.7, y + dy * 1.7, z + dz * 1.7, 0.16, "clothA", { shade = false }, false, 1.5)
 end
 
--- the Volley: a cloud of arrows that stopped in the air over the right court, points down
+-- the Volley: a cloud of arrows that stopped in the air over the sixth court, points down
 local function volley(w: W)
-	w:object(115, 0, -60, 0, function()
+	w:object(0, 0, Realm.RINGS[6][2], 0, function()
 		w:colourLast()
 		for k = 1, 48 do
 			local along, across, up = w:rand(-52, 52), w:rand(-34, 34), w:rand(-9, 9)
@@ -342,7 +339,7 @@ end
 
 -- what is left on the field: arrows that did land, shields under the snow, dry grass and ravens
 local function field(w: W)
-	Realm.meadow(w, Plot, "Snow", 104, function(i)
+	Realm.meadow(w, Plot, "Snow", 120, function(i)
 		if i % 6 == 0 then
 			for k = -1, 1 do
 				local lean = w:rand(-0.2, 0.2)
@@ -375,7 +372,7 @@ end
 
 -- ───────────── the held wave ─────────────
 local function wave(w: W)
-	w:object(0, -8, -470, 0, function()
+	w:object(0, -8, -1160, 0, function()
 		w:colourLast()
 		w:far(function()
 			-- the wall that faces the valley, in bands that follow the water, thin and pale towards the crest
@@ -463,8 +460,8 @@ local function wave(w: W)
 	end)
 	-- broken plates of the sea at its foot
 	for i = 1, 16 do
-		local x, z = w:rand(-210, 210), w:rand(-392, -286)
-		if abs(x) > 34 or z < -330 then
+		local x, z = w:rand(-210, 210), w:rand(-1082, -976)
+		if abs(x) > 34 or z < -1020 then
 			w:object(x, -3, z, i * 50, function()
 				if i % 3 == 0 then
 					Relic.shards(w, 9, 6, w:rand(18, 34))
@@ -478,8 +475,8 @@ end
 
 -- ───────────── on the cliffs and in the sky ─────────────
 local function wild(w: W)
-	Realm.scatter(w, Plot, { -330, 330, -330, 230 }, 190, function(x, z, h, out, steep)
-		if out < 9 or steep > 1.2 or (abs(x) < 56 and z > 10 and z < 114) or (z < -226 and abs(x) < 240) then
+	Realm.scatter(w, Plot, { -200, 200, -930, 230 }, 220, function(x, z, h, out, steep)
+		if out < 9 or steep > 1.2 or (abs(x) < 56 and z > 10 and z < 114) then
 			return nil
 		end
 		local i = math.floor(x - z)
@@ -504,7 +501,7 @@ local function wild(w: W)
 			end
 		end
 	end)
-	for i, c in { { -148, 24, 30, 58 }, { 152, 20, 28, 62 }, { -198, -112, 34, 82 }, { 198, -96, 34, 88 }, { 92, -204, 28, 66 }, { -94, -206, 28, 72 }, { 84, 104, 26, 52 }, { -86, 108, 26, 58 } } do
+	for i, c in { { 84, 104, 26, 52 }, { -86, 108, 26, 58 }, { -92, -58, 28, 58 }, { 94, -178, 30, 66 }, { -96, -296, 32, 76 }, { 96, -474, 30, 72 }, { -96, -636, 28, 66 }, { 96, -756, 32, 80 } } do
 		w:object(c[1], under(c[1], c[2]) - 24, c[2], i * 60, function()
 			Wild.crag(w, c[3], c[4])
 			w:put(c[3] * 0.5, 14, c[3] * 0.2, 0, function()
@@ -512,33 +509,36 @@ local function wild(w: W)
 			end)
 		end)
 	end
-	-- what the mountain poured into both side courts
-	w:object(181, -1, -84, Kit.facing(181, -84, 115, -60), function()
+	-- what the mountain poured into two of the open places
+	local x, z, tx, tz = Realm.niche(2)
+	w:object(x + 18, -1, z, Kit.facing(x, z, tx, tz), function()
 		fall(w, 60, 27)
 	end)
-	w:object(-178, -1, -98, Kit.facing(-178, -98, -115, -60), function()
+	x, z, tx, tz = Realm.niche(1)
+	w:object(x - 18, -1, z, Kit.facing(x, z, tx, tz), function()
 		fall(w, 46, 24)
 	end)
 	-- a watchtower of the old host, and weapons that never landed
-	w:object(176, under(176, 20) - 6, 20, 20, function()
+	w:object(116, under(116, -118) - 6, -118, 20, function()
 		Stone.tower(w, 17, 52, { top = "ruin", glass = "hole" })
 	end)
-	w:object(-206, under(-206, -20) - 12, -20, 0, function()
+	w:object(-104, under(-104, -512) - 12, -512, 0, function()
 		w:put(0, 0, 0, 0, function()
 			Relic.spear(w, 170, "groove")
 		end, 10, -22)
 	end)
-	w:object(140, under(140, -160) - 6, -160, 0, function()
+	x, z = Realm.niche(3)
+	w:object(x + 6, -7, z, 0, function()
 		w:put(0, 0, 0, 30, function()
 			Relic.sword(w, 92, "groove")
 		end, 8, -14)
 	end)
 	-- curtains of cold light that hang across the whole sky, lower on the left, brightest at their hem
 	w:far(function()
-		for r, o in { { -640, 330, 0.4, 150, -0.34 }, { -820, 560, 2.1, 190, 0.22 } } do
+		for r, o in { { -1080, 400, 0.4, 190, -0.34 }, { -1280, 680, 2.1, 240, 0.22 } } do
 			local color = if r == 1 then "auroraA" else "auroraB"
 			local function at(k: number): (number, number, number)
-				return k * 92, o[2] + k * 13 + sin(k * 1.1 + o[3]) * 9, o[1] + k * 92 * o[5] + sin(k * 0.95 + o[3]) * 58
+				return k * 116, o[2] + k * 15 + sin(k * 1.1 + o[3]) * 11, o[1] + k * 116 * o[5] + sin(k * 0.95 + o[3]) * 66
 			end
 			w:object(0, 0, 0, 0, function()
 				w:colourFirst() -- the first thing you see here, and the picture on the game's page
@@ -590,7 +590,7 @@ return function(w: W)
 		captain(w)
 	end)
 	Realm.plaque(w, 25, 58, 4, 68, "The Captain", { "He gave the order to charge.", "Watch his eyes as you pass." })
-	Realm.plaque(w, 64, -98, 104, -70, "The Volley", { "Nine hundred arrows.", "They are still on their way." })
+	Realm.plaque(w, 55, -660, 20, -642, "The Volley", { "Nine hundred arrows.", "They are still on their way." })
 	Realm.plaque(w, 17, 38, 3, 66, "The Held Wave", { "The sea rose against the mountain.", "It never arrived." })
 	Realm.plaque(w, -17, 38, -3, 66, "The Still Army", { "It was charging.", "It is still charging." })
 	Realm.plaque(w, -27, 64, -6, 62, "The Mirror", { "It shows this gate before the war.", "Do not look for yourself in it." })

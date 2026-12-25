@@ -307,10 +307,16 @@ function Relic.anchor(w: W, h: number, glow: string)
 			end, 180)
 		end, 0, side * -34)
 	end
-	-- the bar across, with iron bands
-	w:box(h * 0.44, h * 0.05, h * 0.05, 0, h * 0.79, 0, "grip")
-	for _, x in { -0.21, -0.12, 0.12, 0.21 } do
-		w:box(h * 0.022, h * 0.064, h * 0.064, x * h, h * 0.79, 0, "rustIron")
+	-- the bar, with iron bands. It lies across the arms, as on every real anchor. One half is broken off: a post with a whole
+	-- bar near its top reads as a cross
+	w:box(h * 0.05, h * 0.05, h * 0.27, 0, h * 0.79, -h * 0.085, "grip")
+	for _, z in { -0.21, -0.12 } do
+		w:box(h * 0.064, h * 0.064, h * 0.022, 0, h * 0.79, z * h, "rustIron")
+	end
+	for k, x in { -0.012, 0.013 } do
+		w:put(x * h, h * 0.79, h * 0.048, 0, function()
+			w:spire(h * 0.024, h * (0.03 + k * 0.022), h * 0.046, 0, 0, 0, "grip")
+		end, 90)
 	end
 	w:box(h * 0.1, h * 0.09, h * 0.085, 0, h * 0.79, 0, "bronze")
 	-- the ring

@@ -53,28 +53,30 @@ end
 -- pieces of cooled crust that float on the lava
 local function crust(w: W)
 	local n = 0
-	for _ = 1, 700 do
-		local x, z = w:rand(-212, 212), w:rand(-440, 124)
-		if n < 120 and under(x, z) < -14 and under(x + 9, z) < -12 and under(x - 9, z) < -12 and under(x, z + 9) < -12 and under(x, z - 9) < -12 then
+	for _ = 1, 1500 do
+		local x, z = w:rand(-125, 125), w:rand(-1120, 124)
+		if n < 150 and under(x, z) < -14 and under(x + 9, z) < -12 and under(x - 9, z) < -12 and under(x, z + 9) < -12 and under(x, z - 9) < -12 then
 			n += 1
 			w:object(x, LAVA, z, w:rand(360), function()
-				local s = if z < -250 then w:rand(14, 30) else w:rand(6, 13)
-				w:moving(if n % 3 == 0 then "drift" else "bob", if n % 3 == 0 then 2.4 else 0.35, w:rand(7, 13), function()
-					w:box(s, 1.3, s * 0.72, 0, 0.5, 0, "crust", { r = { w:rand(-3, 3), 0, w:rand(-3, 3) }, shade = false })
-					w:box(s * 0.7, 1.5, s * 0.66, s * 0.32, 0.4, s * 0.2, "crust", { r = { w:rand(-3, 3), 38, 0 }, tint = -0.14, shade = false })
-				end, 0.1)
+				local s = if z < -940 then w:rand(14, 30) else w:rand(6, 13)
+				w:fineIf(n % 2 == 0, function()
+					w:moving(if n % 3 == 0 then "drift" else "bob", if n % 3 == 0 then 2.4 else 0.35, w:rand(7, 13), function()
+						w:box(s, 1.3, s * 0.72, 0, 0.5, 0, "crust", { r = { w:rand(-3, 3), 0, w:rand(-3, 3) }, shade = false })
+						w:box(s * 0.7, 1.5, s * 0.66, s * 0.32, 0.4, s * 0.2, "crust", { r = { w:rand(-3, 3), 38, 0 }, tint = -0.14, shade = false })
+					end, 0.1)
+				end)
 			end)
 		end
 	end
 end
 
 local function lava(w: W)
-	w:object(0, LAVA - 1.5, -250, 0, function()
-		w:box(640, 3, 780, 0, 0, 0, "lava", { shade = false })
+	w:object(0, LAVA - 1.5, -595, 0, function()
+		w:box(640, 3, 1470, 0, 0, 0, "lava", { shade = false })
 	end)
 	crust(w)
 	-- light that comes from below
-	for i, p in { { -73, 40 }, { 74, 40 }, { -78, -176 }, { 78, -176 }, { 0, -262 }, { -192, -60 }, { 192, -60 } } do
+	for i, p in { { -73, 40 }, { 74, 40 }, { -78, -118 }, { 78, -470 }, { -78, -640 }, { 0, -952 } } do
 		w:object(p[1], LAVA + 6, p[2], 0, function()
 			w:light(0, 0, 0, "fire", 70, 2)
 			if i < 5 then
@@ -99,9 +101,11 @@ local function splash(w: W, r: number, n: number, high: number, a: string, b: st
 		blade(k, high * (1.06 - 0.5 * (k - 1) / n), r * (k - 1) / n, 6 + 30 * (k - 1) / n)
 	end
 	-- the sun comes through the glass and draws on the ground
-	w:put(0, 0.06, 0, 0, function()
-		Stone.ripples(w, r * 2 + high * 1.5, b, 0.5)
-	end)
+	if not far then
+		w:put(0, 0.06, 0, 0, function()
+			Stone.ripples(w, r * 2 + high * 1.5, b, 0.5)
+		end)
+	end
 	w:fine(function()
 		for k = 1, 4 do
 			blade(k + n, high * w:rand(0.2, 0.34), r * 1.1, w:rand(38, 58))
@@ -352,7 +356,7 @@ local function mark(w: W)
 end
 
 local function courts(w: W)
-	for i = 1, 4 do
+	for i in Realm.RINGS do
 		Realm.ring(w, i, function()
 			mark(w)
 		end)
@@ -373,7 +377,7 @@ local function courts(w: W)
 		end
 		w:box(0.6, 2, 2, side * 2.4, 9, 0, "scaleC", { r = { 45, 0, 0 } })
 	end)
-	Realm.around(w, function(kind, i)
+	Realm.around(w, function(kind, i, lamp)
 		if kind == 1 then
 			if i % 3 == 0 then
 				Wild.pipes(w, 4.6, 7, 17)
@@ -392,7 +396,7 @@ local function courts(w: W)
 			w:on(5.6, 0.8, 5.6, 0, 1.8, 0, "scaleC")
 			w:put(0, 2.6, 0, 0, function()
 				Stone.brazier(w, 5.8, true)
-				if i < 5 then
+				if lamp and i % 2 == 0 then
 					w:light(0, 7, 0, "lamp", 26, 0.9)
 				end
 			end)
@@ -400,13 +404,14 @@ local function courts(w: W)
 			mould(w, 17)
 		end
 	end)
-	for _, m in { { 0, -254, 170, 40 }, { 150, -8, 60, 30 }, { -150, -112, 60, 30 } } do
+	for _, m in { { 0, -347, 90, 30 }, { 0, -692, 90, 30 }, { 0, -944, 170, 40 } } do
 		w:object(m[1], -4, m[2], 0, function()
 			w:mist(m[3], m[4], 0, 3, 0, 0.8)
 		end)
 	end
-	-- the fingers of an iron hand reach out of the moat beside the right court. There were two soldiers once
-	w:object(190, LAVA - 4, -78, Kit.facing(190, -78, 115, -60), function()
+	-- the fingers of an iron hand reach out of the moat beside the third court. There were two soldiers once
+	local x, z, tx, tz = Realm.niche(2)
+	w:object(x - 12, LAVA - 4, z, Kit.facing(x, z, tx, tz), function()
 		w:light(0, 12, -14, "fire", 44, 2)
 		w:put(0, 0, 0, 0, function()
 			w:box(24, 34, 13, 0, 8, 3, "scaleB")
@@ -438,7 +443,8 @@ end
 
 -- the Last Breath: a vessel of glass as big as a house, held by an iron claw. The fire inside still rises and sinks
 local function breath(w: W)
-	w:object(76, 1, -138, Kit.facing(76, -138, 20, -70), function()
+	local x, z, tx, tz = Realm.niche(3)
+	w:object(x - 12, 1, z, Kit.facing(x, z, tx, tz), function()
 		w:colourLast()
 		rock(w, 25)
 		w:on(20, 4, 20, 0, -1, 0, "base")
@@ -486,7 +492,8 @@ end
 
 -- the Split Anvil. One blow went through it, and the cut has never cooled
 local function anvil(w: W)
-	w:object(-76, 8, -138, Kit.facing(-76, -138, -20, -70), function()
+	local x, z, tx, tz = Realm.niche(4)
+	w:object(x + 12, 8, z, Kit.facing(x, z, tx, tz), function()
 		w:colourLast()
 		rock(w, 33)
 		w:on(36, 3, 22, 0, -1.6, 0, "base")
@@ -537,13 +544,15 @@ end
 
 -- glass, coal and small cracks of fire on the ground nobody fights on
 local function ground(w: W)
-	Realm.meadow(w, Plot, "Basalt", 70, function(i)
+	Realm.meadow(w, Plot, "Basalt", 90, function(i)
 		if i % 4 == 0 then
-			for k = 1, 5 do
-				w:put(0, 0, 0, k * 137, function()
-					w:put(0, -0.4, -k * 0.34, 0, function()
-						w:spire(w:rand(0.7, 1.2), w:rand(2.4, 5.4), 0.6, 0, 0, 0, ({ "glassA", "glassB", "glassC" })[(i // 4 + k // 3) % 3 + 1], { shade = false })
-					end, -k * 8)
+			for k = 1, 3 do
+				w:fineIf(k > 1, function()
+					w:put(0, 0, 0, k * 137, function()
+						w:put(0, -0.4, -k * 0.5, 0, function()
+							w:spire(w:rand(0.7, 1.2), w:rand(2.4, 5.4), 0.6, 0, 0, 0, ({ "glassA", "glassB", "glassC" })[(i // 4 + k // 3) % 3 + 1], { shade = false })
+						end, -k * 12)
+					end)
 				end)
 			end
 		elseif i % 4 == 1 then
@@ -559,7 +568,9 @@ local function ground(w: W)
 				cinderBird(w)
 			end)
 		else
-			Wild.pipes(w, w:rand(1.6, 2.6), 5, w:rand(2, 4.6))
+			w:fineIf(i % 8 > 3, function()
+				Wild.pipes(w, w:rand(1.6, 2.6), 4, w:rand(2, 4.6))
+			end)
 		end
 	end)
 	for _, b in { { -28, 4.4, 45 }, { 41, 1.4, -98 }, { -53, 1.2, -20 }, { 36, 18.4, 94 } } do
@@ -699,10 +710,10 @@ local function arm(w: W, side: number)
 		w:bar(side * 12, -2, -14, side * 20, -20, -23, 7.4, "scaleB")
 	end)
 	-- the chains come down to the cliffs beside the last ring
-	local x, z = -side * 150, -236
+	local x, z = -side * 150, -926
 	local y = under(x, z) - LAVA
-	Stone.chain(w, { side * 190, 178, -34 }, { -x, y + 40, -(z + 430) }, 5, 26, "chainIron")
-	w:put(-x, y - 8, -(z + 430), 0, function()
+	Stone.chain(w, { side * 190, 178, -34 }, { -x, y + 40, -(z + 1120) }, 5, 26, "chainIron")
+	w:put(-x, y - 8, -(z + 1120), 0, function()
 		w:post(12, 56, 0, 0, 0, "rustIron")
 		w:post(16, 5, 0, 38, 0, "scaleC")
 		w:post(16, 5, 0, 52, 0, "scaleC")
@@ -731,7 +742,7 @@ local function cloak(w: W)
 end
 
 local function soldier(w: W)
-	w:object(0, LAVA, -430, 180, function()
+	w:object(0, LAVA, -1120, 180, function()
 		w:colourLast()
 		w:far(function()
 			-- the hips stand in the lava, under a skirt of plates
@@ -832,18 +843,18 @@ local function aqueduct(w: W, n: number)
 end
 
 local function mountain(w: W)
-	for _, s in { { -96, -152, 14, 40, 0, -175 }, { 98, -148, 15, 44, 0, -175 }, { -146, 34, 13, 38, -115, -60 }, { 152, 30, 13, 40, 115, -60 }, { -78, 96, 11, 30, 0, 66 }, { 82, 100, 11, 32, 0, 66 } } do
+	for _, s in { { -78, 96, 11, 30, 0, 66 }, { 82, 100, 11, 32, 0, 66 }, { 95, -62, 14, 40, 0, -60 }, { -95, -294, 15, 44, 0, -290 }, { 112, -405, 14, 42, 0, -405 }, { -95, -522, 13, 40, 0, -520 }, { 95, -752, 13, 38, 0, -750 }, { -116, -865, 15, 46, 0, -865 } } do
 		w:object(s[1], LAVA - 1, s[2], Kit.facing(s[1], s[2], s[5], s[6]), function()
 			spout(w, s[3], s[4])
 		end)
 	end
-	w:object(-196, LAVA, -14, 90, function()
+	w:object(-82, LAVA, -176, 90, function()
 		aqueduct(w, 5)
 	end)
 	-- forge towers on the cliffs, with fires that never go out
-	for i, t in { { -210, 20, 16, 62 }, { 206, 24, 15, 58 }, { 214, -140, 17, 70 }, { -204, -150, 15, 56 }, { 120, 74, 14, 52 }, { -118, 78, 14, 50 }, { 150, -196, 16, 66 }, { -150, -204, 15, 60 } } do
+	for i, t in { { -118, 4, 16, 62 }, { 118, -138, 15, 58 }, { 122, -560, 17, 70 }, { -120, -400, 15, 56 }, { 120, 74, 14, 52 }, { -118, 78, 14, 50 }, { -122, -690, 16, 66 }, { 128, -880, 15, 60 } } do
 		local foot = min(under(t[1] - 9, t[2]), under(t[1] + 9, t[2]), under(t[1], t[2] - 9), under(t[1], t[2] + 9))
-		w:object(t[1], foot - 3, t[2], Kit.facing(t[1], t[2], 0, -60), function()
+		w:object(t[1], foot - 3, t[2], Kit.facing(t[1], t[2], 0, t[2] + 20), function()
 			local function build()
 				Stone.tower(w, t[3], t[4], { top = if i % 3 == 0 then "ruin" else "flat", glass = "lit" })
 				if i <= 2 then
@@ -858,12 +869,12 @@ local function mountain(w: W)
 		end)
 	end
 	-- glass as tall as trees on the slopes
-	for i, g in { { 186, -2, 38 }, { -190, -112, 36 }, { -104, -222, 40 }, { 196, -136, 44 }, { -92, 40, 30 }, { 96, 42, 32 } } do
+	for i, g in { { -100, -64, 38 }, { 102, -214, 36 }, { -106, -444, 40 }, { 104, -505, 44 }, { -92, 40, 30 }, { 96, 42, 32 }, { -104, -800, 42 }, { 102, -690, 36 } } do
 		w:object(g[1], under(g[1], g[2]) - 3, g[2], w:rand(360), function()
 			splash(w, g[3] * 0.2, 6, g[3], ({ "glassA", "glassB", "glassC" })[i % 3 + 1], ({ "glassC", "glassA", "glassB" })[i % 3 + 1], true)
 		end)
 	end
-	Realm.scatter(w, Plot, { -350, 350, -330, 230 }, 190, function(x, z, h, out, steep)
+	Realm.scatter(w, Plot, { -230, 230, -1040, 230 }, 230, function(x, z, h, out, steep)
 		if out < 6 or steep > 1.4 or h < -7 or (abs(x) < 58 and z > 4 and z < 112) then
 			return nil
 		end
@@ -888,7 +899,7 @@ end
 
 -- the mouth of the great fire mountain, behind the soldier
 local function volcano(w: W)
-	w:object(-470, -60, -900, 0, function()
+	w:object(-470, -60, -1590, 0, function()
 		for k = 0, 7 do
 			w:put(sin(k * 0.8) * 60, 0, cos(k * 0.8) * 40, k * 45, function()
 				w:wedge(230, 400, 330, 0, 0, -190, if k % 2 == 0 then "farRock" else "farRockB", { shade = false })
@@ -936,9 +947,9 @@ return function(w: W)
 	Realm.plaque(w, 17, 34, 3, 66, "The Iron Soldier", { "It is as big as a hill.", "The heart in its chest still beats." })
 	Realm.plaque(w, -17, 34, -3, 66, "The Fire Drakes", { "They drink from the mountain", "and pour it out at this gate." })
 	Realm.plaque(w, 21, 84, 6, 64, "The Hammer", { "The lava drives it. It has not", "stopped for four hundred years." })
-	Realm.plaque(w, 42, -103, 0, -60, "The Last Breath", { "A master blew it and fell.", "The fire inside is still breathing." })
-	Realm.plaque(w, -42, -103, 0, -60, "The Split Anvil", { "One blow. The sword was lost,", "and the cut has never cooled." })
-	Realm.plaque(w, 169, -82, 115, -60, "The Iron Hand", { "There were two soldiers.", "The lava took this one." })
+	Realm.plaque(w, 55, -660, 20, -642, "The Last Breath", { "A master blew it and fell.", "The fire inside is still breathing." })
+	Realm.plaque(w, -55, -775, -20, -757, "The Split Anvil", { "One blow. The sword was lost,", "and the cut has never cooled." })
+	Realm.plaque(w, 55, -315, 20, -297, "The Iron Hand", { "There were two soldiers.", "The lava took this one." })
 	Realm.sky(w, { high = 320, snow = 1.2, plain = -60, palace = false, giant = false, extra = function()
 		volcano(w)
 	end })

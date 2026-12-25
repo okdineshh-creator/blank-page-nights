@@ -1,6 +1,6 @@
 --!strict
--- The land of Vigil Hold and the war fields of Chimewick: a stronghold on a cliff over a deep valley, and four old duel
--- courts among the crags. The lobby has its own materials, because it never loses its colour.
+-- The land of Vigil Hold and the war fields of Chimewick: a stronghold on a cliff over a deep valley, and eight old duel
+-- courts in a row among the crags. The lobby has its own materials, because it never loses its colour.
 local Land = require(script.Parent.Parent.Land)
 local Realm = require(script.Parent.Parent.Realm)
 
@@ -12,12 +12,12 @@ local WAYS = { { { 0, 160 }, { 2, 112 }, { 0, 70 }, { 0, 16 } }, { { 0, 70 }, { 
 -- the paved way from the square to Power Level Grinding, which the lobby builds on it
 local ROAD = { { 34, 92 }, { 54, 86.5 }, { 67, 79.6 }, { 85, 81 } }
 -- and through the courts
-local PATHS = { { { 0, 14 }, { 0, -60 }, { 0, -175 }, { 0, -240 } }, { { -115, -60 }, { 0, -60 }, { 115, -60 } } }
+local PATH = { { 0, 14 }, { 0, -930 } }
 local RIVER = { { -420, -160 }, { -330, -60 }, { -300, 60 }, { -330, 170 }, { -270, 320 } }
 
 local function at(x: number, z: number): (number, string, string)
 	local lobby = min(disc(x, z, 0, 70, 95), box(x, z, 84, 286, 17, 151, 8), box(x, z, 70, 120, 62, 106, 8))
-	local court = Realm.outside(x, z)
+	local court = Realm.clear(x, z)
 	local d = min(lobby, court)
 	local home = lobby < court
 	local rough = hills(x, z, 70, 1)
@@ -35,13 +35,11 @@ local function at(x: number, z: number): (number, string, string)
 			-- the paving of the square and of the road has a bed of its own
 			return if near < 42 or off(x, z, ROAD) < 5 then -1.9 else Land.walk(top, roll), top, "Rock"
 		end
-		local way = min(off(x, z, PATHS[1]), off(x, z, PATHS[2])) + hills(x, z, 13, 4) * 6
+		local way = off(x, z, PATH) + hills(x, z, 13, 4) * 6
 		local top = if way < 9 then "Limestone" elseif hills(x, z, 30, 6) > 0.12 then "Mud" else "LeafyGrass"
 		local h = Land.walk(top, roll)
-		for _, r in Realm.RINGS do
-			if disc(x, z, r[1], r[2], 0) < 51 then
-				h = -1.6
-			end
+		if Realm.far(x, z) < 51 then
+			h = -1.6
 		end
 		return h, top, "Slate"
 	end
@@ -58,13 +56,13 @@ local function at(x: number, z: number): (number, string, string)
 	up = ledge(up + rough * 5, 17, 0.3)
 	-- the terrace the old keep stands on
 	up += (33 - up) * (1 - ramp(0, 30, box(x, z, -76, 76, 168, 262, 14)))
-	-- down: the valley to the west, under the lobby and under the left court
+	-- down: the valley to the west, under the lobby
 	local down = -ramp(2, 15, d) * (32 + 14 * crag) - ramp(17, 60, d + 8 * rough) * (36 + 8 * rough)
 	local bed = off(x, z, RIVER)
 	down = max(down, -76 + 5 * rough) - (1 - ramp(14, 34, bed)) * 9
 	local west = max(ramp(-60, -100, x) * ramp(4, 34, z), ramp(-176, -206, x)) * (1 - ramp(-150, -250, z))
 	-- the hill of the war bell, north of the last court
-	local bell = 1 - ramp(20, 110, disc(x, z, 0, -345, 42))
+	local bell = 1 - ramp(20, 110, disc(x, z, 0, -1035, 42))
 	up = up * (1 - bell) + bell * (24 + 8 * crag)
 	local h = up + (down - up) * west
 
@@ -74,5 +72,5 @@ local function at(x: number, z: number): (number, string, string)
 	return h, if h < -72 or rough > 0.3 then "Mud" else "LeafyGrass", "Slate"
 end
 
-local plot: Land.Plot & { road: { { number } } } = { x0 = -404, x1 = 404, z0 = -468, z1 = 300, water = -73, at = at, road = ROAD }
+local plot: Land.Plot & { road: { { number } } } = { x0 = -404, x1 = 404, z0 = -1160, z1 = 300, water = -73, at = at, road = ROAD }
 return plot

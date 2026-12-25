@@ -1,5 +1,5 @@
 --!strict
--- What every area has in the same place: the four duel rings of the old wardens in their walled courts, the ruined gate with
+-- What every area has in the same place: the eight duel rings of the old wardens on one straight line, the ruined gate with
 -- the great seal, the seals between the rings, the way on, the way home, cliffs, forests and the far skyline.
 -- Each area brings its own stone, colours, relics and light. The land itself is in src/world/Lands.
 local Kit = require(script.Parent.Kit)
@@ -48,49 +48,78 @@ function Realm.palette(w: W, here: string, next: string, own: { [string]: string
 	w:palette(own)
 end
 
-Realm.RINGS = { { 0, -60 }, { 115, -60 }, { -115, -60 }, { 0, -175 } }
+-- Everything lies on one line toward -z: eight rings, a seal in front of each, and the way on behind the last. The bosses
+-- fight in ring 4 and ring 8, which are wider and round
+local STEP = 115
+Realm.RINGS = {} :: { { number } }
+for i = 1, 8 do
+	Realm.RINGS[i] = { 0, 55 - STEP * i }
+end
+Realm.LAST = -916 -- the seal to the next land
+-- open places in the cliffs beside some rings, where the great relics lie: side, ring
+Realm.NICHES = { { -1, 2 }, { 1, 3 }, { 1, 6 }, { -1, 7 } }
 
--- how far a place is outside the four courts. 0 and less is ground people fight on
+-- where the relic number k stands, and where people look at it from
+function Realm.niche(k: number): (number, number, number, number)
+	local n = Realm.NICHES[k]
+	local z = Realm.RINGS[n[2]][2]
+	return n[1] * 88, z - 4, n[1] * 20, z
+end
+
+-- how far a place is outside the courts. 0 and less is ground people fight on
 function Realm.outside(x: number, z: number): number
 	return min(
-		Land.box(x, z, -58, 58, -120, 15, 6), Land.disc(x, z, 115, -60, 64), Land.disc(x, z, -115, -60, 64), Land.disc(x, z, 0, -175, 64),
-		Land.box(x, z, -26, 26, -240, -200, 6)
+		Land.box(x, z, -58, 58, -922, 15, 6), Land.disc(x, z, 0, Realm.RINGS[4][2], 74), Land.disc(x, z, 0, Realm.RINGS[8][2], 78),
+		Land.box(x, z, -26, 26, Realm.LAST - 14, -900, 6)
 	)
+end
+-- the same with the niches, for everything that must not stand in them
+function Realm.clear(x: number, z: number): number
+	local best = Realm.outside(x, z)
+	for _, n in Realm.NICHES do
+		best = min(best, Land.disc(x, z, n[1] * 84, Realm.RINGS[n[2]][2] - 2, 34))
+	end
+	return best
+end
+
+-- where the seal in front of ring i stands, i = 2 to 8
+function Realm.gap(i: number): number
+	return Realm.RINGS[i][2] + STEP / 2
 end
 
 -- how far a place is from the middle of the nearest duel ring
 function Realm.far(x: number, z: number): number
-	local best = math.huge
-	for _, r in Realm.RINGS do
-		best = min(best, Land.disc(x, z, r[1], r[2], 0))
-	end
-	return best
+	local i = math.clamp(math.round((55 - z) / STEP), 1, 8)
+	return Land.disc(x, z, Realm.RINGS[i][1], Realm.RINGS[i][2], 0)
 end
 
 -- ───────────── what holds people up and keeps them in ─────────────
 -- yard = true for the small arrival court every area but the first one has
 function Realm.marks(w: W, yard: boolean)
-	w:mark("floor", 0, -2, -120, { 420, 4, 276 })
+	w:mark("floor", 0, -2, -466, { 190, 4, 970 })
 	if yard then
 		w:mark("floor", 0, -2, 64, { 130, 4, 100 })
 		w:fence({ { 30, 15 }, { 30, 28 }, { 49, 28 }, { 54, 52 }, { 48, 84 }, { 28, 102 }, { 0, 107 }, { -28, 102 }, { -48, 84 }, { -54, 52 }, { -49, 28 }, { -30, 28 }, { -30, 15 } })
 	end
-	-- the middle court, with three openings. Its first corners lie behind the feet of the great gate
 	for side = -1, 1, 2 do
+		-- the first corners lie behind the feet of the great gate
 		w:fence({ { side * 30, 16 }, { side * 30, -7 }, { side * 57.5, -7 } })
-		w:fence({ { side * 57.5, 2 }, { side * 57.5, -49 } })
-		w:fence({ { side * 57.5, -71 }, { side * 57.5, -117.5 }, { side * 11, -117.5 } })
-		-- the side courts
-		w:fence({ { side * 57.5, -2 }, { side * 84, 2 }, { side * 146, 2 }, { side * 176, -28 }, { side * 176, -92 }, { side * 146, -122 }, { side * 84, -122 }, { side * 57.5, -117.5 } })
-		-- the far court
-		w:fence({ { side * 57.5, -117.5 }, { side * 61, -142 }, { side * 61, -206 }, { side * 42, -226 }, { side * 13, -226 } })
+		-- along the whole line, with a bow around the two rings of the bosses
+		w:fence({
+			{ side * 57.5, 2 }, { side * 57.5, -368 }, { side * 67, -386 }, { side * 69, -405 }, { side * 67, -424 }, { side * 57.5, -442 },
+			{ side * 57.5, -823 }, { side * 69, -846 }, { side * 72, -865 }, { side * 69, -884 }, { side * 57.5, -905 }, { side * 42, -916 }, { side * 13, -916 },
+		})
+		-- and beside every seal
+		for i = 2, 8 do
+			w:fence({ { side * 57.5, Realm.gap(i) }, { side * 11, Realm.gap(i) } })
+		end
 	end
 	-- a few steps behind the last seal, so nobody runs over the edge while the next level loads
-	w:fence({ { -13, -226 }, { -13, -246 }, { 13, -246 }, { 13, -226 } })
+	w:fence({ { -13, -916 }, { -13, -936 }, { 13, -936 }, { 13, -916 } })
 end
 
 -- ───────────── the duel rings ─────────────
--- One of the four rings: worn stones around a sigil, with a groove of light that never went out. Flat, so nobody trips
+-- One of the eight rings: worn stones around a sigil, with a groove of light that never went out. Flat, so nobody trips
 function Realm.ring(w: W, i: number, emblem: (() -> ())?)
 	local at = Realm.RINGS[i]
 	w:object(at[1], 0, at[2], 0, function()
@@ -121,37 +150,40 @@ function Realm.ring(w: W, i: number, emblem: (() -> ())?)
 			end
 		end)
 		w:cyl(44, 0.6, 0, -0.4, 0, "ringHeart", { shade = false })
-		w:around(6, 18.4, function()
-			w:put(0, -0.16, 0, 0, function()
-				Stone.glyph(w, 0, 0, 0, 1.5, "groove")
+		-- weak phones see the letters and the emblem where a level begins and where the bosses fight
+		w:fineIf(i > 1 and i % 4 ~= 0, function()
+			w:around(6, 18.4, function()
+				w:put(0, -0.16, 0, 0, function()
+					Stone.glyph(w, 0, 0, 0, 1.5, "groove")
+				end, -90)
+			end)
+			w:put(0, -0.16, 0, 0, emblem or function()
+				Stone.emblem(w, 30, "inlay")
 			end, -90)
 		end)
-		w:put(0, -0.16, 0, 0, emblem or function()
-			Stone.emblem(w, 30, "inlay")
-		end, -90)
 	end)
 end
 
--- things that stand around the rings, clear of the fighting: broken pillars, braziers, standing stones
+-- things that stand around the rings, clear of the fighting: broken pillars, braziers, standing stones. Measured from the
+-- middle of the ring
 local AROUND = {
-	{ -34, 6, 1 }, { 34, 6, 1 }, { -50, -14, 2 }, { 50, -14, 2 }, { -50, -106, 1 }, { 50, -106, 1 }, { -31, -112, 2 }, { 31, -112, 2 },
-	{ 70, -4, 1 }, { 115, -1.5, 3 }, { 160, -14, 1 }, { 172, -60, 3 }, { 160, -106, 1 }, { 115, -119, 3 }, { 70, -116, 1 },
-	{ -70, -4, 1 }, { -115, -1.5, 3 }, { -160, -14, 1 }, { -172, -60, 3 }, { -160, -106, 1 }, { -115, -119, 3 }, { -70, -116, 1 },
-	{ -52, -132, 1 }, { 52, -132, 1 }, { -59, -175, 3 }, { 59, -175, 3 }, { -48, -212, 1 }, { 48, -212, 1 },
+	{ { -34, 66, 1 }, { 34, 66, 1 }, { -50, 46, 2 }, { 50, 46, 2 }, { -50, -46, 1 }, { 50, -46, 1 } },
+	{ { -50, 45, 1 }, { 50, 45, 2 }, { -50, -45, 2 }, { 50, -45, 1 } },
+	{ { -50, 45, 2 }, { 50, 45, 1 }, { -50, -45, 1 }, { 50, -45, 2 } },
+	{ { -53, 41, 2 }, { 53, 41, 2 }, { -65, 14, 3 }, { 65, 14, 3 }, { -65, -14, 3 }, { 65, -14, 3 }, { -53, -41, 1 }, { 53, -41, 1 } },
 }
--- draw(kind, i): 1 a pillar, 2 a fire, 3 a standing stone. Fronts face the ring they belong to
-function Realm.around(w: W, draw: (number, number) -> ())
-	for i, a in AROUND do
-		local best, tx, tz = math.huge, 0, 0
-		for _, r in Realm.RINGS do
-			local far = (r[1] - a[1]) ^ 2 + (r[2] - a[2]) ^ 2
-			if far < best then
-				best, tx, tz = far, r[1], r[2]
-			end
+-- draw(kind, i, lamp): 1 a pillar, 2 a fire, 3 a standing stone. Fronts face the ring they belong to. Only where lamp is
+-- true a real light stands: one beside each ring, more where a level begins and where the bosses fight
+function Realm.around(w: W, draw: (number, number, boolean) -> ())
+	local n = 0
+	for i, ring in Realm.RINGS do
+		for _, a in AROUND[if i % 4 == 0 then 4 elseif i == 1 then 1 else 2 + i % 2] do
+			n += 1
+			local k = n
+			w:object(a[1], 0, ring[2] + a[2], Kit.facing(a[1], a[2], 0, 0), function()
+				draw(a[3], k, a[3] == 2 and (i == 1 or i % 4 == 0 or a[2] > 0))
+			end)
 		end
-		w:object(a[1], 0, a[2], Kit.facing(a[1], a[2], tx, tz), function()
-			draw(a[3], i)
-		end)
 	end
 end
 
@@ -177,14 +209,22 @@ function Realm.lowWall(w: W, ax: number, az: number, bx: number, bz: number, top
 	end)
 end
 
--- all the walls between the courts
+-- all the walls: beside every seal, and pieces of one along the line. The rings of the bosses and the niches are open
 function Realm.walls(w: W, top: number)
 	for side = -1, 1, 2 do
-		for _, z in { { 11, -8 }, { -8, -28 }, { -28, -46 }, { -74, -94 }, { -94, -115 } } do
+		for _, z in { { 11, -8 }, { -8, -28 }, { -28, -52 }, { -68, -92 }, { -92, -115 } } do
 			Realm.lowWall(w, side * 57.5, z[1], side * 57.5, z[2], top)
 		end
-		Realm.lowWall(w, side * 57, -117.5, side * 35, -117.5, top)
-		Realm.lowWall(w, side * 35, -117.5, side * 14, -117.5, top)
+		for i, ring in Realm.RINGS do
+			if i > 1 then
+				Realm.lowWall(w, side * 57, Realm.gap(i), side * 35, Realm.gap(i), top)
+				Realm.lowWall(w, side * 35, Realm.gap(i), side * 14, Realm.gap(i), top)
+			end
+			if i > 1 and i % 4 ~= 0 then
+				Realm.lowWall(w, side * 57.5, ring[2] + 55, side * 57.5, ring[2] + 28, top)
+				Realm.lowWall(w, side * 57.5, ring[2] - 28, side * 57.5, ring[2] - 55, top)
+			end
+		end
 	end
 end
 
@@ -222,7 +262,7 @@ function Realm.seal(w: W, n: number, wide: number, high: number, o: SealLook)
 			end)
 		end)
 		-- cracks that spread from where the spells hit
-		local lines = { { 0, 0.52, 0 } }
+		local lines, branches = { { 0, 0.52, 0 } }, if high > 20 then 14 else 8
 		for stage = 1, 3 do
 			w:named("Crack" .. stage, function()
 				local grown = {}
@@ -231,8 +271,10 @@ function Realm.seal(w: W, n: number, wide: number, high: number, o: SealLook)
 						local a = if stage == 1 then w:rand(360) else from[3] + w:rand(-55, 55)
 						local long = min(wide, high) * w:rand(0.14, 0.24)
 						local x, y = from[1] + sin(rad(a)) * long, from[2] * high + cos(rad(a)) * long
-						if abs(x) < wide * 0.48 and y > 1 and y < high * 0.98 and i < 14 then
-							w:bar(from[1], from[2] * high, -0.5, x, y, -0.5, 0.42 - stage * 0.06, pale, { shade = false }, false, 1.5)
+						if abs(x) < wide * 0.48 and y > 1 and y < high * 0.98 and i < branches then
+							w:fineIf(stage > 1 and i % 2 == 0, function()
+								w:bar(from[1], from[2] * high, -0.5, x, y, -0.5, 0.42 - stage * 0.06, pale, { shade = false }, false, 1.5)
+							end)
 							table.insert(grown, { x, y / high, a })
 						end
 					end
@@ -255,16 +297,16 @@ end
 
 -- the seals between the courts, each between two carved posts
 function Realm.innerSeals(w: W, post: ((number) -> ())?)
-	for i, s in { { 57.5, -60, 90 }, { -57.5, -60, 90 }, { 0, -117.5, 0 } } do
+	for i = 2, 8 do
 		w:alwaysColour(function()
-			w:object(s[1], 0, s[2], s[3], function()
-				Realm.seal(w, i + 1, 22, 15, { cols = 4, rows = 3, power = 0.6 })
-				w:seal(i + 1, function()
+			w:object(0, 0, Realm.gap(i), 180, function()
+				Realm.seal(w, i, 22, 15, { cols = 4, rows = 3, power = 0.6 })
+				w:seal(i, function()
 					w:mark("barrier", 0, 20, 0, { 22, 40, 2 })
 				end)
 			end)
 		end)
-		w:object(s[1], 0, s[2], s[3], function()
+		w:object(0, 0, Realm.gap(i), 180, function()
 			for side = -1, 1, 2 do
 				w:put(side * 12.6, 0, 0, 0, function()
 					if post then
@@ -349,13 +391,13 @@ end
 -- the last gate at the far end: when it breaks, a door of light leads to the next land
 function Realm.wayOn(w: W)
 	w:alwaysColour(function()
-		w:object(0, 0, -226, 180, function()
-			Realm.seal(w, 5, 26, 26, { cols = 4, rows = 4, lock = true, tone = "next" })
-			w:seal(5, function()
+		w:object(0, 0, Realm.LAST, 180, function()
+			Realm.seal(w, 9, 26, 26, { cols = 4, rows = 4, lock = true, tone = "next" })
+			w:seal(9, function()
 				w:mark("barrier", 0, 20, 0, { 26, 40, 3 })
 			end)
 		end)
-		w:object(0, 0, -227, 180, function()
+		w:object(0, 0, Realm.LAST - 1, 180, function()
 			for side = -1, 1, 2 do
 				w:put(side * 18, 0, 0, 0, function()
 					w:on(11, 5, 12, 0, -0.5, 0, "base")
@@ -450,7 +492,7 @@ function Realm.scatter(w: W, plot: Land.Plot, box: { number }, n: number, pick: 
 		local x, z = w:rand(box[1], box[2]), w:rand(box[3], box[4])
 		local h = plot.at(x, z)
 		local steep = max(abs(plot.at(x + 6, z) - h), abs(plot.at(x - 6, z) - h), abs(plot.at(x, z + 6) - h), abs(plot.at(x, z - 6) - h)) / 6
-		local draw = pick(x, z, h, Realm.outside(x, z), steep)
+		local draw = pick(x, z, h, Realm.clear(x, z), steep)
 		if draw then
 			w:object(x, h - 0.8, z, w:rand(360), function()
 				w:fineIf(k % 2 == 0, draw)
@@ -464,10 +506,10 @@ end
 function Realm.meadow(w: W, plot: Land.Plot, on: string, n: number, draw: (number) -> ())
 	local laid = 0
 	for _ = 1, n * 12 do
-		local x, z = w:rand(-184, 184), w:rand(-240, 108)
+		local x, z = w:rand(-76, 76), w:rand(-930, 108)
 		local h, top = plot.at(x, z)
 		local yard = z > 14 and abs(x) > 32 and abs(x) < 54
-		if laid < n and top == on and h > -2 and h < 7 and (yard or z < 10 and Realm.outside(x, z) < 5) and Realm.far(x, z) > 52 then
+		if laid < n and top == on and h > -2 and h < 7 and (yard or z < 10 and Realm.clear(x, z) < 5) and Realm.far(x, z) > 52 then
 			laid += 1
 			w:object(x, h, z, w:rand(360), function()
 				draw(laid)
@@ -529,23 +571,24 @@ export type Sky = { high: number?, snow: number?, plain: number?, sea: boolean?,
 function Realm.sky(w: W, o: Sky)
 	local high = o.high or 330
 	w:far(function()
-		w:object(0, (o.plain or -92) - 10, -100, 0, function()
+		w:object(0, (o.plain or -92) - 10, -445, 0, function()
 			w:colourFirst()
 			if o.sea then
-				w:box(2000, 20, 600, 0, 0, -700, "farPlain", { shade = false })
-				w:box(2000, 20, 640, 0, 0, 680, "farPlain", { shade = false })
+				w:box(2000, 20, 600, 0, 0, -1045, "farPlain", { shade = false })
+				w:box(2000, 20, 640, 0, 0, 1025, "farPlain", { shade = false })
 				for side = -1, 1, 2 do
-					w:box(596, 20, 760, side * 702, 0, -20, "farPlain", { shade = false })
+					w:box(596, 20, 1450, side * 702, 0, -20, "farPlain", { shade = false })
 				end
 			else
-				w:box(2000, 20, 2000, 0, 0, 0, "farPlain", { shade = false })
+				w:box(2000, 20, 2040, 0, 0, -300, "farPlain", { shade = false })
+				w:box(2000, 20, 700, 0, 0, 1060, "farPlain", { shade = false })
 			end
-			w:box(2000, 20, 2000, 0, 0, -1990, "farPlain", { shade = false })
+			w:box(2000, 20, 2000, 0, 0, -2310, "farPlain", { shade = false })
 			for side = -1, 1, 2 do
-				w:box(2000, 20, 2000, side * 1990, 0, 0, "farPlain", { shade = false })
+				w:box(2000, 20, 2040, side * 1990, 0, -300, "farPlain", { shade = false })
 			end
 		end)
-		for i, m in { { -640, -620, 520, 1 }, { -210, -900, 640, 1.1 }, { 300, -860, 560, 0.92 }, { 760, -560, 560, 1.06 }, { -900, -120, 560, 0.94 }, { -780, 380, 520, 0.8 }, { 900, 40, 560, 0.9 }, { 720, 520, 520, 0.76 }, { 0, 860, 620, 0.8 }, { -1100, -760, 800, 1.5 }, { 1100, -1000, 860, 1.42 } } do
+		for i, m in { { -640, -1210, 560, 1.1 }, { -230, -1590, 720, 1.35 }, { 330, -1540, 640, 1.15 }, { 700, -1160, 580, 1.1 }, { -900, -120, 560, 0.94 }, { -780, 380, 520, 0.8 }, { 900, 40, 560, 0.9 }, { 720, 520, 520, 0.76 }, { 0, 860, 620, 0.8 }, { -960, -720, 760, 1.4 }, { 980, -640, 760, 1.34 }, { -1150, -1500, 860, 1.6 }, { 1150, -1650, 900, 1.6 } } do
 			if i ~= 9 or o.back ~= false then
 				w:object(m[1], o.plain or -92, m[2], Kit.facing(m[1], m[2], 0, 0), function()
 					Wild.mountain(w, m[3], high * m[4], (o.snow or 0.62) + (i % 3) * 0.05)
@@ -553,17 +596,17 @@ function Realm.sky(w: W, o: Sky)
 			end
 		end
 		if o.palace ~= false then
-			w:object(-430, 330, -760, 24, function()
+			w:object(-400, 400, -1360, 20, function()
 				w:colourFirst()
 				w:moving("bob", 6, 16, function()
-					Realm.palace(w, 1.5)
+					Realm.palace(w, 2.1)
 				end)
 			end)
 		end
 		if o.giant ~= false then
-			w:object(520, (o.plain or -92) + 10, -640, Kit.facing(520, -640, 0, 0), function()
+			w:object(560, (o.plain or -92) + 10, -1080, Kit.facing(560, -1080, 0, -200), function()
 				w:colourFirst()
-				Realm.giant(w, 1.05)
+				Realm.giant(w, 1.3)
 			end)
 		end
 		if o.extra then

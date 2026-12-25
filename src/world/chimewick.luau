@@ -593,8 +593,8 @@ local function forest(w: W)
 		end)
 	end)
 	-- dead and dark ones over the war fields
-	Realm.scatter(w, Plot, { -330, 330, -460, 0 }, 150, function(x, z, h, out, steep)
-		if out < 9 or steep > 1.1 or h < -70 or (math.abs(x) < 64 and z < -250) then
+	Realm.scatter(w, Plot, { -250, 250, -1150, 0 }, 270, function(x, z, h, out, steep)
+		if out < 9 or steep > 1.1 or h < -70 or (math.abs(x) < 64 and z < -940) then
 			return nil
 		end
 		local i = math.floor(x - z)
@@ -611,9 +611,14 @@ local function forest(w: W)
 		end
 	end)
 	-- crags that stand out of the cliffs
-	for i, c in { { -146, 26, 30, 64 }, { -194, -120, 34, 84 }, { 196, -20, 38, 96 }, { 206, -104, 34, 78 }, { 152, -152, 36, 92 }, { -140, -160, 32, 70 }, { 88, -196, 30, 74 }, { -92, -204, 34, 88 }, { 122, 12, 22, 46 }, { -128, 10, 20, 40 } } do
+	for i, c in {
+		{ -146, 26, 30, 64 }, { 122, 12, 22, 46 }, { -128, 10, 20, 40 }, { -112, -88, 34, 84 }, { 118, -104, 38, 96 }, { 104, -206, 34, 78 }, { -118, -262, 36, 92 },
+		{ -126, -386, 32, 70 }, { 128, -430, 34, 88 }, { 104, -512, 30, 74 }, { -108, -548, 36, 90 }, { -110, -650, 30, 72 }, { 106, -742, 36, 94 }, { -132, -842, 34, 80 }, { 134, -884, 36, 96 },
+	} do
 		w:object(c[1], under(c[1], c[2]) - 30, c[2], i * 60, function()
-			Wild.crag(w, c[3] * 1.2, c[4] + 26)
+			w:fineIf(i % 3 == 0, function()
+				Wild.crag(w, c[3] * 1.2, c[4] + 26)
+			end)
 		end)
 	end
 end
@@ -621,7 +626,7 @@ end
 -- ───────────── the war fields ─────────────
 -- the belfry where Old Dolour hangs
 local function belfry(w: W)
-	w:object(0, 14, -345, 0, function()
+	w:object(0, 14, -1035, 0, function()
 		w:colourLast()
 		w:far(function()
 			for i, p in { { -1, -1, 236 }, { 1, -1, 196 }, { -1, 1, 214 }, { 1, 1, 150 } } do
@@ -676,7 +681,7 @@ local function belfry(w: W)
 		end)
 	end)
 	-- the piece that broke off it
-	w:object(47, -1, -216, 40, function()
+	w:object(60, -1, -909, 40, function()
 		w:put(0, 4, 0, 0, function()
 			for k = -1, 1 do
 				w:box(5.6, 13, 1.6, k * 5.2, 0, math.abs(k) * 1.4, if k == 0 then "bronze" else "bronzeB", { r = { 14, k * 22, 0 } })
@@ -689,27 +694,43 @@ end
 
 -- weapons of the last battle, and stones that never came down
 local function relics(w: W)
-	w:object(196, under(196, -62) - 14, -62, 0, function()
-		w:put(0, 0, 0, 0, function()
-			Relic.spear(w, 190, "groove")
-		end, 12, 24)
-	end)
-	w:object(-196, -4, -96, Kit.facing(-196, -96, -115, -60), function()
+	local x, z, tx, tz = Realm.niche(1)
+	w:object(x, -4, z, Kit.facing(x, z, tx, tz), function()
 		w:put(0, 0, 0, 0, function()
 			Relic.helm(w, 40, "groove")
 		end, -10, 8)
 	end)
-	w:object(142, -9, -131, Kit.facing(142, -131, 108, -60), function()
+	x, z, tx, tz = Realm.niche(2)
+	w:object(x, -9, z, Kit.facing(x, z, tx, tz), function()
 		w:put(0, 0, 0, 0, function()
 			Relic.shield(w, 58, "groove")
 		end, 13, -7)
 	end)
-	w:object(-74, under(-74, -150) - 6, -150, 30, function()
-		w:put(0, 0, 0, 0, function()
-			Relic.sword(w, 86, "groove")
-		end, -9, 13)
+	-- a grave of swords, one for each captain who fell
+	x, z, tx, tz = Realm.niche(3)
+	w:object(x, -3, z, Kit.facing(x, z, tx, tz), function()
+		for k, sword in { { 0, 6, 62, 4, -7 }, { -19, -2, 44, -8, 9 }, { 18, -4, 48, 6, 12 }, { -8, -16, 30, -10, -14 }, { 9, -18, 26, 9, 8 } } do
+			w:put(sword[1], 0, sword[2], k * 24 - 60, function()
+				w:fineIf(k > 3, function()
+					Relic.sword(w, sword[3], "groove")
+				end)
+			end, sword[4], sword[5])
+		end
 	end)
-	for i, f in { { -186, 78, 38, 44, 60 }, { -268, 130, -40, 70, 80 }, { 168, 122, -178, 56, 50 }, { -128, 116, -214, 48, 60 }, { 74, 168, -262, 38, 40 } } do
+	x, z, tx, tz = Realm.niche(4)
+	w:object(x, -14, z, Kit.facing(x, z, tx, tz), function()
+		w:put(0, 0, 0, 0, function()
+			Relic.spear(w, 150, "groove")
+		end, 12, 16)
+	end)
+	for _, sword in { { -84, -118, 86, 30, -9, 13 }, { 86, -348, 74, -24, 8, -12 } } do
+		w:object(sword[1], under(sword[1], sword[2]) - 6, sword[2], sword[4], function()
+			w:put(0, 0, 0, 0, function()
+				Relic.sword(w, sword[3], "groove")
+			end, sword[5], sword[6])
+		end)
+	end
+	for i, f in { { -186, 78, 38, 44, 60 }, { -176, 142, -210, 70, 80 }, { 140, 122, -300, 56, 50 }, { -122, 126, -470, 48, 60 }, { 150, 148, -640, 60, 60 } } do
 		w:object(f[1], f[2], f[3], w:rand(360), function()
 			w:far(function()
 				-- weak phones see three of the five
@@ -726,12 +747,12 @@ local function relics(w: W)
 end
 
 local function courts(w: W)
-	for i = 1, 4 do
+	for i in Realm.RINGS do
 		Realm.ring(w, i)
 	end
 	Realm.walls(w, 5.6)
 	Realm.innerSeals(w)
-	Realm.around(w, function(kind, i)
+	Realm.around(w, function(kind, i, lamp)
 		if kind == 1 then
 			Stone.column(w, 3, 21, ({ 0.4, 0.75, 1, 0.55 })[i % 4 + 1])
 			Stone.rubble(w, 5, 4, 2.2)
@@ -739,19 +760,19 @@ local function courts(w: W)
 			w:on(4.4, 2.6, 4.4, 0, -0.6, 0, "stoneB")
 			w:on(5.2, 0.8, 5.2, 0, 2, 0, "trimStone")
 			w:put(0, 2.8, 0, 0, function()
-				Stone.brazier(w, 5.4)
+				Stone.brazier(w, 5.4, not lamp)
 			end)
 		else
 			Relic.stone(w, 15, "groove")
 		end
 	end)
 	-- broken watchtowers on the cliffs
-	for i, h in { { 92, 20, 15, 44 }, { -168, 8, 15, 40 } } do
+	for i, h in { { 92, 20, 15, 44 }, { -100, 14, 15, 40 } } do
 		w:object(h[1], under(h[1], h[2]) - 6, h[2], i * 13, function()
 			Stone.tower(w, h[3], h[4], { top = "ruin", glass = "hole" })
 		end)
 	end
-	for _, m in { { 0, -96, 90, 26 }, { 112, -108, 90, 20 }, { -112, -12, 90, 20 }, { 0, -214, 100, 24 } } do
+	for _, m in { { 0, -96, 90, 26 }, { 0, -330, 100, 26 }, { 0, -600, 100, 26 }, { 0, -900, 110, 26 } } do
 		w:object(m[1], 0, m[2], 0, function()
 			w:mist(m[3], m[4], 0, 3, 0, 0.7)
 		end)
@@ -764,7 +785,7 @@ local function raven(w: W, wide: number?)
 end
 
 local function field(w: W)
-	Realm.meadow(w, Plot, "LeafyGrass", 36, function(i)
+	Realm.meadow(w, Plot, "LeafyGrass", 60, function(i)
 		if i % 9 == 0 then
 			-- a spear that nobody pulled out. A strip of its flag still flies
 			local lean = w:rand(-2, 2)
@@ -805,7 +826,7 @@ local function field(w: W)
 			raven(w)
 		end)
 	end
-	w:object(-74, 96, -150, 0, function()
+	w:object(-84, 96, -118, 0, function()
 		w:fine(function()
 			raven(w, 26)
 			raven(w, 38)
@@ -871,7 +892,7 @@ return function(w: W)
 	end)
 	Realm.plaque(w, 9.8, 135.4, 3, 110, "The Spring of Eight Inks", { "The first king wrote with it.", "The violet ink only drips now." })
 	Realm.plaque(w, 97, 112, 90, 84, "Last Word", { "The sword of the first captain.", "Nobody has asked for it back." })
-	Realm.plaque(w, 30, -224, 6, -186, "Old Dolour", { "It was rung once. One army fell,", "and so did the bell." })
-	Realm.plaque(w, -168, -84, -115, -60, "The Quiet Helm", { "It was not made", "for people of our size." })
-	Realm.plaque(w, 168, -84, 115, -60, "The Long Spear", { "It was thrown before the bell rang,", "and landed after." })
+	Realm.plaque(w, 30, -914, 6, -876, "Old Dolour", { "It was rung once. One army fell,", "and so did the bell." })
+	Realm.plaque(w, -55, -200, -20, -182, "The Quiet Helm", { "It was not made", "for people of our size." })
+	Realm.plaque(w, -55, -775, -20, -757, "The Long Spear", { "It was thrown before the bell rang,", "and landed after." })
 end

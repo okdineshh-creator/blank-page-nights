@@ -4,25 +4,23 @@
 local Land = require(script.Parent.Parent.Land)
 local Realm = require(script.Parent.Parent.Realm)
 
-local ramp, hills, ridge, ledge, disc, box, off = Land.ramp, Land.hills, Land.ridge, Land.ledge, Land.disc, Land.box, Land.off
+local ramp, hills, ridge, ledge, box, off = Land.ramp, Land.hills, Land.ridge, Land.ledge, Land.box, Land.off
 local min, max, abs = math.min, math.max, math.abs
 
-local PATHS = { { { 0, 96 }, { 0, 14 }, { 0, -60 }, { 0, -175 }, { 0, -240 } }, { { -115, -60 }, { 0, -60 }, { 115, -60 } }, { { 0, 72 }, { -34, 82 } }, { { 0, 66 }, { 36, 74 } } }
+local PATHS = { { { 0, 96 }, { 0, -930 } }, { { 0, 72 }, { -34, 82 } }, { { 0, 66 }, { 36, 74 } } }
 
 -- the salt stairs: x, z of the lowest step, the place it looks at, how wide, how many steps of 12 up and 13 back
-local STAIRS = { { -250, -72, -115, -60, 56, 5 }, { 250, -40, 115, -60, 58, 5 }, { -122, 108, 0, 62, 38, 4 }, { 126, 98, 0, 62, 38, 4 }, { -134, -222, 0, -175, 42, 4 }, { 172, -188, 0, -160, 40, 4 } }
+local STAIRS = { { -135, -72, 0, -60, 56, 5 }, { 135, -282, 0, -290, 58, 5 }, { -122, 108, 0, 62, 38, 4 }, { 126, 98, 0, 62, 38, 4 }, { -138, -532, 0, -520, 42, 4 }, { 138, -760, 0, -750, 40, 4 } }
 
 local function at(x: number, z: number): (number, string, string)
 	local d = min(box(x, z, -50, 50, 12, 106, 22), Realm.outside(x, z))
 	local rough = hills(x, z, 50, 3)
 	if d <= 0 then
-		local way = min(off(x, z, PATHS[1]), off(x, z, PATHS[2]), off(x, z, PATHS[3]), off(x, z, PATHS[4])) + hills(x, z, 12, 4) * 7
+		local way = min(off(x, z, PATHS[1]), off(x, z, PATHS[2]), off(x, z, PATHS[3])) + hills(x, z, 12, 4) * 7
 		local top = if way < 8 then "Cobblestone" elseif hills(x, z, 20, 9) > 0.24 then "LeafyGrass" else "Limestone"
 		local h = Land.walk(top, hills(x, z, 18, 5))
-		for _, r in Realm.RINGS do
-			if disc(x, z, r[1], r[2], 0) < 51 then
-				h = -1.6
-			end
+		if Realm.far(x, z) < 51 then
+			h = -1.6
 		end
 		return h, top, "Slate"
 	end
@@ -48,7 +46,7 @@ local function at(x: number, z: number): (number, string, string)
 		end
 	end
 	-- the open sea
-	local sea = ramp(-232, -262, z + rough * 14) * (1 - ramp(224, 326, abs(x) + rough * 34))
+	local sea = ramp(-922, -952, z + rough * 14) * (1 - ramp(224, 326, abs(x) + rough * 34))
 	local low = max(1 - ramp(66, 78, shore), sea)
 	local h = up + (floor - up) * low
 	if d < 7 then
@@ -58,5 +56,5 @@ local function at(x: number, z: number): (number, string, string)
 	return h, top, if salt and h > 2.5 then "Salt" else "Slate"
 end
 
-local plot: Land.Plot = { x0 = -404, x1 = 404, z0 = -500, z1 = 260, water = -2.4, steep = 9, at = at, spots = STAIRS }
+local plot: Land.Plot = { x0 = -404, x1 = 404, z0 = -1190, z1 = 260, water = -2.4, steep = 9, at = at, spots = STAIRS }
 return plot

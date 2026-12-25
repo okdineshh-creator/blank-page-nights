@@ -160,6 +160,16 @@ local function fly(now: number)
 	end
 end
 
+-- how fast the seeds and motes fly, 1 = as always
+function Air.drift(rate: number)
+	local around = box
+	for _, d in if around then around:GetChildren() else {} do
+		if d:IsA("ParticleEmitter") then
+			d.TimeScale = rate
+		end
+	end
+end
+
 -- Keeps everything in a box around the eye.
 function Air.step(now: number, eye: Vector3)
 	if box then

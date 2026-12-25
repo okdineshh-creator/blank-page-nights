@@ -25,15 +25,17 @@ local function tomes(w: W, n: number, wide: number)
 		w:put(0, y, 0, w:rand(-16, 16), function()
 			w:on(s, high, s * 1.24, 0, 0, 0, if k % 2 == 0 then "stoneB" else "coverStone")
 			w:on(s * 0.92, high * 0.62, s * 1.27, s * 0.06, high * 0.19, 0, "pages", { tint = -0.14 })
-			w:on(s * 0.1, high * 1.04, s * 1.26, -s * 0.47, -high * 0.02, 0, "bronzeB")
+			w:fine(function()
+				w:on(s * 0.1, high * 1.04, s * 1.26, -s * 0.47, -high * 0.02, 0, "bronzeB")
+			end)
 		end)
 		y += high
 	end
 	return y
 end
 
--- candles that somebody still lights
-local function candles(w: W, r: number, n: number)
+-- candles that somebody still lights. dim = they give no light of their own
+local function candles(w: W, r: number, n: number, dim: boolean?)
 	for k = 1, n do
 		local a, far = rad(k * 137), r * math.sqrt((k - 0.6) / n)
 		local x, z, h = sin(a) * far, cos(a) * far, w:rand(0.7, 2)
@@ -44,7 +46,9 @@ local function candles(w: W, r: number, n: number)
 			end)
 		end)
 	end
-	w:light(0, 2.6, 0, "fire", 18, 0.6)
+	if not dim then
+		w:light(0, 2.6, 0, "fire", 18, 0.6)
+	end
 end
 
 -- a book that was locked up, in a cage on a chain. It beats its covers when somebody comes near
@@ -198,7 +202,7 @@ local function mark(w: W)
 end
 
 local function courts(w: W)
-	for i = 1, 4 do
+	for i in Realm.RINGS do
 		Realm.ring(w, i, function()
 			mark(w)
 		end)
@@ -210,7 +214,7 @@ local function courts(w: W)
 		w:put(0, 1.2, 0, 0, function()
 			local y = tomes(w, 6, 3.6)
 			w:put(0, y, 0, 0, function()
-				candles(w, 1, 3)
+				candles(w, 1, 3, true)
 			end)
 		end)
 		for k = 0, 1 do
@@ -218,16 +222,16 @@ local function courts(w: W)
 		end
 		w:bar(side * 2.4, -1, 1.4, side * 0.6, 9, -1.6, 0.9, "barkOld")
 	end)
-	Realm.around(w, function(kind, i)
+	Realm.around(w, function(kind, i, lamp)
 		if kind == 1 then
 			-- no quills where they would hide the great folded bird
-			local low = i == 6 or i == 15
+			local low = i == 28 or i == 30
 			if i % 3 == 0 and not low then
 				w:put(0, -1, 0, w:rand(-30, 30), function()
 					Relic.quill(w, 34, "quillB", "quillEdge", "groove")
 				end, w:rand(-12, 12), w:rand(-16, 16))
 			elseif i % 3 == 1 or low then
-				tomes(w, if low then 3 else 4 + i % 4, 4.6)
+				tomes(w, if low then 3 else 4 + i % 3, 4.6)
 				w:fine(function()
 					w:bar(2.6, -1, 0, -1, 7, -2.8, 0.7, "barkOld")
 				end)
@@ -238,38 +242,40 @@ local function courts(w: W)
 			w:on(4.4, 2.4, 4.4, 0, -0.6, 0, "stoneB")
 			w:on(5.2, 0.8, 5.2, 0, 1.8, 0, "moss")
 			w:put(0, 2.6, 0, 0, function()
-				Stone.brazier(w, 5.4)
+				Stone.brazier(w, 5.4, not lamp)
 			end)
 		else
 			Relic.stone(w, 15, "groove")
 			w:put(4, 0, -2, 0, function()
-				candles(w, 1.8, 4)
+				candles(w, 1.8, 4, true)
 			end)
 		end
 	end)
-	for _, m in { { 0, -96, 90, 24 }, { 0, -254, 170, 40 }, { 130, -8, 80, 30 }, { -130, -112, 80, 30 }, { 0, 20, 70, 20 } } do
+	for _, m in { { 0, 20, 70, 20 }, { 0, -117, 90, 24 }, { 0, -347, 100, 30 }, { 0, -692, 100, 30 }, { 0, -944, 170, 40 } } do
 		w:object(m[1], 0, m[2], 0, function()
 			w:mist(m[3], m[4], 0, 3, 0, 0.9)
 		end)
 	end
-	for _, s in { { -36, -30, 5 }, { -29, -36, 3 }, { 30, -70, 7 }, { 40, -64, 3 }, { 96, -40, 6 }, { 104, -34, 3 }, { -128, -44, 6 }, { 22, -168, 6 }, { 31, -160, 3 } } do
+	for _, s in { { -36, -30, 5 }, { -29, -36, 3 }, { 30, -70, 7 }, { -30, -168, 6 }, { 34, -282, 6 }, { -32, -398, 7 }, { 32, -512, 6 }, { -34, -640, 6 }, { 30, -742, 6 }, { -36, -856, 7 } } do
 		w:object(s[1], -2, s[2], 0, function()
 			Realm.shaft(w, s[3], 130)
 		end, -24, 30)
 	end
-	for i, s in { { -24, -40 }, { 24, -78 }, { 100, -44 }, { 132, -80 }, { -128, -52 }, { -98, -74 }, { 20, -160 }, { -22, -190 } } do
+	for i, s in { { -24, -40 }, { 24, -78 }, { -22, -172 }, { 24, -294 }, { -24, -402 }, { 22, -520 }, { -24, -644 }, { 22, -754 }, { -24, -868 } } do
 		w:object(s[1], 0.02, s[2], i * 60, function()
 			Stone.dapples(w, 44)
 		end)
 	end
-	-- the third owl fell in the war, and lies beside the right court. Its eye still turns
-	w:object(182, 4, -84, Kit.facing(182, -84, 115, -60), function()
+	-- the third owl fell in the war, and lies beside the third court. Its eye still turns
+	local x, z, tx, tz = Realm.niche(2)
+	w:object(x, 4, z, Kit.facing(x, z, tx, tz), function()
 		w:put(24, 0, 0, 0, function()
 			Relic.owl(w, 56, "groove")
 		end, 14, 66)
 		Stone.rubble(w, 22, 8, 5)
 	end)
-	w:object(-184, under(-184, -84), -84, Kit.facing(-184, -84, -115, -60), function()
+	x, z, tx, tz = Realm.niche(1)
+	w:object(x, 0, z, Kit.facing(x, z, tx, tz), function()
 		w:put(0, 0, 0, 0, function()
 			rootArch(w, 44, 30, 6)
 		end)
@@ -284,7 +290,7 @@ end
 -- ───────────── the shut book ─────────────
 local WIDE, HIGH, THICK = 210, 280, 72
 local function book(w: W)
-	w:object(4, -24, -436, 0, function()
+	w:object(4, -24, -1126, 0, function()
 		w:colourLast()
 		w:far(function()
 			w:put(0, 0, 0, 7, function()
@@ -410,13 +416,13 @@ end
 -- ───────────── the forest ─────────────
 local function forest(w: W)
 	-- giants close to the courts, on the shelves above them
-	for i, t in { { -98, -150, 160 }, { 98, -152, 172 }, { -208, -26, 176 }, { 212, -22, 168 }, { -196, -138, 180 }, { 200, -146, 176 }, { -90, -214, 160 }, { 92, -218, 166 }, { 146, 40, 150 }, { -148, 42, 156 }, { -262, -96, 170 }, { 268, -90, 176 } } do
+	for i, t in { { -100, -84, 160 }, { 102, -128, 172 }, { -106, -268, 176 }, { 100, -392, 168 }, { -98, -470, 180 }, { 104, -560, 170 }, { -104, -612, 172 }, { 102, -776, 176 }, { -100, -846, 166 }, { 104, -908, 176 }, { -146, -350, 176 }, { 150, -690, 170 } } do
 		w:object(t[1], under(t[1], t[2]) - 2, t[2], 0, function()
 			local function grow()
 				Wild.titan(w, t[3], i + 6)
 			end
-			-- the ones farthest from any court are left out on weak phones
-			if i > 9 or i == 5 then
+			-- weak phones see every second one
+			if i % 2 == 0 or i > 10 then
 				w:fine(grow)
 			else
 				grow()
@@ -424,21 +430,23 @@ local function forest(w: W)
 		end)
 	end
 	-- the great quills, where they came down
-	for i, q in { { 148, 14, 118, -14, 16, "quillA" }, { -150, 10, 132, -12, -18, "quillB" }, { 74, -238, 124, 10, -24, "quillB" }, { -76, -236, 140, 8, 22, "quillA" }, { -226, -110, 150, -10, -12, "quillA" }, { 232, -80, 160, 6, 18, "quillB" } } do
+	for i, q in { { 148, 14, 118, -14, 16, "quillA" }, { -150, 10, 132, -12, -18, "quillB" }, { 76, -936, 124, 10, -24, "quillB" }, { -78, -932, 140, 8, 22, "quillA" }, { -128, -536, 150, -10, -12, "quillA" }, { 130, -456, 160, 6, 18, "quillB" } } do
 		local x, z = q[1] :: number, q[2] :: number
-		w:object(x, under(x, z) - 3, z, Kit.facing(x, z, 0, -60) + 180, function()
-			w:put(0, 0, 0, 0, function()
-				Relic.quill(w, q[3] :: number, q[6] :: string, "quillEdge", "sealLight")
-			end, q[4] :: number, q[5] :: number)
+		w:object(x, under(x, z) - 3, z, Kit.facing(x, z, 0, z) + 180, function()
+			w:fineIf(i > 4, function()
+				w:put(0, 0, 0, 0, function()
+					Relic.quill(w, q[3] :: number, q[6] :: string, "quillEdge", "sealLight")
+				end, q[4] :: number, q[5] :: number)
+			end)
 			if i <= 4 then
 				Wild.boulders(w, 9, 5, 6)
 			end
 		end)
 	end
 	-- ivy that hangs down the layers
-	for k = 1, 260 do
-		local x, z = w:rand(-215, 215), w:rand(-245, 125)
-		local out = min(Realm.outside(x, z), Land.box(x, z, -50, 50, 12, 106, 22))
+	for k = 1, 520 do
+		local x, z = w:rand(-125, 125), w:rand(-935, 125)
+		local out = min(Realm.clear(x, z), Land.box(x, z, -50, 50, 12, 106, 22))
 		local gx, gz = under(x + 4, z) - under(x - 4, z), under(x, z + 4) - under(x, z - 4)
 		local slope = math.sqrt(gx * gx + gz * gz) / 8
 		if out > 9 and out < 62 and slope > 1.2 then
@@ -451,16 +459,12 @@ local function forest(w: W)
 						end, 90 - math.deg(math.atan(slope)))
 					end
 				end
-				if k % 2 == 0 then
-					w:fine(strands)
-				else
-					strands()
-				end
+				w:fineIf(k % 4 > 0, strands)
 			end)
 		end
 	end
 	-- smaller trees between them, and the dark forest behind
-	Realm.scatter(w, Plot, { -350, 350, -330, 230 }, 210, function(x, z, h, out, steep)
+	Realm.scatter(w, Plot, { -230, 230, -1040, 230 }, 250, function(x, z, h, out, steep)
 		if out < 9 or steep > 1.1 or h < -3 or (abs(x) < 56 and z > 4 and z < 112) then
 			return nil
 		end
@@ -621,15 +625,15 @@ local function ground(w: W)
 			Wild.tuft(w, w:rand(2.6, 4.2), fern)
 		end
 	end
-	Realm.meadow(w, Plot, "Grass", 74, function(i)
+	Realm.meadow(w, Plot, "Grass", 92, function(i)
 		grow(i, "fern")
 	end)
-	Realm.meadow(w, Plot, "LeafyGrass", 40, function(i)
+	Realm.meadow(w, Plot, "LeafyGrass", 48, function(i)
 		grow(i + 3, "fernDry")
 	end)
-	for _, b in { { -58, 6.9, -18 }, { 57, 6.9, -84 }, { -30, 6.6, -117 } } do
-		-- they stare at the first court
-		w:object(b[1], b[2], b[3], Kit.facing(b[1], b[3], 0, -60) + 180, function()
+	for _, b in { { -58, 6.9, -18 }, { 57, 6.9, -84 }, { -30, 6.6, -117 }, { 57, 6.9, -500 } } do
+		-- they stare at the courts
+		w:object(b[1], b[2], b[3], Kit.facing(b[1], b[3], 0, b[3] - 20) + 180, function()
 			owlet(w)
 		end)
 	end
@@ -657,18 +661,20 @@ return function(w: W)
 	Realm.wayOn(w)
 	forest(w)
 	book(w)
-	w:object(71, under(71, -131), -131, Kit.facing(71, -131, 0, -60) + 70, function()
+	local x, z, tx, tz = Realm.niche(3)
+	w:object(x - 6, 0, z, Kit.facing(x, z, tx, tz) + 70, function()
 		fold(w)
 	end)
-	w:object(-71, under(-71, -131), -131, Kit.facing(-71, -131, 0, -60), function()
+	x, z, tx, tz = Realm.niche(4)
+	w:object(x + 6, 0, z, Kit.facing(x, z, tx, tz), function()
 		whirl(w)
 	end)
 	ground(w)
-	Realm.plaque(w, 42, -103, 0, -60, "The First Fold", { "A child folded it before the war.", "It lifts its wings for a guest." })
-	Realm.plaque(w, -42, -103, 0, -60, "The Loose Pages", { "The beasts on them got out.", "The pages still search for them." })
+	Realm.plaque(w, 55, -660, 20, -642, "The First Fold", { "A child folded it before the war.", "It lifts its wings for a guest." })
+	Realm.plaque(w, -55, -775, -20, -757, "The Loose Pages", { "The beasts on them got out.", "The pages still search for them." })
 	Realm.plaque(w, 17, 34, 3, 66, "The Nailed Book", { "Every beast that ever lived is inside.", "Something still knocks." })
 	Realm.plaque(w, -17, 34, -3, 66, "The Three Owls", { "They guard the book. Two stand here.", "The third one fell in the war." })
-	Realm.plaque(w, 169, -82, 115, -60, "The Fallen Owl", { "Its eye still turns.", "Nobody knows what it looks for." })
-	Realm.plaque(w, -168, -84, -115, -60, "The Caged Books", { "The keepers could not save them all.", "These ones bite." })
+	Realm.plaque(w, 55, -315, 20, -297, "The Fallen Owl", { "Its eye still turns.", "Nobody knows what it looks for." })
+	Realm.plaque(w, -55, -200, -20, -182, "The Caged Books", { "The keepers could not save them all.", "These ones bite." })
 	Realm.sky(w, { high = 300, snow = 1.2, plain = -40, palace = false })
 end

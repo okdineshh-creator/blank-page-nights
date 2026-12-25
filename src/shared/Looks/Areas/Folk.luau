@@ -503,6 +503,7 @@ local all: { Body } = {}
 local folder: Folder? = nil
 local talk: { string } = TALK
 local turnOf = 0
+local clock = 0 -- the time of the last step. It slows down with the world, see Controllers/World
 local bubbles = 0
 
 -- called with "hello", "hammer" or "cat", a place and a pitch
@@ -591,7 +592,7 @@ function Folk.show(percent: number)
 		local inside = percent >= (b.p.spec.from or 0)
 		if inside ~= b.inside then
 			b.inside = inside
-			b.p.hop = os.clock()
+			b.p.hop = clock
 			b.folder.Parent = if inside then folder else nil
 		end
 	end
@@ -599,10 +600,9 @@ end
 
 -- everybody near a place jumps for joy
 function Folk.cheer(at: Vector3, seconds: number)
-	local now = os.clock()
 	for _, b in all do
 		if (b.p.at - at).Magnitude < 190 then
-			b.p.cheer = now + seconds * (0.7 + math.random() * 0.5)
+			b.p.cheer = clock + seconds * (0.7 + math.random() * 0.5)
 		end
 	end
 end
@@ -610,6 +610,7 @@ end
 local parts: { BasePart }, places: { CFrame } = {}, {}
 
 function Folk.step(now: number, dt: number, eye: Vector3, me: Vector3, speed: number)
+	clock = now
 	turnOf += 1
 	table.clear(parts)
 	table.clear(places)

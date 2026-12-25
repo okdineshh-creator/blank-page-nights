@@ -221,8 +221,8 @@ function Kit.named(self: Kit, name: string, fn: () -> ())
 	self.mover = keep
 end
 
--- everything drawn inside fn belongs to seal number n: 1 the great one at the gate, 2 to 4 between the fight circles,
--- 5 the way on
+-- everything drawn inside fn belongs to seal number n: 1 the great one at the gate, 2 to 8 between the fight circles,
+-- 9 the way on
 function Kit.seal(self: Kit, n: number, fn: () -> ())
 	self.sealNow = n
 	fn()

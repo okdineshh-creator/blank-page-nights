@@ -28,7 +28,7 @@ return {
 		{ from = 25, job = "guard", at = { 40, -9 }, face = { 0, -50 }, wear = "armour", hat = "bare", coat = "274A5E", say = { "One of them blinked. I swear it." } },
 		{ from = 50, job = "read", at = { -46, -112 }, face = { -20, -100 }, wear = "robe", hat = "tied", coat = "4C4A66", hold = "open", say = { "Page nine: the wave has not moved." } },
 		{ from = 75, route = { { 48, -138, 0, 3 }, { 56, -176, 0, 3 }, { 50, -204, 0, 3 }, { 56, -176 } }, wear = "cloak", hat = "hood", coat = "5E2A36", hold = "lantern", say = { "My great-grandfather is the third from the left." } },
-		{ from = 100, job = "talk", at = { -30, -220 }, face = { 0, -190 }, wear = "armour", hat = "bare", beard = true, coat = "3C4658", say = { "Something very large sleeps behind that gate." } },
+		{ from = 100, job = "talk", at = { -34, -911 }, face = { 0, -880 }, wear = "armour", hat = "bare", beard = true, coat = "3C4658", say = { "Something very large sleeps behind that gate." } },
 	},
 	-- only for tools/world/look.luau
 	preview = {
@@ -37,9 +37,9 @@ return {
 		cams = {
 			{ name = "arrive", p = { 0, 11.5, 97 }, l = { 0, 9, 40 }, f = 70, focus = { 0, 0, 20 } },
 			{ name = "fight", p = { 0, 14, -8 }, l = { 0, 19, -90 }, f = 70, focus = { 0, 0, -90 } },
-			{ name = "side", p = { 76, 13, -40 }, l = { 150, 14, -74 }, f = 70, focus = { 110, 0, -60 } },
-			{ name = "last", p = { 0, 14, -126 }, l = { 0, 24, -230 }, f = 70, focus = { 0, 0, -190 } },
-			{ name = "above", p = { -90, 330, 210 }, l = { 10, 0, -130 }, f = 60, focus = { 0, 0, -90 }, shadow = 360 },
+			{ name = "side", p = { 26, 13, -232 }, l = { 92, 15, -296 }, f = 70, focus = { 60, 0, -290 } },
+			{ name = "last", p = { 0, 14, -806 }, l = { 0, 24, -912 }, f = 70, focus = { 0, 0, -880 } },
+			{ name = "above", p = { 70, 300, 150 }, l = { 0, 0, -300 }, f = 60, focus = { 0, 0, -260 }, shadow = 360 },
 			{ name = "left", p = { 20, 12, 84 }, l = { -60, 14, 40 }, f = 70, focus = { -30, 0, 60 } },
 		},
 	},

@@ -6,7 +6,7 @@
 --
 -- An area is a Model named after its id: Floor (invisible, holds people up), Main, Detail (weak phones drop it),
 -- Move (things the client moves), Named (groups the client looks up), Spots (places and walk-up prompts), Barrier (the great
--- seal) and Barrier2 to Barrier5 (the seals between the duel rings, and the way on).
+-- seal) and Barrier2 to Barrier9 (the seals between the duel rings, and the way on).
 -- The land is Roblox terrain. tools/world/first.luau puts it into the place file; where it is missing or wrong, the server
 -- writes it when it starts.
 -- The parts sit in small models with an attribute At: the colour percent at which they get their colour back.

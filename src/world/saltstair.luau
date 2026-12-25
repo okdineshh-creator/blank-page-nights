@@ -40,7 +40,9 @@ local function stair(w: W, wide: number, n: number, near: boolean)
 			local long = wide * (1.07 - k * 0.07)
 			for c = -1, 1 do
 				w:on(long * 0.37, 16.4, 21, c * long * 0.32, -4, 9 + (if c == 0 then 0 else w:rand(-2.6, 1.4)), if (k + c) % 2 == 0 then "salt" else "saltB", { r = { 0, c * -4, 0 }, tint = w:rand(-0.08, 0.02) })
-				w:on(long * 0.39, 1.5, 6, c * long * 0.32, 11.2, if c == 0 then 0.4 else w:rand(-2, 0.6), "salt", { r = { 0, c * -4, 0 } })
+				w:fine(function()
+					w:on(long * 0.39, 1.5, 6, c * long * 0.32, 11.2, if c == 0 then 0.4 else w:rand(-2, 0.6), "salt", { r = { 0, c * -4, 0 } })
+				end)
 			end
 			w:on(long * 0.62, 0.5, 9, 0, 12.3, 7, "sea", { shade = false })
 			w:put(((k * 7) % 5 - 2) * long * 0.09, 0, -2.6, 0, function()
@@ -183,7 +185,9 @@ local function pearl(w: W)
 					local wide = 1.2 + i * 0.95
 					local lift = if k % 2 == 0 then 0.35 else 0
 					w:bar(0, up * (p[2] + lift) * s, -p[1] * s, 0, up * (q[2] + lift) * s, -q[1] * s, wide, if (i + k) % 2 == 0 then "shell" else "shellB", nil, false, 0.9)
-					w:bar(0, up * (p[2] - 0.6) * s, -p[1] * s, 0, up * (q[2] - 0.6) * s, -q[1] * s, wide * 0.94, "shellIn", { shade = false }, false, 0.4)
+					w:fineIf(k % 2 ~= 0, function()
+						w:bar(0, up * (p[2] - 0.6) * s, -p[1] * s, 0, up * (q[2] - 0.6) * s, -q[1] * s, wide * 0.94, "shellIn", { shade = false }, false, 0.4)
+					end)
 				end
 			end)
 		end
@@ -402,7 +406,7 @@ local function pillar(w: W, i: number)
 end
 
 -- the bow of a ship that did not come home, set up like a gravestone
-local function keel(w: W, h: number)
+local function keel(w: W, h: number, lit: boolean)
 	w:on(h * 0.5, 1.6, h * 0.42, 0, -0.6, 0, "base")
 	w:put(0, 0.6, 0, 0, function()
 		for side = -1, 1, 2 do
@@ -423,31 +427,41 @@ local function keel(w: W, h: number)
 	for k = -1, 1 do
 		w:on(0.8, 1.2 + (k + 1) * 0.3, 0.8, k * 2.2, 1, -h * 0.27, "lamp", { shade = false })
 	end
-	w:light(0, 4, -h * 0.4, "lamp", 16, 0.6)
+	if lit then
+		w:light(0, 4, -h * 0.4, "lamp", 16, 0.6)
+	end
 end
 
--- big quay stones along the edge of the water, from angle a to b around a ring, with a mooring post here and there
-local function kerb(w: W, x: number, z: number, r: number, a: number, b: number)
-	local n = math.round((b - a) / 360 * 2 * math.pi * r / 11.6)
-	w:object(x, 0, z, 0, function()
-		w:around(n, r, function(k)
-			if w:rand() > 0.13 then
-				w:on(11.2, 6.4, 5.4, 0, -6 + w:rand(-0.4, 0.3), 0, if k % 3 == 0 then "stoneB" else "stone", { r = { w:rand(-3, 1), w:rand(-3, 3), w:rand(-1.5, 1.5) }, tint = w:rand(-0.1, 0.06) })
-				if k % 4 == 1 then
+-- big quay stones along the edge of the water on one side of the line, with a mooring post here and there
+local function kerb(w: W, side: number)
+	local function edge(z: number): number
+		local x = 58
+		while Realm.outside(x, z) < 8 do
+			x += 0.5
+		end
+		return x
+	end
+	for k = 1, 77 do
+		local z = -6 - k * 11.6
+		if w:rand() > 0.24 then
+			local x = edge(z)
+			w:object(side * x, 0, z, Kit.facing(0, 0, side * 11.6, side * (edge(z - 5.8) - edge(z + 5.8))) + 90, function()
+				w:on(5.4, 6.4, 11.2, 0, -6 + w:rand(-0.4, 0.3), 0, if k % 3 == 0 then "stoneB" else "stone", { r = { w:rand(-1.5, 1.5), w:rand(-3, 3), w:rand(-1.5, 1.5) }, tint = w:rand(-0.1, 0.06) })
+				if k % 6 == 1 then
 					w:on(2.2, 3.4, 2.2, 0, 0.2, 0, "stoneB")
 					w:on(3, 0.9, 3, 0, 3.4, 0, "bronzeB")
-				elseif k % 4 == 3 then
-					w:put(0, 0.2, -2.8, 0, function()
+				elseif k % 6 == 4 then
+					w:put(-2.8, 0.2, 0, 90, function()
 						weed(w, 9, 3, 3.4)
 					end)
 				end
-			end
-		end, a, b)
-	end)
+			end)
+		end
+	end
 end
 
 local function courts(w: W)
-	for i = 1, 4 do
+	for i in Realm.RINGS do
 		Realm.ring(w, i, function()
 			mark(w)
 		end)
@@ -473,24 +487,22 @@ local function courts(w: W)
 		end
 		w:box(0.8, 0.8, 1.8, side * 2.4, 3.4, 0, "bronze", { r = { 0, 0, 45 } })
 	end)
-	Realm.around(w, function(kind, i)
+	Realm.around(w, function(kind, i, lamp)
 		if kind == 1 then
 			pillar(w, i)
 		elseif kind == 2 then
 			w:on(5, 2.4, 5, 0, -0.6, 0, "stoneB")
 			w:on(5.6, 0.8, 5.6, 0, 1.8, 0, "bronzeB")
 			w:put(0, 2.6, 0, 0, function()
-				Stone.brazier(w, 5.8)
+				Stone.brazier(w, 5.8, not lamp)
 			end)
 		else
-			keel(w, 15)
+			keel(w, 15, i % 4 == 1)
 		end
 	end)
-	kerb(w, 115, -60, 67, -54, 234)
-	kerb(w, -115, -60, 67, 126, 414)
-	kerb(w, 0, -175, 67, 26, 140)
-	kerb(w, 0, -175, 67, 220, 334)
-	for _, r in { { 38, -20, 16 }, { -38, -98, 16 }, { 158, -96, 16 }, { -160, -28, 16 }, { -80, -108, 13 }, { 82, -14, 13 }, { 42, -206, 14 }, { -42, -142, 14 } } do
+	kerb(w, -1)
+	kerb(w, 1)
+	for _, r in { { 38, -20, 16 }, { -38, -98, 16 }, { 36, -146, 14 }, { -40, -262, 14 }, { 42, -376, 16 }, { -38, -482, 14 }, { 40, -604, 14 }, { -40, -714, 14 }, { 42, -832, 16 } } do
 		w:object(r[1], 0.06, r[2], w:rand(360), function()
 			Stone.ripples(w, r[3])
 		end)
@@ -507,9 +519,11 @@ local function jelly(w: W, s: number)
 				w:ball(s * 0.46, s * 0.46, s * 0.46, 0, s * 0.06, 0, "groove", { shade = false })
 				w:post(s * 1.04, s * 0.12, 0, -s * 0.2, 0, "jellyRim", { shade = false })
 			else
-				w:around(5, s * (0.36 - k * 0.04), function()
-					w:box(s * 0.09, s * 0.46, s * 0.05, 0, -s * (k * 0.42), 0, if k % 2 == 0 then "jellyRim" else "jelly", { shade = false })
-				end, k * 9, 360 + k * 9)
+				w:fineIf(k > 2, function()
+					w:around(5, s * (0.36 - k * 0.04), function()
+						w:box(s * 0.09, s * 0.46, s * 0.05, 0, -s * (k * 0.42), 0, if k % 2 == 0 then "jellyRim" else "jelly", { shade = false })
+					end, k * 9, 360 + k * 9)
+				end)
 			end
 		end, 1.6, phase - k * 0.011)
 	end
@@ -565,7 +579,7 @@ local function shore(w: W)
 			sitting(w)
 		end)
 	end
-	for i, j in { { -64, 15, 34 }, { 70, 19, 18 }, { -78, 21, -128 }, { 74, 17, -150 }, { -66, 26, -186 }, { 186, 20, -30 }, { -188, 17, -84 } } do
+	for i, j in { { -64, 15, 34 }, { 70, 19, 18 }, { -78, 21, -128 }, { 76, 17, -236 }, { -84, 26, -352 }, { 80, 20, -576 }, { -78, 17, -706 } } do
 		w:object(j[1], j[2], j[3], 0, function()
 			w:colourLast()
 			jelly(w, 3.4 + i % 3 * 0.9)
@@ -576,9 +590,9 @@ end
 -- ───────────── the drowned town ─────────────
 -- the ribs of the beast stand up out of the water on both sides of the last ring
 local function ribs(w: W)
-	for k, z in { -134, -160, -187, -214 } do
+	for k, z in { -824, -850, -877, -904 } do
 		for side = -1, 1, 2 do
-			w:object(side * 82, SEA - 6, z, if side == 1 then 0 else 180, function()
+			w:object(side * 97, SEA - 6, z, if side == 1 then 0 else 180, function()
 				local s = (1.06 - abs(k - 2.4) * 0.07) * w:rand(0.95, 1.05)
 				local bend = { { 0, 0 }, { 10, 26 }, { 9, 52 }, { -4, 75 }, { -22, 90 }, { -38, 96 } }
 				local last = if (k + side) % 3 == 0 then 4 else 5
@@ -602,7 +616,7 @@ local function ribs(w: W)
 	end
 	-- its back, where it comes out of the water beside the way on
 	for k = 0, 3 do
-		w:object((k % 2 * 2 - 1) * 60, SEA - 5, -238 - k * 9, k * 40, function()
+		w:object((k % 2 * 2 - 1) * 60, SEA - 5, -944 - k * 9, k * 40, function()
 			w:box(17, 13, 13, 0, 3, 0, "boneB", { r = { 0, 0, 12 } })
 			w:spire(8, 17, 6, 0, 8, 0, "bone")
 			for side = -1, 1, 2 do
@@ -614,17 +628,19 @@ end
 
 -- houses and towers in the water, people on the roofs
 local function town(w: W)
-	for i, h in { { -96, 30, 16, 13, 24, 5 }, { -120, 52, 15, 14, 26, -7 }, { 122, 46, 17, 14, 25, 6 }, { 98, 28, 14, 12, 22, -4 }, { -186, 6, 17, 14, 26, 9 }, { -172, -142, 16, 14, 24, -8 }, { 204, 4, 16, 14, 27, -6 }, { 196, -126, 17, 13, 24, 10 } } do
+	for i, h in { { -96, 30, 16, 13, 24, 5 }, { -120, 52, 15, 14, 26, -7 }, { 122, 46, 17, 14, 25, 6 }, { 98, 28, 14, 12, 22, -4 }, { 96, -70, 17, 14, 26, 9 }, { -98, -262, 16, 14, 24, -8 }, { 98, -500, 16, 14, 27, -6 }, { -96, -650, 17, 13, 24, 10 } } do
 		w:object(h[1], SEA - 9, h[2], Kit.facing(h[1], h[2], (h[1] > 0 and 1 or -1) * 40, h[2] - 20), function()
-			Stone.house(w, h[3], h[4], h[5], i, i % 3 == 0)
-			-- the water stands in the windows
-			w:put(0, 9.6, -h[4] / 2 - 1.2, 0, function()
-				weed(w, h[3], 5, 3)
+			w:fineIf(i > 5, function()
+				Stone.house(w, h[3], h[4], h[5], i, i % 3 == 0)
+				-- the water stands in the windows
+				w:put(0, 9.6, -h[4] / 2 - 1.2, 0, function()
+					weed(w, h[3], 5, 3)
+				end)
 			end)
 		end, h[6], h[6] * 0.5)
 	end
-	for i, t in { { -218, 24, 17, 76, 7, -9 }, { 214, -92, 16, 68, -6, 11 }, { -186, -168, 15, 62, -8, -7 }, { 168, 38, 15, 58, 9, 5 }, { -84, -262, 17, 72, 8, 9 }, { 112, 62, 13, 52, -5, -8 } } do
-		w:object(t[1], SEA - 12, t[2], Kit.facing(t[1], t[2], 0, -60), function()
+	for i, t in { { -108, -8, 17, 76, 7, -9 }, { 110, -170, 16, 68, -6, 11 }, { -112, -470, 15, 62, -8, -7 }, { 112, -640, 15, 58, 9, 5 }, { -92, -954, 17, 72, 8, 9 }, { 112, 62, 13, 52, -5, -8 } } do
+		w:object(t[1], SEA - 12, t[2], Kit.facing(t[1], t[2], 0, t[2] + 10), function()
 			Stone.tower(w, t[3], t[4], { top = if i % 2 == 0 then "ruin" else "spire", glass = if i % 3 == 0 then "hole" else "lit", base = "moss" })
 		end, t[5], t[6])
 	end
@@ -641,32 +657,34 @@ local function town(w: W)
 end
 
 local function wrecks(w: W)
-	-- a warship that the flood left on the reef beside the left court
-	w:object(-214, SEA + 1, -64, -22, function()
+	-- a warship that the flood left on the reef beside the second court
+	local x, z = Realm.niche(1)
+	w:object(x - 12, SEA + 1, z, -22, function()
 		Relic.ship(w, 104)
 		w:put(14, 7, 6, -90, function()
 			weed(w, 60, 8, 9)
 		end)
 	end, -8, -20)
-	w:object(-96, SEA - 7, -276, -52, function()
+	w:object(-104, SEA - 7, -1000, -52, function()
 		Relic.ship(w, 104)
 	end, 16, -21)
-	w:object(104, SEA - 10, -282, 126, function()
+	w:object(108, SEA - 10, -990, 126, function()
 		Relic.ship(w, 92)
 	end, 24, 12)
 	-- the anchor that was meant to hold the beast, and what is left of its chain
-	w:object(196, SEA - 10, -64, Kit.facing(196, -64, 115, -60), function()
+	x, z = Realm.niche(2)
+	w:object(x - 6, SEA - 10, z, -45, function()
 		Relic.anchor(w, 82, "groove")
-	end, -9, 12)
-	w:object(0, 0, 0, 0, function()
-		Stone.chain(w, { 206, 66, -62 }, { 262, 82, -90 }, 12, 9, "rustIron")
+	end, -6, 14)
+	w:object(x - 6, SEA, z, 0, function()
+		Stone.chain(w, { -7, 60, -20 }, { 30, 1, -44 }, 9, 7, "rustIron")
 	end)
 	-- boats of the people on the roofs
 	for i, path in {
 		{ { -70, 94 }, { -86, 72 }, { -78, 44 }, { -68, 30 }, { -66, 62 } },
 		{ { 98, 74 }, { 84, 96 }, { 66, 112 }, { 84, 118 }, { 104, 96 } },
-		{ { -196, -70 }, { -190, -118 }, { -150, -142 }, { -112, -148 }, { -152, -152 }, { -200, -128 } },
-		{ { 96, -196 }, { 92, -232 }, { 62, -262 }, { 10, -270 }, { 58, -276 }, { 104, -240 } },
+		{ { -84, -486 }, { -80, -530 }, { -84, -590 }, { -92, -612 }, { -106, -570 }, { -98, -510 } },
+		{ { 84, -676 }, { 80, -730 }, { 84, -788 }, { 94, -806 }, { 104, -760 }, { 98, -700 } },
 	} do
 		local points = {}
 		for k, p in path do
@@ -698,7 +716,7 @@ local function cliffs(w: W)
 			stair(w, s[5], s[6], i <= 2)
 		end)
 	end
-	Realm.scatter(w, Plot, { -350, 350, -330, 230 }, 210, function(x, z, h, out, steep)
+	Realm.scatter(w, Plot, { -240, 240, -1040, 230 }, 240, function(x, z, h, out, steep)
 		if out < 9 or steep > 1.5 or (abs(x) < 60 and z > 4 and z < 114) then
 			return nil
 		end
@@ -731,12 +749,12 @@ local function cliffs(w: W)
 			end
 		end
 	end)
-	for _, m in { { 0, -258, 190, 50 }, { 190, -40, 50, 70 }, { -196, -70, 50, 90 } } do
+	for _, m in { { 0, -950, 190, 50 }, { 92, -350, 40, 160 }, { -92, -580, 40, 160 } } do
 		w:object(m[1], SEA, m[2], 0, function()
 			w:mist(m[3], m[4], 0, 3, 0, 0.8)
 		end)
 	end
-	for k, g in { { -30, 50, 40 }, { 60, 66, -20 }, { 40, 58, -190 }, { -120, 64, -90 }, { 130, 70, -100 }, { -60, 74, -220 } } do
+	for k, g in { { -30, 50, 40 }, { 60, 66, -20 }, { -70, 58, -180 }, { 64, 64, -340 }, { -60, 70, -560 }, { 60, 74, -780 } } do
 		w:object(g[1], g[2], g[3], 0, function()
 			gull(w, 2.2 + k % 2 * 0.6, 16 + k * 3, 13 + k * 1.7)
 			w:fine(function()
@@ -948,7 +966,7 @@ local function lighthouse(w: W, h: number)
 end
 
 local function leviathan(w: W)
-	w:object(0, SEA, -430, 180, function()
+	w:object(0, SEA, -1120, 180, function()
 		w:colourLast()
 		w:far(function()
 			w:put(0, 226, 34, 0, function()
@@ -976,7 +994,7 @@ local function leviathan(w: W)
 			w:mist(170, 60, 0, 6, -70, 1.4)
 		end)
 	end)
-	w:object(166, SEA, -344, 20, function()
+	w:object(166, SEA, -1034, 20, function()
 		w:far(function()
 			lighthouse(w, 128)
 		end)
@@ -1016,6 +1034,6 @@ return function(w: W)
 	Realm.plaque(w, -17, 34, -3, 66, "The Stone Herons", { "They watch the sea.", "They bow to whoever walks in." })
 	Realm.plaque(w, 33, 70, 10, 62, "The Tide Wheel", { "It counts tides and storms.", "It stopped once, that night." })
 	Realm.plaque(w, 22, 86, 4, 64, "The Pearl of Low Tide", { "Its shell opens", "when somebody comes near." })
-	Realm.plaque(w, 168, -74, 115, -60, "The Great Anchor", { "It was meant to hold the beast.", "It held forty ships instead." })
+	Realm.plaque(w, 55, -315, 20, -297, "The Great Anchor", { "It was meant to hold the beast.", "It held forty ships instead." })
 	Realm.sky(w, { high = 300, snow = 1.2, plain = SEA - 0.2, sea = true })
 end

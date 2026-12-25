@@ -1,26 +1,31 @@
 --!strict
--- The great seals: walls of magic between the player and the next fight. Every area has five: 1 in the great gate, 2 to 4
--- between the duel rings, 5 at the way on. They crack as they are hit and burst into pieces when a spell breaks them.
+-- The great seals: walls of magic between the player and the next fight. Every area has nine: 1 in the great gate, 2 to 8
+-- between the duel rings, 9 at the way on. They crack while a wave is beaten and burst when its last enemy falls.
 -- Every phone shows its own. The parts come from src/world/Realm.luau: Piece, Glow, Seal, Crack1 to Crack3, Lock and Wall.
 local Workspace = game:GetService("Workspace")
 
-type Shard = { part: BasePart, rest: CFrame, color: Color3, push: Vector3, turn: Vector3, wait: number }
+type Shard = { part: BasePart, rest: CFrame, color: Color3, glass: number, push: Vector3, turn: Vector3, wait: number, swell: number, clear: number }
 type Seal = {
-	x: number, z: number, wall: BasePart, away: Vector3, shards: { Shard }, light: { Instance }, cracks: { { Instance } }, lock: { Instance },
+	x: number, z: number, wall: BasePart, away: Vector3, shards: { Shard }, glow: { Instance }, sign: { Instance }, cracks: { { Instance } }, lock: { Instance },
 	out: { Instance }, -- small parts that a weak phone leaves out
 	crack: number, gone: boolean, shut: boolean, hit: number, burst: number?,
-	at: CFrame, half: number, veil: number, -- veil = 0 to be seen, up to VEIL while it stands between the camera and the player
+	at: CFrame, half: number, veil: number, turned: number, -- veil = 0 to be seen, up to VEIL while it stands between the camera and the player
+	white: number, dim: number, -- how far the flash of a hit and the dying glow have come. Both go in a few steps: every change of a part costs time
 }
 local Seals = {}
 
+local COUNT = 9
 local NEAR = 16 -- studs, how far an event may be from the seal it means
 local LAST = 1.7 -- seconds until the last piece is gone
+local SWELL = 0.1 -- seconds the glass swells and trembles before it gives way
+local DRAG = 1.5 -- how fast the pieces lose their speed
+local FADE = { { 0.75, 0.35 }, { 0.95, 0.65 }, { 1.15, 1 } } -- after so many seconds in the air a piece is so clear
 local FLASH = 0.22
 local VEIL = 0.9 -- how clear a seal gets in front of the camera
 local MARGIN = 7 -- studs beside a seal that still count as in front of the camera
 local REACH = 45 -- studs, a camera farther from the player than this is telling a story and sees every seal
 
-local seals: { [number]: Seal } = {} -- by their number, 1 to 5
+local seals: { [number]: Seal } = {} -- by their number, 1 to COUNT
 local fell: { Vector3 } = {} -- where a seal broke that this phone did not have yet
 local world: Instance? = nil -- the folder of all areas, and the area these seals stand in
 local area = ""
@@ -41,8 +46,11 @@ local function show(s: Seal)
 	for _, shard in s.shards do
 		see(shard.part, hide)
 	end
-	for _, d in s.light do
+	for _, d in s.glow do
 		see(d, if d:IsA("PointLight") and not s.gone then 0 else hide)
+	end
+	for _, d in s.sign do
+		see(d, hide)
 	end
 	for stage, parts in s.cracks do
 		for _, d in parts do
@@ -59,10 +67,10 @@ end
 
 -- shows a seal as it is now, with nothing in the air
 local function rest(s: Seal)
-	s.burst = nil
+	s.burst, s.white = nil, 1
 	s.wall.CanCollide = not s.gone
 	for _, shard in s.shards do
-		shard.part.CFrame, shard.part.Color = shard.rest, shard.color
+		shard.part.CFrame, shard.part.Color, shard.part.Transparency = shard.rest, shard.color, shard.glass
 	end
 	show(s)
 end
@@ -74,19 +82,20 @@ local function read(model: Instance): Seal?
 	end
 	local at = wall.CFrame
 	local s: Seal = {
-		x = at.X, z = at.Z, wall = wall, away = at.LookVector, shards = {}, light = {}, cracks = { {}, {}, {} }, lock = {}, out = {},
-		crack = 0, gone = false, shut = false, hit = -9, burst = nil, at = at, half = wall.Size.X / 2, veil = 0,
+		x = at.X, z = at.Z, wall = wall, away = at.LookVector, shards = {}, glow = {}, sign = {}, cracks = { {}, {}, {} }, lock = {}, out = {},
+		crack = 0, gone = false, shut = false, hit = -9, burst = nil, at = at, half = wall.Size.X / 2, veil = 0, turned = 0, white = 1, dim = 0,
 	}
 	for _, group in model:GetChildren() do
 		local out = weak and group:GetAttribute("Fine") == true
 		local stage = tonumber(string.match(group.Name, "^Crack(%d)$"))
-		local list = if out then s.out elseif stage then s.cracks[stage] elseif group.Name == "Lock" then s.lock else s.light
+		local list = if out then s.out elseif stage then s.cracks[stage] elseif group.Name == "Lock" then s.lock elseif group.Name == "Glow" then s.glow else s.sign
 		for _, d in group:GetDescendants() do
 			if group.Name == "Piece" and not out and d:IsA("BasePart") then
 				local far = (d.CFrame.Position - at.Position) * Vector3.new(1, 0, 1)
+				local edge = math.min(1, far.Magnitude / s.half)
 				table.insert(s.shards, {
-					part = d, rest = d.CFrame, color = d.Color, wait = far.Magnitude / 130 + math.random() * 0.12,
-					push = far * 0.7 + Vector3.new(0, 6 + math.random() * 24, 0), turn = Vector3.new(math.random() * 10 - 5, math.random() * 10 - 5, math.random() * 10 - 5),
+					part = d, rest = d.CFrame, color = d.Color, glass = d.Transparency, wait = far.Magnitude / 200 + math.random() * 0.1, swell = 2.2 * (1 - edge * edge), clear = 0,
+					push = far * 1.3 + Vector3.new(0, 12 + math.random() * 30, 0), turn = Vector3.new(math.random() * 18 - 9, math.random() * 18 - 9, math.random() * 18 - 9),
 				})
 			elseif group ~= wall and (d:IsA("BasePart") or d:IsA("PointLight")) then
 				table.insert(list, d)
@@ -110,7 +119,7 @@ end
 -- A seal always comes whole, but on a phone often a moment after the scripts have started
 local function look()
 	local home = world and world:FindFirstChild(area)
-	for n = 1, 5 do
+	for n = 1, COUNT do
 		local model = home and not seals[n] and home:FindFirstChild(if n > 1 then "Barrier" .. n else "Barrier")
 		local s = model and read(model)
 		if s then
@@ -191,17 +200,32 @@ function Seals.hit(x: number, z: number, crack: number, hp: number, me: Vector3)
 		end
 		return false
 	elseif hp > 0 then
-		s.hit = if crack > 0 or s.crack > 0 then os.clock() else -9
-		s.crack, s.gone = crack, false
-		rest(s)
+		local shiver = crack > 0 or s.crack > 0
+		if crack ~= s.crack or s.gone then
+			s.crack, s.gone = crack, false
+			rest(s)
+		end
+		if shiver then
+			s.hit, s.white = os.clock(), -1
+		end
 	elseif not s.gone then
-		s.gone, s.burst = true, os.clock()
+		s.gone, s.burst, s.dim = true, os.clock(), 0
 		s.wall.CanCollide = false
 		if s.away:Dot(Vector3.new(s.x, 0, s.z) - me * Vector3.new(1, 0, 1)) < 0 then
 			s.away = -s.away
 		end
-		for _, d in s.lock do
-			see(d, 1)
+		-- the flash hides that the sign, the cracks and the chains go at once
+		for _, list in { s.sign, s.lock, s.cracks[1], s.cracks[2], s.cracks[3] } do
+			for _, d in list do
+				see(d, 1)
+			end
+		end
+		for i, shard in s.shards do
+			shard.clear = if weak and i % 3 ~= 0 then 1 else 0 -- weak phones see every third piece fly
+			see(shard.part, shard.clear)
+			-- the magic is torn: every piece burns brighter than the wall did
+			shard.part.Color = shard.color:Lerp(Color3.new(1, 1, 1), 0.3)
+			shard.part.Transparency = shard.glass * 0.4
 		end
 	end
 	return true
@@ -227,7 +251,6 @@ function Seals.broken(): boolean
 end
 
 local parts: { BasePart }, places: { CFrame } = {}, {}
-local before = 0
 
 -- does the look from the camera to the player go through this seal?
 local function between(s: Seal, me: Vector3, eye: Vector3): boolean
@@ -239,6 +262,40 @@ local function between(s: Seal, me: Vector3, eye: Vector3): boolean
 	return math.abs(x) < s.half + MARGIN
 end
 
+-- A burst after t seconds: the glass swells toward the player and trembles, then it is thrown out into the next court
+local function fly(s: Seal, t: number)
+	local dim = math.ceil(math.clamp(t / 0.32, 0, 1) * 4) / 4
+	if dim ~= s.dim then
+		s.dim = dim
+		for _, d in s.glow do
+			see(d, dim)
+		end
+	end
+	for i, shard in s.shards do
+		if shard.clear >= 1 then
+			continue
+		end
+		local own = t - SWELL - shard.wait
+		local at, turn = shard.rest.Position, shard.rest.Rotation
+		if own <= 0 then
+			local shake = math.sin(t * 190 + i * 2.4) * 0.22
+			at += Vector3.new(shake, shake * 0.6, 0) - s.away * (shard.swell * math.min(1, t / SWELL))
+		else
+			local far = (1 - math.exp(-DRAG * own)) / DRAG
+			at += (shard.push + s.away * (62 + i % 7 * 11)) * far - s.away * shard.swell - Vector3.new(0, 30 * own * own, 0)
+			turn = CFrame.Angles(shard.turn.X * own, shard.turn.Y * own, shard.turn.Z * own) * turn
+		end
+		table.insert(parts, shard.part)
+		table.insert(places, CFrame.new(at) * turn)
+		for _, f in FADE do
+			if own >= f[1] and shard.clear < f[2] then
+				shard.clear = f[2]
+				see(shard.part, f[2])
+			end
+		end
+	end
+end
+
 -- the pieces in the air, and the flash of a hit. me = the player, eye = the camera
 function Seals.step(now: number, me: Vector3, eye: Vector3)
 	if now - looked > 0.5 then
@@ -247,13 +304,12 @@ function Seals.step(now: number, me: Vector3, eye: Vector3)
 	end
 	table.clear(parts)
 	table.clear(places)
-	local most = (now - before) * 5
-	before = now
 	for _, s in seals do
 		local burst = s.burst
 		local veil = if not s.gone and between(s, me, eye) then VEIL else 0
-		if veil ~= s.veil then
-			s.veil += math.clamp(veil - s.veil, -most, most)
+		if veil ~= s.veil and now - s.turned > 0.05 then
+			s.turned = now
+			s.veil += math.clamp(veil - s.veil, -VEIL / 3, VEIL / 3)
 			if not burst then
 				show(s)
 			end
@@ -262,37 +318,18 @@ function Seals.step(now: number, me: Vector3, eye: Vector3)
 			local t = now - burst
 			if t > LAST then
 				rest(s)
-				continue
+			else
+				fly(s, t)
 			end
-			-- the light flares up and dies, then the pieces fly
-			local dim = math.clamp(t / 0.5, 0, 1)
-			for _, d in s.light do
-				see(d, dim)
-			end
-			for _, list in s.cracks do
-				for _, d in list do
-					see(d, dim)
-				end
-			end
-			for i, shard in s.shards do
-				local own = t - shard.wait
-				if own > 0 then
-					if weak and i % 3 ~= 0 then
-						see(shard.part, 1)
-						continue
-					end
-					local at = shard.rest.Position + (shard.push + s.away * (34 + i % 7 * 6)) * own - Vector3.new(0, 30 * own * own, 0)
-					table.insert(parts, shard.part)
-					table.insert(places, CFrame.new(at) * CFrame.Angles(shard.turn.X * own, shard.turn.Y * own, shard.turn.Z * own) * shard.rest.Rotation)
-					see(shard.part, math.clamp((own - 0.7) / 0.7, 0, 1))
-				end
-			end
-		elseif now - s.hit < FLASH + 0.1 then
+		elseif s.white < 1 then
 			-- a short bright shiver through the glass
-			local x = math.clamp((now - s.hit) / FLASH, 0, 1)
-			for i, shard in s.shards do
-				if i % 2 == 0 or not weak then
-					shard.part.Color = Color3.new(1, 1, 1):Lerp(shard.color, x)
+			local x = math.floor(math.clamp((now - s.hit) / FLASH, 0, 1) * 3) / 3
+			if x > s.white then
+				s.white = x
+				for i, shard in s.shards do
+					if i % 2 == 0 or not weak then
+						shard.part.Color = Color3.new(1, 1, 1):Lerp(shard.color, x)
+					end
 				end
 			end
 		end

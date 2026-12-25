@@ -128,6 +128,31 @@ end
 stand(0, 70)
 sim:run(1)
 
+-- the first fight of the game slows down for its lessons: the scenery slows down with it and goes on without a jump
+local Tempo = client("Tempo")
+local function drifted(rate, seconds)
+	Tempo.set(place:GetService("Workspace"):GetServerTimeNow(), 0, rate)
+	local was, far, most = {}, 0, 0
+	for _, d in model.chimewick.Move:GetDescendants() do
+		if d:IsA("BasePart") and d.Parent.Name ~= "pour" then -- what pours starts again at the top
+			was[d] = d.CFrame.Position
+		end
+	end
+	sim:run(seconds)
+	for d, at in was do
+		local step = (d.CFrame.Position - at).Magnitude
+		far, most = far + step, math.max(most, step)
+	end
+	return far, most
+end
+local usual, furthest = drifted(1, 0.5)
+local still = drifted(0, 2)
+local smoke = model.chimewick:FindFirstChildWhichIsA("ParticleEmitter", true)
+assert(still < usual * 0.02 and smoke.TimeScale == 0, "the scenery runs on while the fight stands still")
+local _, jump = drifted(1, 0.1)
+print(string.format("scenery in half a second: %.0f studs in all, %.1f while the fight stands still, no thing jumps further than %.1f afterwards", usual, still, jump))
+assert(jump <= furthest and smoke.TimeScale == 1, "the scenery jumps when the fight goes on")
+
 -- the seals: cracked, broken, mended
 local Seals = sim:need("ReplicatedStorage/Shared/Looks/Areas/Seals")
 local wall = model.chimewick.Barrier
@@ -144,7 +169,11 @@ local function look()
 	return seen, away, all, wall.Wall.CanCollide
 end
 local me = Vector3.new(0, 4, 40)
-assert(World.seal(0, 15) and World.seal(57.5, -60) and World.seal(-57.5, -60) and World.seal(0, -117.5) and World.seal(0, -226), "a seal is missing")
+local Path, first = sim:need("ReplicatedStorage/Shared/Rules/Path"), sim:need("ReplicatedStorage/Shared/Content").areas[1]
+for n = 1, #first.rounds + 1 do
+	local at = Path.wall(first, n)
+	assert(World.seal(at.x, at.z), `seal {n} is missing`)
+end
 assert(not World.seal(0, 70), "there is no seal where players arrive")
 Seals.hit(0, 15, 2, 40, me)
 sim:run(0.5)

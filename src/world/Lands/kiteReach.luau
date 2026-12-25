@@ -1,5 +1,5 @@
 --!strict
--- The land of Kite Reach: a storm plateau so high that its cliffs end in the clouds. Four duel courts on the open top, horns
+-- The land of Kite Reach: a storm plateau so high that its cliffs end in the clouds. Eight duel courts on the open top, horns
 -- of rock where the storm broke it, and nothing but air on every side.
 local Land = require(script.Parent.Parent.Land)
 local Realm = require(script.Parent.Parent.Realm)
@@ -7,24 +7,23 @@ local Realm = require(script.Parent.Parent.Realm)
 local ramp, hills, ridge, ledge, disc, box, off = Land.ramp, Land.hills, Land.ridge, Land.ledge, Land.disc, Land.box, Land.off
 local min, max = math.min, math.max
 
-local PATHS = { { { 0, 96 }, { 0, 14 }, { 0, -60 }, { 0, -175 }, { 0, -240 } }, { { -115, -60 }, { 0, -60 }, { 115, -60 } }, { { 0, 70 }, { -34, 82 } } }
+local PATHS = { { { 0, 96 }, { 0, -930 } }, { { 0, 70 }, { -34, 82 } } }
 -- horns of rock: x, z, how wide the foot is, how high
 local HORNS = {
-	{ -212, -62, 62, 92 }, { -186, -150, 50, 58 }, { 206, -118, 60, 104 }, { 190, 6, 46, 50 }, { -104, -222, 56, 72 }, { 104, -228, 54, 88 },
-	{ -84, 22, 44, 26 }, { 84, 22, 44, 30 }, { -92, 96, 46, 40 }, { 96, 74, 50, 56 }, { 0, 150, 70, 34 }, { -150, 44, 40, 34 },
+	{ -84, 22, 44, 26 }, { 84, 22, 44, 30 }, { -92, 96, 46, 40 }, { 96, 74, 50, 56 }, { 0, 150, 70, 34 },
+	{ -102, -120, 62, 92 }, { 104, -176, 60, 104 }, { -98, -292, 50, 60 }, { 104, -352, 54, 78 }, { -120, -408, 60, 108 }, { 100, -474, 50, 60 },
+	{ -100, -560, 56, 84 }, { 106, -560, 46, 50 }, { 108, -704, 60, 100 }, { -102, -676, 46, 58 }, { 104, -806, 50, 84 }, { -124, -866, 62, 110 }, { 104, -932, 54, 88 }, { -110, -936, 60, 50 },
 }
 
 local function at(x: number, z: number): (number, string, string)
 	local d = min(box(x, z, -46, 46, 8, 104, 22), Realm.outside(x, z))
 	local rough = hills(x, z, 60, 2)
 	if d <= 0 then
-		local way = min(off(x, z, PATHS[1]), off(x, z, PATHS[2]), off(x, z, PATHS[3])) + hills(x, z, 13, 4) * 6
+		local way = min(off(x, z, PATHS[1]), off(x, z, PATHS[2])) + hills(x, z, 13, 4) * 6
 		local top = if way < 8 then "Slate" elseif hills(x, z, 26, 9) > 0.3 then "Ground" else "Grass"
 		local h = Land.walk(top, hills(x, z, 22, 5))
-		for _, r in Realm.RINGS do
-			if disc(x, z, r[1], r[2], 0) < 51 then
-				h = -1.6
-			end
+		if Realm.far(x, z) < 51 then
+			h = -1.6
 		end
 		return h, top, "Basalt"
 	end
@@ -42,12 +41,12 @@ local function at(x: number, z: number): (number, string, string)
 		end
 	end
 	-- two mesas nearby, over the clouds
-	for _, m in { { -330, 90, 70, -6 }, { 316, -300, 86, 10 }, { -300, -330, 62, -20 } } do
+	for _, m in { { -330, 90, 70, -6 }, { 316, -420, 86, 10 }, { -300, -690, 62, -20 } } do
 		local far = disc(x, z, m[1], m[2], m[3]) + rough * 14
 		h = max(h, m[4] - ledge(ramp(-4, 40, far) * 90, 18, 0.3) + crag * 6)
 	end
 	return max(h, -96), if h < -40 then "Ground" else "Grass", "Basalt"
 end
 
-local plot: Land.Plot = { x0 = -404, x1 = 404, z0 = -420, z1 = 260, water = nil, at = at }
+local plot: Land.Plot = { x0 = -340, x1 = 340, z0 = -1110, z1 = 260, water = nil, at = at }
 return plot

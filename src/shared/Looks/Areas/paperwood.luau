@@ -29,7 +29,7 @@ return {
 		{ from = 25, job = "guard", at = { 40, -9 }, face = { 0, -50 }, wear = "armour", hat = "bare", coat = "2B4A3A", say = { "The rings are older than the trees." } },
 		{ from = 50, job = "read", at = { -46, -112 }, face = { -20, -100 }, wear = "robe", hat = "tied", coat = "4A4432", hold = "open", say = { "This page has teeth marks." } },
 		{ from = 75, route = { { 50, -140, 0, 3 }, { 56, -176, 0, 3 }, { 50, -206, 0, 3 }, { 56, -176 } }, wear = "cloak", hat = "hood", coat = "5A3426", hold = "lantern", say = { "When the cover moves, I stop breathing." } },
-		{ from = 100, job = "talk", at = { -30, -220 }, face = { 0, -190 }, wear = "armour", hat = "bare", beard = true, coat = "46503C", say = { "Next comes the fire. Fill your flask." } },
+		{ from = 100, job = "talk", at = { -34, -911 }, face = { 0, -880 }, wear = "armour", hat = "bare", beard = true, coat = "46503C", say = { "Next comes the fire. Fill your flask." } },
 	},
 	-- only for tools/world/look.luau
 	preview = {
@@ -38,9 +38,9 @@ return {
 		cams = {
 			{ name = "arrive", p = { 0, 11.5, 97 }, l = { 0, 13, 40 }, f = 70, focus = { 0, 0, 20 } },
 			{ name = "fight", p = { 0, 14, -8 }, l = { 0, 21, -90 }, f = 70, focus = { 0, 0, -90 } },
-			{ name = "side", p = { 76, 13, -40 }, l = { 150, 15, -74 }, f = 70, focus = { 110, 0, -60 } },
-			{ name = "last", p = { 0, 14, -126 }, l = { 0, 28, -230 }, f = 70, focus = { 0, 0, -190 } },
-			{ name = "above", p = { -90, 330, 210 }, l = { 10, 0, -130 }, f = 60, focus = { 0, 0, -90 }, shadow = 360 },
+			{ name = "side", p = { 26, 13, -232 }, l = { 92, 15, -296 }, f = 70, focus = { 60, 0, -290 } },
+			{ name = "last", p = { 0, 14, -806 }, l = { 0, 28, -912 }, f = 70, focus = { 0, 0, -880 } },
+			{ name = "above", p = { 70, 300, 150 }, l = { 0, 0, -300 }, f = 60, focus = { 0, 0, -260 }, shadow = 360 },
 			{ name = "right", p = { 4, 11, 62 }, l = { 41, 9, 79 }, f = 70, focus = { 30, 0, 70 } },
 		},
 	},

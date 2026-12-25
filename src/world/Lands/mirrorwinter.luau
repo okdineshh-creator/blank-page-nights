@@ -4,10 +4,10 @@
 local Land = require(script.Parent.Parent.Land)
 local Realm = require(script.Parent.Parent.Realm)
 
-local ramp, hills, ridge, ledge, disc, box, off = Land.ramp, Land.hills, Land.ridge, Land.ledge, Land.disc, Land.box, Land.off
+local ramp, hills, ridge, ledge, box, off = Land.ramp, Land.hills, Land.ridge, Land.ledge, Land.box, Land.off
 local min, abs = math.min, math.abs
 
-local PATHS = { { { 0, 14 }, { 0, -60 }, { 0, -175 }, { 0, -240 } }, { { -115, -60 }, { 0, -60 }, { 115, -60 } } }
+local PATH = { { 0, 14 }, { 0, -930 } }
 
 local function at(x: number, z: number): (number, string, string)
 	local pool = box(x, z, -48, 48, 21, 105, 14)
@@ -15,17 +15,15 @@ local function at(x: number, z: number): (number, string, string)
 	if pool < -1 or (abs(x) < 62 and z > -7 and z < 28) then
 		return -92, "Glacier", "Glacier"
 	end
-	local court = Realm.outside(x, z)
+	local court = Realm.clear(x, z)
 	local d = min(pool, court)
 	local rough = hills(x, z, 64, 4)
 	if d <= 0 then
-		local way = min(off(x, z, PATHS[1]), off(x, z, PATHS[2])) + hills(x, z, 13, 4) * 7
+		local way = off(x, z, PATH) + hills(x, z, 13, 4) * 7
 		local top = if way < 10 or hills(x, z, 24, 9) > 0.34 then "Ice" else "Snow"
 		local h = Land.walk(top, hills(x, z, 20, 5))
-		for _, r in Realm.RINGS do
-			if disc(x, z, r[1], r[2], 0) < 51 then
-				h = -1.6
-			end
+		if Realm.far(x, z) < 51 then
+			h = -1.6
 		end
 		return h, top, "Slate"
 	end
@@ -37,12 +35,12 @@ local function at(x: number, z: number): (number, string, string)
 	end
 	up = ledge(up + rough * 4, 16, 0.28)
 	-- the sea bed in the north, wide open
-	local sea = ramp(-222, -262, z) * (1 - ramp(210, 300, abs(x)))
+	local sea = ramp(-912, -952, z) * (1 - ramp(210, 300, abs(x)))
 	up += (-3 + 2.4 * hills(x, z, 30, 8) - up) * sea
 	-- snow clings to some of the steep faces too
 	local side = if sea > 0.6 then "Glacier" elseif up > 13 and hills(x, z, 30, 12) > 0.2 then "Snow" else "Slate"
 	return up, if sea > 0.6 and hills(x, z, 40, 10) > -0.05 then "Glacier" else "Snow", side
 end
 
-local plot: Land.Plot = { x0 = -404, x1 = 404, z0 = -500, z1 = 260, water = nil, steep = 15, at = at }
+local plot: Land.Plot = { x0 = -324, x1 = 324, z0 = -1190, z1 = 260, water = nil, steep = 15, at = at }
 return plot

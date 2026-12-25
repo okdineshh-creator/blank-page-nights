@@ -62,7 +62,7 @@ return {
 		{ from = 25, job = "talk", at = { 22, -8 }, face = { 0, -40 }, wear = "armour", hat = "bare", coat = "6E1E28", say = { "The ring is ours again." } },
 		{ from = 50, route = { { -36, -8, 0, 3 }, { -44, -30 }, { -52, -44, 0, 3 }, { -44, -30 } }, wear = "cloak", hat = "hood", coat = "3A3F4A", hold = "lantern", say = { "My house stood here. It will again." } },
 		{ from = 75, job = "read", at = { 30, -108 }, face = { 10, -100 }, wear = "robe", hat = "bare", coat = "3A3550", hold = "open", say = { "These letters were awake before we were." } },
-		{ from = 100, job = "guard", at = { -30, -222 }, face = { 0, -190 }, wear = "armour", hat = "helm", coat = "25304F", hatColor = "25304F", say = { "Go on. We hold this one." } },
+		{ from = 100, job = "guard", at = { -34, -911 }, face = { 0, -880 }, wear = "armour", hat = "helm", coat = "25304F", hatColor = "25304F", say = { "Go on. We hold this one." } },
 	},
 	-- only for tools/world/look.luau
 	preview = {
@@ -77,9 +77,9 @@ return {
 			{ name = "south", p = { 0, 12, 44 }, l = { 0, 20, 140 }, f = 70, focus = { 0, 0, 120 } },
 			{ name = "hub", p = { 60, 60, 190 }, l = { -4, 6, 40 }, f = 62, focus = { 0, 0, 60 } },
 			{ name = "fight", p = { 0, 14, -8 }, l = { 6, 17, -90 }, f = 70, focus = { 0, 0, -100 } },
-			{ name = "side", p = { 76, 13, -40 }, l = { 150, 14, -74 }, f = 70, focus = { 110, 0, -60 } },
-			{ name = "above", p = { -230, 230, 240 }, l = { 10, 0, -60 }, f = 60, focus = { 0, 0, -30 }, shadow = 360 },
-			{ name = "last", p = { 0, 14, -128 }, l = { 0, 26, -226 }, f = 70, focus = { 0, 0, -190 } },
+			{ name = "side", p = { 26, 13, -232 }, l = { 92, 15, -296 }, f = 70, focus = { 60, 0, -290 } },
+			{ name = "above", p = { 70, 300, 150 }, l = { 0, 0, -300 }, f = 60, focus = { 0, 0, -260 }, shadow = 360 },
+			{ name = "last", p = { 0, 14, -806 }, l = { 0, 26, -912 }, f = 70, focus = { 0, 0, -880 } },
 		},
 	},
 }

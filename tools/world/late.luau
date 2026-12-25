@@ -66,7 +66,7 @@ local walls = {}
 for i = #Content.openAreas, 1, -1 do -- the lobby last
 	local area = Content.openAreas[i]
 	stand(area.origin.x, area.origin.z + 70)
-	for n = 1, 5 do
+	for n = 1, #area.rounds + 1 do
 		walls[n] = world[area.id]:FindFirstChild(if n > 1 then "Barrier" .. n else "Barrier").Wall
 		check(`{area.id}: wall {n} is known`, World.seal(walls[n].CFrame.Position.X, walls[n].CFrame.Position.Z))
 	end
@@ -227,10 +227,8 @@ for _ = 1, 3000 do
 	elseif Run.phase == "gate" and Run.front() and not marked then
 		marked = true
 		marker()
-	elseif Run.phase == "gate" and Run.front() then
-		if walk(Run.way(here, Run.front())) < 5 or (Run.front() - V3.new(here.X, 0, here.Z)).Magnitude < 5 then
-			Actions.breakWall()
-		end
+	elseif Run.phase == "gate" and Run.front() then -- walking up to it opens the first barrier
+		walk(Run.way(here, Run.front()))
 	elseif Run.phase == "fight" then
 		walk(Run.way(here, Run.centre))
 	end
