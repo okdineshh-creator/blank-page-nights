@@ -15,7 +15,7 @@ local GLOW: any = { mat = "neon", shadow = false, line = false }
 local PAWS: { { any } } = { { "LegFLb", -1.9, -0.24 }, { "LegFRb", -1.9, -0.24 }, { "LegBLb", -2.2, 0.42 }, { "LegBRb", -2.2, 0.42 } }
 
 return function(s: Kit.Builder)
-	s:palette({ coal = "45424A", split = "5A565E", ash = "A8A19B", pale = "CFC6BA", glow = "F2621C", hot = "FFC466", void = "121014" })
+	s:palette({ coal = "35333B", split = "47444C", ash = "938D88", pale = "BDB4A8", glow = "F2621C", hot = "FFC466", void = "121014" })
 	s:grain({ coal = "basalt", split = "basalt", ash = "limestone", pale = "limestone" })
 	s.info.side = 0.7
 

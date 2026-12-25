@@ -22,7 +22,7 @@ local GONE: { [string]: { { number } } } = {
 }
 
 return function(s: Kit.Builder)
-	s:palette({ ink = "3E444E", dusk = "59616E", skin = "4B5464", web = "384050", pale = "C3C9D4", glow = "9FB6F5", hot = "DCE6FF", void = "101216" })
+	s:palette({ ink = "2B303E", dusk = "424B60", skin = "343D54", web = "272F45", pale = "B4BBC8", glow = "9FB6F5", hot = "DCE6FF", void = "101216" })
 	s:grain({ ink = "hide", dusk = "leather", skin = "leather", web = "leather", pale = "limestone" })
 	s.info.side = 0.62
 
@@ -36,13 +36,13 @@ return function(s: Kit.Builder)
 	s:soft("Body", { 1.24, 1.16, 0.94 }, { 0, 0.4, 0 }, "ink", 0.2)
 	s:box("Hips", { 0.82, 0.92, 0.62 }, { 0, 0.12, 0 }, "dusk", { rot = { -6, 0, 0 } })
 	s:mirror(function(side)
-		Grim.blade(s, "Body", { side * 0.58, 0.86, -0.46 }, { side * 0.08, 0.02, -0.5 }, 0.24, 0.1, "dusk", nil, { 0, 0, -1 })
+		Grim.blade(s, "Body", { side * 0.58, 0.86, -0.46 }, { side * 0.08, 0.02, -0.5 }, 0.24, 0.1, "dusk", { d = 2 }, { 0, 0, -1 })
 		Grim.blade(s, "Body", { side * 0.5, 0.36, -0.46 }, { side * 0.06, -0.42, -0.42 }, 0.18, 0.08, "pale", { d = 2 }, { 0, 0, -1 })
 	end)
 	for i = 0, 8 do
 		local a = (i / 8 - 0.5) * 4.9 + math.pi
 		local x, z = -math.sin(a), -math.cos(a)
-		Grim.blade(s, "Body", { x * 0.36, 0.94, z * 0.3 }, { x * 1.06, 0.98 - 0.42 * (i % 2), z * 0.96 }, 0.46, 0.1, if i % 2 == 0 then "ink" else "dusk", { d = if i % 2 == 0 then 1 else 2 }, { x * 0.4, 1, z * 0.4 })
+		Grim.blade(s, "Body", { x * 0.36, 0.94, z * 0.3 }, { x * 1.06, 0.98 - 0.42 * (i % 2), z * 0.96 }, 0.46, 0.1, if i % 2 == 0 then "ink" else "dusk", { d = if i % 4 == 0 then 1 else 2 }, { x * 0.4, 1, z * 0.4 })
 	end
 	-- the rag it trails behind
 	local rag = s:chain("Rag", "Hips", 4, { 0, -0.3, 0.04 }, { 0, -0.5, 0.05 })
@@ -108,7 +108,7 @@ return function(s: Kit.Builder)
 				local a = math.rad(f[1] + turn)
 				return { side * math.sin(a) * f[2] * far, math.cos(a) * f[2] * far, 0.08 }
 			end
-			s:tri(`Fin{l}{i}`, dir(0, 0.98), dir(7, 0.66), dir(17, 1.14), 0.05, if i % 2 == 0 then "skin" else "web", { d = if i % 2 == 0 then 1 else 2 })
+			s:tri(`Fin{l}{i}`, dir(0, 0.98), dir(7, 0.66), dir(17, 1.14), 0.05, if i % 2 == 0 then "skin" else "web", { d = 2 })
 		end
 	end)
 

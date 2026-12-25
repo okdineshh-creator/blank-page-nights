@@ -3,9 +3,9 @@
 -- It never flies to anybody. It falls apart here and comes together there, and what is seen of the blow is only where it was.
 local Kit = require(game:GetService("ReplicatedStorage").Shared.Kit)
 local S = require(script.Parent.Parent.Common.Shapes)
-local Blow = require(script.Parent.Parent.Bosses.Parts.blow)
 local Steps = require(script.Parent.Steps)
 local G = require(script.Parent.Grimfx)
+local Tierfx = require(script.Parent.Tierfx)
 local Ease = Kit.Ease
 type D = Kit.Draw
 
@@ -15,6 +15,7 @@ local TONE: G.Blow = { hot = WHITE, light = MOON, main = COLD, deep = NIGHT, poi
 local DARK, DARK_FADE = { hex("0E1015"), hex("181B22"), hex("2A303B") }, { 0, 1, 1, 0 }
 local CUT = { { hex("2A3868"), hex("4C62B0"), hex("2A3868") }, { hex("BFD0FF"), hex("FFFFFF"), hex("BFD0FF") } }
 local UP = Vector3.new(0, 1, 0)
+local ASIDE = { -4, 4.5, -1.5, 5, -5 } -- the cuts of Nightfall do not meet in one point, or they would look like a star
 
 local Gloombat = {}
 Gloombat["gloombat.fight"] = { move = G.prowl({ beat = 0.5, near = 5, far = 12, high = 2.4, bank = 34 }), clip = "run" }
@@ -32,24 +33,6 @@ local function rift(d: D, from: Vector3, to: Vector3, x: number, wide: number, s
 		local off = Vector3.new(math.sin(seed + i * 2.1), 0.7 * math.cos(seed * 1.7 + i * 2.7), math.cos(seed + i * 1.3)) * wide * 0.5
 		d:lick(a + off * 0.3, a:Lerp(b, 0.3) + off, a:Lerp(b, 0.7) - off * 0.6, b, wide * 0.4, wide, DARK, DARK_FADE, 1, "dark")
 	end
-end
-
--- one long cut straight through a place. roll: degrees it leans, far: length
-local function cut(d: D, c: any, at: Vector3, h: number, roll: number, far: number, wide: number)
-	if h < 0 or h > 0.34 then
-		return
-	end
-	local face = S.facing(d, c, at, math.rad(roll))
-	local open, gone = Ease.outQuint(math.min(1, h / 0.1)), Ease.at(h, 0.12, 0.34)
-	local a, b = (face * CFrame.new(-far * 0.5, 0, 0)).Position, (face * CFrame.new(far * (open - 0.5), 0, 0)).Position
-	local mid = (face * CFrame.new(far * (open - 1) * 0.5, 0, far * 0.09)).Position
-	Blow.slash(d, a, mid, b, wide * (1 - gone), CUT, 1 - gone * gone)
-end
-
--- a place moved towards whoever looks: a cut that goes through the dark is seen on its outside
-local function nearer(d: D, c: any, at: Vector3, far: number): Vector3
-	local way = S.eye(d, c).Position - at
-	return at + way.Unit * math.min(far, way.Magnitude * 0.5)
 end
 
 -- ───── Wing Rake: gone here, there again in front of them, both wings across twice ─────
@@ -79,7 +62,7 @@ Gloombat["gloombat.basic"] = {
 			local h = t - c.hit - i * AGAIN
 			local lean = if i == 0 then 38 else -40
 			for k = -1, 1 do
-				cut(d, c, nearer(d, c, at + UP * (0.4 + 0.9 * k), 3), h - 0.02 * math.abs(k), lean, 9.5 - 2.5 * math.abs(k), 1.1 - 0.4 * math.abs(k))
+				Tierfx.cut(d, c, Tierfx.nearer(d, c, at + UP * (0.4 + 0.9 * k), 3), h - 0.02 * math.abs(k), lean, 9.5 - 2.5 * math.abs(k), 1.1 - 0.4 * math.abs(k), CUT)
 			end
 			G.blow(d, c, at, Steps.toward(c, at), h, 3.6 + i, TONE, 2 + i)
 			if h >= 0 and h < 0.8 then
@@ -87,7 +70,7 @@ Gloombat["gloombat.basic"] = {
 			end
 		end
 	end,
-	cues = { { 0.02, "sound", "gloombat.flutter" }, { "hit", "sound", "gloombat.claw" }, { "hit", "sound", "gloombat.slash" }, { "hit", "shake", 0.16 }, { "hit", "burst" }, { "last", "split", 0.18 } },
+	cues = { { 0.02, "sound", "gloombat.wings" }, { "hit", "sound", "gloombat.claw" }, { "hit", "sound", "gloombat.slash" }, { "hit", "shake", 0.16 }, { "hit", "burst" }, { "last", "split", 0.18 } },
 }
 
 -- ───── Blackout: a room without light stands up around them, and three times something goes through it ─────
@@ -146,7 +129,7 @@ local function blackout(d: D, t: number, c: any)
 	for i, side in SIDES do
 		local h = t - c.hit - (i - 1) * gap
 		local at = mid + UP * (2.6 + 0.5 * i)
-		cut(d, c, nearer(d, c, at + UP * 2, r * 1.3), h, side[1], r * (1.7 + 0.15 * i), 1.3 + 0.3 * i)
+		Tierfx.cut(d, c, Tierfx.nearer(d, c, at + UP * 2, r * 1.3), h, side[1], r * (1.7 + 0.15 * i), 1.3 + 0.3 * i, CUT)
 		G.blow(d, c, at, UP, h, 3.2 + 0.6 * i, TONE, i)
 		d:light(at, MOON, r * 2.4, 2.6 * (if h >= 0 then 1 - Ease.at(h, 0, 0.2) else 0))
 	end
@@ -166,8 +149,8 @@ Gloombat["gloombat.special"] = {
 	move = hunt,
 	draw = blackout,
 	cues = {
-		{ 0.05, "sound", "gloombat.gloom" }, { 0.3, "sound", "gloombat.flutter" }, { "each", "sound", "gloombat.slash" }, { "each", "shake", 0.22 }, { "each", "split", 0.2 },
-		{ "last", "sound", "gloombat.shriek" }, { "last", "shake", 0.4 },
+		{ 0.05, "sound", "gloombat.night" }, { 0.3, "sound", "gloombat.wings" }, { "each", "sound", "gloombat.slash" }, { "each", "shake", 0.22 }, { "each", "split", 0.2 },
+		{ "last", "sound", "gloombat.screech" }, { "last", "shake", 0.4 },
 	},
 }
 
@@ -259,7 +242,8 @@ Gloombat["gloombat.ultimate"] = {
 		end
 		-- inside, for a moment, there is only the edge of its wings
 		for i = 1, if d.low then 3 else 5 do
-			cut(d, c, nearer(d, c, mid + UP * (5 + 0.4 * i), 17), h - 0.03 * (i - 1), -100 + 40 * i, 25 + 3 * (i % 3), 2.6)
+			local at = mid + UP * (2.5 + 1.5 * i) + S.eye(d, c).RightVector * ASIDE[i]
+			Tierfx.cut(d, c, Tierfx.nearer(d, c, at, 19, 0.7), h - 0.03 * (i - 1), -100 + 40 * i, 22 + 3 * (i % 3), 2.2, CUT)
 		end
 		G.blow(d, c, mid + UP * 3, UP, h, 5, TONE, 3)
 		S.blot(d, mid + UP * 0.44, 13 * Ease.outCubic(Ease.at(h, 0, 0.18)), NIGHT, 0.92 * (1 - Ease.at(h, 0.5, 0.8)), 4, 11)
@@ -287,7 +271,7 @@ Gloombat["gloombat.ultimate"] = {
 		end
 	end,
 	cues = {
-		{ 0.02, "sound", "gloombat.flutter" }, { 0.2, "sound", "gloombat.dark" }, { 0.52, "sound", "gloombat.shriek" }, { "hit", "sound", "gloombat.slam" }, { "hit", "sound", "gloombat.blades" },
+		{ 0.02, "sound", "gloombat.wings" }, { 0.2, "sound", "gloombat.dark" }, { 0.52, "sound", "gloombat.screech" }, { "hit", "sound", "gloombat.slam" }, { "hit", "sound", "gloombat.blades" },
 		{ "hit", "shake", 0.62 }, { "hit", "stop", 0.05 }, { "hit", "split", 0.5 },
 	},
 }
@@ -303,15 +287,15 @@ Gloombat["gloombat.wild1"] = {
 		rift(d, from, at, Ease.at(t, c.hit * 0.3, c.hit + 0.2), 1.8, 2)
 		for i = 0, 1 do
 			local h = t - c.hit - i * AGAIN
-			cut(d, c, nearer(d, c, at, 2), h, if i == 0 then 38 else -40, 9.5, 1.2)
+			Tierfx.cut(d, c, Tierfx.nearer(d, c, at, 2), h, if i == 0 then 38 else -40, 9.5, 1.2, CUT)
 			G.blow(d, c, at, c.root.LookVector, h, 4.6, TONE, 2 + i)
 		end
 	end,
-	cues = { { 0.05, "sound", "gloombat.flutter" }, { "hit", "sound", "gloombat.slash" }, { "hit", "shake", 0.25 } },
+	cues = { { 0.05, "sound", "gloombat.wings" }, { "hit", "sound", "gloombat.slash" }, { "hit", "shake", 0.25 } },
 }
 Gloombat["gloombat.wild2"] = {
 	length = blackoutEnd, draw = blackout,
-	cues = { { 0.05, "sound", "gloombat.gloom" }, { "each", "sound", "gloombat.slash" }, { "each", "shake", 0.25 }, { "last", "sound", "gloombat.shriek" } },
+	cues = { { 0.05, "sound", "gloombat.night" }, { "each", "sound", "gloombat.slash" }, { "each", "shake", 0.25 }, { "last", "sound", "gloombat.screech" } },
 }
 Gloombat["gloombat.wild3"] = {
 	length = function(c: any): number
@@ -324,13 +308,13 @@ Gloombat["gloombat.wild3"] = {
 		room(d, mid, r * 0.8, t, Ease.at(t, 0.1, c.hit * 0.95), 0, Ease.at(h, 0, 0.5))
 		if h >= 0 then
 			for i = 1, if d.low then 2 else 4 do
-				cut(d, c, mid + UP * (3 + 0.4 * i), h - 0.03 * (i - 1), -70 + 40 * i, r * 1.7, 2)
+				Tierfx.cut(d, c, mid + UP * (3 + 0.4 * i), h - 0.03 * (i - 1), -70 + 40 * i, r * 1.7, 2, CUT)
 			end
 			S.wave(d, CFrame.new(mid + UP * 0.45), Ease.at(h, 0, 0.45), 1, r * 1.1, 1.6, WHITE, 1, COLD)
 			S.scraps(d, mid + UP * 3, h, { n = if d.low then 8 else 20, seed = 4, speed = 20, up = 11, size = 0.8, life = 1, color = NIGHT, color2 = DUSK })
 		end
 	end,
-	cues = { { 0.05, "sound", "gloombat.gloom" }, { "hit", "sound", "gloombat.slam" }, { "hit", "shake", 0.5 }, { "hit", "split", 0.35 } },
+	cues = { { 0.05, "sound", "gloombat.night" }, { "hit", "sound", "gloombat.slam" }, { "hit", "shake", 0.5 }, { "hit", "split", 0.35 } },
 }
 
 return Gloombat
