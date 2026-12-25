@@ -319,18 +319,20 @@ end
 
 local missed = 0
 -- While a scene is on and pieces are missing, the oldest small effects leave, a few in each picture, so that the scene is whole.
--- What still warns of an enemy's attack always stays.
+-- What still warns of an enemy's attack always stays, and for the scene of another player nothing of your own fight goes.
 local function makeRoom()
 	local short = Painter.missed > missed
 	missed = Painter.missed
-	local scene = false
+	local scene, own = false, false
 	for _, p in playing do
-		scene = scene or p.great
+		if p.great then
+			scene, own = true, own or p.mine
+		end
 	end
 	for _ = 1, if short and scene then 3 else 0 do
 		local worst, at = math.huge, 0
 		for i, p in playing do
-			if not p.great and not p.warned and weight(p) < worst then
+			if not p.great and not p.warned and (own or not p.mine) and weight(p) < worst then
 				worst, at = weight(p), i
 			end
 		end
