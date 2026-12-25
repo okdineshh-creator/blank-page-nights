@@ -29,6 +29,11 @@ function Luck.from(profile: any, boosts: Boosts): { { words: string, amount: num
 	return out
 end
 
+-- What a rebirth brings to the Ultra Luck bar, in percent. n = 1 is the first one: it brings a whole Ultra Luck.
+function Luck.reborn(n: number): number
+	return if n == 1 then Grind.Luck.rebirth.first else Grind.Luck.rebirth.later
+end
+
 -- How many of a charm this player can use now: "lucky", "ultra", or "devil", the forges that Devil Ink still covers.
 -- Bought ones do not count where the law forbids them. A save has no "devil" of its own, because it is only ever bought.
 -- A phone is never told what was bought: its view already holds the sum.

@@ -4,11 +4,15 @@
 --   profile.forgeRow    how many beasts this row has seen
 --   profile.forgeAt     when the whole row is back
 --   profile.forgeFree   until when the item from the Robux shop keeps the forge hot, -1 = forever
+--   profile.barRow, barAt   while it does: the same row and rest for the Ultra Luck bar, so that the item sells no free Ultra Luck
 -- now can be left out: then it is the time right now.
 local Workspace = game:GetService("Workspace")
 local Grind = require(script.Parent.Parent.Content.Grind)
 
+type Row = { n: string, at: string }
+
 local H = Grind.Heat
+local FORGE: Row, BAR: Row = { n = "forgeRow", at = "forgeAt" }, { n = "barRow", at = "barAt" }
 local Heat = {}
 
 local function clock(now: number?): number
@@ -27,21 +31,31 @@ function Heat.rest(profile: any, more: number?): number
 	return H.first[math.ceil(math.max(1, beasts) / H.row)] or H.rest
 end
 
+-- What is left of a row, and the seconds until all of it is back.
+local function rest(profile: any, row: Row, now: number?): (number, number)
+	local wait = math.clamp((profile[row.at] or 0) - clock(now), 0, H.rest)
+	return if wait > 0 then math.max(0, H.row - profile[row.n]) else H.row, wait
+end
+
 -- How many beasts can be forged now, and the seconds until the whole row is back.
 function Heat.left(profile: any, now: number?): (number, number)
 	if Heat.free(profile, now) then
 		return math.huge, 0
 	end
-	local wait = math.clamp((profile.forgeAt or 0) - clock(now), 0, H.rest)
-	return if wait > 0 then math.max(0, H.row - profile.forgeRow) else H.row, wait
+	return rest(profile, FORGE, now)
 end
 
--- So many beasts are being forged. Comes before profile.forges counts them.
-function Heat.use(profile: any, n: number, now: number?)
-	if not Heat.free(profile, now) then
-		profile.forgeRow = H.row - Heat.left(profile, now) + n
-		profile.forgeAt = clock(now) + Heat.rest(profile, n)
+-- So many beasts are being forged. Comes before profile.forges counts them. Returns how many of them fill the Ultra Luck bar:
+-- all of them, but while the item keeps the forge hot only as many as there could be without it.
+function Heat.use(profile: any, n: number, now: number?): number
+	local row = if Heat.free(profile, now) then BAR else FORGE
+	local left = rest(profile, row, now)
+	local counted = math.min(n, left)
+	if counted > 0 then
+		profile[row.n] = H.row - left + counted
+		profile[row.at] = clock(now) + Heat.rest(profile, counted)
 	end
+	return counted
 end
 
 -- The item has been bought. One more while it still runs adds its time.

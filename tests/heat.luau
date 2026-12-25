@@ -70,8 +70,9 @@ do
 	p.forgeRow, p.forgeAt = 3, now + REST
 	Heat.buy(p, now)
 	check("the item heats it at once", Heat.free(p, now) and Heat.left(p, now) == math.huge)
-	Heat.use(p, 10, now)
+	local counted = Heat.use(p, 10, now)
 	check("and nothing is counted while it runs", p.forgeRow == 0 and p.forgeAt == 0)
+	check("only the Ultra Luck bar keeps its row", counted == ROW and Heat.use(p, 5, now + REST - 1) == 0 and Heat.use(p, 1, now + REST) == 1 and Heat.use(p, 9, now + REST) == ROW - 1)
 	now += SKIP.hours * 3600 - 1
 	local item, long = Content.shopItem.hotForge, if SKIP.hours < 2 then `for {math.floor(SKIP.hours * 60 + 0.5)} minutes` else `for {SKIP.hours} hours`
 	check("it runs as long as its text says", Heat.free(p, now) and string.find(item.detail, long, 1, true) ~= nil and string.find(item.line, long, 1, true) ~= nil)
@@ -234,12 +235,14 @@ end)
 other:run(3)
 check("the same receipt twice counts once", answer == "PurchaseGranted" and profile.forgeFree == till + SKIP.hours * 3600, profile.forgeFree - till)
 local before = profile.forges
-profile.loot["scrap.2"] = 20 * 25
-for _ = 1, 2 do
+profile.loot["scrap.2"], profile.ultraBar, profile.ultra = 20 * 35, 0, 0
+for _ = 1, 3 do
 	ask(other, player, "Forge", five, 10, "none")
 	other:run(1)
 end
-check("ten at once, again and again", profile.forges == before + 20 and Heat.left(profile, clock(other)) == math.huge, profile.forges - before)
+check("ten at once, again and again", profile.forges == before + 30 and Heat.left(profile, clock(other)) == math.huge, profile.forges - before)
+local points = ROW * Grind.Beast.bar.F
+check("it sells no free Ultra Luck: three beasts fill the bar and the other 27 do not", profile.ultra == 0 and profile.ultraBar >= points - 0.01 and profile.ultraBar <= points + ROW * Grind.Beast.barExtra + 0.01, profile.ultraBar)
 
 -- its chance: 5 of 100 come out better, for everybody the same, and the devil never moves
 local Total = other:need(RULES .. "Odds").Total
