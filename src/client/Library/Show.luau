@@ -812,7 +812,7 @@ function Show.update(self: Show, dt: number)
 			hand:cue("giftclip", "arrive")
 			hand:cue("sound", "library.colour", 1)
 			hand:cue("sound", gift.sting, 1)
-			hand:cue("flash", self:color(), 0.3) -- the book is the devil's: its own light, not that of the rarity
+			hand:cue("flash", if self.win.look and self.win.look.ink then WHITE else self:color(), if self.win.look and self.win.look.ink then 0.2 else 0.3) -- the book is the devil's: its own light, not that of the rarity
 			hand:cue("shake", 0.4)
 		end
 		if self.t >= len.gift then
@@ -1254,7 +1254,7 @@ function Show.view(self: Show): (Shot, string, number)
 		local gift, home = self.gift, giftHome(self)
 		local half, mid = (home.X + gift.wide + self.win.wide) / 2 + 0.8, (home.X + gift.wide - self.win.wide) / 2
 		local far = math.max((7 + size * 1.4) * narrow, half / (0.24 * self.aspect))
-		local shift = aside(self, far)
+		local shift = aside(self, far) * 0.87 -- the grimoire hangs nearer and would reach out of the picture
 		return { pos = V3(mid + sin(clock * 0.45) * 0.5 - shift * 0.35, top + self.win.tall * 0.42, -far), look = V3(mid - shift, top + self.win.tall * 0.5, 0), fov = 52, roll = 0 }, "card", if self.skipped then 0 else 0.7
 	end
 	-- the creature stands in the middle of what the card leaves free
