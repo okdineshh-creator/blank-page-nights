@@ -462,6 +462,43 @@ function Ten.aim(base: Pose, arms: { [string]: { V } }): Pose
 	return Ten.on(base, more)
 end
 
+-- Where a thing in a hand points, whatever the arm does. arm = { "ArmR", "ArmRb", "HandR" }, bone = the thing on it, drawn upwards (+y) with
+-- its edge at -x. dir and edge are { outward, up, front } as in Ten.aim, both as seen from the chest. The hand itself (claws, drawn downwards)
+-- can be turned like that too: Ten.hold(pose, { "ArmL", "ArmLb" }, "HandL", dir, edge, true)
+function Ten.hold(base: Pose, arm: { string }, bone: string, dir: V, edge: V, down: boolean?): Pose
+	local out = sides(base)
+	local side = if string.find(arm[1], "L") then -1 else 1
+	local held = CFrame.new()
+	for _, name in arm do
+		local v = out[name]
+		if v then
+			held *= CFrame.fromEulerAnglesYXZ(math.rad(v[1] or 0), math.rad(v[2] or 0), math.rad(v[3] or 0))
+		end
+	end
+	local y = Vector3.new(side * dir[1], dir[2], -dir[3]).Unit * (if down then -1 else 1)
+	local x = Vector3.new(side * edge[1], edge[2], -edge[3]) * -1
+	x = (x - y * x:Dot(y)).Unit
+	local rx, ry, rz = (held:Inverse() * CFrame.fromMatrix(Vector3.zero, x, y, x:Cross(y))):ToEulerAnglesYXZ()
+	out[bone] = { math.deg(rx), math.deg(ry), math.deg(rz) }
+	return out
+end
+
+-- the same turn written so that it lies nearest to `last`: a bone that goes from one to the other takes the short way
+local function nearest(last: V, v: any): any
+	local best, least = v, math.huge
+	for _, other in { { v[1] or 0, v[2] or 0, v[3] or 0 }, { 180 - (v[1] or 0), (v[2] or 0) + 180, (v[3] or 0) + 180 } } do
+		local far = 0
+		for i = 1, 3 do
+			other[i] -= math.round((other[i] - last[i]) / 360) * 360
+			far += (other[i] - last[i]) ^ 2
+		end
+		if far < least - 1 then
+			best, least = { other[1], other[2], other[3], x = v.x, y = v.y, z = v.z }, far
+		end
+	end
+	return best
+end
+
 local function wingRow(w: Wing, keys: { [string]: any }, L: string, t: number, v: V, ease: string?)
 	local side = if L == "L" then -1 else 1
 	local open, lift, sweep = v[1] or 1, v[2] or 0, v[3] or 0
@@ -485,6 +522,7 @@ export type Move = {
 	length: number, loop: boolean?, hold: boolean?, hit: number?, fade: number?,
 	poses: { { any } }, -- { time, pose, ease }
 	waves: { any }?, faces: { any }?, cues: { any }?, more: { [string]: any }?, -- more: keys that are already written out
+	near: { string }?, -- bones that take the short way from pose to pose, for arms and swords that go over the head (Ten.aim, Ten.hold)
 }
 
 -- Turns poses into a clip. A bone moves through the poses that name it, at their times.
@@ -498,6 +536,10 @@ function Ten.move(s: S, name: string, w: Wing?, m: Move)
 		end
 		table.insert(to, row)
 	end
+	local short: { [string]: boolean }, last: { [string]: any } = {}, {}
+	for _, bone in m.near or {} do
+		short[bone] = true
+	end
 	for _, frame in m.poses do
 		local t, ease = frame[1] :: number, frame[3]
 		for bone, v in sides(frame[2] :: Pose) do
@@ -506,6 +548,10 @@ function Ten.move(s: S, name: string, w: Wing?, m: Move)
 					wingRow(w, keys, string.sub(bone, 5), t, v, ease)
 				end
 			else
+				if short[bone] then
+					v = if last[bone] then nearest(last[bone], v) else v
+					last[bone] = v
+				end
 				put(bone, { t, v[1] or 0, v[2] or 0, v[3] or 0, x = v.x, y = v.y, z = v.z, e = ease })
 			end
 		end
@@ -603,7 +649,7 @@ function Ten.mantle(d: any, foot: Vector3, t: number, high: number, grow: number
 		end
 		local beat = math.sin(t * (4.6 + i * 0.5) + i * 2.1)
 		local tall = grow * (0.93 + 0.07 * math.sin(t * 12 + i * 1.7))
-		local base = foot + away * high * (0.16 + 0.012 * i)
+		local base = foot + away * high * ((m[8] or 0.16) + 0.012 * i)
 		local wide = high * (0.45 + 0.55 * grow)
 		local function on(x: number, y: number): Vector3
 			return base + right * x * wide + up * y * high * tall
