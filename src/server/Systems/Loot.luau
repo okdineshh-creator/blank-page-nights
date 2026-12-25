@@ -63,7 +63,7 @@ local function kill(person: Person, foe: Runs.Fallen, run: Runs.Run)
 	end
 	local g = groundOf(person)
 	local now = workspace:GetServerTimeNow()
-	local share = Rules.share(person.stats.power, run.recommended * Chapters.curseTimes(profile))
+	local share = Rules.share(person.stats.power, run.recommended * Chapters.curseTimes(profile)) * (foe.worth or 1)
 	local items = Rules.drops(run.level, foe, run.bonus, person.boosts, Pay.rng, share, Rules.devilRests(profile, now))
 	if table.find(items, Rules.Devil) then
 		profile.devilAt = math.floor(now)
