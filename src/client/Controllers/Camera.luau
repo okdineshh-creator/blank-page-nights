@@ -9,6 +9,7 @@ local StarterPlayer = game:GetService("StarterPlayer")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Content = require(Shared.Content)
 local Ease = require(Shared.Kit.Ease)
 local Try = require(Shared.Util.Try)
 local Run = require(script.Parent.RunView)
@@ -18,6 +19,7 @@ local FAR = 26 -- studs behind the player
 local KEEP = 22 -- studs auto-farm stays away from an enemy
 local THERE = 14 -- this close to the middle of the circle a dash is over
 local LENS, CLOSER = 70, 58 -- how wide the camera sees, and while the world is slow
+local EAVES, NEAR = 7, 45 -- the roof of the smithy ends this far in front of its sign; further away than NEAR it hides nothing
 
 local Camera = {}
 local me = Players.LocalPlayer
@@ -26,6 +28,7 @@ local Drops: any, Stage: any, Sound: any = nil, nil, nil
 local pace = 0 -- the walking speed the character has now
 local slow = 0 -- 0 to 1, how far the camera has moved in on a lesson
 local onward = Vector3.new(0, 0, -1) -- the way of the last step of a dash
+local held = false -- a scene had the camera in the last frame
 
 -- Roblox's own movement code, to see whether the player steers.
 local function steering(): boolean
@@ -105,8 +108,37 @@ local function lens(dt: number)
 	end
 end
 
+-- The forge gives the camera back to where it stood, and for somebody in front of the smithy that may be under its roof, behind
+-- the posts. Then the camera turns, no further than it has to, until it stands outside.
+function Camera.clear(camera: Camera, root: BasePart)
+	local world = Workspace:FindFirstChild("World")
+	local town = world and world:FindFirstChild(Content.areas[1].id)
+	local spots = town and town:FindFirstChild("Spots")
+	local smithy = spots and spots:FindFirstChild("forge")
+	if not (smithy and smithy:IsA("BasePart")) or (smithy.CFrame.Position - root.CFrame.Position).Magnitude > NEAR then
+		return
+	end
+	local head, front = root.CFrame.Position + Vector3.new(0, 1.5, 0), smithy.CFrame.LookVector
+	local look, far = camera.CFrame.LookVector, math.clamp((camera.CFrame.Position - head).Magnitude, 10, 40)
+	for i = 0, 24 do
+		local turn = (i + 1) // 2 * (if i % 2 == 0 then -15 else 15) -- 0, 15, -15, 30, -30 ...
+		local way = CFrame.Angles(0, math.rad(turn), 0) * look
+		local at = head - way * far
+		if (at - smithy.CFrame.Position):Dot(front) > EAVES then
+			if i > 0 then
+				camera.CFrame = CFrame.lookAt(at, head)
+			end
+			return
+		end
+	end
+end
+
 local function walk(dt: number)
 	lens(dt)
+	local camera = Workspace.CurrentCamera
+	local taken = camera ~= nil and camera.CameraType == Enum.CameraType.Scriptable
+	local given = held and not taken
+	held = taken
 	if Tempo.rate < 1 and Sound then
 		Sound.lesson()
 	end
@@ -115,6 +147,9 @@ local function walk(dt: number)
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if not human or not (root and root:IsA("BasePart")) then
 		return
+	end
+	if given and camera and Run.phase == "hub" then
+		Camera.clear(camera, root)
 	end
 	local still = Run.phase == "down" or Run.phase == "hub"
 	local at = Vector3.new(root.CFrame.Position.X, 0, root.CFrame.Position.Z)

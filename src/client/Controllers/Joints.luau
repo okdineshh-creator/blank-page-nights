@@ -12,6 +12,7 @@ export type Joint = {
 	at: CFrame, -- where it sits in the part that carries
 	limb: CFrame, -- where it sits in the part that hangs on it
 	back: boolean, -- the two parts are swapped
+	before: CFrame?, after: CFrame?, -- what Joints.add found the last time, and what it left there
 }
 
 local Joints = {}
@@ -35,6 +36,10 @@ for _, row in LIMB do
 	KNOWN[row[2]] = true
 end
 
+local function made(item: any, at: CFrame, limb: CFrame, back: boolean): Joint
+	return { item = item, at = at, limb = limb, back = back }
+end
+
 -- One joint, or nothing if this is something else. The second value is its name.
 local function read(item: any): (Joint?, string)
 	local first: any, second: any, a: CFrame, b: CFrame
@@ -50,14 +55,14 @@ local function read(item: any): (Joint?, string)
 	if first and second then -- the limbs say which joint it is, whatever its name and whichever way round it was built
 		local row, other = LIMB[second.Name], LIMB[first.Name]
 		if row and (row[1] == first.Name or row[2] == "Neck" and first.Name == "Torso") then
-			return { item = item, at = a, limb = b, back = false }, row[2]
+			return made(item, a, b, false), row[2]
 		elseif other and (other[1] == second.Name or other[2] == "Neck" and second.Name == "Torso") then
-			return { item = item, at = b, limb = a, back = true }, other[2]
+			return made(item, b, a, true), other[2]
 		end
 	end
 	local name = string.gsub(item.Name, " ", "")
 	name = if name == "RootJoint" then "Root" else name
-	return if KNOWN[name] then { item = item, at = a, limb = b, back = false } else nil, name
+	return if KNOWN[name] then made(item, a, b, false) else nil, name
 end
 
 function Joints.of(character: Instance): { [string]: Joint }
@@ -87,9 +92,14 @@ function Joints.pose(joint: Joint?, want: CFrame, share: number)
 	end
 end
 
+-- Roblox lets the animations of a body far away rest for some frames. Then the turn of the frame before still stands in the
+-- joint, and adding it again and again would spin the limb. So it always goes on top of what the animation itself wrote.
 function Joints.add(joint: Joint?, more: CFrame)
 	if joint and joint.item.Parent then
-		joint.item.Transform *= own(joint, more)
+		local found = joint.item.Transform
+		local before = if joint.before and found == joint.after then joint.before else found
+		joint.item.Transform = before * own(joint, more)
+		joint.before, joint.after = before, joint.item.Transform
 	end
 end
 
