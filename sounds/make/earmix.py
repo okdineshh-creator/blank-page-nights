@@ -5,7 +5,9 @@ import json, os, subprocess, sys, wave
 import numpy as np
 
 SR = 44100
-UP = "/root/snd/upload/"
+from dsp import UPLOAD
+
+UP = UPLOAD + "/"
 cache = {}
 
 

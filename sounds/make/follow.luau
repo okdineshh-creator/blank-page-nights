@@ -1,7 +1,7 @@
 --!nocheck
--- run from ~/bpn: every sound of the moment in which a beast follows you home, for each of the eight
-local Harness = require("../../bpn/tests/harness")
-local Bot = require("../../bpn/tests/bot")
+-- run from the project folder after a build: every sound of the moment in which a beast follows you home, for each of the eight
+local Harness = require("../../tests/harness")
+local Bot = require("../../tests/bot")
 local sim = Harness.new({ quiet = true, strict = false, step = 1 / 60 })
 for _, id in { "ashimp", "cinderhound", "bonecrawler", "gloombat", "hellmaw", "veilstalker", "colossus", "archdrake" } do
 	sim:need("ReplicatedStorage/Shared/Content/Tiers/" .. id).open = true

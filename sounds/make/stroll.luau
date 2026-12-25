@@ -1,7 +1,8 @@
 --!nocheck
+-- run from the project folder after a build: lune run sounds/make/stroll
 -- the proud walk: its own steps instead of the usual ones, a slowed song that comes back by itself, a hum that follows its loudness
-local Bot = require("../../bpn/tests/bot")
-local Harness = require("../../bpn/tests/harness")
+local Bot = require("../../tests/bot")
+local Harness = require("../../tests/harness")
 local roblox = require("@lune/roblox")
 local sim = Harness.server({ quiet = true, strict = false, step = 1 / 60 })
 local bot = Bot.new(sim, "Tester", 101, { kind = "hand", dodge = 0.6, seed = 5, element = "earth" })

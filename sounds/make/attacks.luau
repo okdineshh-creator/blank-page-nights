@@ -1,9 +1,9 @@
 --!nocheck
--- run from ~/bpn: tools/bin/lune run ../fxlab/sim/attacks <boss,boss,...> [low]
+-- run from the project folder after a build: lune run sounds/make/attacks <boss,boss,...> [low]
 -- Every attack of a boss by itself, and every sound of it: when it begins against the blow, how long it is, and whether it was played.
 -- Attacks that come several times in a row are shown for the first and the last time.
 local process = require("@lune/process")
-local Harness = require("../../bpn/tests/harness")
+local Harness = require("../../tests/harness")
 local LOW = process.args[2] == "low"
 local sim = Harness.new({ quiet = true })
 sim:start("ServerScriptService/Server")

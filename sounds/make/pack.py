@@ -11,7 +11,7 @@ import zlib
 import numpy as np
 
 import render
-from dsp import SR, count, fit, level
+from dsp import SR, UPLOAD, count, fit, level
 from onset import late
 from parts import bar
 from words import BORROWED, LENT, WORDS
@@ -23,6 +23,7 @@ HEAD = 1.0  # the file starts with one clean tock at 0.5 s: the Studio check use
 
 DONE = json.load(open("uploaded.json"))
 NEW = "bpn-effects-4"
+NEXT = "bpn-effects-8"  # where a new recording goes: 1 to 7 are closed. It has to be uploaded, and stands in Sounds.files without a number until then
 # Where three of the older endless sounds go round: two points of their closed file at which the wave is the same.
 # At their own ends it jumps a little, and that was a faint tick every four seconds.
 SEAM = {"seal.hum": (38.774, 42.7195), "devil.aura": (345.4427, 349.3524), "forge.boil": (241.4472, 245.05)}
@@ -55,14 +56,14 @@ def pack(names, file):
 
 def save(x, name):
     """x: samples or samples x 2. Vorbis keeps the timing to the sample, MP3 would shift it."""
-    os.makedirs("upload", exist_ok=True)
+    os.makedirs(UPLOAD, exist_ok=True)
     two = 1 if x.ndim == 1 else 2
     raw = (np.clip(x, -1, 1) * 32767).astype("<i2").tobytes()
     subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", str(two), "-i", "-", "-c:a", "libvorbis", "-q:a", "7", "-map_metadata", "-1", f"upload/{name}.ogg"],
+        ["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", str(two), "-i", "-", "-c:a", "libvorbis", "-q:a", "7", "-map_metadata", "-1", f"{UPLOAD}/{name}.ogg"],
         input=raw, check=True,
     )
-    return os.path.getsize(f"upload/{name}.ogg") / 1e6
+    return os.path.getsize(f"{UPLOAD}/{name}.ogg") / 1e6
 
 
 def sec4(a):
@@ -110,7 +111,7 @@ def main(project):
     else:
         new = [name for name in render.names() if name not in cuts]
         if new:
-            put("bpn-effects-7", pack(new, "bpn-effects-7"))
+            put(NEXT, pack(new, NEXT))
     cuts |= {name: [where] for name, where in SEAM.items()}
     tracks, places = DONE["music"], DONE["places"] | AIR_SEAM
     for name, t in (json.load(open("music67.json")) if os.path.exists("music67.json") else {}).items():

@@ -1,6 +1,6 @@
 """How heavy every attack of a boss sounds in the moment it lands.
 Reads the lists of attacks.luau, cuts the pieces out of the uploaded files as the game does and mixes them.
-weigh.py /tmp/rows.json list.txt ...      loud: the loudest tenth of a second of the blow, low: the same below 150 Hz (dB)"""
+weigh.py /tmp/rows.json list.txt ...   (rows.luau writes the first, attacks.luau prints the lists)      loud: the loudest tenth of a second of the blow, low: the same below 150 Hz (dB)"""
 import json
 import re
 import sys
@@ -95,6 +95,11 @@ if __name__ == "__main__":
                         sounds.append((None, float(m[2]), m[3]))
                 silent = [s for s in sounds if s[0] is None]
                 sounds = [s for s in sounds if s[0]]
+                for name, t in list(sounds):  # the list names the layers of a sound as well: mix() adds them by itself
+                    for more in rows.get(name, {}).get("also", []):
+                        same = [s for s in sounds if s[0] == more["name"] and abs(s[1] - t - more["at"]) < 0.08]
+                        if same:
+                            sounds.remove(same[0])
                 blows = sorted({round(t, 1) for _, t in sounds if t > -0.1})
                 keep = []
                 for t in blows:

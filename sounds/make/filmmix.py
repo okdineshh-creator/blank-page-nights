@@ -5,7 +5,7 @@ moods: "0 calm,1.5 fight,9 low,13.2 boss" low = music steps back until the next 
 import json, re, subprocess, sys
 import numpy as np
 import render
-from dsp import SR
+from dsp import SR, piece
 from words import LENT, WORDS
 
 LOUD, AIR, MUSIC = 0.66, 0.75, 0.75 * 1.25  # as in Controllers/Sound.luau
@@ -43,7 +43,7 @@ def mix(rows, long, song, bar, moods, place, seed=3):
         if play.get("climb"):
             climbs[name] = min(climbs.get(name, 0) + 1, 8) if since < 0.6 else 1; pitch *= CLIMB[climbs[name] - 1]
         elif not play.get("tune"): pitch *= 1 + r.uniform(-0.05, 0.05)
-        x = np.load(f"out/takes/{real}.{r.integers(e['takes'])}.npy").astype(float)
+        x = piece(real, r.integers(e['takes'])).astype(float)
         i = int(t * SR)
         if play.get("long"):
             m = n - i; at = (np.arange(m) * pitch) % (len(x) - 1); x = np.interp(at, np.arange(len(x)), x)

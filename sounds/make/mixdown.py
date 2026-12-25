@@ -9,7 +9,7 @@ import sys
 import numpy as np
 
 import render
-from dsp import SR, high, loudness, phone
+from dsp import SR, high, loudness, phone, piece
 from words import WORDS
 
 LOUD, AIR, MUSIC, FADE = 0.7, 0.75, 0.75, 0.9
@@ -60,7 +60,7 @@ def main(log, out, start=0.0, length=60.0):
         elif step == 2:
             pitch *= 9 / 8
             vol *= 1.1
-        x = np.load(f"out/takes/{real}.{r.integers(e['takes'])}.npy").astype(float)
+        x = piece(real, r.integers(e['takes'])).astype(float)
         x = np.interp(np.arange(0, len(x), pitch), np.arange(len(x)), x)
         fall = 1.0 if far <= 34 else min(34 / far, max(0, (220 - far) / 186))
         i = int(t * SR)

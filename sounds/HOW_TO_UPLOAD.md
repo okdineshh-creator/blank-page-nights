@@ -1,16 +1,8 @@
 # Sounds and music: how to put them into the game
 
-Ten files, all made for this game in code. No samples, no other game's sounds, no sound library, so there is nothing to license.
+**Done on 25 December 2026, 08:50 IST.** All eleven files are on the owner's Roblox account, and their numbers are in the game since version 16.4. You need this page only if the game moves to another Roblox account or to a group: a game may only play audio of its own owner, so the files then have to be uploaded there once more.
 
-**Which files do you need?**
-
-| What you have uploaded so far | Upload now |
-|---|---|
-| Nothing | all ten, `bpn-sounds.zip` |
-| The nine files from 25 December, 02:00 (with `bpn-effects-4` and `bpn-music-7`) | only `bpn-effects-6.ogg` |
-| The first set from 25 December, 01:00 (without `bpn-effects-4`) | the five in `bpn-sounds-extra.zip` |
-
-Files you have already uploaded have not changed and stay valid. `bpn-music-1` to `bpn-music-4` are no longer needed. If they are uploaded, they do no harm.
+Eleven files, all made for this game in code. No samples, no other game's sounds, no sound library, so there is nothing to license. They are in the folder `upload`: `bpn-effects-1` to `bpn-effects-7`, `bpn-places`, `bpn-music-5`, `bpn-music-6`, `bpn-music-7`. `bpn-music-1` to `4` are old and not needed.
 
 ## What to do in Roblox Studio
 
@@ -40,17 +32,16 @@ Uploading is free. Roblox allows 100 audio uploads in 30 days, or 2,000 with an 
 | `bpn-effects-5` | 4:19 | the serious versions: voices of 12 bosses, knights and wild beasts, victories, rewards, forge ranks, buttons |
 | `bpn-effects-6` | 5:01 | the scene of the first rebirth, the 3D forge: emblems, dials, fire, bellows, hammer, pressure, the burst for every rank from F to SS and devil. Also your eight beasts: Ember Hound, Tollwing, Cairnhorn, Shardtail, Drownlight, Hollow Stag, Gatewarden, Duskwyrm |
 | `bpn-places` | 3:12 | background life: lobby, Chimewick, Paperwood, Kiln Deep, Saltstair, Kite Reach, Mirrorwinter |
+| `bpn-effects-7` | 6:51 | the voices and blows of the owner's ten devils |
 | `bpn-music-5` | 4:02 | lobby and Chimewick (calm, fight, boss) |
 | `bpn-music-6` | 5:49 | Paperwood and Kiln Deep (calm, fight, boss), the Endless Library |
 | `bpn-music-7` | 6:35 | Saltstair, Kite Reach and Mirrorwinter (calm, fight, boss) |
-
-One more file since 25 December, 07:55: `bpn-effects-7` (6:51), the voices and blows of your ten devils. It is finished and lies in the folder `upload`, not in the zip. It may go up together with the others or later; until then the game plays similar sounds from the files above.
 
 If a file is missing, the game still runs. Older sounds of ours or Roblox's own plain sounds stand in for it, and Output names the file.
 
 ## Then listen: what nobody has tested yet
 
-Everything was measured on a test machine. Nobody has heard or seen it in Studio or on a phone. Three minutes are enough, in this order:
+Everything was measured on a test machine. In Studio the sounds of version 16.4 are heard without a red line, but nobody has judged them yet, and nobody has heard them on a phone. Three minutes are enough, in this order:
 
 1. **Loudness.** Play one level with its boss. Too loud or too quiet? Open Settings, move **Music** and **Sounds** until it feels right and send Claude the two numbers. They become the standard for everybody.
 2. **Steps.** Walk a little. You should hear one kind of footstep, not Roblox's own on top.
@@ -63,4 +54,4 @@ If Output shows a line that begins with "The sound file", send it to Claude: it 
 
 ## For whoever changes a sound
 
-The recipes are in `make/`. `render.py` makes the sounds, `music.py`, `epic.py` and `epic2.py` the songs, `places.py` the background life, and `pack.py <project folder>` writes the files and `src/shared/Content/Sounds.luau`. All files listed above are closed: their timings are in the code and in `make/uploaded.json`, so they are never packed again. New sounds go into the next file, `bpn-effects-7`, by themselves. `freeze.py` closes a file once it has been handed out.
+Everything is in [README.md](README.md). The files listed above are closed: never pack them again. A new recording goes into `bpn-effects-8`.

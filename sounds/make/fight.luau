@@ -1,7 +1,7 @@
 --!nocheck
--- run from ~/bpn: tools/bin/lune run ../fxlab/sim/fight <minutes> <full|light> <on|off> <element> [sound log file]
-local Bot = require("../../bpn/tests/bot")
-local Harness = require("../../bpn/tests/harness")
+-- run from the project folder after a build: lune run sounds/make/fight <minutes> <full|light> <on|off> <element> [sound log file]
+local Bot = require("../../tests/bot")
+local Harness = require("../../tests/harness")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local fs = require("@lune/fs")

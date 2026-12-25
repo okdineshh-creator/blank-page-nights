@@ -1,7 +1,8 @@
 --!nocheck
+-- run from the project folder after a build: lune run sounds/make/bass
 -- the bass line of the grinding aura: every blow on its beat, in tune with the song, one bass for a full hill
-local Bot = require("../../bpn/tests/bot")
-local Harness = require("../../bpn/tests/harness")
+local Bot = require("../../tests/bot")
+local Harness = require("../../tests/harness")
 local roblox = require("@lune/roblox")
 local sim = Harness.server({ quiet = true, strict = false, step = 1 / 60 })
 local bot = Bot.new(sim, "Tester", 101, { kind = "hand", dodge = 0.6, seed = 5, element = "earth" })

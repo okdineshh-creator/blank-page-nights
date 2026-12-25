@@ -15,7 +15,7 @@ import sys
 
 import numpy as np
 
-from dsp import SR
+from dsp import SR, piece
 from filmmix import AIR, CLIMB, LAYERS, LOUD, MUSIC, entries, find, length
 
 GRID = 200  # steps a second for everything that changes slowly
@@ -69,7 +69,7 @@ def mix(rows, long, seed=5, place=None):
         if e["takes"] > 1 and take == before.get(name):
             take = (take + 1) % e["takes"]
         before[name] = take
-        x = np.load(f"out/takes/{real}.{take}.npy").astype(float)
+        x = piece(real, take).astype(float)
         cut = min([h for h, _ in hushes if h > t] + [s for s, k, _ in rows if k == "stop:" + name and s > t] + [long + 7])
         i = int(t * SR)
         if play.get("most") and not play.get("long"):  # as in the game: no more than this many of one name at once

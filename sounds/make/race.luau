@@ -1,10 +1,11 @@
 --!nocheck
+-- run from the project folder after a build: lune run sounds/make/race
 -- The speed run with the whole game, server and phone: a strong player walks up to the first wall of level 1 and touches
 -- nothing any more. Measures the seconds from wave to wave and checks that nothing stands in the way: no wait at a wall, no
 -- card, no page, no full bag. It has to end by itself where a round is a fight again.
 -- Usage: tools/bin/lune run tests/race            a short one: through level 1 with the power of level 9, then with too little for the next round
 --        tools/bin/lune run tests/race 14 [99]    as far as the power of level 14 goes (at most so many levels), with the seconds of every level
-local Harness = require("../../bpn/tests/harness")
+local Harness = require("../../tests/harness")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local check, done = Harness.checks("race")

@@ -2,13 +2,14 @@
 onset.py <project>   lists them. pack.py writes them into Sounds.late, and the game then leaves the run-up out."""
 import collections
 import glob
+import json
 import os
 import re
 import sys
 
 import numpy as np
 
-from dsp import SR
+from dsp import SR, piece
 
 EARLY = 0.012  # the sound begins this long before its blow
 WHOLE = {"library.crush"}  # the Library needs the run-up of these: a breath in, then the snap
@@ -21,8 +22,17 @@ def onset(x):
     return int(np.argmax(e > e.max() * 0.6)) * (w // 2) / SR, int(np.argmax(e)) * (w // 2) / SR
 
 
+def moments(name, n):
+    """onset() of every take. Those of the closed files stand in onsets.json (onset.py save writes it), so that it is the same without out/takes."""
+    if not os.path.exists(f"out/takes/{name}.0.npy") and os.path.exists("onsets.json"):
+        saved = json.load(open("onsets.json")).get(name)
+        if saved and len(saved) == n:
+            return saved
+    return [onset(x) for x in takes(name, n)]
+
+
 def takes(name, n):
-    return [np.load(f"out/takes/{name}.{i}.npy") for i in range(n) if os.path.exists(f"out/takes/{name}.{i}.npy")]
+    return [x for x in (piece(name, i) for i in range(n)) if x is not None]
 
 
 def finder():
@@ -59,18 +69,23 @@ def late(project, least=0.06):
         if not real or real in WHOLE or not any(w in ("hit", "each", "last", "first") for _, w in where):
             continue
         n = entries[real]["takes"]
-        xs = takes(real, n)
-        if len(xs) < n:
+        when = moments(real, n)
+        if len(when) < n:
             continue
-        skip = [round(max(0, onset(x)[0] - EARLY), 3) for x in xs]
+        skip = [round(max(0, a - EARLY), 3) for a, _ in when]
         if max(skip) < least or entries[real]["play"].get("long"):
             continue
         only = all(w in ("hit", "each", "last", "first") or w.isupper() for _, w in where)  # DOWN, SHOCK and so on are blows too
-        (out if only else both)[name] = (real, skip, sorted(where), max(onset(x)[1] for x in xs))
+        (out if only else both)[name] = (real, skip, sorted(where), max(b for _, b in when))
     return out, both
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "save":
+        _, all_ = finder()
+        got = {name: moments(name, e["takes"]) for name, e in all_.items()}
+        json.dump({k: [[round(a, 6), round(b, 6)] for a, b in v] for k, v in got.items() if v}, open("onsets.json", "w"))
+        sys.exit(print(len(got), "recordings"))
     out, both = late(sys.argv[1])
     for title, some in (("left out by the game", out), ("ALSO PLAYED AT OTHER TIMES, stays as it is", both)):
         print(len(some), title)

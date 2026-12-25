@@ -1,9 +1,9 @@
 --!nocheck
--- run from ~/bpn: tools/bin/lune run ../fxlab/sim/clock
+-- run from the project folder after a build: lune run sounds/make/clock
 -- "time.stop" and "time.go": the music runs down and goes silent with everything that hums, new sounds are heard as always,
 -- and afterwards the song goes on where it stood.
-local Bot = require("../../bpn/tests/bot")
-local Harness = require("../../bpn/tests/harness")
+local Bot = require("../../tests/bot")
+local Harness = require("../../tests/harness")
 local roblox = require("@lune/roblox")
 local sim = Harness.server({ quiet = true, strict = false, step = 1 / 30 })
 local bot = Bot.new(sim, "Tester", 101, { kind = "hand", dodge = 0.6, seed = 5, element = "earth" })

@@ -1,10 +1,10 @@
 --!nocheck
--- run from ~/bpn: tools/bin/lune run ../fxlab/sim/devil <id> [other]
+-- run from the project folder after a build: lune run sounds/make/devil <id> [other]
 -- One of the ten devils by itself: every attack, then the whole ultimate, with the time, the length and the end of every sound.
 -- "!!" stands where a sound was asked for and not played. The hum and the fires of the town are left out.
 -- "other": as somebody sees it who only stands by, on the Light setting.
 local process = require("@lune/process")
-local Harness = require("../../bpn/tests/harness")
+local Harness = require("../../tests/harness")
 local ID, OTHER = process.args[1] or "deadweight", process.args[2] == "other"
 local sim = Harness.new({ quiet = true })
 local row = sim:need("ReplicatedStorage/Shared/Content/Ten/" .. ID)

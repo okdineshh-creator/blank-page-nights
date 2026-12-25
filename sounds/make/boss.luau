@@ -1,9 +1,9 @@
 --!nocheck
--- run from ~/bpn: tools/bin/lune run ../fxlab/sim/boss <level> <mid|captain> <seconds for each phase> [full|light] [log file]
+-- run from the project folder after a build: lune run sounds/make/boss <level> <mid|captain> <seconds for each phase> [full|light] [log file]
 -- Straight to one boss, which stays alive as long as we want, through all of its phases. Every sound with its time, every warning, and
 -- whether the wind of rings and sweeping arms is loudest when they pass the player.
-local Bot = require("../../bpn/tests/bot")
-local Harness = require("../../bpn/tests/harness")
+local Bot = require("../../tests/bot")
+local Harness = require("../../tests/harness")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local fs = require("@lune/fs")

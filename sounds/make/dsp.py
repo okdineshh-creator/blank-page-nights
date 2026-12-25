@@ -1,6 +1,9 @@
 """Small sound workshop: everything in the game's audio is made from these pieces, no recordings and no samples.
 Needs numpy, scipy and numba. All sounds are float arrays at 44,100 samples a second."""
+import json
 import math
+import os
+import subprocess
 
 import numpy as np
 from numba import njit
@@ -8,6 +11,26 @@ from scipy.signal import fftconvolve, resample_poly, sosfilt
 
 SR = 44100
 TAU = 2 * math.pi
+HERE = os.path.dirname(os.path.abspath(__file__))
+UPLOAD = next((p for p in (os.path.join(HERE, "..", "upload"), os.path.join(HERE, "upload")) if os.path.isdir(p)), os.path.join(HERE, "upload"))
+_files, _done = {}, {}
+
+
+def piece(name, i):
+    """Take number i of a sound: as render.py left it in out/takes, otherwise cut out of the closed file it is in. None if it is nowhere."""
+    fresh = f"out/takes/{name}.{i}.npy"
+    if os.path.exists(fresh):
+        return np.load(fresh)
+    if not _done:
+        _done.update(json.load(open(os.path.join(HERE, "uploaded.json"))))
+    for file in reversed(_done["effects"]):
+        cuts = _done["effects"][file].get(name, [])
+        if i < len(cuts):
+            if file not in _files:
+                raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f"{UPLOAD}/{file}.ogg", "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
+                _files[file] = np.frombuffer(raw, np.float32)
+            return _files[file][int(round(cuts[i][0] * SR)) : int(round(cuts[i][1] * SR))]
+    return None
 
 
 def count(sec):

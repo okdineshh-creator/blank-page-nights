@@ -1,7 +1,7 @@
 --!nocheck
--- run from ~/bpn: the sounds of the new run (walls, clock, loot, going home) and Feel.at, without a fight
-local Harness = require("../../bpn/tests/harness")
-local Bot = require("../../bpn/tests/bot")
+-- run from the project folder after a build: the sounds of the new run (walls, clock, loot, going home) and Feel.at, without a fight
+local Harness = require("../../tests/harness")
+local Bot = require("../../tests/bot")
 local roblox = require("@lune/roblox")
 local V3 = roblox.Vector3
 local sim = Harness.server({ quiet = true, strict = false, step = 1 / 60 })

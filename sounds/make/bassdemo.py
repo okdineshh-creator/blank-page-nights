@@ -1,5 +1,6 @@
 """The bass line of the grinding aura as the game plays it (Fx/Common/Bass.luau), under the town's song: a list for scoremix.py.
 bassdemo.py list.txt [first bar] [bars] [bar where step 1 begins, step 2, step 3, step 4]"""
+import os
 import re
 import sys
 
@@ -7,7 +8,7 @@ from words import LENT
 
 BEAT = 60 / 76
 BAR = 4 * BEAT
-code = open("/root/bpn/src/client/Fx/Common/Bass.luau").read()
+code = open(os.environ.get("PROJECT", "../..") + "/src/client/Fx/Common/Bass.luau").read()
 ROOTS = [int(v) for v in re.search(r"ROOTS = \{([^}]*)\}", code).group(1).split(",")]
 LINES = [[tuple(map(float, h)) for h in re.findall(r"\{ ([\d.]+), ([\d.]+) \}", line)] for line in re.search(r"LINES = \{\n(.*?)\n\}", code, re.S).group(1).split("\n")]
 LOUD = [float(v) for v in re.search(r"LOUD = \{([^}]*)\}", code).group(1).split(",")]

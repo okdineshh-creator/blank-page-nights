@@ -1,8 +1,8 @@
 --!nocheck
--- run from ~/bpn: tools/bin/lune run ../fxlab/sim/grind
+-- run from the project folder after a build: lune run sounds/make/grind
 -- The real aura of Power Level Grinding through its four steps with the bass under it, and the notes of the jumping numbers.
-local Bot = require("../../bpn/tests/bot")
-local Harness = require("../../bpn/tests/harness")
+local Bot = require("../../tests/bot")
+local Harness = require("../../tests/harness")
 local roblox = require("@lune/roblox")
 local sim = Harness.server({ quiet = true, strict = false, step = 1 / 60 })
 local bot = Bot.new(sim, "Tester", 101, { kind = "hand", dodge = 0.6, seed = 5, element = "earth" })

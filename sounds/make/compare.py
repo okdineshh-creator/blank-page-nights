@@ -5,9 +5,11 @@ import sys
 
 import numpy as np
 
+from dsp import UPLOAD
+
 SR = 44100
 file = sys.argv[2]
-raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f"upload/{file}.ogg", "-f", "s16le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True).stdout
+raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f"{UPLOAD}/{file}.ogg", "-f", "s16le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True).stdout
 x = np.frombuffer(raw, "<i2").astype(float) / 32768
 bad, n, most = [], 0, 0
 for line in open(f"{sys.argv[1]}/src/shared/Content/Sounds.luau"):

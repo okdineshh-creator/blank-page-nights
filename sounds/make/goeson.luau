@@ -1,7 +1,8 @@
 --!nocheck
+-- run from the project folder after a build: lune run sounds/make/goeson
 -- a hum that is asked for again in time goes on: one beginning, no dip, one soft end
-local Bot = require("../../bpn/tests/bot")
-local Harness = require("../../bpn/tests/harness")
+local Bot = require("../../tests/bot")
+local Harness = require("../../tests/harness")
 local roblox = require("@lune/roblox")
 local sim = Harness.server({ quiet = true, strict = false, step = 1 / 60 })
 local bot = Bot.new(sim, "Tester", 101, { kind = "hand", dodge = 0.6, seed = 5, element = "earth" })
