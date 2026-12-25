@@ -205,13 +205,14 @@ end
 local goal = nil -- a place in the lobby to walk to
 local choose = bot.choose
 function bot:choose(x, z)
-	if self.phase == "hub" then
+	if self.phase == "hub" and not NEW then
 		return if goal then goal.X else x, if goal then goal.Z else z
 	end
 	return choose(self, x, z)
 end
-function bot:shop() -- the film decides what is made at home
-	return true
+local shop = bot.shop
+function bot:shop() -- the film decides what is made at home, only a new player shops alone
+	return if NEW then shop(self) else true
 end
 local ask = bot.ask
 function bot:ask(name, ...)

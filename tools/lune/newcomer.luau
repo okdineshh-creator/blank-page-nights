@@ -135,6 +135,17 @@ return function(o)
 					root.CFrame = CFrame.lookAt(to, to + way.Unit)
 				end
 			end
+			-- after the first run pages open by themselves, for example the first daily gift: look at it, take it, go on
+			if sim.now > (o.closed or 0) + 3 and Run.phase == "hub" then
+				o.closed = sim.now
+				for _, name in { "Take it", "Close", "close" } do
+					local b = o.button(name)
+					if b then
+						Sim.signalOf(b, "Activated"):Fire()
+						break
+					end
+				end
+			end
 			shot()
 		end
 	end
