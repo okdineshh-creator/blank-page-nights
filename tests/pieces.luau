@@ -134,4 +134,40 @@ end
 play(0.3, 60)
 check("without a scene nobody leaves early", Fx.count() == 12, Fx.count())
 check("no errors", #sim.errors == 0, sim.errors[1])
+-- finished bodies wait for the next one of their kind, but not all of them for ever: an hour of farming meets every kind there is
+do
+	local Rigs = get("Rigs")
+	local function meet(many)
+		for id in Content.beast do
+			local here = {}
+			for i = 1, many do
+				here[i] = Rigs.spawn("Beasts", id, { at = CF.new(i * 6, 0, 0), detail = 2 })
+			end
+			for _, rig in here do
+				rig:Destroy()
+			end
+		end
+	end
+	local function parts()
+		local n = 0
+		for _, d in sim.env.workspace:FindFirstChild("Bodies"):GetDescendants() do
+			n += if d:IsA("BasePart") then 1 else 0
+		end
+		return n
+	end
+	local alive = parts() - Rigs.parked()
+	meet(2)
+	local most = Rigs.parked()
+	check("the bodies that wait have a limit", most > 2500 and most <= 4000, most)
+	check("and the others are really gone", parts() - most == alive, `{alive} {parts() - most}`)
+	local again = Rigs.spawn("Beasts", next(Content.beast), { at = CF.new(), detail = 2 })
+	check("a kind that had to leave comes back whole", #again.shell.items > 10 and again.shell.model.Parent ~= nil)
+	again:Destroy()
+	weak = true
+	sim:run(1.5, 1 / 60)
+	meet(1)
+	check("a weak phone keeps fewer", Rigs.parked() <= 1500, Rigs.parked())
+	weak = false
+end
+
 done()

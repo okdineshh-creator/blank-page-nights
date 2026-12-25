@@ -8,6 +8,8 @@
 local Content = require(script.Parent.Parent.Content)
 local Grind = require(script.Parent.Parent.Content.Grind)
 local Ranks = require(script.Parent.Parent.Content.Ranks)
+local Fmt = require(script.Parent.Parent.Util.Fmt)
+local Heat = require(script.Parent.Heat)
 local Levels = require(script.Parent.Levels)
 local Loot = require(script.Parent.Loot)
 local Luck = require(script.Parent.Luck)
@@ -16,6 +18,7 @@ local Odds = require(script.Parent.Odds)
 local B, F, First = Grind.Beast, Grind.Forge, Grind.First
 local STEP = 1 / 64 -- of a unit. Fine enough to share the chance of a devil fairly, and computers add such parts without error
 local LOW = 0.01 -- luck of an empty forge, so that nothing is divided by zero
+local MORE = { "S", "SS" } -- the ranks that the item for a hot forge brings, see Grind.Heat.skip
 local Mix = {}
 
 export type Mix = { [number]: string }
@@ -149,6 +152,23 @@ local function ranked(strength: number, charm: string?): { Share }
 	return out
 end
 
+-- The sure forge: the rank the luck dial has reached, the luck where this rank begins, and where the next one does (nil = there
+-- is none). It counts in the whole percents that the dial shows, so nobody misses a rank by a digit that cannot be seen.
+local function reached(strength: number, charm: string?): (string, number, number?)
+	local asks = if charm == "ultra" then { S = 0, SS = B.ultra.from } else B.asks
+	local rank, from, to = "", 0, nil :: number?
+	for _, one in Ranks.list do
+		local ask = asks[one.id]
+		if ask and math.floor(strength * 100 + 0.5) >= math.floor(ask * 100 + 0.5) then
+			rank, from = one.id, ask
+		elseif ask then
+			to = ask
+			break
+		end
+	end
+	return rank, from, to
+end
+
 -- How many Devil Emblems lie in the sockets.
 function Mix.devils(mix: Mix): number
 	local n = 0
@@ -237,6 +257,32 @@ local function devils(profile: any): { [string]: number }
 	return if next(new) then new else B.born.devil
 end
 
+-- The sure forge: who answers in this rank. The beasts of the rank listen, and the emblems choose the one whose element they
+-- call the loudest. Where nobody is called louder than the others the recipe decides, always in the same way: one emblem
+-- of the next better rank, and it is the next one's turn. The order of the sockets never matters.
+local function answers(rank: string, mix: Mix): string
+	local lean, home, turn = Mix.lean(mix), 0, 0
+	for _, weight in B.born[rank] do
+		home = math.max(home, weight)
+	end
+	for i = 1, F.sockets do
+		turn += if mix[i] then Ranks.byId[Content.lootItem[mix[i]].rank].order else 0
+	end
+	local called: { string }, loudest = {}, -1
+	for _, beast in Content.beasts do
+		if B.born[rank][beast.id] == home then
+			local loud = lean[beast.element] or 0
+			if loud > loudest + 1e-9 then
+				called, loudest = {}, loud
+			end
+			if loud > loudest - 1e-9 then
+				table.insert(called, beast.id)
+			end
+		end
+	end
+	return called[turn % #called + 1]
+end
+
 -- ───────────────────────── every chance ─────────────────────────
 
 -- Shares units out by weight, without losing or adding a single one: down to a step first, then the steps that are
@@ -262,9 +308,30 @@ local function share(units: number, list: { Share }): { number }
 	return out
 end
 
+-- What the sure forge makes of these emblems, as long as no devil comes: the rank, the beast, the luck on the dial, the luck where
+-- this rank begins and where the next one does. The same emblems and the same luck always give the same answer.
+-- bonus: so many of 100 forges come out as S or SS instead, only for those who bought the item that keeps the forge hot, and
+-- only where paid chances are allowed. The server says so with skip, a phone leaves it out.
+export type Sure = { rank: string, id: string, luck: number, from: number, to: number?, bonus: number }
+function Mix.sure(profile: any, mix: Mix, charm: string?, luck: number?, skip: boolean?): Sure
+	if profile.forges == 0 then
+		return { rank = First.rank, id = Mix.first(profile), luck = 0, from = 0, bonus = 0 }
+	end
+	local strength = Mix.strength(luck or profile.luck or 1, mix, charm)
+	local rank, from, to = reached(strength, charm)
+	local bonus = 0
+	if if skip == nil then profile.paidLuck == true and Heat.free(profile) else skip then
+		for _, one in MORE do
+			bonus += if Ranks.byId[one].order > Ranks.byId[rank].order then Grind.Heat.skip[one] else 0
+		end
+	end
+	return { rank = rank, id = answers(rank, mix), luck = strength, from = from, to = to, bonus = bonus }
+end
+
 -- Every single thing that can come out, best last. charm: nil, "lucky" or "ultra". ink: this forge has Devil Ink. A phone
--- leaves luck and ink out, its view knows both. level: the one that is open on the forge, for sockets that are still empty
-function Mix.odds(profile: any, mix: Mix, charm: string?, luck: number?, ink: boolean?, level: number?): { Outcome }
+-- leaves luck, ink and skip out, its view knows all three. level: the one that is open on the forge, for sockets that are
+-- still empty. skip: see Mix.sure
+function Mix.odds(profile: any, mix: Mix, charm: string?, luck: number?, ink: boolean?, level: number?, skip: boolean?): { Outcome }
 	if profile.forges == 0 then
 		return { { kind = "beast", id = Mix.first(profile), rank = First.rank, units = Odds.Total } }
 	end
@@ -278,9 +345,18 @@ function Mix.odds(profile: any, mix: Mix, charm: string?, luck: number?, ink: bo
 	local strength = Mix.strength(luck or profile.luck or 1, mix, charm)
 	local open = next(B.born.devil) ~= nil and Mix.devilOpen(profile, mix, level)
 	local top = if open then Mix.devil(if ink == nil then (profile.devil or 0) > 0 else ink, mix, strength) else 0
-	local ranks = ranked(strength, charm)
 	local lean, new = Mix.lean(mix), devils(profile)
-	for i, units in share(Odds.Total - top, ranks) do
+	if F.sure then
+		local sure = Mix.sure(profile, mix, charm, luck, skip)
+		add(Odds.Total - top - Odds.Total * sure.bonus / 100, { { key = sure.id, weight = 1 } }, sure.rank)
+		for _, rank in if sure.bonus > 0 then MORE else {} do
+			if Ranks.byId[rank].order > Ranks.byId[sure.rank].order then
+				add(Odds.Total * Grind.Heat.skip[rank] / 100, { { key = answers(rank, mix), weight = 1 } }, rank)
+			end
+		end
+	end
+	local ranks = if F.sure then {} else ranked(strength, charm)
+	for i, units in if F.sure then {} else share(Odds.Total - top, ranks) do
 		local rank = ranks[i].key
 		local who: { Share } = {}
 		for _, beast in Content.beasts do
@@ -376,10 +452,11 @@ end
 
 -- ───────────────────────── may it be made ─────────────────────────
 
--- How many beasts can be forged at once. The chances must not change on the way, so the very first beast and an Ultra
--- Luck are always made alone, and Devil Ink that is running ends with the last one it covers, where it does anything.
-function Mix.most(profile: any, mix: Mix, charm: string?, paid: boolean?): number
-	local most = if charm == "ultra" or profile.forges == 0 then 1 else B.most
+-- How many beasts can be forged at once, as long as the forge is hot. The chances must not change on the way, so the very first
+-- beast and an Ultra Luck are always made alone, and Devil Ink that is running ends with the last one it covers, where it
+-- does anything. now: only for a clock of your own, see Rules/Heat
+function Mix.most(profile: any, mix: Mix, charm: string?, paid: boolean?, now: number?): number
+	local most = if charm == "ultra" or profile.forges == 0 then 1 else math.min(B.most, (Heat.left(profile, now)))
 	local ink = if Mix.devilOpen(profile, mix) then Luck.charms(profile, "devil", paid == true) else 0
 	most = if ink > 0 then math.min(most, ink) else most
 	for id, n in Mix.needs(profile, mix) do
@@ -392,9 +469,12 @@ function Mix.most(profile: any, mix: Mix, charm: string?, paid: boolean?): numbe
 end
 
 -- May this be forged now? If not, why, in words for the player. Works from the chest at home.
-function Mix.can(profile: any, mix: Mix, times: number?, charm: string?, paid: boolean?): (boolean, string?)
+function Mix.can(profile: any, mix: Mix, times: number?, charm: string?, paid: boolean?, now: number?): (boolean, string?)
 	local n = times or 1
-	if not Mix.full(mix, profile) then
+	local left, wait = Heat.left(profile, now)
+	if profile.forges > 0 and left < n then
+		return false, if left == 0 then `The forge has to cool down, {Fmt.time(wait)} left` else `Hot enough for {left} more`
+	elseif not Mix.full(mix, profile) then
 		return false, if profile.forges == 0 then "Fill all four sockets" else "Fill all five sockets"
 	elseif charm and profile.forges == 0 then
 		return false, "Your first beast needs no ink"
@@ -412,9 +492,9 @@ function Mix.can(profile: any, mix: Mix, times: number?, charm: string?, paid: b
 	return true, nil
 end
 
--- Is there enough loot for any beast at all?
-function Mix.ready(profile: any): boolean
-	return Mix.full(Mix.best(profile), profile)
+-- Is the forge hot, and is there enough loot for any beast at all?
+function Mix.ready(profile: any, now: number?): boolean
+	return (profile.forges == 0 or Heat.left(profile, now) > 0) and Mix.full(Mix.best(profile), profile)
 end
 
 Mix.levelTimes = Loot.levelTimes -- how much stronger a beast from this level is

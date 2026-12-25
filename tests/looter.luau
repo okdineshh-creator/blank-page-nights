@@ -10,7 +10,7 @@
 --   looter.said = function(what)        "beast", "ultra", "devil", a rank or a tier, each time it happens
 --   looter:plan()                       the next beast it would forge: five emblems, how many, "ultra" "lucky" or nil
 --   looter:power(ink)                   the cheapest skill for this much ink, nil if there is none
---   looter.now = seconds                a clock, for what needs a rest in between: beasts that follow, Devil Emblems
+--   looter.now = seconds                a clock, for what needs a rest in between: beasts that follow, Devil Emblems, the forge
 --   looter.share = 0 to 1               how much of its loot an enemy leaves, for a player far too strong for the level
 local Looter = {}
 Looter.__index = Looter
@@ -22,6 +22,7 @@ function Looter.new(sim, profile, rng)
 	local self = setmetatable({}, Looter)
 	self.Config, self.Content = shared("Config"), shared("Content")
 	self.Loot, self.Forge, self.Mix, self.Tiers = shared("Rules/Loot"), shared("Rules/Forge"), shared("Rules/Mix"), shared("Rules/Tiers")
+	self.Heat = shared("Rules/Heat")
 	self.p, self.rng = profile, rng
 	self.pieces = 0
 	self.made, self.ultras = {}, 0
@@ -134,6 +135,9 @@ function Looter:beast(mix)
 	local ultra = p.ultra > 0
 	local got = Mix.pick(Mix.odds(p, mix, if ultra then "ultra" else nil, self.Forge.luck(p, self:boosts())), self.rng())
 	self:pay(Mix.needs(p, mix))
+	if p.forges > 0 then
+		self.Heat.use(p, 1, self.now or 0)
+	end
 	p.forges += 1
 	local name = if got.devil then "devil" else got.rank
 	self.made[name] = (self.made[name] or 0) + 1
@@ -174,7 +178,7 @@ function Looter:home(ink)
 		self.Loot.add(p.loot, id, n)
 	end
 	p.bag = {}
-	while self.Mix.ready(p) do
+	while self.Mix.ready(p, self.now or math.huge) do -- without a clock the forge is always hot
 		self:beast(self.Mix.best(p))
 	end
 	-- what is left over from an old level will never be enough there, so it is sold

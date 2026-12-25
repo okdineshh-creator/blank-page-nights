@@ -73,8 +73,8 @@ for id, b in Content.beast do
 end
 local specials = {}
 for _, b in Content.beasts do
-	if b.tier then
-		continue -- the beasts that follow after a boss are a family of their own
+	if b.tier or b.rank == "DEVIL" then
+		continue -- the beasts that follow after a boss and the devils are families of their own
 	end
 	local a = b.special
 	local key = `{b.element} {a.shape}`

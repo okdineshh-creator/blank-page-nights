@@ -6,6 +6,7 @@ local Content = require(script.Parent.Parent.Content)
 local Types = require(script.Parent.Parent.Types)
 local Boosts = require(script.Parent.Boosts)
 local Economy = require(script.Parent.Economy)
+local Heat = require(script.Parent.Heat)
 local Levels = require(script.Parent.Levels)
 local Parts = require(script.Parent.Parts)
 local Power = require(script.Parent.Power)
@@ -53,6 +54,8 @@ function Shop.useful(profile: any, item: Item): boolean
 	end
 	if (item :: any).station then
 		return true -- one more for every level, Rules/Yard says for which
+	elseif (item :: any).heat then
+		return profile.forges > 0 and not Heat.free(profile) -- never while the last one still runs
 	elseif item.from and Levels.top(profile) < item.from then
 		return false -- nobody pays for something that would do nothing on their level
 	elseif item.limit and (profile.bought[item.id] or 0) >= item.limit then
@@ -79,6 +82,10 @@ function Shop.give(profile: any, item: Item)
 		if give then
 			give(profile, item.id)
 		end
+		return
+	end
+	if (item :: any).heat then
+		Heat.buy(profile)
 		return
 	end
 	Economy.learn(profile, Boosts.of(profile), Shop.adds(profile, item))
