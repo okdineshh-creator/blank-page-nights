@@ -563,13 +563,14 @@ function Rig.colour(self: Rig, amount: number)
 	self.colourTo = math.clamp(amount, 0, 1)
 end
 
-function Rig.flash(self: Rig, color: Color3?)
+-- strength: 1 = all white for a moment. A boss is hit all the time and must still be seen.
+function Rig.flash(self: Rig, color: Color3?, strength: number?)
 	if self.detail < 2 then
 		return
 	end
 	local glow = glowOf(self.shell)
 	glow.FillColor = (color or Color3.new(1, 1, 1)):Lerp(Color3.new(1, 1, 1), 0.55)
-	glow.FillTransparency = 0.12
+	glow.FillTransparency = 1 - 0.88 * (strength or 1)
 	glow.Enabled = true
 	self.flashLeft = 0.075
 end
