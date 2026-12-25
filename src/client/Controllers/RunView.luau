@@ -502,6 +502,9 @@ function handle.leave(_)
 end
 function handle.gate(e)
 	Run.phase, Run.gate, Run.bonus, Run.race = "gate", e, e.bonus, e.race
+	if e.cut and Stage then
+		Stage.release() -- the race goes on, nobody is left for this ultimate
+	end
 	if not e.next then
 		Run.index, Run.count = e.index, e.count
 	end

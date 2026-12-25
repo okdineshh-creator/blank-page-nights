@@ -21,6 +21,7 @@ local Follow = {}
 local WAIT = 0.9 -- seconds for the boss to fall first
 local RISE, CALL, GO, FLY = 0.7, 0.9, 2.9, 0.5 -- from the first light: it stands, it calls, it leaves, and so long it flies
 local SPEED, FAR = 34, 70 -- studs a second it runs, and from so far away (a new level) it is simply there again
+local RACE = 140 -- and in a speed run, where the player dashes from fight to fight
 local PILLAR: { [string]: { high: number, wide: number, sound: string } } = {
 	common = { high = 9, wide = 0.9, sound = "burst.E" },
 	uncommon = { high = 14, wide = 1.2, sound = "burst.C" },
@@ -85,7 +86,7 @@ local function run(c: Comer, dt: number, camera: CFrame)
 		c.at, c.from = to, to
 		return
 	end
-	local step = math.min(gap.Magnitude, SPEED * dt, gap.Magnitude * 6 * dt)
+	local step = math.min(gap.Magnitude, (if Run.race then RACE else SPEED) * dt, gap.Magnitude * (if Run.race then 12 else 6) * dt)
 	local runs = gap.Magnitude > (if c.runs then 1.5 else 4)
 	if runs then
 		c.at += gap.Unit * step
@@ -181,7 +182,7 @@ local function frame(dt: number, camera: CFrame)
 		elseif t >= 0 then
 			if before < 0 then
 				arrive(c, camera)
-			elseif t > CALL and t < GO then
+			elseif t < GO and (t > CALL or Run.race) then
 				run(c, dt, camera)
 			end
 			body(c, t)

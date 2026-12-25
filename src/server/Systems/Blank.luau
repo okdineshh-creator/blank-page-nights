@@ -27,7 +27,7 @@ function Blank.new(now: number): Types.Profile
 	local new: Types.Profile = {
 		version = Blank.Version,
 		clan = "", clanSwaps = 0,
-		might = Config.Power.base, cleared = 0, place = 1, skills = Skills.fresh(), ink = 0, inkEver = 0, torn = 0, rebirths = 0,
+		might = Config.Power.base, back = 0, cleared = 0, place = 1, skills = Skills.fresh(), ink = 0, inkEver = 0, torn = 0, rebirths = 0,
 		bookLevel = 1, bookFeed = 0, books = {}, book = "",
 		beasts = {}, beast = "", allies = {}, squad = { "", "", "", "", "" },
 		wild = {}, vessels = 0, beastPity = 0, bookPity = {},
@@ -145,7 +145,7 @@ function Blank.repair(data: any, now: number): Types.Profile
 	p.version = Blank.Version
 	p.might = number(p.might, Config.Power.base, 1e290, Config.Power.base)
 	p.bookLevel = math.floor(number(p.bookLevel, 1, Config.Book.maxLevel, 1))
-	for _, key in { "ink", "inkEver", "torn", "rebirths", "bookFeed", "vessels", "beastPity", "waves", "powerBest", "clanSwaps", "lastSeen", "firstJoin" } do
+	for _, key in { "back", "ink", "inkEver", "torn", "rebirths", "bookFeed", "vessels", "beastPity", "waves", "powerBest", "clanSwaps", "lastSeen", "firstJoin" } do
 		p[key] = number(p[key], 0, 1e300, 0)
 	end
 	p.cleared, p.place = math.floor(number(p.cleared, 0, 1e6, 0)), math.floor(number(p.place, 1, 1e6, 1))

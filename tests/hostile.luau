@@ -413,6 +413,7 @@ if not only or only == "greedy" then
 	check("and none as none", profile.ink == 0 and earned > 0, profile.ink)
 
 	-- a fight: buttons as fast as the wire allows. Every spell still keeps its own pause
+	profile.settings.race = "off" -- somebody this strong would run past every wall, see Rules/Race
 	g.ask("EnterLevel", 1)
 	sim:run(1)
 	check("the run begins at the wall", person.run ~= nil and person.run.phase == "gate", person.run and person.run.phase)

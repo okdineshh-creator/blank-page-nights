@@ -20,6 +20,7 @@ Config.Flags = {
 	joinRuns = false, -- turn on after a test with two real players
 	autoRejoin = false, -- idle players on auto-farm would move to a fresh server before Roblox's 20 minutes are over. Off: offline pay does it
 	colourSplit = true,
+	blocks = false, -- stone blocks on the walls, until Roblox has repaired its pictures. Off: plain stone
 	selfTest = true, -- only ever runs in Studio
 }
 
@@ -161,6 +162,9 @@ Config.Race = {
 	onward = 0.2, -- from the last wall of a level into the next level
 	show = 1.4, -- a boss that you have not beaten yet may show itself for this long
 	speed = 84, -- studs a second between two circles, a player walks 20
+	wish = 1.5, -- a button pressed while you dash is remembered this long
+	outlive = 3, -- an ultimate has its whole scene while the enemies have more health left than so many times your power
+	pay = 0.15, -- a round won in the race takes a seventh of the time and pays this share of its power and ink. Loot falls as always
 }
 
 -- The walls of an area, by the circle they lead into; 5 is the way on to the next level. face = the way in, 0 is toward -z.
@@ -179,8 +183,9 @@ Config.Pay = {
 	mid = 2.5, -- a mid boss pays this many waves
 	captain = 6,
 	wild = 5,
-	born = 0.35, -- power comes faster after rebirths: (1 + rebirths) ^ this
-	far = 18, -- above this level a wave gives far / level of that share: the climb never ends, it only takes longer
+	back = 3, -- after a rebirth power comes so many times as fast until the old power is there again
+	born = 0.35, -- and with every rebirth faster still: (1 + rebirths) ^ this
+	far = 6, -- above this level a wave gives far / level of that share: the climb never ends, it only takes longer
 	deep = 200, -- above this level the climb slows down once more, see Economy.far. A day and a night of farming get here
 	last = 450, -- above this level it slows down for good. Who keeps their power through rebirths would be at the end of all numbers in two days
 	pace = 0.06, -- waves worth of pay a fighting player wins per second, for training and offline pay

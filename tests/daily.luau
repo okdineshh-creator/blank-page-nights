@@ -844,6 +844,7 @@ do
 	check("it opens Roblox's own window, once", invites == 1)
 	check("and brings nothing by itself", `{p.ink} {p.power}` == before and person.friends == 0)
 	local rest = friendsBox().Position
+	person.profile.settings.race = "off" -- in a speed run nothing comes up, see tests/race
 	Actions.enterLevel(1)
 	sim:run(3)
 	local away = friendsBox().Position

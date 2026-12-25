@@ -205,6 +205,10 @@ end
 local function listen()
 	local seen: { [string]: boolean } = {}
 	local function add(who: string, text: string)
+		-- Roblox's own trouble with the pictures of the wall blocks (startBlocks in Controllers/World), not ours
+		if string.find(text, "TexturePack", 1, true) or string.find(text, "PBR textures", 1, true) then
+			return
+		end
 		local line = short(text)
 		if not seen[line] then
 			seen[line] = true

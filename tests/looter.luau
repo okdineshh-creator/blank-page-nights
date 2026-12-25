@@ -11,6 +11,7 @@
 --   looter:plan()                       the next beast it would forge: five emblems, how many, "ultra" "lucky" or nil
 --   looter:power(ink)                   the cheapest skill for this much ink, nil if there is none
 --   looter.now = seconds                a clock, for what needs a rest in between: beasts that follow, Devil Emblems
+--   looter.share = 0 to 1               how much of its loot an enemy leaves, for a player far too strong for the level
 local Looter = {}
 Looter.__index = Looter
 
@@ -57,7 +58,7 @@ function Looter:round(level, row, bonus)
 	local boosts = self:boosts()
 	for _, foe in foes(self.Content, row) do
 		self.p.kills += 1
-		for _, item in Loot.drops(level, foe, bonus, boosts, self.rng, self.now and Loot.devilRests(self.p, self.now)) do
+		for _, item in Loot.drops(level, foe, bonus, boosts, self.rng, self.share, self.now and Loot.devilRests(self.p, self.now)) do
 			if item == Loot.Devil then
 				self.p.devilAt = self.now or 0
 				self.said("emblem")

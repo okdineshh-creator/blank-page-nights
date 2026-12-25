@@ -4,6 +4,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Rules = require(Shared.Rules.Bond)
+local Loot = require(Shared.Rules.Loot)
 local Link = require(script.Parent.Link)
 local Pay = require(script.Parent.Pay)
 local People = require(script.Parent.People)
@@ -34,7 +35,8 @@ end
 function Bond.start()
 	Pay.onTrain = Bond.grow
 	Runs.onWin(function(person, _area, info)
-		Bond.grow(person, if info.kind == "wave" then 1 else Config.Bond.boss)
+		-- a round that is no match counts less, or a race through easy levels would be the fastest way to the last stage
+		Bond.grow(person, (if info.kind == "wave" then 1 else Config.Bond.boss) * Loot.share(person.stats.power, info.recommended))
 	end)
 end
 

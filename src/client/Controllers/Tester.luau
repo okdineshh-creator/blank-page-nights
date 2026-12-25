@@ -16,7 +16,7 @@ local World = require(script.Parent.World)
 local Tester = {}
 
 local C, F = Theme.Color, Theme.Font
-local WIDE, ROW, GAP = 208, 34, 6
+local WIDE, ROW, GAP = 208, 32, 6
 
 local function make(class: string, parent: Instance, props: { [string]: any }): any
 	local item: any = Instance.new(class :: any)
@@ -68,6 +68,7 @@ end
 local CHOICES: { Choice } = {
 	{ text = "Start over", fn = cheat("fresh") },
 	{ text = "Win this wave", fn = cheat("win") },
+	{ text = "Speed run", fn = cheat("race") },
 	{ text = "Power x10", fn = cheat("stronger", "10") },
 	{ text = "Spells ready", fn = cheat("ready") },
 	{ text = "Next devil", fn = function(b)

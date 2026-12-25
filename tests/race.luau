@@ -61,7 +61,7 @@ while sim.now - start < 1800 do
 			break
 		elseif not LONG and not tired and run.level == 2 and run.phase == "fight" then
 			tired = true
-			Cheats.run(person, "power", tostring(Rounds.get(2, 2).recommended)) -- as strong as the next round asks, no more
+			Cheats.run(person, "power", tostring(Rounds.get(2, 2).recommended * 2)) -- twice as strong as the next round asks: a fight again
 		end
 	elseif sim.now - start > 5 then
 		break

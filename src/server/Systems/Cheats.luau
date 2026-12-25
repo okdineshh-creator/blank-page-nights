@@ -10,6 +10,7 @@ local Content = require(Shared.Content)
 local Levels = require(Shared.Rules.Levels)
 local Loot = require(Shared.Rules.Loot)
 local Power = require(Shared.Rules.Power)
+local Rounds = require(Shared.Rules.Rounds)
 local Parts = require(Shared.Rules.Parts)
 local Shop = require(Shared.Rules.Shop)
 local Blank = require(script.Parent.Blank)
@@ -139,6 +140,16 @@ local DO: { [string]: (Person, string) -> () } = {
 		People.changed(person)
 		setPower(person, Levels.get(n).base * 1.3 * (1 + Power.beastShare(person.profile)))
 		Runs.enter(person, n)
+	end,
+	-- somebody far ahead at the first barrier of level 1. From there the speed run goes by itself
+	race = function(person)
+		Runs.quit(person)
+		openTo(person, 6) -- further up it would take a rebirth, and its scene brings the player back to the lobby
+		person.profile.settings.race, person.profile.settings.tutorial = nil, "done"
+		People.changed(person)
+		setPower(person, Rounds.get(9, 1).recommended)
+		People.changed(person)
+		Runs.enter(person, 1)
 	end,
 	-- every spell can be used again at once
 	ready = function(person)

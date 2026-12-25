@@ -30,7 +30,7 @@ end
 local People = sim:need("ServerScriptService/Server/Systems/People")
 local reached = 0
 local function steps(want, name)
-	local stats = People.get(sim.game:GetService("Players"):FindFirstChild("Newcomer")).profile.stats
+	local stats = People.get(player).profile.stats
 	local most, gap = 0, nil
 	for i = 1, 20 do
 		if stats["step" .. i] then

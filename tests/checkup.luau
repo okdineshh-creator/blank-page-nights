@@ -14,6 +14,7 @@ person.profile.ink = 777
 Harness.log = {
 	{ message = "Something\n broke", messageType = roblox.Enum.MessageType.MessageError, timestamp = 0 },
 	{ message = "only a note", messageType = roblox.Enum.MessageType.MessageOutput, timestamp = 0 },
+	{ message = "Failed to upload TexturePack (Reason: 429). PBR textures may not be visible in game.", messageType = roblox.Enum.MessageType.MessageError, timestamp = 0 },
 }
 local before = #sim.errors
 sim:spawn(Checkup.run)
@@ -39,5 +40,6 @@ end
 check("every step went well", string.find(text, "Check finished: 1 problem.", 1, true) ~= nil, text)
 check("it shows an error from the Output window", string.find(text, "Something broke", 1, true) ~= nil)
 check("notes are not problems", string.find(text, "only a note", 1, true) == nil)
+check("Roblox's own trouble with pictures is not our problem", string.find(text, "TexturePack", 1, true) == nil)
 check("the player's own save is back", person.profile.ink == 777 and person.profile.rebirths == 0, person.profile.ink)
 done()

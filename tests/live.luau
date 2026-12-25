@@ -10,6 +10,9 @@ local check, done = Harness.checks("live")
 
 local function game(studio)
 	local sim = Harness.server({ quiet = true, strict = false, flags = { IsStudio = studio } })
+	local block = roblox.Instance.new("MaterialVariant") -- tools/world/bake.luau puts it into the place file
+	block.Name = sim:need("ReplicatedStorage/Shared/Looks/Areas/Paint").BLOCKS.names.blocks
+	block.Parent = sim.game:GetService("MaterialService")
 	local player = sim:join("Tester", 101)
 	sim:run(0.5)
 	local get = Harness.client(sim, player)
@@ -19,7 +22,7 @@ local function game(studio)
 	sim:run(1.2)
 	Actions.chooseClan("pennyHares")
 	sim:run(3)
-	return { sim = sim, player = player, person = person, Actions = Actions, World = get("World"), Library = sim:need("StarterPlayer/StarterPlayerScripts/Client/Library"),
+	return { sim = sim, player = player, person = person, block = block, Actions = Actions, World = get("World"), Library = sim:need("StarterPlayer/StarterPlayerScripts/Client/Library"),
 		Content = sim:need("ReplicatedStorage/Shared/Content") }
 end
 local function press(g, key)
@@ -92,6 +95,18 @@ for _, item in live.Content.shop do
 	end
 end
 check("the live game hides items without a number", hidden)
+
+-- the stone blocks of the walls need pictures that Roblox has to get ready, so players see plain stone until the switch is on
+local function blocks(on)
+	live.sim:need("ReplicatedStorage/Shared/Config").Flags.blocks = on
+	live.sim:run(61)
+	Sim.signalOf(live.sim.game:GetService("Workspace"), "Attr:Blocks"):Fire()
+	return live.block.Parent ~= nil
+end
+check("Studio shows the stone blocks", studio.block.Parent ~= nil)
+check("players see plain stone", live.block.Parent == nil)
+check("the switch shows them the blocks", blocks(true))
+check("and takes them away again", not blocks(false))
 
 -- idle players stay where they are. With the flag autoRejoin those on auto-farm go on in a fresh server instead
 local function idle(g, seconds)

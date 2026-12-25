@@ -142,6 +142,10 @@ q.loot = { scrap = 4 }
 local before = Power.of(q)
 Economy.rebirth(q)
 check("power is back at the start", q.might == Config.Power.base and Power.of(q) < before)
+check("from there it comes back much faster", Economy.again(q) > Config.Pay.back, Economy.again(q))
+q.might = q.back
+check("until the old power is there again", Economy.again(q) == 1 and math.abs(Power.of(q) / before - 1) < 0.01, Power.of(q) / before)
+q.might = Config.Power.base
 check("all else stays", q.cleared == 6 and q.ink == 777 and q.torn == 5 and q.beasts.puddle.star == 2 and q.skills.skill1 == 3 and q.loot.scrap == 4 and q.books.matchbook ~= nil)
 check("level 7 is open, up to 12", Levels.top(q) == 7 and Levels.cap(q.rebirths) == 12 and not Economy.canRebirth(q))
 

@@ -193,7 +193,7 @@ local function listen(run: Run)
 	run.fight.fell = function(foe, last)
 		if foe.helper then -- a small one that somebody burst: a drop of ink
 			if run.info and foe.role == "swarm" then
-				run.ink += Pay.drop(person, run.info)
+				run.ink += Pay.drop(person, run.info, run.race)
 			end
 			return
 		end
@@ -312,6 +312,11 @@ local function stand(run: Run, now: number)
 	if run.race and run.person.auto and run.info and turnsBack(run) then
 		pace(run, false, now)
 	end
+	local fighter = run.fight.fighters[run.person.player.UserId]
+	local cut = run.race and fighter ~= nil and fighter.sceneHits > now -- nobody is left for the ultimate that is being cast
+	if cut then
+		fighter.sceneHits, fighter.sceneUntil = 0, 0
+	end
 	local id: number? = nil
 	if why then
 		run.fight:clear()
@@ -323,6 +328,7 @@ local function stand(run: Run, now: number)
 	push(run, "gate", {
 		id = id, x = x, z = z, face = face, width = width, level = info.level, index = info.index, count = info.count, kind = info.kind,
 		boss = info.boss, beast = info.beast, recommended = info.recommended * hard(run.person), back = run.back, bonus = run.bonus, next = onward, shut = why,
+		cut = cut or nil,
 		race = if onward then racing(run, x + dx * THROUGH, z + dz * THROUGH) else racing(run, run.area.origin.x + ring.x, run.area.origin.z + ring.z),
 	})
 end
@@ -350,7 +356,7 @@ end
 
 local function win(run: Run, now: number)
 	local info, person = run.info :: Info, run.person
-	local won = Pay.round(person, info, run.bonus, now)
+	local won = Pay.round(person, info, run.bonus, now, run.race)
 	run.streak += if run.race then 1 else 0
 	run.ink += won.ink
 	run.power += won.power

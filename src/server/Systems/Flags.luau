@@ -4,6 +4,7 @@
 --   require(game.ServerScriptService.Server.Systems.Flags).set("altar", false)
 local DataStoreService = game:GetService("DataStoreService")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 
@@ -46,6 +47,7 @@ function Flags.start()
 			if ok then
 				live = if type(value) == "table" then value else {}
 			end
+			Workspace:SetAttribute("Blocks", Flags.on("blocks")) -- for every player's screen: Controllers/World
 			task.wait(60)
 		end
 	end)

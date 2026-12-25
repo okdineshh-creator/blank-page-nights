@@ -101,18 +101,24 @@ for _, beast in Content.beasts do
 	print(string.format("%-18s %4.1f %5.1f %5d %7.1f %7.1f", beast.id, depth.hit, depth.hold, #blows, if #ticks > 0 then ticks[#ticks].t - blows[1].t else 0, total))
 end
 
--- rarer is always stronger
-local by = {}
-for _, beast in Content.beasts do by[beast.rarity] = beast.ultimate end
-local before
-for _, rarity in { "uncommon", "rare", "epic", "legendary", "mythic" } do
-	local u = by[rarity]
-	check(rarity .. " exists", u ~= nil)
-	if before and u then
-		check(rarity .. " hits harder", u.damage > before.damage and u.damage / u.cooldown >= before.damage / before.cooldown - 0.01, u.damage / u.cooldown)
+-- rarer is always stronger: among the beasts of the forge, and among those that follow a player home. The two families are
+-- not held against each other, because a tier's strength comes from its share of your power
+local function climbs(title, order, mine)
+	local by, before = {}, nil
+	for _, beast in Content.beasts do
+		if mine(beast) then by[beast.rarity] = beast.ultimate end
 	end
-	before = u
+	for _, rarity in order do
+		local u = by[rarity]
+		check(`{title}: {rarity} exists`, u ~= nil)
+		if before and u then
+			check(`{title}: {rarity} hits harder`, u.damage > before.damage and u.damage / u.cooldown >= before.damage / before.cooldown - 0.01, u.damage / u.cooldown)
+		end
+		before = u
+	end
 end
+climbs("forge", { "uncommon", "rare", "epic", "legendary", "mythic" }, function(beast) return beast.tier == nil end)
+climbs("tiers", { "common", "uncommon", "rare", "legendary" }, function(beast) return beast.tier ~= nil end)
 
 -- auto-farm uses the short one in waves and the whole scene on a captain
 do

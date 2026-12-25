@@ -66,7 +66,7 @@ local function win(foes) -- one touch is enough for each of them
 		sim:run(0.5)
 	end
 end
-own.bond = Config.Bond.need[1] - 1
+own.bond = Config.Bond.need[1] - 0.2 -- the player here is far ahead of level 1, so a wave counts a quarter
 local before = person.stats.share
 local crowd = round()
 check("a round is on", person.run.phase == "fight" and #crowd >= 3, person.run.phase)

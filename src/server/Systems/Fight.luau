@@ -39,6 +39,8 @@ export type Fighter = {
 	hurtAt: number, healAt: number, tellAt: number, beastAt: number, secondAt: number, turns: { number }, -- turns: how far each beast is in its own list of attacks
 	step: number, stepAt: number, -- the combo of basic spells
 	dodgedAt: number, edgeUntil: number, -- after a perfect dodge the next attack is stronger until then
+	sceneHits: number, sceneUntil: number, -- the first blow of an ultimate that has the camera, and when the player has it back
+	wish: { slot: string, till: number }?, -- a button pressed on the way to the next round of a race
 	trail: { { number } },
 }
 
@@ -124,7 +126,7 @@ function Fight.join(self: Fight, id: number, stats: Stats): Fighter
 		bookAuto = true, beastAuto = true, bookFree = 0, beastFree = 0, breaking = false, held = 0,
 		ready = {}, busyUntil = 0, safeUntil = 0, stunUntil = 0, graceUntil = 0,
 		hurtAt = 0, healAt = 0, tellAt = 0, beastAt = 0, secondAt = 0, turns = { 0, 0 },
-		step = 0, stepAt = 0, dodgedAt = 0, edgeUntil = 0, trail = {},
+		step = 0, stepAt = 0, dodgedAt = 0, edgeUntil = 0, sceneHits = 0, sceneUntil = 0, trail = {},
 	}
 	self.fighters[id] = f
 	return f
@@ -410,6 +412,15 @@ local function edge(f: Fighter, now: number): number
 	return 1
 end
 
+-- The health of everybody who still stands.
+local function alive(self: Fight): number
+	local sum = 0
+	for _, foe in self.foes do
+		sum += foe.hp
+	end
+	return sum
+end
+
 -- One press of a button. Returns true if something was cast. alone = nobody pressed, book or beast did it by themselves
 function Fight.cast(self: Fight, id: number, slot: string, wanted: number?, alone: boolean?): boolean
 	local f = self.fighters[id]
@@ -420,6 +431,9 @@ function Fight.cast(self: Fight, id: number, slot: string, wanted: number?, alon
 		else
 			f.bookFree = now + A.yours
 		end
+	end
+	if f and self.fast and not alone and slot ~= "basic" and (not f.here or (slot == "ultimate" and self.kind == "barrier")) then
+		f.wish = { slot = slot, till = now + R.wish }
 	end
 	if not f or (slot == "ultimate" and self.kind == "barrier") or f.down or not f.here or now < f.stunUntil or (slot ~= "basic" and now < f.busyUntil) then
 		return false
@@ -442,9 +456,12 @@ function Fight.cast(self: Fight, id: number, slot: string, wanted: number?, alon
 	local depth: Depth.Depth? = nil
 	local lead = attack.warn or C.windup
 	if slot == "ultimate" then
-		-- auto-farm keeps the long scene for captains
-		local deep = Depth.of(attack.id, f.auto and not target.captain)
+		-- auto-farm keeps the long scene for captains, a race for rounds that outlive its first blow
+		local deep = Depth.of(attack.id, (f.auto and not target.captain) or (self.fast and alive(self) < f.stats.power * R.outlive))
 		depth, lead = deep, deep.hit
+		if deep.camera then
+			f.sceneHits, f.sceneUntil = now + deep.hit, now + deep.hold
+		end
 		self.holdUntil = max(self.holdUntil, now + deep.hold)
 		f.safeUntil = max(f.safeUntil, now + deep.safe)
 		f.busyUntil = now + lead
@@ -672,6 +689,9 @@ function Fight.wall(self: Fight, content: string, x: number, z: number, face: nu
 	self:clear()
 	self.kind, self.fast = "barrier", fast == true
 	self.wallFrom = self.now + (if fast then 0 else F.wallWait)
+	for _, f in if fast then self.fighters else {} do
+		self.wallFrom = max(self.wallFrom, f.sceneUntil) -- the last blows of an ultimate are seen to their end
+	end
 	local foe = spawnFoe(self, {
 		kind = "barrier", content = content, x = x, z = z, hp = if fast then 1 else max(1, math.floor(health + 0.5)), body = width / 2, enter = 0,
 	})
@@ -1390,7 +1410,9 @@ end
 -- Auto-farm presses the ultimate too, for bosses that can be hit right now.
 local function big(self: Fight, f: Fighter)
 	for _, foe in self.foes do
-		if foe.boss and self.now > foe.busyUntil - 1 and foe.hp > foe.max * 0.15 then
+		-- in a race it is kept for a captain, unless a smaller boss would hold the race up
+		local worth = foe.captain or not self.fast or foe.hp > f.stats.power * R.outlive
+		if foe.boss and worth and self.now > foe.busyUntil - 1 and foe.hp > foe.max * 0.15 then
 			self:cast(f.id, "ultimate", nil, true)
 			return
 		end
@@ -1443,6 +1465,10 @@ function Fight.step(self: Fight, now: number, dt: number)
 				end
 			end
 			if f.here and next(self.foes) and now >= f.stunUntil and now >= f.busyUntil then
+				local wish = f.wish
+				if wish and self.kind ~= "barrier" and (now > wish.till or self:cast(f.id, wish.slot)) then
+					f.wish = nil
+				end
 				if self.kind ~= "barrier" or f.breaking then
 					beastTurn(self, f)
 					alone(self, f)
