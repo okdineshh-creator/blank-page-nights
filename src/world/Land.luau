@@ -79,9 +79,17 @@ local function row(n: number, value: any): { any }
 	return table.create(n, value)
 end
 
+-- Roblox only reads and writes whole cells: one edge between two cells and an area has no ground at all
+local function whole(plot: Plot)
+	for _, edge in { plot.x0, plot.x1, plot.z0, plot.z1 } do
+		assert(edge % STEP == 0, `the edge of the land at {edge} is not a multiple of {STEP}`)
+	end
+end
+
 -- true if the plot is in the Terrain already, because the place file came with it (tools/world/first.luau). Looks at some
 -- hundred spots: the cell under the ground has to be solid and the second one above it must not be
 function Land.there(terrain: any, plot: Plot, ox: number, oz: number): boolean
+	whole(plot)
 	local good, all = 0, 0
 	for x = plot.x0, plot.x1 - STEP, 14 * STEP do
 		for z = plot.z0, plot.z1 - STEP, 14 * STEP do
@@ -100,6 +108,7 @@ end
 
 -- Writes one plot into the Terrain, with the middle of the area at ox, oz. rest() is called between pieces
 function Land.write(terrain: any, plot: Plot, ox: number, oz: number, rest: () -> ())
+	whole(plot)
 	local material = {} :: { [string]: Enum.Material }
 	local function named(name: string): Enum.Material
 		local m = material[name]

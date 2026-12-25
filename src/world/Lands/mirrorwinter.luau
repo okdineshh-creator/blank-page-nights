@@ -42,5 +42,5 @@ local function at(x: number, z: number): (number, string, string)
 	return up, if sea > 0.6 and hills(x, z, 40, 10) > -0.05 then "Glacier" else "Snow", side
 end
 
-local plot: Land.Plot = { x0 = -324, x1 = 324, z0 = -1190, z1 = 260, water = nil, steep = 15, at = at }
+local plot: Land.Plot = { x0 = -324, x1 = 324, z0 = -1192, z1 = 260, water = nil, steep = 15, at = at }
 return plot

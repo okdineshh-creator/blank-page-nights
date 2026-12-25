@@ -56,5 +56,5 @@ local function at(x: number, z: number): (number, string, string)
 	return h, top, if salt and h > 2.5 then "Salt" else "Slate"
 end
 
-local plot: Land.Plot = { x0 = -404, x1 = 404, z0 = -1190, z1 = 260, water = -2.4, steep = 9, at = at, spots = STAIRS }
+local plot: Land.Plot = { x0 = -404, x1 = 404, z0 = -1192, z1 = 260, water = -2.4, steep = 9, at = at, spots = STAIRS }
 return plot

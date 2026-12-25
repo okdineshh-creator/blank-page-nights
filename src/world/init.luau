@@ -199,6 +199,7 @@ end
 
 -- ───────────── where people walk ─────────────
 local FRONT = 16 -- in front of this z nobody fights. Behind it the camera would jump at every pillar that is solid
+local HILL = 90 -- east of this x the hill of Power Level Grinding begins
 local THICK, KNEE, HEAD = 3, 1.7, 5 -- studs: what counts as thick, what one steps over, what one walks under
 
 local function extents(s: Kit.Shape): (number, number, number)
@@ -291,6 +292,10 @@ function Build.area(id: string): (Model, Model)
 		local home = if far then sky elseif fine then homes.Detail else homes.Main
 		g = folder(home, "Model", "o")
 		g:SetAttribute("At", at[thing])
+		local stands = w.things[thing].at
+		if id == Content.areas[1].id and not far and stands.Z > FRONT and stands.X < HILL then
+			g:SetAttribute("House", thing) -- it makes room when it stands before the camera: Looks/Areas/Sight.luau
+		end
 		if m then
 			g.Name = m.name or m.kind
 			if not far then
@@ -374,15 +379,20 @@ local function land(world: Instance)
 	if not can then
 		return
 	end
+	local function lay(plot: any, x: number, z: number)
+		if not Land.there(ground, plot, x, z) then
+			Land.write(ground, plot, x, z, function()
+				task.wait()
+			end)
+		end
+	end
 	task.spawn(function()
 		for _, area in Content.areas do
 			local plot = script.Lands:FindFirstChild(area.id)
 			if plot and world:FindFirstChild(area.id) then
-				local shape = require(plot) :: any
-				if not Land.there(ground, shape, area.origin.x, area.origin.z) then
-					Land.write(ground, shape, area.origin.x, area.origin.z, function()
-						task.wait()
-					end)
+				local fine, why = pcall(lay, require(plot) :: any, area.origin.x, area.origin.z)
+				if not fine then
+					warn(`{area.name} has no ground: {why}`) -- the other areas still get theirs
 				end
 			end
 		end

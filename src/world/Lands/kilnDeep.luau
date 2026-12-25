@@ -36,5 +36,5 @@ local function at(x: number, z: number): (number, string, string)
 	return up, if low > 0.25 or (d < 40 and hills(x, z, 15, 11) > 0.46) then "CrackedLava" else "Basalt", if hills(x, z, 40, 12) > 0.24 then "Slate" else "Basalt"
 end
 
-local plot: Land.Plot = { x0 = -308, x1 = 308, z0 = -1190, z1 = 260, water = nil, steep = 9, at = at }
+local plot: Land.Plot = { x0 = -308, x1 = 308, z0 = -1192, z1 = 260, water = nil, steep = 9, at = at }
 return plot

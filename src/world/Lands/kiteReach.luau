@@ -48,5 +48,5 @@ local function at(x: number, z: number): (number, string, string)
 	return max(h, -96), if h < -40 then "Ground" else "Grass", "Basalt"
 end
 
-local plot: Land.Plot = { x0 = -340, x1 = 340, z0 = -1110, z1 = 260, water = nil, at = at }
+local plot: Land.Plot = { x0 = -340, x1 = 340, z0 = -1112, z1 = 260, water = nil, at = at }
 return plot
