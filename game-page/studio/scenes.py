@@ -90,12 +90,13 @@ def closer(s,i,lamps=(),fly=False,push=1.0):
     for n in lamps:
         o=s["render"]["lamps"][n]; o.update(at=near(o["at"]),to=near(o["to"]),power=round(o["power"]*k*k),size=round(o.get("size",4)*k,2))
 closer(S["call"],0,lamps=(0,1,2,4))
+S["call"]["grade"]["rays"][0]["y"]=.25  # the rays start at the eclipse
 closer(S["boss"],0,lamps=(1,3)); closer(S["boss"],1,lamps=(0,4),fly=True)
 closer(S["leap"],0,lamps=(0,1,2),fly=True)
 closer(S["frost"],0,lamps=(0,1,2))
 closer(S["ranks"],0); closer(S["ranks"],3)
 g=S["ranks"]["things"]; g[0].update(at=[14.3,0,-7.7]); g[1].update(at=[9.0,0,-1]); g[2].update(at=[2.6,0,4]); g[3].update(at=[-9.8,0,-4.6],turn=-14,watch=[-8,7,-31])  # the wyrm in front with both wings open, the stag beside its wing
-S["boss"]["render"]["lamps"][1]["power"]*=1.7; S["boss"]["render"]["lamps"][3]["power"]*=1.3  # Kilnjaw stands nearer now and would be too dark
+S["boss"]["things"][0].update(turn=70,at=[8.9,0,-3.4]); S["boss"]["render"]["lamps"][1]["power"]*=.8; S["boss"]["render"]["lamps"][3]["power"]*=1.6  # fist towards the camera; from the front, brightly lit, the two round lumps on his chest look wrong
 S["leap"]["render"]["lamps"][0]["power"]*=1.35; S["leap"]["render"]["lamps"][2]["power"]*=1.2
 if __name__=="__main__":
     for k in sys.argv[1:] or list(S): json.dump(S[k],open(f"specs/{k}.json","w"))

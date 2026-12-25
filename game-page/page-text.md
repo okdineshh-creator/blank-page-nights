@@ -1,6 +1,6 @@
 # Blank Page Nights: text for the game page
 
-Everything here was checked against the game's code on 25 Dec, about 04:50 IST. No devil is named or hinted at.
+Everything here was checked against the game's code on 25 Dec, about 05:20 IST. No devil is named or hinted at.
 
 ## Title
 
@@ -73,7 +73,7 @@ Later, once the game has been recorded in Studio or on a phone: Roblox also take
 - Thumbnails: 16:9, 1920 x 1080, under 3 MB each, up to 10. Roblox tests 2 to 5 of them on Home and shows each player the one that works best. Without a custom thumbnail a game is not recommended on Home at all.
 - Name: keep it, do not repeat words, one or two emojis at most.
 - Description: say what the game is in the first sentence, no list of buttons, no hashtags.
-- Everything must really be in the game. Models, places and clips are the game's own. One difference: in the pictures the beasts are two to three times bigger than in a normal fight. The game shows them that big only with the Colossus power, from rebirth 15. Best fix: bigger beasts in fights.
+- Everything must really be in the game. Models, places and clips are the game's own. Every beast is shown at the height planned for fights: about 8 studs at rank F, 15 at B and 20 at SS, next to a player of 5.5. The version we publish must have these heights.
 - Good to know: our project folder writes a hidden note into every picture file, saying that Claude provided it. It holds no name or other personal detail, and nobody sees it in the picture.
 
 Sources: [thumbnails](https://create.roblox.com/docs/production/publishing/thumbnails), [icons](https://create.roblox.com/docs/production/publishing/experience-icons), [name and description](https://create.roblox.com/docs/production/publishing/publish-games-and-places), [descriptions](https://create.roblox.com/docs/production/publishing/descriptions.md), [recommendations need a thumbnail](https://devforum.roblox.com/t/homepage-recommendation-eligibility-now-requires-a-custom-thumbnail/4945086).
