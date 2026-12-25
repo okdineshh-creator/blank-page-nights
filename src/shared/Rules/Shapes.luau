@@ -231,13 +231,26 @@ function Shapes.spots(a: Attack, tx: number, tz: number, x: number, z: number, a
 		end
 		return out
 	elseif a.shape == "flood" then
-		local out = {}
-		local n = a.count or 1
-		local start = rng() * 2 * math.pi
-		for i = 1, n do
-			local turn = start + (i + (rng() - 0.5) * 0.5) / n * 2 * math.pi
-			local far = arena * (0.3 + 0.42 * rng())
-			out[i] = { x + cos(turn) * far, z + sin(turn) * far }
+		-- safe circles all around. The first one is never where the player stands, but always so close that they get there on foot
+		local n, close = a.count or 1, (a.radius or 0) + 5
+		local far, sx, sz = 0, x, z
+		for _ = 1, 8 do
+			local turn, step = rng() * 2 * math.pi, close + 9 * rng()
+			sx, sz = tx + cos(turn) * step, tz + sin(turn) * step
+			far = sqrt((sx - x) ^ 2 + (sz - z) ^ 2)
+			if far < arena * 0.75 then
+				break
+			end
+		end
+		if far >= arena * 0.75 then -- a player at the edge: toward the middle
+			local out = max(0.1, sqrt((tx - x) ^ 2 + (tz - z) ^ 2))
+			sx, sz = tx + (x - tx) / out * (close + 5), tz + (z - tz) / out * (close + 5)
+		end
+		local out = { { sx, sz } }
+		local start = math.atan2(sz - z, sx - x)
+		for i = 2, n do
+			local turn, step = start + (i - 1 + (rng() - 0.5) * 0.5) / n * 2 * math.pi, arena * (0.3 + 0.42 * rng())
+			out[i] = { x + cos(turn) * step, z + sin(turn) * step }
 		end
 		return out
 	end

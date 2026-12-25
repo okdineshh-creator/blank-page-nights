@@ -4,7 +4,9 @@
 -- it never does, the hooded stone figure that belongs to the hall stays in its place.
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
-local Content = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Content)
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Content = require(Shared.Content)
+local Paint = require(Shared.Looks.Areas.Paint)
 
 local TALL = 6.6 -- every statue is this high from its soles to the top of its head, whatever the avatar's own size
 local AGAIN = 300 -- seconds until an avatar that did not come is asked for again
@@ -106,7 +108,7 @@ local function cast(model: Model, metal: Color3)
 			table.insert(out, thing)
 		elseif thing:IsA("BasePart") then
 			thing.Anchored, thing.CanCollide, thing.CanTouch, thing.CanQuery = true, false, false, false
-			thing.Material, thing.Color, thing.Reflectance = Enum.Material.Metal, metal, 0.08
+			thing.Material, thing.Color, thing.Reflectance = Enum.Material.Metal, Paint.body(metal, "metal"), 0.08
 			if thing:IsA("MeshPart") and thing.Name ~= "Head" then
 				thing.TextureID = ""
 			end
@@ -123,7 +125,7 @@ local function block(model: Model, size: Vector3, cf: CFrame, color: Color3)
 	local part = Instance.new("Part")
 	part.Name = "Book"
 	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
-	part.Material, part.Color, part.Size, part.CFrame = Enum.Material.Metal, color, size, cf
+	part.Material, part.Color, part.Size, part.CFrame = Enum.Material.Metal, Paint.body(color, "metal"), size, cf
 	part.Parent = model
 end
 

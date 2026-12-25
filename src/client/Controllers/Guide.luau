@@ -38,6 +38,7 @@ local me = Players.LocalPlayer
 local layer: Painter.Layer
 local strength = 0 -- 0 hidden, 1 fully there
 local path: { Vector3 } = {} -- the corners of the way, the goal last
+local atBarrier = false -- the goal is a barrier
 local pathFrom, pathTo = Vector3.zero, Vector3.zero
 local square: Ways.Map? = nil -- what stands in the way in the lobby
 local goalPlace, showUntil = "", 0
@@ -109,21 +110,22 @@ local function climb(at: Vector3, to: Vector3): Vector3
 	return if own and (gap - along * gap:Dot(along)).Magnitude > 8 then own else up
 end
 
--- Where the line leads right now. The second result: it belongs to a run and is always shown.
-local function aim(at: Vector3, view: any): (Vector3?, boolean)
+-- Where the line leads right now. The second result: it belongs to a run and is always shown. The third: it ends at a barrier.
+local function aim(at: Vector3, view: any): (Vector3?, boolean, boolean)
 	local centre = Run.centre
 	if Run.phase == "gate" and Goals.beastFirst(view) then
-		return signs.forge, true
+		return signs.forge, true, false
 	elseif Run.phase == "gate" then
 		-- too weak for what comes next: the line leads back to what makes the player stronger, where it can be reached on foot
 		local home = if Run.gate and Run.gate.weak and Run.round and Run.area == HUB.id then signs[whereTo(view)] else nil
-		return if home then climb(at, home) else Run.front(), true
+		return if home then climb(at, home) else Run.front(), true, home == nil
 	elseif Run.phase == "fight" and centre then
-		return if apart(at, centre) > Run.radius - 2 then centre else nil, true -- outside the circle: back into it
+		return if apart(at, centre) > Run.radius - 2 then centre else nil, true, false -- outside the circle: back into it
 	elseif Run.phase == "hub" then
-		return climb(at, signs[whereTo(view)] or wall()), false
+		local place = signs[whereTo(view)]
+		return climb(at, place or wall()), false, place == nil
 	end
-	return nil, true
+	return nil, true, false
 end
 
 local function inSquare(at: Vector3): boolean
@@ -229,7 +231,8 @@ local function arrows(d: any, from: Vector3, now: number, alpha: number)
 	end
 end
 
--- The goal itself: rings that open, and an arrow that hops above. Far away it is bigger, so it is still seen.
+-- The goal itself: rings that open, and an arrow that hops above. Far away it is bigger, so it is still seen. Before a
+-- barrier it hops close to the ground, because the sign with the power hangs there.
 local function beacon(d: any, to: Vector3, from: Vector3, now: number, alpha: number)
 	local at = ground(to, from.Y)
 	for i = 0, 1 do
@@ -238,7 +241,7 @@ local function beacon(d: any, to: Vector3, from: Vector3, now: number, alpha: nu
 	end
 	local size = math.clamp(apart(from, to) / 24, 1, 3.2)
 	local hop = math.abs(math.sin(now * 3)) * 0.8 * size
-	local tip = at + Vector3.new(0, 6 + 1.6 * size + hop, 0)
+	local tip = at + Vector3.new(0, (if atBarrier then 1.2 else 6 + 1.6 * size) + hop, 0)
 	-- right beside the camera it would fill the screen, so there it shrinks away
 	size *= math.clamp(((Workspace.CurrentCamera.CFrame.Position - tip).Magnitude - 10) / 8, 0, 1)
 	if size > 0.05 then
@@ -381,11 +384,12 @@ local function frame(dt: number)
 	local want = false
 	if view and at and root and view.book ~= "" and view.clan ~= "" and view.settings.guide ~= "off" then
 		watch(at, now)
-		local to, always = aim(at, view)
+		local to, always, barrier = aim(at, view)
 		if to and apart(at, to) > CLOSE and apart(at, to) < FAR and not (Library and Library.busy()) then
 			want = always or step ~= nil or now < showUntil
 			if want then
 				lead(at, to)
+				atBarrier = barrier
 			end
 		end
 	end

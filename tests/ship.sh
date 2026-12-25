@@ -4,7 +4,7 @@
 cd "$(dirname "$0")/.." || exit 1
 NAME="BlankPageNights-${1:?give it a version, such as v2}.rbxl"
 HOME_FOLDER="/mnt/project-files/blank-page-nights-play"
-[ -d /mnt/project-files ] || HOME_FOLDER="dist/play" # a plain clone has no shared folder
+[ -d /mnt/project-files ] || HOME_FOLDER="play" # a plain clone has no shared folder, there it is the folder play/
 mkdir -p dist "$HOME_FOLDER"
 tools/bin/rojo build default.project.json -o dist/ship.rbxl >/dev/null || exit 1
 tools/bin/lune run tools/world/bake dist/ship.rbxl | tail -1 || exit 1
