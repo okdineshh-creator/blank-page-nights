@@ -9,7 +9,7 @@ A Roblox game, up to 20 players on a server. The Unwriter has wiped the colour o
 - **Version 16.5** is the newest place file: `play/BlankPageNights-v16.5.rbxl`. What is new in it, and in the versions before: `play/LOAD-INTO-STUDIO.md`. All 36 tests pass. In the real Studio the version before it ran from the start to the first boss without a red or yellow line, the rest is in `handoff/OPEN.md`.
 - The code here can be newer than that file. The version it will become stands in `Config.Version`.
 - **Not published yet.** The owner has said yes, the steps are in `play/PUBLISH-STEPS.md`.
-- The trailer has most of its shots, the ten devils are at number three, nine of their ten books are done.
+- The trailer is written as one list of 165 cuts, its last pictures and its sound are being finished (`trailer/STATE.md`). The ten devils are at number three, nine of their ten books are done.
 
 ## 3. The first hour
 ```bash
@@ -60,12 +60,12 @@ Sixteen sessions built this side by side, each with its own files. Good parts to
 4. **Devils:** 03 to 10, one after the other.
 5. **Beasts, first update:** the 14 new ones. Not before launch.
 
-Each session works on its own branch, in its own files, in small commits with a clear message, and brings them into the default branch when the tests pass. If two accounts are at work at the same time, they must not touch the same part.
+Each session works on its own branch, in its own files, in small commits with a clear message, and brings them into the default branch when the tests pass. If the first account still works while you do, stay out of its parts: ask the owner which ones are yours. Its saver stops as soon as it sees a commit that is not its own, so nothing of yours is overwritten.
 
 ## 7. What is not in Git
 | What | Where |
 |---|---|
-| Films (`.mp4`), finished pictures of the trailer | in the download that came with this handoff. Without it: `docs/SETUP.md`, chapter 5, draws them again, and `bash handoff/extra/trailer-setup.sh` prepares the trailer's tools |
+| Films (`.mp4`), finished pictures of the trailer | in `Blank-Page-Nights-handoff.zip`, which the owner adds to the project as a file. Without it: `docs/SETUP.md`, chapter 5, draws them again, and `bash handoff/extra/trailer-setup.sh` prepares the trailer's tools |
 | The owner's 30 devil videos | on the owner's Mac, Desktop, folder "All animations (DEVIL)" |
 | The owner's two pictures "All ten kids" and "All ten adults", and the clip for the trailer teaser | with the owner. Ask for them when you build devil 03 or the teaser |
 | Older place files, sounds packed as zip | not needed |

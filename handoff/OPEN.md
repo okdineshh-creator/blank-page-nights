@@ -16,7 +16,7 @@ The owner said "Yes to publishing" on 25 December, 08:31 IST. The way: test in S
 | Afterwards: free private servers on, watch the first players | not done |
 
 ## 2. The trailer
-Done: the sneak peek (the owner likes it) and more than half of the shots. Missing: `trailer/STATE.md`. Then sound, then a second film for the Roblox page without devils, recorded in the real game.
+Done: the sneak peek (the owner likes it), the shots, and the whole film as one list, 53.6 seconds and 165 cuts (`trailer/source/tools/trailer.py`). The last pictures, the silent cut, then music and effects are being made on the first account; `trailer/STATE.md` says how far it got. Open after that: a second film for the Roblox page without devils, recorded in the real game.
 
 ## 3. The owner's ten devils
 01 Deadweight and 02 Halfpast are finished. 03 Strikethrough is begun. 04 to 10 are described second by second in `docs/TEN.md`, and their sounds are ready. One at a time, four lines of report after each. Nine of their ten books are finished, the tenth (Unspoken, for Lastword) is designed: `handoff/notes/devil-books.md`.
