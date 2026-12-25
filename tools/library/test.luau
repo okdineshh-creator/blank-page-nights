@@ -1126,6 +1126,7 @@ local function catch(p)
 		return {
 			set = if p.stage then #p.stage.folder:GetDescendants() else 0, world = #game:GetService("Workspace"):GetDescendants(), steps = steps,
 			light = #game:GetService("Lighting"):GetDescendants(), screen = #p.me.PlayerGui:GetDescendants(), stages = p.stages or 0,
+			show = #p.me.PlayerGui.LibraryShow:GetDescendants(),
 		}
 	end
 end
@@ -1325,6 +1326,168 @@ run("pocket", function()
 	errors(p)
 end)
 
+-- What Roblox tells about the layers of a phone with a notch: places count from under its top bar, and ViewportSize is only
+-- the part beside the notch, while the camera films the whole glass
+local function notched(p, glass, left, right, foot)
+	for _, gui in p.me.PlayerGui:GetChildren() do
+		if gui:IsA("ScreenGui") then
+			local kind = gui.ScreenInsets.Name
+			local wide, high = glass.X - left - right, glass.Y - foot
+			if kind == "None" then
+				gui.AbsolutePosition, gui.AbsoluteSize = Vector2.new(-left, -58), glass
+			elseif kind == "DeviceSafeInsets" then
+				gui.AbsolutePosition, gui.AbsoluteSize = Vector2.new(0, -58), Vector2.new(wide, high)
+			else
+				gui.AbsolutePosition, gui.AbsoluteSize = Vector2.new(0, 0), Vector2.new(wide, high - 58)
+			end
+		end
+	end
+end
+run("notch", function()
+	-- iPhones have 59 pixels beside the notch on both sides, other phones have a hole on one side only
+	for _, phoneOf in {
+		{ name = "iPhone", glass = Vector2.new(852, 393), left = 59, right = 59, foot = 21 },
+		{ name = "hole on the left", glass = Vector2.new(915, 412), left = 38, right = 0, foot = 0 },
+		{ name = "hole on the right", glass = Vector2.new(915, 412), left = 0, right = 38, foot = 0 },
+		{ name = "no notch", glass = Vector2.new(667, 375), left = 0, right = 0, foot = 0 },
+	} do
+		local glass, name = phoneOf.glass, phoneOf.name
+		local beside = Vector2.new(glass.X - phoneOf.left - phoneOf.right, glass.Y - phoneOf.foot)
+		local p = phone({ viewport = beside })
+		p.sim.camera.ViewportSize = beside
+		local function lay()
+			notched(p, glass, phoneOf.left, phoneOf.right, phoneOf.foot)
+		end
+		p.sim:run(3)
+		p.Actions.ask = function() end
+		lay()
+		local Set = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Set")
+		local High = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Hearth").High
+		local box = watch(p)
+		local forge = p.Library.forge(function() end)
+		forge:shelf({ { id = "gem", n = 9 } })
+		p.sim:run(1.4)
+		-- where the camera of the game really sees something, in pixels from the corner of the glass
+		local function seen(place)
+			local camera = p.sim.camera
+			local at = camera.CFrame:PointToObjectSpace(place + p.stage.canvas.origin)
+			local k = glass.Y / 2 / math.tan(math.rad(camera.FieldOfView) / 2) / -at.Z
+			return Vector2.new(glass.X / 2 + at.X * k, glass.Y / 2 - at.Y * k)
+		end
+		local worst = 0
+		for i = 1, 5 do
+			worst = math.max(worst, (forge:spot(i) - seen(Set.bowl(i) + Vector3.new(0, 0.8, 0))).Magnitude)
+		end
+		for i = 1, 6 do
+			worst = math.max(worst, (forge:shelfSpot(i) - seen(Set.slot(i) + Vector3.new(0, 1.1, 0))).Magnitude)
+		end
+		check(`{name}: every bowl is where the camera shows it`, worst < 1, `{worst} pixels beside it`)
+		forge:lift(1)
+		local finger = seen(Set.bowl(4) + Vector3.new(0, High - Set.bowl(4).Y, 0))
+		forge:move(finger)
+		p.sim:run(1)
+		local hand = box.show.work.open.hand
+		check(`{name}: the piece hangs under the finger`, hand and (seen(hand.want) - finger).Magnitude < 1, hand and (seen(hand.want) - finger).Magnitude)
+		forge:close()
+		p.sim:run(2)
+		-- the buttons of a show keep clear of the notch, and nothing leaves the glass
+		p.reveal(forged("F", "emberhound"))
+		p.sim:run(1.5)
+		lay()
+		p.sim:run(0.2)
+		local free = math.max(phoneOf.left, phoneOf.right)
+		local function clear(button)
+			local thing = p.me.PlayerGui.LibraryShow:FindFirstChild(button)
+			local x, wide = thing.Position.X.Offset, thing.Size.X.Offset
+			check(`{name}: {button} keeps clear of the notch`, thing.Visible and x + wide / 2 <= glass.X - free and x - wide / 2 >= free, `{x - wide / 2} to {x + wide / 2} of {glass.X}`)
+		end
+		clear("skip")
+		check(`{name}: its card is there`, wait(p, "Continue", true, 40) < 40)
+		clear("close")
+		check(`{name}: the picture has the shape of the glass`, math.abs(box.show.aspect - glass.X / glass.Y) < 0.01, box.show.aspect)
+		away(p)
+		errors(p)
+	end
+end)
+
+run("finger", function()
+	-- an iPhone, the real page, the real server and one finger: an emblem has to go where the player sees the bowl
+	local glass, beside = Vector2.new(852, 393), Vector2.new(734, 372)
+	local p = phone({ viewport = beside })
+	p.sim.camera.ViewportSize = beside
+	local function lay()
+		notched(p, glass, 59, 59, 21)
+	end
+	p.sim:run(1)
+	lay()
+	p.Actions.chooseElement("fire")
+	p.sim:run(1)
+	p.Actions.chooseClan("saltHerons")
+	p.sim:run(2)
+	p.Library.stop()
+	p.sim:run(1)
+	local box = watch(p)
+	local UI = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/UI")
+	local Set = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Set")
+	lay()
+	p.sim:spawn(function()
+		UI.visit("forge")
+	end)
+	for _ = 1, 30 do
+		p.sim:run(0.1)
+		lay()
+	end
+	check("the page of the forge is open", p.Library.holds() and box.show ~= nil and box.show.phase == "lay")
+	local function find(name)
+		for _, item in p.me.PlayerGui:GetDescendants() do
+			if item:IsA("TextButton") and item.Name == name then
+				return item
+			end
+		end
+		return nil
+	end
+	local function seen(place)
+		local camera = p.sim.camera
+		local at = camera.CFrame:PointToObjectSpace(place + p.stage.canvas.origin)
+		local k = glass.Y / 2 / math.tan(math.rad(camera.FieldOfView) / 2) / -at.Z
+		return Vector2.new(glass.X / 2 + at.X * k, glass.Y / 2 - at.Y * k)
+	end
+	local pads = p.sim.game:GetService("UserInputService")
+	local open = box.show.work.open
+	for n, i in { 3, 1, 4, 2 } do
+		local emblem = find("Paper Scrap")
+		check(`emblem {n} lies on the ledge`, emblem ~= nil)
+		if emblem then
+			local from = nil
+			for slot = 1, 6 do
+				if open.shelf[slot] and open.shelf[slot].thing.id == "scrap" then
+					from = seen(Set.slot(slot) + Vector3.new(0, 1.1, 0))
+				end
+			end
+			local to = seen(Set.bowl(i) + Vector3.new(0, 0.8, 0))
+			local finger = { UserInputType = Enum.UserInputType.Touch, UserInputState = Enum.UserInputState.Begin, KeyCode = Enum.KeyCode.F15 }
+			local function at(place) -- Roblox counts from beside the notch and from below its own bar
+				finger.Position = Vector3.new(place.X - 59, place.Y - 58, 0)
+			end
+			at(from)
+			Sim.signalOf(emblem, "InputBegan"):Fire(finger)
+			for step = 1, 8 do
+				p.sim:run(0.05)
+				at(from:Lerp(to, step / 8))
+				Sim.signalOf(pads, "InputChanged"):Fire(finger)
+			end
+			p.sim:run(0.2)
+			local hand = open.hand
+			local off = hand and math.abs(seen(hand.want).X - to.X)
+			check(`emblem {n} hangs over the finger`, hand and off < 1.5, off)
+			Sim.signalOf(pads, "InputEnded"):Fire(finger)
+			p.sim:run(0.6)
+			check(`emblem {n} lies in bowl {i}, where the finger was`, open.bowls[i] ~= nil and open.hand == nil)
+		end
+	end
+	errors(p)
+end)
+
 run("row", function()
 	-- one forge after the other, with the open one before each and without: nothing may pile up
 	local p = phone()
@@ -1413,7 +1576,7 @@ run("asleep", function()
 			local later = now()
 			check(`{phase} {n}: still waiting after 40 s`, box.show.phase == phase, box.show.phase)
 			check(`{phase} {n}: says what to do`, p.words()[if phase == "strike" then "Strike it" else "Tap to open"])
-			check(`{phase} {n}: nothing piles up`, later.set <= count.set * 1.02 + 3 and later.screen <= count.screen + 2, `{count.set} became {later.set}, {count.screen} became {later.screen}`)
+			check(`{phase} {n}: nothing piles up`, later.set <= count.set * 1.02 + 3 and later.show <= count.show + 2, `{count.set} became {later.set}, {count.show} became {later.show}`)
 			check(`{phase} {n}: no noise without end`, heard - sounds < 40, heard - sounds)
 			-- back again, and just tapping: a tap long before the rings meet does not count, one of the next ones does
 			local tries = 0

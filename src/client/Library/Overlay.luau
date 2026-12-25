@@ -1,7 +1,6 @@
 --!strict
 -- The pen the card draws with: labels, boxes and buttons on one ScreenGui, kept and used again every frame.
 -- Also listens for taps, so nothing behind the show ever feels them.
-local GuiService = game:GetService("GuiService")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Theme = require(ReplicatedStorage.Shared.Theme)
@@ -18,7 +17,7 @@ export type Overlay = typeof(setmetatable(
 		w: number, -- the paper, in the card's own units
 		h: number,
 		k: number, -- screen pixels per unit
-		edge: number, -- units lost to a notch on the left and right
+		edge: number, -- how far buttons stay from the left and right because of a notch
 		held: string?, -- the button under a finger
 		gui: ScreenGui,
 		cover: Frame,
@@ -49,12 +48,27 @@ local FONTS: { [string]: { face: Font, line: number } } = {
 local ONE = NumberSequence.new(1, 0)
 local TWO = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) })
 
+-- Two empty layers that are only there to be measured: the whole glass, and the part of it that no notch covers.
+-- Camera.ViewportSize is only that part, but the camera films the whole glass, and so the show is drawn on all of it.
+local glass: ScreenGui? = nil
+local safe: ScreenGui? = nil
+local function ruler(name: string, insets: Enum.ScreenInsets, parent: Instance): ScreenGui
+	local gui = Instance.new("ScreenGui")
+	gui.Name = name
+	gui.ScreenInsets = insets
+	gui.ResetOnSpawn = false
+	gui.Parent = parent
+	return gui
+end
+
 function Overlay.new(parent: Instance): Overlay
+	glass, safe = ruler("LibraryGlass", Enum.ScreenInsets.None, parent), ruler("LibrarySafe", Enum.ScreenInsets.DeviceSafeInsets, parent)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "LibraryShow"
 	gui.DisplayOrder = Theme.Layer.reveal
 	gui.IgnoreGuiInset = true
 	gui.ScreenInsets = Enum.ScreenInsets.None
+	gui.SafeAreaCompatibility = Enum.SafeAreaCompatibility.None -- it reaches under the notch by itself, Roblox need not stretch anything
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Global
 	gui.ResetOnSpawn = false
 	gui.Enabled = false
@@ -90,21 +104,30 @@ function Overlay.new(parent: Instance): Overlay
 	return self
 end
 
--- the whole screen, in pixels
+-- the whole glass, in pixels
 function Overlay.size(): (number, number)
-	local camera = Workspace.CurrentCamera
-	local size = if camera then camera.ViewportSize else Vector2.new(812, 375)
+	local size = if glass then glass.AbsoluteSize else Vector2.zero
+	if size.X < 10 or size.Y < 10 then -- Roblox has not laid it out yet
+		local camera = Workspace.CurrentCamera
+		size = if camera then camera.ViewportSize else Vector2.new(812, 375)
+	end
 	return math.max(1, size.X), math.max(1, size.Y)
+end
+-- how many pixels a notch takes away on the left or on the right, whichever is more
+local function notch(): number
+	local all, free = glass, safe
+	if not all or not free or free.AbsoluteSize.X < 10 then
+		return 0
+	end
+	local left = free.AbsolutePosition.X - all.AbsolutePosition.X
+	return math.max(0, left, all.AbsoluteSize.X - left - free.AbsoluteSize.X)
 end
 
 -- start a new frame
 function Overlay.begin(self: Overlay)
-	local size = self.gui.AbsoluteSize
-	if size.X < 10 or size.Y < 10 then
-		size = Vector2.new(Overlay.size())
-	end
-	self.k = math.max(0.2, math.min(size.Y / 375, size.X / 667))
-	self.w, self.h = size.X / self.k, size.Y / self.k
+	local w, h = Overlay.size()
+	self.k = math.max(0.2, math.min(h / 375, w / 667))
+	self.w, self.h, self.edge = w / self.k, h / self.k, notch() / self.k
 	self.word_, self.plate_, self.z = 0, 0, 2
 	for _, zone in self.zones do
 		zone.on = false
@@ -344,12 +367,6 @@ end
 function Overlay.show(self: Overlay, on: boolean)
 	self.gui.Enabled = on
 	self.held = nil
-end
-
--- phones with a notch: how far buttons must stay from the left and right, in units
-function Overlay.measure(self: Overlay)
-	local ok, a, b = pcall(GuiService.GetGuiInset, GuiService)
-	self.edge = if ok and a and b then math.max(a.X, b.X) / self.k else 0
 end
 
 return Overlay

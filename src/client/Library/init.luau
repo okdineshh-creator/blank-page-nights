@@ -575,7 +575,6 @@ local function enter(pen: Overlay.Overlay, set: Stage.Stage, all: boolean): bool
 	if isLow() then
 		set.canvas.low, set.draw.low = true, true -- the setting may have changed since the set was built
 	end
-	pen:measure()
 	set:begin()
 	return true
 end
