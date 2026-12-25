@@ -190,6 +190,33 @@ do
 	check("a wild one that comes alone leaves a pile", Loot.who({ kind = "beast", role = "beast", boss = true }) == "wild")
 	check("a small knight leaves seven pieces in ten", math.abs(n.light / 2000 - Grind.Drop.pieces.light) < 0.06, n.light / 2000)
 	check("a captain leaves a pile", n.captain / 2000 >= Grind.Drop.pieces.captain, n.captain / 2000)
+
+	-- somebody far too strong for a level gets less from each enemy, but never anything else than what the map shows
+	local D = Grind.Drop
+	check("a fair fight leaves everything", Loot.share(1, 1000) == 1 and Loot.share(1000, 1000) == 1 and Loot.share(D.easy * 1000, 1000) == 1)
+	check("somebody twice too strong gets half of it", math.abs(Loot.share(2 * D.easy * 1000, 1000) - 0.5) < 1e-9)
+	check("and never less than the least", Loot.share(1e30, 1000) == D.least and Loot.share(0, 0) == D.least and D.least > 0)
+	local ranks, trophies, all = { {}, {} }, { 0, 0 }, { 0, 0 }
+	for i, share in { 1, D.least } do
+		for _ = 1, 12000 do
+			for _, id in Loot.drops(6, { kind = "boss", captain = true, content = "ladyFrostpane" }, 0, {}, rng, share, true) do
+				local item = Content.lootItem[id]
+				if item.trophy then
+					trophies[i] += 1
+				else
+					ranks[i][item.rank] = (ranks[i][item.rank] or 0) + 1
+					all[i] += 1
+				end
+			end
+		end
+	end
+	check("the least is what it says, for pieces", math.abs(all[2] / all[1] - D.least) < 0.01, all[2] / all[1])
+	check("and for trophies", trophies[1] == 12000 and math.abs(trophies[2] / 12000 - D.least) < 0.02, trophies[2] / 12000)
+	local far = 0
+	for _, rank in Content.ranks do
+		far = math.max(far, math.abs((ranks[1][rank.id] or 0) / all[1] - (ranks[2][rank.id] or 0) / all[2]))
+	end
+	check("what a piece can be stays the same", far < 0.015, far)
 end
 
 -- ───────────────────────── chances of a beast ─────────────────────────
@@ -847,10 +874,17 @@ do
 	local rested, now = true, 5e6
 	for _, id in Loot.drops(9, { kind = "boss", captain = true, boss = true, content = "crackbell" }, 1, {}, function()
 		return 0
-	end, true) do
+	end, nil, true) do
 		rested = rested and not item[id].devil
 	end
 	check("during the rest nobody leaves one", rested)
+	local weak = true
+	for _, id in Loot.drops(9, { kind = "boss", captain = true, boss = true, content = "crackbell" }, 1, {}, function()
+		return 0
+	end, 0.99) do
+		weak = weak and not item[id].devil
+	end
+	check("a boss that is no match leaves none", weak)
 	check("the rest begins with an emblem and ends by itself", Loot.devilRests({ devilAt = now }, now + 5) and not Loot.devilRests({ devilAt = now }, now + Grind.Drop.devilRest) and not Loot.devilRests({ devilAt = 0 }, now) and not Loot.devilRests({}, now))
 
 	-- the forge
@@ -918,7 +952,7 @@ end
 -- ───────────────────────── the server: bag ─────────────────────────
 local player, person = start(sim, "Anna", 101)
 local profile = person.profile
-local run = { level = 1, tier = 1, area = Content.areas[1], index = 1, kind = "wave", recommended = 100, bonus = 0, auto = false }
+local run = { level = 1, tier = 1, area = Content.areas[1], index = 1, kind = "wave", recommended = 1000, bonus = 0, auto = false }
 check("a new save has an empty bag", next(profile.bag) == nil and profile.kills == 0)
 profile.loot = {}
 profile.follows, profile.followAt = 1, math.floor(sim.env.workspace:GetServerTimeNow()) -- no beast follows here, see tests/tiers
@@ -940,6 +974,24 @@ local take = said("take")
 check("walking over loot picks it up", take ~= nil and total(profile.bag) == #drop.list, total(profile.bag))
 check("the message says how full the bag is", take and take.count == total(profile.bag) and take.room == 40 and #take.ids == #drop.list)
 
+do
+	-- the server counts how strong you are for this round
+	local kept, easy = profile.kills, table.clone(run)
+	easy.recommended = person.stats.power / 1000
+	local function pieces(where)
+		local n = 0
+		for _ = 1, 400 do
+			local before = #hooks
+			each(hooks.onKill, person, captain, where)
+			n += if #hooks > before then #said("drop").list else 0
+		end
+		return n
+	end
+	local much, little = pieces(run), pieces(easy)
+	check("somebody far too strong for a level gets the least", math.abs(little / much - Grind.Drop.least) < 0.03, little / much)
+	each(hooks.onOver, person, "fell", run)
+	profile.kills = kept
+end
 do
 	-- a Devil Emblem in the hand of the server: the first boss leaves one, the next leaves none, an hour later one again
 	local Pay = sim:need("ServerScriptService/Server/Systems/Pay")
@@ -985,7 +1037,7 @@ end
 
 -- a full bag keeps the better piece
 profile.bag = { scrap = 40 }
-each(hooks.onKill, person, { kind = "beast", content = "stormtrunk", role = "beast", boss = true, x = 0, z = 0 }, { level = 30, tier = 5, area = run.area, index = 1, bonus = 1, auto = false })
+each(hooks.onKill, person, { kind = "beast", content = "stormtrunk", role = "beast", boss = true, x = 0, z = 0 }, { level = 30, tier = 5, area = run.area, index = 1, recommended = 1e9, bonus = 1, auto = false })
 each(hooks.onStep, person, run, clock + 2, 0, 0)
 check("a full bag never holds more than its places", total(profile.bag) == 40, total(profile.bag))
 check("better loot pushes out the worst", (profile.bag.scrap or 0) < 40 and said("take").out == "scrap")
@@ -1305,7 +1357,7 @@ do
 	check("the best emblems do not move the devil", #saw == 3 and saw[1] == 10 and saw[2] == 10 and saw[3] == 10, saw[1])
 	profile.rebirths += 3
 	sim.People.changed(person)
-	each(hooks.onWin, person, Content.areas[1], { kind = "wild", index = 13 }, {})
+	each(hooks.onWin, person, Content.areas[1], { kind = "wild", index = 13, recommended = 1000 }, {})
 	for _, recipe in Content.recipes do
 		if recipe.kind == "charm" or recipe.kind == "power" then
 			ask(sim, player, "Forge", recipe.id, 1)
@@ -1475,7 +1527,7 @@ check("every rebirth brings one Ultra Luck", profile.ultra == ultra + 1, profile
 
 -- a wild beast leaves Lucky Ink
 local lucky = profile.lucky
-each(hooks.onWin, person, Content.areas[1], { kind = "wild", index = 13 }, {})
+each(hooks.onWin, person, Content.areas[1], { kind = "wild", index = 13, recommended = 1000 }, {})
 check("a wild beast leaves Lucky Ink", profile.lucky == lucky + 1)
 
 -- leaving in the middle of a run: the bag is in the chest next time

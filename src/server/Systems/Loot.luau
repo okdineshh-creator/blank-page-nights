@@ -3,6 +3,7 @@
 -- The server decides everything; a phone only walks and says what to sell.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared.Content)
+local Chapters = require(Shared.Rules.Chapters)
 local Forge = require(Shared.Rules.Forge)
 local Grind = require(Shared.Content.Grind)
 local Rules = require(Shared.Rules.Loot)
@@ -62,7 +63,8 @@ local function kill(person: Person, foe: Runs.Fallen, run: Runs.Run)
 	end
 	local g = groundOf(person)
 	local now = workspace:GetServerTimeNow()
-	local items = Rules.drops(run.level, foe, run.bonus, person.boosts, Pay.rng, Rules.devilRests(profile, now))
+	local share = Rules.share(person.stats.power, run.recommended * Chapters.curseTimes(profile))
+	local items = Rules.drops(run.level, foe, run.bonus, person.boosts, Pay.rng, share, Rules.devilRests(profile, now))
 	if table.find(items, Rules.Devil) then
 		profile.devilAt = math.floor(now)
 	end

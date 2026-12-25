@@ -55,6 +55,7 @@ for player = 1, PLAYERS do
 		end
 	end
 	while seconds < HOURS * 3600 do
+		looter.now = 1e6 + seconds -- some things need a rest in between
 		local level = climb(seconds / 3600)
 		p.cleared = level - 1
 		local area = Content.openAreas[(level - 1) % #Content.openAreas + 1]
@@ -138,6 +139,34 @@ for _, row in Content.recipes do
 end
 print("  power-up levels at the end: " .. table.concat(words, "  "))
 
+-- The speed run: somebody far too strong runs through an old level again and again, does nothing else and makes beasts of
+-- all of it. The seconds are measured in the real game (14 for a level, 15 until the next run).
+local race = { hours = 4, forges = 0, ultras = 0, emblems = 0, follows = 0 }
+for player = 1, 12 do
+	local p = Loot.fresh()
+	p.beasts, p.bought, p.owned, p.ink, p.rebirths, p.cleared = {}, {}, {}, 0, 0, 5
+	p.loot = Loot.starter()
+	local looter = Looter.new(sim, p, random(100 + player))
+	looter.share = Loot.share(100, 1)
+	looter.said = function(what)
+		race.emblems += if what == "emblem" then 1 / 12 / race.hours else 0
+	end
+	local seconds, round, area = 0, 0, Content.openAreas[2]
+	while seconds < race.hours * 3600 do
+		looter.now = 1e6 + seconds
+		seconds += 14 / #area.rounds
+		round += 1
+		if looter:round(2, area.rounds[(round - 1) % #area.rounds + 1], math.min(1, round * 0.04)) then
+			looter:home(0)
+			seconds, round = seconds + 15, 0
+		end
+	end
+	race.forges += p.forges / 12 / race.hours
+	race.ultras += looter.ultras / 12 / race.hours
+	race.follows += p.follows / 12 / race.hours
+end
+print(string.format("  a speed runner on level 2, each hour: %.0f beasts, %.1f free Ultra Lucks, %.1f beasts that follow, %.2f Devil Emblems", race.forges, race.ultras, race.follows, race.emblems))
+
 -- What we promise. Only checked for a run that is long enough.
 if HOURS >= 30 then
 	local bad = 0
@@ -156,6 +185,9 @@ if HOURS >= 30 then
 	need(half.legendary > 2 and half.legendary < 15, "the first legendary one within 2 to 15 hours")
 	need(follows / sum.forges < 0.2, "far more beasts from the forge than from bosses")
 	need(best.forged / best.hours > 0.7, "forging stays worth it: most of the time the best beast is a forged one")
+	need(race.forges > sum.forges / PLAYERS / HOURS and race.forges < 200, "a speed runner makes more beasts than others, but not hundreds")
+	need(race.ultras < 4, "and earns fewer than four Ultra Lucks an hour")
+	need(race.follows < 6 and race.emblems == 0, "a beast follows every ten minutes at most, and weak bosses leave no Devil Emblem")
 	print(if bad == 0 then "grind: the pace fits" else `grind: {bad} numbers are off`)
 	process.exit(if bad == 0 then 0 else 1)
 end

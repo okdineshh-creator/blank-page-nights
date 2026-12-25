@@ -9,6 +9,9 @@ Grind.Drop = {
 	-- pieces an enemy leaves. 0.7 = seven times in ten one piece
 	pieces = { light = 0.7, caster = 0.9, heavy = 2, mid = 5, captain = 9, wild = 9 } :: { [string]: number },
 	sure = 8, -- a new player's first enemies always leave something
+	-- Enemies that are no match for a player leave less, or the strongest would carry a hundred full bags an hour out of
+	-- level 1: everything up to `easy` times the power a round asks for, then less in step with it, never under `least`.
+	easy = 4, least = 0.25,
 	-- how good they are: a level's own rank, plus this for stronger enemies
 	better = { light = 0, caster = 0.1, heavy = 0.35, mid = 0.6, captain = 1, wild = 1.4 } :: { [string]: number },
 	-- each piece may climb one rank with this chance, and again, and again
@@ -24,8 +27,8 @@ Grind.Drop = {
 	reach = 7, -- walk this close to pick one up
 	lie = 90, -- seconds they stay on the ground
 	most = 60, -- pieces on the ground at once, the oldest go first
-	-- The last boss of a level leaves a Devil Emblem in this many of 100 fights, from level Beast.devilFrom on. The same for
-	-- everybody: no luck, no skill and no pass moves it.
+	-- The last boss of a level leaves a Devil Emblem in this many of 100 fights, from level Beast.devilFrom on, and only if it
+	-- is a match, see `easy`. The same for everybody: no luck, no skill and no pass moves it.
 	devil = 2,
 	devilRest = 3600, -- and after one, seconds until any boss can leave this player the next
 }

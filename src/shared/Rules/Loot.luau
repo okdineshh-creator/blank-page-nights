@@ -447,12 +447,19 @@ function Loot.devilRests(profile: any, now: number): boolean
 	return gone >= 0 and gone < Grind.Drop.devilRest
 end
 
--- What one enemy leaves: a list of loot ids from this level, one entry for each piece. bonus = the run bonus, 0 to 1.
--- devilRests = no Devil Emblem now, see above
-function Loot.drops(level: number, foe: Foe, bonus: number, boosts: { [string]: number }, rng: () -> number, devilRests: boolean?): { string }
+-- How much of its loot an enemy leaves for somebody with this power, 1 = all of it, see Drop.easy. It counts for pieces and
+-- trophies. What a piece can be never changes, so the chances on the map are true for everybody.
+function Loot.share(power: number, asked: number): number
 	local D = Grind.Drop
-	local who = Loot.who(foe)
-	local many = D.pieces[who] * (1 + D.finds * math.max(0, boosts.torn or 0)) * (1 + (boosts.loot or 0))
+	return math.clamp(D.easy * asked / math.max(1, power), D.least, 1)
+end
+
+-- What one enemy leaves: a list of loot ids from this level, one entry for each piece. bonus = the run bonus, 0 to 1.
+-- share = see above, all of it if left out. devilRests = no Devil Emblem now
+function Loot.drops(level: number, foe: Foe, bonus: number, boosts: { [string]: number }, rng: () -> number, share: number?, devilRests: boolean?): { string }
+	local D = Grind.Drop
+	local who, part = Loot.who(foe), share or 1
+	local many = D.pieces[who] * (1 + D.finds * math.max(0, boosts.torn or 0)) * (1 + (boosts.loot or 0)) * part
 	local n = math.floor(many) + (if rng() < many % 1 then 1 else 0)
 	local chances = Loot.falls(level, who, boosts, bonus)
 	local out = {}
@@ -465,10 +472,11 @@ function Loot.drops(level: number, foe: Foe, bonus: number, boosts: { [string]: 
 		table.insert(out, Loot.piece(rank, level))
 	end
 	local trophy = Loot.trophy(foe.content)
-	if trophy and who == "captain" then
+	if trophy and who == "captain" and (part >= 1 or rng() < part) then
 		table.insert(out, Loot.at(trophy, level))
 	end
-	if who == "captain" and level >= Grind.Beast.devilFrom and not devilRests and rng() < D.devil / 100 then
+	-- only a boss that is a match leaves a Devil Emblem
+	if who == "captain" and level >= Grind.Beast.devilFrom and part >= 1 and not devilRests and rng() < D.devil / 100 then
 		table.insert(out, DEVIL)
 	end
 	return out
