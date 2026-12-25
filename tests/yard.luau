@@ -120,6 +120,17 @@ if process.args[1] == "phone" then
 	sim:run(3)
 	check("the phone sees the training", State.view.training ~= nil and State.view.training.target == `L{top}S1`, State.view.training and State.view.training.target)
 	check("the ring closes around the target", sim.actions.GrindStrike ~= nil)
+	-- Roblox writes on the top of a part along its look direction, and the next line lies on its right side
+	local Stands, plates, turned = get("Stands"), 0, 0
+	for i = 1, Yard.levels * Yard.each do
+		local one = Stands.get(string.format("Station%02d", i))
+		if one and one.gui then
+			local plate = one.gui.Parent.CFrame
+			plates += 1
+			turned += if plate.LookVector:Dot(one.at.RightVector) > 0.99 and plate.RightVector:Dot(one.at.LookVector) < -0.99 then 0 else 1
+		end
+	end
+	check("the words on the plates can be read by who comes from the town", plates > 0 and turned == 0, `{turned} of {plates} turned`)
 	local usual = get("Pose").info(me.player)
 	check("beasts that train do not walk beside their player as well", usual.rig and not usual.rig.shown and usual.secondRig and not usual.secondRig.shown, `{usual.beast} and {usual.second}`)
 	for _ = 1, 6 do
