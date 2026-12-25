@@ -527,19 +527,23 @@ local function setWeak(on: boolean)
 		return
 	end
 	weak = on
+	Seals.low(on) -- at once: the walk below would hang the small pieces of a broken seal into the air again
+	settle()
+	goal = ""
 	-- A handful of pieces in every picture. All at once, a slow phone would stand still in the middle of its first fight,
 	-- and only slow phones come here.
 	task.spawn(function()
 		local count = 0
 		for _, area in home:GetChildren() do
 			for _, d in area:GetDescendants() do
-				if d:IsA("PointLight") or d:IsA("ParticleEmitter") then
+				local group = groupOf(d)
+				local folder = group and group.Parent
+				if not group or not folder or string.match(folder.Name, "^Barrier") then
+					-- a seal sees to its own pieces
+				elseif d:IsA("PointLight") or d:IsA("ParticleEmitter") then
 					dress(d, area.Name)
-				elseif d:IsA("BasePart") then
-					local group = groupOf(d)
-					if group and isSmall(d, group) then
-						d.LocalTransparencyModifier = if leftOut(d, group) then 1 else Sight.how(d)
-					end
+				elseif d:IsA("BasePart") and isSmall(d, group) then
+					d.LocalTransparencyModifier = if leftOut(d, group) then 1 else Sight.how(d)
 				end
 				count += 1
 				if count % 1000 == 0 then
@@ -550,9 +554,6 @@ local function setWeak(on: boolean)
 				end
 			end
 		end
-		Seals.low(weak)
-		settle()
-		goal = ""
 	end)
 end
 
