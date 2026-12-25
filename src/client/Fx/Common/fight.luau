@@ -13,7 +13,7 @@ local along = Kit.Draw.along
 local rand = Ease.rand
 local UP = S.UP
 local TAU = 2 * math.pi
-local STONE, STONE_TOP = Color3.fromHex("5E5470"), Color3.fromHex("A79BB8")
+local STONE, STONE_TOP = Color3.fromHex("57514C"), Color3.fromHex("8E8576") -- the paving of the places
 
 local function flat(at: Vector3, lift: number?): CFrame
 	return CFrame.new(at.X, at.Y + (lift or 0.14), at.Z)
@@ -46,7 +46,7 @@ local function launch(d: Draw, t: number, c: Cast)
 	S.wave(d, flat(at), Ease.at(t, 0.06, 0.5), 0.5, 4.6 * size, 0.8 * size, c.color.main, 1)
 	lift(d, at, t, { n = 11, radius = 2.3 * size, high = 12 * size, width = 0.3 * size, color = c.color.light, color2 = S.white, seed = c.seed, time = 0.42 })
 	S.puffs(d, c, at, t, { n = 12, bunch = 3, size = 2.4 * size, spread = 4.8 * size, rise = 1.1, life = 0.55, color = dust(c), seed = c.seed })
-	d:sparks(at, t, { n = 8, seed = c.seed, color = STONE_TOP, color2 = STONE, speed = 27 * size, spread = 0.12, gravity = 62, size = 0.62 * size, life = 0.42, kind = "box", mat = "smooth" })
+	d:sparks(at, t, { n = 8, seed = c.seed, color = STONE_TOP, color2 = STONE, speed = 27 * size, spread = 0.12, gravity = 62, size = 0.62 * size, life = 0.42, kind = "box", mat = "stone" })
 end
 
 local function slam(d: Draw, t: number, c: Cast)
@@ -66,7 +66,7 @@ local function slam(d: Draw, t: number, c: Cast)
 		S.flare(d, c, at + UP * 1.4 * size, 8 * size * Ease.outQuint(t / 0.08) * (1 - (t / 0.14) ^ 2), 0, 0.2, at.Y)
 	end
 	S.puffs(d, c, at, t, { n = 15, bunch = 3, size = 3 * size, spread = 8.5 * size, rise = 2, life = 0.75, color = dust(c), seed = c.seed + 2, up = 0.8 })
-	d:sparks(at, t, { n = 9, seed = c.seed, color = STONE_TOP, color2 = c.color.light, speed = 24 * size, spread = 0.3, gravity = 58, size = 0.7 * size, life = 0.7, kind = "box", mat = "smooth" })
+	d:sparks(at, t, { n = 9, seed = c.seed, color = STONE_TOP, color2 = STONE:Lerp(c.color.light, 0.35), speed = 24 * size, spread = 0.3, gravity = 58, size = 0.7 * size, life = 0.7, kind = "box", mat = "stone" })
 	d:light(at + UP * 2, c.color.light, 16 * size, 2.4 * (1 - Ease.at(t, 0, 0.3)))
 end
 

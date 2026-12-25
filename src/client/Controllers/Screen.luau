@@ -18,7 +18,9 @@ local BACK = 0.16 -- seconds to come back from slow motion
 local FLASHES = 2 -- at most this many in one second
 local RED, BLUE = Color3.fromRGB(255, 48, 80), Color3.fromRGB(40, 200, 255)
 
-local Screen = {}
+local Screen = {
+	fast = false, -- a speed run: a great blow every second. The picture has to stay clear, so each does less to it
+}
 local C = Theme.Color
 
 -- ───────────────────────── settings ─────────────────────────
@@ -94,6 +96,9 @@ local clean: CFrame?, moved: CFrame? = nil, nil
 
 -- power 0 to 1. Several shakes add up a little, never past 1.
 function Screen.shake(power: number)
+	if Screen.fast then
+		power *= 0.7
+	end
 	if setting("shake") ~= "off" then
 		shaking = math.min(1, math.max(shaking, power) + math.min(shaking, power) * 0.25)
 	end
@@ -164,14 +169,14 @@ function Screen.flash(color: Color3, alpha: number?)
 	if Screen.calm() then
 		wash(C.ink, 0.22, 0.4)
 	elseif mayFlash() then
-		wash(color, math.clamp(alpha or 0.45, 0, 0.6), 0.22)
+		wash(color, math.clamp(alpha or 0.45, 0, 0.6) * (if Screen.fast then 0.5 else 1), 0.22)
 	end
 end
 
 -- Red and blue pull apart at the edges, and the colours jump. For ultimates, boss falls and barrier breaks.
 function Screen.split(power: number)
 	if not Screen.calm() then
-		splitPower = math.max(splitPower, math.clamp(power, 0, 1))
+		splitPower = math.max(splitPower, math.clamp(power, 0, 1) * (if Screen.fast then 0.3 else 1))
 	end
 end
 
@@ -187,6 +192,8 @@ end
 function Screen.impact(seconds: number?)
 	if Screen.calm() then
 		Screen.shake(0.2)
+	elseif Screen.fast and (seconds or 0) < 0.08 then
+		return -- only bosses
 	elseif mayFlash() then
 		inkFrom = os.clock()
 		inkTill = inkFrom + math.clamp(seconds or 0.06, 0.04, 0.12)

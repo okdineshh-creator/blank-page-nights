@@ -25,6 +25,7 @@ local SONG = 1.25 -- how loud the music is next to that
 local HUSH = 0.55 -- how far the music steps back for a big sound
 local VARY = 0.06 -- pitch wanders this much, so no two hits sound the same
 local CLIMB = { 1, 9 / 8, 5 / 4, 4 / 3, 3 / 2, 5 / 3, 15 / 8, 2 } -- repeats that come fast walk up the scale
+local TOO_SLOW = { spawn = true, poof = true, ["boss.fall"] = true, ["boss.land"] = true, ["foe.rally"] = true } -- not heard in a speed run
 local CLIMB_GAP = 0.6 -- seconds without a repeat before the scale starts again
 local FADE = 0.9 -- seconds for one music to become another, and for a long sound to end
 local FAR = 220 -- studs. Nothing is heard from further away
@@ -33,7 +34,9 @@ local AIR = 0.75 -- how loud the background life of a place is
 local OPEN = 36 -- voices that are kept, each with the file it played last. To open another file costs a moment, and a hit cannot wait
 local LATEST = 25 -- seconds. If a file has not said by then that it has arrived, its sounds are played all the same
 
-local Sound = {}
+local Sound = {
+	fast = false, -- a speed run: a wave every second. Common/Heard sets it
+}
 local voices: { Voice } = {}
 local decks: { Deck } = {}
 local airs: { Air } = {}
@@ -160,12 +163,15 @@ end
 local function pickVoice(name: string, id: string, most: number, weight: number): Voice?
 	local now = os.clock()
 	local same, busy = 0, 0
-	local open, free, worst = nil :: Voice?, nil :: Voice?, nil :: Voice?
+	local open, free, worst, first = nil :: Voice?, nil :: Voice?, nil :: Voice?, nil :: Voice?
 	for _, v in voices do
 		if v.free > now then
 			busy += 1
 			if v.name == name then
 				same += 1
+				if not first or v.free < first.free then
+					first = v
+				end
 			end
 			if not worst or v.weight < worst.weight or v.weight == worst.weight and v.free < worst.free then
 				worst = v
@@ -177,6 +183,11 @@ local function pickVoice(name: string, id: string, most: number, weight: number)
 		end
 	end
 	if same >= most then
+		if first and Sound.fast and now - (lastPlayed[name] or 0) >= 0.3 then
+			first.sound:Stop() -- in a speed run the next boom is worth more than the end of the last one
+			first.free, first.long = 0, nil
+			return first
+		end
 		return nil
 	end
 	if worst and busy >= (if light() then 8 else 14) then
@@ -356,6 +367,9 @@ end
 -- "hush" is a breath of silence before a great blow, see Sound.breath, only for the player whose blow it is. "hush.long"
 -- lasts twice as long, for one dry sound in the middle of it, like a door that shuts.
 function Sound.play(name: string, options: Options?): boolean
+	if Sound.fast and TOO_SLOW[name] then
+		return false
+	end
 	if name == "hush" or name == "hush.long" then
 		if options and (options.volume or 1) < 1 then
 			return false

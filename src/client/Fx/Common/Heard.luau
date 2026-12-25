@@ -11,6 +11,7 @@ local Cutscene = require(Shared.Kit.Cutscene)
 local Controllers = script.Parent.Parent.Parent:WaitForChild("Controllers")
 local Pose = require(Controllers.Pose)
 local Run = require(Controllers.RunView)
+local Screen = require(Controllers.Screen)
 local Sound = require(Controllers.Sound)
 
 local HUB = "city"
@@ -54,15 +55,50 @@ end
 local bonus = 0 -- the run bonus that was heard last
 local WIN = { wave = "win.wave", mid = "win.boss", captain = "win.captain", wild = "win.beast" } :: { [string]: string }
 
+-- Somebody far stronger than the enemies runs from wall to wall without a stop, see Rules/Race. Every wave is one bowl,
+-- higher than the last, the wind of the run is in the ears, and after some waves the whole song plays. No fanfares and no
+-- voices: there is no time for them.
+local RACE = { scale = { 0.5, 0.6, 2 / 3, 0.75, 0.9, 1, 1.2, 4 / 3, 1.5, 1.8, 2 }, full = 4, walk = 24, speed = 84, wind = 12 }
+local raced = 0 -- the waves of this race that were heard
+
+local function hurry(on: boolean)
+	Sound.fast, Screen.fast = on, on
+end
+
+local function onRace(e: any)
+	local race = e.race
+	hurry(race ~= nil)
+	if not race then
+		raced = 0
+	elseif race.waves > raced then
+		raced = race.waves
+		local n = #RACE.scale
+		Sound.play("race.wave", { pitch = RACE.scale[if raced <= n then raced else n - 3 + raced % 4] })
+	end
+end
+
+local function onRaced(e: any)
+	raced = 0
+	hurry(false)
+	if e.waves >= RACE.full then
+		later(0.15, "win.boss", nil)
+	end
+end
+
 local function onRound(e: any)
 	if e.again then
 		Sound.play("foes.back")
 	end
 	began, turn = os.clock(), turn + 1
-	mood(if e.kind == "wave" then "fight" else "boss")
+	mood(if e.kind == "wave" and not (e.race and e.race.waves >= RACE.full) then "fight" else "boss")
 end
 
 local function onClear(e: any)
+	if Run.race then
+		quick = true
+		bonus = math.max(bonus, e.bonus or 0)
+		return rest(RUNNING)
+	end
 	if WIN[e.kind] then
 		later(0.35, WIN[e.kind], nil)
 	end
@@ -92,7 +128,7 @@ local function onEnter(e: any)
 	end
 	reached = e.level
 	if further and quick then
-		mood("fight")
+		mood(if Run.race and raced >= RACE.full then "boss" else "fight")
 		rest(RUNNING)
 	else
 		quick = false
@@ -104,7 +140,9 @@ end
 local function onGate(e: any)
 	clock += 1
 	local mine = clock
-	Sound.play("gate.rise", { at = Vector3.new(e.x or 0, 8, e.z or 0) })
+	if not e.race then -- in a race it bursts at once
+		Sound.play("gate.rise", { at = Vector3.new(e.x or 0, 8, e.z or 0) })
+	end
 	local back = e.back
 	if not back then
 		return
@@ -230,6 +268,9 @@ end
 -- A wave shouts together. Bosses and wild beasts speak when the dust of their landing is still in the air.
 local function onSpawn(list: any)
 	local first = list[1]
+	if Run.race then
+		return
+	end
 	if #list > 2 and first.kind == "knight" then
 		later(0.25, "foe.rally", { at = Vector3.new(first.x, 4, first.z) })
 	end
@@ -319,6 +360,33 @@ local function wander()
 	end
 end
 
+-- The wind of a speed run, as strong as you are fast.
+local function wind()
+	local from: Vector3?, at0, loud, till = nil, os.clock(), 0, 0
+	while true do
+		task.wait(if Run.race or loud > 0 then 0.1 else 0.5)
+		local body = me.Character
+		local root = body and body:FindFirstChild("HumanoidRootPart")
+		local at = if root and root:IsA("BasePart") then root.CFrame.Position else nil
+		local now = os.clock()
+		local speed = if at and from then (at - from).Magnitude / math.max(0.02, now - at0) else 0
+		from, at0 = at, now
+		local goal = if Run.race then math.clamp((speed - RACE.walk) / (RACE.speed - RACE.walk), 0, 1) else 0
+		loud += (goal - loud) * (if goal > loud then 0.5 else 0.25)
+		if loud < 0.03 and not Run.race then
+			if loud > 0 then
+				Sound.stop("race.wind")
+			end
+			loud, till = 0, 0
+			continue
+		end
+		if now >= till and loud > 0.05 and Sound.play("race.wind", { seconds = RACE.wind }) then
+			till = now + RACE.wind - 1
+		end
+		Sound.level("race.wind", loud, 0.8 + 0.5 * loud)
+	end
+end
+
 -- The fire of the forge in the lobby.
 local function forge()
 	local fire: Instance? = nil
@@ -402,6 +470,7 @@ function Heard.start(fx: any)
 	for _, event in { "enter", "over", "leave" } do
 		Run.on(event, function()
 			ranAt = os.clock()
+			hurry(Run.race ~= nil)
 		end)
 	end
 	Run.on("enter", onEnter)
@@ -413,6 +482,9 @@ function Heard.start(fx: any)
 	end)
 	Run.on("round", onRound)
 	Run.on("clear", onClear)
+	Run.on("gate", onRace)
+	Run.on("round", onRace)
+	Run.on("raced", onRaced)
 	Run.on("follow", onFollow)
 	Run.on("down", function()
 		mood("calm")
@@ -440,6 +512,7 @@ function Heard.start(fx: any)
 	task.spawn(wander)
 	task.spawn(heart)
 	task.spawn(forge)
+	task.spawn(wind)
 	task.spawn(seal)
 	task.spawn(travel)
 end

@@ -13,7 +13,7 @@ local along = Kit.Draw.along
 local rand = Ease.rand
 local UP = S.UP
 local TAU = 2 * math.pi
-local STONE, STONE_TOP = Color3.fromHex("5E5470"), Color3.fromHex("A79BB8")
+local STONE, STONE_TOP = Color3.fromHex("57514C"), Color3.fromHex("8E8576") -- the paving of the places
 
 local function flat(at: Vector3, lift: number?): CFrame
 	return CFrame.new(at.X, at.Y + (lift or 0.14), at.Z)
@@ -166,7 +166,7 @@ local function enter(d: Draw, t: number, c: Cast)
 	end
 	S.puffs(d, c, at, late, { n = 15, bunch = 3, size = 4.1 * size, spread = 15 * size, rise = 4, life = 1.15, color = S.paper:Lerp(c.color.main, 0.22), seed = c.seed, up = 1.5 })
 	S.soft(d, c, t, t - late, "embers", at + UP * 2, { n = 50, size = 0.9 * size, colors = { S.white, c.color.light, c.color.main }, wide = Vector3.new(9, 2, 9) * size, speed = { 10 * size, 38 * size }, life = { 0.7, 1.8 }, rise = 5, seed = c.seed })
-	d:sparks(at, late, { n = 16, seed = c.seed, color = STONE_TOP, color2 = c.color.main, speed = 36 * size, spread = 0.24, gravity = 60, size = 1 * size, life = 1.1, kind = "box", mat = "smooth" })
+	d:sparks(at, late, { n = 16, seed = c.seed, color = STONE_TOP, color2 = STONE:Lerp(c.color.main, 0.35), speed = 36 * size, spread = 0.24, gravity = 60, size = 1 * size, life = 1.1, kind = "box", mat = "stone" })
 	d:light(at + UP * 4, c.color.light, 40 * size, 3.4 * flash)
 end
 

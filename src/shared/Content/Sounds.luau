@@ -385,6 +385,7 @@ local effects3: Rows = {
 	["old.library.chain"] = { file = "bpn-effects-3", cuts = { { 166.43, 167.2 }, { 167.32, 168.09 } }, most = 3, weight = 6 },
 	["ground.glass"] = { file = "bpn-effects-3", cuts = { { 133.56, 137.56 } }, pitch = 1.3, volume = 0.9, most = 1, long = true }, -- pieces of frost.hush
 	["ground.paper"] = { file = "bpn-effects-3", cuts = { { 124.88, 128.88 } }, pitch = 1.35, volume = 0.6, most = 1, long = true }, -- pieces of fire.crackle
+	["race.wind"] = { file = "bpn-effects-3", cuts = { { 142.24, 146.24 } }, most = 2, long = true, weight = 2, pitch = 1.1, volume = 1.1 }, -- pieces of wind.long
 	["cinderhound.bite"] = { file = "bpn-effects-3", cuts = { { 89.1, 89.56 }, { 89.68, 90.14 }, { 90.26, 90.72 } }, most = 3, pitch = 1.26, volume = 0.9 }, -- pieces of emberhound.bite
 	["cinderhound.leap"] = { file = "bpn-effects-3", cuts = { { 93.96, 94.78 } }, most = 1, weight = 3, pitch = 1.26, volume = 0.9 }, -- pieces of emberhound.leap
 	["cinderhound.flare"] = { file = "bpn-effects-3", cuts = { { 93.12, 93.84 } }, most = 1, weight = 2, pitch = 1.26, volume = 0.9 }, -- pieces of emberhound.flare
@@ -808,6 +809,7 @@ local effects6: Rows = {
 	["reborn.quill"] = { file = "bpn-effects-6", cuts = { { 299.215, 299.985 }, { 300.105, 300.875 } }, most = 4, gap = 0.05, weight = 6, climb = true, spare = "emblem.set" },
 	["ground.earth"] = { file = "bpn-effects-6", cuts = { { 245.465, 249.465 } }, pitch = 0.78, volume = 0.9, most = 1, weight = 3, long = true, spare = "seal.hum" }, -- pieces of forge.strain
 	["ground.ink"] = { file = "bpn-effects-6", cuts = { { 241.125, 245.125 } }, pitch = 0.72, volume = 0.7, most = 1, weight = 3, long = true, spare = "water.trickle" }, -- pieces of forge.boil
+	["race.wave"] = { file = "bpn-effects-6", cuts = { { 184.785, 185.755 }, { 185.875, 186.845 } }, most = 3, gap = 0.05, weight = 5, tune = true, volume = 1.5 }, -- pieces of emblem.link
 	["cinderhound.step"] = { file = "bpn-effects-6", cuts = { { 37.077, 37.437 }, { 37.557, 37.917 }, { 38.037, 38.397 } }, most = 3, pitch = 1.26, volume = 0.9 }, -- pieces of cairnhorn.step
 	["bonecrawler.ram"] = { file = "bpn-effects-6", cuts = { { 40.357, 41.877 }, { 41.997, 43.517 } }, most = 1, weight = 6, volume = 0.95 }, -- pieces of cairnhorn.ram
 	["bonecrawler.charge"] = { file = "bpn-effects-6", cuts = { { 38.517, 40.237 } }, most = 1, weight = 4, volume = 0.95 }, -- pieces of cairnhorn.charge
@@ -878,6 +880,8 @@ return {
 	-- These begin with a run-up, but are only played on the moment of a blow: seconds to leave out, for each cut.
 	late = {
 		["amberhorn.toss"] = { 0.098, 0.103, 0.108 },
+		["archdrake.breath"] = { 0.212, 0.183 },
+		["archdrake.sky"] = { 0.302, 0.277 },
 		["auroraCaster.aurora"] = { 0.282, 0.317 },
 		["chainSal.drop"] = { 0.497 },
 		["chainSal.swing"] = { 0.208, 0.203, 0.198 },

@@ -564,10 +564,10 @@ function S.slab(d: Draw, at: Vector3, dir: Vector3, width: number, height: numbe
 	end
 	local r1, r2 = rand(seed) - 0.5, rand(seed + 1) - 0.5
 	local cf = CFrame.lookAt(at, at + dir) * CFrame.new(0, height * (up - 1) * 0.5, 0) * CFrame.Angles(-0.42 * up + r1 * 0.3, r2 * 0.5, r1 * 0.45)
-	d:box(cf * CFrame.new(0, height * 0.3, 0), Vector3.new(width, height, width * 0.36), side, alpha, "smooth")
-	d:box(cf * CFrame.new(r2 * width * 0.1, height * 0.82, 0), Vector3.new(width * 1.05, height * 0.11, width * 0.44), top, alpha, "smooth")
+	d:box(cf * CFrame.new(0, height * 0.3, 0), Vector3.new(width, height, width * 0.36), side, alpha, "stone")
+	d:box(cf * CFrame.new(r2 * width * 0.1, height * 0.82, 0), Vector3.new(width * 1.05, height * 0.11, width * 0.44), top, alpha, "stone")
 	if not d.low then
-		d:box(cf * CFrame.new(width * 0.34, height * 0.12, -width * 0.05) * CFrame.Angles(0, 0.2, 0.2 + r2 * 0.4), Vector3.new(width * 0.5, height * 0.86, width * 0.4), side:Lerp(S.ink, 0.35), alpha, "smooth")
+		d:box(cf * CFrame.new(width * 0.34, height * 0.12, -width * 0.05) * CFrame.Angles(0, 0.2, 0.2 + r2 * 0.4), Vector3.new(width * 0.5, height * 0.86, width * 0.4), side:Lerp(S.ink, 0.35), alpha, "stone")
 	end
 end
 
