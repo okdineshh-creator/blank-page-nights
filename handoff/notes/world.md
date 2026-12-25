@@ -19,7 +19,7 @@
 - Sleeping Giant (7) has a gate that says "Still sealed", The Last Page (8) has none. Levels are only made from open areas, so the server cannot send anybody there.
 
 ## Gold arrows
-`Controllers/Guide.luau` draws them. In the square they follow `Looks/Areas/Ways.luau`: the world builder writes down everything that stands in the way as text (StringValue "Ways" in `Floor`), the phone takes the shortest way around shops and walls. In a level they show the whole way through the gap to the next arena. Colour FFA61F with a wide dark edge, because the paving is pale. The owner wants them to lie properly on the ground.
+`Controllers/Guide.luau` draws them. In the square they follow `Looks/Areas/Ways.luau`: the world builder writes down everything that stands in the way as text (StringValue "Ways" in `Floor`), the phone takes the shortest way around shops and walls. In a level they show the whole way through the gap to the next arena. Colour FFA61F with a wide dark edge, because the paving is pale. The marker over the goal hops close to the ground in front of a barrier, because the sign with the power hangs above it. The owner wants them to lie properly on the ground.
 
 ## Studio facts (checked against pictures)
 - Terrain of all six places is in the place file. Edges of a plot (`Lands/`, x0 to z1) must be multiples of 4, else the server cannot read it, thinks it is missing and stops with red lines. `tests/land` catches that now.
@@ -35,6 +35,8 @@
 - The scenery follows slow motion (`Tempo.rate` in `World.luau`).
 - Every changed property of a part costs frame time: fade in two or three steps, not in every picture.
 - Houses in the square vanish while they stand between camera and player (`Sight.luau`, attribute `House`). Nobody else may set `LocalTransparencyModifier` on those parts or turn the camera there.
+- Townspeople fade away within 14 studs of the camera (`makeRoom` in `Folk.luau`), else one of them fills the picture.
+- Weak phones: `setWeak` in `World.luau` hides small pieces, 1,000 per picture. The pieces of a barrier belong to `Seals.luau` alone, else broken barriers hang in the air again. Run `tools/world/late` after every change there.
 - Limits per place: `lune run tools/lune/weigh` after a bake (8,000 parts, 4,500 on weak phones, our own soft limits). The square has 10,551 and 5,351 with the hill, the others 7,478 to 10,308.
 - Nothing may read as a cross, ankh, rune, clover or a place from an existing show. A post with one bar near its top reads as a cross: hang the bar on one side (`Relic.anchor`).
 - After changing `tools/world/view.src.js`: rebuild `view.js` with esbuild, run `tools/view/film.sh build`.

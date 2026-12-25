@@ -24,6 +24,7 @@ Low ranks can only be made while the own luck is low. That matters when there ar
 - 1 in 10,000 on every forge. Devil Ink (100 Robux, 10 forges) makes it 1 in 1,000. Five Devil Emblems + 2,000% luck + Devil Ink = 1 in 10, our reading of "one devil out of 10 continuous rolls", one number: `Grind.Beast.rite.chance`. Nothing free moves the odds, no pity, no guarantee. `tests/loot` proves it.
 - **Locked in level 1:** emblems of level 1 = exactly 0, for everybody and with everything (`Grind.Beast.devilFrom`, `Mix.devilOpen`). No Devil Emblem from its boss (2% from level 2 on). Devil Ink is not sold before level 2 and never used up there.
 - Other players only read "X forged a devil!", never which one.
+- A devil brings its grimoire (`withBeast` in `Content/Grimoires.luau`). Whoever forged it before the book was open gets the book at the next join, once, with a small message (in the code since 16.5 was made; `tests/moments old` covers every devil by itself).
 
 ## Loot, selling, skills
 - Emblems belong to a level: level 1 = plain id ("gem"), level 7 = "gem.7". Any emblem can be sold, beasts work everywhere.

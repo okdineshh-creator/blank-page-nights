@@ -30,6 +30,7 @@ AbsolutePosition, InputObject.Position and WorldToScreenPoint count from below R
 - `Make.fade` and `Make.glow`: alpha 1 = solid. Only one UIScale per object works, always called "Pop", it grows around the AnchorPoint. ClipsDescendants does not clip turned things. Lines around round frames need `LineJoinMode.Round` (Make does it).
 - `State.view` is nil until the save has arrived.
 - Never open pages after a loss or during a race through the waves. Shop items without a number stay hidden.
+- A sign of the world is as flat as the screen: beside a barrier it has to hang far enough in front that no corner is cut (`before` in Walls). Cards at the top of a run go through Column, the barrier's sign makes room for them.
 - No real account name in preview files, they are committed: the pretend player is called PaperTiger04.
 
 ## Test, draw and film screens without Studio
@@ -44,4 +45,4 @@ Before every run: build `dist/game.rbxl` for tests **and** `rojo build default.p
 - Films: `tools/ui/forgefilm.py forgeFilm|firstFilm|restFilm out.mp4` (6 minutes), or stills: `out.jpg 5.55 6.9` (at least two times). Whole fight: `tools/battle.sh play=first stills="10 27 31"`. Whole loop: `tools/loop.sh`, needs `bag=`. If a ring stands beside its button in such a film, the film tool forgot `screens.Sim.place(me.PlayerGui)`, the game is right.
 - Signs over the real world: `lune run tools/world/look chimewick x.json 100 0 evening`, put own cameras into `cams` of x.json, `node tools/world/shoot.js`, pictures to `out/world`, scenes read them from there.
 
-Untested in Studio: speed on phones, a controller, everything new since version 16 (lessons, barrier signs, grinding page).
+Seen in Studio (16.1): lessons, "You won", clan, town, first forging, first barrier, first wave, Aura Walk. Not seen: book pages, market, grinding page, boss bar, "You fell", the 28 nights, a phone, a controller, a purchase, and the repairs of 16.5. The longer list is in `docs/UI.md`.

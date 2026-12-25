@@ -16,8 +16,8 @@ The wishes: it must not look like a document, emblems are dragged in, live dials
 ## Devils in it
 - A row in `Library/Ranks.luau`. Overlord, Naberius: `DEVILS`, drawn in `Devil.luau`.
 - The ten: table `TEN` in `Ranks.luau`, one file each in `Library/Ten` (great eye, hands, small eyes, torn floor, backdrop, things in the air, own sounds). `look.ink` = everything around it loses its colour, red only for deadweight, halfpast, strikethrough, snuffwick, proofglare, lastword. The great eyes are our idea out of the owner's list, picture `pictures/library/ten-devils-eyes.jpg`, shown to them, no answer yet.
-- Deadweight is finished in it (`pictures/library/deadweight-in-the-forge.jpg`). For each of the other nine: put its file on `open` in a play plan, look at it (normal, `studio`, `low`, `calm`), run "ten devils <id>".
-- A devil enters with its own clip "roar" (cue at 0.56 = the beat), else "appear". Nothing of its aura may cover face and chest until 1.8 s of it. Auras need the camera (`Zoom.eye`), or the light covers the body. Around ink devils nothing glows brighter than 0.44, and light and blast stand behind them.
+- Deadweight and Halfpast are finished in it (`pictures/library/deadweight-in-the-forge.jpg`, `halfpast-in-the-forge.jpg` beside it). For each of the other eight: put its file on `open` in a play plan, look at it (normal, `studio`, `low`, `calm`), run "ten devils <id>" and "real <id>" (the server brings it).
+- A devil enters with its own clip "roar" (cue at 0.56 = the beat), else "appear". Nothing of its aura may cover face and chest until 1.8 s of it. Auras need the camera (`Zoom.eye`), or the light covers the body. Around ink devils nothing glows brighter than 0.44, light, blast and drops stay behind them, and the white overlay is only 0.3. Weak phones have no lamps: more sun there.
 
 ## Light in Studio
 Worked out in `Canvas.luau` (shine = neon, paint = the rest, Lamp, lighting). Turn numbers there and nowhere else. `studio: true` in a play plan draws that look. Seen in the real Studio (14.2): right, no red line, 37 pictures a second, longest pause 69 ms.
