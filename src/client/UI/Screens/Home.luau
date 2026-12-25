@@ -10,7 +10,6 @@ local Rules = Shared:WaitForChild("Rules")
 local Boosts = require(Rules:WaitForChild("Boosts"))
 local Levels = require(Rules:WaitForChild("Levels"))
 local Loot = require(Rules:WaitForChild("Loot"))
-local Power = require(Rules:WaitForChild("Power"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
 local Bar = require(Parts.Bar)
@@ -20,6 +19,7 @@ local Fit = require(Parts.Fit)
 local Icon = require(Parts.Icon)
 local Link = require(Parts.Link)
 local Make = require(Parts.Make)
+local Might = require(Parts.Might)
 local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
 local Plate = require(Parts.Plate)
@@ -107,16 +107,15 @@ local function you(spread: any, clean: any, api: any)
 
 	-- power: the number everything else is about
 	local y = pad + tall + 8
-	local big = if spread.roomy then 80 else 49
-	local power = Make.text(page, "number", big, Fmt.number(view.power), C.textOnPage, { Size = at(0, w * 0.58, 0, big), Position = at(0, pad, 0, y + 7) })
-	Make.text(page, "label", 17, "Power", Page.quiet, { Size = at(0, 100, 0, 18), Position = at(0, pad + 1, 0, y) })
+	local big = if spread.roomy then 64 else 47
+	local power = Might.named(page, "Power", big, view.power, C.textOnPage, pad - 3, y)
 	local levelBox = Make.box(page, at(0, w * 0.44, 0, 64), at(0, pad + w * 0.56, 0, y + (if spread.roomy then 14 else 0)), { Name = "Level" })
 	local level = Make.text(levelBox, "number", 24, "", C.textOnPage, { Size = at(1, 0, 0, 26) })
 	local way = Bar.new(levelBox, w * 0.44, 12, at(0, 0, 0, 29), { color = C.gold, light = C.goldPale })
 	local need = Make.text(levelBox, "label", 16, "", Page.quiet, { Size = at(1, 0, 0, 17), Position = at(0, 2, 0, 43) })
 
 	-- what you hold. Each one opens the place that uses it
-	local rowY = y + (if spread.roomy then big + 16 else 68)
+	local rowY = y + (if spread.roomy then 96 else 68)
 	local rowH = if spread.roomy then 66 else h + pad - rowY
 	Plate.rule(page, at(0, pad, 0, rowY - 2), w)
 	local cells = {}
@@ -227,8 +226,9 @@ local function fight(page: Frame, api: any, view: any, w: number, h: number)
 	local name, small = math.min(if roomy then 54 else 33, (w - gw - 34) / (#Levels.name(n) * 0.275)), if roomy then 26 else 19
 	Page.loud(box, "number", small, `Level {n}`, C.white, { Size = at(0.6, 0, 0, small + 2), Position = at(0, 14, 0, 6), ZIndex = 3 })
 	Page.loud(box, "title", name, Levels.name(n), C.white, { Size = at(1, -20, 0, name), Position = at(0, 11, 1, -name - small - 9), ZIndex = 3 })
-	local word = Power.word(view.power, level.base)
-	Page.loud(box, "label", small, `Power {Fmt.number(level.base)}, {word}`, if word == "Hard" then C.hard else C.goldPale, { Size = at(1, -20, 0, small + 2), Position = at(0, 12, 1, -small - 8), ZIndex = 3 })
+	local word, color = Might.word(view.power, level.base)
+	local asks = Might.row(box, small, level.base, C.goldPale, true, { Position = at(0, 10, 1, -small * 1.14 - 7), ZIndex = 3 })
+	Make.outline(Make.word(asks, "label", small, word, color, { LayoutOrder = 3 }), C.ink, 1.6)
 	local go = Button.gold(box, "Fight", at(0, gw, 0, gh), at(1, -gw - 9, 1, -gh - 8), function()
 		api.fight()
 	end, { text = if roomy then 32 else 25, sound = "ui.slash" })

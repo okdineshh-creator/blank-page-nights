@@ -34,7 +34,7 @@ local BOOST: { [string]: { icon: string, plus: string, words: string } } = {
 	damage = { icon = "damage", plus = "+", words = "damage" }, ink = { icon = "ink", plus = "+", words = "ink" },
 	gain = { icon = "up", plus = "+", words = "power gain" }, health = { icon = "health", plus = "+", words = "health" },
 	speed = { icon = "hourglass", plus = "", words = "shorter waits" }, luck = { icon = "luck", plus = "+", words = "luck" },
-	torn = { icon = "page", plus = "+", words = "torn pages" }, ultimate = { icon = "burst", plus = "", words = "sooner ultimate" },
+	torn = { icon = "page", plus = "+", words = "torn pages" }, ultimate = { icon = "big", plus = "", words = "sooner ultimate" },
 }
 
 -- returns the number, the words and the name of the sign: "+7.5%", "torn pages", "page"

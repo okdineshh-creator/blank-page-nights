@@ -1,6 +1,6 @@
 --!strict
--- Between two waves: go home with the loot, or break the wall and meet the next wave. In the middle the seconds until
--- the last enemies come back, below it what a fall would cost. Small and at the top, because the player walks around
+-- Between two waves: go home with the loot, or walk on through the barrier that has just burst. In the middle the seconds
+-- until the last enemies come back, below it what a fall would cost. Small and at the top, because the player walks around
 -- meanwhile and picks up loot.
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -9,16 +9,16 @@ local Theme = require(Shared:WaitForChild("Theme"))
 local Rules = Shared:WaitForChild("Rules")
 local Forge = require(Rules:WaitForChild("Forge"))
 local Loot = require(Rules:WaitForChild("Loot"))
-local Power = require(Rules:WaitForChild("Power"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
 local Button = require(Parts.Button)
 local Fit = require(Parts.Fit)
 local Icon = require(Parts.Icon)
-local Keys = require(Parts.Keys)
 local Link = require(Parts.Link)
 local Make = require(Parts.Make)
+local Might = require(Parts.Might)
 local Motion = require(Parts.Motion)
+local Page = require(Parts.Page)
 local Piece = require(Parts.Piece)
 local Plate = require(Parts.Plate)
 local Ring = require(Parts.Ring)
@@ -84,8 +84,35 @@ local function risk(parent: Instance, view: any, y: number): boolean
 	return true
 end
 
-local function boss(e: any): any
-	return Content.boss[e.boss or ""] or Content.beast[e.beast or ""]
+-- what waits behind the barrier that has just burst. Nothing to press: you simply walk on, or you are told that you should not
+local function ahead(bar: Instance, view: any, e: any, size: UDim2, place: UDim2, text: number)
+	local word, color = Might.word(view.power, e.recommended or 0)
+	local plate = Plate.ink(bar, size, place, { inset = 3, gem = 6, alpha = 1 })
+	if e.shut then
+		Make.text(plate, "label", 18, e.shut, C.goldPale, { Size = at(1, -20, 1, 0), Position = at(0, 10, 0, 0), TextXAlignment = CENTER, TextWrapped = true, ZIndex = 3 })
+		return
+	end
+	local lines = Make.box(plate, UDim2.fromScale(1, 1), nil, { ZIndex = 3, Name = "Lines" })
+	Make.list(lines, false, 0, { VerticalAlignment = Enum.VerticalAlignment.Center, HorizontalAlignment = Enum.HorizontalAlignment.Center })
+	local top = Make.box(lines, at(1, 0, 0, text * 1.08), nil, { LayoutOrder = 1, Name = "Top" })
+	Make.list(top, true, 7, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
+	local low = Make.box(lines, at(1, 0, 0, text * 0.92), nil, { LayoutOrder = 2, Name = "Low" })
+	Make.list(low, true, 6, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
+	local boss = e.boss or e.beast
+	if e.weak then
+		Make.word(top, "number", text, "Too strong", C.hard)
+		Make.word(low, "label", text * 0.7, "Go home and train", C.parchment)
+	else
+		if boss then
+			Icon.draw(top, "crown", text * 0.9, C.danger, C.ink)
+		end
+		Make.word(top, "number", text, if e.next then `On to level {e.level}` elseif boss then "Boss ahead" else "Walk on", C.white, { LayoutOrder = 2 })
+		Might.row(low, text * 0.74, e.recommended or 0, color)
+		Make.word(low, "number", text * 0.74, word, color, { LayoutOrder = 2 })
+	end
+	if (e.bonus or 0) > 0 and not e.weak then
+		Page.chip(plate, `Bonus +{Fmt.percent(e.bonus)}`, C.easy, at(0.5, 0, 1, 5), 14, nil, { ZIndex = 5 })
+	end
 end
 
 function Gate.build(clean: any, _: any): ScreenGui
@@ -114,66 +141,51 @@ function Gate.build(clean: any, _: any): ScreenGui
 		if not view or not Run.area or (view.chapters and view.chapters.offer) then
 			return -- the cards of a new chapter come first
 		end
-		local first = e.back == nil
+		if e.back == nil and not e.shut then
+			return -- the first barrier of a level: its sign says everything
+		end
 		-- narrow enough to stay beside the chat, and on a phone beside the ink you own
+		local first = e.back == nil
 		local w, h, middle = Fit.pick(150, 178, 230), Fit.pick(56, 60, 64), if first then 0 else Fit.pick(62, 68, 72)
-		local box = Make.box(gui, at(0, 2 * w + middle + 20, 0, h + 40), at(0.5, 0, 0, 0), { AnchorPoint = Vector2.new(0.5, 0), Name = "Gate" })
+		local box = Make.box(gui, at(0, 2 * w + middle + 20, 0, h + 46), at(0.5, 0, 0, 0), { AnchorPoint = Vector2.new(0.5, 0), Name = "Gate" })
 		Column.join(box, h, Column.wall, true)
 		strip = box
 		local bar = Make.box(box, at(1, 0, 0, h), nil, { Name = "Buttons" })
 		local text = Fit.pick(24, 25, 27)
+		ahead(bar, view, e, at(0, w, 0, h), at(0.5, if first then -w / 2 else middle / 2 + 8, 0, 0), text)
+		if first then
+			return
+		end
 
-		local function onward()
-			Link.call(Actions, "breakWall")
+		local size, place = at(0, w, 0, h), at(0.5, -middle / 2 - 8 - w, 0, 0)
+		local function leave()
+			Link.call(Actions, "leave")
 		end
-		local function button(gold: boolean, x: number, color: Color3, words: string, sub: string, icon: string, fn: () -> ()): (TextButton, TextLabel)
-			local size, place = at(0, w, 0, h), at(0.5, x, 0, 0)
-			local b = if gold then Button.gold(bar, "", size, place, fn, { sound = "ui.slash" }) else Button.color(bar, "", size, place, color, fn)
-			local _, second = Button.lines(b, words, sub, text, { icon = icon })
-			if gold then
-				Link.spots.wall = b
-				Keys.sign(b, "wall", 24, at(1, -9, 0, 1), { AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 6 })
+		-- gold when going home is the better choice
+		local way = if e.weak then Button.gold(bar, "", size, place, leave, { sound = "ui.slash" }) else Button.color(bar, "", size, place, HOME, leave)
+		local _, kept = Button.lines(way, "Go home", "", text, { icon = "leave" })
+		Link.spots.home = way
+		local tick = clock(bar, middle, wait)
+		local function count()
+			local old = box:FindFirstChild("Risk")
+			if old then
+				old:Destroy()
 			end
-			return b, second
+			kept.Text = keep(Loot.count(State.view.bag))
+			-- with the line of the tutorial above it, a phone has no room for a third row
+			local room = not (Guide.on() and Fit.kind == "phone")
+			Column.resize(box, if room and risk(box, State.view, h + 13) then h + 43 else h)
 		end
-		-- onward
-		local next = boss(e)
-		local word = Power.word(view.power, e.recommended or 0)
-		local bonus = if (e.bonus or 0) > 0 then `, bonus +{Fmt.percent(e.bonus)}` else ""
-		local x = if first then -w / 2 else middle / 2 + 8
-		if e.shut then
-			local plate = Plate.ink(bar, at(0, w, 0, h), at(0.5, x, 0, 0), { inset = 3, gem = 6, alpha = 1 })
-			Make.text(plate, "label", 18, e.shut, C.goldPale, { Size = at(1, -20, 1, 0), Position = at(0, 10, 0, 0), TextXAlignment = CENTER, TextWrapped = true, ZIndex = 3 })
-		elseif first then
-			button(true, x, C.gold, "Break the wall", if next then next.name else `Power {Fmt.number(e.recommended or 0)}, {word}`, "wall", onward)
-		elseif e.next then
-			local usual, best = Loot.range(e.level)
-			button(true, x, C.gold, `Level {e.level}`, `Loot {usual} to {best}` .. bonus, "wall", onward)
-		elseif next then
-			button(true, x, C.gold, "Fight the boss", word .. bonus, "crown", onward)
-		else
-			button(true, x, C.gold, "Next wave", word .. bonus, "wall", onward)
-		end
-		if not first then
-			local way, kept = button(false, -middle / 2 - 8 - w, HOME, "Go home", "", "leave", function()
-				Link.call(Actions, "leave")
-			end)
-			Link.spots.home = way
-			local tick = clock(bar, middle, wait)
-			local function count()
-				local old = box:FindFirstChild("Risk")
-				if old then
-					old:Destroy()
-				end
-				kept.Text = keep(Loot.count(State.view.bag))
-				Column.resize(box, if risk(box, State.view, h + 7) then h + 37 else h)
+		count()
+		bagChanged = count
+		local line = Guide.on()
+		Motion.each(box, function()
+			tick(math.max(0, e.back - Workspace:GetServerTimeNow()))
+			if Guide.on() ~= line then
+				line = Guide.on()
+				count()
 			end
-			count()
-			bagChanged = count
-			Motion.each(box, function()
-				tick(math.max(0, e.back - Workspace:GetServerTimeNow()))
-			end)
-		end
+		end)
 	end
 
 	local function on(event: string, fn: (any) -> ())
@@ -194,11 +206,6 @@ function Gate.build(clean: any, _: any): ScreenGui
 			end)
 		else
 			show(e)
-		end
-	end)
-	on("barrier", function(e)
-		if e.crack == 3 then
-			hide()
 		end
 	end)
 	for _, event in { "round", "leave", "over" } do

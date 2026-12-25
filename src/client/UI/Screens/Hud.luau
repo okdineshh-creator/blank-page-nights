@@ -304,9 +304,11 @@ local function corner(gui: Instance, clean: any, api: any): (boolean) -> ()
 	local sway: Tween? = nil
 	local function update()
 		local view = State and State.view
-		leave.button.Visible = Run ~= nil and Run.area ~= nil
-		bag(Run ~= nil and Run.area ~= nil)
-		auto.button.Visible = Run ~= nil and Run.area ~= nil and Ready.auto(view)
+		local away = Run ~= nil and Run.area ~= nil and not Link.first
+		book.button.Visible = not Link.first
+		leave.button.Visible = away
+		bag(away)
+		auto.button.Visible = away and Ready.auto(view)
 		local now = Run ~= nil and Run.auto == true
 		if now ~= on then
 			on = now
