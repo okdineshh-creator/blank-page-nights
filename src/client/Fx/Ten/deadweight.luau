@@ -445,25 +445,10 @@ local function swallowed(t: number, c: any, at: CFrame, foe: any): CFrame?
 	local heavy = foe.boss or (foe.rig and (foe.rig.height or 0) > 9)
 	local lean = Ease.smooth(Ease.at(t, 2.9 + 0.4 * a, 3.9 + 0.4 * a))
 	-- For the one whose scene it is, nobody stands between the camera and the one it looks at: whoever does floats a little aside
-	local clear = if c.mine == false then 0 else 1 - Ease.smooth(Ease.at(t, 12.5, DONE))
+	local clear = 1 - Ease.smooth(Ease.at(t, 12.5, DONE))
 	local eye = shot(t, c)
 	local function aside(p: Vector3): Vector3
-		local way = Vector3.new(f.X - eye.X, 0, f.Z - eye.Z)
-		local long = way.Magnitude
-		way = way.Unit
-		local off = Vector3.new(p.X - eye.X, 0, p.Z - eye.Z)
-		local along = off:Dot(way)
-		if along > long - 1 or along < -6 then
-			return p
-		end
-		local right = Vector3.new(-way.Z, 0, way.X)
-		local wide = off:Dot(right)
-		local want = 3.4 + 2.1 * U * math.max(0, along) / long
-		local most = want * 1.8
-		if math.abs(wide) >= most then
-			return p
-		end
-		return p + right * ((if wide < 0 then -1 else 1) * (want + math.abs(wide) * (most - want) / most) - wide) * clear
+		return X.aside(c, CFrame.new(p), eye, f.Position, U, clear).Position
 	end
 	if heavy then
 		if t > HIT + 0.8 then
@@ -503,6 +488,7 @@ Deadweight["deadweight.ultimate"] = {
 			return base(c), U
 		end,
 		camera = shot,
+		cut = true, -- the last shot looks at it from the front
 		dim = function(t: number): number
 			return 0.4 * Ease.at(t, 0, 0.5) * (1 - 0.6 * Ease.at(t, HIT, HIT + 0.3)) * (1 - Ease.at(t, 12, DONE))
 		end,

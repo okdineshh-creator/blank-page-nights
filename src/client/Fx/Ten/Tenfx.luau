@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Ten = require(ReplicatedStorage.Shared.Looks.Ten)
 local S = require(script.Parent.Parent.Common.Shapes)
+local Steps = require(script.Parent.Parent.Beasts.Steps)
 local Ease = Kit.Ease
 local rand, rad = Ease.rand, math.rad
 local sin, cos = math.sin, math.cos
@@ -37,8 +38,8 @@ end
 
 -- ───── comic lines ─────
 -- White wedges that point from the edge of the picture to its middle, for whoever the moment belongs to. t: seconds since the
--- blow, long: how long they stay. mid: where on the picture they point, -1 to 1
-function T.lines(d: D, c: any, t: number, long: number, power: number?, mid: Vector2?)
+-- blow, long: how long they stay. mid: where on the picture they point, -1 to 1. ink: black ones, for a world that has turned white
+function T.lines(d: D, c: any, t: number, long: number, power: number?, mid: Vector2?, ink: boolean?)
 	if t < 0 or t >= long or c.mine == false or c.calm then
 		return
 	end
@@ -63,7 +64,7 @@ function T.lines(d: D, c: any, t: number, long: number, power: number?, mid: Vec
 		local shift = Vector3.new(at.X * wide, at.Y * high, 0)
 		local from = eye * (p + Vector3.new(0, 0, -far))
 		local to = eye * (q + shift * 0.8 + Vector3.new(0, 0, -far))
-		d:lick(from, from:Lerp(to, 0.33), from:Lerp(to, 0.66), to, high * (0.028 + 0.055 * rand(i * 7 + seed)), 0, RIM, SOLID, math.min(1, fade * 1.4), "hard")
+		d:lick(from, from:Lerp(to, 0.33), from:Lerp(to, 0.66), to, high * (0.028 + 0.055 * rand(i * 7 + seed)), 0, if ink then Ten.BLACK else RIM, SOLID, math.min(1, fade * 1.4), if ink then "ink" else "hard")
 	end
 end
 
@@ -78,8 +79,9 @@ function T.glow(d: D, at: Vector3, r: number, alpha: number)
 end
 
 -- The light goes out of the world behind a place, for the one who looks through a scene's camera: black veils across the whole
--- picture, one behind the other, so that no edge is seen where they stand on the ground. behind: how far behind the place
-function T.veil(d: D, c: any, at: Vector3, behind: number, alpha: number)
+-- picture, one behind the other, so that no edge is seen where they stand on the ground. behind: how far behind the place.
+-- color: another one than black, for those who are black themselves
+function T.veil(d: D, c: any, at: Vector3, behind: number, alpha: number, color: Color3?)
 	if alpha < 0.02 or c.mine == false then
 		return
 	end
@@ -89,7 +91,52 @@ function T.veil(d: D, c: any, at: Vector3, behind: number, alpha: number)
 	for i = 1, if d.low then 1 else 3 do
 		local spot = eye.Position + look * (deep + behind * (0.7 + 0.55 * i))
 		local each = if d.low then alpha else 1 - (1 - alpha) ^ (1 / 3)
-		d:box(CFrame.lookAt(spot, spot - look, eye.UpVector), Vector3.new(560, 340, 0.1), NIGHT, each)
+		d:box(CFrame.lookAt(spot, spot - look, eye.UpVector), Vector3.new(560, 340, 0.1), color or NIGHT, each)
+	end
+end
+
+-- The world turns white for a moment, like the negative of a photograph: a white circle opens behind a place until it fills the
+-- picture (x), and the night comes back through it the same way (y). Whoever stands in front of it stays as dark as he is.
+-- behind: how far behind the place. floor: the height of the ground, which turns white with it
+function T.lens(d: D, c: any, at: Vector3, behind: number, x: number, y: number, floor: number?, alpha: number?)
+	if x <= 0 or y >= 1 then
+		return
+	end
+	local a = (alpha or 1) * (if c.calm then 0.4 else 1)
+	local eye: CFrame = d.eye
+	local way = at - eye.Position
+	local deep = math.max(2, way.Magnitude)
+	way = way.Unit
+	local camera = Workspace.CurrentCamera
+	local size = if camera then camera.ViewportSize else Vector2.new(16, 9)
+	-- how far it is from the middle of the picture to a corner of it, one stud away
+	local wide = math.tan(rad((if camera then camera.FieldOfView else 60) / 2)) * math.sqrt(1 + (size.X / math.max(1, size.Y)) ^ 2) * 1.25
+	local function round(far: number): CFrame
+		local spot = eye.Position + way * far
+		return CFrame.lookAt(spot, eye.Position) * CFrame.Angles(rad(90), 0, 0)
+	end
+	if c.mine ~= false then
+		local far = deep + behind
+		local out, hole = wide * far * x, wide * far * y
+		d:ring(round(far), out, out - hole, WHITE, a)
+	end
+	if floor then
+		local r = 70 * x
+		d:ring(Vector3.new(at.X, floor, at.Z), r, r * (1 - y), WHITE, 0.72 * a)
+	end
+	-- the edge of the glass, in front of everything
+	for _, k in { x, y } do
+		if k > 0 and k < 1 then
+			local near = if c.mine == false then deep else 4
+			d:ring(round(near), (if c.mine == false then 20 else wide * near) * k, near * 0.012, PURE, 1)
+		end
+	end
+end
+
+-- The ground of a scene, dark and smooth, for the one who looks through its camera
+function T.floor(d: D, c: any, at: Vector3, r: number, color: Color3, alpha: number)
+	if alpha > 0.02 and c.mine ~= false then
+		d:disc(at, r, color, alpha)
 	end
 end
 
@@ -109,7 +156,7 @@ end
 
 -- ───── the hole ─────
 -- A ball of nothing with a white rim, a veil round it and a red ring that circles it. r: how large. turn: how far the ring has come
-export type Orb = { alpha: number?, halo: number?, ring: number?, turn: number?, lean: number?, glow: number?, arc: number?, rim: number?, twin: boolean? }
+export type Orb = { alpha: number?, halo: number?, ring: number?, turn: number?, lean: number?, glow: number?, arc: number?, rim: number?, twin: boolean?, plain: boolean? } -- plain: its ring is white, for those who have no red
 function T.orb(d: D, c: any, at: Vector3, r: number, o: Orb)
 	local alpha = o.alpha or 1
 	if r < 0.05 or alpha < 0.02 then
@@ -151,8 +198,8 @@ function T.orb(d: D, c: any, at: Vector3, r: number, o: Orb)
 	local ring = o.ring or 1.7
 	if ring > 0 then
 		local own = face * CFrame.Angles(0, o.lean or 0.6, 0) * CFrame.Angles(rad(38), 0, 0) * CFrame.Angles(0, o.turn or 0, 0)
-		d:ring(own, r * ring, r * 0.075, RED, alpha, o.arc or 285)
-		d:ring(own * CFrame.new(0, -0.01, 0), r * ring * 1.02, r * 0.14, PINK, 0.3 * alpha, o.arc or 285)
+		d:ring(own, r * ring, r * 0.075, if o.plain then PURE else RED, alpha, o.arc or 285)
+		d:ring(own * CFrame.new(0, -0.01, 0), r * ring * 1.02, r * 0.14, if o.plain then WHITE else PINK, 0.3 * alpha, o.arc or 285)
 	end
 	d:light(at, WHITE, r * 6, (o.glow or 0.8) * alpha)
 end
@@ -596,6 +643,53 @@ function T.crown(d: D, at: Vector3, r: number, high: number, alpha: number, seed
 	d:ring(at + UP * 0.04, r, r * 0.3, WHITE, alpha * 0.26)
 end
 
+-- White chips of something flat that burst out of a place and stay in the air: they fly fast, slow down and sink. h: seconds since
+-- then. flat: they begin in the disc of this frame (its y looks out of it), r wide, otherwise at one point
+export type Chips = { n: number, size: number, speed: number, seed: number, life: number, flat: CFrame?, r: number?, sink: number?, up: number?, color: Color3?, thin: number? }
+function T.chips(d: D, at: Vector3, h: number, o: Chips)
+	if h < 0 or h >= o.life then
+		return
+	end
+	local go = 1 - math.exp(-5 * h)
+	for i = 1, if d.low then math.ceil(o.n * 0.4) else o.n do
+		local a, b, e = rand(i * 3 + o.seed), rand(i * 7 + o.seed), rand(i * 13 + o.seed)
+		local turn = (i + a) / o.n * TAU
+		local from, dir = at, (T.round(turn) * (0.5 + 0.8 * b) + UP * ((o.up or 0.5) * (1.6 * e - 0.4))).Unit
+		if o.flat then
+			local out = o.flat:VectorToWorldSpace(T.round(turn))
+			from = at + out * (o.r or 1) * math.sqrt(b)
+			dir = (out + o.flat.UpVector * (e - 0.5) * 1.6).Unit
+		end
+		local p = from + dir * o.speed * (0.35 + 0.75 * e) * go * 0.4 - UP * (o.sink or 2) * h * h
+		local size = o.size * (0.4 + 0.9 * a) * (1 - Ease.at(h, o.life * 0.6, o.life) ^ 2)
+		if size > 0.03 then
+			local spin = go * 5 + h
+			d:box(CFrame.new(p) * CFrame.Angles(spin * a + i, spin * b + i * 2, spin * e), Vector3.new(size, size * (0.6 + 0.7 * b), size * (o.thin or 0.1)), o.color or PURE, 1, "neon")
+		end
+	end
+end
+
+-- ───── the scene of an ultimate ─────
+-- where a devil stands in it: among the enemies, on the side of its player, and never on top of him. It looks at them
+function T.base(c: any): CFrame
+	local f = Steps.stage(c)
+	if not c.back then
+		local far = Vector3.new(c.root.Position.X - c.to.X, 0, c.root.Position.Z - c.to.Z).Magnitude
+		c.back = if far < 17 then math.clamp(far + 6.5, 13, 22) else math.min(far - 7, 16)
+	end
+	return f * CFrame.new(0, 0, c.back)
+end
+
+-- Its camera, seen from the feet of the devil: x to its right (the left of the picture), y up, z in front of it. u: one of its own
+-- measures in studs. Returns a place, and a view: where the eye is, where it looks, how wide, how tilted in degrees
+function T.film(c: any, f: CFrame, u: number): ((number, number, number) -> Vector3, (Vector3, Vector3, number, number?) -> (Vector3, Vector3, number, number))
+	return function(x: number, y: number, z: number): Vector3
+		return (f * CFrame.new(x * u, y * u, -z * u)).Position
+	end, function(eye: Vector3, look: Vector3, fov: number, roll: number?): (Vector3, Vector3, number, number)
+		return T.within(c, eye), look, fov, rad(roll or 0)
+	end
+end
+
 -- the circle that is fought in: its middle, and nobody's camera leaves it
 function T.within(c: any, eye: Vector3, edge: number?): Vector3
 	local mid: Vector3? = c.centre
@@ -611,7 +705,57 @@ function T.within(c: any, eye: Vector3, edge: number?): Vector3
 	return Vector3.new(mid.X + flat.X, eye.Y, mid.Z + flat.Z)
 end
 
+-- For the one whose scene it is, nobody stands between the camera and the one it looks at. at: where an enemy stands; eye: the camera;
+-- whom: the feet of the devil; u: one of its own measures in studs. Whoever is in the way stands a little aside, by `clear` (0 to 1)
+function T.aside(c: any, at: CFrame, eye: Vector3, whom: Vector3, u: number, clear: number?): CFrame
+	local way = Vector3.new(whom.X - eye.X, 0, whom.Z - eye.Z)
+	local long = way.Magnitude
+	if c.mine == false or long < 1 then
+		return at
+	end
+	way = way.Unit
+	local off = Vector3.new(at.X - eye.X, 0, at.Z - eye.Z)
+	local along = off:Dot(way)
+	if along > long - 1 or along < -6 then
+		return at
+	end
+	local right = Vector3.new(-way.Z, 0, way.X)
+	local wide = off:Dot(right)
+	local want = 3.4 + 2.1 * u * math.max(0, along) / long
+	local most = want * 1.8
+	if math.abs(wide) >= most then
+		return at
+	end
+	return at + right * ((if wide < 0 then -1 else 1) * (want + math.abs(wide) * (most - want) / most) - wide) * (clear or 1)
+end
+
 -- ───── things that hold an enemy ─────
+-- Time stands still for this enemy: what you see of it stays where it was, in the middle of its step, even if the blow that holds it
+-- has already killed it. Call it for as long as that lasts, and T.wait for those that the fight has let go of
+function T.stop(c: any, at: CFrame, foe: any): CFrame
+	local list = c.stopped
+	if not list then
+		list = {}
+		c.stopped = list
+	end
+	local one = list[foe]
+	if not one then
+		one = { at = at, rig = foe.rig }
+		list[foe] = one
+	end
+	if one.rig and one.rig.freeze then
+		one.rig:freeze(0.07)
+	end
+	return one.at
+end
+function T.wait(c: any)
+	for _, one in c.stopped or {} do
+		if one.rig and one.rig.freeze then
+			one.rig:freeze(0.07)
+		end
+	end
+end
+
 -- where a lifted enemy hangs: `up` studs over its place, drawn `near` (0 to 1) towards a point, its head leaning to it
 function T.hang(at: CFrame, up: number, to: Vector3, near: number, lean: number, wobble: number): CFrame
 	local p = at.Position

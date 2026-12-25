@@ -342,7 +342,7 @@ local function launch(self: Fight, blow: Blow, lead: number, step: number?, dept
 		if count > 1 then
 			-- a flock spreads over everyone in reach and comes back to the first target
 			local order, skip = { target }, { [target.id] = true }
-			while #order < count do
+			while #order < count and not attack.same do
 				local other = nearest(self, tx, tz, 40, skip)
 				if not other then
 					break
