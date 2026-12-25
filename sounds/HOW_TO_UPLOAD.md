@@ -44,7 +44,20 @@ Uploading is free. Roblox allows 100 audio uploads in 30 days, or 2,000 with an 
 | `bpn-music-6` | 5:49 | Paperwood and Kiln Deep (calm, fight, boss), the Endless Library |
 | `bpn-music-7` | 6:35 | Saltstair, Kite Reach and Mirrorwinter (calm, fight, boss) |
 
-If a file is missing, the game still runs. Without `bpn-effects-5` or `bpn-effects-6` older sounds of ours stand in for theirs, without another file its sounds are silent.
+If a file is missing, the game still runs. Older sounds of ours or Roblox's own plain sounds stand in for it, and Output names the file.
+
+## Then listen: what nobody has tested yet
+
+Everything was measured on a test machine. Nobody has heard or seen it in Studio or on a phone. Three minutes are enough, in this order:
+
+1. **Loudness.** Play one level with its boss. Too loud or too quiet? Open Settings, move **Music** and **Sounds** until it feels right and send Claude the two numbers. They become the standard for everybody.
+2. **Steps.** Walk a little. You should hear one kind of footstep, not Roblox's own on top.
+3. **The big blow.** Use an ultimate of a strong beast. Just before its greatest blow the world falls silent for a moment.
+4. **The forge.** Forge once by hand. The fire and the pressure should grow with what your hands do, and end in the burst.
+5. **Weak phones.** In Settings choose **Effects: Light** and switch **Bright flashes** off, then fight once more. No white flash, and everything still easy to read.
+6. **Later, on a real phone.** How many pictures per second in a big fight, once with Full and once with Light? Does the first hit after joining have its sound?
+
+If Output shows a line that begins with "The sound file", send it to Claude: it names a file that Roblox refused.
 
 ## For whoever changes a sound
 
