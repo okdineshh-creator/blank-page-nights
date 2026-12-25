@@ -183,7 +183,7 @@ Actions.chooseClan("lanternMoths")
 sim:run(1)
 sim:need("StarterPlayer/StarterPlayerScripts/Client/Library").stop()
 local People = sim:need("ServerScriptService/Server/Systems/People")
-People.get(player).profile.might = 3e4 -- strong enough to get through, not so strong that the walls fall by themselves
+People.get(player).profile.might = 9e4 -- strong enough to get through standing still
 People.changed(People.get(player))
 Actions.setting("effects", "light")
 sim:run(6)

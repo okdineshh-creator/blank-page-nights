@@ -128,6 +128,38 @@ end
 stand(0, 70)
 sim:run(1)
 
+-- after the first forge the camera looks through the forge hut: the hut makes room, and stands there again when nobody needs it to
+local fire, smithy = model.chimewick.Spots.forgeFire.CFrame.Position, nil
+for _, group in model.chimewick.Main:GetChildren() do
+	for _, d in group:GetChildren() do
+		if d:IsA("BasePart") and d.Material == roblox.Enum.Material.Neon and (d.CFrame.Position - fire).Magnitude < 3 then
+			smithy = group
+		end
+	end
+end
+local function hut() -- how many of its pieces above the paving can be seen, of how many
+	local seen, all = 0, 0
+	for _, d in smithy:GetChildren() do
+		if d:IsA("BasePart") and d.Transparency < 1 and d.CFrame.Position.Y > 2 then
+			local set, how = pcall(function()
+				return d.LocalTransparencyModifier
+			end)
+			seen, all = seen + (if set and how > 0.9 then 0 else 1), all + 1
+		end
+	end
+	return seen, all
+end
+local front = model.chimewick.Spots.forge.CFrame * Vector3.new(0, 0, -5)
+local before, pieces = hut()
+stand(front.X, front.Z)
+sim:run(1)
+local during = hut()
+stand(0, 70)
+sim:run(1)
+local after = hut()
+print(`the forge hut: {before} of {pieces} pieces, {during} while it stands before the camera, {after} afterwards`)
+assert(pieces > 10 and before == pieces and during == 0 and after == pieces, "the forge hut does not make room for the camera")
+
 -- the first fight of the game slows down for its lessons: the scenery slows down with it and goes on without a jump
 local Tempo = client("Tempo")
 local function drifted(rate, seconds)

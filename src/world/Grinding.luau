@@ -1,7 +1,8 @@
 --!strict
--- Power Level Grinding: a stepped hill of old stone. Each step is one level with a row of eight stations, four free ones left
--- of the stairs and four for Robux right of them. The Rebirth Bell hangs on the top, with a station for every rebirth.
--- What a station is and pays is in Rules/Yard. Phones write the names on the stairs and stand the targets on the pads.
+-- Power Level Grinding: a stepped hill of old stone. A level has two steps: its four free stations, and behind and above
+-- them its four for Robux. The Rebirth Bell hangs on the top, with a station for every rebirth.
+-- The stone is bare here. What a station is and pays is in Rules/Yard, and every phone builds those that its player has
+-- reached (Controllers/Stands), so nobody sees a heap of stations that are closed anyway.
 local Kit = require(script.Parent.Kit)
 local Land = require(script.Parent.Land)
 local Relic = require(script.Parent.Relic)
@@ -11,14 +12,14 @@ type W = Kit.Kit
 local Grinding = {}
 
 -- the hill in its own numbers: +z goes up the hill, +x is the left side for somebody who walks in
-local LEVELS, RISE, DEEP, RUN = 6, 7, 22, 9 -- steps, how high and deep each is, and how far its stairs reach out
+local STEPS, RISE, DEEP, RUN = 6, 7, 22, 9 -- how many, how high and deep each is, and how far its stairs reach out
 local FIRST = 10 -- where the first step begins
 local WIDE = 132
 local LANE = 8 -- half the width of the stairs
-local TOP = FIRST + LEVELS * DEEP
-local ROW = { 16, 30, 44, 58, -58, -44, -30, -16 } -- the first free one and the golden one stand beside the stairs
+local TOP = FIRST + STEPS * DEEP
+-- where the stations of a step stand, the weakest on the left. Those for Robux look out between the free ones in front of them
+local ROWS = { { 46, 18, -18, -46 }, { 57, 32, -32, -57 } }
 local AHEAD = 7 -- the beast's place, counted from the front edge of a step
-local REACH = 8 -- the target stands this far behind it, as in Rules/Yard
 
 -- the ground the hill needs, for the land under it and the trees around it: x, z -> how far outside. In the town's own numbers
 Grinding.at = { x = 104, z = 84 }
@@ -26,63 +27,17 @@ function Grinding.outside(x: number, z: number): number
 	return Land.box(x, z, 84, 104 + TOP + 40, 17, 151, 8)
 end
 
--- two colours for each level: the magic of the land where it is fought
-local MAGIC = { { "FFB03C", "FFD488" }, { "46CE86", "A4F0C4" }, { "FF5A24", "FF9A66" }, { "22BCCC", "8CECF4" }, { "7C6AF6", "B8ACFF" }, { "7CCAF4", "C8EEFF" } }
+-- the colour of each level: the magic of the land where it is fought
+local MAGIC = { "FFB03C", "46CE86", "FF5A24" }
 
 local function palette(w: W)
 	for i, m in MAGIC do
-		w:palette({ ["court" .. i] = m[1] .. " light neon", ["court" .. i .. "Pale"] = m[2] .. " light neon", ["cloth" .. i] = m[1] .. " cloth fabric" })
+		w:palette({ ["court" .. i] = m .. " light neon", ["cloth" .. i] = m .. " cloth fabric" })
 	end
 	w:palette({
 		stepWall = "4E4C52 wall darkblocks", stepWallB = "5E5B60 wall darkblocks", stepFloor = "77736C path slate", stepFloorB = "86817A path limestone", stepTrim = "A39C8E trim limestone",
-		padIron = "56687E trim metal", padSilver = "B9C2D4 trim metal", padRuby = "8E1C30 trim metal", padGold = "D6A23A light metal", padGoldPale = "FFE3A0 light neon", carpet = "8E1E2C cloth fabric",
+		padGold = "D6A23A light metal", padGoldPale = "FFE3A0 light neon",
 	})
-end
-
--- ───────────── stations ─────────────
-
-local METAL = { "padIron", "padSilver", "padRuby", "padGold" }
-
-local function mark(w: W, name: string)
-	w:mark(name, 0, 0, AHEAD, { 11, 0.2, 9 }, 180)
-end
-
--- a round of worn stone where the target stands, and a plate for the beast. x = 0 is the middle, z = 0 the edge of the step
-local function free(w: W)
-	w:post(10.6, 0.5, 0, -0.14, AHEAD + REACH, "stepTrim", { shade = false })
-	w:fine(function()
-		w:post(8.8, 0.5, 0, 0, AHEAD + REACH, "stepFloor", { shade = false })
-		w:on(8.6, 0.34, 0.5, 0, 0, AHEAD - 5, "stepTrim", { shade = false })
-	end)
-end
-
--- the same in metal, higher and with lamps, so that it is seen from the arch
-local function bought(w: W, k: number, lit: boolean)
-	local metal, best = METAL[k], k == #METAL
-	local wide, high = if best then 12.4 else 11, if best then 4.4 else 2.6
-	w:post(wide, 0.8, 0, -0.1, AHEAD + REACH, metal, { shade = false })
-	for side = -1, 1, 2 do
-		w:put(side * 5.6, 0, 1.6, 0, function()
-			w:on(1.5, high, 1.5, 0, 0, 0, "stepWall")
-			w:fine(function()
-				w:on(1.9, 0.5, 1.9, 0, high, 0, metal)
-				w:on(0.6, 0.36, 8.6, 0, 0, AHEAD - 2.6, metal, { shade = false })
-			end)
-			if best then
-				w:box(0.9, 0.9, 0.9, 0, 5.8, 0, "padGoldPale", { r = { 45, 0, 45 }, shade = false })
-			end
-		end)
-	end
-	w:fine(function()
-		w:post(wide - 1.4, 0.9, 0, 0, AHEAD + REACH, "stepWall", { shade = false })
-		if best then
-			w:on(11.2, 0.3, 0.6, 0, 0, 1.6, metal, { shade = false })
-		end
-	end)
-	if best and lit then
-		w:light(0, 7, AHEAD, "padGoldPale", 22, 1)
-		w:motes(9, 8, 9, 0, 5, AHEAD + REACH, 4)
-	end
 end
 
 -- ───────────── the steps ─────────────
@@ -126,7 +81,7 @@ local function stairs(w: W, i: number, glow: string, lit: boolean)
 	end
 end
 
--- One step with its wall, floor and edge. i counts from the bottom; its stations are numbered through all levels.
+-- One step with its wall, floor and edge. i counts from the bottom.
 local function step(w: W, i: number, z: number, deep: number, glow: string)
 	local half = WIDE / 2
 	w:on(WIDE, RISE * i + 1, deep, 0, -1, z + deep / 2, "stepWall", { solid = true, shade = true })
@@ -144,7 +99,7 @@ local function step(w: W, i: number, z: number, deep: number, glow: string)
 	-- the wall under the edge, behind the row below
 	w:put(0, RISE * (i - 1), z, 0, function()
 		w:fine(function()
-			for _, x in { 23, 37, 51 } do -- between the stations below
+			for _, x in { 20, 44, 62 } do
 				for side = -1, 1, 2 do
 					w:on(1.8, RISE - 0.5, 1, side * x, 0, -0.4, "stepWallB")
 				end
@@ -227,33 +182,30 @@ function Grinding.build(w: W, bell: () -> ())
 		-- the ground in front of the hill, where "Grind" brings you
 		w:on(WIDE, 0.6, 24, 0, -0.5, -4, "stepFloorB", { shade = false })
 		w:mark("Grind", 0, 0, -6, { 8, 0.2, 8 }, 180)
-		for i = 1, LEVELS do
-			local z = FIRST + (i - 1) * DEEP
-			step(w, i, z, DEEP, "court" .. i)
-			ends(w, i, "cloth" .. i)
-			for k, x in ROW do
-				w:put(x, RISE * i, z, 0, function()
-					if k <= 4 then
-						free(w)
-					else
-						bought(w, k - 4, i == 1)
-					end
-					mark(w, string.format("Station%02d", (i - 1) * #ROW + k))
-				end)
-			end
+		local function station(name: string, x: number)
+			w:mark(name, x, 0, AHEAD, { 11, 0.2, 9 }, 180)
+		end
+		for i = 1, STEPS do
+			local z, level = FIRST + (i - 1) * DEEP, (i + 1) // 2
+			step(w, i, z, DEEP, "court" .. level)
+			ends(w, i, "cloth" .. level)
+			w:put(0, RISE * i, z, 0, function()
+				local row = ROWS[(i - 1) % #ROWS + 1]
+				for k, x in row do
+					station(string.format("Station%02d", (i - 1) * #row + k), x)
+				end
+			end)
 		end
 		-- the top: the bell in the middle of its light, two stations of the rebirths on each side, the old sword behind it
-		step(w, LEVELS + 1, TOP, 40, "homeGlow")
-		w:put(0, RISE * (LEVELS + 1), TOP, 0, function()
+		step(w, STEPS + 1, TOP, 40, "homeGlow")
+		w:put(0, RISE * (STEPS + 1), TOP, 0, function()
 			w:put(0, 0, 21, 0, bell)
 			w:cyl(3.4, 90, 0, 45, 21, "homePale", { a = 0.1, shade = false })
-			for k, x in { 40, 24, -24, -40 } do
-				w:put(x, 0, 4, 0, function()
-					free(w)
-					w:on(9.6, 0.3, 0.5, 0, 0.1, AHEAD - 5, "homeGlow", { shade = false })
-					mark(w, "StationR" .. k)
-				end)
-			end
+			w:put(0, 0, 4, 0, function()
+				for k, x in { 46, 25, -25, -46 } do
+					station("StationR" .. k, x)
+				end
+			end)
 			w:put(0, -8, 37, 14, function()
 				Relic.sword(w, 84, "sealLight")
 			end, 4, 3)
