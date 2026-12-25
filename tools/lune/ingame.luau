@@ -469,6 +469,50 @@ elseif mode == "robe" then
 			sim:run(0.1, 1 / 30)
 		end
 	end
+elseif mode == "fit" then
+	-- the robe on avatars of other shapes: slim ones, tall ones, a head that sits deep between the shoulders (tools/lune/bodies)
+	--   lune run tools/lune/ingame -- fit <scene.json> <clan> <ranks> <bodies or all> <views: back,front,side,game> [fine=2] [bond=3]
+	local Rigs, Kit = sim:need(CLIENT .. "Controllers/Rigs"), sim:need("ReplicatedStorage/Shared/Kit")
+	local ROBES = "ReplicatedStorage/Shared/Looks/Robes/"
+	local robe, marks = sim:need(ROBES .. "robe"), sim:need(ROBES .. "bond")
+	local Bodies = require("./bodies")(sim.env, Kit)
+	local fine, stage = 3, 0
+	for i = #args, 3, -1 do
+		local key, value = string.match(args[i], "^(%a+)=(%d)")
+		if key then
+			fine, stage = if key == "fine" then tonumber(value) else fine, if key == "bond" then tonumber(value) else stage
+			table.remove(args, i)
+		end
+	end
+	local VIEWS = { -- camera, where it looks, opening. All in parts of the body's height
+		back = { 0.22, 1.5, 1.9, 0.62, 34 }, front = { 0.6, 0.95, -1.7, 0.62, 34 }, side = { 1.9, 0.9, 0.3, 0.6, 34 }, game = { 0, 2.46, 3.4, 1.05, 70 },
+	}
+	local names = if (args[5] or "all") == "all" then Bodies.order else string.split(args[5], ",")
+	local views = string.split(args[6] or "back,front", ",")
+	local _, ranks = string.gsub(args[4] or "1", "%d+", "")
+	scene.columns, scene.size = #names * ranks, { 420, 520 }
+	for _, view in views do
+		for rank in string.gmatch(args[4] or "1", "%d+") do
+			for _, name in names do
+				local body = Bodies.list[name]
+				local s = Bodies.figure(`{name} {args[3]} {rank} {fine} {stage}`, body)
+				robe(s, { clan = args[3] or "lanternMoths", rank = tonumber(rank), fine = fine, body = body })
+				if stage > 0 then
+					marks(s, { stage = stage, fine = fine, body = body, main = roblox.Color3.fromHex("FF7A2E"), light = roblox.Color3.fromHex("FFD98A"), wing = "skin" })
+				end
+				local you = Rigs.build(s:finish(), { at = CFrame.new(), detail = 3, colour = 1 })
+				local v, high = VIEWS[view], Bodies.height(body)
+				local eye, to = { v[1] * high, v[2] * high, v[3] * high }, { 0, v[4] * high, 0 }
+				for _ = 1, 45 do
+					look(eye, to, v[5])
+					sim:run(1 / 30, 1 / 30)
+				end
+				shoot(`{name} {rank}`, look(eye, to, v[5]))
+				you:Destroy()
+				sim:run(0.1, 1 / 30)
+			end
+		end
+	end
 elseif mode == "cape" then
 	-- the cape in motion: stands, walks a bend, runs, turns round, dashes, stops, jumps, spins (tools/lune/course)
 	--   lune run tools/lune/ingame -- cape <scene.json> saltHerons 6 film | 1.2 3 5   (clan, rank, then seconds)   [on=x,z,degrees] on the square   [close] [fps=30]
