@@ -100,14 +100,21 @@ end
 -- way = the direction they come from. words are left out where there is no room for them
 local function point(gui: Instance, target: GuiObject, way: Vector2, words: string?): Frame
 	local box = Make.box(gui, UDim2.fromScale(1, 1), nil, { Name = "Pointer" })
-	local place = Burst.placeOf(gui, target)
-	local wide = if way.X == 0 then target.AbsoluteSize.Y else math.max(target.AbsoluteSize.X, target.AbsoluteSize.Y)
+	local tip = Make.box(box, UDim2.new(), nil, { Name = "Tip" }) -- the edge of the button
+	local wide, place = 0, UDim2.new()
 	local function off(units: number): UDim2
-		local far = wide / 2 + px(units)
-		return place + UDim2.fromOffset(way.X * far, way.Y * far)
+		return UDim2.fromOffset(way.X * px(units), way.Y * px(units))
 	end
+	-- a button often still grows when its step begins, so the pointer stays at its edge
+	local function follow()
+		local size = target.AbsoluteSize
+		wide = if way.X == 0 then size.Y else math.max(size.X, size.Y)
+		place = Burst.placeOf(gui, target)
+		tip.Position = place + UDim2.fromOffset(way.X * wide / 2, way.Y * wide / 2)
+	end
+	follow()
 	for i, size in { 25, 17, 11 } do
-		local gem = Plate.gem(box, off(8 + i * 17), size, if i == 1 then C.gold else C.goldPale, { ZIndex = 5 - i, Name = "Drop" })
+		local gem = Plate.gem(tip, off(8 + i * 17), size, if i == 1 then C.gold else C.goldPale, { ZIndex = 5 - i, Name = "Drop" })
 		Make.stroke(gem, C.ink, 2.4)
 		task.delay(0.12 * (3 - i), function()
 			if gem.Parent then
@@ -117,19 +124,22 @@ local function point(gui: Instance, target: GuiObject, way: Vector2, words: stri
 	end
 	if words then
 		-- the words stay on the screen, whichever corner the button sits in
-		local bubble = Make.box(box, at(0, 20, 0, 36), nil, { BackgroundColor3 = C.pageWhite, AutomaticSize = Enum.AutomaticSize.X, ZIndex = 6, Name = "Words" })
+		local bubble = Make.box(tip, at(0, 20, 0, 36), nil, { BackgroundColor3 = C.pageWhite, AutomaticSize = Enum.AutomaticSize.X, ZIndex = 6, Name = "Words" })
 		Make.corner(bubble, 6)
 		Make.stroke(bubble, C.ink, 2.6)
 		Make.pad(bubble, 13, 0, 13, 0)
 		Make.word(bubble, "number", 23, words, C.ink, { Size = UDim2.new(0, 0, 1, 0) })
-		local screen, spot = Fit.w * Fit.unit, off(75)
-		local edge = if spot.X.Offset > screen - px(80) then 1 elseif spot.X.Offset < px(80) then 0 else 0.5
-		bubble.AnchorPoint = Vector2.new(edge, 0.5)
-		bubble.Position = UDim2.fromOffset(if edge == 1 then math.min(screen - px(6), spot.X.Offset + wide / 2) elseif edge == 0 then px(8) else spot.X.Offset, spot.Y.Offset)
+		local screen, spot = Fit.w * Fit.unit, tip.Position.X.Offset
+		local edge = if spot > screen - px(80) then 1 elseif spot < px(80) then 0 else 0.5
+		bubble.AnchorPoint = Vector2.new(if way.X < 0 then 1 else edge, 0.5)
+		bubble.Position = if way.X < 0 then off(72) else UDim2.fromOffset(if edge == 1 then math.min(screen - px(6) - spot, wide / 2) elseif edge == 0 then px(8) - spot else 0, way.Y * px(75))
 		Motion.pop(bubble, 0.5)
 	end
 	local wait = 0
 	Motion.each(box, function(dt)
+		if target.Parent then
+			follow()
+		end
 		wait -= dt
 		if wait <= 0 then
 			wait = 0.85
@@ -146,6 +156,8 @@ local function pointAt(gui: Instance, spot: string, target: GuiObject, step: Ste
 		return point(gui, target, Vector2.new(0, -1), nil)
 	elseif spot == "dodge" then
 		return point(gui, target, Vector2.new(-0.62, -0.78), nil) -- through the gap between its neighbours
+	elseif spot == "ultimate" then
+		return point(gui, target, Vector2.new(-1, 0), order(step)) -- the bag sits above it
 	end
 	return point(gui, target, Vector2.new(0, -1), order(step))
 end

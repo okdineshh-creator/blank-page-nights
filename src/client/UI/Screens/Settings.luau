@@ -26,6 +26,7 @@ local ON_OFF: { Choice } = { { value = "on", word = "On" }, { value = "off", wor
 local SWITCHES = {
 	{ id = "bookAuto", word = "Book fights alone", line = "Off: you cast every spell", start = "on", list = ON_OFF },
 	{ id = "beastAuto", word = "Beast fights alone", line = "Off: it waits for you", start = "on", list = ON_OFF },
+	{ id = "race", word = "Speed run", line = "Off: every wall waits for you", start = "on", list = ON_OFF },
 	{ id = "robe", word = "Robe and cape", line = "Shown over your own clothes", start = "on", list = ON_OFF },
 	{ id = "guide", word = "Guide line", line = "The gold line to your next goal", start = "on", list = ON_OFF },
 	{ id = "effects", word = "Effects", line = "Light runs better on old phones", start = "auto", list = { { value = "auto", word = "Auto" }, { value = "light", word = "Light" }, { value = "full", word = "Full" } } },

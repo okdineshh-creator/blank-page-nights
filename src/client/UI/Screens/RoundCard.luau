@@ -4,6 +4,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
+local Power = require(Shared:WaitForChild("Rules"):WaitForChild("Power"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
 local Burst = require(Parts.Burst)
@@ -38,8 +39,12 @@ local function powerLine(parent: Instance, round: any, size: number): Frame
 	local row = Make.box(parent, at(0, 300, 0, size + 4), nil, { Name = "Power" })
 	Make.list(row, true, 8, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
 	Icon.draw(row, "power", size * 0.9, C.gold, C.ink)
-	Make.word(row, "label", size, `Power {Fmt.number(round.recommended or 0)}`, C.parchment)
-	Make.word(row, "number", size * 1.2, round.word or "", (WORDS :: any)[round.word or ""] or C.fair)
+	local need = round.recommended or 0
+	Make.word(row, "label", size, `Power {Fmt.number(need)}`, C.parchment)
+	if Link.State then
+		local word = Power.word(Link.State.view.power, need)
+		Make.word(row, "number", size * 1.2, word, (WORDS :: any)[word] or C.fair)
+	end
 	return row
 end
 
@@ -189,14 +194,25 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 		local book = if e.opening and Link.State then Content.book[Link.State.view.book] else nil
 		if book then -- the first fight of the game introduces the new grimoire
 			say(book.name, Content.element[book.element].light, 1.8, "title", 58)
+		elseif e.race and (e.kind == "wave" or e.known) then
+			return -- a race shows only bosses it has not met yet, see Screens/Race for the clock
 		elseif e.kind == "wave" then
 			wave(e)
 		else
 			boss(e)
 		end
 	end)
+	on("raced", function(e)
+		if e.waves >= 3 then
+			say(`{e.waves} waves in {Fmt.time(e.seconds)}`, C.goldPale, 2.6)
+			Link.sound("ui.level")
+		end
+	end)
 	-- the last enemy falls first, then the reward comes
 	on("clear", function(e)
+		if Run.race then
+			return -- ink and power simply count up
+		end
 		task.delay(0.6, function()
 			if gui.Parent and gui.Enabled then
 				pay(e)
@@ -213,13 +229,13 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 	end)
 	on("captain", function(e)
 		local content = Content.boss[e.boss]
-		if content then
+		if content and not Run.race then
 			say(`{content.name} fell`, C.goldPale, 1.8)
 		end
 	end)
 	on("wild", function(e)
 		local beast = Content.beast[e.beast]
-		if beast then
+		if beast and not Run.race then
 			say(if e.first then `You found {beast.name}` else `{beast.name} gave up`, Content.element[beast.element].light, 1.8)
 		end
 	end)

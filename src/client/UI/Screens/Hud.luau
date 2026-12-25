@@ -259,8 +259,8 @@ local function corner(gui: Instance, clean: any, api: any): (boolean) -> ()
 	local leave: Stamp.Stamp
 	leave = Stamp.square(row, 54, HIGH, UDim2.new(), "leave", "Home", PLAIN, function()
 		local view = State and State.view
-		-- in the middle of a fight the bag stays behind, so it asks once
-		local n = if Run and Run.phase == "fight" and view then Loot.count(view.bag) else 0
+		-- in the middle of a fight the bag stays behind, so it asks once. A speed run brings it home
+		local n = if Run and Run.phase == "fight" and not Run.race and view then Loot.count(view.bag) else 0
 		if n > 0 and os.clock() > sure then
 			sure = os.clock() + ASK
 			leave.paint(RED)

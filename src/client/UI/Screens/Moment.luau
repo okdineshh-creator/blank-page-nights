@@ -200,7 +200,9 @@ function Moment.build(clean: any, api: any): ScreenGui
 		if shown then
 			shown:Destroy()
 		end
-		local box = Make.box(gui, at(0, 300, 0, 92), UDim2.fromScale(Fit.pick(0.4, 0.5, 0.5), Fit.pick(0.57, 0.42, 0.42)), { AnchorPoint = MIDDLE, Name = name })
+		-- on a phone it ends before the round buttons begin
+		local x = if Fit.kind == "phone" then math.min(Fit.w * 0.4, Fit.w - 434) else Fit.w / 2
+		local box = Make.box(gui, at(0, 300, 0, 92), UDim2.new(0, px(x), Fit.pick(0.57, 0.42, 0.42), 0), { AnchorPoint = MIDDLE, Name = name })
 		shown = box
 		ribbon(box, at(0, 176, 0.5, -19), 210, 36, C.gold, head, math.min(24, 430 / #head), C.white)
 		ribbon(box, at(0, 186, 0.5, 18), 230, 34, magic.main, line, math.min(21, 480 / #line), magic.light)

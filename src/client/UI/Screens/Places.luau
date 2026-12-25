@@ -66,10 +66,17 @@ end
 function Places.size(far: number): number
 	return math.clamp(40 / far, 0.5, 1)
 end
+local function nearness(far: number): number -- the same for a station
+	return math.clamp(FULL / far, 0.3, 1)
+end
+function Places.letters(row: Posts.Row, quiet: boolean?): number
+	return if quiet then 46 elseif row.kind == "premium" then 76 else 62
+end
 
--- The signs of the town never lie on top of each other or behind a button. The nearest one has its name, one that would cover
--- it keeps only its icon, and one without room even for that is not drawn. x, y = the middle of the sign, in pixels from corner
-export type Sign = { x: number, y: number, far: number, word: string }
+-- Signs never lie on top of each other or behind a button. The nearest one of the town has its name, one that would cover it
+-- keeps only its icon, and one without room even for that is not drawn. The number of a station is there or it is not.
+-- x, y = the middle of the sign, in pixels from corner. big = the letters of a station's number
+export type Sign = { x: number, y: number, far: number, word: string, big: number?, shown: boolean? }
 function Places.arrange(signs: { Sign }, corner: Vector2): { [Sign]: string }
 	table.sort(signs, function(a: Sign, b: Sign)
 		return a.far < b.far
@@ -91,6 +98,16 @@ function Places.arrange(signs: { Sign }, corner: Vector2): { [Sign]: string }
 		return true
 	end
 	for _, one in signs do
+		if one.big then
+			-- a number that is already there needs a little less room, so that it does not come and go all the time
+			local k = px(one.big) * nearness(one.far) * (if one.shown then 0.8 else 1)
+			local number = { one.x, one.y + (HIGH / 2 - 38 - one.big / 2) * px(1) * nearness(one.far), #one.word * 0.46 * k, 0.74 * k }
+			out[one] = if free(number) then "name" else "none"
+			if out[one] == "name" then
+				table.insert(taken, number)
+			end
+			continue
+		end
 		local k = px(1) * Places.size(one.far)
 		local stone = { one.x, one.y + (14 + STONE / 2 - HIGH / 2) * k, STONE * 1.42 * k, STONE * 1.42 * k }
 		local name = { one.x, one.y + (HIGH / 2 - 34) * k, blade(one.word) * k, 40 * k }
@@ -116,7 +133,7 @@ function Places.station(parent: Instance, view: any, row: Posts.Row, quiet: bool
 	if (using or premium) and not quiet then
 		Make.glow(box, at(0, 210, 0, 150), at(0.5, 0, 0, 42), if using then C.gold else look.color, 0.55)
 	end
-	local big = if quiet then 46 elseif premium then 76 else 62
+	local big = Places.letters(row, quiet)
 	local number = Page.loud(box, "number", big, Posts.times(row), if using then C.goldPale elseif quiet then color:Lerp(C.ink, 0.22) else color, {
 		Size = at(1, 0, 0, big), Position = at(0, 0, 1, -38 - big), TextXAlignment = CENTER, ZIndex = 3,
 	})
@@ -176,8 +193,12 @@ function Places.grinding(): boolean
 	return inside
 end
 
--- a sign of the town hangs so far over its prompt
-local function above(place: Place): Vector3
+-- how far a sign hangs from its prompt
+local function above(place: Place, quiet: boolean): Vector3
+	if place.spot then
+		local to = if quiet then HEAD else FOOT
+		return (place.prompt.Parent :: BasePart).CFrame.LookVector * to.on + Vector3.new(0, to.up, 0)
+	end
 	return Vector3.new(0, tonumber(place.prompt:GetAttribute("SignUp")) or UP, 0)
 end
 
@@ -197,14 +218,9 @@ local function show(place: Place, view: any, quiet: boolean)
 	end
 	local fresh = place.gui == nil
 	hide(place)
-	local offset = above(place)
-	if row then
-		local to = if quiet then HEAD else FOOT
-		offset = (place.prompt.Parent :: BasePart).CFrame.LookVector * to.on + Vector3.new(0, to.up, 0)
-	end
 	local gui = Make.new("BillboardGui", Players.LocalPlayer:WaitForChild("PlayerGui"), {
 		Name = "Place", Adornee = place.prompt.Parent, AlwaysOnTop = true, LightInfluence = 0, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-		Size = UDim2.fromOffset(px(WIDE), px(HIGH)), StudsOffsetWorldSpace = offset,
+		Size = UDim2.fromOffset(px(WIDE), px(HIGH)), StudsOffsetWorldSpace = above(place, quiet),
 	})
 	local holder = Make.box(gui, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), { AnchorPoint = MIDDLE })
 	place.scale = Make.new("UIScale", holder, { Scale = 1 })
@@ -215,15 +231,15 @@ local function show(place: Place, view: any, quiet: boolean)
 	place.gui, place.face = gui, face
 end
 
-type Seen = { place: Place, far: number, up: number, sign: Sign? }
+type Seen = { place: Place, far: number, spot: Vector3, sign: Sign?, quiet: boolean, behind: boolean }
 
 -- the height of the row of stations the player stands in, or in front of
 local function rowOf(near: { Seen }, me: Vector3): number
 	local row, off = 0, math.huge
 	for _, one in near do
-		local away = math.abs(one.up - me.Y)
+		local away = math.abs(one.spot.Y - me.Y)
 		if one.place.spot and away < off then
-			row, off = one.up, away
+			row, off = one.spot.Y, away
 		end
 	end
 	return row
@@ -236,7 +252,7 @@ local function look(on: boolean, view: any, corner: Vector2)
 	local root = if body then body:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
 	local me = if root then root.CFrame.Position elseif camera then camera.CFrame.Position else Vector3.zero
 	local from = if camera then camera.CFrame.Position else me
-	local near: { Seen }, signs: { Sign } = {}, {}
+	local near: { Seen } = {}
 	inside = false
 	for prompt, place in all do
 		local spot = middle(prompt)
@@ -250,36 +266,45 @@ local function look(on: boolean, view: any, corner: Vector2)
 		local far, close = (spot - from).Magnitude, (spot - me).Magnitude
 		inside = inside or (place.spot ~= nil and close < INSIDE)
 		if on and prompt.Enabled and close > prompt.MaxActivationDistance + 1 and far < (if place.spot then NEAR_STATIONS else FAR) then
-			local word, sign = SIGNS[place.go], nil :: Sign?
-			if word and camera then
-				local p = camera:WorldToViewportPoint(spot + above(place))
-				if p.Z > 0 then
-					sign = { x = p.X, y = p.Y, far = far, word = word.word }
-					table.insert(signs, sign :: Sign)
-				end
-			end
-			table.insert(near, { place = place, far = far, up = spot.Y, sign = sign })
+			table.insert(near, { place = place, far = far, spot = spot, quiet = false, behind = false })
 		else
 			hide(place)
 		end
 	end
-	local row, room = rowOf(near, me), Places.arrange(signs, corner)
+	local row, signs = rowOf(near, me), {} :: { Sign }
 	for _, one in near do
-		local quiet, there = false, true
-		if one.place.spot then
+		local place = one.place
+		local word: string?, big: number? = nil, nil
+		if place.spot then
 			-- only the row in front of you is written out, the next one shows its numbers, everything else would be a heap of words
-			local higher = one.up - row
-			quiet, there = higher > 1, higher >= -1 and higher <= STEP
-		elseif one.sign then
-			quiet, there = room[one.sign] == "icon", room[one.sign] ~= "none"
+			local higher, station = one.spot.Y - row, Posts.at(view, place.spot)
+			if station and higher >= -1 and higher <= STEP then
+				one.quiet = higher > 1
+				word, big = Posts.times(station), Places.letters(station, one.quiet)
+			end
+		elseif SIGNS[place.go] then
+			word = SIGNS[place.go].word
 		end
-		if not there then
+		local p = if word and camera then camera:WorldToViewportPoint(one.spot + above(place, one.quiet)) else nil
+		one.behind = p ~= nil and p.Z <= 0
+		if word and p and p.Z > 0 then
+			one.sign = { x = p.X, y = p.Y, far = one.far, word = word, big = big, shown = place.gui ~= nil }
+			table.insert(signs, one.sign :: Sign)
+		end
+	end
+	local room = Places.arrange(signs, corner)
+	for _, one in near do
+		if one.behind then
+			continue -- it stays as it is until you turn around
+		end
+		local how = if one.sign then room[one.sign] else "none"
+		if how == "none" then
 			hide(one.place)
 			continue
 		end
-		show(one.place, view, quiet)
+		show(one.place, view, one.quiet or how == "icon")
 		if one.place.scale then
-			one.place.scale.Scale = if one.place.spot then math.clamp(FULL / one.far, 0.3, 1) else Places.size(one.far)
+			one.place.scale.Scale = if one.place.spot then nearness(one.far) else Places.size(one.far)
 		end
 	end
 end

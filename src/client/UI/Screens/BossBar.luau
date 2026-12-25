@@ -4,6 +4,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
+local Power = require(Shared:WaitForChild("Rules"):WaitForChild("Power"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
 local Bar = require(Parts.Bar)
@@ -123,7 +124,7 @@ local function dressBoss(v: any, name: string, element: any, phases: { number },
 		table.insert(v.marks, mark)
 	end
 	v.power.Text = if round and round.recommended then `Power {Fmt.number(round.recommended)}` else ""
-	v.word.Text = if round and round.word then round.word else ""
+	v.word.Text = if round and round.recommended and Link.State then Power.word(Link.State.view.power, round.recommended) else ""
 	v.word.TextColor3 = (WORDS :: any)[v.word.Text] or C.fair
 end
 

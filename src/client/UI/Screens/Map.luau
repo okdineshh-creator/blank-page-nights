@@ -70,7 +70,7 @@ local function falls(page: Frame, y: number, w: number, h: number, n: number, ca
 	local size = if roomy then 21 else 16
 	Page.label(page, "Loot that falls here", Page.pad + 1, y, w)
 	local shares: { { id: string, share: number } } = {}
-	for rank, share in Loot.chances(n, "light") do
+	for rank, share in Loot.falls(n, "light", Link.State.view.boosts or {}) do
 		table.insert(shares, { id = Content.ranks[rank].id, share = share })
 	end
 	table.sort(shares, function(a: any, b: any)

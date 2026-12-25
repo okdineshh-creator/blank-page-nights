@@ -279,7 +279,9 @@ local function lesson(scene, id, info, settle)
 		stage.run(0.5)
 		stage.place()
 		stage.UI.guide(id, info)
-		return { settle = settle or 1.1, world = out.world }
+		stage.run(0.4)
+		stage.place() -- the buttons have made room for the line
+		return { settle = (settle or 1.1) - 0.4, world = out.world }
 	end }
 end
 Scenes.guideWalk = lesson("town", "walk", { count = 1, of = 6 })
@@ -736,15 +738,25 @@ local function hill(camera, name)
 		local cam = stage.roblox.CFrame.lookAt(V3.new(table.unpack(camera[1])), V3.new(table.unpack(camera[2])))
 		local zoom = stage.size.h / 2 / math.tan(math.rad(35))
 		local row = { 16, 30, 44, 58, -58, -44, -30, -16 } -- as in src/world/Grinding
+		local signs, posts = {}, {}
 		for i = 1, 16 do
 			local post = Posts.at(stage.State.view, string.format("Station%02d", i))
 			local step = (i - 1) // 8
 			local p = cam:PointToObjectSpace(V3.new(121 + step * 22, 15 + step * 7, 84 - row[(i - 1) % 8 + 1]))
 			if post and p.Z < -8 and -p.Z < 120 then
-				local spot = UDim2.fromOffset(stage.size.w / 2 + p.X / -p.Z * zoom, stage.size.h / 2 - p.Y / -p.Z * zoom)
-				local box = Make.box(gui, Fit.at(0, 230, 0, 132), spot, { AnchorPoint = stage.roblox.Vector2.new(0.5, 0.5), ZIndex = 200 + math.floor(p.Z) })
-				Make.new("UIScale", box, { Scale = math.clamp(24 / p.Magnitude, 0.3, 1) })
-				Places.station(box, stage.State.view, post, step > 0)
+				local one = {
+					x = stage.size.w / 2 + p.X / -p.Z * zoom, y = stage.size.h / 2 - p.Y / -p.Z * zoom, far = p.Magnitude,
+					word = Posts.times(post), big = Places.letters(post, step > 0),
+				}
+				table.insert(signs, one)
+				posts[one] = { post = post, quiet = step > 0 }
+			end
+		end
+		for one, how in Places.arrange(signs, stage.roblox.Vector2.new(0, 0)) do
+			if how ~= "none" then
+				local box = Make.box(gui, Fit.at(0, 230, 0, 124), UDim2.fromOffset(one.x, one.y), { AnchorPoint = stage.roblox.Vector2.new(0.5, 0.5), ZIndex = 200 - math.floor(one.far) })
+				Make.new("UIScale", box, { Scale = math.clamp(24 / one.far, 0.3, 1) })
+				Places.station(box, stage.State.view, posts[one].post, posts[one].quiet)
 			end
 		end
 		return { settle = 0.6, world = { element = "sound", colour = 0.8, backdrop = `out/world/hill-{name}.jpg` } }
@@ -804,7 +816,7 @@ Scenes.tags = { play = function(stage)
 	local Tags, Fit, Make = stage.need("UI/Screens/Tags"), stage.need("UI/Parts/Fit"), stage.need("UI/Parts/Make")
 	local gui = Fit.layer("Sheet", 1)
 	for i, look in {
-		{ name = "Dorin", rank = "Squire", power = 52400, clan = "lanternMoths", vip = false }, { name = "Kestrel_09", rank = "Star Knight", power = 8.4e12, clan = "saltHerons", vip = true },
+		{ name = "PaperTiger04", rank = "Squire", power = 52400, clan = "lanternMoths", vip = false }, { name = "Kestrel_09", rank = "Star Knight", power = 8.4e12, clan = "saltHerons", vip = true },
 		{ name = "Mo", rank = "Rookie", power = 168, clan = "pennyHares", vip = false }, { name = "ThornQueen", rank = "First Quill", power = 6.1e21, clan = "thornOwls", vip = true },
 	} do
 		Tags.draw(Make.box(gui, Fit.at(0, 300, 0, 62), Fit.at(0.5, if i % 2 == 1 then -310 else 10, 0, 90 + (i - 1) // 2 * 76)), look)

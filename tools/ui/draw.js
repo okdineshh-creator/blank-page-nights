@@ -267,6 +267,7 @@ function draw(n, parent, px, py) {
   const g = gradientOf(n);
   if (bgA > 0.003) {
     const b = el("div", { position: "absolute", inset: "0", borderRadius: r + "px" }, e);
+    b.className = "paint"; b.title = n.n; // clash.js looks for these two
     b.style.background = g && !group ? cssGradient(g, base, bgA, n.w, n.h) : rgba(base, bgA);
   }
   if (group && g) { e.style.webkitMaskImage = cssGradient(g, [1, 1, 1], 1, n.w, n.h); }
@@ -285,6 +286,7 @@ function draw(n, parent, px, py) {
     const xa = get(n, "TextXAlignment", "Center"), ya = get(n, "TextYAlignment", "Center");
     const holder = el("div", { position: "absolute", left: pad[0] + "px", top: pad[1] + "px", width: n.w - pad[0] - pad[2] + "px", height: n.h - pad[1] - pad[3] + "px", display: "flex", justifyContent: { Left: "flex-start", Center: "center", Right: "flex-end" }[xa], alignItems: { Top: "flex-start", Center: "center", Bottom: "flex-end" }[ya] }, box);
     const s = el("div", { textAlign: xa.toLowerCase(), color: rgba(n.c === "TextBox" && get(n, "Text", "") === "" ? get(n, "PlaceholderColor3", [0.5, 0.5, 0.5]) : get(n, "TextColor3", [0, 0, 0]), 1 - get(n, "TextTransparency", 0)), flexShrink: "0" }, holder);
+    s.className = "words"; s.title = n.n; s.lang = String(get(n, "TextSize", 14));
     styleText(s, n);
     if (get(n, "TextWrapped", false)) { s.style.maxWidth = "100%"; s.style.flexShrink = "1"; }
     if (get(n, "TextTruncate", "None") !== "None") { s.style.overflow = "hidden"; s.style.textOverflow = "ellipsis"; s.style.maxWidth = "100%"; s.style.flexShrink = "1"; }

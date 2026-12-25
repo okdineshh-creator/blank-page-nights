@@ -188,6 +188,10 @@ function Gate.build(clean: any, _: any): ScreenGui
 		clean:add(Run.on(event, fn))
 	end
 	on("gate", function(e)
+		if e.race then
+			hide() -- nobody waits here, see Screens/Race
+			return
+		end
 		-- a moment for the reward first
 		if e.back then
 			wait = math.max(1, math.ceil(e.back - Workspace:GetServerTimeNow()))
@@ -218,11 +222,11 @@ function Gate.build(clean: any, _: any): ScreenGui
 		local offer = view.chapters and view.chapters.offer
 		if offer then
 			hide()
-		elseif Run.gate and not strip then
+		elseif Run.gate and not Run.race and not strip then
 			show(Run.gate)
 		end
 	end))
-	if Run.gate then
+	if Run.gate and not Run.race then
 		show(Run.gate)
 	end
 	return gui

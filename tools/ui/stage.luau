@@ -335,9 +335,9 @@ sim.env.Instance = { new = function(class, parent)
 	end
 	return i
 end }
-local player = sim:join("Dorin", 101)
+local player = sim:join("PaperTiger04", 101)
 sim.localPlayer = player
-player.DisplayName = "Dorin"
+player.DisplayName = "PaperTiger04"
 sim.game:GetService("Players").LocalPlayer = player
 
 -- made-up State, Actions, RunView and the rest, in place of the real ones

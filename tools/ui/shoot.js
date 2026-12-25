@@ -48,7 +48,8 @@ async function picture(browser, scene, output) {
   await page.close();
 }
 
-(async () => {
+module.exports = { open, chromium: pw.chromium };
+if (require.main === module) (async () => {
   const jobs = [], args = process.argv.slice(2);
   for (let i = 0; i + 1 < args.length; i += 2) jobs.push([args[i], args[i + 1]]);
   const browser = await pw.chromium.launch({ args: ["--allow-file-access-from-files"] });

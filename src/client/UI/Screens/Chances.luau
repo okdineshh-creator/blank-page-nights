@@ -111,8 +111,9 @@ local function boss(view: any): List
 		local tier = Content.tier[one.tier]
 		table.insert(rows, { name = Content.beast[one.id].name, word = tier.name, color = tier.color, order = tier.order, share = one.units / Tiers.Total })
 	end
-	local line = `Boss {Tiers.chance("mid")}%, last boss {Tiers.chance("captain")}%`
-	return { title = "Who follows you", line = if Tier.met(view) then line else `{line}, your first last boss 100%`, rows = rows }
+	local wait = math.ceil(Tiers.wait(view, workspace:GetServerTimeNow()) / 60)
+	local when = if wait > 0 then `again in {wait} min` elseif Tier.met(view) then `one every {Tiers.rest // 60} min at most` else "your first last boss 100%"
+	return { title = "Who follows you", line = `Boss {Tiers.chance("mid")}%, last boss {Tiers.chance("captain")}%, {when}`, rows = rows }
 end
 
 local LISTS: { [string]: (any, string?) -> List } = { altar = altar, library = vessel, forge = forge, station = station, boss = boss }

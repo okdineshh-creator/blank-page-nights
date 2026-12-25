@@ -222,12 +222,13 @@ local function fight(page: Frame, api: any, view: any, w: number, h: number)
 	local shade = Make.box(box, UDim2.fromScale(1, 0.6), UDim2.fromScale(0, 0.4), { BackgroundColor3 = C.ink, ZIndex = 2 })
 	Make.fade(shade, 90, { 0, 0, 1, 0.75 })
 	local roomy = h > 120
-	local name, small = if roomy then 54 else 33, if roomy then 26 else 19
+	local gw, gh = if roomy then 150 else 104, if roomy then 60 else 46
+	-- a long name gets smaller letters, it ends before the button
+	local name, small = math.min(if roomy then 54 else 33, (w - gw - 34) / (#Levels.name(n) * 0.275)), if roomy then 26 else 19
 	Page.loud(box, "number", small, `Level {n}`, C.white, { Size = at(0.6, 0, 0, small + 2), Position = at(0, 14, 0, 6), ZIndex = 3 })
 	Page.loud(box, "title", name, Levels.name(n), C.white, { Size = at(1, -20, 0, name), Position = at(0, 11, 1, -name - small - 9), ZIndex = 3 })
 	local word = Power.word(view.power, level.base)
 	Page.loud(box, "label", small, `Power {Fmt.number(level.base)}, {word}`, if word == "Hard" then C.hard else C.goldPale, { Size = at(1, -20, 0, small + 2), Position = at(0, 12, 1, -small - 8), ZIndex = 3 })
-	local gw, gh = if roomy then 150 else 104, if roomy then 60 else 46
 	local go = Button.gold(box, "Fight", at(0, gw, 0, gh), at(1, -gw - 9, 1, -gh - 8), function()
 		api.fight()
 	end, { text = if roomy then 32 else 25, sound = "ui.slash" })
