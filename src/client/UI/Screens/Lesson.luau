@@ -26,43 +26,51 @@ local SHADE = 0.42 -- how dark the world gets
 local REST = 0.5 -- how dark the other buttons get
 local BLOW = 0.35 -- seconds the last blow is seen alone before the word comes
 local SLOTS = { "basic", "skill1", "skill2", "special", "ultimate", "dodge" }
-local STEPS: { [string]: { word: string, why: string } } = {
-	attack = { word = "Attack", why = "Hit the enemy in front of you" },
-	dash = { word = "Dodge", why = "Get out of the red mark" },
-	ultimate = { word = "Ultimate", why = "Your strongest magic" },
+-- why = a line of its own on phones, with = what follows behind the key: "Press Space to get out of the red mark"
+local STEPS: { [string]: { word: string, why: string, with: string } } = {
+	attack = { word = "Attack", why = "Hit the enemy in front of you", with = "to hit the enemy" },
+	dash = { word = "Dodge", why = "Get out of the red mark", with = "to get out of the red mark" },
+	ultimate = { word = "Ultimate", why = "Your strongest magic", with = "for your strongest magic" },
 }
 
 local Lesson = {}
 
 type Now = { step: string, slot: string, seconds: number }
 
+local function bars(): number -- how high the black bars are
+	return Fit.pick(30, 40, 46)
+end
+
 -- black bars above and below, like in a film, and a shade between them. Everything to press lies above it
 local function curtain(gui: Instance): Frame
 	local box = Make.box(gui, UDim2.fromScale(1, 1), nil, { BackgroundColor3 = C.ink, BackgroundTransparency = 1, Name = "Shade" })
 	Motion.over(box, 0.22, { BackgroundTransparency = 1 - SHADE })
 	for i = 0, 1 do
-		local bar = Make.box(box, at(1, 0, 0, Fit.pick(30, 40, 46)), UDim2.fromScale(0, i), { AnchorPoint = Vector2.new(0, 1 - i), BackgroundColor3 = C.ink, Name = "Bar" })
+		local bar = Make.box(box, at(1, 0, 0, bars()), UDim2.fromScale(0, i), { AnchorPoint = Vector2.new(0, 1 - i), BackgroundColor3 = C.ink, Name = "Bar" })
 		Make.box(bar, at(1, 0, 0, 2), at(0, 0, 1 - i, if i == 0 then -2 else 0), { BackgroundColor3 = C.gold, BackgroundTransparency = 0.35 })
 		Motion.over(bar, 0.34, { AnchorPoint = Vector2.new(0, i) }, Enum.EasingStyle.Quint)
 	end
 	return box
 end
 
--- what to press, in the words of the device: "Tap" on phones, a large key everywhere else
-local function order(parent: Instance, slot: string, y: number, size: number)
-	local key = Keys.name(slot)
-	local row = Make.box(parent, at(1, 0, 0, size * 1.5), at(0, 0, 0, y), { Name = "Order" })
-	Make.list(row, true, size * 0.34, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
+-- what to press, in the words of the device: two lines on phones, one line with a large key everywhere else
+local function order(parent: Instance, slot: string, step: { why: string, with: string }, y: number, size: number)
+	local key, large = Keys.name(slot), size * 1.25
 	if key == "" then
-		Make.outline(Make.word(row, "number", size, "Tap the gold ring", C.goldPale), C.ink, 2.4)
+		Page.loud(parent, "label", size, step.why, C.parchment, { Size = at(1, 0, 0, size * 1.2), Position = at(0, 0, 0, y), TextXAlignment = CENTER, ZIndex = 2 })
+		Page.loud(parent, "number", large, "Tap the gold ring", C.goldPale, { Size = at(1, 0, 0, large * 1.2), Position = at(0, 0, 0, y + size * 1.6), TextXAlignment = CENTER, ZIndex = 2 })
 		return
-	elseif key ~= "Click" then
-		Make.outline(Make.word(row, "number", size, "Press", C.goldPale, { LayoutOrder = 1 }), C.ink, 2.4)
 	end
-	local cap = Keys.sign(row, slot, size * 1.4, nil, { LayoutOrder = 2 })
+	local row = Make.box(parent, at(1, 0, 0, large * 1.5), at(0, 0, 0, y), { Name = "Order", ZIndex = 2 })
+	Make.list(row, true, large * 0.34, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
+	if key ~= "Click" then
+		Make.outline(Make.word(row, "number", large, "Press", C.goldPale, { LayoutOrder = 1 }), C.ink, 2.4)
+	end
+	local cap = Keys.sign(row, slot, large * 1.4, nil, { LayoutOrder = 2 })
 	if cap then
 		Motion.sway(Make.new("UIScale", cap, { Name = "Pop" }), 0.32, { Scale = 1.14 })
 	end
+	Make.outline(Make.word(row, "label", size, step.with, C.parchment, { LayoutOrder = 3 }), C.ink, 2.2)
 end
 
 -- the other buttons step back, so that only one of them is bright
@@ -114,19 +122,19 @@ local function title(parent: Instance, size: number, word: string, color: Color3
 end
 
 local function draw(gui: ScreenGui, now: Now): Frame
-	local step = STEPS[now.step] or { word = now.step, why = "" }
+	local step = STEPS[now.step] or { word = now.step, why = "", with = "" }
 	local box = Make.box(gui, UDim2.fromScale(1, 1), nil, { Name = "Lesson" })
 	local target = Link.spots[now.slot]
 	quiet(box, gui, now.slot)
 	if target and target.Parent then
 		aim(box, gui, now, target)
 	end
-	local size, small = Fit.pick(66, 84, 104), Fit.pick(21, 24, 30)
-	local words = Make.box(box, at(1, 0, 0, size + small * 4), at(0, 0, 0, math.max(62, Fit.h * 0.13)), { ZIndex = 3, Name = "Words" })
+	-- the words stand high, right below the black bar: the enemy they speak of is in the middle of the screen
+	local size, small = math.min(Fit.pick(66, 84, 104), Fit.h * 0.16), Fit.pick(21, 24, 30)
+	local words = Make.box(box, at(1, 0, 0, size + small * 4), at(0, 0, 0, bars() + Fit.h * 0.02), { ZIndex = 3, Name = "Words" })
 	Make.glow(words, at(0, size * 7, 0, size * 2.6), at(0.5, 0, 0, size * 0.8), C.ink, 0.6, { ZIndex = 0, Name = "Dark" })
 	Motion.pop(title(words, size, step.word, C.white), 1.9, "quick")
-	Page.loud(words, "label", small, step.why, C.parchment, { Size = at(1, 0, 0, small * 1.2), Position = at(0, 0, 0, size + 2), TextXAlignment = CENTER, ZIndex = 2 })
-	order(words, now.slot, size + small * 1.5, small * 1.25)
+	order(words, now.slot, step, size + 2, small)
 	return box
 end
 
