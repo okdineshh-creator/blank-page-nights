@@ -1259,7 +1259,11 @@ for half, name in { "samples", "samples2" } do
 		local all, done = Samples.count(), 0
 		for i = 1, all do
 			if i % 2 ~= half % 2 then
-				real(false) -- the other half
+				local other = real(false) -- the other half
+				if i == 1 and p.sim:need("ReplicatedStorage/Shared/Content").beast.deadweight then
+					local folder = p.sim.game:GetService("ReplicatedStorage").Shared.Content.Ten
+					check("the newest of the ten devils comes first", folder:FindFirstChild(other.items[1].id) ~= nil and other.items[1].devil)
+				end
 				continue
 			end
 			local long = i == half

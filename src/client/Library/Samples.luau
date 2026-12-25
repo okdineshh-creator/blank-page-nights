@@ -9,6 +9,8 @@ local Ranks = require(script.Parent.Ranks)
 local Wins = require(script.Parent.Wins)
 
 local LAP = { 3, 1, 4, 2, 5, 6 } -- how rare they are, in this order, so a few presses show the whole range
+-- the ten devils in the order they are made. The one that was finished last is the first thing that K shows
+local TEN = { "deadweight", "halfpast", "strikethrough", "quillflock", "bottomwell", "rimejaw", "snuffwick", "blockquote", "proofglare", "lastword" }
 local FOLDER = { beast = "Beasts", ally = "Knights", book = "Grimoires" }
 type Sample = { source: string, items: { Wins.Item }, luck: string?, sure: string?, loot: { any }? }
 
@@ -121,9 +123,15 @@ local function gather(): { Sample }
 	if #books > 1 then
 		table.insert(out, math.min(#out, 6) + 1, { source = "altar", items = books })
 	end
-	local great = devils()
-	for i, pair in great do
-		table.insert(out, math.min(#out, i * 6 - 5) + 1, forged(pair))
+	local great, new = devils(), {} :: { [string]: { Wins.Item } }
+	local old = 0
+	for _, pair in great do
+		if table.find(TEN, pair[1].id) then
+			new[pair[1].id] = pair
+		else
+			old += 1
+			table.insert(out, math.min(#out, old * 6 - 5) + 1, forged(pair))
+		end
 	end
 	if great[1] then
 		-- and ten at once, with a devil among them
@@ -138,6 +146,11 @@ local function gather(): { Sample }
 			table.insert(ten, copy)
 		end
 		table.insert(out, math.min(#out, 4) + 1, forged(ten))
+	end
+	for _, id in TEN do
+		if new[id] then
+			table.insert(out, 1, forged(new[id]))
+		end
 	end
 	return out
 end
