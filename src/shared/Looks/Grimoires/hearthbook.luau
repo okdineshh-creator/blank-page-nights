@@ -93,7 +93,7 @@ return function(s: Kit.Builder, tier: number?)
 		soot = "140A0C", lining = "3A1A16", wood = "33241F", woodPale = "56403A", log = "2E1C16", logEnd = "D9A566", iron = "2F2832", brass = if gold then "F0B040" else "B9803A", brassPale = "F2C878", pot = "3E3436",
 		page = "28130F", pageEdge = "6E3F20", pageLine = "A84E26", ink = "8E3526", flame = "FF7A1A", ember = "FF9A3A", sock = "D8343A", wool = "D8C4A8", lamp = "FFB85A",
 	})
-	local b = Binding.new(s, { w = 1.96, thick = 0.56, pw = 1.56, ph = 1.84, py = -0.06, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 } })
+	local b = Binding.new(s, { w = 1.96, thick = 0.56, pw = 1.56, ph = 1.84, py = -0.06, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 }, moment = 3 })
 
 	b:both(function(p, side)
 		p:plate(0.04, -1.16, 1.9, 1.02, 0.07, 0.14, "mortar", if rank >= 2 then { mat = "neon" } else nil)

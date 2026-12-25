@@ -163,7 +163,7 @@ return function(s: Kit.Builder, tier: number?)
 		page = "26322B", pageEdge = "131A16", pageLine = "7DB82E",
 	})
 	s:grain({ shell = "smooth", shellDeep = "smooth", bone = "limestone", old = "limestone" })
-	local b = Binding.new(s, { w = 1.72, thick = 0.54, pw = 1.36, ph = 2.0, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 } })
+	local b = Binding.new(s, { w = 1.72, thick = 0.54, pw = 1.36, ph = 2.0, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 }, moment = 6 })
 	local glow: any = { mat = "neon", shadow = false, line = false }
 	local glow2: any = { mat = "neon", shadow = false, line = false, d = 2 }
 	local two: any = { d = 2, shadow = false }

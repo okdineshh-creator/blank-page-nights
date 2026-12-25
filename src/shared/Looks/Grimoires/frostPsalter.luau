@@ -94,7 +94,7 @@ return function(s: Kit.Builder, tier: number?)
 		teal = if top then "5CDCC2" else "7CC3E6", dusk = if top then "8F7CF0" else "5AA3D2",
 		page = "10233A", pageEdge = "3A628A", pageLine = "3F78A8", ink = "2F6FA6",
 	})
-	local b = Binding.new(s, { w = 1.62, thick = 0.5, pw = 1.26, ph = 1.6, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 } })
+	local b = Binding.new(s, { w = 1.62, thick = 0.5, pw = 1.26, ph = 1.6, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 }, moment = 4 })
 	local ice: any = { mat = "ice" }
 	local silver: any = { mat = "metal" }
 	local core: any = if lit then { mat = "neon", shadow = false } else { mat = "ice", shadow = false }

@@ -111,7 +111,7 @@ return function(s: Kit.Builder, tier: number?)
 		card = "4A1A18", cardDeep = "220E10", cream = if rank >= 1 then "E0A048" else "A8683A", striker = "151015", grit = "7A5A50", brass = if rank >= 4 then "F0AE3C" else "B9803A", brassPale = "F2C878", gilt = if rank >= 4 then "FFC04A" elseif rank >= 1 then "E0A048" else "C07A46",
 		wood = "4A3832", tip = "E8431A", page = "2A1712", pageEdge = "6E4022", pageLine = "A85A2C", ember = "FF7A1A", flame = "FFA63E", hot = "FFE2A0", fuse = "6A5140",
 	})
-	local b = Binding.new(s, { w = 1.72, thick = 0.52, pw = 1.5, ph = 1.92, py = -0.06, lean = 20 })
+	local b = Binding.new(s, { w = 1.72, thick = 0.52, pw = 1.5, ph = 1.92, py = -0.06, lean = 20, moment = 1 })
 
 	-- cover: folded card with round corners, a pale cut edge and a rolled top
 	local function slab(p: Binding.Pen, w: number, low: number, high: number, r: number, z: number, th: number, color: string, o: any?)

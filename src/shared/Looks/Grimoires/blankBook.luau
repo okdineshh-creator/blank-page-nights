@@ -58,7 +58,7 @@ return function(s: Kit.Builder, tier: number?)
 		feather = "C9C2D2", featherShade = "8F87A6",
 		page = "17132B", pageEdge = "4A4080", pageLine = "3E3670",
 	})
-	local b = Binding.new(s, { w = 1.72, thick = 0.5, pw = 1.42, ph = 2.12, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 } })
+	local b = Binding.new(s, { w = 1.72, thick = 0.5, pw = 1.42, ph = 2.12, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 }, moment = 3 })
 	local flat: any = { shadow = false, line = false }
 	local flat2: any = { shadow = false, line = false, d = 2 }
 	local wet: any = { mat = "metal" } -- ink that has not dried

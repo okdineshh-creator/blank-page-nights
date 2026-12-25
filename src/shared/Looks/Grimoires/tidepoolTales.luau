@@ -112,7 +112,7 @@ return function(s: Kit.Builder, tier: number?)
 		star = "8E2E34", starDeep = "5E1C26", barnacle = "6E8088", skin = "26357A", skinPale = "4A66B8", sucker = if lit then "8FE6FF" else "6FA4DC", eye = if lit then "FFC23C" else "FF9A2E", pupil = "0A0C1E", coral = "B02E48", coralPale = "E0586C",
 		page = "0F2E38", pageEdge = "2C6470", pageLine = "3A96A0", ink = "1F6FA8", foam = "E2F8FF", leafA = "1F5E48", leafB = "154636",
 	})
-	local b = Binding.new(s, { w = 2.0, thick = 0.6, pw = 1.48, ph = 1.7, lean = 20, leaves = { 0.985, 0.9, -0.9, -0.985 } })
+	local b = Binding.new(s, { w = 2.0, thick = 0.6, pw = 1.48, ph = 1.7, lean = 20, leaves = { 0.985, 0.9, -0.9, -0.985 }, moment = 5 })
 
 	b:both(function(p, side)
 		p:disc(0.98, 0, 2.2, 0.07, 0.14, "shellDeep")

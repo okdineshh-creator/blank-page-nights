@@ -113,7 +113,7 @@ return function(s: Kit.Builder, tier: number?)
 		cap = "8A7F6E", capPale = "C6E85A", stem = "5C5146", worm = "5E564A", wormPale = "8A7F6E", page = "2E2519", pageEdge = "5E4A2E", pageLine = "7A6238", ink = "6B4328", lime = "B6E04A", gilt = if rank >= 4 then "FFC04A" elseif rank >= 1 then "D08A4A" else "A89672",
 		copper = if rank >= 4 then "F0B040" else "A8683A", crystal = "A4CC46", crystalDeep = "6E9C2E", petal = "F2C85A",
 	})
-	local b = Binding.new(s, { w = 2.0, thick = 0.66, pw = 1.6, ph = 1.96, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 } })
+	local b = Binding.new(s, { w = 2.0, thick = 0.66, pw = 1.6, ph = 1.96, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 }, moment = 4 })
 
 	-- slabs: three rough layers turned a little against each other, so no edge is straight
 	b:both(function(p, side)

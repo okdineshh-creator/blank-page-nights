@@ -10,7 +10,6 @@ local Ease, Water = Kit.Ease, Kit.Water
 local MAIN, LIGHT, DEEP, FOAM = Water.Main, Water.Light, Water.Deep, Water.Foam
 local MOON, GOLD, SAIL, NIGHT = Color3.fromHex("FFCF70"), Color3.fromHex("F2A62E"), Color3.fromHex("BFD8E8"), Color3.fromHex("1C4470")
 local ISLE, SAND, WOOD, FLAG = Color3.fromHex("4F8E78"), Color3.fromHex("B7A888"), Color3.fromHex("6A4430"), Color3.fromHex("CC4030")
-local WARM = Color3.fromHex("F6C06A")
 local INK, SHOAL, PALM, DUNE, LINE = Color3.fromHex("5FAFF4"), Color3.fromHex("2B7AC0"), Color3.fromHex("8FA6B4"), Color3.fromHex("678394"), Color3.fromHex("51A3DA")
 local GLOW = Color3.fromHex("175A86")
 
@@ -188,7 +187,7 @@ return function(s: Kit.Builder, tier: number?)
 		skin = "0E3468", mid = "1A5AA8", bright = "2F86CC", deep = "0A2653", foam = if rank >= 4 then "F6BE4A" else "DDF1FA", brass = if rank >= 4 then "FFCF5C" else "E2A93E", brassPale = "FFE7A6", brassDeep = "8C5A16",
 		glow = "7FE0FF", page = "0F2742", pageEdge = "3A6C94", pageLine = "3A7CA8", red = "A83226", rope = "8E7450", glass = "BFE9FF", moon = "E8D9A8",
 	})
-	local b = Binding.new(s, { w = 2.0, thick = 0.5, pw = 1.72, ph = 2.24, py = -0.18, lean = 20, leaves = { 0.985, 0.9, -0.9, -0.985 } })
+	local b = Binding.new(s, { w = 2.0, thick = 0.5, pw = 1.72, ph = 2.24, py = -0.18, lean = 20, leaves = { 0.985, 0.9, -0.9, -0.985 }, moment = 6 })
 
 	-- ───── covers: a wave that rises from the spine and curls over ─────
 	-- the curl, as places along its middle: x, y, how wide

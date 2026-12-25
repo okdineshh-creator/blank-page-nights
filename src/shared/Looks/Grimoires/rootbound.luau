@@ -108,7 +108,7 @@ return function(s: Kit.Builder, tier: number?)
 		soil = "2A1D15", soilPale = "3E2C20", bark = "46342A", barkPale = "65503C", root = "57432F", leaf = "3F6B2A", leafMid = "527F34", leafDeep = "274A1E", leafPale = if fine then "F2C85A" else "8FBF4A", petal = "F2B84A", heart = "FFE9B0", fruit = "FFB43C",
 		page = "1D2516", pageEdge = "566238", pageLine = "6E8E3A", ink = "43752F",
 	})
-	local b = Binding.new(s, { w = 1.96, thick = 0.56, pw = 1.42, ph = 1.86, py = -0.1, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 } })
+	local b = Binding.new(s, { w = 1.96, thick = 0.56, pw = 1.42, ph = 1.86, py = -0.1, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 }, moment = 5 })
 
 	-- how far the round belly of the pot stands out at a spot
 	local function skin(x: number, y: number): number

@@ -17,6 +17,7 @@ export type Size = {
 	lean: number?, -- how far each cover leans toward the reader while open
 	leaves: { number }?, -- where loose pages rest: 1 on the left page, 0 straight up, -1 on the right page
 	detail: { number }?, -- detail of each loose page
+	moment: number?, -- the second at which its pages look best: a card shows that picture
 	page: string?, -- palette names, default page and pageEdge
 	edge: string?,
 	plain: boolean?, -- true: the book draws its own pages
@@ -250,6 +251,7 @@ function Binding.new(s: Kit.Builder, size: Size): Book
 	s:socket("Mouth", "Spine", { 0, py, -size.thick / 2 - 0.35 })
 	s:socket("Emblem", "CoverF", { size.w * 0.5, 0, 0.2 })
 	s.info.floats = 3
+	s.info.moment = size.moment
 	self:slim(#s.shapes)
 	return self
 end

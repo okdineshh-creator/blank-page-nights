@@ -139,7 +139,7 @@ return function(s: Kit.Builder, tier: number?)
 		iris = if white then "FFA22E" elseif lit then "FF6A2A" else "D9432A", crimson = "C21E3A",
 		page = "6E3034", pageEdge = "2A1B1D", pageLine = "FF6A2A",
 	})
-	local b = Binding.new(s, { w = 1.72, thick = 0.54, pw = 1.36, ph = 2.0, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 } })
+	local b = Binding.new(s, { w = 1.72, thick = 0.54, pw = 1.36, ph = 2.0, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 }, moment = 2 })
 	local wood: any = { mat = "wood" }
 	local wood2: any = { mat = "wood", d = 2, shadow = false }
 	local metal: any = { mat = "metal" }

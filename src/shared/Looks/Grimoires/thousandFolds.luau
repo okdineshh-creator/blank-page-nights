@@ -104,7 +104,7 @@ return function(s: Kit.Builder, tier: number?)
 		paper = "CFC4B0", paperShade = "A99C86", crease = "8A7C66", lining = if gilded then "F6B93B" else "CE3650", liningDeep = if gilded then "C98A1E" else "98203A", gold = "E5A733", goldPale = "FFE6A2", seal = "F2B83F", eye = "2A1B22",
 		page = "2A1016", pageEdge = "8A4240", pageLine = "93604A", ink = "7E2238",
 	})
-	local b = Binding.new(s, { w = 1.5, thick = 0.5, pw = 1.34, ph = 1.94, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 } })
+	local b = Binding.new(s, { w = 1.5, thick = 0.5, pw = 1.34, ph = 1.94, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 }, moment = 4 })
 
 	-- a flap: red on the side that looks at the reader, white on the other. Folded away it shows its red side
 	local function flap(bone: string, a: { number }, c: { number }, tip: { number }, detail: number, glow: boolean?)

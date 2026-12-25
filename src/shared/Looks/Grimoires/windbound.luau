@@ -113,7 +113,7 @@ return function(s: Kit.Builder, tier: number?)
 		board = "1B2C48", boardDeep = "0E1A2E", gold = if rank >= 4 then "F0B040" else "C08E3C", goldPale = "F2D08A", gem = "5FE0BE", wood = "4A3A34", red = "2FA08F", cream = "8FA8B4", gilt = if rank >= 4 then "FFC04A" else "D9A24A",
 		page = "16272E", pageEdge = "44687A", pageLine = "3F8C8C", ink = "35527E", sash = "A83230",
 	})
-	local b = Binding.new(s, { w = 1.9, thick = 0.5, pw = 1.46, ph = 1.84, py = -0.06, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 } })
+	local b = Binding.new(s, { w = 1.9, thick = 0.5, pw = 1.46, ph = 1.84, py = -0.06, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 }, moment = 6 })
 
 	-- one feather: root, direction, length. Body, coloured tip and quill
 	local function feather(p: Binding.Pen, x: number, y: number, deg: number, long: number, wide: number, z: number, body: string, tip: string, detail: number)

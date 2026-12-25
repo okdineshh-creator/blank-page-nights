@@ -123,7 +123,7 @@ return function(s: Kit.Builder, tier: number?)
 		board = "1F4F4B", boardDeep = "0E2B2C", fold = "4A9488", mint = "5FE0BE", pale = "BFEFE0", kraft = "7A6A50", brass = if rank >= 4 then "F0B040" else "B98A44", brassPale = "F2D08A", gilt = if rank >= 4 then "FFC04A" elseif rank >= 1 then "E0A84A" else "86BCAE",
 		page = "1A2E2E", pageEdge = "4A7068", pageLine = "4FA898", sheet = "2E504C", sheet2 = "3E645C", thread = "C23A34", ink = "2F6E66",
 	})
-	local b = Binding.new(s, { w = 1.86, thick = 0.4, pw = 1.52, ph = 1.98, lean = 16, leaves = { 0.985, 0.9, -0.88, -0.94, -0.985 }, detail = { 1, 1, 2, 2, 3 } })
+	local b = Binding.new(s, { w = 1.86, thick = 0.4, pw = 1.52, ph = 1.98, lean = 16, leaves = { 0.985, 0.9, -0.88, -0.94, -0.985 }, detail = { 1, 1, 2, 2, 3 }, moment = 3 })
 
 	-- covers: worn board with one corner folded down
 	b:both(function(p, side)

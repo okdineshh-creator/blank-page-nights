@@ -109,7 +109,7 @@ return function(s: Kit.Builder, tier: number?)
 		cloud = "8E82B8", cloudDeep = "51477C", bolt = "FFC93A", moon = "C6BBDD", rose = "EE5D74", lilac = "C6B3F2",
 		page = "1A1632", pageEdge = "4A3F7E", pageLine = "5C4F9A", ink = "4E3FA0",
 	})
-	local b = Binding.new(s, { w = 1.9, thick = 0.5, pw = 1.08, ph = 1.5, py = 0.16, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 } })
+	local b = Binding.new(s, { w = 1.9, thick = 0.5, pw = 1.08, ph = 1.5, py = 0.16, lean = 16, leaves = { 0.985, 0.9, -0.9, -0.985 }, moment = 8 })
 	local spar: any = if rank >= 1 then { mat = "metal" } else { mat = "wood" }
 	local cloth: any = { mat = "cloth" }
 	local edge: any = if lit then { mat = "neon", shadow = false } else { shadow = false, mat = "cloth" }

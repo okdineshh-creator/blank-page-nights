@@ -93,7 +93,7 @@ return function(s: Kit.Builder, tier: number?)
 		hot = "FF962E", hotPale = "FFD061",
 		page = "281126", pageEdge = "7A3A58", pageLine = "8A4A62", ink = if lit then "F07A2A" else "9A2F6A",
 	})
-	local b = Binding.new(s, { w = 1.72, thick = 0.5, pw = 1.36, ph = 1.62, py = -0.24, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 } })
+	local b = Binding.new(s, { w = 1.72, thick = 0.5, pw = 1.36, ph = 1.62, py = -0.24, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 }, moment = 2 })
 	local metal: any = { mat = "metal" }
 	local molten: any = { mat = "neon", shadow = false }
 	-- from level 10 the light comes through the glass

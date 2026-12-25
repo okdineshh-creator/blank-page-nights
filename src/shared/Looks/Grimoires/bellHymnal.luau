@@ -101,7 +101,7 @@ return function(s: Kit.Builder, tier: number?)
 		wood = "4E2E30", woodPale = "6E4642", iron = "3A3144", rope = "A8977C", red = "C23A55", pipe = if rank >= 1 then "EEC66A" else "E6C68A",
 		page = "26170E", pageEdge = "80592C", pageLine = "7E5E30", note = if bright then "F09A28" else "5A2F55", ink = "7E5228",
 	})
-	local b = Binding.new(s, { w = 1.9, thick = 0.54, pw = 1.36, ph = 1.68, py = -0.12, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 } })
+	local b = Binding.new(s, { w = 1.9, thick = 0.54, pw = 1.36, ph = 1.68, py = -0.12, lean = 18, leaves = { 0.985, 0.9, -0.9, -0.985 }, moment = 7 })
 	local metal: any = { mat = "metal" }
 
 	b:both(function(p, side)

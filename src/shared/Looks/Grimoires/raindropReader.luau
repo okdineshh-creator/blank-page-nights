@@ -96,7 +96,7 @@ return function(s: Kit.Builder, tier: number?)
 		skin = "122E57", deep = "081A38", rim = if rank >= 4 then "D9A23C" else "6C86A6", rimDeep = "3E5674", gem = "1C78D0", gemLight = "5CC0FF", shine = "D8F2FF",
 		page = "0F2C4A", pageEdge = "2A5A88", pageLine = "3A7CB4", film = "164068", ink = "2B6FB5", cloth = "2A3F70", cloth2 = "4E6A9A", stick = "2E2A38", cloud = "4E5F80", cloudLow = "2E3A56",
 	})
-	local b = Binding.new(s, { w = 2.1, thick = 0.44, pw = 1.8, ph = 1.8, lean = 20, leaves = { 0.985, 0.9, -0.9, -0.985 }, plain = true, flat = true })
+	local b = Binding.new(s, { w = 2.1, thick = 0.44, pw = 1.8, ph = 1.8, lean = 20, leaves = { 0.985, 0.9, -0.9, -0.985 }, plain = true, flat = true, moment = 3 })
 
 	-- a drop: round below, pointed above. grow makes the outline larger
 	local function drop(p: Binding.Pen, r: number, tip: number, z: number, th: number, color: string, o: any?, out: number?)
