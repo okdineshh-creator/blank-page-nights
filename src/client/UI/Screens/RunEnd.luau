@@ -276,7 +276,7 @@ function RunEnd.build(clean: any, api: any): ScreenGui
 	local function wipe()
 		turn += 1
 		gui:ClearAllChildren()
-		Guide.rest(false)
+		Guide.rest("end", false)
 	end
 	clean:add(Run.on("over", function(e: any)
 		if e.how ~= "fell" and e.how ~= "home" then
@@ -289,7 +289,7 @@ function RunEnd.build(clean: any, api: any): ScreenGui
 				return
 			end
 			turn += 1
-			Guide.rest(false)
+			Guide.rest("end", false)
 			for _, item in gui:GetChildren() do
 				if item:IsA("GuiObject") then
 					local up = item.Name == "Lid" and item.Position.Y.Scale < 0.25
@@ -300,7 +300,7 @@ function RunEnd.build(clean: any, api: any): ScreenGui
 			end
 		end
 		if e.how == "fell" then
-			Guide.rest(true)
+			Guide.rest("end", true)
 			fell(gui, e, api, close)
 		elseif next(e.things or {}) or (e.power or 0) > 0 or (e.ink or 0) > 0 then -- who brings nothing back sees no card
 			-- the way home comes first
@@ -312,6 +312,9 @@ function RunEnd.build(clean: any, api: any): ScreenGui
 		end
 	end))
 	clean:add(Run.on("enter", wipe))
+	clean:add(function()
+		Guide.rest("end", false)
+	end)
 	return gui
 end
 

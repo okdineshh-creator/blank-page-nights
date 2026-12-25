@@ -191,7 +191,7 @@ function Lesson.build(clean: any, _: any): ScreenGui
 		local box, dark = shown, shade
 		shown, shade = nil, nil
 		if box then
-			Guide.rest(false)
+			Guide.rest("lesson", false)
 			if loud then
 				good(gui, box, slot)
 			else
@@ -210,7 +210,7 @@ function Lesson.build(clean: any, _: any): ScreenGui
 	local function start(now: any)
 		stop(false)
 		slot = now.slot
-		Guide.rest(true)
+		Guide.rest("lesson", true)
 		shade = curtain(under)
 		shown = draw(gui, now)
 		Link.sound("ui.step")
@@ -244,6 +244,7 @@ function Lesson.build(clean: any, _: any): ScreenGui
 		end))
 	end
 	-- the window has another size, and the lesson goes on
+	Guide.rest("lesson", false)
 	if Run.lesson then
 		task.defer(start, Run.lesson)
 	end

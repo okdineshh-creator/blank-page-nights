@@ -2,7 +2,7 @@
 -- The sign on the next barrier: the burning stone and the power that the wave behind it asks for, in green, gold or red
 -- beside your own. It hangs in the world, always in the free room of the screen: below the strip and the cards at the top and
 -- above where the barrier stands. From far away, and while a wave is fought, only the stone and the number are left. Where
--- there is no room it draws back, and comes again when there is. When the barrier begins to burst, the sign is gone and the
+-- there is no room, beside a boss and behind a page over the whole screen it draws back, and comes again afterwards. When the barrier begins to burst, the sign is gone and the
 -- barrier after it gets its own.
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -191,7 +191,9 @@ function Walls.build(clean: any, _: any): ScreenGui
 		local soft = 1 - math.exp(-SOFT * dt)
 		roof += (math.max(if Run.area then STRIP else EDGE, Guide.bottom() + 4, Column.bottom() + 6) - roof) * soft
 		local place, size, words, fits = Walls.hang(now, camera.CFrame, camera.FieldOfView, camera.ViewportSize.Y / Fit.unit, roof, Run.phase == "fight")
-		free = if fits then free + dt else 0
+		-- one power at a time: a boss shows its own
+		local boss = Run.phase == "fight" and Run.round ~= nil and Run.round.kind ~= "wave"
+		free = if fits and not boss and not Guide.quiet() then free + dt else 0
 		large += (size - large) * soft
 		grown += ((if free > REST then 1 else 0) - grown) * soft
 		spot.CFrame = CFrame.new(place)

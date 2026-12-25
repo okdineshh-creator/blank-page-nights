@@ -15,6 +15,7 @@ local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Plate = require(Parts.Plate)
+local Guide = require(script.Parent.Guide)
 local Walls = require(script.Parent.Walls)
 
 local C = Theme.Color
@@ -175,7 +176,7 @@ function Tags.build(clean: any, _: any): ScreenGui
 			if gui.Enabled and tag.scale and head and head:IsA("BasePart") and head.Parent then
 				local size = math.clamp(NEAR / math.max((head.CFrame.Position - eye).Magnitude, 1), LEAST, 1)
 				tag.scale.Scale = size
-				on = player ~= me or not (running or me:GetAttribute("Train")) -- your own is in the way in a run and at a grinding station
+				on = player ~= me or not (running or Guide.quiet() or me:GetAttribute("Train")) -- your own is in the way in a run, at a grinding station and behind "You fell"
 				if on and player == me then
 					local p = camera:WorldToViewportPoint(head.CFrame.Position + ABOVE)
 					local free = if tag.gui.Enabled then 0 else px(14) -- a little more room to come back, so that it does not flicker

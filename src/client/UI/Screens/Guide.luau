@@ -46,13 +46,18 @@ local OURS = 130 -- our own buttons at the top right during a run
 
 type Now = { id: string, info: any }
 local now: Now? = nil
-local resting = false -- a page over the whole screen speaks now
+local resting: { [string]: boolean } = {} -- who speaks over the whole screen right now
 local redraw: ((fresh: boolean) -> ())? = nil
 local low = 0
 
+-- true while something speaks over the whole screen: then the line and the signs of the world step aside
+function Guide.quiet(): boolean
+	return next(resting) ~= nil
+end
+
 -- true while a step is shown, so the goal of the town can wait
 function Guide.on(): boolean
-	return now ~= nil and now.id ~= "done" and not resting
+	return now ~= nil and now.id ~= "done" and not Guide.quiet()
 end
 
 -- how far down the line reaches, 0 without one
@@ -60,13 +65,12 @@ function Guide.bottom(): number
 	return low
 end
 
--- the line steps aside while a page over the whole screen is open, and comes back after it
-function Guide.rest(on: boolean)
-	if resting ~= on then
-		resting = on
-		if redraw then
-			redraw(not on)
-		end
+-- the line steps aside while who speaks over the whole screen, and comes back after it
+function Guide.rest(who: string, on: boolean)
+	local before = Guide.quiet()
+	resting[who] = if on then true else nil :: any
+	if redraw and Guide.quiet() ~= before then
+		redraw(before)
 	end
 end
 
@@ -278,7 +282,7 @@ function Guide.build(clean: any, api: any): ScreenGui
 			item:Destroy()
 		end
 		table.clear(shown)
-		local step = if resting then nil else now
+		local step = if Guide.quiet() then nil else now
 		if not step then
 			low = 0
 			Guide.changed:fire()
