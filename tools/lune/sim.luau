@@ -567,8 +567,8 @@ local function install()
 		valueOn("DataModel", "PlaceVersion", 1)
 		valueOn("DataModel", "PrivateServerId", "")
 	end)
-	method("DataModel", "IsLoaded", function()
-		return true
+	method("DataModel", "IsLoaded", function() -- a test may say sim.loaded = false
+		return active == nil or active.loaded ~= false
 	end)
 end
 
