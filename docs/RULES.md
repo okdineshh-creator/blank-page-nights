@@ -123,8 +123,8 @@ When a boss falls, a beast can follow you home. In the middle of a level that ha
 |---|---|---|---|
 | Common | 60% | **Ash Imp** 30%, **Cinder Hound** 30% | 28% |
 | Uncommon | 25% | **Bone Crawler** 12.5%, **Gloom Bat** 12.5% | 40% |
-| Rare | 11% | **Hellmaw Serpent** 11% | 58% |
-| Legendary | 4% | **Crimson Archfiend Drake** 4% | 80% |
+| Rare | 11% | **Hellmaw Serpent** 5.5%, **Veilstalker** 5.5% | 58% |
+| Legendary | 4% | **Crimson Archfiend Drake** 2%, **Infernal Colossus** 2% | 80% |
 
 - Luck, inks, clans, passes and Robux change none of these chances, and none of these beasts is a devil. The server decides, and the beast is saved at once.
 - A second one of the same kind makes yours stronger, as in the forge.
@@ -246,7 +246,9 @@ One beast walks at your side and fights by itself. Its special and its ultimate 
 | **Bone Crawler** | Uncommon | Earth | Its skull cracked on the first day. Nothing has got through since | Rib Cage | The Old Bones |
 | **Gloom Bat** | Uncommon | Ink | Its wings are torn and the dark shows through. That is how it hides | Blackout | Nightfall |
 | **Hellmaw Serpent** | Rare | Fire | Its jaw opens wider than the door. What goes in stays warm for a week | Swallowed Fire | The Open Jaw |
+| **Veilstalker** | Rare | Ink | First you see the antlers. Then you see nothing at all | One Long Step | No Way Back |
 | **Crimson Archfiend Drake** | Legendary | Fire | It burned the sky once and kept the colour | Shed Flame | The Red Sky |
+| **Infernal Colossus** | Legendary | Earth | Every step shakes the ground. Nobody has seen it run yet | Chain Quake | The Mountain Roars |
 | **Naberius** | Mythic | Frost | Every window is his. He looks out of the one you just closed. | Shut the Box | The Smallest Room |
 | **Infernal Overlord** | Mythic | Fire | They crowned it for the fire. The crown broke. The fire did not go out. | Crown of Cinders | Burn the Page |
 

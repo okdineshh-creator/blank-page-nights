@@ -56,12 +56,12 @@ Only the owner of the project says yes to going public.
 
 ## 7. Speed
 
-Limits for one area, chosen so that a phone with 2 GB of memory can play. Weighed on 25 Dec, 04:55 IST. The tool: `tools/bin/rojo build default.project.json -o dist/game.rbxl && tools/bin/lune run tools/lune/weigh` (3 seconds). A `!` in its table marks what is over.
+Limits for one area, chosen so that a phone with 2 GB of memory can play. Weighed on 25 Dec, 06:02 IST. The tool: `tools/bin/rojo build default.project.json -o dist/game.rbxl && tools/bin/lune run tools/lune/weigh` (3 seconds). A `!` in its table marks what is over.
 
 | | Limit | Chimewick | Paperwood | Kiln Deep | Saltstair | Kite Reach | Mirrorwinter |
 |---|---|---|---|---|---|---|---|
-| Shapes | 8,000 | 8,137 | 7,619 | 5,482 | 6,757 | 5,676 | 7,666 |
-| Shapes on a weak phone | 4,500 | 4,419 | 3,947 | 3,859 | 4,396 | 3,019 | 3,400 |
+| Shapes | 8,000 | 8,150 | 7,626 | 5,489 | 6,764 | 5,683 | 7,673 |
+| Shapes on a weak phone | 4,500 | 4,432 | 3,954 | 3,866 | 4,403 | 3,026 | 3,407 |
 | Triangles | 300,000 | 173,000 | 124,000 | 78,000 | 114,000 | 94,000 | 125,000 |
 | Shapes with a shadow | 2,000 | 1,714 | 1,919 | 1,119 | 1,531 | 864 | 1,540 |
 | Lamps | 30 | 34 | 30 | 30 | 26 | 13 | 12 |
@@ -72,6 +72,7 @@ Limits for one area, chosen so that a phone with 2 GB of memory can play. Weighe
 - Twenty players in one place, each with robe, bond armour, book and devil, measured again at 04:22 IST with the new cape: 3,093 parts move in a picture on a normal device, 1,863 on a weak phone. A device that struggles goes down by itself: far figures lose detail first, everybody's own figure and the nearest ones stay complete. The tool: `tools/bin/lune run tools/lune/load 20` or `20 low`.
 - Effects have a limit of their own that follows the device: 1,800 pieces at the start, up to 3,000 at 55 or more pictures a second, 1,500 below 45, and 420 to 600 on a weak phone. While a great scene plays and pieces are missing, the oldest small effects leave first. Warnings of enemy attacks always stay.
 - The busiest picture of a whole fight with the Overlord, ultimate and boss included, had about 5,500 moving pieces.
+- Left on for hours: `tests/hours` farms with the whole game and then opens every page again and again, `tests/guests` lets players come and go, up to 200 were tried. Nothing piles up. One fault was found this way and is gone: beaten enemies of every kind waited out of sight and used more memory with every level. `tools/bin/lune run tests/hours farm 30` plays half an hour in five minutes.
 - Not known until section 10 is done: frames per second on a real phone.
 
 ## 8. Cheating
