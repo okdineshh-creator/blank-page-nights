@@ -18,13 +18,13 @@ Use the account that will own the game. Sounds, shop items and the game all have
 1. Open the newest game file in Roblox Studio. It is the highest number in the folder `blank-page-nights-play` and has to be **higher than 14**.
 2. Unpack [bpn-sounds.zip](/mnt/project-files/blank-page-nights/sounds/bpn-sounds.zip).
 3. In Studio open the **Asset Manager**, press **Import** and pick all ten `.ogg` files. Wait until each one has a green check mark. (If Studio wants the game to be published first, do step 3 and come back.)
-4. Do steps 4 to 6 in [HOW_TO_UPLOAD.md](/mnt/project-files/blank-page-nights/sounds/HOW_TO_UPLOAD.md). Studio prints one line with all the numbers. **Send us that line.**
+4. Do steps 4 to 6 in [HOW_TO_UPLOAD.md](../sounds/HOW_TO_UPLOAD.md). Studio prints one line with all the numbers. **Send us that line.**
 
 ## 3. First publish, private
 
 1. In the same Studio window: tab **Avatar > Avatar Settings**, the three dots at the top, **R15 Only**.
 2. Choose **File > Publish**. The window **Game details** opens.
-3. Fill in our icon, picture, name and text. [0-steps.md](/mnt/project-files/game-page/ready-to-upload/0-steps.md) says which file goes where.
+3. Fill in our icon, picture, name and text. [0-steps.md](../game-page/ready-to-upload/0-steps.md) says which file goes where.
 4. Press **Save**. This button is safe: the game is on Roblox now, but private.
 5. Add pictures 2 to 5 in the browser, as in part 2 of the same page.
 
@@ -38,7 +38,7 @@ Open [create.roblox.com](https://create.roblox.com), then **Creations**, and cli
 
 ## 5. Make the shop items
 
-1. [CREATOR-HUB-ITEMS.md](/mnt/project-files/blank-page-nights-play/CREATOR-HUB-ITEMS.md) has the clicks and all names, texts, prices and pictures.
+1. [CREATOR-HUB-ITEMS.md](CREATOR-HUB-ITEMS.md) has the clicks and all names, texts, prices and pictures.
 2. You don't have to make all 26 today, an item without a number just stays hidden. Please make the **Iron Station** (10 Robux) in any case, step 8 needs it.
 3. **Send us the numbers** in the order of the list.
 
@@ -93,7 +93,7 @@ Changed your mind afterwards? On that page choose the tab **Playtest**, then **S
 - **Free private servers.** Roblox only allows them for a game that is open. **Creations**, the game, **Audience > Advanced Settings**, part **Private Servers**: switch **Allow private servers** on and **Requires Robux** off, then **Save Changes**.
 - **New files are live at once.** From now on step 6 changes the open game. Only put in a file when we say it is tested.
 
-On the first day players from 16 on with a checked age can join, and your trusted friends. How to open it for all ages later: section 5 of [LAUNCH_CHECKS.md](/mnt/project-files/blank-page-nights/docs/LAUNCH_CHECKS.md).
+On the first day players from 16 on with a checked age can join, and your trusted friends. How to open it for all ages later: section 5 of [LAUNCH_CHECKS.md](../docs/LAUNCH_CHECKS.md).
 
 ---
 
