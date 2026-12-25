@@ -334,6 +334,11 @@ function Wins.read(item: Item): Win
 	win.sting = if devil then "library.devil" else "library." .. Ranks.rarity[step.order].id
 	local sheet = Wins.sheet(win)
 	win.tone = Content.element[win.element] or win.tone
+	local owner: string? = if win.kind == "book" and Content.book[item.id] then (Content.book[item.id] :: any).withBeast else nil
+	local his = if owner then Ranks.look(owner) else nil
+	if his and his.ink then -- the grimoire of one of the ten has their colours, not those of its magic
+		win.tone = { main = his.color, light = his.flame, deep = his.deep, glow = his.color }
+	end
 	if look then
 		win.color, win.paint, win.what = look.color, look.paint, look.title
 		win.tone = { main = look.color, light = look.flame, deep = look.deep, glow = look.color }

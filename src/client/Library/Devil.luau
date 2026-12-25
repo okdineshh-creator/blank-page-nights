@@ -23,6 +23,7 @@ local at, lerp = Ease.at, Ease.lerp
 local along, glow, run = Kit.Draw.along, Bits.glow, Bits.run
 local WHITE = Theme.Color.white
 local BLACK, COAL, IRON = Theme.hex("07030A"), Theme.hex("1C1018"), Theme.hex("1A0D14")
+local SOOT, LEAD = Ranks.ash(COAL), Ranks.ash(IRON) -- the same two without any colour, for the ten of ink
 local BONE, GOLD = Theme.hex("D8CDBE"), Theme.hex("A8741E")
 
 local Devil = {}
@@ -76,7 +77,9 @@ end
 -- One eye that looks to -z, in the manner of its owner. w = how wide, lid = 0 shut to 1 open, side = 1 or -1
 local function eye(d: Draw, cf: CFrame, w: number, lid: number, look: Look, side: number, alpha: number)
 	local sign = look.sign
-	if sign == "feather" then -- the eye of an owl
+	if look.ink then
+		Ten.of(look).eye(d, cf, w, lid, look, side, alpha)
+	elseif sign == "feather" then -- the eye of an owl
 		d:ball(cf, V3(0.86, 0.86 * lid, 0.28) * w, look.flame, alpha)
 		d:ball(cf * CF(0, 0, -0.1 * w), V3(0.42, 0.42 * lid, 0.26) * w, BLACK, alpha, "smooth")
 	elseif sign == "window" then -- not an eye: a light goes on behind a window
@@ -114,6 +117,12 @@ function Devil.eyes(d: Draw, t: number, clock: number, look: Look, alpha: number
 	end
 end
 
+-- The sounds that one of the ten makes while its eye opens. All others have only the ones of the hall
+local SILENT: { { at: number, word: string } } = {}
+function Devil.heard(look: Look?): { { at: number, word: string } }
+	return if look and look.ink then Ten.of(look).heard else SILENT
+end
+
 -- One big eye opens in the ink and finds the camera. root = the vessel
 function Devil.stare(d: Draw, root: CFrame, t: number, clock: number, look: Look)
 	local open = Ease.back(at(t, 1.75, 1.95)) * (if t > 2.45 and t < 2.55 then 0.1 else 1)
@@ -128,7 +137,7 @@ function Devil.stare(d: Draw, root: CFrame, t: number, clock: number, look: Look
 	local color, hot, sign = look.color, look.hot, look.sign
 	local own = if look.ink then Ten.of(look).stare else nil
 	if sign ~= "window" then
-		d:ball(mid * CF(0, 0, 0.15), V3(6.1, 4.3 * open, 0.8), COAL, 1, "smooth")
+		d:ball(mid * CF(0, 0, 0.15), V3(6.1, 4.3 * open, 0.8), if own then SOOT else COAL, 1, "smooth")
 	end
 	if own then
 		own(d, mid, open, x, y, found, beat, clock, look)
@@ -290,8 +299,8 @@ function Devil.hands(d: Draw, edge: Edge, grip: number, clock: number, look: Loo
 		return
 	end
 	local sign = look.sign
-	local h = HANDS[sign] or (if look.ink then Ten.of(look).hand else nil) or HANDS.fire
-	local skin = if sign == "blade" then GOLD:Lerp(BLACK, 0.45) elseif sign == "feather" then (if look.ink then look.color else BONE):Lerp(BLACK, 0.35) else COAL
+	local h = if look.ink then Ten.of(look).hand else HANDS[sign] or HANDS.fire
+	local skin = if sign == "blade" then GOLD:Lerp(BLACK, 0.45) elseif sign == "feather" then BONE:Lerp(BLACK, 0.35) elseif look.ink then SOOT else COAL
 	local mat = if sign == "blade" then "metal" else "smooth"
 	local function limb(a: Vector3, b: Vector3, w: number)
 		d:ball(along((a + b) / 2, b - a), V3(w, (b - a).Magnitude * 1.3, w), skin, 1, mat)
@@ -411,7 +420,7 @@ function Devil.ground(d: Draw, s: number, clock: number, look: Look, calm: boole
 			local x = at(s, k * 0.09, 0.6 + k * 0.14)
 			d:ring(CF(0, Set.BookTop + 0.4 + k * 0.5, 0), 3 + (34 - k * 7) * Ease.outCubic(x), 2 * (1 - x) + 0.05, if k == 1 then look.hot else look.color, 1 - x)
 		end
-		d:sparks(mid, s, { n = 24, seed = 31, color = COAL, color2 = BLACK, speed = 34, spread = 0.8, gravity = 62, size = 1.3, life = 1.3, kind = "box", mat = "stone" })
+		d:sparks(mid, s, { n = 24, seed = 31, color = if look.ink then SOOT else COAL, color2 = BLACK, speed = 34, spread = 0.8, gravity = 62, size = 1.3, life = 1.3, kind = "box", mat = "stone" })
 		d:sparks(mid, s, { n = 18, seed = 35, color = look.page, color2 = look.old, speed = 27, spread = 0.8, gravity = 17, size = 1.4, life = 1.5, kind = "box", mat = "smooth" })
 	end
 end
@@ -600,7 +609,7 @@ function Devil.sun(d: Draw, c: Vector3, r: number, clock: number, x: number, loo
 		Bits.ray(d, rim(c, a, r * 0.8, 5), rim(c, a, r * (2.8 + 0.9 * rand(i * 5.9)) * x, 7), r * 0.3, r * 0.9, look.haze, (0.2 + 0.07 * sin(clock * 1.6 + i * 2.1)) * x)
 	end
 	local grow = Ease.back(math.min(1, x * 1.4))
-	;(SUN[look.sign] or (if look.ink then Ten.of(look).sun else SUN.fire))(d, c, r * grow, clock, x, look)
+	;(if look.ink then Ten.of(look).sun else SUN[look.sign] or SUN.fire)(d, c, r * grow, clock, x, look)
 end
 
 -- ───────────────────────── in the air around it ─────────────────────────
@@ -693,12 +702,11 @@ function Devil.air(d: Draw, o: Place, look: Look)
 	if o.s <= 0 then
 		return
 	end
-	local mine = AIR[look.sign]
-	if look.ink and not mine then
+	if look.ink then
 		Ten.of(look).air(d, o, look) -- the flames around these are black
 		return
 	end
-	(mine or AIR.fire)(d, o, look)
+	(AIR[look.sign] or AIR.fire)(d, o, look)
 	local tone, on = Devil.tone(look), Ease.outCubic(at(o.s, 0, 0.3))
 	local n = if d.low then 5 else 11
 	for i = 1, n do
@@ -706,12 +714,7 @@ function Devil.air(d: Draw, o: Place, look: Look)
 		local k = floor(own)
 		local a = (i + 0.7 * rand(i + k * 1.7)) / n * 2 * pi
 		local back = 0.5 + 0.5 * cos(a)
-		local foot, way, size = V3(sin(a) * o.r * 1.35, o.y, cos(a) * o.r * 0.95), V3(sin(a) * 0.15, 1, 0), (1.3 + 3.2 * back) * (0.7 + 0.6 * rand(i * 2.1 + k)) * on
-		if look.ink then
-			Ten.wisp(d, foot, way, size, own % 1, o.clock, i)
-		else
-			Blaze.tongue(d, foot, way, size, own % 1, o.clock, i, tone, i % 2 == 0)
-		end
+		Blaze.tongue(d, V3(sin(a) * o.r * 1.35, o.y, cos(a) * o.r * 0.95), V3(sin(a) * 0.15, 1, 0), (1.3 + 3.2 * back) * (0.7 + 0.6 * rand(i * 2.1 + k)) * on, own % 1, o.clock, i, tone, i % 2 == 0)
 	end
 end
 
@@ -720,17 +723,18 @@ local FROM = { V3(30, 26, 10), V3(-26, 30, 12), V3(24, -16, 6), V3(-28, -12, 8) 
 
 -- the chains that hold the book until they break. t = seconds of the gift
 function Devil.chains(d: Draw, book: Vector3, t: number, clock: number, size: number, look: Look)
+	local iron = if look.ink then LEAD else IRON
 	for i, far in FROM do
 		local snap = Devil.Snaps[i]
 		local s = t - snap
 		local tie = book + V3(far.X, far.Y, 0).Unit * size
 		if s < 0 then
 			local near = at(t, 0, 0.3)
-			Bits.chain(d, book + far, (book + far):Lerp(tie, near), 1.6 * sin(clock * 6 + i) * (1 - at(t, 0.2, snap)), IRON, 1.15)
+			Bits.chain(d, book + far, (book + far):Lerp(tie, near), 1.6 * sin(clock * 6 + i) * (1 - at(t, 0.2, snap)), iron, 1.15)
 		elseif s < 0.55 then
 			-- the loose end whips away
 			local x = Ease.outQuad(s / 0.55)
-			Bits.chain(d, book + far, tie:Lerp(book + far, 0.25 + 0.7 * x) + V3(0, 3 * sin(x * pi), 0), -5 * x, IRON, 1.15)
+			Bits.chain(d, book + far, tie:Lerp(book + far, 0.25 + 0.7 * x) + V3(0, 3 * sin(x * pi), 0), -5 * x, iron, 1.15)
 			d:sparks(tie, s, { n = 14, seed = i * 7, color = look.color, color2 = look.hot, speed = 24, gravity = 26, drag = 1.4, size = 0.3, long = 3, life = 0.5 })
 			d:ring(CF(tie) * ANG(pi / 2, 0, 0), 0.6 + 4 * Ease.outCubic(at(s, 0, 0.3)), 0.5 * (1 - at(s, 0, 0.3)) + 0.04, look.hot, 1 - at(s, 0, 0.3))
 		end

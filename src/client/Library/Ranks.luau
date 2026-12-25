@@ -64,7 +64,7 @@ local TEN: { [string]: { sign: string, red: boolean?, eyes: boolean?, cracks: bo
 	deadweight = { sign = "weight", red = true, eyes = true, cracks = true },
 	halfpast = { sign = "clock", red = true },
 	strikethrough = { sign = "cut", red = true, eyes = true, cracks = true },
-	quillflock = { sign = "feather" },
+	quillflock = { sign = "raven" },
 	bottomwell = { sign = "well" },
 	rimejaw = { sign = "ice" },
 	snuffwick = { sign = "wick", red = true },
@@ -118,6 +118,11 @@ function Ranks.look(id: string): Look
 	end
 	looks[id] = look
 	return look
+end
+-- the same shade without any colour. Where one of the ten devils of ink stands, not even the dark is purple or brown
+function Ranks.ash(c: Color3): Color3
+	local v = 0.3 * c.R + 0.59 * c.G + 0.11 * c.B
+	return Color3.new(v, v, v)
 end
 Ranks.devils = {} :: { string } -- the ids that are known, in order
 for id in DEVILS do

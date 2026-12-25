@@ -8,7 +8,7 @@ local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local Harness = require("../../tests/harness")
 local Sim = require("../lune/sim")
-local Enum, Color3, Vector3, Vector2 = roblox.Enum, roblox.Color3, roblox.Vector3, roblox.Vector2
+local Enum, Color3, Vector3, Vector2, CFrame = roblox.Enum, roblox.Color3, roblox.Vector3, roblox.Vector2, roblox.CFrame
 
 local only = process.args[1]
 local bad, good = 0, 0
@@ -38,7 +38,9 @@ local function phone(options)
 	if options.open then -- a devil that is not built yet is open already, in the body of another one
 		local Content = sim:need("ReplicatedStorage/Shared/Content")
 		local row = table.clone(Content.beast.naberius)
-		row.id, row.name, row.title = options.open, "Not Built Yet", "Heavier than every page he has ever stood on"
+		row.id, row.name, row.title, row.element = options.open, "Not Built Yet", "Heavier than every page he has ever stood on", "earth"
+		Content.book.blackWindow = table.clone(Content.book.blackWindow) -- a grimoire of its own
+		Content.book.blackWindow.withBeast, Content.book.blackWindow.element = options.open, "earth"
 		Content.beast[row.id] = row
 		local body = roblox.Instance.new("ModuleScript")
 		body.Name, body.Parent = row.id, game:GetService("ReplicatedStorage").Shared.Looks.Beasts
@@ -392,9 +394,19 @@ run("real", function()
 		check("and the server does it", box.show ~= nil and box.show.short)
 		check("this time with a single blow", box.show and box.show.work and box.show.work.kind.strikes == 1)
 		finish("the same again", "Continue")
+		check("one more is left in this row", p.words()["Forge another"])
 		p.press("close")
 		p.sim:run(1)
 	end
+	show = forge("the last of three", "beast.F", 1, "none")
+	if show then
+		finish("the last of three", "Continue")
+		p.sim:run(1)
+		check("then the forge rests and nothing offers another", not p.words()["Forge another"] and not p.press("again"))
+		p.press("close")
+		p.sim:run(1)
+	end
+	p.save({ forgeFree = -1 }) -- bought: from here on the forge never rests
 	show = forge("ten at once", "beast.F", 10, "none")
 	if show then
 		print(string.format("  ten at once: %.1f s, the best is %s, rank %s", finish("ten at once", "See all 10"), show.win.name, show.win.letter))
@@ -1020,6 +1032,9 @@ run("ten devils", function()
 	local red = { deadweight = true, halfpast = true, strikethrough = true, quillflock = false, bottomwell = false, rimejaw = false, snuffwick = true, blockquote = false, proofglare = true, lastword = true }
 	local p = phone({ open = process.args[2] or "deadweight" })
 	local Ranks = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Ranks")
+	local Set = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Set")
+	local Devil = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Devil")
+	local Sounds = p.sim:need("ReplicatedStorage/Shared/Content/Sounds")
 	local function far(c)
 		return math.max(c.R, c.G, c.B) - math.min(c.R, c.G, c.B)
 	end
@@ -1031,6 +1046,107 @@ run("ten devils", function()
 		end
 		check(id .. ": black, grey and white", look.ink and worst < 0.05, worst)
 		check(id .. ": red only where the person wants it", (look.red ~= nil) == may and (may or far(look.mark) < 0.05 and look.crack == nil))
+		local tinted = nil -- the hall, the great book and what burns below it
+		for name, paints in { hall = Set.Paints, book = Set.BookPaints, fire = Set.BurnPaints } do
+			for _, wing in { look.paint, "voidink" } do
+				for part, coat in paints[wing] or {} do -- a hall is painted only for the devils that are open
+					if far(coat.color) > 0.004 then
+						tinted = `{name} {wing} {part} {coat.color:ToHex()}`
+					end
+				end
+			end
+		end
+		check(id .. ": the hall around it has no colour", tinted == nil, tinted)
+		local own = Devil.heard(look)
+		check(id .. ": its eye has sounds of its own", #own >= 2)
+		for _, one in own do
+			check(`{id}.{one.word} exists and comes while the eye opens`, Sounds.list[`{id}.{one.word}`] ~= nil and one.at > 1.25 and one.at < 3.7)
+		end
+	end
+	check("the hall of the open one is painted", Set.Paints[Ranks.look(process.args[2] or "deadweight").paint] ~= nil)
+	-- Every piece that a sign draws, at many moments: a real size, a real place, grey or this one red
+	local Draw = p.sim:need("ReplicatedStorage/Shared/Kit/Draw")
+	local count, wrong, red_ = 0, nil, nil
+	local function good(what, colors, ...)
+		count += 1
+		for _, n in { ... } do
+			if type(n) ~= "number" or n ~= n or math.abs(n) > 4000 then
+				wrong = wrong or `{what}: {n}`
+			end
+		end
+		for _, c in colors do
+			if far(c) > 0.06 and not (red_ and c.R > c.G + 0.05 and math.abs(c.G - c.B) < 0.12) then
+				wrong = wrong or `{what}: colour {c:ToHex()}`
+			end
+		end
+	end
+	local pen = {
+		shape = function(_, kind, cf, size, color, alpha)
+			good(kind, { color }, cf.X, cf.Y, cf.Z, size.X, size.Y, size.Z, alpha)
+			if math.min(size.X, size.Y, size.Z) <= 0 then
+				wrong = wrong or `{kind}: a piece of size zero, {size}`
+			end
+		end,
+		post = function(_, cf, w, h, color, alpha)
+			good("post", { color }, cf.X, cf.Y, cf.Z, w, h, alpha)
+		end,
+		cone = function(_, cf, r, h, color, alpha)
+			good("cone", { color }, cf.X, cf.Y, cf.Z, r, h, alpha)
+			if h <= 0 then
+				wrong = wrong or `cone: {h} high`
+			end
+		end,
+		ring = function(_, cf, r, inner, color, alpha)
+			good("ring", { color }, cf.X, cf.Y, cf.Z, r, inner, alpha)
+		end,
+		light = function(_, at, color, range, power)
+			good("light", { color }, at.X, at.Y, at.Z, range, power)
+		end,
+		sheet = function(_, cf, w, h, colors, alpha)
+			good("sheet", colors, cf.X, cf.Y, cf.Z, w, h, alpha)
+		end,
+		ribbon = function(_, a, _, _, b, w0, w1, colors, _, alpha)
+			good("ribbon", colors, a.X, a.Y, a.Z, b.X, b.Y, b.Z, w0, w1, alpha)
+		end,
+		emit = function(_, kind, cf, size, scale, amount, colors)
+			good(kind, colors or { Color3.new(1, 0, 0), Color3.new(0, 1, 0) }, cf.X, cf.Y, cf.Z, size.X, size.Y, size.Z, scale, amount)
+		end,
+	}
+	for _, low in { false, true } do
+		pen.low = low
+		local d = Draw.new(pen)
+		local list = {}
+		for id, may in red do
+			local look = Ranks.look(id)
+			red_, wrong = may, nil
+			local most, eyes = 0, 0
+			for i = 1, 40 do
+				local t = i * 0.093 -- from the first heartbeat to the moment it stands there
+				local clock, x = t * 3.1, math.clamp((i % 14) / 9, 0.03, 1)
+				count = 0
+				Devil.eyes(d, t, clock, look, 1)
+				Devil.stare(d, CFrame.new(0, 4, 0), t, clock, look)
+				Devil.pulse(d, Vector3.new(0, 9, 0), t, look)
+				Devil.crush(d, Vector3.new(0, 9, 0), x, look)
+				eyes = math.max(eyes, count)
+				local edge = Devil.edge(low, x, 0.3 + 6 * x, 8, clock)
+				Devil.tear(d, edge, 0.3 + 6 * x, clock, look, x)
+				Devil.lurk(d, Vector3.new(0, 14, 9), x, 1.5, look)
+				Devil.hands(d, edge, x, clock, look)
+				Devil.chains(d, Vector3.new(6, 12, 2), t * 0.7, clock, 1.6, look)
+				count = 0
+				Devil.ground(d, t - 0.2, clock, look, i % 2 == 0)
+				Devil.sun(d, Vector3.new(0, 12, 9), 9, clock, x, look)
+				Devil.air(d, { s = t - 0.3, clock = clock, y = 4, r = 3.4, top = 11, calm = i % 2 == 0 }, look)
+				most = math.max(most, count)
+			end
+			most = math.max(most, eyes)
+			check(`{id}, weak phone {low}: every piece is real and has an allowed colour`, wrong == nil, wrong)
+			check(`{id}, weak phone {low}: not too many pieces`, most < (if low then 240 else 620), most)
+			table.insert(list, `{id} {most}`)
+		end
+		table.sort(list)
+		print(`  pieces at most{if low then ", weak phone" else ""}: ` .. table.concat(list, ", "))
 	end
 	p.sim:run(3)
 	local before = p.look()
@@ -1038,16 +1154,24 @@ run("ten devils", function()
 	local most, where = 0, ""
 	local Stage = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Stage")
 	local real = Stage.frame
+	local cue, heard = Stage.cue, {}
+	Stage.cue = function(self, kind, a, ...)
+		if kind == "sound" then
+			heard[a] = (heard[a] or 0) + 1
+		end
+		return cue(self, kind, a, ...)
+	end
 	Stage.frame = function(self, show, ...)
 		real(self, show, ...)
 		if self.canvas.n > most and show.clock > 0.1 then
 			most, where = self.canvas.n, string.format("%s %.2f", show.phase, show.t)
 		end
 	end
-	for round, first in { true, false } do
+	for round, first in { true, false, false } do
 		local item = { kind = "beast", id = process.args[2] or "deadweight", rank = "DEVIL", devil = true, isNew = first, star = if first then 0 else 1 }
 		local result = Sim.copy(DEVIL)
-		result.first, result.items = first, { item }
+		local gift = round == 3 -- the third time it brings its own grimoire, as each of the ten will
+		result.first, result.items = first, { item, if gift then { kind = "book", id = "blackWindow", isNew = true, star = 0 } else nil }
 		p.reveal(result)
 		local seen, order, last = {}, {}, box.show
 		for _ = 1, 500 do
@@ -1058,18 +1182,29 @@ run("ten devils", function()
 				seen[phase] = true
 				table.insert(order, phase)
 			end
-			if p.words()["Continue"] then
+			if p.words()[if gift then "See its grimoire" else "Continue"] then
 				break
 			end
 		end
-		check(`round {round}: without a grimoire it ends on its card`, string.find(table.concat(order, " "), "dread tear climb card", 1, true) and not seen.gift, table.concat(order, " "))
+		local road = if gift then "dread tear climb gift card" else "dread tear climb card"
+		check(`round {round}: it ends on its card`, string.find(table.concat(order, " "), road, 1, true) and gift == (seen.gift or false), table.concat(order, " "))
 		check(`round {round}: its name and its title`, p.words()["Not Built Yet"] and p.words()["Heavier than every page he has ever stood on"])
 		p.press("close")
 		p.sim:run(1.5)
+		if gift then
+			check("then its grimoire", wait(p, "Continue", false, 5) < 5 and p.words()["Black Window"])
+			p.press("close")
+			p.sim:run(1.5)
+		end
 		check(`round {round}: free again`, not p.Library.busy())
 		p.same(`after round {round}`, before)
 	end
-	Stage.frame = real
+	Stage.frame, Stage.cue = real, cue
+	local id = process.args[2] or "deadweight"
+	for _, one in Devil.heard(Ranks.look(id)) do
+		check(`{id}.{one.word} was heard each time`, (heard[`{id}.{one.word}`] or 0) >= 3, heard[`{id}.{one.word}`])
+	end
+	check("and its roar", heard[id .. ".roar"] == 3, heard[id .. ".roar"])
 	print(string.format("  the scene of a devil in black and white: at most %d pieces (%s)", most, where))
 	check("light enough", most < 740, most)
 	errors(p)

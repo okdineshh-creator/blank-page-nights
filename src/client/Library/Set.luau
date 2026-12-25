@@ -77,6 +77,13 @@ for _, steps in { Ranks.rarity, Ranks.beast } do
 		end
 	end
 end
+local function drained(paint: Paint): Paint
+	local out: Paint = {}
+	for name, p in paint do
+		out[name] = coat(Ranks.ash(p.color), p.neon)
+	end
+	return out
+end
 -- A devil takes the library: black wood and black stone, and only its own light behind the books.
 local COAL = Color3.fromHex("0A070C")
 for _, id in Ranks.devils do
@@ -91,6 +98,9 @@ for _, id in Ranks.devils do
 		board = dark("171119", 0.2), trim = coat(c:Lerp(COAL, 0.62)), lamp = coat(if c == look.color then look.flame else look.color:Lerp(c, 0.3), true), band = coat(c:Lerp(COAL, 0.4)),
 		b1 = dark("110C14", 0.1), b2 = dark("1A1018", 0.3), b3 = dark("0F0D15", 0.1), b4 = dark("201319", 0.35), b5 = dark("0B090E", 0.1), b6 = dark("251720", 0.45), b7 = dark("17121B", 0.2),
 	}
+	if look.ink then
+		Set.Paints[look.paint] = drained(Set.Paints[look.paint])
+	end
 end
 -- every light is out
 Set.Paints.void = paints({
@@ -98,6 +108,7 @@ Set.Paints.void = paints({
 	case = "0D0914", back1 = "050308", back2 = "050308", back3 = "060409", back4 = "040206", board = "130E1C", trim = "1A1322", lamp = "1A0F18", band = "171020",
 	b1 = "110C1B", b2 = "150C16", b3 = "0B1018", b4 = "160F12", b5 = "0C1214", b6 = "170B11", b7 = "171420",
 })
+Set.Paints.voidink = drained(Set.Paints.void) -- the same dark for the ten devils of ink
 
 -- What the big scenery is made of, by the name of its colour, so that it looks like the world outside. The Kit itself
 -- knows only a few materials and gets those; Canvas knows them all.
@@ -602,7 +613,11 @@ for _, id in Ranks.devils do
 		trimStone = coat(Color3.fromHex("302832"):Lerp(deep, 0.3)), hole = coat(look.flame, true), iron = coat(COAL), gold = coat(look.haze:Lerp(COAL, 0.6)), glow = coat(look.haze, true),
 		pages = coat(deep:Lerp(COAL, 0.3)), crust = coat(Color3.fromHex("17131A"):Lerp(deep, 0.12)), lava = coat(look.haze:Lerp(COAL, 0.66)), fire = coat(look.haze:Lerp(COAL, 0.2), true), fireDeep = coat(look.haze:Lerp(COAL, 0.5), true),
 	}
+	if look.ink then
+		Set.BookPaints[look.paint], Set.BurnPaints[look.paint] = drained(Set.BookPaints[look.paint]), drained(Set.BurnPaints[look.paint])
+	end
 end
+Set.BookPaints.voidink, Set.BurnPaints.voidink = drained(Set.BookPaints.void), drained(Set.BurnPaints.void)
 
 -- ───────────────────────── the forge ─────────────────────────
 -- A hearth of dark stone with a ring of coals, an iron mould for the ink in its middle and five bowls along the front for

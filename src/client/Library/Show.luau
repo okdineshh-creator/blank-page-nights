@@ -154,6 +154,11 @@ local function devilMoods(look: Ranks.Look?): (Mood, Mood)
 	void.ambient, void.sun, void.back = Theme.hex("17111F"):Lerp(deep, 0.35), c:Lerp(INK, 0.5), Theme.hex("030204"):Lerp(deep, 0.06)
 	hell.ambient, hell.sun, hell.back = Theme.hex("241E2B"):Lerp(c, 0.1), WHITE:Lerp(c, 0.36), Theme.hex("040306"):Lerp(deep, 0.2)
 	hell.tint = WHITE:Lerp(c, 0.05)
+	if look.ink then
+		for _, mood in { void, hell } do
+			mood.ambient, mood.sun, mood.back, mood.tint = Ranks.ash(mood.ambient), Ranks.ash(mood.sun), Ranks.ash(mood.back), Ranks.ash(mood.tint)
+		end
+	end
 	return void, hell
 end
 
@@ -392,6 +397,10 @@ end
 local function wingName(self: Show): string
 	return if self.book then "night" elseif self.fallen then self.win.paint elseif self.bright then "bright" else "burning"
 end
+-- the paint of a hall without any light
+local function unlit(self: Show): string
+	return if self.win.look and self.win.look.ink then "voidink" else "void"
+end
 -- seconds since the winner began to climb out
 local function climbed(self: Show): number
 	local more = if self.gift then self.len.gift else 0
@@ -416,6 +425,10 @@ local function awe(self: Show): number
 	end
 	local rise = self.len.climb * 0.62
 	return math.max(AWE[self.win.order], 0.7 * grim(self)) * Ease.smooth(at(climbed(self), rise, rise + 0.6))
+end
+-- one of the ten devils of ink stands here: nothing in the hall keeps a colour
+local function ashen(self: Show): boolean
+	return self.fallen and self.win.look ~= nil and self.win.look.ink == true
 end
 
 local function dusk(self: Show): Mood
@@ -622,7 +635,7 @@ function Show.update(self: Show, dt: number)
 				self.mood, self.moodFrom = self.void, self.void
 				for _, ring in self.rings do
 					ring.y = math.round((ring.y + 9) / Set.Tall) * Set.Tall - 9
-					ring.paint = "void"
+					ring.paint = unlit(self)
 				end
 				hand:cue("sound", "library.out", 0.8)
 			end
@@ -747,6 +760,11 @@ function Show.update(self: Show, dt: number)
 		end
 		if passed(self, 2) then
 			hand:cue("sound", "library.eyes", 1)
+		end
+		for _, own in Devil.heard(self.win.look) do
+			if passed(self, own.at) then
+				hand:cue("sound", `{self.win.id}.{own.word}`, 1)
+			end
 		end
 		if self.t >= len.dread then
 			goTo(self, "tear")
@@ -973,18 +991,18 @@ function Show.run(self: Show, dt: number)
 		for _, ring in self.rings do
 			local far = math.abs(ring.y + 9) / Set.Tall
 			if t > 0.4 + math.max(0, 5 - far) * 0.15 then
-				ring.paint = "void"
+				ring.paint = unlit(self)
 			end
 		end
 	elseif phase == "tear" then
 		for _, ring in self.rings do
-			ring.paint = "void"
+			ring.paint = unlit(self)
 		end
 	elseif self.win.devil and climbed(self) > 0 then
 		-- and comes back in its colour, from the middle to both ends
 		local s = climbed(self) - self.len.climb * 0.62
 		for _, ring in self.rings do
-			ring.paint = if s > 0.04 + math.abs(ring.y + 9) / Set.Tall * 0.1 then self.win.paint else "void"
+			ring.paint = if s > 0.04 + math.abs(ring.y + 9) / Set.Tall * 0.1 then self.win.paint else unlit(self)
 		end
 	elseif self.win.order >= 4 and (phase == "climb" or phase == "card" or phase == "list") then
 		-- a rare find: its colour runs along the shelves, up and down from the middle
@@ -1583,7 +1601,7 @@ local function ends(self: Show, d: Draw, up: number, down: number)
 	if down > 0 then
 		down *= if self.fallen then 0.4 else 1
 		for k = 1, 4 do
-			d:disc(CF(0, -reach + k * 0.8, 0), 84 - k * 17, (EMBER:Lerp(HOT, k / 4)):Lerp(self:color(), awe(self) * 0.7), down * (0.35 + k * 0.16))
+			d:disc(CF(0, -reach + k * 0.8, 0), 84 - k * 17, (EMBER:Lerp(HOT, k / 4)):Lerp(self:color(), if ashen(self) then 1 else awe(self) * 0.7), down * (0.35 + k * 0.16))
 		end
 	end
 end
@@ -1697,11 +1715,16 @@ local function clouds(self: Show, d: Draw, alpha: number)
 		-- where a devil stands it burns low: the dark belongs to it
 		local tone = if self.win.order >= 4 then fireOf(self) else Blaze.fireTone
 		local far = if self.fallen then 0.45 else 1
-		local pale = self.fallen and self.win.look ~= nil and self.win.look.ink -- one of the ten: nothing here keeps a colour
+		local pale = ashen(self)
 		for i, f in FIRES do
 			if not d.low or i % 3 ~= 0 then
 				local at3 = V3(sin(f[1]) * f[2], -23, cos(f[1]) * f[2])
-				Blaze.fire(d, at3, clock, { wide = 15 * f[3], high = 36 * f[3] * (0.4 + 0.6 * far), seed = i * 2.3, on = alpha, tongues = if d.low then 4 else 3, body = 0.85 * far, smoke = 0.9, embers = 0.9, tone = tone, light = 0 })
+				local wide, high = 15 * f[3], 36 * f[3] * (0.4 + 0.6 * far)
+				Blaze.fire(d, at3, clock, { wide = wide, high = high, seed = i * 2.3, on = alpha, tongues = if d.low then 4 else 3, body = 0.85 * far, smoke = if pale then 0 else 0.9, embers = if pale then 0 else 0.9, tone = tone, light = 0 })
+				if pale then -- its smoke and its sparks are brown and golden by nature
+					d:emit("soot", CF(at3 + V3(0, high * 0.85, 0)), V3(wide * 0.7, high * 0.2, wide * 0.7), high / 3.4 * 0.72, 0.9 * alpha, ASH)
+					d:emit("embers", CF(at3 + V3(0, high * 0.3, 0)), V3(wide, high * 0.4, wide), math.max(0.8, high / 3.4 * 0.6), 0.9 * alpha, ASH)
+				end
 				shine(d, at3 + V3(0, 14, 0), 30 * f[3], tone.glow, 0.13 * alpha * far)
 			end
 		end
@@ -1714,7 +1737,7 @@ local function clouds(self: Show, d: Draw, alpha: number)
 		for i = if d.low then 3 else 1, if d.low then 4 else 5 do
 			local a = (i - 3) * 0.62 + 0.2 -- only behind the altar: in front one would hang before the camera
 			local top = V3(sin(a) * 33, 62, cos(a) * 33)
-			chain(d, top, V3(sin(a) * 24, 2 + i * 3, cos(a) * 24), -3 * sin(clock * 0.7 + i), Theme.hex("1A0D12"), 1.7)
+			chain(d, top, V3(sin(a) * 24, 2 + i * 3, cos(a) * 24), -3 * sin(clock * 0.7 + i), if pale then ASH[2] else Theme.hex("1A0D12"), 1.7)
 		end
 	end
 end
@@ -2315,8 +2338,8 @@ function Show.draw(self: Show, d: Draw)
 	-- while a devil comes there is no light in it, and from its roar on there is only the devil's
 	local dark = self.fallen and climbed(self) < len.climb * 0.62
 	hand:piece("bright", if self.bright then wing else nil)
-	hand:piece("burning", if self.bright then nil else wing, if dark then "void" elseif self.fallen then self.win.paint else nil)
-	hand:piece("altar", if arrived > 0 then CF(0, -70 * (1 - Ease.back(arrived)) , 0) else nil, if dark then "void" else wingName(self))
+	hand:piece("burning", if self.bright then nil else wing, if dark then unlit(self) elseif self.fallen then self.win.paint else nil)
+	hand:piece("altar", if arrived > 0 then CF(0, -70 * (1 - Ease.back(arrived)) , 0) else nil, if dark then unlit(self) else wingName(self))
 	if arrived > 0 then
 		local lit = arrived
 		if phase == "dread" then
