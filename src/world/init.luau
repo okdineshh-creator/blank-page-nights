@@ -117,7 +117,8 @@ local function sign(parent: Instance, s: Kit.Sign, move: CFrame)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	local scale = math.min(if s.lines then 100 else 50, 1000 / s.w)
+	-- Roblox draws no letters higher than 100 pixels, so a high sign gets fewer pixels, else its words come out too small
+	local scale = math.min(if s.lines then 100 else 50, 1000 / s.w, if s.lines then math.huge else 100 / s.h)
 	gui.CanvasSize = Vector2.new(math.round(s.w * scale), math.round(s.h * scale))
 	gui.LightInfluence = 0
 	gui.Parent = p

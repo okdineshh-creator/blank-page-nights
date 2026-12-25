@@ -36,7 +36,7 @@ local function board(w: W, word: string, edge: string, color: string)
 		w:box(16, 0.4, 1.2, 0, 11 + side * 1.6, -5.6, edge)
 		w:box(0.5, 3.2, 1.2, side * 7.6, 11, -5.6, edge)
 	end
-	w:sign(14, 3, 0, 11, -6.08, word, color, "title")
+	w:sign(14, 3.7, 0, 11, -6.08, word, color, "title")
 end
 
 -- a lantern under the board, in the colour of the stall
