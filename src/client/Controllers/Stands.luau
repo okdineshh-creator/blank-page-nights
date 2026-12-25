@@ -145,16 +145,18 @@ local function write(stand: Stand)
 	local up, down, color = wordsOf(stand)
 	local word = up .. down
 	if not stand.gui then
+		-- Roblox writes on the top of a part from its back to its front. So the part is turned a quarter, and the words read
+		-- from left to right for everybody who comes up the hill
 		local p = Pad.plate
 		local part: Part = make("Part", Painter.home(), {
 			Name = "Plate", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Transparency = 1,
-			Size = Vector3.new(p.wide, 0.05, p.deep), CFrame = stand.at + Vector3.new(0, p.high - 0.02, 0),
+			Size = Vector3.new(p.deep, 0.05, p.wide), CFrame = stand.at * CFrame.new(0, p.high - 0.02, 0) * CFrame.Angles(0, -math.pi / 2, 0),
 		})
 		local gui: SurfaceGui = make("SurfaceGui", part, {
-			Name = "PlateWords", Face = Enum.NormalId.Top, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 40, LightInfluence = 0, MaxDistance = 130,
+			Name = "PlateWords", Face = Enum.NormalId.Top, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 30, LightInfluence = 0, MaxDistance = 130,
 		})
-		letters(gui, 116, 0.3)
-		letters(gui, 92, 0.72)
+		letters(gui, 98, 0.3) -- Roblox draws no letters larger than 100
+		letters(gui, 80, 0.75)
 		stand.gui, stand.word = gui, ""
 	end
 	if stand.word ~= word and stand.gui then
