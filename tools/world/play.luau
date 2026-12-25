@@ -140,12 +140,38 @@ sim:run(0.8)
 seen, away, all, solid = look()
 print(`seal broken for 0.8 s: {away} of {all} pieces have flown, solid {solid}`)
 assert(away > all / 4 and not solid, "a broken seal should fly apart")
+for _, low in { true, false } do -- the phone changes to light effects and back in the middle of a run
+	Seals.low(low)
+	seen, away, all, solid = look()
+	assert(seen == 0 and not solid, "a broken seal should stay open")
+end
+for _, d in wall:GetDescendants() do -- what a great scene does to all it has swallowed
+	if d:IsA("BasePart") and d.Transparency < 1 then
+		d.LocalTransparencyModifier = 0
+	end
+end
+Seals.hide()
+assert(look() == 0, "a broken seal should not come back after a great scene")
 sim:run(1.5)
 seen, away = look()
 print(`afterwards: {seen} pieces to be seen, {away} out of place`)
 Seals.mend()
 seen, away, all, solid = look()
 assert(seen == all and away == 0 and solid, "a mended seal should be whole")
+-- a slow connection: the wall of another place breaks before it has reached the phone
+local late = model.paperwood.Barrier
+local spot = late.Wall.CFrame.Position
+late.Parent = nil
+Seals.take(model, "paperwood", false)
+assert(not Seals.hit(spot.X, spot.Z, 3, 0, me), "a wall that is not here cannot burst")
+late.Parent = model.paperwood
+client("RunView").area = "paperwood" -- without a fight broken walls close again at once
+sim:run(1)
+assert(World.seal(spot.X, spot.Z) and not late.Wall.CanCollide, "a wall that broke before it came should be open")
+client("RunView").area = nil
+Seals.mend()
+assert(late.Wall.CanCollide, "and whole again in the next run")
+Seals.take(model, "chimewick", false)
 
 -- the presets
 local light = place:GetService("Lighting")

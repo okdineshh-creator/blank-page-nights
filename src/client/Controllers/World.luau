@@ -21,6 +21,7 @@ local Paint = require(Areas.Paint)
 local Seals = require(Areas.Seals)
 local Run = require(script.Parent.RunView)
 local Sound = require(script.Parent.Sound)
+local Stage = require(script.Parent.Stage)
 local State = require(script.Parent.State)
 
 local WAVE = 95 -- studs a second the colour travels
@@ -114,6 +115,13 @@ local function isSmall(d: Instance, group: Instance): boolean
 	return group:GetAttribute("Fine") == true or (folder ~= nil and folder.Name == "Detail")
 end
 
+-- What this phone leaves out: small things if it is weak, and the chains on the gate of a land that is open
+local function leftOut(d: Instance, group: Instance): boolean
+	local gate = Content.area[string.match(group.Name, "^Lock_(%w+)$") or ""]
+	return if gate then gate.open else weak and isSmall(d, group)
+end
+
+-- Parts come and go while the player walks, so everything a part needs is done here, each time it arrives
 local function dress(d: Instance, id: string)
 	local group, at = groupOf(d)
 	if not group then
@@ -122,7 +130,7 @@ local function dress(d: Instance, id: string)
 	if at > 0 or nightly[d] then
 		paint(d, if at <= (shown[id] or 0) then 1 else 0)
 	end
-	if weak and d:IsA("BasePart") and isSmall(d, group) then
+	if d:IsA("BasePart") and leftOut(d, group) then
 		d.LocalTransparencyModifier = 1
 	end
 end
@@ -261,29 +269,6 @@ end
 local function sealFacts(e: any): (number, number)
 	local area = Content.area[Run.area or here]
 	return e.x or area.origin.x + area.barrier.x, e.z or area.barrier.z
-end
-
--- ───────────────────────── gates in the square ─────────────────────────
-
-local function gates()
-	local function see(model: Instance, on: boolean)
-		for _, d in model:GetDescendants() do
-			if d:IsA("BasePart") then
-				d.LocalTransparencyModifier = if on then 0 else 1
-			end
-		end
-	end
-	local hub = home:FindFirstChild(HUB)
-	local named = hub and hub:FindFirstChild("Named")
-	if not named then
-		return
-	end
-	for _, area in Content.areas do
-		local lock = named:FindFirstChild("Lock_" .. area.id)
-		if lock then
-			see(lock, not area.open)
-		end
-	end
 end
 
 -- ───────────────────────── light ─────────────────────────
@@ -478,7 +463,7 @@ local function goTo(id: string)
 	skyline(id)
 	repaint(id)
 	settle()
-	Seals.take(home:FindFirstChild(id), weak)
+	Seals.take(home, id, weak)
 	painted = -1
 	paintLand(shown[id] or 0)
 end
@@ -524,11 +509,12 @@ local function setWeak(on: boolean)
 			elseif d:IsA("BasePart") then
 				local group = groupOf(d)
 				if group and isSmall(d, group) then
-					d.LocalTransparencyModifier = if weak then 1 else 0
+					d.LocalTransparencyModifier = if leftOut(d, group) then 1 else 0
 				end
 			end
 		end
 	end
+	Seals.low(weak)
 	settle()
 	goal = ""
 end
@@ -540,6 +526,8 @@ local function place(): Vector3
 	return if root then root.CFrame.Position else Workspace.CurrentCamera.CFrame.Position
 end
 
+local staged = false -- a great scene has swallowed the place around the player
+
 local function step(now: number)
 	local at = place()
 	local area = Content.areas[math.clamp(math.round(at.X / 1500) + 1, 1, #Content.areas)]
@@ -550,7 +538,17 @@ local function step(now: number)
 		shine(at, now)
 	end
 	soak(now)
+	local gate = Run.gate
+	if gate then
+		local x, z = sealFacts(gate)
+		Seals.lock(x, z, gate.shut ~= nil and gate.shut ~= false)
+	end
 	Seals.step(now, at, Workspace.CurrentCamera.CFrame.Position)
+	local scene = Stage.blot() ~= nil
+	if scene or staged then
+		Seals.hide()
+	end
+	staged = scene
 	-- nobody is fighting: what was broken closes again behind the player
 	if not Run.area and Seals.broken() and at.Z > area.barrier.z + 4 then
 		Seals.mend()
@@ -589,7 +587,6 @@ function World.start()
 	watch(home, areaOf)
 	watch(far, areaOf)
 	goTo(HUB)
-	gates()
 	handLight()
 	task.spawn(startBlocks)
 	Motion.sound = function(name: string, at: Vector3, pitch: number)
@@ -606,7 +603,6 @@ function World.start()
 					World.colour(area.id, percent)
 				end
 			end
-			gates()
 		end
 		State.on("areas", read)
 		read()
@@ -620,10 +616,6 @@ function World.start()
 	Run.on("enter", function(e)
 		tier = e.tier or 1
 		Seals.mend()
-	end)
-	Run.on("gate", function(e)
-		local x, z = sealFacts(e)
-		Seals.lock(x, z, e.shut ~= nil and e.shut ~= false)
 	end)
 	Run.on("barrier", function(e)
 		local x, z = sealFacts(e)

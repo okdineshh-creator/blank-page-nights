@@ -345,7 +345,9 @@ end
 function Motion.drop(d: Instance)
 	local model = d.Parent
 	local m = model and movers[model]
-	if m then
+	local rest = m and m.parts[d :: BasePart]
+	if m and rest then
+		(d :: BasePart).CFrame = m.home * rest -- a phone that loads it again may not put it back by itself
 		m.parts[d :: BasePart] = nil
 		if next(m.parts) == nil then
 			movers[model :: Instance] = nil

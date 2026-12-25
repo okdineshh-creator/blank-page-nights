@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 type Shard = { part: BasePart, rest: CFrame, color: Color3, push: Vector3, turn: Vector3, wait: number }
 type Seal = {
 	x: number, z: number, wall: BasePart, away: Vector3, shards: { Shard }, light: { Instance }, cracks: { { Instance } }, lock: { Instance },
+	out: { Instance }, -- small parts that a weak phone leaves out
 	crack: number, gone: boolean, shut: boolean, hit: number, burst: number?,
 	at: CFrame, half: number, veil: number, -- veil = 0 to be seen, up to VEIL while it stands between the camera and the player
 }
@@ -19,7 +20,11 @@ local VEIL = 0.9 -- how clear a seal gets in front of the camera
 local MARGIN = 7 -- studs beside a seal that still count as in front of the camera
 local REACH = 45 -- studs, a camera farther from the player than this is telling a story and sees every seal
 
-local seals: { Seal } = {}
+local seals: { [number]: Seal } = {} -- by their number, 1 to 5
+local fell: { Vector3 } = {} -- where a seal broke that this phone did not have yet
+local world: Instance? = nil -- the folder of all areas, and the area these seals stand in
+local area = ""
+local looked = 0
 local weak = false
 
 local function see(d: Instance, hide: number)
@@ -47,6 +52,9 @@ local function show(s: Seal)
 	for _, d in s.lock do
 		see(d, if s.shut then hide else 1)
 	end
+	for _, d in s.out do
+		see(d, 1)
+	end
 end
 
 -- shows a seal as it is now, with nothing in the air
@@ -66,20 +74,15 @@ local function read(model: Instance): Seal?
 	end
 	local at = wall.CFrame
 	local s: Seal = {
-		x = at.X, z = at.Z, wall = wall, away = at.LookVector, shards = {}, light = {}, cracks = { {}, {}, {} }, lock = {},
+		x = at.X, z = at.Z, wall = wall, away = at.LookVector, shards = {}, light = {}, cracks = { {}, {}, {} }, lock = {}, out = {},
 		crack = 0, gone = false, shut = false, hit = -9, burst = nil, at = at, half = wall.Size.X / 2, veil = 0,
 	}
 	for _, group in model:GetChildren() do
-		if weak and group:GetAttribute("Fine") then
-			continue
-		end
-		local list = if group.Name == "Lock" then s.lock else s.light
+		local out = weak and group:GetAttribute("Fine") == true
 		local stage = tonumber(string.match(group.Name, "^Crack(%d)$"))
-		if stage then
-			list = s.cracks[stage]
-		end
+		local list = if out then s.out elseif stage then s.cracks[stage] elseif group.Name == "Lock" then s.lock else s.light
 		for _, d in group:GetDescendants() do
-			if group.Name == "Piece" and d:IsA("BasePart") then
+			if group.Name == "Piece" and not out and d:IsA("BasePart") then
 				local far = (d.CFrame.Position - at.Position) * Vector3.new(1, 0, 1)
 				table.insert(s.shards, {
 					part = d, rest = d.CFrame, color = d.Color, wait = far.Magnitude / 130 + math.random() * 0.12,
@@ -104,8 +107,24 @@ local function nearest(x: number, z: number): Seal?
 	return found
 end
 
--- Takes the seals of one area. All of them are whole.
-function Seals.take(area: Instance?, low: boolean)
+-- A seal always comes whole, but on a phone often a moment after the scripts have started
+local function look()
+	local home = world and world:FindFirstChild(area)
+	for n = 1, 5 do
+		local model = home and not seals[n] and home:FindFirstChild(if n > 1 then "Barrier" .. n else "Barrier")
+		local s = model and read(model)
+		if s then
+			for _, at in fell do
+				s.gone = s.gone or (at - Vector3.new(s.x, 0, s.z)).Magnitude < NEAR
+			end
+			seals[n] = s
+			rest(s)
+		end
+	end
+end
+
+-- Takes the seals of one area in the folder of all areas. All of them are whole.
+function Seals.take(folder: Instance, id: string, low: boolean)
 	for _, s in seals do
 		if s.burst then
 			s.gone = true
@@ -113,19 +132,45 @@ function Seals.take(area: Instance?, low: boolean)
 		end
 	end
 	table.clear(seals)
+	world, area, weak = folder, id, low
+	look()
+end
+
+-- A phone that turned out to be slow, or fast enough after all: the same seals with fewer or more parts.
+function Seals.low(low: boolean)
 	weak = low
-	for n = 1, 5 do
-		local model = area and area:FindFirstChild(if n > 1 then "Barrier" .. n else "Barrier")
-		local s = model and read(model)
-		if s then
-			table.insert(seals, s)
-			rest(s)
+	for n, s in seals do
+		rest(s)
+		local new = read(s.wall.Parent :: Instance) :: Seal
+		new.crack, new.gone, new.shut = s.crack, s.gone, s.shut
+		seals[n] = new
+		rest(new)
+	end
+end
+
+-- Hides once more what is not to be seen now. A great scene swallows the place around it and then shows every part again,
+-- also the pieces of a wall that was broken before.
+function Seals.hide()
+	for _, s in seals do
+		if s.gone and not s.burst then
+			show(s)
+		end
+		for stage, list in s.cracks do
+			for _, d in if s.crack < stage then list else {} do
+				see(d, 1)
+			end
+		end
+		for _, list in { s.out, if s.shut then {} else s.lock } do
+			for _, d in list do
+				see(d, 1)
+			end
 		end
 	end
 end
 
 -- Every seal is whole and nothing is cracked: the start of a run.
 function Seals.mend()
+	table.clear(fell)
 	for _, s in seals do
 		s.crack, s.gone, s.shut = 0, false, false
 		rest(s)
@@ -141,6 +186,9 @@ end
 function Seals.hit(x: number, z: number, crack: number, hp: number, me: Vector3): boolean
 	local s = nearest(x, z)
 	if not s then
+		if hp <= 0 then
+			table.insert(fell, Vector3.new(x, 0, z))
+		end
 		return false
 	elseif hp > 0 then
 		s.hit = if crack > 0 or s.crack > 0 then os.clock() else -9
@@ -193,6 +241,10 @@ end
 
 -- the pieces in the air, and the flash of a hit. me = the player, eye = the camera
 function Seals.step(now: number, me: Vector3, eye: Vector3)
+	if now - looked > 0.5 then
+		looked = now
+		look()
+	end
 	table.clear(parts)
 	table.clear(places)
 	local most = (now - before) * 5
