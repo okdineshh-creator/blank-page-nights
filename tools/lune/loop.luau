@@ -602,9 +602,18 @@ local function scenery()
 	scene.focus, scene.shadow = { round(mid.X), 0, round(mid.Z) }, 80
 	scene.env.floor.r = 160
 	local home = sim.game:GetService("Workspace"):FindFirstChild("World")
+	local land = home and home:FindFirstChild(area.id)
 	local places = {}
-	for _, p in home and home:GetDescendants() or {} do
-		if p:IsA("BasePart") and (p.CFrame.Position - mid).Magnitude < 130 then
+	for _, p in land and land:GetDescendants() or {} do
+		if not p:IsA("BasePart") then
+			continue
+		elseif string.match(p:GetFullName(), "%.Barrier%d*%.%a+") and not string.find(p:GetFullName(), "%.Wall$") then
+			if not pcall(function() return p.LocalTransparencyModifier end) then
+				p.LocalTransparencyModifier = 0
+			end
+			Shots.veiled[p] = true
+			table.insert(Shots.movers, p) -- the walls of magic ahead: the still picture has none, because they burst
+		elseif (p.CFrame.Position - mid).Magnitude < 130 then
 			places[p] = p.CFrame
 		end
 	end
@@ -655,10 +664,11 @@ end
 if step > 1 then -- as if the steps before had just been won
 	local World = sim:need(SERVER .. "World")
 	local move = World.move
-	function World.move(...)
+	function World.move(who, where, _, _, ...)
 		World.move = move
 		person.run.info = Rounds.get(level, step - 1)
-		move(...)
+		local ring = area.rings[person.run.info.circle] -- who stands in the square after a won round has walked home
+		move(who, where, ring.x, ring.z, ...)
 	end
 end
 if set.play == "race" and level == 1 then
@@ -678,9 +688,6 @@ while not (story.ready() and waited > 1.2) do
 		if front then
 			me.Character.HumanoidRootPart.CFrame = CFrame.new(front.X, 3, front.Z) * CFrame.Angles(0, math.rad(gate.face), 0)
 		end
-	end
-	if gate and set.play ~= "home" and set.play ~= "battle" and waited > 1 then
-		bot:ask("BreakWall")
 	end
 	assert(waited < 90, "the story does not begin, phase " .. Run.phase)
 end

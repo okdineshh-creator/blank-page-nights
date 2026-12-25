@@ -54,7 +54,7 @@ local scene, round, frame, capture, look, shoot, pictureOf = Shots.scene, Shots.
 
 if mode == "models" then
 	local Rigs = sim:need(CLIENT .. "Controllers/Rigs")
-	local KIND = { knights = "Knights", bosses = "Bosses", beasts = "Beasts", books = "Grimoires", grimoires = "Grimoires" }
+	local KIND = { knights = "Knights", bosses = "Bosses", beasts = "Beasts", kids = "Kids", books = "Grimoires", grimoires = "Grimoires" }
 	for i = 3, #args do
 		local kind, id = string.match(args[i], "^(%a+)/(%w+)")
 		local floats = KIND[kind] == "Grimoires"
@@ -181,7 +181,7 @@ elseif mode == "stage" then
 	assert(attack, `no attack called {id}`)
 	local beast = Content.beast[group]
 	local element = if beast then beast.element else group
-	local color = Content.element[element]
+	local color = if beast then Content.magic(beast) else Content.element[element]
 	local ring = Content.area.chimewick.rings[1]
 	local base = CFrame.new(ring.x, 0, ring.z + 22)
 	scene.world = serde.decode("json", fs.readFile("out/world/chimewick.json"))
@@ -566,6 +566,234 @@ elseif mode == "cape" then
 		shoot(if film then "" else string.format("%.2f", t), camera(t, 0))
 	end
 	print(#rig.shell.items, "parts")
+elseif mode == "stroll" then
+	-- the aura walk on the preview figure, still pictures: front, side, back, three quarters, standing
+	--   lune run tools/lune/ingame -- stroll <scene.json> saltHerons 6 front,side,back [at=0.1,0.35] [stand] [bare] [bond=2] [magic=fire] [fine=2]
+	local Rigs = sim:need(CLIENT .. "Controllers/Rigs")
+	local Content = sim:need("ReplicatedStorage/Shared/Content")
+	local Standin = sim:need("ReplicatedStorage/Shared/Kit/Standin")
+	local Stroll = sim:need("ReplicatedStorage/Shared/Kit/Stroll")
+	local fine, stage, magic, bare, stand, open, times = 3, 0, "water", false, false, false, { 0, 0.3 }
+	for i = #args, 5, -1 do
+		local key, value = string.match(args[i], "^(%a+)=?(.*)$")
+		local known = true
+		if key == "fine" then
+			fine = tonumber(value)
+		elseif key == "bond" then
+			stage = tonumber(value)
+		elseif key == "magic" then
+			magic = value
+		elseif key == "bare" then
+			bare = true
+		elseif key == "open" then -- without the pockets
+			open = true
+		elseif key == "stand" then
+			stand = true
+		elseif key == "at" then
+			times = {}
+			for n in string.gmatch(value, "[%d%.]+") do
+				table.insert(times, tonumber(n))
+			end
+		else
+			known = false
+		end
+		if known then
+			table.remove(args, i)
+		end
+	end
+	local VIEWS = { front = { 0, 3.6, -8.6 }, side = { 9, 3.4, 0.4 }, back = { 0, 4.4, 8.6 }, three = { 5.4, 3.2, -7 }, rear = { 5.6, 4.2, 6.8 }, low = { 2.4, 0.9, -7.4 }, near = { 4.2, 2.8, -4.2 } }
+	local color = Content.element[magic]
+	local bond = if stage > 0 then { stage = stage, main = color.main, light = color.light, wing = "skin" } else nil
+	local you = Rigs.build(Standin(color.main, { clan = args[3] or "saltHerons", rank = tonumber(args[4]) or 6, fine = fine, bond = bond, bare = bare, pockets = not open }), { at = CFrame.new(), detail = 3, colour = 1 })
+	local views = string.split(args[5] or "front,three,side,back", ",")
+	scene.columns, scene.size = #views, { 560, 640 }
+	local state = { up = 1, phase = 0, walk = if stand then 0 else 1, beat = 0 }
+	you.pose.stroll = state
+	local at = CFrame.new()
+	local function step(dt)
+		state.beat += dt
+		if not stand then
+			state.phase += dt / Stroll.STEP / 2
+			at *= CFrame.new(0, 0, -Stroll.SPEED * dt)
+			you:move(at)
+		end
+		sim:run(dt, dt)
+	end
+	for _, moment in times do
+		for _, view in views do
+			local v = VIEWS[view]
+			-- two rounds to settle, then on to the moment asked for
+			local goal = math.floor(state.phase) + 2 + moment
+			for i = 1, 400 do
+				local p = at.Position
+				look({ round(p.X + v[1]), v[2], round(p.Z + v[3]) }, { round(p.X), 2.5, round(p.Z) }, 40)
+				step(1 / 30)
+				if stand and i > 50 or not stand and state.phase >= goal - 1e-6 then
+					break
+				end
+			end
+			local p = at.Position
+			scene.focus = { round(p.X), 0, round(p.Z) }
+			shoot(`{view} {moment}`, look({ round(p.X + v[1]), v[2], round(p.Z + v[3]) }, { round(p.X), 2.5, round(p.Z) }, 40))
+		end
+	end
+elseif mode == "aura" then
+	-- the aura walk as the game plays it: its own controller, book and beast, with the preview figure on the player. Out of a run
+	-- the hands go into the pockets, and it goes on down the first street
+	--   lune run tools/lune/ingame -- aura <scene.json> clan=saltHerons rank=6 book=tideAtlas beast=cinderhound power=1000000 at=2,4,6 | film
+	local set = { clan = "saltHerons", rank = "6", book = "tideAtlas", beast = "cinderhound", star = "2", power = "300000", at = "2,4.5,7,10", from = "84", place = "chimewick", fps = "24", x = "0", to = "13.4", cut = "0" }
+	local film = false
+	for i = 3, #args do
+		local key, value = string.match(args[i], "^(%a+)=(.*)$")
+		if key then
+			assert(set[key], `unknown setting {key}`)
+			set[key] = value
+		elseif args[i] == "film" then
+			film = true
+		end
+	end
+	local Rigs, Robes, Sound = sim:need(CLIENT .. "Controllers/Rigs"), sim:need(CLIENT .. "Controllers/Robes"), sim:need(CLIENT .. "Controllers/Sound")
+	local Content, Kit = sim:need("ReplicatedStorage/Shared/Content"), sim:need("ReplicatedStorage/Shared/Kit")
+	local Config = sim:need("ReplicatedStorage/Shared/Config")
+	local rank, fps = tonumber(set.rank), tonumber(set.fps)
+	scene.shadow, scene.fps = 40, fps
+	if set.place ~= "none" then
+		scene.world = serde.decode("json", fs.readFile(`out/world/{set.place}.json`))
+		scene.env.floor.r = 1
+		for _, one in scene.world.shapes do -- the people of the street who would stand between the camera and the walk
+			if math.abs(one[9]) < 6 and one[10] > 0.4 and one[10] < 8 and math.max(one[6], one[7], one[8]) < 6 then
+				one[6], one[7], one[8] = 0.001, 0.001, 0.001
+			end
+		end
+	end
+	-- the player as others see them
+	local stats = sim.env.Instance.new("Folder", me)
+	stats.Name = "leaderstats"
+	local power, rebirths = sim.env.Instance.new("NumberValue", stats), sim.env.Instance.new("IntValue", stats)
+	power.Name, power.Value, rebirths.Name, rebirths.Value = "Power", tonumber(set.power), "Rebirths", Config.Ranks[rank].rebirths
+	for name, value in { Book = set.book, BookLevel = 14, Clan = set.clan, Beast = if set.beast == "none" then "" else set.beast, BeastStar = tonumber(set.star), Bond = 0, Form = "kid" } do
+		me:SetAttribute(name, value)
+	end
+	local root, human = me.Character.HumanoidRootPart, me.Character:FindFirstChildOfClass("Humanoid")
+	human.WalkSpeed, human.Health, human.Sit, human.HipHeight = 20, 100, false, 2
+	-- the figure on the player
+	local you = Rigs.build(sim:need("ReplicatedStorage/Shared/Kit/Standin")(Content.element[Content.book[set.book].element].main, { clan = set.clan, rank = rank, fine = 3 }), { at = CFrame.new(), detail = 3, colour = 1 })
+	local palms = {}
+	for _, item in you.shell.items do
+		if item.bone == you.sheet.index.WristL or item.bone == you.sheet.index.WristR then
+			table.insert(palms, item.part)
+		end
+	end
+	local limbs = {}
+	for bone in Kit.Avatar.parts do
+		table.insert(limbs, { bone = bone, index = 0, shift = CFrame.new(), part = setmetatable({ Parent = true }, { __index = function(_, key)
+			return if key == "CFrame" then you.pose.world[you.sheet.index[bone]] else nil
+		end }) })
+	end
+	Robes.measure = function()
+		return limbs, Kit.Avatar.plain, ""
+	end
+	Robes.of = function()
+		return you
+	end
+	Robes.blow = function(_, push)
+		you.pose:blow(push)
+	end
+	local sounds = {}
+	local now = 0
+	Sound.play = function(name, o)
+		if name ~= "stroll.hum" or not sounds.hum then
+			sounds.hum = sounds.hum or name == "stroll.hum"
+			table.insert(sounds, { t = round(now), name = name, volume = o and o.volume or 1 })
+		end
+		return true
+	end
+	Sound.level, Sound.slow = function() end, function() end
+	local Pose, Stroll = sim:need(CLIENT .. "Controllers/Pose"), sim:need(CLIENT .. "Controllers/Stroll")
+	Pose.start()
+	Stroll.start()
+	local at, clip = CFrame.new(tonumber(set.x), 3, tonumber(set.from)), "walk"
+	local TO, CUT = tonumber(set.to), tonumber(set.cut)
+	local START, OFF = 1.1, TO - 0.8 -- seconds: the hands go in, a dash pulls them out
+	local function go(dt)
+		now += dt
+		if now >= START and now < OFF and not Stroll.on then
+			Stroll.toggle()
+		elseif now >= OFF and Stroll.on then
+			Stroll.stop()
+		end
+		at *= CFrame.new(0, 0, -(if now >= OFF and now < OFF + 0.24 then 62 else human.WalkSpeed) * dt)
+		root.CFrame = at
+		local w = Stroll.of(me)
+		you.pose.stroll = w
+		for _, palm in palms do
+			palm.Transparency = if w and w.up > 0.55 then 1 else 0
+		end
+		you:move(at * CFrame.new(0, -3, 0))
+	end
+	local before = at
+	sim.limbs = function() -- the head goes where the figure will have it in this frame
+		local head = me.Character.Head
+		head.CFrame, head.Size = you.pose.world[you.sheet.index.Head] + (at.Position - before.Position), Kit.Avatar.plain.head
+		before = at
+	end
+	-- cuts: until when, where the camera stands (right, up, ahead) at the beginning and at the end, what it looks at, how wide
+	local CUTS = {
+		{ 3.9, { 2.2, 1.5, 15 }, { 1.2, 1.1, 8.2 }, { 0, 2.9, 0 }, 46 },
+		{ 6.5, { -9.4, 1.5, 4.4 }, { -9.0, 1.9, 1.2 }, { 0, 2.6, -0.4 }, 42 },
+		{ 9.7, { -3.4, 1.6, -11.5 }, { -1.2, 4.6, -13 }, { 0.8, 2.8, 2 }, 48 },
+		{ 99, { -4.6, 1.2, 6.2 }, { 1.6, 2.2, 7.4 }, { 0, 3.1, 0 }, 44 },
+	}
+	local function camera()
+		local from = 0
+		for i, cut in CUTS do
+			if if CUT > 0 then i == CUT else now <= cut[1] or i == #CUTS then
+				from = if CUT > 0 then 0 else from
+				local x = math.clamp((now - from) / (math.min(cut[1], TO) - from), 0, 1)
+				x = x * x * (3 - 2 * x)
+				local function mix(k)
+					return cut[2][k] + (cut[3][k] - cut[2][k]) * x
+				end
+				local p = at.Position
+				return look({ round(p.X + mix(1)), round(mix(2)), round(p.Z - mix(3)) }, { round(p.X + cut[4][1]), cut[4][2], round(p.Z - cut[4][3]) }, cut[5])
+			end
+			from = cut[1]
+		end
+	end
+	you:play("walk")
+	for i = 1, 20 do
+		go(0)
+		camera()
+		sim:run(1 / 30, 1 / 30)
+	end
+	scene.size = if film then { 1280, 720 } else { 960, 540 }
+	scene.columns = 2
+	local times = {}
+	if film then
+		scene.cells = nil
+		for i = 1, math.floor(fps * TO) do
+			times[i] = i / fps
+		end
+	else
+		for n in string.gmatch(set.at, "[%d%.]+") do
+			table.insert(times, tonumber(n))
+		end
+	end
+	for _, t in times do
+		while now < t - 1e-6 do
+			local dt = math.min(1 / fps, t - now)
+			go(dt)
+			camera()
+			sim:run(dt, 1 / fps)
+			Shots.step(dt)
+		end
+		local p = at.Position
+		scene.focus = { round(p.X), 0, round(p.Z) }
+		shoot(if film then "" else string.format("%.2f", t), camera())
+	end
+	sounds.hum = nil
+	fs.writeFile("out/aura-sounds.json", serde.encode("json", sounds))
+	print(#sounds, "sounds,", sim.errors and #sim.errors or 0, "errors")
 elseif mode == "party" then
 	-- four players, one of each clan, run onto the finished square in evening light, stop and cast
 	--   first: lune run tools/world/look chimewick out/world/evening.json 100 0 sunset

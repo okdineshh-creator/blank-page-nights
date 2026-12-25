@@ -29,7 +29,7 @@ if mode == "duel" then
 	Fx.start()
 	Stage.start()
 	local beast = Content.beast[id]
-	local color = Content.element[beast.element]
+	local color = Content.magic(beast)
 	local ring = Content.area[area].rings[1]
 	local base = CFrame.new(ring.x, 0, ring.z + 17)
 	scene.world = serde.decode("json", fs.readFile(`out/world/{process.env.TAG or id}.json`))
@@ -120,7 +120,8 @@ if mode == "duel" then
 				f.clip = clip
 				f.rig:play(clip)
 			end
-			f.rig:move(CFrame.lookAt(f.at, Vector3.new(base.X, 0, base.Z)))
+			local at = CFrame.lookAt(f.at, Vector3.new(base.X, 0, base.Z))
+			f.rig:move(if Fx.foe then Fx.foe(at, f) else at)
 		end
 	end
 

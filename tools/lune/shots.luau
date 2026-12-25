@@ -141,6 +141,7 @@ return function(sim, me)
 	-- every visible thing in the world as viewer shapes
 	-- The finished areas stand still and come from tools/world/look. Only what moves in them goes into Shots.movers.
 	Shots.movers = {}
+	Shots.veiled = {} -- parts that the game hides on this phone only
 	local function things()
 		local all = table.clone(Shots.movers)
 		for _, home in sim.game:GetService("Workspace"):GetChildren() do
@@ -164,7 +165,8 @@ return function(sim, me)
 		end
 		for _, p in all do
 			local class = p.ClassName
-			if class == "Part" and p.Transparency < 0.99 and p.CFrame.Position.Y < 5000 and p.Parent.Name ~= "Tester" then
+			local clear = if class ~= "Part" then 1 elseif Shots.veiled[p] then 1 - (1 - p.Transparency) * (1 - p.LocalTransparencyModifier) else p.Transparency
+			if clear < 0.99 and p.CFrame.Position.Y < 5000 and p.Parent.Name ~= "Tester" then
 				local size, cf, k = p.Size, p.CFrame, "box"
 				local mesh = p:FindFirstChildOfClass("SpecialMesh")
 				if mesh or p.Shape == roblox.Enum.PartType.Ball then
@@ -173,6 +175,8 @@ return function(sim, me)
 					k, size, cf = "cyl", Vector3.new(size.Y, size.X, size.Z), cf * UP
 				elseif p.Shape == roblox.Enum.PartType.Wedge then
 					k = "wedge"
+				elseif p.Shape == roblox.Enum.PartType.CornerWedge then
+					k = "corner"
 				end
 				local paper = p:FindFirstChildOfClass("SurfaceGui")
 				if paper and paper:FindFirstChildOfClass("Frame") then
@@ -180,14 +184,14 @@ return function(sim, me)
 					for _, key in paper:FindFirstChildOfClass("Frame"):FindFirstChildOfClass("UIGradient").Color.Keypoints do
 						table.insert(stops, { round(key.Time), "#" .. key.Value:ToHex() })
 					end
-					table.insert(list, { k = "sheet", p = frame(cf), w = round(size.X), h = round(size.Y), g = stops, a = round(1 - p.Transparency) })
+					table.insert(list, { k = "sheet", p = frame(cf), w = round(size.X), h = round(size.Y), g = stops, a = round(1 - clear) })
 					continue
 				end
 				local mat = if p.Material == NEON then "neon" elseif p.Material == FIELD then "field" elseif GRAIN[p.Material.Name] then GRAIN[p.Material.Name] elseif p.Reflectance > 0.1 then "metal" else "smooth"
 				local h = glow[p.Parent]
 				local color = if h and h.FillTransparency < 0.98 then p.Color:Lerp(h.FillColor, 1 - h.FillTransparency) else p.Color
 				table.insert(list, {
-					k = k, p = frame(cf), s = { round(size.X), round(size.Y), round(size.Z) }, c = "#" .. color:ToHex(), a = round(1 - p.Transparency), m = mat,
+					k = k, p = frame(cf), s = { round(size.X), round(size.Y), round(size.Z) }, c = "#" .. color:ToHex(), a = round(1 - clear), m = mat,
 					o = if h and h.OutlineTransparency < 0.9 then 1 else nil,
 				})
 			elseif class == "CylinderHandleAdornment" and p.Visible and p.Transparency < 0.99 then

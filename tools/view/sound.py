@@ -70,9 +70,11 @@ def main(source, target):
         if n > 0:
             mix[first : first + n] += sound[:n]
 
-    changes = {}
+    changes, tapes = {}, {}
     for row in rows:
-        if "file" not in row:
+        if "speeds" in row:  # a tape that somebody holds back: [[when, how fast], ...]
+            tapes[row["n"]] = row["speeds"]
+        elif "file" not in row:
             changes.setdefault(row["n"], []).append((row["t"] - began, row["loud"]))
     for row in rows:
         if "file" not in row:
@@ -92,6 +94,13 @@ def main(source, target):
         when = np.arange(first, last) / RATE
         loud = np.interp(when, [t for t, _ in steps], [v for _, v in steps]).astype(np.float32)[:, None]
         spot = (np.arange(first, last) - int(at * RATE)) % len(one)
+        if row["n"] in tapes:
+            when_, fast = zip(*tapes[row["n"]])
+            way = np.cumsum(np.interp(when, [t - began for t in when_], fast))
+            spot = way.astype(int) % len(one)
+            part = (way % 1)[:, None].astype(np.float32)
+            mix[first:last] += (one[spot] * (1 - part) + one[(spot + 1) % len(one)] * part) * loud
+            continue
         mix[first:last] += one[spot] * loud
     raw = mix.astype("<f4").tobytes()
     given = ["-f", "f32le", "-ac", "2", "-ar", str(RATE), "-i", "-"]

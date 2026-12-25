@@ -888,6 +888,8 @@ function Sim:giveCharacter(player)
 		p.Parent = model
 	end
 	local h = roblox.Instance.new("Humanoid")
+	-- the real one has these from the start, here reading them unset is an error
+	h.MoveDirection, h.Health, h.MaxHealth, h.Sit, h.WalkSpeed = roblox.Vector3.zero, 100, 100, false, 16
 	h.Parent = model
 	model.PrimaryPart = root
 	model.Parent = self.game:GetService("Workspace")
