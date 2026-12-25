@@ -299,3 +299,130 @@ frost. 7.0 the camera is behind the devil, large at the right, white cracks run 
 7.8 dome and column of light, a ring of splinters, enemies thrown; 8.5 mist with its shape in it; 9.7 to the end portrait in snow and mist, it grins and breathes out.
 
 Sounds: crunch hammer ice blizzard jaws shatter.
+
+### 07 Snuffwick, the black fire (fire). Red: only the ember on its wick and the light it throws
+
+**Design.** Its hair is **white candle wax**: a dome with a small knob like a candle's top, thick runs of wax hang into the forehead and down both sides, ending in drops. On
+top a short black **wick**: normally a tall black flame with a white edge stands on it, when it is out the tip is a glowing red ember. A real candle (white, dripping, black
+flame) stands on a small black dish at each upper corner of the head. Eyes: black patches with an upright white flame-shaped pupil, black spikes below them. Kid: small
+smile; Adult: a wide grin of pointed teeth. **The chest is a black birdcage**: round rim at the neck like a barrel, wax drops hanging from the rim, thin grey bars,
+inside it a white drop-shaped flame with a black mark. Sleeves with a torn white wax cuff, black claws. Adult: long black trousers with peaks at the knees, wax on
+the arms and small candles on the shoulders, **a long staff** in its right hand whose top bends over like a street lamp and carries **a black bell**. **Moth wings**, two pairs: black
+with a white glowing scalloped edge, grey veins, a large ring eye on each (white dot, grey ring), small white stars; Kid the same, smaller. Aura: black flames with white
+edges; the Adult stands in a ring of about fourteen of them, one large flame floats over its left hand, small four-pointed outline sparks drift.
+
+**Kid.** Idle: hovers, wings beat slowly, the flame on the wick leans. Trick, the wick goes out: 3.3 a gust (white wavy lines from the right) blows it back; 3.6 the
+flame is out: **the surroundings go dark**, only the red ember, which lights its head red, and a thin thread of white smoke; 3.8 to 5.0 it feels about for the light, looks up; 5.0 sparks;
+5.2 the flame jumps back: a white ring in the air and one on the floor, little flames, light again; 5.8 content. Follow: behind the player, flames trail.
+
+**Adult.** Stance: staff upright at its side, the other hand up with the flame over it. Walk: heavy, staff in hand, flames go along. Attack, staff and bell, 5.8, 6.2, 6.8: 5.4 turns side-on, 5.6 the staff
+drawn back; 5.8 sweeps staff and bell round (white band at head height), flames on the enemy; 6.2 the other way round; 6.6 lifts the bell high; 6.8 inverted, the bell slams down
+on the enemy (black crescent); 6.95 to 7.3 a heap of black fire as high as the enemy, flames run away from it over the floor in rows, white ring, the enemy flies up.
+Signature, black fire vortex, blow 10.1: 7.9 knocks the staff on the floor, small ring; 8.1 a ring of black flames, waist high, closes round the enemies; 8.5 to 9.9 flames rise and turn into a whirl twice
+as high as the devil with thin white rings, the enemies circle in it; it narrows; 10.1 inverted, black star; 10.3 dome, **a black fireball** with white edges swells to the devil's height, 10.5 bursts into tongues; flames
+run outwards over the floor, enemies fly, white streaks fall from above; until 11.3 slabs and embers.
+
+**Ultimate, Last light, 4.4, 6.8 and 7.6.** 0 to 1.0 portrait, 0.8 shuts its eyes; 1.1 the flame goes out, **all light in the arena goes out**, the devil is lit only by the red ember, eyes and chest
+flame glow white; 1.4 reaches past the camera. 2.1 dark: the enemies as black shapes, the ember among them far behind; 2.4 to 4.0 the red light walks through the enemies: seen at the right, 3.1 behind them (the staff draws a thin
+red ring), 3.6 close, a hand before its face, 4.0 its fist glows red. 4.4 inverted from above: strikes the floor in their middle; 4.8 a white ring runs out, light is back, black flames in rows from the middle; 5.2 the flames ring the
+enemies, moths (white and black) fly up; 5.6 a huge black disc appears above: **the mouth of a giant bell**; until 6.6 it sinks, the enemies are caught in a whirl of flames; 6.8 the bell drops, white streaks along it; 7.0 it hits the ground, ring, dome: a
+dark bell with three grey bands, four times as high as the devil, which is seen small beside it; 7.3 to 7.6 white cracks run up it; 7.7 white explosion; 8.0 to 8.5 black fire with white edges, pieces of the bell past the camera, a little red on the floor;
+until 9.2 debris rains; 9.5 dark again with the red ember, portrait; 10.6 the flame lights again.
+
+Sounds: out light staff bell vortex dark ember drop crack burst (the last light goes 1.44 s after the start of `dark`).
+
+### 08 Blockquote, space (glass). No red
+
+**Design.** Slate-grey straight bob with a blunt fringe (about nine upright ribs), sides to the jaw. Bored eyes: flat heavy black upper lids, grey iris, upright black
+pupil; a thick black upright bar on the right side of the face (the quote bar) and two small black squares on the cheek; mouth a short straight line with one tiny fang.
+When it fights: eyes round and wide, mouth a black square with two long white fangs. Black coat with **white glowing edge lines everywhere**: two flat frames as collar,
+short grey lines like text on chest and trousers, chest mark = nested squares with a glowing middle, a white glowing upright bar at the right of the chest, small white
+squares on the shoulders, two to four white bands round each sleeve, white hem. Adult: big black cubes as shoulders, forearms like blocks with white bands, nested
+squares on the knees, coat tails. **Its hands come off and fly.** **Wings of cubes**: about twenty black cubes with white edges per side in four to five rows, smaller towards the
+outside. Behind the Adult **three nested square frames** of white light, on one corner, turning slowly against each other. Black flames behind the head stand
+like six horns. Aura: three to six black cubes with white edges in different sizes circle round it.
+
+**Kid.** Idle: 0 to 0.6 it stands in a tall white wire box with one hand up, the box goes out; stands still, bored, cubes circle. Trick, over there: 3.4 the wire box again,
+3.8 a second one inside it; 4.0 it turns into a stack of small cubes (pale ones for the head, black ones for the body), a second box opens to the right and
+the cubes move over **row by row**; 4.6 the figure of cubes is complete there (a few cubes are left behind in the air); 5.0 it is the Kid again, a big thin frame runs out; 5.4 the box
+turns; 5.7 a flat frame scans down over it with a white star, the lost cubes come after it. Follow: behind the player, a frame flickers now and then.
+
+**Adult.** Stance: upright, heavy forearms hanging forward, claws open and close, frames turn. Walk is called "Shift" in the video: it does not
+step. It stands still in a pose (one claw forward) for about 0.45 s, then it is suddenly one step nearer in the mirrored pose, and so on, the frames jump a little later. Attack, flying fists, 5.8, 6.2, 6.7: 5.4 turns side-on, the frames behind it open one behind the other like a corridor; 5.8 the right
+fist flies off into a frame and 5.9 comes out of a wire box beside the enemy; 6.2 the left one from above; 6.5 both hang in the air above; 6.7 both slam down;
+6.9 a box of white light, about forty black cubes fly, 7.2 large ones past the camera, ring. Signature, severance, 8.9 and 10.1: 7.9 to 8.6 it draws, line by line, **a white wire box round
+every enemy**; 8.7 lifts one hand; 8.9 inverted: a sheet of white light cuts through all boxes at waist height over the whole width; until 10.0 everything stands still,
+the upper halves of boxes and enemies a little to the side; 10.1 it closes its fist, inverted; 10.2 white explosion, 10.3 about eighty cubes in all directions, a huge frame runs out past the
+camera; 10.7 black square tiles with white edges are left on the floor where they stood.
+
+**Ultimate, Cut from the page, 6.6, 8.1 and 8.7.** 0 to 1.6 portrait: bored; 0.8 throws its arms wide, mouth open; 1.4 claps its two block fists together before its face. 1.7 wide, small. 2.0 **it frames a
+piece of the world**: thick white uprights fall at four corners, a white square on the floor, all enemies inside; 2.4 the floor in it breaks into about seven by seven black tiles with white
+edges that stand at different heights; 3.3 to 5.3 from above: it moves whole rows of tiles like a puzzle, its hands come out of frames in other places, the enemies are carried along;
+5.4 everything lifts off and floats, cubes and enemies; 5.8 to 6.4 the box shrinks round them in steps; 6.6 flash, the picture seems cut into squares, the box turns to
+**a solid cube of white light**; 7.0 stands; 7.1 to 7.9 the whole screen falls apart into square tiles that turn and shrink on black; 8.0 back: it stands alone, a big white-edged black cube falls from above; 8.1
+inverted, it lands, dust ring; 8.5 stands, taller than the devil; 8.7 inverted with cracks and a black column; 9.0 to 9.4 bursts into about a hundred cubes, a column of light, enemies fly;
+9.6 to the end portrait, a small cube floats over its claw, bored again.
+
+Sounds: cube over fist sever frame tiles press burst (the lid closes 1.68 s after the start of `press`).
+
+### 09 Proofglare, the eyes (ink). Red: all irises and their light
+
+**Design.** White smooth bob, parted in the middle, long strands to the chest (Kid) or to the shoulders; two small grey horns, slightly curved, dark at the tip. **Its own
+eyes stay shut**: black curved lids with long lashes. An **upright third eye** on the forehead (pointed oval, red iris, black slit, small black rays round it); shut it is a
+thin black upright line. Black painted lips (Kid); Adult: mouth of black jagged teeth when it fights. Black robe; chest mark: a wide white eye with a red iris and slit, twelve
+white rays round it; small shut eyes in white line on sleeves and trousers (they can open); belt white with a red line; wide sleeves with dark grey inside; white hands with
+black claws. Adult: robe to the floor with a slate apron, **a big eye on each shoulder** that looks about, and four thin black tentacles with a white edge and small red
+dots. **Fan of eye feathers like a peacock**: grey quills with barbs, at the end of each a black leaf with a white glowing edge and in it an eye with a red iris; Kid about
+eighteen in two rows, Adult about twenty-two in two to three rows, a full half circle. Aura: four to six single eyes with long black lashes float round it and look at the enemies.
+
+**Kid.** Idle: hands folded before its chest, 1.6 opens its arms, eyes drift round it. Trick, caught you looking: 3.4 folds its hands, the third eye shuts; 3.7 it gets
+dark, about thirty shut eyes (white lids with lashes) appear in the air all round; 4.4 **all open at once** with red irises, a sphere and a white ring, speed lines; 4.6 to 5.5 all look at
+the viewer, then left and right; 5.7 they shut, 6.0 gone. Follow: behind the player, it leaves flat eyes on the ground that blink and fade.
+
+**Adult.** Stance: arms half raised, sleeves open, feathers sway, the shoulder eyes look about. Walk: glides, flat eyes open on the floor under it. Attack, stare, 5.9 and 6.6: 5.4 turns side-on, 5.7
+covers its face with its sleeves, 5.9 uncovers it: **a thick white ray** (white with red patterns, small rings round it, wider towards the end) from the third eye through the enemy into the ground, white
+star on the enemy; it holds until 6.5 while the enemy is pressed down; 6.6 inverted, 6.8 an explosion where it ends: upright white rays, slabs, ring, the enemy flies. Signature, binding curse, blow
+10.1: 7.9 folds its hands; **a white circle is drawn on the floor** under the enemies (three rings, a star of lines, small red eyes between them), use our own drawing, no real symbols; 8.6 black
+ribbons with white edges come out of the circle, 8.9 wind round every enemy four to five times and hold it; 8.9 behind the devil a huge eye with lashes opens, twice as wide as the devil; until
+10.0 tight and still; 10.1 inverted with black, white and red blades out of the middle; 10.3 white explosion, 10.5 the ribbons fly in short crooked pieces, enemies thrown up; 11.2 the great eye shuts, the circle fades.
+
+**Ultimate, Every eye, blow 7.0.** 0 to 1.6 portrait: a white halo ring before its forehead, third eye shut; 1.2 **it opens**, red light on everything, black teeth. 1.7 wide, dark: the whole sky
+is full of shut eyes; 2.3 to 3.0 they open one after the other, from the middle outwards (about sixty, red irises, they look at the enemies), more lie flat on the floor. 3.4 the devil rises into the air; 3.8 thin rays, white and red, go
+from many eyes to the enemies; 4.2 ribbons shoot out of the circle on the floor, 4.6 to 6.4 bind each enemy and lift it a little (legs of ribbon to the ground); 5.4 behind the devil a giant eye opens, five times its height, red light; 6.4 **the whole
+screen blinks**: black lids close from above and below, 6.5 to 6.9 black; 6.95 inverted, the lids open on the blast; 7.2 white explosion out of the middle, ribbons and rays in all directions; 7.4 a red disc on the floor; 7.6 to 8.8 slabs and
+crooked pieces of ribbon fly and fall, the eyes watch, the giant eye stays; 9.0 to the end the camera comes near, it floats, the sky's eyes shut; 10.0 hands folded, the third eye looks into the camera.
+
+Sounds: blink caught stare ribbon bind open sky shut burst (the ribbons are tight 1.46 s after the start of `bind`).
+
+### 10 Lastword, the words (sound). Red: only inside its mouth, and the glow that falls from it on face and hair
+
+**Design.** Hair made of **ribbons of printed paper**: white strips with black lines and dashes like rows of print, wild, a few stand up in front, one wide strip falls slanted over the
+forehead. Black eye patches, pointed towards the nose, white upright oval eyes that glow. **Mouth: a wide curved black line sewn shut** with about eight upright stitches; open (Adult
+when it fights): red glow, black jagged teeth, torn threads. **Two horns like gramophone trumpets**: black funnels with a white glowing rim, dark inside, one at each side of the head (Kid
+one each, Adult two each, large). Black coat, white shirt front with a zigzag edge and rows of black dashes like text; white paper collar in two layers; small signs of our own ink
+script on coat and sleeves (white strokes); torn paper cuffs with print; dark trousers with rows of grey dashes, zigzag white hem. Black claws. **Fan of newspaper pages**: Kid eight, Adult about
+fourteen, each a white strip with torn end, black print blocks and a white glowing edge, standing round the shoulders in a full fan; the Adult's two uppermost pages are black with white signs. Aura:
+white glowing letters of our own script drift round it; round the Adult they run in chains along its coat.
+
+**Kid.** Idle: one hand before its mouth, giggles, looks away. Trick, a word gets out: 3.4 its cheeks swell, 3.6 eyes shut, angry scribbles (white tangles like stars) pop up left and right of the head; 4.0 to 4.3 more of
+them, it shakes; 4.5 a big white letter squeezes out at the corner of its mouth, it presses its hand on it; 5.0 lets go; 5.3 **the letter falls**, as large as the Kid itself, and stamps on the ground at the lower right: white ring wall, speed
+lines; 5.6 it breaks into small letters that hop away; 5.8 hand before its mouth again. Follow: behind the player, letters trail.
+
+**Adult.** Stance: one claw hand before its mouth, the other low, letters circle. Walk: heavy, a thin ring with each step, grins. Attack, one word, 5.8 and 6.2: 5.4 turns side-on, 5.7 breathes in, trumpets turn to the
+front; 5.85 opens its mouth: red light, **a big sign of nested white lines** in a ring flies out of it with about twenty white streaks; 6.0 it catches the enemy; 6.2 inverted; 6.4 the sign, twice as high as the enemy, stands stamped in a crater of slabs, the enemy
+flies up and left, ring; until 6.9 it stands and shines, 7.1 it breaks into a hundred small letters. Signature, word shockwave, 9.7 and 10.0: 7.5 scribbles above the enemies; 8.0 hand at its mouth; 8.4 tears the hand away, red glow; 8.6 to 9.5 breathes in: letters fly
+into its mouth, the enemies are dragged towards it, bent; 9.7 screams: white rays out of its mouth, ring wall; 9.9 **upright rings of letters** (two white lines with signs between them) round its head grow towards the viewer; 10.0 inverted; 10.2 to 10.9 three such rings run out one after
+the other, up to three times its height, the enemies are thrown over the camera; 11.0 letters fall to the ground, black cracks in the floor.
+
+**Ultimate, The last word, 1.6, 4.8 and 7.5.** 0 to 1.5 portrait: the stitches tear one after another with white sparks (0.2, 0.8, 1.2), red light comes through, 1.6 **the mouth tears open**, inverted glow, ring; 1.8 to 2.3 red
+light on everything, teeth, the trumpets at both sides, letters fly out. 2.4 cut to wide and dark, enemies left and right; 2.6 to 4.0 letters climb out of its mouth in two spirals and **fill the sky** as rings lying above it, they also lie on the floor; the enemies stagger. 4.2 low
+behind the enemies, it leans back; 4.8 screams: rays, speed lines; 5.0 to 6.2 rings of letters run out from it, letters stick to the enemies and cover them; 6.3 a flash low on the floor, letters are torn loose from everywhere; 6.6 they rush together above it; 6.8 **one giant sign**, twice as high as the
+devil, a mask-like symmetrical figure of white lines (our own drawing) hangs over it; 7.0 sharp and still, the enemies bow; 7.4 it falls, streaks above it; 7.5 inverted; 7.7 white explosion, columns of light; 8.0 to 8.5 dome, rings of letters on the
+floor, slabs, enemies fly; 8.6 to 9.3 the sign lies burnt into the crater and glows, letters rain; 9.5 portrait, red mouth open; 10.0 a needle of light sews: **stitch by stitch the mouth is shut again**; 10.6 it lays a claw before its mouth.
+
+Sounds: whisper word shock rip scream letters stamp sew.
+
+## 6. If something is unclear
+
+Look at the video of that second. Small gaps: take what looks closest to the video and say it in the report. New ideas: ask the person first. Changes to
+the design: never.
