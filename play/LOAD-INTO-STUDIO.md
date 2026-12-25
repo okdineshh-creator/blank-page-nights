@@ -1,12 +1,12 @@
 # Load the newest version into Studio
 
-The newest file is `BlankPageNights-v16.2.rbxl`, in this folder. It is a complete place, so there is nothing to copy or paste. It does not touch the older game.
+The newest file is `BlankPageNights-v16.4.rbxl`, in this folder. It is a complete place, so there is nothing to copy or paste. It does not touch the older game.
 
 ## Is it the right file?
-As soon as Studio has opened it, **before you press Play**, you see the lobby as in `v16-what-you-see-first.jpg`. At the bottom a card says **Blank Page Nights, version 0.16.2**. If you see anything else, another file is open. While you play, the version stands small in the bottom left corner.
+As soon as Studio has opened it, **before you press Play**, you see the lobby as in `v16-what-you-see-first.jpg`. At the bottom a card says **Blank Page Nights, version 0.16.4**. If you see anything else, another file is open. While you play, the version stands small in the bottom left corner.
 
 ## Open and play
-1. Save `BlankPageNights-v16.2.rbxl` on your computer (Mac or Windows).
+1. Save `BlankPageNights-v16.4.rbxl` on your computer (Mac or Windows).
 2. In Roblox Studio choose **File > Open from File...** and pick it. It opens as its own place.
 3. Press **Play** (F5).
 4. Pick a grimoire. The first fight teaches attack, dodge and ultimate in slow motion, and you always win it. Then pick a clan, follow the gold arrows to the forge, make your first beast, and walk up to the first barrier: it opens by itself.
@@ -19,10 +19,13 @@ Click **TEST** on the left edge, then **Check the whole game**. For about 5 minu
 ## Controls
 Your grimoire and your beast fight by themselves. Your own buttons go first: click or **F** casts the first spell, **Q** and **E** the two skills, **R** the beast's special, **G** the ultimate, **Space** or **Shift** dodges, **V** is the Aura Walk. **WASD** walks. Nobody has to hit a barrier any more.
 
-## New in 16.2
-- High ranks are rare again: a C beast after about an hour, A after two and a half, SS after about five. The first rebirth gives you one sure S.
+## New since version 16
+- **All twelve bosses** fight in rows of attacks that you must dodge: marks that follow you, rings with an opening that turns, a jump right onto you, and in the last phase of a main boss the whole arena with only a few safe circles. After a big row the boss is out of breath, that is the moment for your ultimate. At the recommended power, standing still or running in circles loses.
+- **The training hill shows off:** big bouncing numbers, wilder on the Robux stations, golden shards that fly into you, and the aura in four steps with a bass line.
+- **All sounds are on Roblox** and in the game.
+- **High ranks are rare again:** a C beast after about an hour, A after two and a half, SS after about five. The first rebirth gives you one sure S.
 - After the first forge the camera keeps looking straight at the first barrier. A house that stands in the way becomes invisible for that moment.
-- The two red lines that version 16 wrote into Output at every start are gone, and the power sign hangs free in front of every barrier.
+- The two red lines that version 16 wrote into Output at every start are gone. The power sign hangs free in front of every barrier. **Start over** in the TEST tab works as often as you like.
 
 ## What is new in version 16: your wishes of this morning
 - **Barriers break by themselves.** They crack while the wave dies and burst with the last enemy. Walk through, and the next wave comes. Stay, and the same enemies return after 25 seconds. You can go home between two waves at any time.
@@ -57,7 +60,7 @@ New in versions 11 and 12: **Power Level Grinding** on the hill east of the lobb
 - **L** changes the time of day in the lobby. **K** plays a sample summon, **J** the long first one.
 
 ## What Output should say
-Open **View > Output**. About 3 seconds after Play there is a line `[Blank Page Nights] version 0.16.2`, then one line per part. `OK` means the part works, `LOOK Shop 0 of 26 items` is expected for now. Red text is a real problem, but the check page above collects it for you.
+Open **View > Output**. About 3 seconds after Play there is a line `[Blank Page Nights] version 0.16.4`, then one line per part. `OK` means the part works, `LOOK Shop 0 of 26 items` is expected for now. Red text is a real problem, but the check page above collects it for you.
 
 ## Test saving, sounds and shop
 Saving, sounds and the shop need a published place, and it can stay private. [PUBLISH-STEPS.md](/mnt/project-files/blank-page-nights-play/PUBLISH-STEPS.md) has every click in the right order: **step 3** makes the private game, **step 6** puts a newer file over it (**File > Publish As**, then **Overwrite**, so that you never end up with two games). Only step 10 opens it to players, and that is your decision alone.
@@ -65,4 +68,4 @@ Saving, sounds and the shop need a published place, and it can stay private. [PU
 ## Known gaps
 - Three devils are in the game: the Infernal Overlord, Naberius and Deadweight, the first of your own ten. The other nine come one by one.
 - The shop needs numbers from Creator Hub. In Studio every item can be tried for free.
-- **This version** has passed on our test machine only: 36 tests with whole runs from the first grimoire to the first rebirth, both bosses of level 1 fought with and without dodging, the speed run, the devils, every page, 20 pretend players at once, payments, old saves, two servers and a crash. Version 15 was played in your real Studio this morning at 08:18 without one red or yellow line. How smooth it feels when a barrier bursts, a phone and real saving still need a look.
+- **This version** has passed on our test machine only: 36 tests with whole runs from the first grimoire to the first rebirth, both bosses of level 1 fought with and without dodging, the speed run, the devils, every page, 20 pretend players at once, payments, old saves, two servers and a crash. In your real Studio, version 16.1 was played up to the second barrier: no red or yellow line, and the longest hitch was 50 ms when a barrier bursts. The bosses, the training hill, a phone and real saving still need a look there.
