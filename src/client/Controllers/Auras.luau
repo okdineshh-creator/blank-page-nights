@@ -3,14 +3,16 @@
 -- Aura; here it builds up in time with the bass, moves with its player, and fades when they stop. Fx/Yard/Aura draws it.
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Pad = require(Shared.Looks.Pad)
 local Types = require(Shared.Types)
 local Bass = require(script.Parent.Parent.Fx.Common.Bass)
 local Look = require(script.Parent.Parent.Fx.Yard.Aura)
 local Painter = require(script.Parent.Painter)
 local Pose = require(script.Parent.Pose)
 local Screen = require(script.Parent.Screen)
+local Stands = require(script.Parent.Stands)
 
-type Aura = Look.Look & { who: Player, far: number, last: number }
+type Aura = Look.Look & { who: Player, far: number, last: number, lift: number } -- lift = the plate under the feet
 
 local Auras = {}
 
@@ -35,7 +37,7 @@ end
 
 local function fresh(who: Player, at: Vector3, color: Types.Element): Aura
 	return {
-		who = who, far = 0, last = 0, step = 0, show = 0, since = 0, t = 0, hit = 0, feet = at, torn = at, open = 0, waves = {}, color = color, seed = who.UserId % 97 + 1, fine = false,
+		who = who, far = 0, last = 0, lift = 0, step = 0, show = 0, since = 0, t = 0, hit = 0, feet = at, torn = at, open = 0, waves = {}, color = color, seed = who.UserId % 97 + 1, fine = false,
 	}
 end
 
@@ -83,6 +85,10 @@ local function look(eye: Vector3)
 			auras[player] = fresh(player, at - Vector3.new(0, FEET, 0), Pose.color(player, "book"))
 		end
 	end
+	for player, a in auras do
+		local at = Pose.where(player)
+		a.lift = if at and Stands.under(at) then Pad.plate.high else 0
+	end
 end
 
 local wait = 0
@@ -98,7 +104,7 @@ local function step(dt: number, eye: CFrame)
 		local far = if at then (at - eye.Position).Magnitude else math.huge
 		if at and far < FAR and (steps > 0 or a.show > 0) then
 			a.far = if player == me then -1 else far
-			move(a, at - Vector3.new(0, FEET, 0), steps, dt)
+			move(a, at - Vector3.new(0, FEET - a.lift, 0), steps, dt)
 			table.insert(order, a)
 		else
 			auras[player] = nil
