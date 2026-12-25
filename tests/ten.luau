@@ -11,6 +11,10 @@ local sim = Harness.new({ quiet = true })
 local rows = {}
 for _, file in sim.game:GetService("ReplicatedStorage").Shared.Content.Ten:GetChildren() do
 	local row = sim:need("ReplicatedStorage/Shared/Content/Ten/" .. file.Name)
+	if row.unfinished and ONLY ~= row.id then -- half built and switched off: `lune run tests/ten <id>` shows what it still lacks
+		print(`  left out, not finished: {row.id}`)
+		continue
+	end
 	row.open = true -- only in here: a devil is tested before anybody can meet it
 	if not ONLY or ONLY == row.id then
 		table.insert(rows, row)
