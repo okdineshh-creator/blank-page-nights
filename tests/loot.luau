@@ -125,7 +125,11 @@ for _, beast in Content.beasts do
 	for _, list in Grind.Beast.born do
 		born = born or list[beast.id] ~= nil
 	end
-	check(beast.id .. " can be forged once it has a look", born == (sim.game:GetService("ReplicatedStorage").Shared.Looks.Beasts:FindFirstChild(beast.id) ~= nil))
+	if beast.tier then
+		check(beast.id .. " only follows after a boss and never comes out of the forge", not born)
+	else
+		check(beast.id .. " can be forged once it has a look", born == (sim.game:GetService("ReplicatedStorage").Shared.Looks.Beasts:FindFirstChild(beast.id) ~= nil))
+	end
 end
 for rank, list in Grind.Beast.born do
 	for id in list do
@@ -637,7 +641,11 @@ do
 	chances(C, M)
 	emblems(C, M)
 	local born = C.grind.Beast.born
-	check("players own the new beasts and the devils", #C.beasts == #all and C.beasts[1].id == "emberhound")
+	local forged = 0
+	for _, beast in C.beasts do
+		forged += if beast.tier then 0 else 1 -- the others follow after a boss, see tests/tiers
+	end
+	check("players own the new beasts and the devils", forged == #all and C.beasts[1].id == "emberhound", forged)
 	check("the animals still fight", C.beast.puddle ~= nil and #C.wilds >= 8, #C.wilds)
 	for _, beast in C.beasts do
 		local calls = false
@@ -835,6 +843,15 @@ do
 		end
 	end
 	check("nobody else leaves one", none == 0, none)
+	-- a strong player runs through the levels in seconds. The emblems stay rare for them too: one, and then a long rest
+	local rested, now = true, 5e6
+	for _, id in Loot.drops(9, { kind = "boss", captain = true, boss = true, content = "crackbell" }, 1, {}, function()
+		return 0
+	end, true) do
+		rested = rested and not item[id].devil
+	end
+	check("during the rest nobody leaves one", rested)
+	check("the rest begins with an emblem and ends by itself", Loot.devilRests({ devilAt = now }, now + 5) and not Loot.devilRests({ devilAt = now }, now + Grind.Drop.devilRest) and not Loot.devilRests({ devilAt = 0 }, now) and not Loot.devilRests({}, now))
 
 	-- the forge
 	local p = { forges = 5, beasts = {}, loot = chest, ups = {}, cleared = 20, rebirths = 9 }
@@ -904,6 +921,7 @@ local profile = person.profile
 local run = { level = 1, tier = 1, area = Content.areas[1], index = 1, kind = "wave", recommended = 100, bonus = 0, auto = false }
 check("a new save has an empty bag", next(profile.bag) == nil and profile.kills == 0)
 profile.loot = {}
+profile.follows, profile.followAt = 1, math.floor(sim.env.workspace:GetServerTimeNow()) -- no beast follows here, see tests/tiers
 check("the bag starts with 40 places", Loot.room(profile) == 40, Loot.room(profile))
 
 hooks.away = true
@@ -921,6 +939,31 @@ each(hooks.onStep, person, run, clock + 1, 10, 10)
 local take = said("take")
 check("walking over loot picks it up", take ~= nil and total(profile.bag) == #drop.list, total(profile.bag))
 check("the message says how full the bag is", take and take.count == total(profile.bag) and take.room == 40 and #take.ids == #drop.list)
+
+do
+	-- a Devil Emblem in the hand of the server: the first boss leaves one, the next leaves none, an hour later one again
+	local Pay = sim:need("ServerScriptService/Server/Systems/Pay")
+	local kept, dice = profile.kills, Pay.rng
+	Pay.rng = function()
+		return 0
+	end
+	local deep = table.clone(run)
+	deep.level = 5
+	local function devils()
+		each(hooks.onKill, person, captain, deep)
+		local n = 0
+		for _, one in said("drop").list do
+			n += if one.item == "devilEmblem" then 1 else 0
+		end
+		return n
+	end
+	check("a last boss can leave a Devil Emblem", devils() == 1 and profile.devilAt > 0)
+	check("the one right after it can not", devils() == 0)
+	profile.devilAt -= Grind.Drop.devilRest
+	check("an hour later one can again", devils() == 1)
+	Pay.rng, profile.kills, profile.devilAt = dice, kept, 0
+	each(hooks.onStep, person, run, clock + 1e4, 0, 0)
+end
 
 do
 	-- a small knight leaves nothing three times in ten, but never one of a new player's first

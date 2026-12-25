@@ -27,6 +27,7 @@ Grind.Drop = {
 	-- The last boss of a level leaves a Devil Emblem in this many of 100 fights, from level Beast.devilFrom on. The same for
 	-- everybody: no luck, no skill and no pass moves it.
 	devil = 2,
+	devilRest = 3600, -- and after one, seconds until any boss can leave this player the next
 }
 
 -- Finds. While somebody trains in the grinding place, a piece of loot turns up now and then and goes straight into the

@@ -62,7 +62,10 @@ local function kill(person: Person, foe: Runs.Fallen, run: Runs.Run)
 	end
 	local g = groundOf(person)
 	local now = workspace:GetServerTimeNow()
-	local items = Rules.drops(run.level, foe, run.bonus, person.boosts, Pay.rng)
+	local items = Rules.drops(run.level, foe, run.bonus, person.boosts, Pay.rng, Rules.devilRests(profile, now))
+	if table.find(items, Rules.Devil) then
+		profile.devilAt = math.floor(now)
+	end
 	if #items == 0 and profile.kills <= Grind.Drop.sure then
 		table.insert(items, Rules.piece(1, run.level))
 	end
@@ -97,18 +100,18 @@ local function put(person: Person, item: string): (boolean, string?)
 	return fits, out
 end
 
--- Does this piece come to the player now?
-local function comes(person: Person, drop: Drop, now: number, x: number?, z: number?): boolean
+-- Does this piece come to the player now? In a race everything does, nobody bends down for it.
+local function comes(person: Person, drop: Drop, now: number, x: number?, z: number?, race: boolean): boolean
 	local reach = Rules.reach(person.profile)
 	if now < drop.from then
 		return false
-	elseif reach == math.huge or (person.auto and now >= drop.from + FETCH) then
+	elseif race or reach == math.huge or (person.auto and now >= drop.from + FETCH) then
 		return true
 	end
 	return x ~= nil and z ~= nil and (x - drop.x) ^ 2 + (z - drop.z) ^ 2 <= reach * reach
 end
 
-local function step(person: Person, _run: Runs.Run, now: number, x: number?, z: number?)
+local function step(person: Person, run: Runs.Run, now: number, x: number?, z: number?)
 	local g = ground[person]
 	if not g or #g.list == 0 then
 		return
@@ -119,7 +122,7 @@ local function step(person: Person, _run: Runs.Run, now: number, x: number?, z: 
 		if now >= drop.till or i <= #g.list - Grind.Drop.most then
 			table.insert(gone, drop.id)
 			table.remove(g.list, i)
-		elseif comes(person, drop, now, x, z) then
+		elseif comes(person, drop, now, x, z, run.race) then
 			local fits, old = put(person, drop.item)
 			if fits then
 				out = old or out

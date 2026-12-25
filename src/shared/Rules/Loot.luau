@@ -15,7 +15,7 @@ type Foe = { kind: string, content: string, role: string, boss: boolean, captain
 
 local UNITS = 100000 -- of 100%, as in Rules/Odds
 local DEVIL = "devilEmblem"
-local Loot = {}
+local Loot = { Devil = DEVIL }
 
 local item = Content.lootItem
 local byRank: { [number]: string } = {} -- 1 to 8 -> the piece with that rank
@@ -45,6 +45,7 @@ function Loot.fresh(): { [string]: any }
 		kills = 0,
 		forges = 0, -- beasts forged so far
 		follows = 0, -- beasts that followed home from a boss so far
+		followAt = 0, devilAt = 0, -- the server's clock when the last one did, and when a boss last left a Devil Emblem
 		lucky = 0, ultra = 0, -- Lucky Ink and Ultra Luck won by playing
 		used = {}, -- how many bought ones are spent; how many were bought is in profile.bought
 		ultraBar = 0, -- 0 to 100
@@ -102,7 +103,7 @@ end
 function Loot.repair(profile: any)
 	profile.bag, profile.loot = clean(profile.bag, item), clean(profile.loot, item)
 	profile.ups = clean(profile.ups, recipe)
-	for _, key in { "kills", "forges", "follows", "lucky", "ultra", "ultraFrom" } do
+	for _, key in { "kills", "forges", "follows", "followAt", "devilAt", "lucky", "ultra", "ultraFrom" } do
 		profile[key] = whole(profile[key], 1e12)
 	end
 	local bar = profile.ultraBar
@@ -392,6 +393,13 @@ function Loot.chances(level: number, who: string, more: number?): { number }
 	return spread(level, D.better[who], math.min(0.8, D.climb[who] * (1 + (more or 0))))
 end
 
+-- And for one player: their luck and the bonus of a run make a piece climb more often. This is the list that is rolled, and
+-- the one on the map.
+function Loot.falls(level: number, who: string, boosts: { [string]: number }, bonus: number?): { number }
+	local D = Grind.Drop
+	return Loot.chances(level, who, D.bonus * (bonus or 0) + D.luck * math.max(0, boosts.luck or 0))
+end
+
 -- What one find in the grinding place can be: the exact chance of every rank, the worst first, always 100% together. This
 -- list is on the station's page before anybody pays, and it is the list that is rolled. level: where the station stands.
 -- station: see Grind.Find
@@ -433,13 +441,20 @@ function Loot.range(level: number): (string, string)
 	return Ranks.list[usual].id, Ranks.list[best].id
 end
 
--- What one enemy leaves: a list of loot ids from this level, one entry for each piece. bonus = the run bonus, 0 to 1
-function Loot.drops(level: number, foe: Foe, bonus: number, boosts: { [string]: number }, rng: () -> number): { string }
+-- Can a boss leave this player a Devil Emblem again? They are rare for the fastest player too. now = the server's clock
+function Loot.devilRests(profile: any, now: number): boolean
+	local gone = now - (profile.devilAt or 0)
+	return gone >= 0 and gone < Grind.Drop.devilRest
+end
+
+-- What one enemy leaves: a list of loot ids from this level, one entry for each piece. bonus = the run bonus, 0 to 1.
+-- devilRests = no Devil Emblem now, see above
+function Loot.drops(level: number, foe: Foe, bonus: number, boosts: { [string]: number }, rng: () -> number, devilRests: boolean?): { string }
 	local D = Grind.Drop
 	local who = Loot.who(foe)
 	local many = D.pieces[who] * (1 + D.finds * math.max(0, boosts.torn or 0)) * (1 + (boosts.loot or 0))
 	local n = math.floor(many) + (if rng() < many % 1 then 1 else 0)
-	local chances = Loot.chances(level, who, D.bonus * bonus + D.luck * math.max(0, boosts.luck or 0))
+	local chances = Loot.falls(level, who, boosts, bonus)
 	local out = {}
 	for _ = 1, n do
 		local roll, rank = rng(), 1
@@ -453,7 +468,7 @@ function Loot.drops(level: number, foe: Foe, bonus: number, boosts: { [string]: 
 	if trophy and who == "captain" then
 		table.insert(out, Loot.at(trophy, level))
 	end
-	if who == "captain" and level >= Grind.Beast.devilFrom and rng() < D.devil / 100 then
+	if who == "captain" and level >= Grind.Beast.devilFrom and not devilRests and rng() < D.devil / 100 then
 		table.insert(out, DEVIL)
 	end
 	return out
