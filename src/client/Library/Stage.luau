@@ -580,7 +580,7 @@ local function stand(self: Stage, someone: Actor, dt: number, rests: boolean)
 	local full = someone.colour >= 0.5 or someone.shade ~= nil
 	local zoom, near = someone.zoom, someone.near
 	zoom.at, zoom.low = root.Position, canvas.low
-	near.low, near.eye = canvas.low, self.draw.eye
+	near.low, near.eye = canvas.low, zoom:eye(self.draw.eye)
 	for _, limb in if rests then {} else who.limbs do
 		local seen = pose:sees(limb.shape, full)
 		if seen then
@@ -593,6 +593,7 @@ local function stand(self: Stage, someone: Actor, dt: number, rests: boolean)
 	end
 	if someone.power > 0.05 and not canvas:rests(if someone == self.winner then "winner" else "extra", 0) then
 		local around = pose:context(CFrame.new(root.X, root.Y, root.Z), someone.power, canvas.low)
+		around.eye = near.eye
 		for _, aura in who.sheet.auras do
 			aura(near, pose.clock, around)
 		end

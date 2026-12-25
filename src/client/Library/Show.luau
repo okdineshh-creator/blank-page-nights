@@ -158,6 +158,7 @@ local function devilMoods(look: Ranks.Look?): (Mood, Mood)
 		for _, mood in { void, hell } do
 			mood.ambient, mood.sun, mood.back, mood.tint = Ranks.ash(mood.ambient), Ranks.ash(mood.sun), Ranks.ash(mood.back), Ranks.ash(mood.tint)
 		end
+		hell.bloom = 0.5 -- their edges and their fire are thin white lines, a strong glow would make clouds of them
 	end
 	return void, hell
 end
@@ -2546,10 +2547,12 @@ function Show.devil(self: Show, d: Draw, vessel: CFrame?)
 					d:ring(CF(mid) * ANG(pi / 2, 0, 0), 7 + 35 * Ease.outCubic(x), 1.7 * (1 - x) + 0.05, if k % 2 == 0 then color else self.win.tone.light, 1 - x)
 				end
 			end
-			shine(d, mid, 12 + 30 * q, look.hot, 0.8 * (1 - at(q, 0, 0.45)))
+			-- the light of one of ink is white: behind its back it makes a black shape of it, in front it would hide it
+			local far = if look.ink then V3(0, 0, 6 + self.win.wide * 0.5) else V3(0, 0, 0)
+			shine(d, mid + far, 12 + 30 * q, look.hot, 0.8 * (1 - at(q, 0, 0.45)))
 			if q < 0.14 then
-				d:emit("burst", CF(mid), V3(8, 8, 4), 2.6, 1.6, Devil.tone(look).pour)
-				d:emit("fireball", CF(0, top + 0.5, 2), V3(12, 0.6, 6), 1.5, 0.8, Devil.tone(look).core)
+				d:emit("burst", CF(mid + far), V3(8, 8, 4), 2.6, 1.6, Devil.tone(look).pour)
+				d:emit("fireball", CF(V3(0, top + 0.5, 2) + far), V3(12, 0.6, 6), 1.5, 0.8, Devil.tone(look).core)
 			end
 			d:sparks(mid, q, { n = 34, seed = 47, color = color, color2 = look.hot, speed = 52, gravity = 8, drag = 1.6, size = 0.34, long = 6, life = 1 })
 		end
@@ -2560,8 +2563,9 @@ function Show.devil(self: Show, d: Draw, vessel: CFrame?)
 		end
 		on(d, "main")
 		d:motes(CF(0, Set.BookTop, 0), clock, { n = 22, radius = size * 1.4, height = self.win.tall * 1.9, color = color, size = 0.3, period = 2.6, spin = 0.5, alpha = at(q, 0, 0.8), seed = 4 })
-		d:light(V3(-9, top + self.win.tall + 5, -13), WHITE:Lerp(color, 0.25), 34, 2.5)
-		d:light(V3(8, top + 3, -10), look.haze, 30, 1.6)
+		local more = if look.ink then 1.8 else 1 -- black clothes on a black body need more light
+		d:light(V3(-9, top + self.win.tall + 5, -13), WHITE:Lerp(color, 0.25), 34, 2.5 * more)
+		d:light(V3(8, top + 3, -10), look.haze, 30, 1.6 * more)
 	else
 		-- only a rim of light while it is a shape
 		d:light(V3(0, top + self.win.tall * 0.8, 6), look.haze, 24, 1.8)

@@ -77,10 +77,12 @@ for _, steps in { Ranks.rarity, Ranks.beast } do
 		end
 	end
 end
+local LIT = Color3.new(0.44, 0.44, 0.44) -- a big light brighter than this burns out in Studio, white and without a shape
 local function drained(paint: Paint): Paint
 	local out: Paint = {}
 	for name, p in paint do
-		out[name] = coat(Ranks.ash(p.color), p.neon)
+		local grey = Ranks.ash(p.color)
+		out[name] = coat(if p.neon and grey.R > LIT.R then LIT else grey, p.neon)
 	end
 	return out
 end

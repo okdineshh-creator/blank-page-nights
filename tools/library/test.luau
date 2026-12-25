@@ -33,18 +33,26 @@ local LIGHT = { "Ambient", "OutdoorAmbient", "Brightness", "ColorShift_Top", "Co
 -- the whole game: a server that has just started and one phone
 local function phone(options)
 	options = options or {}
-	local sim = Harness.server({ quiet = true, strict = false, flags = { touch = true }, viewport = options.viewport })
+	local sim = Harness.new({ quiet = true, strict = false, flags = { touch = true }, viewport = options.viewport })
 	local game = sim.game
-	if options.open then -- a devil that is not built yet is open already, in the body of another one
+	local built = options.open and game:GetService("ReplicatedStorage").Shared.Content.Ten:FindFirstChild(options.open)
+	if built then -- one of the ten devils is open already
+		sim:need("ReplicatedStorage/Shared/Content/Ten/" .. options.open).open = true
+	end
+	sim:start("ServerScriptService/Server")
+	sim:run(0.2)
+	if options.open then
 		local Content = sim:need("ReplicatedStorage/Shared/Content")
-		local row = table.clone(Content.beast.naberius)
-		row.id, row.name, row.title, row.element = options.open, "Not Built Yet", "Heavier than every page he has ever stood on", "earth"
 		Content.book.blackWindow = table.clone(Content.book.blackWindow) -- a grimoire of its own
 		Content.book.blackWindow.withBeast, Content.book.blackWindow.element = options.open, "earth"
-		Content.beast[row.id] = row
-		local body = roblox.Instance.new("ModuleScript")
-		body.Name, body.Parent = row.id, game:GetService("ReplicatedStorage").Shared.Looks.Beasts
-		sim.modules[body] = { value = sim:need("ReplicatedStorage/Shared/Looks/Beasts/naberius") }
+		if not built then -- not even finished: it comes in the body of another one
+			local row = table.clone(Content.beast.naberius)
+			row.id, row.name, row.title, row.element = options.open, "Not Built Yet", "Heavier than every page he has ever stood on", "earth"
+			Content.beast[row.id] = row
+			local body = roblox.Instance.new("ModuleScript")
+			body.Name, body.Parent = row.id, game:GetService("ReplicatedStorage").Shared.Looks.Beasts
+			sim.modules[body] = { value = sim:need("ReplicatedStorage/Shared/Looks/Beasts/naberius") }
+		end
 	end
 	local folder = game:GetService("ReplicatedStorage"):FindFirstChild(sim:need("ReplicatedStorage/Shared/Net").Folder)
 	local remotes = {}
@@ -1155,6 +1163,8 @@ run("ten devils", function()
 	local Stage = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Stage")
 	local real = Stage.frame
 	local cue, heard = Stage.cue, {}
+	local mine = p.sim:need("ReplicatedStorage/Shared/Content").beast[process.args[2] or "deadweight"]
+	local behind = 0
 	Stage.cue = function(self, kind, a, ...)
 		if kind == "sound" then
 			heard[a] = (heard[a] or 0) + 1
@@ -1163,8 +1173,14 @@ run("ten devils", function()
 	end
 	Stage.frame = function(self, show, ...)
 		real(self, show, ...)
-		if self.canvas.n > most and show.clock > 0.1 then
-			most, where = self.canvas.n, string.format("%s %.2f", show.phase, show.t)
+		local him = self.winner
+		local body = if him then #him.body.limbs else 0
+		if self.canvas.n - body > most and show.clock > 0.1 then
+			most, where = self.canvas.n - body, string.format("%s %.2f, and %d for its body", show.phase, show.t, body)
+		end
+		-- its aura asks where the camera is: what belongs behind the body must not come in front of it
+		if him and him.root and him.power > 0.05 and him.near.eye.Position.Z > him.root.Z - 3 then
+			behind += 1
 		end
 	end
 	for round, first in { true, false, false } do
@@ -1188,7 +1204,7 @@ run("ten devils", function()
 		end
 		local road = if gift then "dread tear climb gift card" else "dread tear climb card"
 		check(`round {round}: it ends on its card`, string.find(table.concat(order, " "), road, 1, true) and gift == (seen.gift or false), table.concat(order, " "))
-		check(`round {round}: its name and its title`, p.words()["Not Built Yet"] and p.words()["Heavier than every page he has ever stood on"])
+		check(`round {round}: its name and its title`, p.words()[mine.name] and p.words()[mine.title])
 		p.press("close")
 		p.sim:run(1.5)
 		if gift then
@@ -1205,8 +1221,24 @@ run("ten devils", function()
 		check(`{id}.{one.word} was heard each time`, (heard[`{id}.{one.word}`] or 0) >= 3, heard[`{id}.{one.word}`])
 	end
 	check("and its roar", heard[id .. ".roar"] == 3, heard[id .. ".roar"])
+	check("its aura knows where the camera is", behind == 0, behind)
+	local Wins = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Wins")
+	local Beasts = p.sim.game:GetService("ReplicatedStorage").Shared.Looks.Beasts
+	for _, body in Beasts:GetChildren() do -- a devil with a roar of its own comes with it, and roars on the beat
+		if red[body.Name] ~= nil then
+			local sheet = Wins.sheet({ kind = "beast", id = body.Name, element = "earth" })
+			local clip, from = Wins.clip("beast", "arrive", sheet)
+			if sheet.clips.roar then
+				local at
+				for _, one in sheet.clips.roar.cues or {} do
+					at = if one[2] == "roar" then one[1] else at
+				end
+				check(`{body.Name} comes with its own roar, on the beat`, clip == "roar" and at ~= nil and math.abs(from + Devil.Rear - at) < 0.02, `{clip} {from} {at}`)
+			end
+		end
+	end
 	print(string.format("  the scene of a devil in black and white: at most %d pieces (%s)", most, where))
-	check("light enough", most < 740, most)
+	check("light enough", most < 480, most)
 	errors(p)
 end)
 

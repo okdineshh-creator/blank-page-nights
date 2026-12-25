@@ -57,6 +57,10 @@ function Devil.tone(look: Look): Fire
 			glow = c,
 			vein = look.crack or { deep, c, look.flame, look.hot },
 		}
+		if look.ink then -- a blast of ink is white for a blink and black after it, or a white cloud hides who comes
+			made.pour = { look.flame, c:Lerp(BLACK, 0.35), c:Lerp(BLACK, 0.65), deep:Lerp(BLACK, 0.6), BLACK }
+			made.core = { look.flame, c:Lerp(BLACK, 0.45), c:Lerp(BLACK, 0.75), BLACK, BLACK }
+		end
 	end
 	tones[look.id] = made
 	return made

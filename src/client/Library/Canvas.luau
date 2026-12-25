@@ -749,6 +749,10 @@ end
 function Zoom.grow(self: Zoom, cf: CFrame): CFrame
 	return cf + (cf.Position - self.at) * (self.k - 1)
 end
+-- the camera in the model's own measure: an aura asks it what is in front of the body and what behind
+function Zoom.eye(self: Zoom, eye: CFrame): CFrame
+	return if self.k == 1 then eye else eye.Rotation + (self.at + (eye.Position - self.at) / self.k)
+end
 function Zoom.shape(self: Zoom, kind: string, cf: CFrame, size: Vector3, color: Color3, alpha: number, mat: string)
 	self.to:shape(kind, self:grow(cf), size * self.k, color, alpha, mat)
 end

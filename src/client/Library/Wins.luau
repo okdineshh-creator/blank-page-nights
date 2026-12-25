@@ -165,12 +165,16 @@ end
 
 -- A beast's own entrance starts out of sight: under the ground, or high in the air. In here it has already climbed out,
 -- so its entrance starts where the body is back in its place. One that lands with a roar starts just before it lands.
+-- One of the ten devils has a roar of its own for this moment.
+local function arrival(sheet: Sheet): string
+	return if sheet.clips.roar then "roar" elseif sheet.clips.appear then "appear" else "rise"
+end
 local entrances: { [Sheet]: number } = {}
 local function entrance(sheet: Sheet): number
 	if entrances[sheet] then
 		return entrances[sheet]
 	end
-	local own = if sheet.clips.appear then "appear" else "rise"
+	local own = arrival(sheet)
 	local clip, from = sheet.clips[own], 0
 	if clip then
 		local function middle(pose: any): Vector3
@@ -235,7 +239,7 @@ function Wins.clip(kind: string, moment: string, sheet: Sheet): (string?, number
 	elseif kind == "ally" then
 		return "cheer", 0
 	end
-	return if sheet.clips.appear then "appear" else "rise", if kind == "book" then 0.5 else entrance(sheet) -- a book skips its own entrance and just opens
+	return arrival(sheet), if kind == "book" then 0.5 else entrance(sheet) -- a book skips its own entrance and just opens
 end
 
 -- The finished model sheet. Loaded once, shared by every show.

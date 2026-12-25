@@ -6,6 +6,7 @@
 --          calls = { { 0.4, "lift", 2 }, { 0.7, "move", 0.5, 0.4 }, ... } starts with the open forge: what the screens do to its handle (Handle.luau) and when,
 --                  places as shares of the screen. { 6, "reveal" } lights the fire; without it that happens 0.25 s after { t, "strain", 1 },
 --          like = { "deadweight", "naberius", "Deadweight", "its title", "earth" } shows a devil that is not built yet in the body of another one,
+--          open = { "deadweight" } switches on devils that are finished, but still off in Content/Ten,
 --          count = { before = 7, after = 6, most = 10 } the counter in the corner (the game shows none since beasts are forged),
 --          sounds = a file for everything that is heard: mix.py lays it under the film,
 --          studio = true draws it as Studio should show it (Canvas.luau works that out). Without it the picture is the plan that Studio has to match,
@@ -23,6 +24,9 @@ if args[1] == "--" then
 end
 local plan = serde.decode("json", fs.readFile(args[1]))
 local sim = Sim.new("dist/library.rbxl", { quiet = false })
+for _, id in plan.open or {} do
+	sim:need("ReplicatedStorage/Shared/Content/Ten/" .. id).open = true
+end
 local Kit = sim:need("ReplicatedStorage/Shared/Kit")
 local Content = sim:need("ReplicatedStorage/Shared/Content")
 if plan.like then -- a devil that has no body yet comes in that of another one
@@ -555,6 +559,8 @@ local function capture()
 		if who.power > 0 then
 			local c = pose:context(CFrame.new(who.root.X, who.root.Y, who.root.Z), who.power, plan.low == true)
 			local near = Kit.Draw.new(zoom)
+			near.eye = zoom:eye(d.eye)
+			c.eye = near.eye
 			for _, fn in sheet.auras do
 				fn(near, pose.clock, c)
 			end
