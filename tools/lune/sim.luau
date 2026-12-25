@@ -837,7 +837,7 @@ end
 function Sim:join(name, userId)
 	active = self
 	local player = roblox.Instance.new("Player")
-	player.Name = name
+	player.Name, player.DisplayName = name, name
 	player.UserId = userId
 	local gui = roblox.Instance.new("PlayerGui")
 	gui.Name = "PlayerGui"

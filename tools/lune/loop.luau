@@ -7,11 +7,15 @@
 -- play=home   from a wall with a full bag to the chest, then to the forge: mix=feather,gem,... goes into the ring, the fire is lit
 -- play=sell   from a wall with a full bag to the Sell stall, where the two weakest kinds of loot become ink
 -- play=fall   enemies that are too strong: the bag burns
+-- play=first a new player from the first page to the first barrier, who does what tests/first does
 -- play=battle from the foot of a wall through one round after the other, as long as the film lasts. Used by tools/battle.sh
+-- play=race   a player far ahead (times=500) walks up to the first wall and touches nothing any more: the speed run. The film
+--             shows one level, so choose seconds from the list of events it prints
 -- Settings: level=1 step=1 seconds=20 lead=0 (seconds the story runs before the film starts)
 --   times=1 (the player's power, times what the step asks for) bond=0 (1 to 4: how far the bond with the beast is) bag=scrap:9,gem.7:2 (the number is the level it is from) charm=ultra open=forge forges=9 (beasts made before)
 --   book=tideAtlas booklevel=12 rank=4 (how fine the robe is) beast=emberhound element=water clan=saltHerons seed=4 look=0 (camera turn) back=21 up=9.5
---   stills="2 5 8" (a sheet of these moments instead of a film)
+--   follow=cinderhound (this beast follows home when a boss falls, finished or not: step=4 or 8)
+--   stills="2 5 8" (a sheet of these moments instead of a film) part=2/3 (only this share of a film, tools/battle.sh glues them)
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local process = require("@lune/process")
@@ -23,7 +27,7 @@ local CFrame, Vector2, Vector3 = roblox.CFrame, roblox.Vector2, roblox.Vector3
 local set = {
 	play = "loot", level = "1", step = "1", seconds = "20", lead = "0", times = "1", bag = "", charm = "", open = "forge",
 	book = "tideAtlas", booklevel = "12", rank = "4", beast = "emberhound", element = "water", clan = "saltHerons",
-	mix = "feather,feather,gem,feather,frostTear", forges = "9", seed = "4", ultimate = "999", look = "0", back = "21", up = "9.5", stills = "", bond = "0",
+	mix = "feather,feather,gem,feather,frostTear", forges = "9", seed = "4", ultimate = "999", look = "0", back = "21", up = "9.5", stills = "", bond = "0", part = "1/1", follow = "",
 }
 local args = { table.unpack(process.args) }
 if args[1] == "--" then
@@ -37,6 +41,7 @@ for _, arg in args do
 	end
 end
 local output = assert(args[1], "where to?")
+math.randomseed(tonumber(set.seed)) -- the same settings give the same film
 local W, H, FPS = 1280, 720, 24
 
 -- ───────────────────────── the machine ─────────────────────────
@@ -69,7 +74,18 @@ local Harness = open(fs.readFile("tests/harness.luau"), "harness", machine)
 machine["./looter"] = open(fs.readFile("tests/looter.luau"), "looter", {})
 local Bot = open(fs.readFile("tests/bot.luau"), "bot", machine)
 
-local sim = Harness.server({ viewport = Vector2.new(W, H), strict = false })
+local NEW = set.play == "first"
+local sim = Harness.new({ viewport = Vector2.new(W, H), strict = false, opening = NEW })
+if set.follow ~= "" then
+	for _, file in sim.game:GetService("ReplicatedStorage").Shared.Content.Tiers:GetChildren() do
+		sim:need("ReplicatedStorage/Shared/Content/Tiers/" .. file.Name).open = true
+	end
+	sim:need("ReplicatedStorage/Shared/Rules/Tiers").roll = function()
+		return set.follow
+	end
+end
+sim:start("ServerScriptService/Server")
+sim:run(0.2)
 sim.camera.ViewportSize = Vector2.new(W, H)
 sim.game:GetService("GuiService").TopbarInset = roblox.Rect.new(170, 0, W, 58)
 sim.env.Instance = { new = function(class, parent)
@@ -87,34 +103,45 @@ end }
 
 -- ───────────────────────── the player ─────────────────────────
 
-local bot = Bot.new(sim, "Tester", 101, { kind = "hand", dodge = 0.9, element = set.element, clan = set.clan, seed = tonumber(set.seed) })
+local bot
+if NEW then -- tests/first plays, nobody else
+	set.element, set.clan, set.rank, set.bond, set.level, set.step = "fire", "lanternMoths", "1", "0", "1", "1"
+	bot = { player = sim:join("Newcomer", 88), phase = "", foes = {}, step = function() end }
+else
+	bot = Bot.new(sim, "Tester", 101, { kind = "hand", dodge = 0.9, element = set.element, clan = set.clan, seed = tonumber(set.seed) })
+end
 local me = bot.player
 sim:run(1)
 local SERVER, SHARED = "ServerScriptService/Server/Systems/", "ReplicatedStorage/Shared/"
 local People, Cheats, Runs = sim:need(SERVER .. "People"), sim:need(SERVER .. "Cheats"), sim:need(SERVER .. "Runs")
-local Content, Levels, Rounds = bot.Content, bot.Levels, bot.Rounds
+local Content, Levels, Rounds = sim:need(SHARED .. "Content"), sim:need(SHARED .. "Rules/Levels"), sim:need(SHARED .. "Rules/Rounds")
 local level, step = tonumber(set.level), tonumber(set.step)
 local info = Rounds.get(level, step)
 local person = People.get(me)
-local profile = person.profile
-profile.clan = set.clan
-profile.settings.tutorial, profile.forges = "done", tonumber(set.forges)
-for _, cheat in { "level", "book", "booklevel", "beast" } do -- somebody who has been here for a while
-	Cheats.run(person, cheat, set[cheat])
-end
-Cheats.run(person, "power", tostring(info.recommended * tonumber(set.times)))
+local profile = person and person.profile
 local star = tonumber(set.bond) -- the stage of the bond with the beast: horns, armour and wings on the player
-if star > 0 then
-	profile.beasts[set.beast].star = star
+if not NEW then
+	profile.clan = set.clan
+	profile.settings.tutorial, profile.forges = "done", tonumber(set.forges)
+	for _, cheat in { "level", "book", "booklevel", "beast" } do -- somebody who has been here for a while
+		Cheats.run(person, cheat, set[cheat])
+	end
+	Cheats.run(person, "power", tostring(info.recommended * tonumber(set.times)))
+	if star > 0 then
+		profile.beasts[set.beast].star = star
+	end
+	for id, n in string.gmatch(set.bag, "([%w%.]+):(%d+)") do
+		assert(Content.lootItem[id], "no such loot: " .. id)
+		profile.bag[id] = tonumber(n)
+	end
+	if set.charm ~= "" then
+		profile[set.charm] = 1
+	end
+	if set.play == "race" then
+		profile.cleared = math.max(profile.cleared, 6) -- somebody who knows every boss: none of them shows himself again
+	end
+	People.changed(person, true)
 end
-for id, n in string.gmatch(set.bag, "([%w%.]+):(%d+)") do
-	assert(Content.lootItem[id], "no such loot: " .. id)
-	profile.bag[id] = tonumber(n)
-end
-if set.charm ~= "" then
-	profile[set.charm] = 1
-end
-People.changed(person, true)
 
 local CLIENT = "StarterPlayer/StarterPlayerScripts/Client/"
 sim:need(CLIENT .. "Controllers/Screen").low = function() -- 24 pictures a second look like a weak phone to the game
@@ -234,6 +261,17 @@ local function tap(name)
 	end
 end
 
+-- where a finger is
+local function spot()
+	local layer = sim.env.Instance.new("ScreenGui", me.PlayerGui)
+	layer.Name, layer.DisplayOrder, layer.IgnoreGuiInset = "Finger", 200, true
+	local mark = sim.env.Instance.new("Frame", layer)
+	mark.Size, mark.AnchorPoint = roblox.UDim2.fromOffset(H / 11, H / 11), Vector2.new(0.5, 0.5)
+	mark.BackgroundColor3, mark.BackgroundTransparency = roblox.Color3.new(1, 1, 1), 0.5
+	sim.env.Instance.new("UICorner", mark).CornerRadius = roblox.UDim.new(0.5, 0)
+	return layer, mark
+end
+
 -- A finger carries an emblem into a socket, or with no socket it holds a button. A pale spot shows where it is.
 local function finger(name, seconds, socket)
 	return function()
@@ -248,16 +286,11 @@ local function finger(name, seconds, socket)
 		local from = b.AbsolutePosition + b.AbsoluteSize / 2
 		local goal_ = if to then to.AbsolutePosition + to.AbsoluteSize / 2 else from
 		local touch = { UserInputType = roblox.Enum.UserInputType.Touch, Position = Vector3.new(from.X, from.Y, 0) }
-		local layer = sim.env.Instance.new("ScreenGui", me.PlayerGui)
-		layer.Name, layer.DisplayOrder, layer.IgnoreGuiInset = "Finger", 200, true
-		local spot = sim.env.Instance.new("Frame", layer)
-		spot.Size, spot.AnchorPoint = roblox.UDim2.fromOffset(H / 11, H / 11), Vector2.new(0.5, 0.5)
-		spot.BackgroundColor3, spot.BackgroundTransparency = roblox.Color3.new(1, 1, 1), 0.5
-		sim.env.Instance.new("UICorner", spot).CornerRadius = roblox.UDim.new(0.5, 0)
+		local layer, mark = spot()
 		local function go(t)
 			local at = from:Lerp(goal_, t * t * (3 - 2 * t)) - Vector2.new(0, if to then math.sin(t * math.pi) * H / 14 else 0)
 			touch.Position = Vector3.new(at.X, at.Y, 0)
-			spot.Position = roblox.UDim2.fromOffset(at.X, at.Y)
+			mark.Position = roblox.UDim2.fromOffset(at.X, at.Y)
 		end
 		go(0)
 		screens.Sim.signalOf(b, "InputBegan"):Fire(touch)
@@ -321,8 +354,14 @@ local STORIES = {
 	fall = { ready = function()
 		return Run.phase == "fight" and Run.me.hp < Run.me.max * 0.45
 	end },
+	first = { ready = function()
+		return true
+	end },
 	battle = { ready = function()
 		return Run.phase == "gate" and Run.gate ~= nil
+	end },
+	race = { ready = function()
+		return level == 1 or Run.race ~= nil
 	end },
 	sell = {
 		ready = function()
@@ -388,6 +427,13 @@ function bot:think() -- once the film runs, nobody walks off to the next fight b
 end
 if set.play == "fall" then
 	bot.dodges = 0
+elseif set.play == "race" then
+	function bot:step(dt) -- a few steps up to the first wall, then the phone runs by itself
+		local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+		if root and Run.phase == "hub" and level == 1 then
+			root.CFrame += Vector3.new(0, 0, -20 * dt)
+		end
+	end
 end
 
 -- ───────────────────────── the camera ─────────────────────────
@@ -397,7 +443,7 @@ local area = info and Levels.get(level).area
 -- Somebody who keeps the important thing in view: behind the player, turned slowly toward the enemies, the loot,
 -- the wall or the next place in the lobby.
 local yaw = math.rad(tonumber(set.look))
-local function aim(at)
+local function aim(at, face)
 	local sum, n = Vector3.zero, 0
 	for _, foe in Run.enemies do
 		sum, n = sum + foe.pos, n + 1
@@ -405,9 +451,9 @@ local function aim(at)
 	if n > 0 then
 		return sum / n
 	elseif Run.phase == "hub" then
-		return goal or hub("chest")
+		return goal or if NEW then at + face * 20 else hub("chest")
 	end
-	return client("Drops").near(at) or Run.front()
+	return client("Drops").near(at) or Run.front() or Run.centre
 end
 local eye
 local function camera(dt)
@@ -416,16 +462,17 @@ local function camera(dt)
 		return
 	end
 	local at = root.CFrame.Position
-	local to = aim(at)
+	local to = aim(at, root.CFrame.LookVector)
 	local way = if to then to - at else Vector3.zero
 	if Vector3.new(way.X, 0, way.Z).Magnitude > 6 then
 		local want = math.atan2(-way.X, -way.Z)
 		local turn = (want - yaw + math.pi) % (2 * math.pi) - math.pi
-		yaw += turn * (1 - math.exp(-1.1 * dt))
+		yaw += turn * (1 - math.exp(-(if set.play == "race" then 0.12 else 1.1) * dt)) -- in a race nobody has time to turn it
 	end
 	local want = at + CFrame.Angles(0, yaw, 0) * Vector3.new(0, tonumber(set.up), tonumber(set.back))
-	if Run.phase == "fight" then -- it stays inside the circle: behind its edge stand the magic seals
-		local ring = area.rings[Rounds.get(level, Run.index).circle]
+	local ring = if Run.phase == "fight" then area.rings[Rounds.get(level, Run.index).circle] else nil
+	-- it stays inside the circle, once the player is in it: behind its edge stand the magic seals
+	if ring and Vector3.new(at.X - area.origin.x - ring.x, 0, at.Z - area.origin.z - ring.z).Magnitude < area.ringRadius then
 		local out = Vector3.new(want.X - area.origin.x - ring.x, 0, want.Z - area.origin.z - ring.z)
 		local over = out.Magnitude - (area.ringRadius + 6)
 		if over > 0 then
@@ -505,6 +552,8 @@ if set.play == "home" then
 	mid = Vector3.new(28, 0, 92)
 elseif set.play == "sell" then
 	mid = Vector3.new(20, 0, 56)
+elseif NEW then
+	mid = Vector3.new(0, 0, 45)
 end
 
 -- Everything that stands still comes from the world's own tool, what moves in it is watched here.
@@ -569,7 +618,7 @@ end
 
 -- ───────────────────────── the film ─────────────────────────
 
-for _, event in { "enter", "gate", "round", "clear", "drop", "take", "over", "leave" } do -- what happens when, to choose the length of a film
+for _, event in { "enter", "gate", "round", "clear", "drop", "follow", "take", "over", "leave" } do -- what happens when, to choose the length of a film
 	Run.on(event, function(e)
 		print(string.format("%6.2f  %s %s", if began < math.huge then filmed() else sim.now - start - 1000, event, tostring(e.kind or e.how or (e.ids and #e.ids) or (e.list and #e.list) or "")))
 	end)
@@ -584,14 +633,18 @@ if step > 1 then -- as if the steps before had just been won
 		move(...)
 	end
 end
-assert(Runs.enter(person, level), "this level is closed")
+if set.play == "race" and level == 1 then
+	me.Character.HumanoidRootPart.CFrame = CFrame.new(0, 3, 46)
+else
+	assert(NEW or Runs.enter(person, level), "this level is closed")
+end
 local watch = scenery()
 local waited, near = 0, false
 while not (story.ready() and waited > 1.2) do
 	tick()
 	waited += dt
 	local gate = Run.gate
-	if gate and not near then -- no need to film the way there
+	if gate and not near and set.play ~= "race" then -- no need to film the way there
 		near = true
 		local front = Run.front()
 		if front then
@@ -608,7 +661,7 @@ local tester = me.PlayerGui:FindFirstChild("Tester") -- the test tab is only the
 if tester then
 	tester:Destroy()
 end
-print(string.format("the story begins after %.1f s with round %d", waited, Run.index))
+print(string.format("the story begins after %.1f s with round %d", waited, Run.index or 0))
 
 local times = {}
 for t in string.gmatch(set.stills, "[%d%.]+") do
@@ -621,14 +674,47 @@ if film then
 end
 began = sim.now + tonumber(set.lead)
 local length = if film then tonumber(set.seconds) else times[#times] + dt
-local next_ = 1
-for _ = 1, math.floor((length + tonumber(set.lead)) * FPS + 0.5) do
+local next_, shots = 1, 0
+local share, all = string.match(set.part, "^(%d+)/(%d+)$")
+local first, last = math.floor(length * FPS * (share - 1) / all + 0.5), math.floor(length * FPS * share / all + 0.5)
+if film then
+	length = last / FPS
+end
+local function shot()
 	tick()
-	if film and filmed() > 0 then
-		see("")
+	if film and filmed() > 1e-3 then
+		shots += 1
+		if shots > first and shots <= last then
+			see("")
+		end
 	elseif not film and next_ <= #times and filmed() >= times[next_] - 1e-3 then
 		see(string.format("%.1f", times[next_]))
 		next_ += 1
+	end
+end
+if NEW then
+	Run.on("cast", function(e)
+		if e.own ~= false then
+			castAt = sim.now
+			you:play("cast")
+		end
+	end)
+	require("./newcomer")({
+		sim = sim, me = me, client = client, Sim = screens.Sim, open = open, machine = machine, shot = shot, dt = dt, button = button,
+		left = function()
+			return length - filmed()
+		end,
+		spot = function(at, seconds)
+			local layer, mark = spot()
+			mark.Position = roblox.UDim2.fromOffset(at.X, at.Y)
+			sim.env.task.delay(seconds, function()
+				layer:Destroy()
+			end)
+		end,
+	})()
+else
+	for _ = 1, math.floor((length + tonumber(set.lead)) * FPS + 0.5) do
+		shot()
 	end
 end
 print(`{#scene.frames} pictures, at most {most} pieces, phase {Run.phase}, {#sim.errors} problems, {#heard} sounds`)
