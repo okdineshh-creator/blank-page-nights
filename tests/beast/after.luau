@@ -1,8 +1,9 @@
 --!nocheck
 -- What stays behind when a beast has struck. The sky, the light, the sounds, the screens, the player's own body, the enemies
 -- and every piece in the game are looked at before and after: in the fight, and at home when the player left in the middle.
--- Usage: tools/bin/lune run tests/beast/after <id of a beast> [full | low] [stay | home]        all checks for one beast: tools/beast.sh
+-- Usage: tools/bin/lune run tests/beast/after <id of a beast> [full | low] [stay | home | race]        all checks for one beast: tools/beast.sh
 --   stay  two rounds of all its attacks in one fight      home  five times home in the middle of the ultimate      without a word: both
+--   race  a speed run, where every blow lands after a quarter of a second at most and the next wave does not wait for a picture
 local process = require("@lune/process")
 local Harness = require("../harness")
 local ID, KIND, PART = process.args[1] or "overlord", process.args[2] or "full", process.args[3]
@@ -94,7 +95,7 @@ local function walkIn()
 			for _ in Run.enemies do
 				many += 1
 			end
-			if many >= 3 then
+			if many >= 2 then -- a first wave has two
 				-- the wave has to be complete, and a devil becomes great first, with its own camera
 				wait(10, herd)
 				return true
@@ -106,7 +107,7 @@ end
 local function cast(slot)
 	local fight, own = herd()
 	own.ready, own.busyUntil, own.stunUntil, own.auto = {}, 0, 0, false
-	return fight:cast(me.UserId, slot, nil, true)
+	return fight:cast(me.UserId, slot, nil, slot ~= "ultimate") -- as if the button was pressed: then a scene of its own runs in full
 end
 local depth = Depth.of(ID .. ".ultimate", false)
 local LONG = math.max(depth.hold, depth.hit + depth.after) + 4 -- after this an ultimate is over
@@ -288,6 +289,58 @@ local function stand(title)
 		end
 	end
 	check(`{title}: every enemy stands on its feet`, n > 0 and far < 1.6 and tilted < 0.02, string.format("%d enemies, %.1f studs off, tilt %.2f", n, far, tilted))
+end
+
+-- ───────────── a speed run ─────────────
+if PART == "race" then
+	local Cheats, Rounds, Config = system("Cheats"), sim:need("ReplicatedStorage/Shared/Rules/Rounds"), sim:need("ReplicatedStorage/Shared/Config")
+	Cheats.run(person, "level", "9")
+	f.beast, f.forges, f.place, f.tour = ID, 3, 1, nil
+	Cheats.run(person, "power", tostring(Rounds.get(9, 1).recommended))
+	People.changed(person, true)
+	wait(9) -- the scene of a rebirth has to be over
+	local casts, early = {}, math.huge
+	table.insert(sim.taps, function(who, message, list)
+		if who == me and message == "Run" then
+			for _, e in list do
+				local slot = e.name == "cast" and string.match(e.fields.attack, `^{ID}%.(%w+)$`)
+				if slot then
+					casts[slot] = (casts[slot] or 0) + 1
+					early = if person.run and person.run.fight then math.min(early, e.fields.hitAt - person.run.fight.now) else early
+				end
+			end
+		end
+	end)
+	local most, slowest = 0, 0
+	local function race(seconds)
+		root().CFrame = CF.new(0, 3, Config.Walls[1].z + 9)
+		local fast, pressed = 0, 0
+		for i = 1, seconds * 30 do
+			if i % 45 == 0 and Run.race then -- the button of the ultimate and of the special, again and again
+				Actions.cast(if i % 90 == 0 then "ultimate" else "special")
+			end
+			local t0 = os.clock()
+			tick(1 / 30)
+			slowest = math.max(slowest, os.clock() - t0)
+			fast += if Run.race then 1 else 0
+			most = math.max(most, Fx.count())
+		end
+		return fast / (seconds * 30)
+	end
+	check("the speed run begins", race(14) > 0.5)
+	home()
+	local home0 = look()
+	check("and begins again", race(24) > 0.5)
+	check("the beast strikes in it", (casts.basic or 0) + (casts.special or 0) > 5 and (casts.ultimate or 0) > 0, `{casts.basic or 0} basic, {casts.special or 0} special, {casts.ultimate or 0} ultimate`)
+	print(string.format("  attacks: %d basic, %d special, %d ultimates, the shortest way to a blow %.2f s, at most %d effects at once, slowest picture %.0f ms", casts.basic or 0, casts.special or 0, casts.ultimate or 0, early, most, slowest * 1000))
+	Actions.leave()
+	tick(1.2)
+	check("home: the camera is ours again", not Stage.busy())
+	home()
+	same("home after a speed run", home0, look(), 40)
+	check("no errors", #sim.errors == 0, sim.errors[1])
+	done()
+	return
 end
 
 -- ───────────── the checks ─────────────

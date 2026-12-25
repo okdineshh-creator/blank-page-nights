@@ -15,6 +15,7 @@ local People = sim:need("ServerScriptService/Server/Systems/People")
 local Library = sim:need("ServerScriptService/Server/Systems/Library")
 local Pay = sim:need("ServerScriptService/Server/Systems/Pay")
 local Content = sim:need("ReplicatedStorage/Shared/Content")
+local Depth = sim:need("ReplicatedStorage/Shared/Kit").Depth
 local get = Harness.client(sim, me)
 local Pose, Stage, Painter, Screen, Run, Actions = get("Pose"), get("Stage"), get("Painter"), get("Screen"), get("RunView"), get("Actions")
 local Fx = sim:need("StarterPlayer/StarterPlayerScripts/Client/Fx")
@@ -41,12 +42,12 @@ end
 sim:run(1.5)
 
 -- what was drawn, and what found no room
-local plays, lost, order, latest = {}, {}, {}, "-"
+local plays, lost, order, latest, since = {}, {}, {}, "-", 0
 local play = Fx.play
 Fx.play = function(id, c, scene)
 	plays[id] = (plays[id] or 0) + 1
 	if string.find(id, `^{ID}%.`) then
-		latest = id
+		latest, since = id, sim.now
 		table.insert(order, id)
 	end
 	return play(id, c, scene)
@@ -115,8 +116,8 @@ local function go(seconds, each)
 		local took = os.clock() - before
 		frames += 1
 		heavy += took
-		if took > (slow[latest] or 0) then
-			slow[latest] = took
+		if not slow[latest] or took > slow[latest].took then
+			slow[latest] = { took = took, at = sim.now - since }
 		end
 		left -= 1 / 30
 		look()
@@ -148,7 +149,7 @@ for _ = 1, 2 do
 		Actions.cast("ultimate")
 	end
 	local busy = false
-	go(9, function()
+	go(math.max(9, Depth.of(`{ID}.ultimate`).hold + 2), function() -- some scenes are longer than others
 		busy = busy or Stage.busy()
 	end)
 	scenes += if busy then 1 else 0
@@ -187,13 +188,13 @@ end
 table.sort(list)
 print("  " .. table.concat(list, ", "))
 local slowest = {}
-for id, n in slow do
-	table.insert(slowest, { id, n })
+for id, one in slow do
+	table.insert(slowest, { id, one.took, one.at })
 end
 table.sort(slowest, function(a, b)
 	return a[2] > b[2]
 end)
 for i = 1, math.min(4, #slowest) do
-	print(string.format("  slowest picture during %s: %.0f ms", slowest[i][1], slowest[i][2] * 1000))
+	print(string.format("  slowest picture during %s: %.0f ms, %.1f s after it began", slowest[i][1], slowest[i][2] * 1000, slowest[i][3]))
 end
 done()

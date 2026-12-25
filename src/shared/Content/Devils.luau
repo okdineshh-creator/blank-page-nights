@@ -171,10 +171,13 @@ local files: { Instance } = if ten then ten:GetChildren() else {}
 table.sort(files, function(a: Instance, b: Instance) -- the same order on the server and on every phone
 	return a.Name < b.Name
 end)
+-- they are black, white and red, whatever their element is
+local INK = { id = "ink", name = "Ink", word = "Blot", main = Color3.fromHex("DADAE3"), light = Color3.fromHex("FFFFFF"), deep = Color3.fromHex("26272F"), glow = Color3.fromHex("DADAE3") }
 local last = table.remove(Devils.list)
 for _, file in files do
 	local row = (require :: any)(file)
 	if row.open then
+		row.color = row.color or INK
 		table.insert(Devils.list, row)
 	end
 end
