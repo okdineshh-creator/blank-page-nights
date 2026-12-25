@@ -53,7 +53,7 @@ return function(s: Kit.Builder)
 	-- ───── neck: a mane of frozen hair ─────
 	s:curve("Neck", { { 0, -0.36, 0.3, 1.2 }, { 0, 0.4, -0.2, 0.92 }, { 0, 1.02, -0.62, 0.78 } }, 2, "hide", { long = 1.6 })
 	s:curve("Neck2", { { 0, 0, 0, 0.74 }, { 0, 0.5, -0.3, 0.62 }, { 0, 0.92, -0.42, 0.54 } }, 2, "dark", { long = 1.6 })
-	for i, one in { { "Neck", 0.0, -0.3, 1.7, 0.6 }, { "Neck", 0.5, -0.62, 1.6, 0.52 }, { "Neck2", 0.2, -0.34, 1.35, 0.44 } } do
+	for i, one in { { "Neck", 0.1, -0.34, 1.2, 0.6 }, { "Neck", 0.5, -0.62, 1.5, 0.52 }, { "Neck2", 0.2, -0.34, 1.35, 0.44 } } do
 		local bone, y, z, long, w = one[1] :: string, one[2] :: number, one[3] :: number, one[4] :: number, one[5] :: number
 		Grim.thorn(s, bone, { 0, y, z }, { 0, y - long, z - 0.34 }, w, "fur", nil, 0.5, { 0, 0, -1 })
 		for _, side in { 1, -1 } do
@@ -119,8 +119,8 @@ return function(s: Kit.Builder)
 	end)
 	s:sway(rags, { stiff = 70, damp = 6, lift = 36, wind = 9 })
 	s:bone("Tail", "Hips", { 0, 0.42, 0.92 })
-	Grim.thorn(s, "Tail", { 0, 0.1, -0.1 }, { 0, -1.5, 0.7 }, 0.44, "fur", nil, 0.6)
-	Grim.thorn(s, "Tail", { 0, 0.1, 0.04 }, { 0, -1.1, 0.86 }, 0.22, "ice", { d = 2 }, 0.6)
+	Grim.thorn(s, "Tail", { 0, 0.1, -0.1 }, { 0, 0.04, 1.3 }, 0.44, "fur", nil, 0.6) -- it stands out behind, a hanging one shows between the legs
+	Grim.thorn(s, "Tail", { 0, 0.16, 0.0 }, { 0, 0.34, 1.16 }, 0.22, "ice", { d = 2 }, 0.6)
 	s:sway({ "Tail" }, { stiff = 60, damp = 5, lift = 40, wind = 8 })
 
 	-- ───── long legs that hardly touch the floor ─────

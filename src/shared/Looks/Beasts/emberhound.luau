@@ -64,9 +64,9 @@ return function(s: Kit.Builder)
 		local p, q = (spot * CFrame.new(0, 0, -0.5)).Position, (spot * CFrame.new(0, 0, -0.9)).Position
 		Grim.thorn(s, "Neck", { p.X, p.Y, p.Z }, { q.X, q.Y, q.Z }, 0.2, "iron", { d = 2 })
 	end
-	local links = s:chain("Link", "Neck", 5, { 0, -0.42, -0.56 }, { 0, -0.34, 0 })
+	local links = s:chain("Link", "Neck", 3, { 0, -0.42, -0.56 }, { 0, -0.34, 0 }) -- it ends in front of the chest, not between the legs
 	for i, name in links do
-		s:ball(name, { if i % 2 == 0 then 0.1 else 0.26, 0.44, if i % 2 == 0 then 0.26 else 0.1 }, { 0, -0.14, 0 }, "iron", { d = if i < 5 then 1 else 2 })
+		s:ball(name, { if i % 2 == 0 then 0.1 else 0.26, 0.44, if i % 2 == 0 then 0.26 else 0.1 }, { 0, -0.14, 0 }, "iron", { d = 1 })
 	end
 	s:sway(links, { stiff = 46, damp = 3.4, lift = 26, wind = 7, hang = 1 })
 
