@@ -201,6 +201,9 @@ BORROWED = {
     "archdrake": (0.9, 1.0, {w: f"adramelech.{w}" for w in ("cry", "roar", "growl", "flare", "fan", "sun")} | {"wings": "duskwyrm.wings", "claw": "duskwyrm.claw", "tail": "duskwyrm.tail", "step": "duskwyrm.step", "breath": "overlord.breath", "sky": "adramelech.sun"}),
     "colossus": (0.84, 1.05, {w: f"mammon.{w}" for w in ("cry", "roar", "growl", "melt")} | {"step": "gatewarden.step", "fist": "gatewarden.fist", "grind": "gatewarden.grind", "chain": "emberhound.chain", "chains": "emberhound.chain", "quake": "cairnhorn.quake", "stones": "cairnhorn.stones", "rumble": "overlord.rumble"}),
 }
+# the speed run: one bowl for every wave, higher and higher, and the wind of the run
+LENT["race.wave"] = ("emblem.link", {"most": 3, "gap": 0.05, "weight": 5, "tune": True, "volume": 1.5})
+LENT["race.wind"] = ("wind.long", {"most": 2, "long": True, "weight": 2, "pitch": 1.1, "volume": 1.1})
 for _who, (_pitch, _loud, _family) in BORROWED.items():
     for _word, _source in _family.items():
         LENT[f"{_who}.{_word}"] = (_source, {"like": True, "pitch": _pitch, "volume": _loud})
