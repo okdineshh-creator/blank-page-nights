@@ -163,7 +163,7 @@ if only ~= "pages" then
 	local last = calm(farmed, 7, 9)
 	print(`  {minutes} minutes: {runs} runs, {waves} waves, {bosses} last bosses, {string.format("%.0f", os.clock() - clock)} s of work, memory {m0 // 1024} MB and at the end {least // 1024} MB`)
 	check("it goes on by itself", waves - w0 >= minutes, waves - w0)
-	local a, b = grown("farming", first, last, 12)
+	local a, b = grown("farming", first, last, 40) -- a screen that is only made when it is needed may appear once
 	print(`  {a} pieces after two minutes, {b} at the end`)
 	Runs.setAuto(person, false)
 	if person.run then

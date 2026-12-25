@@ -10,9 +10,9 @@ local check, done = Harness.checks("live")
 
 local function game(studio)
 	local sim = Harness.server({ quiet = true, strict = false, flags = { IsStudio = studio } })
-	local block = roblox.Instance.new("MaterialVariant") -- tools/world/bake.luau puts it into the place file
-	block.Name = sim:need("ReplicatedStorage/Shared/Looks/Areas/Paint").BLOCKS.names.blocks
-	block.Parent = sim.game:GetService("MaterialService")
+	local shelf, name = sim.game:GetService("MaterialService"), sim:need("ReplicatedStorage/Shared/Looks/Areas/Paint").BLOCKS.names.blocks
+	local block = shelf:FindFirstChild(name) or roblox.Instance.new("MaterialVariant") -- tools/world/bake.luau puts it into the place file
+	block.Name, block.Parent = name, shelf
 	local player = sim:join("Tester", 101)
 	sim:run(0.5)
 	local get = Harness.client(sim, player)

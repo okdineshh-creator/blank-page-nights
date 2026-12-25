@@ -6,7 +6,8 @@
 --   leave   somebody leaves the game, goes home, falls or changes the beast in the middle: nothing stays behind
 --   onward  the first blow ends the round or the whole level, and the next one begins while the scene still runs
 --   crowd   twenty players with their books and beasts stand together: our own book keeps its whole picture
--- Usage: tools/bin/lune run tests/books [books | blows | leave | onward | crowd] [ids ...]
+--   camera  after a scene the player looks where they looked before, with a camera that works like Roblox's own
+-- Usage: tools/bin/lune run tests/books [books | blows | leave | onward | crowd | camera] [ids ...]
 local process = require("@lune/process")
 local Harness = require("./harness")
 local part = process.args[1] or "books"
@@ -69,7 +70,7 @@ end
 -- the usual camera behind the player, while no scene has it
 local turn = 0
 local function eye()
-	if not Stage.busy() and root(me) then
+	if part ~= "camera" and not Stage.busy() and root(me) then
 		local at, a = root(me).CFrame.Position, math.rad(turn)
 		sim.camera.CFrame = CF.lookAt(at + V3.new(math.sin(a) * 12, 6.5, math.cos(a) * 12), at + V3.new(0, 1.5, 0))
 	end
@@ -487,6 +488,64 @@ if part == "onward" then
 			end
 		end
 	end
+	done()
+end
+
+-- ───────────── where the player looks after a scene ─────────────
+if part == "camera" then
+	local finger = 0 -- how far the player turns the view in this frame
+	sim.game:GetService("RunService"):BindToRenderStep("RobloxCamera", 200, function() -- keeps the direction it finds, behind the player
+		local body = root(me)
+		if body then
+			local at, ahead = body.CFrame.Position + V3.new(0, 1.5, 0), sim.camera.CFrame.LookVector
+			ahead, finger = CF.Angles(0, finger, 0):VectorToWorldSpace(ahead), 0
+			sim.camera.CFrame = CF.lookAt(at - ahead * 26, at)
+		end
+	end)
+	local function looks()
+		local ahead = sim.camera.CFrame.LookVector
+		return math.deg(math.atan2(ahead.X, ahead.Z)), math.deg(math.asin(ahead.Y))
+	end
+	local function same(title, side, high)
+		local side2, high2 = looks()
+		local off = math.max(math.abs((side2 - side + 180) % 360 - 180), math.abs(high2 - high))
+		check(`{title}: the view is where it was`, off < 2, string.format("%.0f degrees off", off))
+		local away = (sim.camera.CFrame.Position - root(me).CFrame.Position).Magnitude
+		check(`{title}: behind the player`, away < 30, away)
+	end
+	give(me, "emberhound", "matchbook", 10)
+	check("a fight begins", walkIn())
+	for _, id in pick(RANKED) do
+		give(me, id)
+		tick(1.2, function() herd(true) end)
+		settle()
+		for round = 1, 2 do
+			finger = math.rad(100)
+			tick(0.8, function() herd(true) end)
+			local side, high = looks()
+			local title = `{id}, scene {round}`
+			check(`{title}: it is cast`, press(false))
+			local depth = Depth.of(id .. ".ultimate", false)
+			tick(math.max(depth.after, depth.hold) + 1, function() herd(true) end)
+			check(`{title}: the camera is ours again`, not Stage.busy())
+			same(title, side, high)
+			tick(4, function() herd(true) end)
+		end
+	end
+	for _, id in { "overlord", "naberius" } do -- the change into the great form is a scene too
+		give(me, "emberhound")
+		tick(3, function() herd(true) end)
+		finger = math.rad(100)
+		tick(0.8, function() herd(true) end)
+		local side, high = looks()
+		give(me, id)
+		tick(1.2, function() herd(true) end)
+		local seen = Stage.busy() -- one that is called while the fight runs may stand there in its great form at once
+		settle()
+		tick(0.5, function() herd(true) end)
+		same(`{id}, {if seen then "the change" else "there at once"}`, side, high)
+	end
+	news("camera")
 	done()
 end
 

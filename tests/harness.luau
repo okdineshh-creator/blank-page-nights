@@ -150,6 +150,11 @@ function Harness.new(options)
 	end
 	sim:need("ReplicatedStorage/Shared/Config").Flags.opening = options.opening == true
 	sim.camera.ViewportSize = V2.new(812, 375)
+	for _, thing in sim.game:GetService("Workspace"):GetChildren() do
+		if thing.ClassName == "Camera" then -- a finished place file brings Studio's camera along, which has no screen size here
+			thing.ViewportSize = V2.new(812, 375)
+		end
+	end
 	local pads, gui = sim.game:GetService("UserInputService"), sim.game:GetService("GuiService")
 	local touch = options.flags ~= nil and options.flags.touch == true
 	pads.TouchEnabled, pads.MouseEnabled, pads.KeyboardEnabled, pads.GamepadEnabled = touch, not touch, not touch, false

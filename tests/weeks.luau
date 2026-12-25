@@ -93,6 +93,7 @@ end
 local function home()
 	now += HOME
 	homes += 1
+	looter.now = now
 	looter:home(0.35)
 	wear()
 	while profile.torn >= Config.Vessel.pages and Odds.canOpen(profile) do
@@ -177,6 +178,7 @@ local function run()
 			waves += 1
 			won += Pay.round(person, info, bonus, now, race).power
 			local row = Levels.get(n).area.rounds[math.min(i, Rounds.count(n))]
+			looter.now = now
 			local full = looter:round(n, row, bonus)
 			People.changed(person)
 			if info.kind == "captain" then
