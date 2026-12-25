@@ -26,7 +26,7 @@ Is this copy healthy? `tools/check.sh` has to end with `check passed`, and `tool
 | I want to | Command | Takes | Where the answer is |
 |---|---|---|---|
 | check all types | `tools/check.sh`, or `tools/check.sh src/client/UI` for one folder | 20 s | last line. `LocalUnused` and other lint lines are only hints |
-| run every test | `tools/test.sh` | 8 to 15 min on 4 cores | last line, details in `out/tests/<name>.log` |
+| run every test | `tools/test.sh` | 7 to 12 min on 4 cores | last line, details in `out/tests/<name>.log` |
 | run some tests | `tools/test.sh "phone save"` | 10 s to 8 min | the same |
 | run one test with its words on the screen | `rojo build default.project.json -o dist/game.rbxl`, then `lune run tests/phone` | | on the screen |
 | check one beast or devil in every way | `tools/beast.sh deadweight`, a first look with `quick` behind it | 7 to 10 min, 3 min | last line, details in `out/beast/<id>` |
@@ -37,7 +37,7 @@ Is this copy healthy? `tools/check.sh` has to end with `check passed`, and `tool
 | see a place | `mkdir -p out/world`, `lune run tools/world/look chimewick out/world/chimewick.json 100 0 sunset`, then `node tools/world/shoot.js out/world/chimewick.json out/world/chimewick` | 1 min | `out/world/chimewick`, one picture for each camera |
 | see the real game being played | `tools/battle.sh stills="2 5 9"`, a film with `seconds=40` | 2 min, 30 min for a film of a minute | `out/battle.jpg`, `.mp4` |
 | write the rules page again | build, then `lune run tools/lune/rulespage` | 5 s | `docs/RULES.md`, after every change of a number |
-| pack a version for Studio | `bash tests/ship.sh v17`, but first read 3 | 2 min | `play/` |
+| pack a version for Studio | `bash tests/ship.sh v17`, but first read 3 | 15 s | `play/` |
 
 Every tool explains its settings in the first lines of its file. More commands: the last chapter of [KIT.md](KIT.md).
 
