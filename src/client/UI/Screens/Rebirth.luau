@@ -8,6 +8,7 @@ local Theme = require(Shared:WaitForChild("Theme"))
 local Rules = Shared:WaitForChild("Rules")
 local Boosts = require(Rules:WaitForChild("Boosts"))
 local Chapters = require(Rules:WaitForChild("Chapters"))
+local Luck = require(Rules:WaitForChild("Luck"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
@@ -138,10 +139,10 @@ local function left(page: Frame, spread: any, api: any)
 	-- what goes, what stays, and what comes with it
 	y += cellH + gap
 	local again = Config.Power.base * (if Boosts.perk(view, "headStart") then Config.Rebirth.headStart else 1)
-	local luck = Content.grind.Luck.rebirth
+	local luck = Luck.reborn(view.rebirths + 1)
 	local size, names = if roomy then 24 else 17, if roomy then 118 else 78
 	local lines: { { any } } = {
-		{ "Stays yours", if kept then "Everything, your power too" else "Everything else", C.easy }, { "Comes with it", if luck == 1 then "1 Ultra Luck" else `{luck} Ultra Lucks`, C.gold },
+		{ "Stays yours", if kept then "Everything, your power too" else "Everything else", C.easy }, { "Comes with it", if luck >= 100 then "1 Ultra Luck" else `{luck}% of an Ultra Luck`, C.gold },
 	}
 	if offer then
 		startsOver(page, y - gap / 2, w, offerH, size, `{Fmt.number(view.power)} to {Fmt.number(again)}`, offer, api)

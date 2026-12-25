@@ -38,6 +38,7 @@ local FULL = 34 -- a station's number is this many studs away when it has its fu
 local STEP = 8 -- the next row of stations is less than this much higher
 local UP = 16 -- studs over the prompt, above the boards of the stalls. The attribute SignUp on the prompt can say another height
 local OVER = { on = 8, free = 12, bought = 15 } -- a station's sign hangs over its target: studs from the prompt towards it, and up
+local LOW = 5 -- the camera looks down on the player, so from below a station's sign comes down as far as this to stay on the screen
 local PACE = 0.2 -- seconds between two looks around
 
 -- keep = the buttons on the screen that no sign of the town may lie behind. The Hud puts its own in
@@ -66,7 +67,7 @@ end
 function Places.size(far: number): number
 	return math.clamp(40 / far, 0.5, 1)
 end
-local function nearness(far: number): number -- the same for a station
+function Places.near(far: number): number -- the same for a station
 	return math.clamp(FULL / far, 0.36, 1)
 end
 function Places.letters(row: Posts.Row): number
@@ -100,8 +101,8 @@ function Places.arrange(signs: { Sign }, corner: Vector2): { [Sign]: string }
 	for _, one in signs do
 		if one.big then
 			-- a number that is already there needs a little less room, so that it does not come and go all the time
-			local k = px(one.big) * nearness(one.far) * (if one.shown then 0.8 else 1)
-			local number = { one.x, one.y + (HIGH / 2 - 36 - one.big / 2) * px(1) * nearness(one.far), (#one.word * 0.46 + 0.8) * k, 0.9 * k }
+			local k = px(one.big) * Places.near(one.far) * (if one.shown then 0.8 else 1)
+			local number = { one.x, one.y + (HIGH / 2 - 36 - one.big / 2) * px(1) * Places.near(one.far), (#one.word * 0.46 + 0.8) * k, 0.9 * k }
 			out[one] = if free(number) then "name" else "none"
 			if out[one] == "name" then
 				table.insert(taken, number)
@@ -230,7 +231,7 @@ local function show(place: Place, view: any, quiet: boolean)
 	place.gui, place.face = gui, face
 end
 
-type Seen = { place: Place, far: number, spot: Vector3, sign: Sign?, behind: boolean }
+type Seen = { place: Place, far: number, spot: Vector3, sign: Sign?, offset: Vector3?, behind: boolean }
 
 -- the height of the row of stations the player stands in, or in front of
 local function rowOf(near: { Seen }, me: Vector3): number
@@ -242,6 +243,20 @@ local function rowOf(near: { Seen }, me: Vector3): number
 		end
 	end
 	return row
+end
+
+-- How far from its prompt a sign hangs so that the whole of it is on the screen. The game's camera looks down on the player:
+-- a station's sign comes down until it can be read. One of the town stays away then (nil), its place has a board of its own.
+-- see = where a spot of the world is on the screen
+function Places.hang(spot: Vector3, offset: Vector3, station: boolean, size: number, see: (Vector3) -> Vector3): Vector3?
+	local edge, p = px(HIGH) / 2 * size + px(4), see(spot + offset)
+	if p.Z <= 0 or p.Y >= edge then
+		return offset
+	elseif not station then
+		return nil
+	end
+	local low = Vector3.new(offset.X, LOW, offset.Z)
+	return offset:Lerp(low, math.clamp((edge - p.Y) / math.max(1, see(spot + low).Y - p.Y), 0, 1))
 end
 
 -- one look around: which signs are near enough, and how large they are from here
@@ -284,7 +299,16 @@ local function look(on: boolean, view: any, corner: Vector2)
 		elseif SIGNS[place.go] then
 			word = SIGNS[place.go].word
 		end
-		local p = if word and camera then camera:WorldToViewportPoint(one.spot + above(place, station)) else nil
+		local p: Vector3? = nil
+		if word and camera then
+			local size = if station then Places.near(one.far) else Places.size(one.far)
+			local offset = Places.hang(one.spot, above(place, station), station ~= nil, size, function(spot)
+				return (camera:WorldToViewportPoint(spot))
+			end)
+			if offset then
+				p, one.offset = camera:WorldToViewportPoint(one.spot + offset), offset
+			end
+		end
 		one.behind = p ~= nil and p.Z <= 0
 		if word and p and p.Z > 0 then
 			one.sign = { x = p.X, y = p.Y, far = one.far, word = word, big = big, shown = place.gui ~= nil }
@@ -301,9 +325,18 @@ local function look(on: boolean, view: any, corner: Vector2)
 			hide(one.place)
 			continue
 		end
+		local new = one.place.gui == nil
 		show(one.place, view, how == "icon")
+		local board = one.place.gui
+		if board and one.offset then
+			if new then
+				board.StudsOffsetWorldSpace = one.offset
+			elseif board.StudsOffsetWorldSpace ~= one.offset then
+				Motion.to(board, "quick", { StudsOffsetWorldSpace = one.offset })
+			end
+		end
 		if one.place.scale then
-			one.place.scale.Scale = if one.place.spot then nearness(one.far) else Places.size(one.far)
+			one.place.scale.Scale = if one.place.spot then Places.near(one.far) else Places.size(one.far)
 		end
 	end
 end
