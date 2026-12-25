@@ -36,6 +36,7 @@ Is this copy healthy? `tools/check.sh` has to end with `check passed`, and `tool
 | see a screen of the game | `tools/ui/show.sh "wave boss" phone desktop`. All scenes: `tools/ui/scenes.luau` | 30 s | `out/ui` |
 | see a place | `mkdir -p out/world`, `lune run tools/world/look chimewick out/world/chimewick.json 100 0 sunset`, then `node tools/world/shoot.js out/world/chimewick.json out/world/chimewick` | 1 min | `out/world/chimewick`, one picture for each camera |
 | see the real game being played | `tools/battle.sh stills="2 5 9"`, a film with `seconds=40` | 2 min, 30 min for a film of a minute | `out/battle.jpg`, `.mp4` |
+| see the first ten minutes of a new player who decides alone | `tools/battle.sh play=first seconds=645 stills="100 118 136 154"`, any moments up to 640 | 16 min | `out/battle.jpg`, the story with its times is printed |
 | write the rules page again | build, then `lune run tools/lune/rulespage` | 5 s | `docs/RULES.md`, after every change of a number |
 | pack a version for Studio | `bash tests/ship.sh v17`, but first read 3 | 15 s | `play/` |
 

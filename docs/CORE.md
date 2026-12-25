@@ -48,3 +48,15 @@ Every file begins with two lines that say what it is for. `bash tools/files.sh s
 - Up to four players in one run are prepared in `Runs` (`Config.Flags.joinRuns`), but off: no screen and no test with real players.
 - Auto-farm past Roblox's 20 idle minutes is prepared in `Systems/Stay`, but off, because it works around a limit of Roblox. Offline pay takes over.
 - The town draws 683 objects in Studio, the goal is 500 for weak phones.
+- A boss can leave the picture while the player dodges, above all on phones, where one thumb walks and the other casts. Idea for the first update: an arrow at the edge of the screen that points to him, or a camera that turns softly towards him when nobody has touched it for two seconds (`Controllers/Camera`). Try it in Studio before it goes to players, a camera that turns by itself also turns the way somebody runs.
+
+## The first ten minutes of a new player (pretend player, version 0.16.4)
+| Minute | What happens |
+|---|---|
+| 0:03 to 0:30 | first fight with three lessons, always won |
+| 0:35 to 1:01 | clan, four emblems into the forge, the first beast |
+| 1:07 to 1:15 | first barrier, first wave won. The next one says "Too strong" |
+| 1:30 to 3:00 | first wave once more, home, the beast trains: power 1,600 to 3,000 |
+| 4:04 to 5:05 | second run: waves 2 and 3 at 5,000 power |
+| 6:20 to 9:00 | third run: first boss beaten at 7:53, waves 5 and 6, home with a bag of 26 |
+| 10:00 | power 17,800, the next run goes to the main boss. Level 2 asks for 22,000 |
