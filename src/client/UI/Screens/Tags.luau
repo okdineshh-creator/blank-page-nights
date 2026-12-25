@@ -169,7 +169,7 @@ function Tags.build(clean: any, _: any): ScreenGui
 			local head = tag.gui.Adornee
 			local on = false
 			if gui.Enabled and tag.scale and head and head:IsA("BasePart") and head.Parent then
-				on = player ~= me or not running
+				on = player ~= me or not (running or me:GetAttribute("Train")) -- your own is in the way in a run and at a grinding station
 				tag.scale.Scale = math.clamp(NEAR / math.max((head.CFrame.Position - eye).Magnitude, 1), LEAST, 1)
 			end
 			tag.gui.Enabled = on

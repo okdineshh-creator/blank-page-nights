@@ -2,14 +2,18 @@
 -- Stands in for the forge of the Endless Library when screens are drawn: the same calls, and the same places on the screen,
 -- which it asks from the real scene, but nothing solid. It writes down every call with its time, so that the real scene
 -- can be filmed doing the same (tools/ui/forgefilm.py).
-local Workspace = game:GetService("Workspace")
+local Players = game:GetService("Players")
 local Scene, Set = require(script.Parent.Real.Forge), require(script.Parent.Real.Set)
 local Library = { calls = {} }
 local lit = false -- the emblems have run into the mould: from here on its show has the screen
 
+-- the whole glass, also what lies under a notch
+local function glass(): Vector2
+	return Players.LocalPlayer.PlayerGui.Glass.AbsoluteSize
+end
 -- a place in the forge as a place on the screen
 local function see(p: Vector3): Vector2
-	local size = Workspace.CurrentCamera.ViewportSize
+	local size = glass()
 	local x, y = Scene.spot(Scene.open(size.X / size.Y), size.X, size.Y, p)
 	return Vector2.new(x, y)
 end
@@ -29,7 +33,7 @@ function Library.forge(ready)
 		end
 	end
 	function forge:move(spot)
-		local size = Workspace.CurrentCamera.ViewportSize
+		local size = glass()
 		note("move", spot.X / size.X, spot.Y / size.Y)
 	end
 	function forge:strain(share)

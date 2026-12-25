@@ -1,6 +1,7 @@
 --!strict
--- The numbers that float around the forge. On top the luck and how it is made, on the left the chance of every rank, on
--- the right the magic it bends to and how strong the forge makes the beast. Rules/Mix makes the numbers, this shows them.
+-- The numbers that float around the forge. On top the luck and how it is made, on the left the ranks: the one this luck
+-- reaches and what the next ones ask for, or the chance of each when there is a roll. On the right the magic it bends to
+-- and how strong the forge makes the beast. Rules/Mix makes the numbers, this shows them.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
@@ -25,14 +26,17 @@ local QUINT, QUAD, IN = Enum.EasingStyle.Quint, Enum.EasingStyle.Quad, Enum.Easi
 
 local Dials = {}
 
--- where the scene lies on the screen, in units: s = how large words are, side = how wide a quarter beside the forge is
-export type Place = { w: number, h: number, left: number, right: number, s: number, side: number, x: number }
+-- where the scene lies on the screen, in units: s = how large words are, side = how wide a quarter beside the forge is,
+-- ledge = where the emblems on the ledge begin
+export type Place = { w: number, h: number, left: number, right: number, s: number, side: number, x: number, ledge: number }
 -- everything the numbers say at once
 export type Now = {
 	own: number, emblems: number, ink: number, luck: number, -- own luck x emblems x ink = luck. 1 = 100%
 	ranks: { [string]: number }, -- units of every rank, and of "devil"
 	lean: { [string]: number }, toward: string?, share: number, -- how much of each magic, and the strongest one
 	beast: string?, units: number, -- who comes most likely, and how likely
+	-- where there is no roll: the luck every rank begins at, who comes, and what that beast is for this player
+	steps: { [string]: number }?, name: string?, met: string?,
 	factor: number, pairs: number, -- how many neighbours have the same magic, and what that makes
 	rite: Rite?, -- only while a Devil Emblem lies in a bowl
 	locked: boolean?, -- no devil can come out of these emblems
@@ -134,14 +138,20 @@ local function luck(holder: Frame, s: number): Show
 	end
 end
 
--- ───────────── the chance of every rank ─────────────
+-- ───────────── the ranks ─────────────
 
 local STEP = 21 -- units of a row at size 1
 local BEND = 26 -- the ladder leans around the forge: how far its ends come in
+local BAR = 0.62 -- room for the way to the next rank, in rows
+local LOCK = 0.78 -- and for the line under the devil
+local LETTER = 0.31 -- how wide a letter is, as a share of its height
 
--- one line for every rank, the best on top. The likelier a rank the larger it stands there, so luck visibly climbs up
-local function ranks(holder: Frame, s: number, high: number): Show
-	type Row = { id: string, box: Frame, grow: UIScale, words: TextLabel, light: Frame, lock: Frame?, before: number? }
+-- One line for every rank, the best on top. Without a roll the luck reaches one rank: that one stands there large with its
+-- beast, the ones above say how much luck they ask for, and a bar shows how far it is to the next. Where chances are left,
+-- the likelier a rank the larger it stands there, so luck visibly climbs up.
+-- wide = the room until the emblems on the ledge
+local function ranks(holder: Frame, s: number, wide: number, high: number): Show
+	type Row = { id: string, box: Frame, grow: UIScale, words: TextLabel, light: Frame, veil: Frame?, lock: Frame?, before: string? }
 	local rows: { Row } = {}
 	local order = { "devil" }
 	for i = #Content.ranks, 1, -1 do
@@ -152,9 +162,9 @@ local function ranks(holder: Frame, s: number, high: number): Show
 		local rank = if devil then Content.devil else Content.rank[id]
 		local box = Make.box(holder, at(0, 150, 0, STEP), nil, { AnchorPoint = Vector2.new(0, 0.5), Name = `Rank{id}` })
 		local light = Make.glow(box, at(0, 170, 0, 52), at(0, 34, 0.5, 0), rank.color, 0.45, { Visible = false, ZIndex = 0, Name = "Light" })
-		Piece.rank(box, id, if devil then 25 else 20, at(0, 12, 0.5, 0), { ZIndex = 3 })
+		local stone = Piece.rank(box, id, if devil then 25 else 20, at(0, 12, 0.5, 0), { ZIndex = 3 })
 		local words = Page.loud(box, "number", 18, "", C.parchment, { Size = at(1, -26, 1, 0), Position = at(0, if devil then 29 else 26, 0, 0), ZIndex = 4, Name = `Chance{id}` })
-		local lock: Frame? = nil
+		local lock: Frame?, veil: Frame? = nil, nil
 		if devil then
 			Page.loud(box, "title", 20, "Devil", rank.light, { Size = at(1, -72, 1, 0), Position = at(0, 72, 0, 0), ZIndex = 3 })
 			lock = Make.box(box, UDim2.fromScale(1, 1), nil, { ZIndex = 4, Name = "Lock", Visible = false })
@@ -162,46 +172,112 @@ local function ranks(holder: Frame, s: number, high: number): Show
 			local sign = Icon.draw(lock :: Frame, "lock", 11, C.goldPale, C.ink)
 			sign.AnchorPoint, sign.Position = MIDDLE, at(0, 22, 1, -1)
 			Page.loud(lock :: Frame, "label", 14.5, `From level {Secret.from}`, C.goldPale, { Size = at(1, 0, 0, 15), Position = at(0, 34, 1, -1) })
+		else
+			veil = Plate.gem(stone, CENTRE, 18, C.ink, { BackgroundTransparency = 0.45, ZIndex = 4, Name = "Veil", Visible = false })
 		end
-		table.insert(rows, { id = id, box = box, grow = Make.new("UIScale", box, { Name = "Pop" }), words = words, light = light, lock = lock })
+		table.insert(rows, { id = id, box = box, grow = Make.new("UIScale", box, { Name = "Pop" }), words = words, light = light, veil = veil, lock = lock })
 	end
+	-- how far the luck has come from this rank to the next
+	local bar = Make.box(holder, at(0, 96 * s, 0, 7 * s), nil, { AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = C.ink, ZIndex = 4, Name = "Way", Visible = false })
+	Make.corner(bar, 2)
+	Make.stroke(bar, C.goldDeep, 1.2)
+	local fill = Make.box(bar, UDim2.fromScale(0, 1), nil, { BackgroundColor3 = C.gold, Name = "Fill" })
+	Make.corner(fill, 2)
+
 	return function(now, loud)
-		local top, sum = 1, 0
-		for _, rank in Content.ranks do
-			top = math.max(top, now.ranks[rank.id] or 0)
-		end
-		local sizes = {}
-		local below = if now.locked then 0.78 else 0 -- room for the line under the devil
+		local top, live, reached = 1, 0, 0
 		for i, row in rows do
-			local units = now.ranks[row.id] or 0
-			sizes[i] = if row.id == "devil" then 1 elseif units > 0 then 0.84 + 0.72 * (units / top) ^ 0.6 else 0.8
-			sum += sizes[i] + (if row.lock then below else 0)
+			local units = if row.id == "devil" then 0 else now.ranks[row.id] or 0
+			live += if units > 0 then 1 else 0
+			if units > 0 and units >= top then
+				top, reached = units, i
+			end
+		end
+		local steps = if live == 1 then now.steps else nil -- one rank alone: there is no roll
+		if steps and not now.beast then
+			reached = #rows + 1 -- nothing lies in the forge yet
+		end
+		local nextOne = if steps and reached > 2 then rows[reached - 1] else nil
+		local function sizeOf(i: number): number
+			local units = now.ranks[rows[i].id] or 0
+			if rows[i].id == "devil" then
+				return 1
+			elseif steps then
+				return if i == reached then 1.42 elseif i == reached - 1 then 1.12 else 0.86
+			end
+			return if units > 0 then 0.84 + 0.72 * (units / top) ^ 0.6 else 0.8
+		end
+		local function above(i: number): number -- room over a row
+			return if nextOne and i == reached then BAR else 0
+		end
+		local function below(i: number): number
+			return if rows[i].lock and now.locked then LOCK else 0
+		end
+		local sum = 0
+		for i in rows do
+			sum += sizeOf(i) + above(i) + below(i)
 		end
 		local fit = math.min(1.3 * s, high / (STEP * sum))
 		local y = (high - STEP * sum * fit) / 2
+		local seconds = if loud then 0.26 else 0.01
+		local function bend(middle: number): number
+			local t = 2 * middle / high - 1
+			return BEND * s * t * t
+		end
+		bar.Visible = nextOne ~= nil and reached <= #rows
 		for i, row in rows do
-			local units, tall = now.ranks[row.id] or 0, STEP * sizes[i] * fit
-			local t = 2 * (y + tall / 2) / high - 1
-			local seconds = if loud then 0.26 else 0.01
-			-- the lowest rank moves first, so it runs up the ladder
-			Motion.over(row.grow, seconds, { Scale = sizes[i] * fit }, Enum.EasingStyle.Back, nil, if loud then (#rows - i) * 0.018 else 0)
-			Motion.over(row.box, seconds, { Position = at(0, BEND * s * t * t, 0, y + tall / 2) }, QUINT, nil, if loud then (#rows - i) * 0.018 else 0)
-			Motion.roll(row.words, units, percent, 0.4)
-			row.words.TextTransparency = if units > 0 or row.lock then 0 else 0.55
-			row.light.Visible = units == top
-			local was = row.before or units
-			if loud and units ~= was then
-				row.words.TextColor3 = if units > was then C.easy else C.textQuiet
-				Motion.over(row.words, 0.8, { TextColor3 = if units == top then C.white else C.parchment })
-			elseif not loud then
-				row.words.TextColor3 = if units == top then C.white else C.parchment
+			local units, size = now.ranks[row.id] or 0, sizeOf(i)
+			local tall = STEP * size * fit
+			if above(i) > 0 and steps and nextOne then
+				local middle = y + STEP * BAR * fit / 2
+				local from, to = steps[row.id] or 0, steps[nextOne.id]
+				Motion.over(bar, seconds, { Position = at(0, bend(middle) + 38 * fit, 0, middle) }, QUINT)
+				Motion.over(fill, if loud then 0.4 else 0.01, { Size = UDim2.fromScale(math.clamp((now.luck - from) / (to - from), 0, 1), 1) }, QUINT)
 			end
-			row.before = units
+			y += STEP * above(i) * fit
+			-- the lowest rank moves first, so it runs up the ladder
+			local wait = if loud then (#rows - i) * 0.018 else 0
+			Motion.over(row.grow, seconds, { Scale = size * fit }, Enum.EasingStyle.Back, nil, wait)
+			Motion.over(row.box, seconds, { Position = at(0, bend(y + tall / 2), 0, y + tall / 2) }, QUINT, nil, wait)
+			local shines = i == reached
+			row.light.Visible = shines
+			if row.veil then
+				row.veil.Visible = steps ~= nil and i < reached
+			end
+			local step = if steps then steps[row.id] else nil
+			local was = row.before
+			if row.id ~= "devil" and step then
+				-- who comes, or the luck it takes. A rank below the one that is reached needs no words
+				local words = if shines then now.name or "" elseif row == nextOne then (if step > 0 then whole(step) else "Any") .. " luck" elseif i < reached then whole(step) else ""
+				Motion.roll(row.words, i, function()
+					return words
+				end, 0.01)
+				local room = wide - bend(y + tall / 2) - 26 * size * fit
+				row.words.TextSize = px(math.min(18, room / (math.max(1, #words) * LETTER * size * fit)))
+				row.words.TextTransparency = 0
+				row.words.TextColor3 = if shines then C.white elseif row == nextOne then C.goldPale else C.textQuiet
+				if loud and shines and was ~= words then
+					Motion.beat(row.words, 1.25)
+				end
+				row.before = words
+			else
+				Motion.roll(row.words, units, percent, 0.4)
+				row.words.TextSize = px(18)
+				row.words.TextTransparency = if units > 0 or row.lock then 0 else 0.55
+				local grown = if was then units - (tonumber(was) or units) else 0
+				if loud and grown ~= 0 then
+					row.words.TextColor3 = if grown > 0 then C.easy else C.textQuiet
+					Motion.over(row.words, 0.8, { TextColor3 = if shines then C.white else C.parchment })
+				elseif not loud then
+					row.words.TextColor3 = if shines then C.white else C.parchment
+				end
+				row.before = tostring(units)
+			end
 			y += tall
 			if row.lock then
 				row.lock.Visible = now.locked == true
-				y += STEP * below * fit
 			end
+			y += STEP * below(i) * fit
 		end
 	end
 end
@@ -238,13 +314,13 @@ local function lean(holder: Frame, c: number): Show
 			end
 		end
 		local magic = if now.toward then Content.element[now.toward] else nil
-		local words = if magic then `Bends to {string.lower(magic.name)}` else "Any kind of beast"
+		local words = if magic then `Bends to {string.lower(magic.name)}` elseif now.steps then "" else "Any kind of beast"
 		if words ~= name.Text and loud then
 			Motion.beat(name, 1.22)
 		end
 		name.Text, name.TextColor3 = words, if magic then magic.light else C.parchment
 		local beast = if now.beast then Content.beast[now.beast] else nil
-		who.Text = if beast then `{beast.name} {percent(now.units)}` else ""
+		who.Text = if not beast then "" elseif now.met then now.met else `{beast.name} {percent(now.units)}`
 	end
 end
 
@@ -366,7 +442,7 @@ function Dials.new(layer: Instance, place: Place): Dials
 	local strength = holder("Factor", 230 * c, 50 * c, edge - 230 * c, 60 + 92 * c, 260 * c, 0)
 	local show = {
 		luck(holder("Luck", 360 * s, 80 * s, place.x - 180 * s, 0, 0, -110 * s), s),
-		ranks(holder("Ranks", place.side, to - from, place.left + 10, from, -place.side - 60, 0), s, to - from),
+		ranks(holder("Ranks", place.side, to - from, place.left + 10, from, -place.side - 60, 0), s, place.ledge - place.left - 16, to - from),
 		lean(kind, c),
 		factor(strength, c),
 		rite(holder("Rite", 230 * c, 144 * c, edge - 230 * c, 60, 260 * c, 0), c),

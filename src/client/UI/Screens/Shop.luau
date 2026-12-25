@@ -38,7 +38,7 @@ local LOOK: { [string]: { icon: string, magic: string } } = {
 	starter = { icon = "gift", magic = "earth" }, power30 = { icon = "power", magic = "fire" }, levels10 = { icon = "up", magic = "frost" },
 	levels30 = { icon = "up", magic = "water" }, catchUp = { icon = "map", magic = "air" }, party = { icon = "xp", magic = "sound" },
 	bigBag = { icon = "bag", magic = "earth" }, giantBag = { icon = "bag", magic = "fire" }, magnet = { icon = "reach", magic = "glass" }, doubleLoot = { icon = "chest", magic = "water" },
-	keepPower = { icon = "rebirth", magic = "storm" }, devilInk = { icon = "devil", magic = "fire" }, luckyInk = { icon = "luck", magic = "earth" }, ultraLuck = { icon = "luck", magic = "sound" }, ultraLuck5 = { icon = "luck", magic = "ink" },
+	keepPower = { icon = "rebirth", magic = "storm" }, forgeOn = { icon = "forge", magic = "fire" }, devilInk = { icon = "devil", magic = "fire" }, luckyInk = { icon = "luck", magic = "earth" }, ultraLuck = { icon = "luck", magic = "sound" }, ultraLuck5 = { icon = "luck", magic = "ink" },
 }
 local function look(item: any): (string, any)
 	local l = LOOK[item.id]

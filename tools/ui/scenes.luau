@@ -79,17 +79,17 @@ local function fight(stage, areaId, player, round, foes)
 			Run.boss = foe
 		end
 		local feet, head = camera:WorldToViewportPoint(pos), camera:WorldToViewportPoint(pos + V3.new(0, f.tall or 5.6, 0))
-		table.insert(drawn, { x = feet.X, y = feet.Y, s = feet.Y - head.Y, pic = f.pic or f.content })
+		table.insert(drawn, { x = feet.X + stage.corner.X, y = feet.Y, s = feet.Y - head.Y, pic = f.pic or f.content })
 	end
 	-- the player from behind
 	local feet, head = camera:WorldToViewportPoint(V3.new(0, 0, 6)), camera:WorldToViewportPoint(V3.new(0, 5, 6))
-	table.insert(drawn, { x = feet.X, y = feet.Y, s = feet.Y - head.Y, pic = "back" })
+	table.insert(drawn, { x = feet.X + stage.corner.X, y = feet.Y, s = feet.Y - head.Y, pic = "back" })
 	-- the beast and the book that follow the player
 	local view = stage.State.view
 	for _, pal in { { id = view.beast, x = -7, y = 0, z = 4, tall = 6 }, { id = view.book, x = 3.4, y = 3.2, z = 6, tall = 2.6 } } do
 		if pal.id ~= "" then
 			local low, high = camera:WorldToViewportPoint(V3.new(pal.x, pal.y, pal.z)), camera:WorldToViewportPoint(V3.new(pal.x, pal.y + pal.tall, pal.z))
-			table.insert(drawn, { x = low.X, y = low.Y, s = low.Y - high.Y, pic = pal.id })
+			table.insert(drawn, { x = low.X + stage.corner.X, y = low.Y, s = low.Y - high.Y, pic = pal.id })
 		end
 	end
 	return drawn, Run
@@ -576,6 +576,67 @@ Scenes.forgeRite = page("forge", "mid", function(stage)
 	end
 	press(stage, "Gold")
 	stage.run(1.5)
+end)
+-- STAND-IN until the rule of the loot thread is here: the luck of the mix reaches one rank, and that is what comes out
+local function surely(stage, patch)
+	local Mix, Content = stage.shared("Rules/Mix"), stage.shared("Content")
+	local steps = { F = 0, E = 1.5, D = 2.6, C = 4.2, B = 7, A = 12, S = 20, SS = 34 }
+	local odds = Mix.odds
+	Mix.steps = function()
+		return steps
+	end
+	Mix.odds = function(view, mix, charm, luck, ink, level)
+		local list, strength, best = odds(view, mix, charm, luck, ink, level), Mix.strength(luck or view.luck or 1, mix, charm), "F"
+		for _, rank in Content.ranks do
+			best = if strength >= steps[rank.id] then rank.id else best
+		end
+		local out, rest = {}, 100000
+		for _, one in list do
+			if one.devil then
+				table.insert(out, one)
+				rest -= one.units
+			end
+		end
+		for _, one in list do
+			if one.rank == best and not one.devil then
+				one.units = rest
+				table.insert(out, 1, one)
+				break
+			end
+		end
+		return out
+	end
+	Content.shopItem.forgeOn = if patch.sold then { id = "forgeOn", price = 59, productId = 0, kind = "product" } else nil
+	table.insert(Content.shop, Content.shopItem.forgeOn)
+	levels(stage)
+	stage.State.set(patch)
+	stage.run(0.5)
+end
+Scenes.forgeSure = page("forge", "mid", function(stage)
+	surely(stage, { forgeLeft = 2, forgeAt = 0 })
+	press(stage, "Gold")
+	stage.run(1.8)
+end)
+Scenes.forgeSureNew = page("forge", "mid", function(stage)
+	surely(stage, { forgeLeft = 3, forgeAt = 0 })
+	press(stage, "LevelUp")
+	stage.run(0.5)
+	press(stage, "LevelUp")
+	stage.run(0.5)
+	for _ = 1, 3 do
+		press(stage, "Dawn Gem")
+		stage.run(0.4)
+	end
+	press(stage, "Gold")
+	stage.run(1.8)
+end)
+Scenes.forgeRest = page("forge", "mid", function(stage)
+	surely(stage, { forgeLeft = 0, forgeAt = 1.8e9 + stage.sim.now + 2293 })
+end)
+Scenes.forgeRestSold = page("forge", "mid", function(stage)
+	surely(stage, { forgeLeft = 0, forgeAt = 1.8e9 + stage.sim.now + 900, sold = true })
+	press(stage, "Paper Scrap")
+	stage.run(1)
 end)
 Scenes.pages = page("pages", "mid")
 Scenes.upgrades = page("power", "mid")

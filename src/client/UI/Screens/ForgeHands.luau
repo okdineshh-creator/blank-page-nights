@@ -1,7 +1,7 @@
 --!strict
 -- The hands at the forge: a finger carries an emblem from the ledge to a bowl, a tap sends it, two of them change places,
 -- a tap takes one out again. The pieces are solid and belong to the forge; this only decides what goes where, and lets the
--- luck of each one fly up to its number. Places are pixels of the screen.
+-- luck of each one fly up to its number. Places are pixels from the corner of the layer, which is the corner of the glass.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
@@ -19,6 +19,7 @@ local C = Theme.Color
 local at = Fit.at
 local MIDDLE, CENTRE = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 local REST, FLY = 0.08, 0.18 -- seconds the luck of an emblem stands over its bowl, and until it hits its number
+local ABOVE = 34 -- so far above a finger hangs what it carries, or a thumb would hide it. A mouse hides nothing
 
 local Hands = {}
 
@@ -144,6 +145,9 @@ function Hands.new(layer: ScreenGui, s: number, forge: any, mix: Mix, bowls: num
 	end
 	-- lays in what the bowls should hold, and gives back what the player does not have any more
 	function self:settle(missing: (string) -> boolean)
+		if carry and missing(carry.id) then
+			self:rest()
+		end
 		for i = bowls, 1, -1 do
 			local id = mix[i]
 			if id and missing(id) then
@@ -165,9 +169,12 @@ function Hands.new(layer: ScreenGui, s: number, forge: any, mix: Mix, bowls: num
 			Motion.to(bowl.grow, "quick", { Scale = if carry then 1.25 else 1 })
 		end
 	end
+	local function under(finger: Vector2): Vector2
+		return finger - Vector2.new(0, if Fit.touch then Fit.px(ABOVE * s) else 0)
+	end
 	local function lift(id: string, n: number?, from: number?, finger: Vector2): boolean
-		if self.shut or not (from or help.enough(id)) then
-			return false
+		if self.shut or gone or carry or not (from or help.enough(id)) then
+			return false -- one hand, one emblem
 		end
 		help.touched()
 		if from then
@@ -176,8 +183,9 @@ function Hands.new(layer: ScreenGui, s: number, forge: any, mix: Mix, bowls: num
 		else
 			forge:lift(n)
 		end
-		forge:move(finger)
-		local tag = Make.word(layer, "number", 26 * s, help.gain(id), C.easy, { AnchorPoint = Vector2.new(0.5, 1), Position = put(finger) - at(0, 0, 0, 40 * s), ZIndex = 20, Name = "Tag" })
+		local place = under(finger)
+		forge:move(place)
+		local tag = Make.word(layer, "number", 26 * s, help.gain(id), C.easy, { AnchorPoint = Vector2.new(0.5, 1), Position = put(place) - at(0, 0, 0, 40 * s), ZIndex = 20, Name = "Tag" })
 		Make.outline(tag, C.ink, 2.2)
 		Motion.pop(tag, 0.5, "quick")
 		Link.sound("emblem.lift")
@@ -194,17 +202,18 @@ function Hands.new(layer: ScreenGui, s: number, forge: any, mix: Mix, bowls: num
 		if not mine or gone then
 			return
 		end
-		forge:move(finger)
-		mine.tag.Position = put(finger) - at(0, 0, 0, 40 * s)
+		local place = under(finger)
+		forge:move(place)
+		mine.tag.Position = put(place) - at(0, 0, 0, 40 * s)
 		local near, closest = nil :: number?, reach
 		for i, bowl in all do
-			local far = (bowl.middle - finger).Magnitude
+			local far = (bowl.middle - place).Magnitude
 			if far < closest then
 				near, closest = i, far
 			end
 		end
 		-- over the mould itself it goes to the next empty bowl
-		if not near and (mould - finger).Magnitude < reach * 1.3 then
+		if not near and (mould - place).Magnitude < reach * 1.3 then
 			near = self:free()
 		end
 		if near ~= mine.near then
@@ -238,6 +247,17 @@ function Hands.new(layer: ScreenGui, s: number, forge: any, mix: Mix, bowls: num
 		falling(i, mine.id, forge:drop(i))
 		if other and mine.from then -- two emblems change places
 			falling(mine.from, other, forge:lay(mine.from, other), true)
+		end
+	end
+	-- what is in the air right now. It belongs neither to the ledge nor to a bowl
+	function self:carries(): string?
+		return if carry then carry.id else nil
+	end
+	-- puts it back on the ledge
+	function self:rest()
+		if carry then
+			carry.near = nil
+			drop()
 		end
 	end
 
@@ -284,7 +304,7 @@ function Hands.new(layer: ScreenGui, s: number, forge: any, mix: Mix, bowls: num
 			Motion.sway(hint, 0.7, { Position = UDim2.fromScale(0.5, 0.36) })
 		end
 		all[i] = { box = b, grow = Make.new("UIScale", hint, { Name = "Pop" }), hint = hint, rank = nil, middle = middle, landed = false, coming = false }
-		Drag.on(b, {
+		Drag.on(layer, b, {
 			tap = function()
 				if not self.shut then
 					self:back(i)
@@ -298,6 +318,9 @@ function Hands.new(layer: ScreenGui, s: number, forge: any, mix: Mix, bowls: num
 	end
 
 	function self:show(on: boolean)
+		if not on then
+			self:rest()
+		end
 		for _, bowl in all do
 			bowl.box.Visible = on
 		end

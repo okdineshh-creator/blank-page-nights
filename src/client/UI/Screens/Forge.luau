@@ -5,6 +5,7 @@
 -- the server rolls.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
+local Config = require(Shared:WaitForChild("Config"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Grind = require(Shared:WaitForChild("Content"):WaitForChild("Grind"))
 local Loot = require(Shared:WaitForChild("Rules"):WaitForChild("Loot"))
@@ -22,6 +23,7 @@ local Motion = require(Parts.Motion)
 local Piece = require(Parts.Piece)
 local Secret = require(Parts.Secret)
 local Dials = require(script.Parent.ForgeDials)
+local Rest = require(script.Parent.ForgeRest)
 local First = require(script.Parent.ForgeFirst)
 local Flasks = require(script.Parent.ForgeFlasks)
 local Hands = require(script.Parent.ForgeHands)
@@ -72,6 +74,8 @@ local function numbers(view: any, lying: { [number]: string }): Dials.Now
 	end
 	local toward, share = Mix.toward(lying)
 	local first = Mix.kinds(odds)[1]
+	local steps = if (Mix :: any).steps then (Mix :: any).steps(view, level) else nil
+	local mine = view.beasts[first.id]
 	local pairs = 0
 	for _, on in Mix.links(lying) do
 		pairs += if on then 1 else 0
@@ -87,6 +91,8 @@ local function numbers(view: any, lying: { [number]: string }): Dials.Now
 		own = own, emblems = Mix.quality(lying), ink = Mix.strength(1, FULL, charm) / Mix.strength(1, FULL), luck = luck, rite = rite, locked = not open,
 		ranks = ranks, lean = Mix.lean(lying), toward = toward, share = share,
 		beast = if next(lying) then first.id else nil, units = first.units, factor = Mix.factor(lying), pairs = pairs,
+		steps = steps, name = if mine then Content.beast[first.id].name else "New beast",
+		met = if not steps then nil elseif not mine then "Same mix, same beast" elseif mine.star < Config.Beast.maxStar then "One more star" else "You have every star",
 	}
 end
 
@@ -112,7 +118,7 @@ local function build(api: any, forge: any): Over
 	local w, h, left, right = Fit.whole()
 	local s = math.clamp(math.min(Fit.h / 354, Fit.w / 700), 0.86, 3)
 	local side = w / 4 - math.max(left, right) - 12
-	local place = { w = w, h = h, left = left, right = right, s = s, side = side, x = w / 2 }
+	local place = { w = w, h = h, left = left, right = right, s = s, side = side, x = w / 2, ledge = forge:shelfSpot(1).X / Fit.unit - 32 * s }
 	local mould: Vector2 = forge:spot("mould")
 	local layer: ScreenGui = clean:add(Fit.layer("Forge", Theme.Layer.menu, true))
 	-- the outer quarters are darker, so that numbers can be read on them
@@ -144,8 +150,9 @@ local function build(api: any, forge: any): Over
 	local function price(id: string): number
 		return Mix.pieces(State.view, id)
 	end
+	-- pieces that are neither in a bowl nor under a finger
 	local function spare(id: string): number
-		return (State.view.loot[id] or 0) - (Mix.needs(State.view, mix)[id] or 0)
+		return (State.view.loot[id] or 0) - (Mix.needs(State.view, mix)[id] or 0) - (if hands and hands:carries() == id then price(id) else 0)
 	end
 	local function gain(id: string): string
 		return if first then "" else "+" .. Dials.whole(Mix.strength(State.view.luck or 1, { id }, charm))
@@ -322,6 +329,11 @@ local function build(api: any, forge: any): Over
 		end
 		local box = buttons:add(Make.box(corner, at(0, wide, 0, high), at(0, w - right - 10 - wide, 0, h - 10 - high), { Name = "Now" }))
 		local size, text = UDim2.fromScale(1, 1), math.min(25 * s, wide / 6.2)
+		if Rest.wait(view) > 0 then
+			Rest.rest(box, view, text, api, light)
+			return
+		end
+		Rest.flames(box, view, s, 0, -6 * s, api)
 		if n == bowls then
 			local most = Mix.most(view, mix, charm, view.paidLuck == true)
 			times = math.clamp(times, 1, math.max(1, most))
@@ -333,12 +345,12 @@ local function build(api: any, forge: any): Over
 			Button.lines(b, if times > 1 then `Hold: forge {times}` else "Hold to forge", `Takes {pieces} loot`, text)
 			b.Name = "Gold"
 			if most > 1 then
-				local many = Button.color(box, "", at(0, 62 * s, 0, 44 * s), at(1, -62 * s, 0, -50 * s), Content.element.fire.deep, function()
+				local many = Button.color(box, "", at(0, 62 * s, 0, 47 * s), at(1, -62 * s, 0, -52 * s), Content.element.fire.deep, function()
 					times = if times >= most then 1 elseif times < 5 and most > 5 then 5 else most
 					light()
 				end, { sound = "ui.tap" })
 				many.Name = "Many"
-				Button.lines(many, `x{times}`, "at once", 21 * s)
+				Button.lines(many, `x{times}`, "at once", 19 * s)
 			end
 		elseif n > 0 and next(mix) and hands:free() == nil then
 			return -- the rest is still in the air

@@ -35,6 +35,23 @@ export type Options = {
 }
 export type Card = { box: TextButton, on: (boolean) -> (), use: (boolean, Color3?) -> (), beat: () -> () }
 
+-- a name that is too long for its card goes on two lines, broken where both are about the same. Returns it, its size and
+-- how many lines it has
+local function fitted(name: string, size: number, room: number): (string, number, number)
+	local letter = 0.3 -- how wide one is, in parts of its size
+	if #name * letter * size <= room then
+		return name, size, 1
+	end
+	local best, longest = name, #name
+	for i = 1, #name do
+		local line = math.max(i - 1, #name - i)
+		if string.sub(name, i, i) == " " and line < longest then
+			best, longest = `{string.sub(name, 1, i - 1)}\n{string.sub(name, i + 1)}`, line
+		end
+	end
+	return best, math.min(size, room / (longest * letter)), if longest < #name then 2 else 1
+end
+
 function Card.new(parent: Instance, clean: any, o: Options, fn: (() -> ())?): Card
 	local b = Button.bare(parent, at(0, o.w, 0, o.h), at(0, o.x, 0, o.y), fn or function() end, nil, "ui.tap")
 	b.Name = o.name or o.id
@@ -50,21 +67,25 @@ function Card.new(parent: Instance, clean: any, o: Options, fn: (() -> ())?): Ca
 	else
 		Plate.hatch(panel, UDim2.fromScale(1, 1), UDim2.new(), C.goldDeep, 0.13, 6, 45)
 	end
-	local words = if o.name and met then math.clamp(o.h * 0.19, 15, 20) else 0
+	local name, words, lines = "", 0, 0
+	if o.name and met then
+		name, words, lines = fitted(o.name, math.clamp(o.h * 0.19, 15, 20), o.w - 10)
+	end
 	if o.secret then
 		Secret.draw(panel, math.min(o.w, o.h) * 0.72, UDim2.fromScale(0.5, 0.42))
 	else
 		local sign = Icon.draw(panel, Icon.ofElement(o.magic.id), math.min(o.w, o.h) * 0.66, tone, back, back:Lerp(tone, 0.5))
 		sign.AnchorPoint, sign.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.44)
-		clean:add(Show.model(panel, o.kind, o.id, at(1, -4, 1, -4 - words * 0.7), at(0, 2, 0, 2), {
+		clean:add(Show.model(panel, o.kind, o.id, at(1, -4, 1, -4 - words * 0.7 * lines), at(0, 2, 0, 2), {
 			tier = o.tier, wait = o.wait, dark = not met, fade = 0.3, still = o.still,
 		}))
 	end
-	if o.name and met then
-		local shade = Make.box(panel, UDim2.fromScale(1, 0.45), UDim2.fromScale(0, 0.55), { BackgroundColor3 = C.ink, ZIndex = 2 })
+	if lines > 0 then
+		local dark, high = 0.3 + 0.15 * lines, (words + 3) * lines
+		local shade = Make.box(panel, UDim2.fromScale(1, dark), UDim2.fromScale(0, 1 - dark), { BackgroundColor3 = C.ink, ZIndex = 2 })
 		Make.fade(shade, 90, { 0, 0, 1, 0.85 })
-		Page.loud(panel, "label", words, o.name, C.white, {
-			Size = at(1, -8, 0, words + 3), Position = at(0, 4, 1, -words - 6), TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3,
+		Page.loud(panel, "label", words, name, C.white, {
+			Size = at(1, -8, 0, high), Position = at(0, 4, 1, -high - 3), TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3,
 		})
 	end
 	if met and o.veil then

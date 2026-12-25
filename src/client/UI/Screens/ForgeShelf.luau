@@ -28,7 +28,7 @@ export type Tag = { many: number, pieces: number, price: number, gain: string }
 type Cell = { id: string, count: TextLabel, worth: TextLabel }
 
 -- hands(id, n) = what a finger can do with an emblem of this kind, lying at place n
-function Shelf.new(layer: Instance, s: number, forge: any, hands: (string, number) -> Drag.Hands): any
+function Shelf.new(layer: ScreenGui, s: number, forge: any, hands: (string, number) -> Drag.Hands): any
 	local self: any = {}
 	local spots = {}
 	for n = 1, FITS do
@@ -62,7 +62,7 @@ function Shelf.new(layer: Instance, s: number, forge: any, hands: (string, numbe
 			Piece.rank(b, Content.lootItem[id].rank, 20 * s, at(0.5, -13 * s, 0, 10 * s), { ZIndex = 3 })
 			local count = Page.loud(b, "number", math.max(16, 18 * s), "", C.white, { Size = at(0.5, 10 * s, 0, 20 * s), Position = at(0.5, 0, 0, 0), ZIndex = 4, Name = "Count" })
 			local worth = Page.loud(b, "number", math.max(15, 17 * s), "", C.goldPale, { Size = at(1, 20, 0, 18 * s), Position = at(0, -10, 1, -10 * s), TextXAlignment = CENTER, ZIndex = 3, Name = "Worth" })
-			Drag.on(b, hands(id, n))
+			Drag.on(layer, b, hands(id, n))
 			cells[n] = { id = id, count = count, worth = worth }
 		end
 		if more then

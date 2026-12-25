@@ -156,7 +156,8 @@ function Button.lines(b: TextButton, words: string, sub: string, size: number, o
 		end
 		return Make.word(row, kind, high, text, color, { Name = "Words" })
 	end
-	return line(-size, size, o.icon, words, "number"), line(1, size * 0.72, o.subIcon, sub, "label")
+	-- the second line is smaller, so both stand a little lower to be in the middle together
+	return line(size * -0.88, size, o.icon, words, "number"), line(size * 0.12 + 1, size * 0.72, o.subIcon, sub, "label")
 end
 
 -- a gold button that has to be held. It fills with light and empties again when you let go too early.

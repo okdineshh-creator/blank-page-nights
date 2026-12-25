@@ -104,12 +104,7 @@ function Bars.build(clean: any, _: any): ScreenGui
 		end
 	end
 	local function project(place: Vector3): (Vector2, number)
-		local camera = workspace.CurrentCamera
-		if not camera then
-			return Vector2.zero, -1
-		end
-		local p = camera:WorldToViewportPoint(place)
-		return Vector2.new(p.X, p.Y), p.Z
+		return Fit.see(gui, place)
 	end
 
 	local function hit(e: any)

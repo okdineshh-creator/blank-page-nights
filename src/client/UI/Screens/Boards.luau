@@ -58,8 +58,8 @@ local function best(page: Frame, spread: any, rows: { Row }, pick: (any) -> ())
 	panel.ClipsDescendants = true
 	Motion.turn(Plate.rays(panel, UDim2.fromScale(1.5, 1.5), UDim2.fromScale(-0.25, -0.3), kind.color, 0.42, 9), 70)
 	Burst.motes(panel, C.goldPale, 7)
-	local letters = if roomy then 50 else 31
-	Page.loud(panel, "title", letters, kind.title, C.white, { Size = at(1, 0, 0, letters), Position = at(0, 0, 0, if roomy then 14 else 6), TextXAlignment = CENTER, ZIndex = 4 })
+	local letters, aside = if roomy then 50 else 31, if roomy then 0 else 20 -- on phones Roblox's chat button covers the corner
+	Page.loud(panel, "title", letters, kind.title, C.white, { Size = at(1, 0, 0, letters), Position = at(0, aside, 0, if roomy then 14 else 6), TextXAlignment = CENTER, ZIndex = 4 })
 	for place = 3, 1, -1 do
 		local spot = PLACES[place]
 		local row = rows[place]
