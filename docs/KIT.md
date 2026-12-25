@@ -8,6 +8,7 @@ LOOKS.md shows how to start a creature or an effect. This page lists what the sh
 | `s:trail(bone, from, to, colour)` | A ribbon behind a blade, claw or tail during a strike. `from` and `to` are the two ends of its edge on that bone. Shows by itself when the bone is fast enough, also in `look.sh knight ringer attack!` |
 | `s:patch(bone, size, at, rot, dir, look, colour, opts, lift)` | A flat shape lying on a rounded body: cheeks, scales, spots. `dir` = which way from the middle of the ball it sits on, `look` = its width and height, `lift` = how far it stands out |
 | `s:sideEyes(bone, size, at, dir, look, iris, opts)` | Eyes on the two sides of an animal's head, on the surface of a ball |
+| `s:corner(bone, size, at, colour, opts)` | A real point in one single piece: a square foot, its tip above the corner at +x and -z. Claws, thorns, teeth. `Looks/Ten` has `thorn`, which lays it the right way |
 | `Kit.Legs.plant(s, legs, clip, paths)` and `Legs.pace(...)` | Feet that stay on the ground while the body moves. For four legs and for heavy steps |
 
 - **A cone costs up to seven parts in a model** (it is built from wedges). For flat teeth and spikes use two wedges back to back. In effects (`d:cone`) a cone is one single piece and cheap.
@@ -42,8 +43,30 @@ A devil has a Kid that floats behind the player and an Adult for the whole fight
 - `Painter.steady = true` while a scene must keep step with its sound: no stop and no slow motion then.
 - A giant must not attack from inside the player: `c.start` is where the beast itself stands when an attack begins, `c.root` the player, `c.home` where the beast rests. `Steps.beyond(c, turn, far)` is a free place on the other side of the enemies.
 
+- `Kit.Change` styles: `still = true` = the Kid does not spin into the change. In a devil's effects file `whole = true` = it draws the whole change itself and nothing of `Kit/Change` is added. A Kid with a clip `trick` shows it when it is summoned and now and then while its player stands. `info.size` in a Kid's look = it is drawn larger than it is built.
+- Glows of a body (`auras`) get the eye in the model's own measure, so they turn to the camera on small and large bodies alike.
+
+## The aura walk (key V, pad Up, a round button)
+- **What it is:** the player walks on slowly with the hands in the pockets of the coat, chest out, chin behind the collar. The ground answers every step in the colour of their grimoire, the cape flows and the beast paces half a step behind. Free for everybody, everywhere. An own attack, a dash or jump, a speed run, auto-farm in a fight, a seat or a defeat ends it. While book and beast fight by themselves it stays on.
+- **Who decides:** the player's phone asks (`Requests/Stroll`), the server only writes the attribute `Stroll` on the player, and every phone plays it for everybody it sees. The strength of the aura comes from `leaderstats`: a hundredfold more power is a third more of it, and every rank adds a little.
+- `Controllers/Stroll`: `Stroll.toggle()`, `can()`, `on`, `changed(fn(on))`, `is(player)`, `of(player)`, `stop()`. It loads by itself with the robes.
+- `Kit/Stroll` holds the movement as plain numbers for every shape of body (`body` = lengths of the limbs). `Stroll.SPEED` and `Stroll.STEP` belong together: change one and the soles slide. `tests/stroll.luau` measures them.
+- `Controllers/StrollAura` draws everything: `might` 0 to 1 adds rings, cracks, floating stones, light in the eyes and dark flames one after the other. `plain` is the version for people further away than 55 studs or beyond the nearest five.
+- `Pose.calm[player]` is how far somebody is in it, 0 to 1: casting arms wait, the beast slows down.
+- See it: `tools/ingame.sh aura film` (all cameras, 13 seconds, 5 minutes to draw), `aura at=3.6,8.6` for stills, with `clan=`, `rank=`, `book=`, `beast=`, `star=`, `power=`, `cut=2` (one camera). `tools/view/heard.py` and `sound.py` put the game's own sounds under it.
+
+## The joints of a player's body
+- **Never look for `Motor6D` alone.** Since 27 May 2026 Roblox builds the bodies of players with `AnimationConstraint` instead, and by the end of 2026 every game gets them (devforum.roblox.com/t/4656414, create.roblox.com/docs/reference/engine/classes/AnimationConstraint). A search for `Motor6D` then finds nothing and says nothing.
+- `Controllers/Joints.luau` knows both, and the old body with six parts: `Joints.of(character)` gives them by name (`RightShoulder`, `Waist`, `LeftKnee`), `Joints.pose(joint, turn, share)` lays our turn over the animation, `Joints.add(joint, turn)` adds to it. Do it in `RunService.PreSimulation`, after the animation of this frame and before it is drawn.
+
 ## Neon
 Studio shows neon about half again as bright as its colour, so light colours turn white. `Painter` and `Rigs` darken it once with `Paint.glow` for everything that stands in the world. Materials do the opposite: of a colour, cloth keeps a sixth of the light, granite a fifth, slate and metal about 60 %. `Paint.body` gives that back in the same two places, so always choose the colour you want to see. `STRENGTH` above it turns the correction down for everything at once. Give neon pieces their real colour and never darken them yourself. The preview tools brighten neon by the same share, so pictures come out right.
+
+## What bosses can do (`Types.Attack`, `Types.Boss`)
+- `turn` = every further ring or star is turned by so many degrees. A ring with an `angle` leaves an opening that wide: the floor shows it as an arc with a green lane, that is the way out.
+- `waves` = how often all lines of a star land, `count` = how many lines. The floor shows the lines.
+- `hunt` = so many marks one after the other, `gap` seconds apart, each where the player stands by then. `leap` = it jumps to the mark and lands with the blow.
+- `rows` in a boss = how it puts its attacks together in each phase, read by `Systems/Bosses`. Numbers and rules belong to the bosses thread, `tests/bosses.luau` checks them.
 
 ## Fighting weight
 - The kit gives every blow a short stop, a shove, dust and, for heavy ones, a throw into the air. The server decides which: `hit.lift` (how heavy the blow was, 1 to 4), `hit.stagger` (a boss off balance), `miss.perfect` (a dodge at the last moment), `phase` (a boss changes).
@@ -56,6 +79,11 @@ Studio shows neon about half again as bright as its colour, so light colours tur
 - `draw(d, t, c)`. Floor warnings of enemies are drawn by the kit from the attack's shape. Do not draw your own.
 - `c.enemy` = cast by an enemy, `c.arena` = the circle of the fight, `c.step` 1 to 3 and `c.heavy` = which blow of the three-beat basic attack this is.
 - Cues: time, then what, then how much. When: seconds, `"hit"`, `"each"` (every landing of an attack with several), `"last"`. What: `sound shake split flash vignette tint haze ground`, and for heavy moments `stop slow impact lines`. `flash` takes a colour name of the element (`main light deep glow`). `burst` and `number` do nothing here, the server's own hit events make the sparks and numbers.
+- A cue may carry `after = seconds` behind its name: so long after `"hit"`, `"each"` or `"last"`, negative = before it. Bosses wind up faster in later phases, so tie their cues to the blow, never to seconds from the start.
+- `foes = function(t, c, at, foe) -> CFrame?` in an entry lifts, tilts or drags what you see of every enemy while the effect runs. Only the picture moves, the fight knows nothing of it.
+- `Kit.Depth`: a beast's own row may bring its own `depth`, and `open = 0` leaves the book's part out.
+- `attack.force` says how hard a body takes a blow when the kind of attack alone would say something else, 3 throws it.
+- `Content.magic(row)` gives the colours of a book, beast or devil. Use it instead of looking up the element: devils and their books have colours of their own.
 - **Shapes inside each other hide each other.** Neon pieces are solid light: a white core inside an orange flame is invisible. Push the inner one toward the camera: `at + (d.eye - at).Unit * size`. `Kit.After.near(d, at)` gives that direction.
 - **There is a limit for the pieces of all effects together** (`Painter.limit`, 1,500 to 3,000, on weak phones 420 to 600). It rises while pictures come fast and falls while they come late. A great scene gets its pieces first and old small effects leave for it, so a scene should stay below about 1,500 pieces to look whole everywhere. `Painter.missed` counts pieces that found no room. `tests/pieces.luau` checks it.
 - **Finished bodies wait for the next one of their kind**, 8 of a kind and 4,000 pieces in all, 1,500 on weak phones (`Rigs.parked`). Beyond that the one that has waited longest goes. Before 25 Dec, 06:10 IST, there was no limit for all together, and an hour of farming filled the memory with every enemy the player had ever met.

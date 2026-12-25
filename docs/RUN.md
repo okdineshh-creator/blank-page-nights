@@ -1,6 +1,6 @@
 # The run: how the core loop works now
 
-*Owner: core. Last changed 24 Dec, 22:25 UTC, version 0.11.0. Follows the owner's messages of 18:53, 21:50, 21:58 and 22:08 UTC and wins over older pages. Everything here is in the game.*
+*Owner: core. Last changed 25 Dec, 02:30 UTC, version 0.16.0. Follows the owner's messages up to 25 Dec, 01:40 UTC and wins over older pages. Everything here is in the game.*
 
 ## Words
 | Word | Meaning |
@@ -12,29 +12,29 @@
 There is **no XP and no character level** any more. Until the screens are changed, `view.xp / view.xpNeed` is filled with "power / power the next level asks for", so the old bar shows something true.
 
 ## The start of a new player
-1. Choose a grimoire. **At once ten seconds of fighting with it** (`Config.Opening`): seven weak enemies, no wall, no loot, nothing to lose, all spells ready. It is no wave and counts for nothing. `view.opening` is true until it is over, `Run.phase` is `"fight"`, the event `round` carries `opening = true`, then `opened`.
+1. Choose a grimoire. **At once the first fight** (`Systems/Lessons`, `Config.Opening`). It teaches three things, one at a time, and time nearly stands still for each: attack, dodge, ultimate. About 35 seconds for somebody who presses at once, 50 for somebody who presses nothing (the phone presses after a while, and if there is no phone the server does). It is always won, there is no barrier, no loot, nothing to lose, and it counts for nothing. `view.opening` is true until it is over, `Run.phase` is `"fight"`, the event `round` carries `opening = true`, then `lesson`, `tempo` and at the end `opened`.
 2. Choose a clan.
 3. **The first beast.** Four common emblems lie in the chest of every new player (`Loot.starter`). The gold line leads to the forge, and the first gate stays closed (`stand` in `Systems/Runs`, `Goals.beastFirst`). Whoever skips the tutorial can go in without a beast.
 4. The first barrier.
 
-`tests/first` plays this like a person and prints when the first spell, the first beast and the first broken barrier come. The switch for steps 1 and 3 is `Config.Flags.opening`; tests run without them unless they ask (`Harness.server({ opening = true })`).
+`tests/first` plays this like a person and prints when the first spell, the first beast and the first broken barrier come. `tests/lessons` plays the first fight with nobody at the buttons. The switch for steps 1 and 3 is `Config.Flags.opening`; tests run without them unless they ask (`Harness.server({ opening = true })`).
 
 ## A run
-1. You arrive in front of a **wall**. One or two spells break it, then the enemies come.
-2. Grimoire and beast **fight by themselves**. Any button you press goes first, and for a moment after it that side leaves the fight to you. Two switches turn it off: settings `bookAuto` and `beastAuto` (`"on"`, `"off"`).
-3. Won: power, ink, loot on the ground. A new wall stands, and a clock runs for **25 seconds**.
-   - Break the wall: next wave.
-   - Go home: the run ends, the bag is safe.
-   - Do nothing: the same enemies come back when the clock ends. Farm as long as you like.
-4. **Three waves, then a boss, three waves, then the main boss of the level** (eight rounds, `Content/Areas`, `Config.Steps`). In every second tier a wild beast takes the place of the first boss. After the main boss the wall leads into **the next level, in the same run, with the same bag**.
+1. Every level is **one straight line**: eight arenas behind each other, a **barrier** before each of them and one behind the last. You arrive in front of the first one. It opens when you walk up to it. Only the first one of a run asks for that.
+2. Grimoire and beast **fight by themselves**. Any button you press goes first, and for a moment after it that side leaves the fight to you. Two switches turn it off: settings `bookAuto` and `beastAuto` (`"on"`, `"off"`). Nothing walks or dodges for you: a boss at the recommended power is only won by somebody who dodges.
+3. While a wave dies the next barrier cracks, and **it bursts with the last enemy**. Nobody has to hit it. Walk through and the next enemies come. Power, ink and loot lie on the ground.
+   - Stay: the same enemies come back after **25 seconds**. Farm as long as you like.
+   - Go home at any time between two rounds: the run ends, the bag is safe. In the middle of a fight it is giving up, and the bag is lost.
+   - Auto-farm goes home by itself where the next round is too strong (`Config.Auto.need`), trains and comes back.
+4. **Three waves, a boss, three waves, the main boss of the level** (eight rounds, `Content/Areas`, `Config.Steps`). The first waves have two enemies, each a real opponent; they get stronger first and more later (`Rules/Rounds`, `Config.Fight.few`). In a level you have beaten a wild beast takes the place of the first boss until it is beaten once. The last barrier leads into **the next level, in the same run, with the same bag**.
 5. **Fall: the run is over. The bag is lost, and so are the place in the level and the run bonus.** Power, beasts, books, ink and opened levels stay. Three seconds later you stand in the lobby.
 6. **Run bonus:** every new wave in a run adds 4% power gain, ink and loot luck, up to 100%. It is gone when the run ends. That is the reason to push on instead of going home after every wave.
 
 ## Enemies have a fixed strength
-`Rules/Adapt.times(recommended, power, falls)` multiplies the strength of a round. It never makes a round harder: whoever grows feels it. Somebody weaker than asked meets softer enemies, and every fall in the same round makes it easier until it is won. The asked power on the wall does not change.
+`Rules/Adapt.times(recommended, power, falls)` multiplies the strength of a round, see docs/RULES.md for the numbers of today. It never makes a round harder: whoever grows feels it. Every barrier shows the recommended power of the round behind it (`Run.walls`), in a colour that says whether you are strong enough.
 
 ## The speed run
-Whoever has at least `Config.Race.ahead` (4) times the power the next round asks for does not stop at walls any more (`Rules/Race`, `Runs.races`): book and beast burst the wall with one blow, the player dashes into the next circle, the enemies stand there already, and what a blow has left over goes on to the next enemy. It goes on from level to level, the bag comes along, a full bag stops nobody and no card or page opens. A small clock shows the seconds and the waves. The events `gate` and `round` carry `race = { from, waves, x, z }` as long as it lasts, `raced { waves, seconds, level }` ends it. It ends by itself where a round is a fight again. Whoever does not want it turns "Speed run" off in the settings. Going home in a race keeps the bag.
+Whoever has at least `Config.Race.ahead` (4) times the power the next round asks for does not stop at barriers any more (`Rules/Race`, `Runs.races`): it bursts with the last enemy, the player dashes into the next circle, the enemies stand there already, and what a blow has left over goes on to the next enemy. It goes on from level to level, the bag comes along, a full bag stops nobody and no card or page opens. A small clock shows the seconds and the waves. The events `gate` and `round` carry `race = { from, waves, x, z }` as long as it lasts, `raced { waves, seconds, level }` ends it. It ends by itself where a round is a fight again. Whoever does not want it turns "Speed run" off in the settings. Going home in a race keeps the bag.
 
 **With a devil out** a round is always fought with at least that much power (`strength` in `Systems/Runs`), so every open level is won like that. The number everybody sees does not change.
 
@@ -49,16 +49,18 @@ Whoever walks back out through the first gate before any fight is simply in the 
 | Event | Fields |
 |---|---|
 | `enter` | `level, area, tier, x, z, radius, hp, max, auto` |
-| `gate` | A wall stands: `id, x, z, level, index, count, kind ("wave" "mid" "captain" "wild"), boss, beast, recommended, back` (server time at which the last enemies return, nil at the first wall of a run), `bonus, next` (true: it leads to the next level), `shut` (the text why there is no way on, for example "Rebirth to open Level 7") |
-| `barrier` | as before: `id, hp, max, crack`, also for these walls |
-| `round` | as before, plus `level, again` (true: they came back by the clock) |
+| `gate` | Between two rounds: `id, x, z, face, level, index, count, kind ("wave" "mid" "captain" "wild"), boss, beast, recommended`, `open` (true: the barrier has burst, walk through; nil: it still stands, walk up to it), `weak` (true: your power is below the recommended one), `back` (server time at which the last enemies return, nil at the first barrier of a run), `stay` (auto-farm goes home here), `bonus, next` (true: it leads to the next level), `shut` (why there is no way on, for example "Rebirth to open Level 7") |
+| `barrier` | `id, hp` (a share, 1 = whole, 0 = gone), `max` (1), `crack` (0 to 3): it follows the health of the wave in front of it |
+| `round` | as before, plus `level, again` (true: they came back by the clock), `wall` (the barrier that cracks and bursts with these enemies) |
 | `clear` | `kind, index, level, ink, power` (gained), `colour, bonus, x, z` |
-| `opened` | The opening fight is over |
-| `over` | The run has ended: `how ("home" "fell"), level, index, power, ink, seconds, things = { { id, n } }` (kept or lost). `Runs.onOver` may return that list |
+| `lesson` | The first fight asks for one button: `step ("attack" "dash" "ultimate"), slot, seconds` (after that the phone presses by itself). Without `step` the lesson is over. `Run.lesson` holds it, `Run.learned(slot)` ends it on the press |
+| `tempo` | The clock of the fight: `at, lag, rate` (1 usual, 0.2 slow, 0 stands still). See `Controllers/Tempo`: whatever draws the fight reads `Tempo.clock()` instead of `os.clock()` |
+| `opened` | The first fight is over |
+| `over` | The run has ended: `how ("home" "fell"), level, index, power, ink, seconds, things = { { id, n } }` (kept or lost). `Runs.onOver` may return that list, `recommended` (of the round that was lost) |
 
-`Run.phase` is `"hub" "gate" "fight" "down"`. `Run.gate` holds the last `gate` event while the wall stands, else nil. `Run.level, Run.index, Run.count, Run.bonus` are always there in a run.
+`Run.phase` is `"hub" "gate" "fight" "down"`. `Run.gate` holds the last `gate` event between two rounds, else nil. `Run.walls` lists all barriers of the level with the recommended power behind each. `Run.level, Run.index, Run.count, Run.bonus` are always there in a run.
 
-**Actions:** `enterLevel(n)`, `breakWall()` (the book turns to the wall and casts), `leave()` (go home), `skill(slot)` (buy or raise).
+**Actions:** `enterLevel(n)`, `leave()` (go home), `skill(slot)` (buy or raise).
 
 **Skills** (`Rules/Skills.luau`): `view.skills[slot]` is the rank of `basic`, `skill1`, `skill2`, `burst`. `basic` and `burst` start at 1, the two skills at 0 and are bought in the lobby. `Skills.price(profile, slot)`, `Skills.gain(slot, rank)`. No highest rank.
 
@@ -102,4 +104,4 @@ No hard wall: `might` has no upper end, book levels have none, levels have none.
 **Devils** are the beasts in `Content.grind.Beast.devils`. They count 25 times the book from the first minute. Small enemies near their owner step back (`Config.Fight.dread`). `Systems/Forms` writes the attribute `Form` (`"kid"` or `"adult"`), `Controllers/Forms` shows both bodies, `Runs.holdBeast(person, seconds)` keeps the beast from attacking during a scene.
 
 ## Tests
-`bash tools/test.sh` builds the place and runs all tests in under a minute, `bash tools/test.sh "phone bond"` only those. `tests/live` makes sure that shortcuts for testing (TEST tab, K, J, L, cheats) do nothing outside Studio: a new shortcut needs a line there and in `docs/LAUNCH_CHECKS.md`.
+`bash tools/test.sh` builds the place and runs all tests in 6 to 8 minutes, four at a time, `bash tools/test.sh "phone bond"` only those. `tests/live` makes sure that shortcuts for testing (TEST tab, K, J, L, cheats) do nothing outside Studio: a new shortcut needs a line there and in `docs/LAUNCH_CHECKS.md`.
