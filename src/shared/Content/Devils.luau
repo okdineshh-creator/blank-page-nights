@@ -1,6 +1,6 @@
 --!strict
 -- The beasts a player can own: a monster for every rank from F to SS, and the devils, who stand above all ranks.
--- Only the forge has them. Each devil brings the grimoire that names it in withBeast.
+-- Only the forge has them. A devil brings the grimoire that names it in withBeast, and none as long as there is no such book.
 -- Rows are like the ones in Content/Beasts, and these words are new:
 -- rank    the rank a beast has by itself, or "DEVIL". Its strength comes from there (Grind.Beast.power), not from the damage here
 -- rarity  how deep the ultimate goes (Kit/Depth): F E uncommon, D C rare, B A epic, S legendary, SS mythic
@@ -13,7 +13,7 @@
 -- forge leaves it out until the look is there.
 -- `open`: the forge hands them out, and the first animals are enemies only.
 
-return {
+local Devils = {
 	open = true,
 	list = {
 		{
@@ -162,5 +162,22 @@ return {
 				{ id = "overlord.wild3", name = "Burn the Page", shape = "burst", radius = 20, count = 2, gap = 1.4, damage = 0.3, warn = 2.0, cooldown = 13, clip = "ultimate", linger = { radius = 12, time = 8, gap = 0.75, damage = 0.05 } },
 			} },
 		},
-	},
+	} :: { any },
 }
+
+-- The ten devils have a file each in Ten. One joins as soon as its row says open = true, in front of the last one here.
+local ten = script.Parent:FindFirstChild("Ten")
+local files: { Instance } = if ten then ten:GetChildren() else {}
+table.sort(files, function(a: Instance, b: Instance) -- the same order on the server and on every phone
+	return a.Name < b.Name
+end)
+local last = table.remove(Devils.list)
+for _, file in files do
+	local row = (require :: any)(file)
+	if row.open then
+		table.insert(Devils.list, row)
+	end
+end
+table.insert(Devils.list, last)
+
+return Devils
