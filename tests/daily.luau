@@ -459,7 +459,7 @@ do
 			Runs.enter(person, 2)
 		end)
 		sim:run(3)
-		Runs.breakWall(person)
+		Harness.onward(sim, person)
 		for _ = 1, 40 do
 			if person.run.phase == "fight" then
 				break

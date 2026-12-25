@@ -195,7 +195,6 @@ for _ = 1, 20 do
 	if front then
 		walk(front, 5)
 	end
-	Actions.breakWall()
 	pass(TAP)
 end
 check("the first barrier breaks", Run.phase == "fight", Run.phase)

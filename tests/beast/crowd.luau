@@ -188,7 +188,6 @@ else
 		check(`round {round}: it is a Kid`, seen(me) == "kid", seen(me))
 		local front = Run.front()
 		root(me).CFrame = CF.lookAt(V3.new(front.X, 3, front.Z), V3.new(front.X, 3, front.Z + 5))
-		Actions.breakWall()
 		local began
 		for _ = 1, 600 do
 			sim:run(1 / 30, 1 / 30)

@@ -57,9 +57,6 @@ local function play(seconds, until_)
 		elseif Run.phase == "gate" and Run.front() then
 			local front = Run.front()
 			walk(Run.way(here, front), 0.1)
-			if (front - here).Magnitude < 5 then
-				Actions.breakWall()
-			end
 		elseif Run.phase == "fight" and (Run.centre - here).Magnitude > 26 then
 			walk(Run.way(here, Run.centre), 0.1)
 		end

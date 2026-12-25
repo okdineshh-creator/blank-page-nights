@@ -86,7 +86,6 @@ for _ = 1, 400 do
 	if Run.phase == "gate" and Run.front() then
 		local front = Run.front()
 		root().CFrame = CF.lookAt(V3.new(front.X, 3, front.Z), V3.new(front.X, 3, front.Z + 5))
-		Actions.breakWall()
 	elseif Run.phase == "fight" then break end
 end
 local function go(seconds, each)

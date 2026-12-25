@@ -41,7 +41,7 @@ sim:spawn(function()
 end)
 sim:run(3)
 local function round() -- through the wall and into the circle. Returns everybody who waits there
-	Runs.breakWall(person)
+	Harness.onward(sim, person)
 	for _ = 1, 40 do
 		if person.run.phase == "fight" then
 			break

@@ -88,7 +88,6 @@ local function walkIn()
 		elseif Run.phase == "gate" and Run.front() then
 			local front = Run.front()
 			root().CFrame = CF.lookAt(V3.new(front.X, 3, front.Z), V3.new(front.X, 3, front.Z + 5))
-			Actions.breakWall()
 			wait(0.4)
 		elseif Run.phase == "fight" then
 			local many = 0

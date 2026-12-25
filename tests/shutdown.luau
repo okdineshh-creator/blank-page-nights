@@ -274,7 +274,7 @@ if not only or only == "old" then
 				send("ChooseClan", "lanternMoths")
 			end
 			send("EnterLevel", 1)
-			send("BreakWall")
+			Harness.onward(sim, person)
 			for _ = 1, 80 do
 				if person.run and person.run.phase == "fight" then
 					break

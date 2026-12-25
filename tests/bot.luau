@@ -10,7 +10,7 @@ local Bot = {}
 Bot.__index = Bot
 
 local SPEED, REACT = 20, 0.25
-local FETCH = 14 -- seconds at a wall it spends on picking up loot at the most
+local FETCH = 14 -- seconds between two rounds it spends on picking up loot at the most
 local STROLL, WATCH = 8, 4 -- seconds from the gate to the forge, and to look at what came out of it
 
 -- options: kind = "hand" | "auto", dodge = share of warnings it gets out of, element, clan, seed
@@ -77,7 +77,7 @@ function Bot:hear(name, a, b)
 		end
 	elseif name == "Snap" then
 		if self.run then
-			for _, e in self.Net.unpack(a, self.run.x, self.run.z).list do
+			for _, e in self.Net.unpack(a, self.run.cx, self.run.cz).list do
 				local foe = self.foes[e.id]
 				if foe then
 					foe.x, foe.z = e.x, e.z
@@ -115,10 +115,10 @@ function Bot:on_over(e)
 	self[if e.how == "fell" then "falls" else "homes"] += 1
 end
 function Bot:on_gate(e)
-	self.phase, self.gate, self.gateAt = "gate", e, self.sim.now
-end
-function Bot:on_barrier(e)
-	self.foes = if e.hp > 0 then { [e.id] = { x = e.x, z = e.z, wall = true } } else {}
+	if self.phase ~= "gate" or not self.gate then
+		self.gateAt, self.goes = self.sim.now, false
+	end
+	self.phase, self.gate, self.foes = "gate", e, {}
 end
 function Bot:on_round(e)
 	self.phase, self.foes, self.warns, self.round, self.gate = "fight", {}, {}, e, nil
@@ -218,7 +218,7 @@ end
 -- The way there leads through the gaps between the circles.
 function Bot:way(x, z, tx, tz)
 	local o = self.Content.area[self.run.area].origin
-	local nx, nz = self.Path.next(x - o.x, z - o.z, tx - o.x, tz - o.z)
+	local nx, nz = self.Path.next(x - o.x, z - o.z, tx - o.x, tz - o.z, self.Content.area[self.run.area])
 	return nx + o.x, nz + o.z
 end
 
@@ -239,7 +239,8 @@ function Bot:loaded()
 	return self.looter.Loot.count(self.view.bag) >= self.view.bagRoom
 end
 
--- Where to stand: out of every warning, inside the circle, at casting distance. Between rounds in front of the wall.
+-- Where to stand: out of every warning, inside the circle, at casting distance. Between rounds it walks on through the
+-- barrier once it has decided to, see decide.
 function Bot:choose(x, z)
 	local run, now = self.run, self:clock()
 	if not run then
@@ -248,11 +249,12 @@ function Bot:choose(x, z)
 		local gate, piece = self.gate, self:piece(x, z)
 		if gate and piece and self.sim.now < self.gateAt + FETCH then
 			return self:way(x, z, piece.x, piece.z)
-		elseif not gate or gate.shut then
+		elseif not gate or gate.shut or not (self.goes or (self.autoOn and not gate.stay)) then
 			return x, z
 		end
 		local dx, dz = self.Shapes.dir(gate.face)
-		return self:way(x, z, gate.x - dx * 11, gate.z - dz * 11)
+		local ahead = if gate.open then 12 else -8
+		return self:way(x, z, gate.x + dx * ahead, gate.z + dz * ahead)
 	end
 	local foe, far = nil, math.huge
 	for _, f in self.foes do
@@ -339,10 +341,10 @@ function Bot:press()
 	end
 end
 
--- At a wall: first the loot, then on if the next round looks fair and there is room in the bag. Else home, to spend.
+-- Between two rounds: first the loot, then on if the next one looks fair and there is room in the bag. Else home, to spend.
 function Bot:decide()
 	local gate, power = self.gate, self.view.power
-	if not gate or self.sim.now < self.gateAt + 2.5 then
+	if not gate or self.goes or self.sim.now < self.gateAt + 2.5 then
 		return
 	end
 	local _, x, z = self:where()
@@ -352,7 +354,7 @@ function Bot:decide()
 	local fair = power >= gate.recommended * (if gate.kind == "wave" then 0.75 else 0.95)
 	local new = gate.level > self.view.cleared -- with a full bag it only turns back on a level it has beaten before
 	if fair and not gate.shut and (new or not self:loaded()) then
-		self:ask("BreakWall")
+		self.goes = true
 	elseif self.run and self.sim.now > self.gateAt + 4 then
 		self:ask("Leave")
 	end

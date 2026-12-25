@@ -208,6 +208,18 @@ function Harness.client(sim, player)
 end
 
 -- Counts checks: local check, done = Harness.checks("shop"). done() ends the script, with an error code if one failed.
+-- Brings a player through the barrier ahead: up to it, so that it bursts, then a few studs behind it. The next round begins.
+function Harness.onward(sim, person)
+	local run = person.run
+	local turn = math.rad(run.wall.face)
+	local dx, dz = -math.sin(turn), -math.cos(turn)
+	for _, far in { -6, 6 } do
+		local root = person.player.Character:FindFirstChild("HumanoidRootPart")
+		root.CFrame = roblox.CFrame.new(run.wall.x + dx * far, 3, run.wall.z + dz * far)
+		sim:run(0.2)
+	end
+end
+
 function Harness.checks(title)
 	local good, bad = 0, 0
 	local function check(what, ok, more)

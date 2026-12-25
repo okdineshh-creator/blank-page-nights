@@ -24,7 +24,7 @@ local function beginner(devil, level, id)
 		elseif self.phase == "hub" then
 			self:ask("EnterLevel", level)
 		elseif self.phase == "gate" then
-			self:ask("BreakWall")
+			self.goes = true
 		end
 	end
 	local onClear, onCaptain = bot.on_clear, bot.on_captain

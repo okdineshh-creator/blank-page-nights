@@ -96,7 +96,6 @@ check("a run starts", walkIn())
 check("still a Kid before the first blow", form(me) == "kid", form(me))
 local front = Run.front()
 root(me).CFrame = CF.lookAt(V3.new(front.X, 3, front.Z), V3.new(front.X, 3, front.Z + 5))
-Actions.breakWall()
 local person = People.get(me)
 local attacks, held, sawScene, sawBoth = {}, 0, false, false
 local cast = Pose.cast
@@ -156,6 +155,7 @@ sim:run(0.5)
 check("home: the server says Kid", form(me) == "kid", form(me))
 sim:run(T.back + 0.8)
 check("it has changed back in the lobby", rig(me).form == "kid" and seen(me) == "kid" and rig(me).turn == nil, seen(me))
+sim:run(1.2) -- it flies home from the fight
 check("and floats at its player again", (rig(me).kidAt.Position - root(me).CFrame.Position).Magnitude < 7, (rig(me).kidAt.Position - root(me).CFrame.Position).Magnitude)
 
 end

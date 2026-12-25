@@ -217,8 +217,8 @@ if not only or only == "rubbish" then
 	g.ask("EnterLevel", 1)
 	g.sim:run(1)
 	check("the run began", person.run ~= nil and person.run.phase == "gate", person.run and person.run.phase)
-	storm("at the wall", HARD, true)
-	g.send("BreakWall")
+	storm("at the barrier", HARD, true)
+	Harness.onward(g.sim, person)
 	for _ = 1, 60 do
 		g.sim:run(0.5)
 		if person.run and person.run.phase == "fight" then
@@ -416,7 +416,7 @@ if not only or only == "greedy" then
 	profile.settings.race = "off" -- somebody this strong would run past every wall, see Rules/Race
 	g.ask("EnterLevel", 1)
 	sim:run(1)
-	check("the run begins at the wall", person.run ~= nil and person.run.phase == "gate", person.run and person.run.phase)
+	check("the run begins at the barrier", person.run ~= nil and person.run.phase == "gate", person.run and person.run.phase)
 	local function phase(want, seconds)
 		for _ = 1, seconds * 10 do
 			if person.run and person.run.phase == want then
@@ -426,12 +426,8 @@ if not only or only == "greedy" then
 		end
 		return false
 	end
-	-- how long a wall takes with one message and with a hundred
-	local begin = sim.now
-	g.send("BreakWall")
-	phase("fight", 60)
-	local quick = sim.now - begin
-	check("the wall breaks", person.run.phase == "fight", quick)
+	Harness.onward(sim, person)
+	check("behind the barrier the fight begins", phase("fight", 5), person.run.phase)
 	local fighter = person.run.fight.fighters[301]
 	g.root().CFrame = CF.new(person.run.fight.x, 3, person.run.fight.z + 8)
 	sim:run(0.2)
