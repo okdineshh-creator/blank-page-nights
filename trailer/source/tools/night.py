@@ -5,7 +5,7 @@ from devils import embers, warp
 import random
 E10='deadweight halfpast strikethrough quillflock bottomwell rimejaw snuffwick blockquote proofglare lastword'.split()
 def eye(id,n,cut=(430,330)): # only the great eye, with soft edges, on black
-    i=picture('eye_'+id,n); cx,cy=(950,510); a,b=cut; c=i[max(0,cy-b):cy+b,max(0,cx-a):cx+a]; h,w=c.shape[:2]
+    i=picture('eye_'+('wick' if id=='snuffwick' else id),n); cx,cy=(950,510); a,b=cut; c=i[max(0,cy-b):cy+b,max(0,cx-a):cx+a]; h,w=c.shape[:2]
     if (w,h) not in MASK: y,x=np.mgrid[0:h,0:w].astype(np.float32); r=np.sqrt(((x-w/2)/(w/2))**2+((y-h/2)/(h/2))**2); m=np.clip((1-r)/.18,0,1); MASK[(w,h)]=cv2.merge([(m*255).astype(np.uint8)]*3)
     return cv2.multiply(c,MASK[(w,h)],scale=1/255.)
 MASK={}

@@ -114,9 +114,8 @@ picture  second   beat   kind  what
   988   32.933   82.33  blow  a second ring
   989   32.967   82.42  cut   boss: the folded one
  1002   33.400   83.50  blow  it unfolds and strikes
- 1009   33.633   84.08  cut   two pictures of ink
- 1011   33.700   84.25  cut   speed run: wave, barrier, wave, barrier without stopping
- 1011   33.700   84.25  word  "Break every barrier"
+ 1009   33.633   84.08  cut   speed run: wave, barrier, wave, barrier without stopping
+ 1009   33.633   84.08  word  "Break every barrier"
  1014   33.800   84.50  blow  a wave is struck
  1023   34.100   85.25  blow  barrier bursts
  1032   34.400   86.00  blow  a wave is struck

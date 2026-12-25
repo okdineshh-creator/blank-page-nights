@@ -806,19 +806,12 @@
 "t": 33.633,
 "beat": 84.083,
 "kind": "cut",
-"what": "two pictures of ink"
-},
-{
-"n": 1011,
-"t": 33.7,
-"beat": 84.25,
-"kind": "cut",
 "what": "speed run: wave, barrier, wave, barrier without stopping"
 },
 {
-"n": 1011,
-"t": 33.7,
-"beat": 84.25,
+"n": 1009,
+"t": 33.633,
+"beat": 84.083,
 "kind": "word",
 "what": "\"Break every barrier\""
 },
