@@ -60,7 +60,7 @@ function Bass.at(who: any, place: Vector3, step: number, own: boolean?): (number
 	elseif step > line.step then
 		local run, left = if step == #LINES then RUN.last else RUN.usual, (4 - beat) * BEAT
 		if line.rising and left > BAR / 2 then -- the bar has just begun: the drop
-			line.step, line.rising, line.last = step, false, bars + 1
+			line.step, line.rising, line.last = step, false, -1
 		elseif not line.rising and left <= run and left > run - 0.1 then
 			line.rising = true
 			Sound.play(if step == #LINES then "aura.full" else "aura.step", { at = place, volume = if own then 1 else 0.5 })

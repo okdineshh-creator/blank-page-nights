@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
 local Content = require(Shared.Content)
 local Blows = require(Shared.Kit.Feel)
 local Controllers = script.Parent.Parent.Parent:WaitForChild("Controllers")
@@ -154,12 +155,9 @@ local function count(e: any, color: Color3)
 	end
 end
 
-local blowOnWall = 0 -- the last one, which in a speed run is far more than the wall holds
-
 local function onHit(e: any)
 	local foe = e.foe
 	if not foe then
-		blowOnWall = if e.burn then 0 else e.n
 		return
 	end
 	local caster = Players:GetPlayerByUserId(e.by)
@@ -240,37 +238,66 @@ local function onSpawn(list: any)
 	end
 end
 
--- ───────────────────────── barriers ─────────────────────────
+-- A boss or a wild beast changes phase: the last blow breaks something in it, it staggers, and then it roars.
+local ROAR = Config.Fight.roar - 1.1 -- RunView lets it roar at the same moment, and Common/Heard gives it its voice
 
-local crack, wallHp = 0, 0
+local function onPhase(e: any)
+	local foe = e.foe
+	if not foe then
+		return
+	end
+	local boss = Content.boss[foe.content]
+	local size = if boss and boss.kind == "captain" then 2.2 else 1.7
+	Screen.stop(0.1)
+	Screen.impact(0.05)
+	Screen.buzz(0.6)
+	play("bossBreak", foe.pos, foe.color, { size = size, hit = ROAR })
+	task.delay(ROAR, function()
+		if Run.enemies[foe.id] == foe then
+			Screen.lines(0.6)
+			Screen.buzz(1)
+			play("bossRage", foe.pos, foe.color, { size = size })
+		end
+	end)
+end
+
+-- ───────────────────────── barriers ─────────────────────────
+-- A barrier cracks three times while the enemies in front of it lose their health. When the last one has fallen it bursts.
+
+local crack, burst = 0, false
 
 local function onBarrier(e: any)
 	local area = Run.area and Content.area[Run.area]
 	if not area then
 		return
 	end
-	local wall = area.barrier
+	local wall: { face: number, width: number, height: number } = area.barrier
+	for _, one in Run.walls do
+		if math.abs(one.x - e.x) < 1 and math.abs(one.z - e.z) < 1 then
+			wall = one
+		end
+	end
 	local spot = CFrame.new(e.pos) * CFrame.Angles(0, math.rad(wall.face + 180), 0)
 	local color = Content.element[area.element]
 	local more = { root = spot, wide = wall.width, tall = wall.height }
-	local at = (spot * CFrame.new(0, 7, -1)).Position
-	if e.hp < wallHp then
-		Screen.number("barrier", at + Vector3.new(0, 3, 0), if Run.race then blowOnWall else wallHp - e.hp, { color = color.light, big = e.crack > crack })
-	end
-	if e.hp <= 0 and wallHp > 0 then
+	if e.hp > 0 then
+		if e.crack > crack then
+			play("barrierCrack", e.pos, color, more)
+			Screen.stop(0.05)
+			if e.crack > 1 then -- it holds, but you hear how hard that is
+				Sound.play("barrier.strain", { at = (spot * CFrame.new(0, 7, -1)).Position, pitch = 0.6 + 0.1 * e.crack })
+			end
+		end
+		crack, burst = e.crack, false
+	elseif not burst then
+		crack, burst = 0, true
 		if not Run.race then
 			Screen.slow(0.5)
 		end
 		Screen.lines(0.8)
 		Screen.buzz(1)
 		play("barrierBreak", e.pos, color, more)
-	elseif e.crack > crack then
-		play("barrierCrack", e.pos, color, more)
-		Screen.stop(0.05)
-	elseif e.hp < wallHp then
-		Sound.play("barrier.hit", { at = at })
 	end
-	crack, wallHp = e.crack, e.hp
 end
 
 -- ───────────────────────── rewards ─────────────────────────
@@ -389,12 +416,16 @@ function Feel.start()
 	Run.on("hit", onHit)
 	Run.on("die", onDie)
 	Run.on("spawn", onSpawn)
+	Run.on("phase", onPhase)
 	Run.on("barrier", onBarrier)
 	Run.on("clear", onClear)
 	Run.on("hurt", onHurt)
 	Run.on("heal", onHeal)
 	Run.on("enter", function(e)
-		crack, wallHp, health = 0, 0, e.hp or health
+		crack, burst, health = 0, false, e.hp or health
+	end)
+	Run.on("round", function() -- a new one, and it is whole
+		crack, burst = 0, false
 	end)
 	Run.on("down", function()
 		onMe("down")

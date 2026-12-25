@@ -8,11 +8,14 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Content = require(Shared.Content)
 local Cutscene = require(Shared.Kit.Cutscene)
+local Shapes = require(Shared.Rules.Shapes)
+local Types = require(Shared.Types)
 local Controllers = script.Parent.Parent.Parent:WaitForChild("Controllers")
 local Pose = require(Controllers.Pose)
 local Run = require(Controllers.RunView)
 local Screen = require(Controllers.Screen)
 local Sound = require(Controllers.Sound)
+local Stroll = require(Controllers.Stroll)
 
 local HUB = "city"
 local GROUND = { chimewick = "stone", paperwood = "leaf", kilnDeep = "stone", saltstair = "wood", kiteReach = "grass", mirrorwinter = "snow" } :: { [string]: string }
@@ -140,7 +143,7 @@ end
 local function onGate(e: any)
 	clock += 1
 	local mine = clock
-	if not e.race then -- in a race it bursts at once
+	if not e.race and not e.open then -- after a won round it has just burst, nothing rises
 		Sound.play("gate.rise", { at = Vector3.new(e.x or 0, 8, e.z or 0) })
 	end
 	local back = e.back
@@ -236,6 +239,53 @@ local function rise(foe: any, hitAt: number?)
 	end)
 end
 
+-- Rings that roll over the ground and arms that sweep across it: you hear the wind of them come, and it is loudest in the
+-- moment they are where you stand. So you can dodge them while you look at something else.
+local PASS = 0.45 -- so long after its beginning boss.pass is loudest
+
+local function pass(foe: any, piece: Shapes.Piece)
+	local ring = piece.kind == "ring"
+	-- where I stand, seen from the middle: how far, in which direction, and when it gets there
+	local function mine(): (number, number, number)
+		local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+		local at = if root and root:IsA("BasePart") then root.CFrame.Position else foe.pos
+		local far = math.sqrt((at.X - piece.x) ^ 2 + (at.Z - piece.z) ^ 2)
+		local face = Shapes.faceTo(piece.x, piece.z, at.X, at.Z)
+		if far > piece.range + 2 then
+			return far, face, math.huge
+		elseif ring then
+			return far, face, piece.at + far / math.max(1, piece.speed)
+		end
+		local turn = (face - piece.face + piece.angle / 2) % 360
+		return far, face, if turn > piece.angle then math.huge else piece.at + (piece.till - piece.at) * turn / math.max(1, piece.angle)
+	end
+	task.delay(math.max(0, piece.at - PASS - Workspace:GetServerTimeNow()), function()
+		while Run.enemies[foe.id] == foe do
+			local now = Workspace:GetServerTimeNow()
+			local _, _, due = mine()
+			if now > piece.till or now > due then
+				return
+			elseif due - now <= PASS then
+				Sound.play("boss.pass", {
+					at = function(): Vector3
+						local time = Workspace:GetServerTimeNow()
+						local far, face = mine()
+						if ring then
+							far = math.clamp((time - piece.at) * piece.speed, 0, piece.range)
+						else
+							face = Shapes.armFace(piece, time)
+						end
+						local x, z = Shapes.dir(face)
+						return Vector3.new(piece.x + x * far, 3, piece.z + z * far)
+					end,
+				})
+				return
+			end
+			task.wait()
+		end
+	end)
+end
+
 -- After a great row of blows a boss is tired for a moment: now is the time to strike.
 local function onOpen(e: any)
 	if e.foe then
@@ -248,6 +298,12 @@ local function onWarn(e: any)
 	local foe = e.foe
 	if foe and foe.boss then
 		rise(foe, e.hitAt)
+		local attack: Types.Attack? = Content.attack[e.attack]
+		if attack and (attack.shape == "ring" or attack.shape == "sweep") then
+			for _, piece in Shapes.pieces(attack, { x = e.x, z = e.z, face = e.face, tx = e.tx, tz = e.tz, hitAt = e.hitAt, way = e.way }) do
+				pass(foe, piece)
+			end
+		end
 	end
 	if not foe then
 		return
@@ -317,8 +373,10 @@ local function onPhase(e: any)
 	if foe then
 		task.delay(Config.Fight.roar - 1.1, function()
 			if Run.enemies[foe.id] == foe then
-				Sound.duck(1.4)
-				Sound.play(foe.content .. (if foe.kind == "beast" then ".roar" else ".voice"), { at = foe.pos + Vector3.new(0, 8, 0), pitch = 0.9 })
+				local voice = foe.content .. (if foe.kind == "beast" then ".roar" else ".voice")
+				Sound.stop(voice) -- whatever it was just saying
+				Sound.duck(1.6)
+				Sound.play(voice, { at = foe.pos + Vector3.new(0, 8, 0), pitch = 0.86, volume = 1.3 })
 			end
 		end)
 	end
@@ -484,7 +542,7 @@ function Heard.step(at: Vector3)
 	if stride % 2 == 0 then
 		Sound.play("me.cloth", { at = at })
 	end
-	if Sound.ago("stroll.step") < 1 then
+	if Stroll.is(me) then
 		return -- the proud walk has steps of its own
 	end
 	if Sound.play("step." .. (GROUND[Run.area or HUB] or "stone"), { at = at }) then
@@ -493,6 +551,21 @@ function Heard.step(at: Vector3)
 		local usual = root and root:FindFirstChild("Running")
 		if usual and usual:IsA("Sound") then
 			usual.Volume = 0
+		end
+	end
+end
+
+-- The other players keep the steps of Roblox, only softer: twenty of them would drown out the town. The proud walk has its own.
+local function others()
+	while true do
+		task.wait(0.4)
+		for _, player in Players:GetPlayers() do
+			local character = if player == me then nil else player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			local usual = root and root:FindFirstChild("Running")
+			if usual and usual:IsA("Sound") then
+				usual.Volume = if Stroll.is(player) then 0 else 0.3
+			end
 		end
 	end
 end
@@ -548,6 +621,7 @@ function Heard.start(fx: any)
 	task.spawn(wind)
 	task.spawn(seal)
 	task.spawn(travel)
+	task.spawn(others)
 end
 
 return Heard

@@ -572,7 +572,7 @@ function S.slab(d: Draw, at: Vector3, dir: Vector3, width: number, height: numbe
 end
 
 -- Cracks running out over the ground. open 0 to 1 is how far they got. bends: pieces in each crack.
-function S.cracks(d: Draw, at: Vector3, radius: number, n: number, open: number, dark: Color3, glow: Color3, alpha: number, seed: number, bends: number?)
+function S.cracks(d: Draw, at: Vector3, radius: number, n: number, open: number, dark: Color3, glow: Color3, alpha: number, seed: number, bends: number?, thin: number?)
 	if open <= 0 or alpha < 0.02 then
 		return
 	end
@@ -586,7 +586,7 @@ function S.cracks(d: Draw, at: Vector3, radius: number, n: number, open: number,
 		for k = 1, parts do
 			a += (rand(s + k * 2.1) - 0.5) * 0.9
 			local p = last + Vector3.new(math.cos(a), 0, math.sin(a)) * (long / parts)
-			local w = radius * 0.06 * (1.15 - k * 0.9 / parts)
+			local w = radius * 0.06 * (thin or 1) * (1.15 - k * 0.9 / parts)
 			local mid = CFrame.lookAt((last + p) / 2, p)
 			d:box(mid, Vector3.new(w * 2, 0.06, long / parts + w), dark, alpha, "smooth")
 			if glow ~= dark and k < parts then

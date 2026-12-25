@@ -1,5 +1,5 @@
 --!strict
--- Barriers that crack and burst, and bosses dropping in.
+-- Barriers that crack and burst, bosses dropping in, and bosses that have had enough.
 -- Barriers: c.root stands at the foot of the wall and faces the player, c.wide and c.tall are its size.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
@@ -148,7 +148,7 @@ local function enter(d: Draw, t: number, c: Cast)
 	end
 	local late = t - land
 	local gone = 1 - Ease.at(late, 1, 1.5)
-	S.cracks(d, at, 15 * size, 8, Ease.outQuint(Ease.at(late, 0, 0.16)), S.ink, c.color.main, gone, c.seed, 2)
+	S.cracks(d, at, 15 * size, 9, Ease.outQuint(Ease.at(late, 0, 0.16)), S.ink, c.color.main, gone, c.seed, 4, 0.45)
 	S.wave(d, flat(at, 0.3), Ease.at(late, 0, 0.6), 3 * size, 27 * size, 0.7 * size, S.white, 1)
 	S.wave(d, flat(at, 0.2), Ease.at(late, 0, 0.7), 2 * size, 26 * size, 2 * size, c.color.main, 0.1)
 	S.wave(d, flat(at, 0.26), Ease.at(late, 0.14, 0.95), 2 * size, 17 * size, 0.5 * size, c.color.light, 1)
@@ -170,7 +170,79 @@ local function enter(d: Draw, t: number, c: Cast)
 	d:light(at + UP * 4, c.color.light, 40 * size, 3.4 * flash)
 end
 
+-- ───────────── a boss has had enough ─────────────
+-- One blow too many: the ground under it breaks, it staggers, and everything around leans towards it. c.hit: seconds until it roars.
+local function broken(d: Draw, t: number, c: Cast)
+	local size, roar = c.size or 2, c.hit or 1
+	local at = c.to :: Vector3
+	local gone = 1 - Ease.at(t, roar - 0.04, roar + 0.12)
+	S.cracks(d, at, 11 * size, 8, Ease.outQuint(Ease.at(t, 0, 0.14)), S.ink, c.color.light, gone, c.seed, 4, 0.42)
+	S.wave(d, flat(at, 0.3), Ease.at(t, 0, 0.42), 2 * size, 14 * size, 0.6 * size, S.white, 1)
+	d:sparks(at + UP * 4 * size, t, { n = 14, seed = c.seed, color = c.color.light, color2 = c.color.main, speed = 40 * size, spread = 0.8, gravity = 70, size = 0.7 * size, life = 0.6, kind = "box" })
+
+	-- it draws breath, and takes the light with it
+	local breath = Ease.inQuad(Ease.at(t, 0.3, roar)) * gone
+	if breath <= 0 then
+		return
+	end
+	d:disc(flat(at, 0.1), 8.5 * size * breath, S.ink, 0.6 * breath)
+	for k = 0, 2 do
+		local x = Ease.at(t, 0.3 + 0.17 * k, 0.72 + 0.14 * k)
+		if x > 0 and x < 1 then
+			d:ring(flat(at, 0.16 + 0.02 * k), (20 - 15 * Ease.inQuad(x)) * size, 0.34 * size, c.color.main, Ease.bump(x))
+		end
+	end
+	for i = 1, if d.low then 7 else 18 do
+		local s = c.seed + i * 3.3
+		local x = (t * (1.3 + 0.7 * rand(s)) + rand(s + 1)) % 1
+		local a = (i + rand(s + 2)) / 18 * TAU
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		local far = (5 + 19 * (1 - x * x)) * size
+		d:cone(along(at + dir * far + UP * (1 + 8 * rand(s + 3)) * size, -dir), 0.13 * size, (2 + 3 * x) * size, c.color.light, 0.9 * breath * Ease.bump(x))
+	end
+	d:light(at + UP * 5 * size, c.color.main, 26 * size, 1.6 * breath)
+end
+
+-- The roar: the air goes out in rings, the floor in tongues of its colour, and what lay loose flies away from it.
+local function rage(d: Draw, t: number, c: Cast)
+	local size = c.size or 2
+	local at = c.to :: Vector3
+	local chest = at + UP * 5.5 * size
+	local gone = 1 - Ease.at(t, 1.05, 1.6)
+	S.cracks(d, at, 19 * size, 12, Ease.outQuint(Ease.at(t, 0, 0.2)), S.ink, c.color.main, gone, c.seed + 5, 5, 0.34)
+	for k = 0, if d.low then 1 else 3 do
+		local x = Ease.at(t, 0.16 * k, 0.16 * k + 0.6)
+		S.wave(d, flat(at, 0.3 + 0.03 * k), x, 3 * size, (31 - 3 * k) * size, (0.95 - 0.17 * k) * size, if k == 0 then S.white else c.color.light, 1)
+		if x > 0 and x < 1 then -- the same roar in the air
+			d:ring(S.facing(d, c, chest), (3 + 15 * Ease.outQuint(x)) * size, 0.3 * size * (1 - x), c.color.light, 0.7 * (1 - x))
+		end
+	end
+	S.wave(d, flat(at, 0.2), Ease.at(t, 0, 0.8), 2 * size, 29 * size, 3 * size, c.color.main, 0.14)
+	S.flood(d, c, at, t, { n = 13, wide = TAU, from = 5 * size, to = 28 * size, width = 2 * size, facing = CFrame.identity })
+	S.rush(d, c, chest, Ease.at(t, 0, 0.42), 6 * size, 30 * size, 28, c.color.light, 0.9, c.seed)
+	local flash = 1 - Ease.at(t, 0, 0.24)
+	if flash > 0 then
+		S.flare(d, c, chest, 12 * size * flash, 0.5 * size * flash, 0.2, at.Y)
+	end
+	S.puffs(d, c, at, t, { n = 16, bunch = 3, size = 4.4 * size, spread = 19 * size, rise = 4, life = 1.2, color = S.paper:Lerp(c.color.main, 0.25), seed = c.seed, up = 1.4 })
+	S.soft(d, c, t, 0, "embers", at + UP * 2 * size, { n = 60, size = 0.9 * size, colors = { S.white, c.color.light, c.color.main }, wide = Vector3.new(8, 3, 8) * size, speed = { 12 * size, 44 * size }, life = { 0.7, 1.9 }, rise = 9, seed = c.seed })
+	d:sparks(at, t, { n = 18, seed = c.seed + 3, color = STONE_TOP, color2 = STONE:Lerp(c.color.main, 0.35), speed = 44 * size, spread = 0.3, gravity = 62, size = 0.9 * size, life = 1.1, kind = "box", mat = "stone" })
+	d:light(chest, c.color.light, 42 * size, 3.2 * flash + 0.6 * gone)
+end
+
 return {
+	bossBreak = {
+		length = function(c: Cast): number
+			return (c.hit or 1) + 0.12
+		end,
+		draw = broken,
+		cues = { { 0, "sound", "boss.break" }, { 0, "shake", 0.55 }, { 0, "split", 0.6 } },
+	},
+	bossRage = {
+		length = 1.75,
+		draw = rage,
+		cues = { { 0, "sound", "boss.rage" }, { 0, "shake", 1 }, { 0, "split", 0.9 }, { 0.03, "flash", "light" }, { 0.32, "shake", 0.55 } },
+	},
 	barrierCrack = { length = 0.86, draw = crack, cues = { { 0, "sound", "barrier.crack" }, { 0, "shake", 0.3 } } },
 	barrierBreak = {
 		length = 2.25,
