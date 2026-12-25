@@ -67,3 +67,5 @@ TEN = {
 }
 for _who in TEN:  # every grown devil walks with the same heavy step
     TEN[_who]["step"] = ("devil.step", 1.0, 1.0)
+for _who, _pitch in (("deadweight", 0.7), ("halfpast", 1.3), ("strikethrough", 1.5), ("quillflock", 1.2), ("bottomwell", 0.6), ("rimejaw", 1.1), ("snuffwick", 0.85), ("blockquote", 1.0), ("proofglare", 1.6), ("lastword", 1.35)):
+    TEN[_who]["aura"] = ("devil.aura", _pitch, 1.0)  # what burns around the small one

@@ -23,6 +23,10 @@ HEAD = 1.0  # the file starts with one clean tock at 0.5 s: the Studio check use
 
 DONE = json.load(open("uploaded.json"))
 NEW = "bpn-effects-4"
+# Where three of the older endless sounds go round: two points of their closed file at which the wave is the same.
+# At their own ends it jumps a little, and that was a faint tick every four seconds.
+SEAM = {"seal.hum": (38.774, 42.7195), "devil.aura": (345.4427, 349.3524), "forge.boil": (241.4472, 245.05)}
+AIR_SEAM = {"chimewick": (28.5035, 53.5276)}  # the same for the background of a place
 SERIOUS = "bpn-effects-5"  # the voices that were made a second time, see grim.py
 
 
@@ -103,7 +107,8 @@ def main(project):
         new = [name for name in render.names() if name not in cuts]
         if new:
             put("bpn-effects-7", pack(new, "bpn-effects-7"))
-    tracks, places = DONE["music"], DONE["places"]
+    cuts |= {name: [where] for name, where in SEAM.items()}
+    tracks, places = DONE["music"], DONE["places"] | AIR_SEAM
     for name, t in (json.load(open("music67.json")) if os.path.exists("music67.json") else {}).items():
         old = tracks[name]
         if old["file"] != t["file"]:  # the song that is there now plays while the new file is not uploaded
@@ -115,7 +120,7 @@ def main(project):
         sounds[name] = sounds[name] | {"play": sounds[name]["play"] | {"spare": f"old.{name}"}}
     lent = {f"old.{name}" if name in own else name: what for name, what in LENT.items()}
     for name, e in sounds.items():
-        list_ = ", ".join(f"{{ {a:g}, {b:g} }}" for a, b in cuts[name])
+        list_ = ", ".join(f"{{ {sec4(a)}, {sec4(b)} }}" if name in SEAM else f"{{ {a:g}, {b:g} }}" for a, b in cuts[name])
         extra = "".join(f", {k} = {lua(v)}" for k, v in e["play"].items())
         rows[home[name]].append(f"\t{key(name)} = {{ file = \"{home[name]}\", cuts = {{ {list_} }}{extra} }},")
     for name, (other, play) in lent.items():
@@ -124,7 +129,7 @@ def main(project):
             play = same | play | {"volume": round(play["volume"] * same.get("volume", 1), 3), "pitch": round(play["pitch"] * same.get("pitch", 1), 3)}
             play = {k: v for k, v in play.items() if not (k == "volume" and v == 1) and not (k == "pitch" and v == 1)}
         skip = play.pop("skip", 0)  # seconds that are left out at the start of every piece
-        list_ = ", ".join(f"{{ {a + skip:g}, {b:g} }}" for a, b in cuts[other])
+        list_ = ", ".join(f"{{ {sec4(a)}, {sec4(b)} }}" if other in SEAM else f"{{ {a + skip:g}, {b:g} }}" for a, b in cuts[other])
         extra = "".join(f", {k} = {lua(v)}" for k, v in play.items())
         rows[home[other]].append(f"\t{key(name)} = {{ file = \"{home[other]}\", cuts = {{ {list_} }}{extra} }}, -- pieces of {other}")
     part = {file: file.removeprefix("bpn-").replace("-", "") for file in rows}  # bpn-effects-1 is the table effects1
@@ -143,7 +148,7 @@ def main(project):
     for name, t in tracks.items():
         spare = f", spare = {{ file = \"{t['spare']['file']}\", layers = {{ {regions(t['spare'])} }} }}" if "spare" in t else ""
         songs.append(f"\t\t{key(name)} = {{ file = \"{t['file']}\", volume = {t['volume']:g}, place = {lua(t['place'])}, layers = {{ {regions(t)} }}{spare} }},")
-    air = [f"\t\t{key(name)} = {{ {a:g}, {b:g} }}," for name, (a, b) in places.items()]
+    air = [f"\t\t{key(name)} = {{ {sec4(a)}, {sec4(b)} }}," for name, (a, b) in places.items()]
     text = f"""--!strict
 -- Every sound and song by name. All of them are our own, made in code by sounds/*.py, which also writes this file:
 -- change the recipes there, not the numbers here. How to upload the files: sounds/HOW_TO_UPLOAD.md.

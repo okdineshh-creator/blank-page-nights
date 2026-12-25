@@ -44,6 +44,8 @@ Uploading is free. Roblox allows 100 audio uploads in 30 days, or 2,000 with an 
 | `bpn-music-6` | 5:49 | Paperwood and Kiln Deep (calm, fight, boss), the Endless Library |
 | `bpn-music-7` | 6:35 | Saltstair, Kite Reach and Mirrorwinter (calm, fight, boss) |
 
+The folder `upload` also holds `bpn-effects-7.ogg` (6:50) with the voices and blows of your ten devils. You do not need it for the launch. Upload it when the first of them is in the game; until then the game plays similar sounds from the files above.
+
 If a file is missing, the game still runs. Older sounds of ours or Roblox's own plain sounds stand in for it, and Output names the file.
 
 ## Then listen: what nobody has tested yet

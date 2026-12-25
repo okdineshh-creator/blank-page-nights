@@ -6,7 +6,7 @@ import numpy as np
 from devils import deep, feather, fiend, shing, singer
 from dsp import *
 from effects import horns, sound
-from fires import tear
+from fires import endless, tear
 from ice import chirp, cloth, ice
 from loop import choir, crash, drum
 from monsters import cracked, ghosts, grinding, shriek, voices
@@ -907,3 +907,132 @@ def _(r, i):
     """The mouth is closed again, with neat small stitches and a knot."""
     s = 1.5
     return room(mix(s, *many(r, (0, 0.2, 0.4, 0.6, 0.8, 1.0), lambda k: stitch(r, 294 + 37 * k), 0.9), (thump(0.2, 190, 80, 0.02, 0.03, 3), 0.9, 1.22), (pluck(r, 147, 0.26, 0.1, 0.9), 0.8, 1.22), (low(throat(r, curve([(0, 131), (1.1, 98)], 1.1), 1.1, "u", 1.4, 0.4, 0.3), 700) * swell_(1.1, 0.3), 0.35, 0.05)), 0.6, 0.2, 0.5)
+
+
+# ═════════════ What is around them all the time ═════════════
+# The small one floats behind its player for hours: its aura is quiet, goes round and round and has no seam.
+ROUND = 4.0
+
+
+def rounds(s, *parts):
+    """s seconds that go round and round: what still rings at the end rings on at the beginning."""
+    y = mix(2 * s, *parts)
+    return y[: count(s)] + y[count(s) :][: count(s)]
+
+
+def air(sec, *tones):
+    """Tones that end where they began. (frequency in quarters of a hertz, gain, breaths a round)"""
+    t = clock(sec)
+    return sum(g * np.sin(TAU * f * t + k) * (0.65 + 0.35 * np.sin(TAU * q / sec * t + 2.1 * k)) for k, (f, g, q) in enumerate(tones))
+
+
+def comes(s, at, wide=1.6):
+    """Swells once in every round and is silent for the rest: nobody can bear a tone that never ends."""
+    return np.clip(np.cos(np.clip((clock(s) - at + s / 2) % s - s / 2, -wide / 2, wide / 2) * np.pi / wide), 0, 1) ** 1.5
+
+
+def aura(name, wet=(1.2, 0.3, 0.3), loud=-28):
+    def made(make):
+        def recipe(r, i):
+            one = make(r, ROUND)
+            return np.roll(room(np.tile(one, 3), *wet)[2 * len(one) :], count(0.06))  # nothing begins exactly on the seam
+
+        return sound(f"{name}.aura", ROUND, loud, 1, most=1, long=True)(recipe)
+
+    return made
+
+
+@aura("deadweight")
+def _(r, s):
+    """The ground leans towards it. Small stones roll the wrong way."""
+    pebbles = many(r, np.sort(r.uniform(0, s, 5)), lambda k: stone(r, 0.24, r.uniform(0.3, 1.1), 0.5), 1.1)
+    return rounds(s, (air(s, (36.0, 1, 1), (54.25, 0.8, 2), (72.5, 0.45, 1), (102.75, 0.2, 3)), 0.16), (endless(low(tinted(r, s + 0.5, 4), 190)), 0.6), (endless(gravel(r, s + 0.5, 9, 0.1, 0.4)), 1.1), *pebbles)
+
+
+@aura("halfpast", (1.0, 0.24, 0.5), -31)
+def _(r, s):
+    """A clock that is always a little late. The sixth beat has to be waited for."""
+    beats = [(tock(r, 640 if k % 2 == 0 else 480, 0.7), 1.0 if k % 2 == 0 else 0.85, 0.5 * k + (0.14 if k == 5 else 0)) for k in range(8)]
+    teeth = [(tick(r, 5200, 0.0008), 0.2, 0.125 * k) for k in range(32) if k not in (21, 22)]
+    return rounds(s, *beats, *teeth, (air(s, (110.0, 0.8, 1), (164.75, 0.5, 2), (1318.5, 0.12, 1), (1975.5, 0.08, 3)), 0.07))
+
+
+@aura("strikethrough", (1.6, 0.32, 0.7), -30)
+def _(r, s):
+    """Blades that hang in the air and sing when they pass each other."""
+    passing = [(shing(r, f, 1.4, 0.5) * curve([(0, 0), (0.35, 1), (1.4, 0, 1)], 1.4), 0.5, t) for f, t in ((1480, 0.7), (1760, 2.6))]
+    return rounds(s, (air(s, (1174.75, 0.10, 1), (1181.25, 0.10, 2), (2637.0, 0.03, 1)) * comes(s, 0.9, 2.2), 0.5), (air(s, (1318.5, 0.09, 1), (1325.0, 0.09, 2)) * comes(s, 2.9, 1.8), 0.5), (air(s, (73.5, 0.2, 1), (110.25, 0.12, 2)), 0.5), (endless(band(white(r, s + 0.5), 5200, 3)) * (0.6 + 0.4 * np.sin(TAU * 0.25 * clock(s))), 0.25), *passing)
+
+
+@aura("quillflock", (0.9, 0.24, 0.4))
+def _(r, s):
+    """Something large settles its feathers. Far behind it a raven answers."""
+    folds = [(feather(r, 0.5, swell_(0.5, 0.35)), g, t) for t, g in ((0.2, 0.7), (0.55, 0.5), (1.9, 0.8), (3.05, 0.6))]
+    return rounds(s, *folds, (endless(low(tinted(r, s + 0.5, 3), 420)), 0.25), (low(rattle(r, 0.5, 24, 760) * swell_(0.5, 0.3), 1500), 0.5, 1.25), (low(caw(r, 0.34, 430, 1.0), 900), 0.42, 2.7), (air(s, (82.5, 0.8, 1), (98.0, 0.5, 2)), 0.07))
+
+
+@aura("bottomwell", (2.4, 0.42, 0.25))
+def _(r, s):
+    """Drops that fall for a long time, into something that swallows."""
+    drips = [(drop(r, f, 0.14, 1.7, 0.03), g, t) for f, g, t in ((620, 1.0, 0.3), (470, 0.85, 1.15), (780, 0.8, 1.36), (540, 1.0, 2.5), (410, 0.9, 3.4))]
+    return rounds(s, *drips, (endless(bubbles(r, s + 0.5, 7, 150, 520)), 0.9), (endless(low(tinted(r, s + 0.5, 4), 240) * (0.7 + 0.3 * drift(r, s + 0.5, 0.8))), 0.45), (air(s, (49.0, 1, 1), (61.75, 0.6, 2), (98.0, 0.3, 1)), 0.12))
+
+
+@aura("rimejaw", (1.0, 0.24, 0.65))
+def _(r, s):
+    """Frost grows over everything near it, and now and then it grinds its teeth."""
+    return rounds(s, (endless(icing(r, s + 0.5, 17, 6600)), 1.0), (endless(gale(r, s + 0.5, 620, 0.6, 1.4, 2)), 0.45), *[(p[0], 0.5 * p[1], p[2]) for p in crunching(r, (1.35, 1.5, 3.3), 0.9)], (air(s, (73.5, 1, 1), (98.0, 0.7, 2), (147.0, 0.35, 1), (1174.75, 0.12, 3)), 0.09))
+
+
+@aura("snuffwick", (1.3, 0.3, 0.3))
+def _(r, s):
+    """A flame with no light in it. Now and then a wick goes out somewhere."""
+    x = s + 0.5
+    flame = blackfire(r, x, 0.62 + 0.38 * np.clip(drift(r, x, 5), -1, 1), 230)
+    return rounds(s, (endless(flame), 0.9), (puff(r, 0.5, 3000), 0.5, 1.2), (puff(r, 0.5, 3600), 0.4, 3.1), (air(s, (65.5, 1, 1), (78.0, 0.6, 2), (98.0, 0.45, 1)), 0.09))
+
+
+@aura("blockquote", (0.5, 0.18, 0.5))
+def _(r, s):
+    """Blocks move from here to there. It counts them."""
+    places_ = ((0.0, 0), (0.5, 3), (0.75, 1), (1.5, 4), (1.625, 2), (2.25, 5), (3.0, 0), (3.125, 3), (3.5, 1))
+    steps = [(cube(r, GRID[k] * 0.75, 1.1), 0.9, t) for t, k in places_]
+    hold = np.repeat(np.array([1, 0.55, 0.85, 0.35, 1, 0.7, 0.45, 0.8]), count(0.5))[: count(s)]
+    hum = air(s, (55.0, 1, 0), (82.5, 0.6, 0), (110.0, 0.35, 0), (220.0, 0.1, 0)) * low(np.tile(hold, 3), 40)[count(s) : 2 * count(s)]
+    return rounds(s, *steps, (hum, 0.12))
+
+
+@aura("proofglare", (1.8, 0.34, 0.5), -30)
+def _(r, s):
+    """Many eyes, and you hear when they blink."""
+    lids = [(lid(r, z), g, t) for z, g, t in ((0.8, 0.6, 0.6), (0.7, 0.45, 0.72), (1.1, 0.55, 2.35), (0.75, 0.4, 3.4))]
+    return rounds(s, *lids, (air(s, (440.0, 0.16, 1), (443.25, 0.16, 2), (466.25, 0.13, 1), (469.0, 0.13, 3), (659.25, 0.05, 2)) * comes(s, 1.6, 2.6), 0.6), (air(s, (55.0, 0.16, 1), (58.25, 0.12, 1)), 0.6), (endless(band(white(r, s + 0.5), 900, 2)), 0.12))
+
+
+@aura("lastword", (1.2, 0.28, 0.5))
+def _(r, s):
+    """It is never quite silent. If you listen, it stops at the word you need."""
+    x = s + 0.5
+    a = curve([(0, 0.8), (1.6, 1), (2.5, 0.9), (2.62, 0.05), (3.1, 0.05), (3.3, 0.8), (x, 0.8)], x)
+    return rounds(s, (endless(whispers(r, x, 15, a, 1.0)), 1.6), (stitch(r, 392), 0.45, 2.75), (air(s, (87.25, 0.8, 1), (123.5, 0.5, 2)), 0.05))
+
+
+# The great one walks beside its player for the whole fight. One step of each, light enough to be heard a thousand times.
+
+
+def tread(name, make):
+    @sound(f"{name}.step", 0.42, -18.5, 2, most=2, gap=0.08)
+    def _(r, i):
+        return room(mix(0.42, (thump(0.36, 150 - 12 * i, 44, 0.03, 0.05, 3), 0.8), *make(r, i)), 0.5, 0.18, 0.35)
+
+
+tread("deadweight", lambda r, i: [(boom(r, 0.4, 140, 30, 0.07, 4, 1500), 0.9), (stone(r, 0.3, 3.4, 0.7), 0.7), (gravel(r, 0.36, 60, 0.1, 0.4) * gone(0.36), 0.6, 0.03)])
+tread("halfpast", lambda r, i: [(wood(r, 300 + 40 * i, 0.2, 0.03, 1), 0.7), (tock(r, 640 - 160 * i, 0.8), 0.7, 0.07)])
+tread("strikethrough", lambda r, i: [(clank(r, 1250 + 160 * i, 0.3, 0.16, 0.8), 0.22, 0.04), (slice_(r, 0.12, 2200, 5200, 0.3), 0.3, 0.02), (stone(r, 0.2, 1.4, 0.8), 0.6)])
+tread("quillflock", lambda r, i: [(feather(r, 0.34, swell_(0.34, 0.3)), 0.8), (snap(r, 0.12, 2300 + 300 * i, 0.5), 0.35, 0.01), (snap(r, 0.12, 2700, 0.4), 0.3, 0.035)])
+tread("bottomwell", lambda r, i: [(blob(r, 0.26, 420 - 60 * i, 80, 1.2), 0.9), (splash(r, 0.3, 0.7), 0.5, 0.01), (drop(r, 520, 0.1, 1.6, 0.02), 0.25, 0.24)])
+tread("rimejaw", lambda r, i: [(p[0], 0.7 * p[1], p[2]) for p in crunching(r, (0, 0.05), 1.3)] + [(stone(r, 0.3, 2.6, 0.9), 0.5)])
+tread("snuffwick", lambda r, i: [(sizzle(r, 0.34, curve([(0, 260), (0.34, 20)], 0.34)), 0.5, 0.02), (band(white(r, 0.3), 620, 1) * fall(0.3, 0.05), 0.5), (wood(r, 190 + 20 * i, 0.2, 0.04, 0.7), 0.4)])
+tread("blockquote", lambda r, i: [(cube(r, GRID[i * 2] * 0.6, 1.9), 1.0), (cube(r, GRID[3 + i], 1.0), 0.4, 0.125)])
+tread("proofglare", lambda r, i: [(cloth(r, 0.36, swell_(0.36, 0.3)), 0.8), (lid(r, 1.0), 0.28, 0.12), (stone(r, 0.2, 1.8, 0.4), 0.45)])
+tread("lastword", lambda r, i: [(rustle(r, 0.3, 130, 0.8) * gone(0.3), 0.6), (whispers(r, 0.34, 14, gone(0.34)), 0.35, 0.06), (stone(r, 0.2, 1.6, 0.5), 0.5)])

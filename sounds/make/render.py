@@ -38,6 +38,10 @@ tollwing.knell tollwing.screech cairnhorn.quake cairnhorn.stones hollowstag.antl
 duskwyrm.dusk duskwyrm.breath duskwyrm.claw duskwyrm.tail""".split())
 
 
+# The older ones that go round and round are in closed files and stay as they are.
+ROUND = {f"{who}.aura" for who in ("deadweight", "halfpast", "strikethrough", "quillflock", "bottomwell", "rimejaw", "snuffwick", "blockquote", "proofglare", "lastword")}
+
+
 def one(job):
     name, i = job
     e = names()[name]
@@ -51,7 +55,10 @@ def one(job):
     if name in SHARP:  # it is played on the moment of a blow, so it begins there
         start = HITS.get(name) or onset(x)[0]
         x = x[int(max(0, start - EARLY) * dsp.SR) :]
-    x = dsp.level(dsp.carry(x), e["loud"])
+    if name in ROUND:  # it follows itself, so the filters see it three times in a row and the middle one is kept
+        x = dsp.level(dsp.carry(np.tile(x, 3)), e["loud"])[len(x) : 2 * len(x)]
+    else:
+        x = dsp.level(dsp.carry(x), e["loud"])
     if not e["play"].get("long"):  # those have to fit their own beginning
         x = dsp.edges(x, 0.0006, min(0.03, len(x) / dsp.SR * 0.12))
     os.makedirs("out/takes", exist_ok=True)
