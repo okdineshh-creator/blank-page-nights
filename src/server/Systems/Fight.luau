@@ -433,6 +433,22 @@ local function recall(self: Fight, f: Fighter)
 	end
 end
 
+-- A long move of a beast (busy and grip in Types.Attack): its basics wait until it is through, and nobody walks out of it.
+-- Whoever is already swinging finishes the swing first.
+local function seize(self: Fight, f: Fighter, attack: Attack, target: Foe)
+	local now = self.now
+	if attack.busy then
+		f.beastAt = max(f.beastAt, now + attack.busy)
+	end
+	if attack.grip then
+		for _, foe in self.foes do
+			if foe.kind ~= "barrier" and gap(foe.x, foe.z, target.x, target.z) - foe.body <= (attack.radius or 0) then
+				foe.stunUntil = max(foe.stunUntil, now + attack.grip * (if foe.boss then F.bossStun else 1))
+			end
+		end
+	end
+end
+
 -- One press of a button. Returns true if something was cast. alone = nobody pressed, book or beast did it by themselves
 function Fight.cast(self: Fight, id: number, slot: string, wanted: number?, alone: boolean?): boolean
 	local f = self.fighters[id]
@@ -490,6 +506,9 @@ function Fight.cast(self: Fight, id: number, slot: string, wanted: number?, alon
 		f.step, f.stepAt = step, now
 	else
 		f.busyUntil = now + C.between
+	end
+	if slot == "special" then
+		seize(self, f, attack, target)
 	end
 	launch(self, {
 		fighter = f, attack = attack, source = source, target = target, heavy = step == 3, ultimate = slot == "ultimate", hitAt = now + lead,
