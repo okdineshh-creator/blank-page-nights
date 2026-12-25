@@ -9,7 +9,7 @@ local Tier = require(script.Parent.Shared.Tier)
 local Ease, Blaze, Legs = Kit.Ease, Kit.Blaze, Kit.Legs
 
 local hex = Color3.fromHex
-local EMBER, SPARK, ASH, ASH_DARK = hex("FF7A22"), hex("FFD08A"), hex("8C857D"), hex("5A5550")
+local EMBER, SPARK, ASH, ASH_DARK = hex("FF7A22"), hex("FFD08A"), hex("6A645E"), hex("3A3734")
 local PUFF, PUFF_FADE = { hex("5A5550"), hex("8C857D"), hex("B0A89E") }, { 0.9, 0.8, 0.5, 0 }
 local GLOW: any = { mat = "neon", shadow = false, line = false }
 
@@ -342,14 +342,18 @@ return function(s: Kit.Builder)
 	})
 
 	-- ───── ash, sparks and the match ─────
-	-- the heap it comes from and goes back to. on: how large it is
+	-- the heap it comes from and goes back to: lumps of ash, the last ones on top. on: how large it is
 	local function heap(d: Kit.Draw, at: Vector3, on: number)
 		if on <= 0.02 then
 			return
 		end
-		for i = 0, 3 do
-			local wide = (3.4 - 0.8 * i) * (0.4 + 0.6 * on)
-			d:ball(CFrame.new(at + Vector3.new(0.14 * math.sin(i * 3), 0.24 * i * on, 0.12 * math.cos(i * 2))) * CFrame.Angles(0.05 * i, i * 1.3, 0.04), Vector3.new(wide, (0.6 + 0.12 * i) * on, wide * 0.9), if i % 2 == 0 then ASH_DARK else ASH, 1, "sand")
+		d:ball(CFrame.new(at), Vector3.new(3.4, 0.5, 3.1) * on, ASH_DARK, 1, "sand")
+		local lumps = if d.low then 6 else 12
+		for i = 1, lumps do
+			local a, far = i * 2.4, math.sqrt((lumps - i) / lumps)
+			local size = 0.66 + 0.44 * Ease.rand(i * 5)
+			local spot = at + Vector3.new(math.cos(a) * 1.25 * far, (0.86 - 0.7 * far) * on, math.sin(a) * 1.15 * far)
+			d:box(CFrame.new(spot) * CFrame.Angles(i, a, i * 0.7), Vector3.new(size, size * 0.7, size * 0.86) * on, if i % 3 == 0 then ASH else ASH_DARK, 1, "sand")
 		end
 		for i = 1, if d.low then 3 else 9 do
 			local a = i * 2.4

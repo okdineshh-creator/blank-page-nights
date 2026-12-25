@@ -11,7 +11,8 @@ local Ease = Kit.Ease
 type D = Kit.Draw
 
 local hex = Color3.fromHex
-local PALE, GREEN, DEEP, STONE, STONE_DARK, EARTH = hex("E8F8D8"), hex("8FD97C"), hex("3F7A3A"), hex("94978F"), hex("72766E"), hex("4A4336")
+local PALE, GREEN, VEIN, DEEP = hex("E8F8D8"), hex("8FD97C"), hex("4E8F46"), hex("3F7A3A")
+local STONE, STONE_DARK, EARTH, CRACK = hex("5E625E"), hex("454945"), hex("4A4336"), hex("241E19")
 local TONE: G.Blow = { hot = PALE, light = GREEN, main = DEEP, deep = EARTH, points = 4, sparks = 6, dust = true }
 local CUT = { { hex("2F5A2C"), hex("6DB85E"), hex("2F5A2C") }, { hex("CDEFBE"), hex("FFFFFF"), hex("CDEFBE") } }
 local BONE, SHADE = { hex("8F8269"), hex("D6CAB0"), hex("F4ECD9") }, { hex("4A4336"), hex("6E6452"), hex("8F8269") }
@@ -100,7 +101,7 @@ local function ribcage(d: D, t: number, c: any)
 	local flat = Vector3.new(mid.X - home.X, 0, mid.Z - home.Z)
 	local way = if flat.Magnitude > 1 then flat.Unit else c.root.LookVector
 	-- the floor already knows
-	S.cracks(d, mid + UP * 0.1, r * 0.95, if d.low then 5 else 9, Ease.smooth(Ease.at(t, c.hit * 0.3, c.hit)), EARTH, GREEN, 1 - Ease.at(h, 0.9, 1.4), 3)
+	S.cracks(d, mid + UP * 0.1, r * 0.95, if d.low then 5 else 9, Ease.smooth(Ease.at(t, c.hit * 0.3, c.hit)), CRACK, VEIN, 1 - Ease.at(h, 0.9, 1.4), 3)
 	if h < 0 then
 		d:light(mid + UP, GREEN, r * 1.6, 1.4 * Ease.at(t, c.hit * 0.4, c.hit))
 		return
@@ -160,7 +161,7 @@ Bonecrawler["bonecrawler.ultimate"] = {
 		local dir = Steps.toward(c, mid)
 		local h = t - HIT
 		local gone = 1 - Ease.at(h, 0.5, 0.85)
-		S.cracks(d, mid + UP * 0.1, 15, if d.low then 6 else 13, Ease.smooth(Ease.at(t, 0.26, 0.6)), EARTH, GREEN, gone, 5)
+		S.cracks(d, mid + UP * 0.1, 15, if d.low then 6 else 13, Ease.smooth(Ease.at(t, 0.26, 0.6)), CRACK, VEIN, gone, 5, 5)
 		-- the floor breaks open behind them
 		local rise = t - 0.46
 		if rise >= 0 then
@@ -190,7 +191,7 @@ Bonecrawler["bonecrawler.ultimate"] = {
 		local mid = Vector3.new(f.Position.X, S.ground(c, f.Position, 0).Y, f.Position.Z)
 		local long = if depth then depth.after else 2.4
 		local on = 1 - Ease.at(t, long - 0.8, long)
-		S.cracks(d, mid + UP * 0.1, 13, if d.low then 5 else 10, 1, EARTH, GREEN, on, 5)
+		S.cracks(d, mid + UP * 0.1, 13, if d.low then 5 else 10, 1, CRACK, VEIN:Lerp(CRACK, Ease.at(t, 0.1, 1.1)), on, 5, 5) -- the green goes out, the cracks stay
 		for i = 1, if d.low then 4 else 9 do
 			local a = i * 2.4
 			local out = Vector3.new(math.cos(a), 0, math.sin(a))
@@ -230,7 +231,7 @@ Bonecrawler["bonecrawler.wild3"] = {
 		local mid = S.ground(c, S.hit(c, 1).at, 0).Position
 		local r = c.attack.radius or 12
 		local h = t - c.hit
-		S.cracks(d, mid + UP * 0.1, r, if d.low then 6 else 11, Ease.smooth(Ease.at(t, c.hit * 0.3, c.hit)), EARTH, GREEN, 1 - Ease.at(h, 0.9, 1.4), 6)
+		S.cracks(d, mid + UP * 0.1, r, if d.low then 6 else 11, Ease.smooth(Ease.at(t, c.hit * 0.3, c.hit)), CRACK, VEIN, 1 - Ease.at(h, 0.9, 1.4), 6)
 		if h >= 0 then
 			Blow.land(d, mid + UP * 0.05, h, r * 0.8, "stone", 8)
 			ring(d, mid, r * 0.6, h, 9, 3, 4)

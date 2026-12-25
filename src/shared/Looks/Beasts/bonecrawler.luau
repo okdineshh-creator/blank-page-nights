@@ -9,12 +9,12 @@ local Tier = require(script.Parent.Shared.Tier)
 local Ease, Legs = Kit.Ease, Kit.Legs
 
 local hex = Color3.fromHex
-local GREEN, STONE, STONE_DARK = hex("8FD97C"), hex("8A9088"), hex("5E655F")
+local GREEN, STONE, STONE_DARK = hex("8FD97C"), hex("474C51"), hex("363B40")
 local FLAME, FLAME_FADE = { hex("4E9A48"), hex("8FD97C"), hex("DCFFC8") }, { 1, 0.9, 0.5, 0 }
 local GLOW: any = { mat = "neon", shadow = false, line = false }
 
 return function(s: Kit.Builder)
-	s:palette({ bone = "A99B80", old = "83765F", dark = "4E473C", stone = "555B60", block = "3E444A", moss = "5C6E34", glow = "7CCB69", hot = "D2F7BE", void = "14160F" })
+	s:palette({ bone = "A39B8B", old = "7C7466", dark = "4E473C", stone = "474C51", block = "363B40", moss = "5C6E34", glow = "7CCB69", hot = "D2F7BE", void = "14160F" })
 	s:grain({ bone = "limestone", old = "limestone", dark = "basalt", stone = "granite", block = "granite" })
 	s.info.side = 0.66
 

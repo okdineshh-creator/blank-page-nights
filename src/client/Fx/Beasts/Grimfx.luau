@@ -5,7 +5,7 @@ local Kit = require(Shared.Kit)
 local Letters = require(Shared.Looks.Areas.Letters)
 local S = require(script.Parent.Parent.Common.Shapes)
 local Steps = require(script.Parent.Steps)
-local Ease, Draw, Blaze = Kit.Ease, Kit.Draw, Kit.Blaze
+local Ease, Blaze = Kit.Ease, Kit.Blaze
 type D = Kit.Draw
 
 local UP = Vector3.new(0, 1, 0)

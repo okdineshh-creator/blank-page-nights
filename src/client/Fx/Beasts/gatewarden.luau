@@ -5,7 +5,7 @@ local Kit = require(game:GetService("ReplicatedStorage").Shared.Kit)
 local S = require(script.Parent.Parent.Common.Shapes)
 local Steps = require(script.Parent.Steps)
 local G = require(script.Parent.Grimfx)
-local Ease, Draw = Kit.Ease, Kit.Draw
+local Ease = Kit.Ease
 type D = Kit.Draw
 
 local hex = Color3.fromHex

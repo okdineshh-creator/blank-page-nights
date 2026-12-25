@@ -193,8 +193,18 @@ return function(s: Kit.Builder)
 		bar(s, h, { side * 0.32, -0.23, -1.5 }, { side * -0.18, -0.2, -3.25 }, 0.52, 0.4, "hide", nil, { 0, 1, 0 })
 		bar(s, h, { side * 0.6, -0.3, 0.2 }, { side * 0.5, -0.3, -1.8 }, 0.2, 0.56, "steel", nil, { 0, 1, 0 })
 		bar(s, h, { side * 0.52, -0.3, -1.7 }, { side * 0.08, -0.26, -3.1 }, 0.18, 0.48, "plate", nil, { 0, 1, 0 })
-		bar(s, h, { side * 0.72, -0.18, 0.1 }, { side * 0.62, -0.18, -1.7 }, 0.07, 0.06, "glow", neon, { side, 0, 0 })
-		bar(s, h, { side * 0.6, -0.16, -1.8 }, { side * 0.2, -0.14, -3.0 }, 0.06, 0.06, "glow", neon2, { side, 0, 0 })
+		-- lava breaks out between its plates, never in a straight line
+		local crack = { { 0.74, -0.46, 0.16 }, { 0.72, -0.12, -0.2 }, { 0.7, -0.34, -0.62 }, { 0.68, -0.1, -0.98 }, { 0.65, -0.36, -1.42 }, { 0.62, -0.14, -1.78 } }
+		for i = 1, #crack - 1 do
+			local p, q = crack[i], crack[i + 1]
+			bar(s, h, { side * p[1], p[2], p[3] }, { side * q[1], q[2], q[3] }, if i % 2 == 0 then 0.09 else 0.055, 0.06, if i % 2 == 0 then "glow" else "ember", if i % 2 == 0 then neon else neon2, { side, 0, 0 })
+		end
+		bar(s, h, { side * 0.6, -0.36, -1.84 }, { side * 0.42, -0.12, -2.3 }, 0.06, 0.06, "glow", neon2, { side, 0, 0 })
+		bar(s, h, { side * 0.42, -0.12, -2.3 }, { side * 0.2, -0.3, -2.95 }, 0.045, 0.06, "ember", neon2, { side, 0, 0 })
+		for i = 0, 2 do -- plates that lie over each other like tiles
+			local z = 0.05 - 0.7 * i
+			cut(s, h, { side * (0.74 - 0.04 * i), 0.02, z - 0.55 }, { side * (0.74 - 0.04 * i), -0.62, z - 0.45 }, { side * (0.86 - 0.04 * i), -0.34, z + 0.4 }, 0.09, if i % 2 == 0 then "steel" else "plate", two)
+		end
 		for i = 0, 3 do
 			local x, z = side * (0.68 - 0.06 * i), -0.2 - 0.62 * i
 			cut(s, h, { x, -0.02, z }, { x, -0.52, z }, { x + side * 0.26, -0.4, z + 0.75 }, 0.17, if i % 2 == 0 then "horn" else "plate", if i > 1 then two else nil)

@@ -3,7 +3,7 @@
 -- Habit: it stands without breathing. Every few minutes one breath comes out of the ribs, and the floor turns white.
 local Kit = require(script.Parent.Parent.Parent.Kit)
 local Grim = require(script.Parent.Shared.Grim)
-local Ease, Legs = Kit.Ease, Kit.Legs
+local Ease = Kit.Ease
 
 local ICE, GLOW, PALE, DEEP = Color3.fromHex("9FE8FF"), Color3.fromHex("6FD0FF"), Color3.fromHex("F2FDFF"), Color3.fromHex("3C7FB8")
 
