@@ -155,14 +155,14 @@
 "t": 7.5,
 "beat": 18.75,
 "kind": "cut",
-"what": "spell: water, the hand goes up"
+"what": "spell: a whirlwind, the hand goes up"
 },
 {
 "n": 234,
 "t": 7.8,
 "beat": 19.5,
 "kind": "blow",
-"what": "spell: water strikes"
+"what": "spell: a whirlwind strikes"
 },
 {
 "n": 243,
@@ -211,14 +211,14 @@
 "t": 9.9,
 "beat": 24.75,
 "kind": "cut",
-"what": "spell: glass, the hand goes up"
+"what": "spell: paper cranes, the hand goes up"
 },
 {
 "n": 306,
 "t": 10.2,
 "beat": 25.5,
 "kind": "blow",
-"what": "spell: glass strikes"
+"what": "spell: paper cranes strikes"
 },
 {
 "n": 315,

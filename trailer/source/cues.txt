@@ -21,16 +21,16 @@ picture  second   beat   kind  what
   192    6.400   16.00  cut   the last grimoire stands still and opens: this one is yours
   207    6.900   17.25  cut   spell: fire, the hand goes up
   216    7.200   18.00  blow  spell: fire strikes
-  225    7.500   18.75  cut   spell: water, the hand goes up
-  234    7.800   19.50  blow  spell: water strikes
+  225    7.500   18.75  cut   spell: a whirlwind, the hand goes up
+  234    7.800   19.50  blow  spell: a whirlwind strikes
   243    8.100   20.25  cut   spell: ice, the hand goes up
   252    8.400   21.00  blow  spell: ice strikes
   261    8.700   21.75  cut   spell: lightning, the hand goes up
   270    9.000   22.50  blow  spell: lightning strikes
   279    9.300   23.25  cut   spell: a bell of sound, the hand goes up
   288    9.600   24.00  blow  spell: a bell of sound strikes
-  297    9.900   24.75  cut   spell: glass, the hand goes up
-  306   10.200   25.50  blow  spell: glass strikes
+  297    9.900   24.75  cut   spell: paper cranes, the hand goes up
+  306   10.200   25.50  blow  spell: paper cranes strikes
   315   10.500   26.25  cut   forge: the emblem falls into the bowl
   315   10.500   26.25  word  "Forge your beast"
   318   10.600   26.50  blow  it sizzles

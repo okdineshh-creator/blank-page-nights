@@ -34,7 +34,7 @@ cut('hook',[130,131,132,133],'four pictures of ink: white, black, red, black. Th
 w=now(); L=[7,6,5,5,4,4,4,3,3,3,3,3,3,3]
 for j,n in enumerate(L): cut(f'c_{j:02d}',r(0,n-1),f'grimoire {j+1} of 15 (they go by faster and faster)',kick=.6)
 cut('c_14',r(0,14),'the last grimoire stands still and opens: this one is yours',kick=1.3); word('choose','"Choose your grimoire"',w,now()-w)
-for e,t in (('fire','fire'),('water','water'),('frost','ice'),('storm','lightning'),('sound','a bell of sound'),('glass','glass')): cut('s_'+e,r(1,18),f'spell: {t}, the hand goes up',hits={10:f'spell: {t} strikes'})
+for e,t in (('fire2','fire'),('air','a whirlwind'),('frost','ice'),('storm','lightning'),('sound','a bell of sound'),('paper','paper cranes')): cut('s_'+e,r(1,18),f'spell: {t}, the hand goes up',hits={10:f'spell: {t} strikes'})
 # ---------------------------------------------------------------- 3. forge your beast
 w=now(); cut('forge',r(40,52),'forge: the emblem falls into the bowl',hits={43:'it sizzles'},sat=1.05); cut('forge',r(130,142),'forge: the next emblem',hits={130:'it sizzles',138:'the last one'},sat=1.05); cut('forge',r(236,249),'forge: the bellows',hits={241:'the bellows push'},sat=1.05)
 word('forge','"Forge your beast"',w,now()-w)
@@ -44,14 +44,14 @@ cut('forge',r(534,563)[::5]+r(541,563)[-18:],'forge: the seams crack, light shoo
 cut('forge',[564,565,566,567,568,568,569,569,570,571,571,572,573,573,574,574,575,576,576,577,578,578,579,580,581],'forge: TOTAL SILENCE, everything stands still',sat=1.05)
 cut('forge',r(582,635),'forge: it bursts, the Gatewarden stands in it',hits={582:'THE BURST, the greatest blow of the first half',620:'the Gatewarden roars'},sat=1.05)
 # ---------------------------------------------------------------- 4. unleash it: nine ultimates, every one with a picture of ink on the beat
-w=now(); cut('u_gatewarden',r(55,60)+[61]*3+r(62,68),'ultimate: Gatewarden (rank S, stone and iron)',hits={61:'ink: its fists'}); cut('u_shardtail',r(41,48)+[49]*3+r(50,58),'ultimate: Shardtail (glass)',hits={49:'ink: glass'}); 
+w=now(); cut('u_gatewarden',r(55,60)+[61]*3+r(62,68),'ultimate: Gatewarden (rank S, stone and iron)', push=(1.0,1.2,.52,.78),hits={61:'ink: its fists'}); cut('u_shardtail',r(41,48)+[49]*3+r(50,58),'ultimate: Shardtail (glass)', push=(1.0,1.34,.46,.72),hits={49:'ink: glass'}); 
 word('unleash','"Unleash it"',w,now()-w)
-cut('u_drownlight',[55]*3+r(56,66),'ultimate: Drownlight (deep water)',hits={55:'ink: the water falls'}); cut('u_veilstalker',r(45,48)+[49,49,50]+r(51,58),'ultimate: Veilstalker (shadow, claws)',hits={49:'ink: claws'})
-cut('u_hellmaw',r(42,48)+[49,49,50]+r(51,53),'ultimate: Hellmaw (fire)',hits={49:'ink: the bite'}); cut('u_hellmaw',r(69,76),'Hellmaw: the ground erupts',hits={69:'eruption'},kick=1.6)
-cut('u_hollowstag',r(27,41),'ultimate: Hollow Stag (winter), it comes'); cut('u_hollowstag',r(58,70)+[71]*3+r(72,80),'Hollow Stag: a crown of ice grows',hits={71:'ink: the ice breaks'})
-cut('u_archdrake',r(37,50),'ultimate: Archfiend Drake (a sun of fire), it rises'); cut('u_archdrake',r(57,60)+[61,61,62,62,63]+r(63,75)+[76,76,77,78],'Archfiend Drake: the sun falls',hits={61:'ink: the sun hits the ground',76:'ink: it stands in the fire'})
-cut('u_colossus',r(42,54),'ultimate: Colossus (rock and lava), it stands up'); cut('u_colossus',[60]+[61]*4+r(62,75)+[76,76]+r(77,82),'Colossus: both fists',hits={61:'ink: both fists',76:'ink: once more'})
-cut('u_duskwyrm',r(28,50),'ultimate: Duskwyrm (night), the moon goes dark',gain=1.25); cut('u_duskwyrm',r(62,66)+[67]*4+r(68,81)+[82]*3+[83,83,84,84,84],'Duskwyrm: the night falls',hits={67:'ink: the night falls',82:'ink: it closes'},gain=1.25,white=3)
+cut('u_drownlight',[55]*3+r(56,66),'ultimate: Drownlight (deep water)', push=(1.45,1.2,.50,.74),hits={55:'ink: the water falls'}); cut('u_veilstalker',r(45,48)+[49,49,50]+r(51,58),'ultimate: Veilstalker (shadow, claws)', push=(1.12,1.4,.5,.70),hits={49:'ink: claws'})
+cut('u_hellmaw',r(42,48)+[49,49,50]+r(51,53),'ultimate: Hellmaw (fire)', push=(1.0,1.15,.5,.5),hits={49:'ink: the bite'}); cut('u_hellmaw',r(69,76),'Hellmaw: the ground erupts', push=(1.18,1.0,.5,.6),hits={69:'eruption'},kick=1.6)
+cut('u_hollowstag',r(27,41),'ultimate: Hollow Stag (winter), it comes',push=(1.0,1.12,.5,.4)); cut('u_hollowstag',r(58,70)+[71]*3+r(72,80),'Hollow Stag: a crown of ice grows', push=(1.5,1.22,.46,.66),hits={71:'ink: the ice breaks'})
+cut('u_archdrake',r(37,50),'ultimate: Archfiend Drake (a sun of fire), it rises',push=(1.0,1.12,.5,.4)); cut('u_archdrake',r(57,60)+[61,61,62,62,63]+r(63,75)+[76,76,77,78],'Archfiend Drake: the sun falls', push=(1.2,1.0,.5,.7),hits={61:'ink: the sun hits the ground',76:'ink: it stands in the fire'})
+cut('u_colossus',r(42,54),'ultimate: Colossus (rock and lava), it stands up',push=(1.0,1.1,.5,.55)); cut('u_colossus',[60]+[61]*4+r(62,75)+[76,76]+r(77,82),'Colossus: both fists', push=(1.15,1.0,.42,.72),hits={61:'ink: both fists',76:'ink: once more'})
+cut('u_duskwyrm',r(28,50),'ultimate: Duskwyrm (night), the moon goes dark', push=(1.16,1.0,.5,.56),gain=1.25); cut('u_duskwyrm',r(62,66)+[67]*4+r(68,81)+[82]*3+[83,83,84,84,84],'Duskwyrm: the night falls', push=(1.0,1.14,.36,.72),hits={67:'ink: the night falls',82:'ink: it closes'},gain=1.25,white=3)
 # ---------------------------------------------------------------- 5. six lands, twelve bosses
 w=now()
 for id,t in (('chimewick','the bell town at evening'),('paperwood','the paper forest'),('kilnDeep','the red kiln valley'),('saltstair','the white sea stairs'),('kiteReach','the land of kites'),('mirrorwinter','the mirror winter, snow')): cut('f_'+id,r(0,17),f'land: {t}, low flight over the road',hits={10:'the wave of enemies is struck',16:'the barrier bursts, straight through it'},kick=0)
@@ -68,7 +68,7 @@ cut('payoff',r(0,4)+[4]+r(5,46),'back to the hook: the bell lands beside the pla
 cut('payoff',[45,46,44,46],'four pictures of ink, then nothing',ink=[1,0,2,0])
 # ---------------------------------------------------------------- 7. the devil heard you
 black(18,'black, dead silence'); w=now(); black(66,'black, words only'); word('devil','"The devil heard you" (whisper, breath)',w,66); black(6,'black')
-for id,n,z in (('deadweight',18,1.62),('halfpast',12,1.7),('strikethrough',12,1.7),('quillflock',9,1.8),('bottomwell',9,1.85),('rimejaw',6,1.9),('snuffwick',6,2.0),('blockquote',6,2.0),('proofglare',6,2.1),('lastword',6,2.2)): cut('eye_'+id,r(61,61+n-1),f'eye of {id} opens (faster and faster)',eye=z)
+for id,n,z in (('deadweight',18,1.62),('halfpast',12,1.7),('strikethrough',12,1.7),('quillflock',9,1.8),('bottomwell',9,1.85),('rimejaw',6,1.9),('wick',6,1.5),('blockquote',6,2.0),('proofglare',6,2.1),('lastword',6,2.2)): cut('eye_'+id,r(61,61+n-1),f'eye of {id.replace("wick","snuffwick") if id=="wick" else id} opens (faster and faster)',eye=z)
 cut('ten',r(0,21),'all ten eyes at once, everybody looks at you',eye=1.0,kick=1.0); black(8,'black, breath held')
 cut('dw_face',r(0,23),'Deadweight: the face close, it grins, red light grows',dev=1,kick=1.4); cut('dw_wings',r(0,31)+[31],'Deadweight: the wings burst open in front of the castle',hits={0:'wings burst open'},dev=1,kick=1.6)
 cut('dw_wings',[31,30,31],'three pictures of ink',ink=[2,1,0])
@@ -95,6 +95,7 @@ def draw(k):
             kk=q.get('kick',1); z=1.0; dx=dy=0
             if kk: z+=max(0,.05*kk*(1-i/4)) if i<4 else 0; dx,dy=shake(i,9*kk); z+=.012
             if 0<=q.get('since',99)<9 and i>1: a,b=shake(q['since'],15); dx+=a; dy+=b; z+=.02
+            if q.get('push'): z0,z1,cx,cy=q['push']; e=i/max(1,q['n']-1); e=e*e*(3-2*e); y=z0+(z1-z0)*e; dx=dx+(.5-cx)*W*(y-1); dy=dy+(.5-cy)*H*(y-1); z=z*y
             o=grade(place(g,z,dx,dy) if (z!=1 or g.shape[1]!=W) else g,k,gain=q.get('gain',1),sat=q.get('sat',1.06))
         if q.get('white') and q['n']-i<=q['white']: o=flash(o,.28*(q['white']-(q['n']-i)+1))
         if q.get('flash') and i<q['flash']: o=flash(o,.9*(1-i/q['flash'])**1.5)
