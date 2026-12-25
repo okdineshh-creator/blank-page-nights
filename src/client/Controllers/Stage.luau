@@ -468,6 +468,7 @@ local function step(dt: number)
 	local pass = Painter.pass(dt)
 	local heat = washing(pass)
 	if #shows == 0 or not camera then
+		usual = nil -- or the next scene would begin by turning the player's view to where it was in this one
 		return
 	end
 	usual = camera.CFrame

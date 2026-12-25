@@ -26,7 +26,7 @@ type Item = {
 	part: BasePart, bone: number, offset: CFrame, size: Vector3, shape: SheetModule.Shape,
 	full: Color3, blank: Color3, glows: boolean, seen: boolean, r: number, g: number, b: number,
 }
-type Shell = { model: Model, glow: Highlight?, items: { Item }, scale: number }
+type Shell = { model: Model, glow: Highlight?, items: { Item }, scale: number, rest: number }
 
 local LAY = CFrame.Angles(0, 0, math.rad(90))
 local HIDDEN = CFrame.new(0, 9000, 0)
@@ -34,6 +34,7 @@ local INK = Color3.fromHex("14121A")
 local DUST = Color3.fromHex("CFC4B4")
 local WILD = 2.1 -- a beast you fight is this much bigger than one that follows you
 local KEEP = 8 -- finished bodies of one kind that wait to be used again
+local WAIT, WAIT_LOW = 4000, 1500 -- and how many pieces may wait in all. Whoever farms for hours meets every kind there is
 local SHARE = 0.5 -- of all pieces (Painter.limit): what the drawings in other people's books and around their beasts may take at most
 local me = Players.LocalPlayer
 
@@ -157,15 +158,58 @@ local function makeShell(sheet: Sheet, detail: number, scale: number, parent: In
 		end
 	end
 	model.Parent = parent
-	return { model = model, glow = nil, items = items, scale = scale }
+	return { model = model, glow = nil, items = items, scale = scale, rest = 0 }
 end
 
 local stock: { [string]: { Shell } } = {}
+local parked, rests = 0, 0 -- pieces of all the bodies that wait, and how many have ever been put there
 
 local function takeShell(key: string, sheet: Sheet, detail: number, scale: number): Shell
 	local list = stock[key]
 	local shell = list and table.remove(list)
+	if shell then
+		parked -= #shell.items
+	end
 	return shell or makeShell(sheet, detail, scale, bodies())
+end
+
+-- Puts a finished body aside for the next one of its kind. When too much waits, the body that has waited longest goes.
+local function park(key: string, shell: Shell)
+	local list = stock[key] or {}
+	if #list >= KEEP then
+		shell.model:Destroy()
+		return
+	end
+	stock[key] = list
+	if shell.glow then
+		shell.glow.Enabled = false
+		shell.glow.FillTransparency = 1
+	end
+	for _, item in shell.items do
+		Painter.put(item.part, HIDDEN)
+	end
+	rests += 1
+	shell.rest = rests
+	parked += #shell.items
+	table.insert(list, shell)
+	while parked > (if Painter.low then WAIT_LOW else WAIT) do
+		local old: Shell?, of = nil, ""
+		for name, waiting in stock do
+			local first = waiting[1]
+			if first and (not old or first.rest < old.rest) then
+				old, of = first, name
+			end
+		end
+		if not old then
+			break
+		end
+		table.remove(stock[of], 1)
+		if #stock[of] == 0 then
+			stock[of] = nil
+		end
+		parked -= #old.items
+		old.model:Destroy()
+	end
 end
 
 -- outline and hit flash in one. Only bodies that matter get one, because Roblox shows a limited number.
@@ -436,6 +480,10 @@ end
 function Rigs.load(): (number, number, number)
 	return load.figures, load.parts, load.moved
 end
+-- how many pieces wait in finished bodies
+function Rigs.parked(): number
+	return parked
+end
 
 -- ───────────── what others call ─────────────
 
@@ -587,23 +635,7 @@ function Rig.Destroy(self: Rig)
 		shell.model:Destroy()
 		return
 	end
-	local list = stock[self.key]
-	if not list then
-		list = {}
-		stock[self.key] = list
-	end
-	if #list >= KEEP then
-		shell.model:Destroy()
-		return
-	end
-	if shell.glow then
-		shell.glow.Enabled = false
-		shell.glow.FillTransparency = 1
-	end
-	for _, item in shell.items do
-		Painter.put(item.part, HIDDEN)
-	end
-	table.insert(list, shell)
+	park(self.key, shell)
 end
 
 -- ───────────── making them ─────────────

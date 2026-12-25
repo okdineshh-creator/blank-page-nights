@@ -9,8 +9,9 @@ local Shapes = require(script.Parent.Parent.Rules.Shapes)
 type Draw = DrawModule.Draw
 type Piece = Shapes.Piece
 
-local DANGER, SAFE, WHITE = Theme.Color.danger, Theme.Color.easy, Theme.Color.pageWhite
+local DANGER, WHITE = Theme.Color.danger, Theme.Color.pageWhite
 local HOT = DANGER:Lerp(WHITE, 0.55)
+local CALM, SAFE = Color3.fromHex("2B7059"), Color3.fromHex("8FE8BC") -- a quiet green place in the red, with a clear edge
 local UP = 0.16 -- just above the ground
 local LEAD = 1 -- later blows show this long before they land
 local LINE = 0.32
@@ -118,11 +119,11 @@ local function mark(d: Draw, p: Piece, now: number, x: number, after: number, fi
 		-- where it is safe: another colour and also another shape, light that rises
 		for i, spot in p.spots or {} do
 			local safe = flat(spot[1], spot[2], 0, 0.1)
-			d:disc(safe, p.radius * pop, SAFE, 0.8 * gone)
-			d:ring(safe * CFrame.new(0, 0.04, 0), p.radius * pop, 0.5, WHITE, gone)
+			d:disc(safe, p.radius * pop, CALM, 0.88 * gone)
+			d:ring(safe * CFrame.new(0, 0.04, 0), p.radius * pop, 0.6, SAFE, gone)
 			for k = 0, 1 do
 				local rise = (now * 0.9 + k * 0.5 + i * 0.2) % 1
-				d:ring(safe * CFrame.new(0, 0.2 + rise * 4.5, 0), p.radius * (1 - 0.1 * rise), 0.22, WHITE, 0.8 * (1 - rise) * gone)
+				d:ring(safe * CFrame.new(0, 0.2 + rise * 4.5, 0), p.radius * (1 - 0.1 * rise), 0.22, SAFE, 0.8 * (1 - rise) * gone)
 			end
 		end
 	end
