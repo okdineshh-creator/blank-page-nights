@@ -1,0 +1,8 @@
+{"area":"chimewick","turn":0,"origin":[0,0,0],"frames":3,"fps":30,"lead":1.6,"speed":[[0,1]],
+ "look":{"p":[-9,2,-10],"l":[0,8,4],"f":50},
+ "things":[
+  {"kind":"man","at":[0,0,0],"turn":0,"rank":9,"clan":"lanternMoths","element":"fire","play":[[-0.6,"call"]],"wind":[-10,4,14]},
+  {"kind":"Grimoires","id":"hearthbook","at":[1.6,5.6,-1.8],"turn":180,"tier":2,"scale":0.9,"play":[[-0.3,"basic"]]},
+  {"kind":"Beasts","id":"duskwyrm","at":[0,0,11],"turn":0,"scale":1,"big":true,"play":[[-0.6,"ultimate"]]},
+  {"kind":"Bosses","id":"crackbell","at":[0,0,-16],"turn":180,"scale":1,"play":[[-1.0,"attack1",{"hit":1.2}]]}],
+ "cam":{"keys":[{"n":0,"p":[-9,2,-10],"l":[0,8,4],"f":50},{"n":1,"cut":true,"p":[-30,8,-3],"l":[0,8,-3],"f":50},{"n":2,"cut":true,"p":[10,3,14],"l":[0,8,-10],"f":60}]}}

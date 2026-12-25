@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><style>
+@font-face{font-family:Grenze;src:url(grenze.woff2);font-weight:100 900}@font-face{font-family:Oswald;src:url(oswald.woff2);font-weight:200 700}
+html,body{margin:0;background:transparent;width:1920px;height:1080px;overflow:hidden}
+#box{position:absolute;left:0;top:0;width:1920px;height:1080px}
+.line{position:absolute;left:0;width:1920px;text-align:center;white-space:pre;color:#fff}
+.l{display:inline-block;white-space:pre;will-change:transform}
+</style><div id="box"></div><script>
+let W;const ez=(x)=>1-Math.pow(1-Math.min(1,Math.max(0,x)),3);
+window.setup=(w)=>{W=w;box.innerHTML="";let i=0;for(const ln of w.lines){const d=document.createElement("div");d.className="line";d.style.cssText+=";"+ln.css;if(ln.align)d.style.textAlign=ln.align;
+ for(const word of ln.text.split(/( )/)){for(const c of word){const s=document.createElement("span");s.className="l";s.textContent=c;s.dataset.i=i++;s.dataset.s=ln.start||0;s.dataset.g=ln.gap??1.1;s.dataset.d=ln.dur||6;s.dataset.m=ln.mode||"rise";d.appendChild(s)}}box.appendChild(d)}
+ let k=0,p=null;for(const s of document.querySelectorAll(".l")){if(s.parentNode!==p){p=s.parentNode;k=0}s.dataset.k=k++}};
+window.at=(n)=>{for(const s of document.querySelectorAll(".l")){const t=(n-+s.dataset.s-+s.dataset.k*+s.dataset.g)/+s.dataset.d,x=ez(t),m=s.dataset.m;
+ if(m==="slam"){s.style.opacity=t<=0?0:1;s.style.transform=`scale(${1+.9*(1-x)})`;s.style.filter=x<1?`blur(${(1-x)*9}px)`:"none"}
+ else if(m==="ink"){s.style.opacity=t<=0?0:x;s.style.transform=`translateY(${(1-x)*-6}px) scale(${1+.10*(1-x)})`;s.style.filter=x<1?`blur(${(1-x)*14}px)`:"none"}
+ else{s.style.opacity=t<=0?0:x;s.style.transform=`translateY(${(1-x)*46}px) rotate(${(1-x)*5}deg)`;s.style.filter=x<1?`blur(${(1-x)*5}px)`:"none"}}
+ const hold=n*(W.grow??.0006);box.style.transform=`scale(${1+hold})`;box.style.transformOrigin=W.origin||"50% 80%"};
+</script>
