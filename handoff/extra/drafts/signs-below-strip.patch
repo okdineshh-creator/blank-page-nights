@@ -1,0 +1,170 @@
+--- a/src/client/UI/Screens/Places.luau
++++ b/src/client/UI/Screens/Places.luau
+@@ -16,6 +16,7 @@
+ local Page = require(Parts.Page)
+ local Plate = require(Parts.Plate)
+ local Posts = require(Parts.Posts)
++local Guide = require(script.Parent.Guide)
+ 
+ local C, E = Theme.Color, Content.element
+ local at, px = Fit.at, Fit.px
+@@ -31,7 +32,7 @@
+ 	train = { word = "Grind", icon = "train", color = E.earth.light }, grind = { word = "Grind", icon = "train", color = E.earth.light },
+ 	square = { word = "Town", icon = "leave", color = C.parchment },
+ }
+-local WIDE, HIGH = 230, 124 -- the room one sign has, in units
++local WIDE, HIGH, SIDE = 230, 124, 74 -- the room one sign has, in units, and how much of it to each side is written on
+ local FAR, NEAR_STATIONS = 260, 130 -- studs a place and a station are seen from
+ local INSIDE = 36 -- this close to a station you stand on the hill, not in the town any more
+ local FULL = 34 -- a station's number is this many studs away when it has its full size
+@@ -41,7 +42,9 @@
+ local LOW = 5 -- the camera looks down on the player, so from below a station's sign comes down as far as this to stay on the screen
+ local PACE = 0.2 -- seconds between two looks around
+ 
+--- keep = the buttons on the screen that no sign of the town may lie behind. The Hud puts its own in
++local TOP = 80 -- what begins this close to the upper edge of the screen is a roof for the signs, in units
++
++-- keep = what is on the screen that no sign may lie behind. The Hud puts its buttons and the purse in
+ local Places = { signs = SIGNS, keep = {} :: { GuiObject } }
+ 
+ -- ───────────── what a sign looks like ─────────────
+@@ -74,6 +77,34 @@
+ 	return if row.kind == "premium" then 74 elseif row.price then 64 else 58
+ end
+ 
++-- where signs cannot be: the middle, width and height of everything in keep, of the line of the tutorial and of Roblox's buttons
++type Block = { number }
++local function blocks(corner: Vector2): { Block }
++	local list: { Block } = { { px(Fit.left) / 2, px(Fit.top) / 2, px(Fit.left), px(Fit.top) } }
++	local function add(item: GuiObject?)
++		if item and item.Parent and item.Visible then
++			local size = item.AbsoluteSize
++			local spot = item.AbsolutePosition + size / 2 - corner
++			table.insert(list, { spot.X, spot.Y, size.X, size.Y })
++		end
++	end
++	for _, item in Places.keep do
++		add(item)
++	end
++	add(Guide.line())
++	return list
++end
++-- how far down the screen is covered from above, for a sign with its middle at x and so much room to each side
++local function roof(list: { Block }, x: number, half: number): number
++	local low = 0
++	for _, block in list do
++		if math.abs(x - block[1]) < half + block[3] / 2 and block[2] - block[4] / 2 < px(TOP) then
++			low = math.max(low, block[2] + block[4] / 2)
++		end
++	end
++	return low
++end
++
+ -- Signs never lie on top of each other or behind a button. The nearest one of the town has its name, one that would cover it
+ -- keeps only its icon, and one without room even for that is not drawn. The number of a station is there or it is not.
+ -- x, y = the middle of the sign, in pixels from corner. big = the letters of a station's number
+@@ -82,15 +113,8 @@
+ 	table.sort(signs, function(a: Sign, b: Sign)
+ 		return a.far < b.far
+ 	end)
+-	local taken: { { number } }, out: { [Sign]: string } = {}, {}
+-	for _, button in Places.keep do
+-		if button.Visible then
+-			local size = button.AbsoluteSize
+-			local spot = button.AbsolutePosition + size / 2 - corner
+-			table.insert(taken, { spot.X, spot.Y, size.X, size.Y })
+-		end
+-	end
+-	local function free(box: { number }): boolean
++	local taken, out: { [Sign]: string } = blocks(corner), {}
++	local function free(box: Block): boolean
+ 		for _, other in taken do
+ 			if math.abs(box[1] - other[1]) < (box[3] + other[3]) / 2 and math.abs(box[2] - other[2]) < (box[4] + other[4]) / 2 then
+ 				return false
+@@ -247,9 +271,10 @@
+ 
+ -- How far from its prompt a sign hangs so that the whole of it is on the screen. The game's camera looks down on the player:
+ -- a station's sign comes down until it can be read. One of the town stays away then (nil), its place has a board of its own.
+--- see = where a spot of the world is on the screen
+-function Places.hang(spot: Vector3, offset: Vector3, station: boolean, size: number, see: (Vector3) -> Vector3): Vector3?
+-	local edge, p = px(HIGH) / 2 * size + px(4), see(spot + offset)
++-- see = where a spot of the world is on the screen, over = how far down the screen is covered at that x
++function Places.hang(spot: Vector3, offset: Vector3, station: boolean, size: number, see: (Vector3) -> Vector3, over: ((x: number) -> number)?): Vector3?
++	local p = see(spot + offset)
++	local edge = px(HIGH) / 2 * size + px(4) + (if over then over(p.X) else 0)
+ 	if p.Z <= 0 or p.Y >= edge then
+ 		return offset
+ 	elseif not station then
+@@ -285,7 +310,7 @@
+ 			hide(place)
+ 		end
+ 	end
+-	local row, signs = rowOf(near, me), {} :: { Sign }
++	local row, signs, covered = rowOf(near, me), {} :: { Sign }, blocks(corner)
+ 	for _, one in near do
+ 		local place = one.place
+ 		local word: string?, big: number? = nil, nil
+@@ -304,6 +329,8 @@
+ 			local size = if station then Places.near(one.far) else Places.size(one.far)
+ 			local offset = Places.hang(one.spot, above(place, station), station ~= nil, size, function(spot)
+ 				return (camera:WorldToViewportPoint(spot))
++			end, function(x)
++				return roof(covered, x, px(SIDE) * size)
+ 			end)
+ 			if offset then
+ 				p, one.offset = camera:WorldToViewportPoint(one.spot + offset), offset
+--- a/src/client/UI/Screens/Hud.luau
++++ b/src/client/UI/Screens/Hud.luau
+@@ -64,6 +64,7 @@
+ 	local inkSign, ink = kind(1, "ink", E.ink.glow)
+ 	local _, torn = kind(2, "page", C.goldPale)
+ 	Link.spots.ink, Link.spots.torn = inkSign, torn
++	table.insert(Places.keep, box)
+ 
+ 	local hub, turn, lastInk, lastTorn = false, 0, -1, -1
+ 	-- in a fight on a phone it is as high as the bag beside it, one number below the other, so it does not reach the
+--- a/src/client/UI/Screens/Guide.luau
++++ b/src/client/UI/Screens/Guide.luau
+@@ -48,6 +48,7 @@
+ local now: Now? = nil
+ local resting = false -- a page over the whole screen speaks now
+ local redraw: ((fresh: boolean) -> ())? = nil
++local line: Frame? = nil
+ local low = 0
+ 
+ -- true while a step is shown, so the goal of the town can wait
+@@ -60,6 +61,11 @@
+ 	return low
+ end
+ 
++-- the line itself, for what must not lie behind it
++function Guide.line(): Frame?
++	return line
++end
++
+ -- the line steps aside while a page over the whole screen is open, and comes back after it
+ function Guide.rest(on: boolean)
+ 	if resting ~= on then
+@@ -278,6 +284,7 @@
+ 			item:Destroy()
+ 		end
+ 		table.clear(shown)
++		line = nil
+ 		local step = if resting then nil else now
+ 		if not step then
+ 			low = 0
+@@ -299,10 +306,12 @@
+ 		end
+ 		low = above + HIGH
+ 		Guide.changed:fire()
+-		table.insert(shown, banner(gui, kind, step.info, above, room, fresh, function()
++		local box = banner(gui, kind, step.info, above, room, fresh, function()
+ 			Guide.show()
+ 			Link.call(Link.Actions, "skipGuide")
+-		end))
++		end)
++		line = box
++		table.insert(shown, box)
+ 		if fresh then
+ 			Link.sound(if step.id == "done" then "ui.good" else "ui.step")
+ 		end

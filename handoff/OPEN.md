@@ -1,25 +1,25 @@
 # What is open
 
-*State: 25 December 2026, 09:20 IST. Newest place file: version 16.5. Whoever finishes something here deletes its line in the same commit.*
+*State: 25 December 2026, 09:50 IST. Newest place file: version 16.5. At 09:36 the first account had 6% of its usage left and stopped its side work: unfinished pieces are in `handoff/extra/drafts`. Whoever finishes something here deletes its line in the same commit.*
 
 ## 1. Bring the game out
-The owner said "Yes to publishing" on 25 December, 08:31 IST. The way: test in Studio, publish privately, check the real game, **tell the owner before it opens to everybody**. Every click is in `play/PUBLISH-STEPS.md`, facts and sources in `docs/LAUNCH_CHECKS.md`.
+The owner said "Yes to publishing" on 25 December, 08:31 IST, and at 09:36: "publish the game live with suitable thumbnail, logo, and things like that. First publish it and make it ready to play." The first account began to publish 16.5 at 09:37. **First ask the owner whether the game is up already and for its link. Never make a second one.** The way: test in Studio, publish privately, check the real game, **tell the owner before it opens to everybody**. Every click is in `play/PUBLISH-STEPS.md`, facts and sources in `docs/LAUNCH_CHECKS.md`.
 
 | Step | State |
 |---|---|
 | Sounds on the owner's Roblox account | done, eleven files, in the game since 16.4. Step 2 of PUBLISH-STEPS is finished |
 | Test the newest version in Studio (`handoff/notes/studio-tests.md`) | 16.4: start to first boss are good, 44 to 60 pictures a second, all sounds heard, no red or yellow line; standing still and blind circling lose against the boss, leaving the red marks in time wins after a minute; the training hill runs at 47 to 60. Still to do: the aura after 5 minutes, casting arms, Aura Walk, **Check the whole game**, level 2, small screens, a short look at 16.5 |
-| First private publish with pictures and texts from `game-page/ready-to-upload` (step 3 of PUBLISH-STEPS: R15 Only, publish as a new game, private) | not done, this is the next step |
+| First private publish with pictures and texts from `game-page/ready-to-upload` (step 3 of PUBLISH-STEPS: R15 Only, publish as a new game, private) | begun at 09:37 IST with 16.5 on the first account, ask the owner how far it got |
 | 26 shop items in the Creator Hub (`play/CREATOR-HUB-ITEMS.md`), then their numbers into `src/shared/Content/ShopIds.luau`, then a new version | only the owner can make them, and only after the first private publish. An item with number 0 stays hidden |
 | Check the private game: walls, saving, leaving in a fight, no TEST tab, K, J and L do nothing | not done |
 | Open it | the owner's button. On the first day only players from 16 on with a checked age, and trusted friends |
 | Afterwards: free private servers on, watch the first players | not done |
 
 ## 2. The trailer
-Done: the sneak peek (the owner likes it), the shots, and the whole film as one list, 53.6 seconds and 165 cuts (`trailer/source/tools/trailer.py`). The last pictures, the silent cut, then music and effects are being made on the first account; `trailer/STATE.md` says how far it got. Open after that: a second film for the Roblox page without devils, recorded in the real game.
+Done: the sneak peek (the owner likes it), the shots, and the whole film as one list, 53.6 seconds and 165 cuts (`trailer/source/tools/trailer.py`). A silent cut of 56 seconds is posted. After the owner's notes the final cut is being made on the first account: nothing repeats, a real devil (Deadweight) breaks out of the forge, every change of scene has its own transition, at the end the logo zooms in with "Play now on Roblox" and "On any device", and a zoom sound wherever the view widens. Music and about 600 sounds are mixed (`trailer/source/sound`). `trailer/STATE.md` says how far it got. Open after that: a second film for the Roblox page without devils, recorded in the real game.
 
 ## 3. The owner's ten devils
-01 Deadweight and 02 Halfpast are finished. 03 Strikethrough is begun. 04 to 10 are described second by second in `docs/TEN.md`, and their sounds are ready. One at a time, four lines of report after each. Nine of their ten books are finished, the tenth (Unspoken, for Lastword) is designed: `handoff/notes/devil-books.md`.
+01 Deadweight and 02 Halfpast are finished. 03 Strikethrough: both models, the change, the numbers and half of its effects are in the code, switched off; what is missing stands in its row in `docs/TEN.md`. 04 to 10 are described second by second in `docs/TEN.md`, and their sounds are ready. One at a time, four lines of report after each. Nine of their ten books are finished, the tenth (Unspoken, for Lastword) is built but not tested: `handoff/extra/drafts`, design in `handoff/notes/devil-books.md`.
 
 ## 4. First update after launch
 - 14 more beasts, two for each rank F to S, approved. Give the two of one rank different elements, and think of a way to hold luck down on purpose, or good players can never forge the low ones again.
@@ -29,9 +29,7 @@ Done: the sneak peek (the owner likes it), the shots, and the whole film as one 
 - Three older devils were drawn as books only: Astaroth, Lilith, Adramelech.
 
 ## 5. Known faults and limits
-- Training hill, seen in Studio with 16.4, to be mended for 16.6: the words on the stairs are cut by the edges of the steps (`src/world/Grinding.luau`, `Row01` needs about 1.55 instead of 0.75), and the words on the plates in front of the stations are turned by 90 degrees (`Stands.luau`, function `write`).
-- In 16.5 the collar of the robe can cover the face of a slim avatar (seen in Studio). Mended in the code, comes with the next version.
-- Whoever gets Deadweight or Halfpast in 16.5 gets them without their books. The code here has both books and hands a missing one over at the next join, so the next version mends it.
+- Mended in the code, but not in 16.5, so **version 16.6 is the next file to make**: words on the stairs of the training hill cut by the steps, words in front of the stations turned by a quarter, the collar over a slim avatar's face, two devils without their books. The page for the owner is written: `handoff/extra/drafts/LOAD-v16.6.md`.
 - The town draws 700 to 1,000 objects in Studio, the goal for weak phones is 500.
 - One pause of 1.2 seconds in the first fight was seen once in Studio (16.4). Cause unknown.
 - Walls show plain stone in the published game on purpose, because Roblox's wall pictures failed there: `handoff/notes/published-vs-studio.md`.

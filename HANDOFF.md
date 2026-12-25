@@ -8,7 +8,7 @@ A Roblox game, up to 20 players on a server. The Unwriter has wiped the colour o
 ## 2. Where it stands
 - **Version 16.5** is the newest place file: `play/BlankPageNights-v16.5.rbxl`. What is new in it, and in the versions before: `play/LOAD-INTO-STUDIO.md`. All 36 tests pass. In the real Studio the version before it ran from the start to the first boss without a red or yellow line, the rest is in `handoff/OPEN.md`.
 - The code here can be newer than that file. The version it will become stands in `Config.Version`.
-- **Not published yet.** The owner has said yes, the steps are in `play/PUBLISH-STEPS.md`.
+- **Being published.** The first account began at 09:37 IST on 25 December, the owner wants it live. Ask them for the link before you publish anything, the steps are in `play/PUBLISH-STEPS.md`.
 - The trailer is written as one list of 165 cuts, its last pictures and its sound are being finished (`trailer/STATE.md`). The ten devils are at number three, nine of their ten books are done.
 
 ## 3. The first hour

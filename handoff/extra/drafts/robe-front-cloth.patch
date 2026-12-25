@@ -1,0 +1,183 @@
+Unfinished try, NOT in the game: the front of the player's robe as real cloth instead of stiff boards. Type check passed, not yet looked at on other bodies, no tests run. Apply in the game folder: patch -p1 < robe-front-cloth.patch
+--- a/src/shared/Kit/Cloth.luau
++++ b/src/shared/Kit/Cloth.luau
+@@ -17,7 +17,9 @@
+ 	knots: number, -- points down each rope
+ 	step: number, -- from one to the next
+ 	apart: { number }, -- how far two ropes hang apart, for every knot. Entry 1 is the edge
+-	back: number, -- the body begins here: the cloth stays behind it
++	still: { number }, -- rope by rope: the body begins here, the cloth stays behind it
++	free: { boolean }, -- ropes that nothing pushes: they hang beside the body
++	from: number, -- the first point of a rope that limbs and boards push
+ 	body: { number }, -- limbs it may not pass through: bone, how thick, half the length, and again
+ 	boards: { number }, -- flat things that hang down in front of it: bone, half the width, how long, how thick, and again
+ 	over: number, -- lies on this other cloth of the same sheet. 0: on none
+@@ -242,14 +244,14 @@
+ 	local most = 45 * h
+ 	i = 0
+ 	for k = 1, ropes do
+-		local still = def.back - (if ropes > 1 and (k == 1 or k == ropes) then 0.2 else 0) -- the corners may reach round the body
++		local still, first = def.still[k], if def.free[k] then knots + 1 else def.from
+ 		local above = hang[k]
+ 		for j = 1, knots do
+ 			i += 1
+ 			local p = at[i]
+ 			local v = (p - old[i]) / h
+ 			local need = still - (p - middle):Dot(away)
+-			if #limbs > 0 and j * 3 > knots then
++			if #limbs > 0 and j >= first then
+ 				for n = 1, #limbs, 3 do
+ 					need = math.max(need, clear(p, world[limbs[n]], limbs[n + 1], limbs[n + 2], away))
+ 				end
+@@ -269,7 +271,7 @@
+ 					v -= away * into
+ 				end
+ 			end
+-			if #boards > 0 and j * 3 > knots then
++			if #boards > 0 and j >= first then
+ 				for n = 1, #boards, 4 do
+ 					local board, long = world[boards[n]], boards[n + 2]
+ 					local q = p - board.Position
+@@ -580,7 +582,7 @@
+ 
+ export type Make = {
+ 	bone: number, top: { Vector3 }, long: number, wide: { number }, rows: number, cols: number, ropes: number, knots: number,
+-	core: number, full: { number }, cut: { number }?, back: number, body: { number }, boards: { number }, over: number, on: Def?, gap: number,
++	core: number, full: { number }, cut: { number }?, back: number, backs: { any }?, snug: boolean?, body: { number }, boards: { number }, over: number, on: Def?, gap: number,
+ 	weight: number, drag: number, calm: number, firm: number, pace: number,
+ }
+ -- How it hangs at rest, measured from the bone: where every piece is and how big it has to be
+@@ -618,8 +620,10 @@
+ 	local rows, cols, ropes, knots = o.rows, o.cols, o.ropes, o.knots
+ 	local step = o.long / knots
+ 	-- the edge runs in a bow through its left end, its middle and its right end
+-	local hang: { Vector3 }, apart: { number } = {}, {}
++	local hang: { Vector3 }, apart: { number }, still: { number }, free: { boolean } = {}, {}, {}, {}
+ 	for k = 1, ropes do
++		local own = if o.backs then (o.backs :: { any })[k] else o.back - (if ropes > 1 and (k == 1 or k == ropes) then 0.2 else 0) -- the corners may reach round the body
++		still[k], free[k] = own or -math.huge, own == false
+ 		local x = if ropes == 1 then 0.5 else (k - 1) / (ropes - 1)
+ 		hang[k] = o.top[1] * (2 * (x - 0.5) * (x - 1)) + o.top[2] * (4 * x * (1 - x)) + o.top[3] * (2 * x * (x - 0.5))
+ 	end
+@@ -735,7 +739,7 @@
+ 
+ 	local def: Def = {
+ 		on = on, keep = keep, worn = false,
+-		bone = o.bone, hang = hang, ropes = ropes, knots = knots, step = step, apart = apart, back = o.back, body = o.body, boards = o.boards, over = o.over, gap = o.gap,
++		bone = o.bone, hang = hang, ropes = ropes, knots = knots, step = step, apart = apart, still = still, free = free, from = if o.snug then 1 else knots // 3 + 1, body = o.body, boards = o.boards, over = o.over, gap = o.gap,
+ 		weight = o.weight, drag = o.drag, calm = o.calm, firm = o.firm, pace = o.pace, rows = rows, cols = cols, down = down, side = side,
+ 		seam = seam, wide = wide, piece = piece, lift = lift, deep = deep, give = give, round = round, cells = {}, hem = {}, left = {}, right = {},
+ 	}
+--- a/src/shared/Kit/Sheet.luau
++++ b/src/shared/Kit/Sheet.luau
+@@ -378,6 +378,8 @@
+ 	full: { number }?, -- how much more cloth than width, at the edge and at the hem: deeper folds. Default 1.03 and 1.2
+ 	cut: { number }?, -- how much of the length every rope shows, for a hem that is not straight
+ 	thick: number?, back: number?,
++	backs: { any }?, -- the same rope by rope, for a cloth that runs round the body. false: this rope hangs beside it and nothing pushes it
++	snug: boolean?, -- legs and boards push it right from its edge, not only below the first third: a skirt
+ 	legs: { { any } }?, -- limbs it stays clear of: { { bone, thickness, half its length } }
+ 	boards: { { any } }?, -- and flat things that hang down from their bone in front of it, like coat tails: { { bone, width, length, thickness } }
+ 	over: any, gap: number?, -- another cloth that this one lies on, and how far from it
+@@ -415,7 +417,7 @@
+ 	end
+ 	local def, rest = Cloth.make({
+ 		bone = b, top = top, long = o.long, wide = o.wide, rows = rows, cols = cols, ropes = ropes, knots = o.knots or 4, core = o.core or 0,
+-		full = o.full or { 1.03, 1.2 }, cut = o.cut, back = o.back or 0, body = body, boards = boards, over = if o.over then o.over.number else 0, on = if o.over then self.cloths[o.over.number] else nil, gap = o.gap or 0.1,
++		full = o.full or { 1.03, 1.2 }, cut = o.cut, back = o.back or 0, backs = o.backs, snug = o.snug, body = body, boards = boards, over = if o.over then o.over.number else 0, on = if o.over then self.cloths[o.over.number] else nil, gap = o.gap or 0.1,
+ 		weight = o.weight or 50, drag = o.drag or 2.6, calm = o.calm or 5, firm = o.firm or 9, pace = o.pace or 120,
+ 	})
+ 	table.insert(self.cloths, def)
+--- a/src/shared/Kit/Avatar.luau
++++ b/src/shared/Kit/Avatar.luau
+@@ -30,12 +30,16 @@
+ 	return math.clamp(math.min((b.chin or top) + 0.06, (b.arms or top) + 0.14, top), top * 0.1, top)
+ end
+ 
++-- How high the middle of the hips, of an upper leg and of a lower leg are above the ground
++function Avatar.stand(b: Body): (number, number, number)
++	local shin = 0.25 + b.shin.Y * 0.46
++	local leg = shin + (b.shin.Y + b.leg.Y) * 0.323
++	return leg + b.leg.Y * 0.35 + b.hips.Y * 0.5, leg, shin
++end
++
+ -- Only the bones, standing at rest. They are held by an avatar.
+ function Avatar.bones(s: SheetModule.Builder, b: Body)
+-	local foot = 0.25
+-	local shin = foot + b.shin.Y * 0.46
+-	local leg = shin + (b.shin.Y + b.leg.Y) * 0.323
+-	local hips = leg + b.leg.Y * 0.35 + b.hips.Y * 0.5
++	local hips, leg, shin = Avatar.stand(b)
+ 	local chest = hips + (b.hips.Y + b.chest.Y) / 2
+ 	local arm = chest + (if b.arms then b.arms - b.arm.Y / 2 else b.chest.Y * 0.35 - b.arm.Y * 0.337)
+ 	local fore = arm - (b.arm.Y + b.fore.Y) * 0.267
+--- a/src/shared/Looks/Robes/robe.luau
++++ b/src/shared/Looks/Robes/robe.luau
+@@ -174,14 +174,15 @@
+ 		end
+ 	end
+ 	s:mirror(function(side, L)
++		if fine == 3 then -- on yourself the front is cloth, see the coat below
++			panel("Back" .. L, side * (wide * 0.52), h.Z / 2 + 0.12, wide * 1.04, 0, long)
++			return
++		end
+ 		panel("Front" .. L, side * (wide * 0.62), -h.Z / 2 - 0.12, wide * 0.8, 180, long)
+ 		if fine >= 2 then
+ 			s:box(`Front{L}1`, { 0.1, first + 0.1, 0.13 }, { side * -1 * -wide * 0.4, -first / 2, 0 }, edge, quiet)
+ 			panel("Side" .. L, side * (wide + 0.14), 0, h.Z * 0.92, side * 90, long * 0.97)
+ 		end
+-		if fine == 3 then
+-			panel("Back" .. L, side * (wide * 0.52), h.Z / 2 + 0.12, wide * 1.04, 0, long)
+-		end
+ 	end)
+ 	s:drive(function(pose, turn, dt)
+ 		local hips = pose:bone("Hips") :: CFrame
+@@ -196,9 +197,11 @@
+ 			local breeze = math.sin(pose.clock * 1.9 + side) * 2
+ 			local ahead = pose:chase("f" .. L, math.max(swing, 1.5) - rush * 0.1, dt, 420, 30)
+ 			-- the panels in front are turned round, so they swing the other way
+-			turn(`Front{L}1`, -ahead, 0, 0)
+-			turn(`Front{L}2`, math.clamp(ahead * 0.84, -8, 70) + pose:chase("g" .. L, rush * 0.4 + breeze, dt, 150, 11), 0, 0)
+-			if fine >= 2 then
++			if fine < 3 then
++				turn(`Front{L}1`, -ahead, 0, 0)
++				turn(`Front{L}2`, math.clamp(ahead * 0.84, -8, 70) + pose:chase("g" .. L, rush * 0.4 + breeze, dt, 150, 11), 0, 0)
++			end
++			if fine == 2 then
+ 				turn(`Side{L}1`, pose:chase("s" .. L, 5 + math.max(0, spread) + math.abs(swing) * 0.1, dt, 160, 12), 0, 0)
+ 				turn(`Side{L}2`, breeze, 0, 0)
+ 			end
+@@ -340,6 +343,33 @@
+ 		end)
+ 	end
+ 
++	-- ───────── the front of the coat, on yourself ─────────
++	-- Each half is cloth: it hangs from the belt, runs round the hip to the side and lies on its leg
++	if fine == 3 then
++		local high = Avatar.stand(b) + h.Y / 2 - 0.1 -- from the edge under the belt to the ground
++		local depth, rows = h.Z / 2 + 0.1, 6
++		s:bone("Belt", "Hips", { 0, h.Y / 2 - 0.1, 0 }, { 0, 180, 0 }) -- looks forward, for the legs push the cloth to the front
++		s:mirror(function(side, L)
++			s:bone("Thigh" .. L, "Leg" .. L, { 0, b.leg.Y / 2, 0 }, { 0, 180, 0 })
++			s:bone("Calf" .. L, "Shin" .. L, { 0, b.shin.Y / 2, 0 }, { 0, 180, 0 })
++			local inner, corner, outer = { -side * wide * 0.14, 0, depth }, { -side * wide * 0.98, 0, depth * 0.92 }, { -side * (wide + 0.17), 0, -h.Z * 0.3 }
++			local right = side > 0 -- the inner edge is on the right of the cloth
++			local coat = s:cloth("Coat" .. L, "Belt", {
++				top = if right then { outer, corner, inner } else { inner, corner, outer }, long = high * (if rank >= 6 then 0.93 else 0.86),
++				wide = { wide * 0.9 + h.Z * 0.85, wide * 1.2 + h.Z * 1.05 }, rows = rows, cols = 9, ropes = 4, knots = 5, full = { 1.04, 1.3 },
++				backs = if right then { false, -9, 0.2, h.Z * 0.3 } else { h.Z * 0.3, 0.2, -9, false } :: { any }, snug = true,
++				boards = { { "Thigh" .. L, b.leg.X + 0.1, b.leg.Y, b.leg.Z / 2 + 0.1 }, { "Calf" .. L, b.shin.X + 0.1, b.shin.Y + 0.2, b.shin.Z / 2 + 0.1 } },
++				color = tones("robe", s.colors.robe, rows), weight = 60, drag = 1.6, firm = 14, pace = 60,
++			})
++			for i, name in coat.hem do
++				s:box(name, { coat.rest.hem[i] + 0.035, 0.12, 0.06 }, { 0, 0.02, 0.005 }, edge, quiet)
++			end
++			for row, name in if right then coat.right else coat.left do
++				s:box(name, { 0.1, (if right then coat.rest.right else coat.rest.left)[row] * 1.04 + 0.02, 0.06 }, { side * -0.03, 0, 0.005 }, edge, quiet)
++			end
++		end)
++	end
++
+ 	-- ───────── light around the highest ranks ─────────
+ 	if rank >= 7 and fine >= 2 then
+ 		local glow = s.colors.glow

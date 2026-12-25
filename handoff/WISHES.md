@@ -77,6 +77,7 @@ Shorter and older: `docs/SPEC_FROM_OWNER.md`. What replaced what: `docs/DECISION
 - 06:43 approved: picture 1 as thumbnail, the Ember Hound icon, the title "Blank Page Nights: Forge a Beast".
 - 07:40 "The whole trailer should start in slow-mo, then go into full crazy camera action and a full showcase of the whole game. The hook should come in right at the start ... Work on the visuals first, then add sound effects all over. Let's make this trailer crazy." 07:34 "the devil heard you" as a teaser. 08:35 "Please don't force anything in the trailer. Everything should feel natural and fully complement the game's features". About the first cut: "yooo that was so good". Told to the owner: two films, one for YouTube, TikTok and Discord with their own Deadweight fight ("They are coming"), and one for the Roblox page without devils, because Roblox only takes real gameplay there.
 - 08:44 The owner confirmed on a card that they hold the rights to the eleven sounds. That promise counts for these eleven files only.
+- 09:36 "publish the game live with suitable thumbnail, logo, and things like that. First publish it and make it ready to play." After the silent cut of the trailer: nothing may repeat, a real devil comes out of the forge, own transitions, the logo zooms in at the end with "Play now on Roblox", "On any device", a zoom sound on every widening view.
 - 08:31 "Yes to publishing." What we told the owner: test, publish privately, check the real game, and tell the owner before it opens to everybody.
 
 ## 12. How the owner likes to work
