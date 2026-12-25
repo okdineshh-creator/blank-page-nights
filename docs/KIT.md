@@ -84,6 +84,7 @@ Studio shows neon about half again as bright as its colour, so light colours tur
 | `tools/look.sh knight ringer attack!` | The blow itself in eight frames, with its trail |
 | `tools/play.sh amberhorn.special` | Beast, clip and effect together |
 | `tools/ingame.sh fx water.skill1 '!dob.attack1' '@bossEnter'` | Effects through the game's own player, `!` = cast by an enemy, `@` = a shared moment from `Fx/Common` |
+| `tools/beast.sh deadweight` | Every check of one finished beast or devil at once, 6 to 9 minutes (`quick` behind the id: 3 minutes): errors, every attack against a full wave, home, a fall or a swap in the middle, twenty players, what stays behind (pieces, sounds, sky, light, screens, the player's body), pieces and time per picture on a weak phone. Answers in `out/beast/<id>` |
 | `tools/ingame.sh stage puddle.ultimate film` | An ultimate through the player's camera |
 | `tools/ingame.sh crowd film` | Everybody standing around: do they look alive? |
 | `tools/ingame.sh robe all 1,6,10 front,back,run,dash,cast` | The robe: clans, ranks, views. `fine=1` is what others look like from afar |

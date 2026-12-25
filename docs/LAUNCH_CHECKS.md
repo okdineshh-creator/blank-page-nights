@@ -30,12 +30,16 @@ By hand, once the game is published and still private: join from the Roblox app,
 
 ## 4. Settings of the game
 
+All clicks from the first private publish to the opening, in the right order: `/mnt/project-files/blank-page-nights-play/PUBLISH-STEPS.md`.
+
 In Creator Hub, except the avatar type:
 
+- Name, pictures, description and genre: `/mnt/project-files/game-page/ready-to-upload/0-steps.md`. Every file next to it has the name of the field it belongs in.
 - 20 players in a server.
 - Avatar type R15, in Studio: tab **Avatar** (or the menu **File**), **Avatar Settings**, the three dots at the top, **R15 Only**, then publish. If it is forgotten nothing breaks, because robe and cape fit the old kind of body too, but poses look stiffer on it.
 - Phones, tablets, computers and consoles are on.
 - The whole questionnaire about content is filled in. Fights against monsters without blood, repeated. Paid random items: yes.
+- Free private servers. Roblox only allows them once the game is open, so they come right after the yes.
 
 ## 5. Who can play on the first day
 
