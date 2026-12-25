@@ -202,7 +202,7 @@ class Nodes:
         x = s.n("MapRange", {"Value": f, "From Min": lo, "From Max": hi, "To Min": a, "To Max": b}); x.interpolation_type = "SMOOTHSTEP"; return x.outputs[0]
 SURF = {  # roughness, metal, bump strength, pattern
     "smooth": (.5, 0, .12, "fine"), "slate": (.85, 0, .9, "slate"), "limestone": (.85, 0, .7, "stone"), "stone": (.85, 0, .7, "stone"), "rock": (.92, 0, 1, "rock"), "basalt": (.7, 0, .9, "rock"),
-    "granite": (.55, 0, .3, "grain"), "marble": (.3, 0, .05, "marble"), "cobble": (.85, 0, 1, "cobble"), "pebble": (.85, 0, 1, "pebble"), "brick": (.9, 0, .8, "brick"), "pavement": (.85, 0, .7, "pave"),
+    "granite": (.55, 0, .3, "grain"), "marble": (.3, 0, .05, "marble"), "cobble": (.85, 0, 1, "cobble"), "pebble": (.85, 0, 1, "pebble"), "brick": (.9, 0, .8, "brick"), "blocks": (.9, 0, .8, "blocks"), "darkblocks": (.9, 0, .8, "blocks"), "pavement": (.85, 0, .7, "pave"),
     "planks": (.7, 0, .7, "planks"), "wood": (.65, 0, .5, "wood"), "shingle": (.75, 0, .9, "shingle"), "clay": (.8, 0, .8, "shingle"), "plaster": (.9, 0, .2, "stone"), "concrete": (.9, 0, .2, "stone"),
     "metal": (.32, .85, .25, "brush"), "steel": (.34, .85, .25, "brush"), "foil": (.18, .95, .12, "brush"), "rust": (.65, .5, .6, "rust"), "fabric": (.95, 0, .35, "weave"), "cloth": (.95, 0, .35, "weave"), "leather": (.6, 0, .4, "grain"),
     "grass": (1, 0, .6, "grain"), "leaf": (.9, 0, .8, "pebble"), "ground": (1, 0, .8, "rock"), "mud": (.7, 0, .7, "rock"), "sand": (1, 0, .3, "grain"), "snow": (.8, 0, .4, "stone"), "glacier": (.15, 0, .5, "rock"),
@@ -256,8 +256,8 @@ def surface(where, mat, clear):
         v1 = s.n("TexVoronoi", {"Vector": uv, "Scale": sc_}, feature="DISTANCE_TO_EDGE"); v2 = s.n("TexVoronoi", {"Vector": uv, "Scale": sc_}); g = s.ramp(v1.outputs[0], .01, .13)
         r = s.n("SeparateColor", {0: v2.outputs["Color"]}).outputs[0]
         tone = s.math("MULTIPLY", s.math("ADD", s.math("MULTIPLY", g, .55), .42), s.math("ADD", s.math("MULTIPLY", r, .32), .8)); tone = s.math("MULTIPLY", tone, s.ramp(noise(2, 5), .25, .75, .86, 1.12)); height = s.math("ADD", s.math("MULTIPLY", g, 1.2), s.math("MULTIPLY", noise(3, 4), .3))
-    elif pat in ("brick", "pave", "shingle"):
-        w_, h_ = {"brick": (2, 1), "pave": (3.1, 3.1), "shingle": (1.5, 1.25)}[pat]
+    elif pat in ("brick", "blocks", "pave", "shingle"):
+        w_, h_ = {"brick": (2, 1), "blocks": (4.2, 2.1), "pave": (3.1, 3.1), "shingle": (1.5, 1.25)}[pat]
         br = s.n("TexBrick", {"Vector": uv, "Color1": (.75, .75, .75, 1), "Color2": (1.12, 1.12, 1.12, 1), "Mortar": (.5, .5, .5, 1), "Scale": 1.0, "Mortar Size": .05 if pat != "pave" else .07, "Mortar Smooth": .4, "Brick Width": w_, "Row Height": h_}, offset=.5)
         tone = s.math("MULTIPLY", s.n("SeparateColor", {0: br.outputs[0]}).outputs[0], s.ramp(noise(1.6, 5), .25, .75, .84, 1.14)); height = s.math("ADD", s.math("SUBTRACT", 1.0, br.outputs["Fac"] if "Fac" in br.outputs else br.outputs[1]), s.math("MULTIPLY", noise(3, 4), .35))
     elif pat in ("planks", "wood"):

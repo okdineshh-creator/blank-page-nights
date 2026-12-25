@@ -81,7 +81,7 @@ w["things"][0].update(clip="ultimate",time=.6); w["cam"]["on"]["off"]=[.5,.75,0]
 # Fourth round, 25 Dec 04:55 IST: every beast as tall as it really gets in a fight. It comes closer to the camera instead, so it fills the picture
 # as before: scaling a thing about the camera changes nothing in the picture except what stands in front of what.
 FIGHT={"F":8,"E":9.7,"D":11.4,"C":13.1,"B":14.9,"A":16.6,"S":18.3,"SS":20}  # studs, a player is 5.5
-TALL={"emberhound":(5.3,"F"),"shardtail":(7.48,"C"),"drownlight":(7.64,"B"),"hollowstag":(10.45,"A"),"duskwyrm":(17.64,"SS"),"kilnjaw":(15.6,15.6)}  # height at scale 1, and the rank; a boss has its own height
+TALL={"emberhound":(5.3,"F"),"shardtail":(7.48,"C"),"drownlight":(7.64,13.77),"hollowstag":(10.45,"A"),"duskwyrm":(17.64,17.8),"kilnjaw":(15.6,15.6)}  # height at scale 1, and the rank; a boss has its own height, and two beasts with wide wings or fins stay lower than their rank (WIDE in Controllers/Pose.luau, version 13)
 def closer(s,i,lamps=(),fly=False,push=1.0):
     t=s["things"][i]; cam=s["cam"]["p"]; tall,r=TALL[t["id"]]; new=(FIGHT[r] if r in FIGHT else r)/tall; k=new/t["scale"]*push
     near=lambda q:[round(c+k*(x-c),3) for c,x in zip(cam,q)]
@@ -95,8 +95,13 @@ closer(S["boss"],0,lamps=(1,3)); closer(S["boss"],1,lamps=(0,4),fly=True)
 closer(S["leap"],0,lamps=(0,1,2),fly=True)
 closer(S["frost"],0,lamps=(0,1,2))
 closer(S["ranks"],0); closer(S["ranks"],3)
-g=S["ranks"]["things"]; g[0].update(at=[14.3,0,-7.7]); g[1].update(at=[9.0,0,-1]); g[2].update(at=[2.6,0,4]); g[3].update(at=[-9.8,0,-4.6],turn=-14,watch=[-8,7,-31])  # the wyrm in front with both wings open, the stag beside its wing
+g=S["ranks"]["things"]; g[0].update(at=[14.3,0,-7.7]); g[1].update(at=[9.0,0,-1]); g[2].update(at=[2.6,0,4]); g[3].update(at=[-8.7,0,-7.5],turn=-14,watch=[-8,7,-31])  # the wyrm in front with both wings open, the stag beside its wing
 S["boss"]["things"][0].update(turn=70,at=[8.9,0,-3.4]); S["boss"]["render"]["lamps"][1]["power"]*=.8; S["boss"]["render"]["lamps"][3]["power"]*=1.6  # fist towards the camera; from the front, brightly lit, the two round lumps on his chest look wrong
 S["leap"]["render"]["lamps"][0]["power"]*=1.35; S["leap"]["render"]["lamps"][2]["power"]*=1.2
+# Fifth round, 25 Dec 05:55 IST: version 13 of the game. The books have dark pages now, so the main picture holds a burning Hearthbook: it stands out
+# from the blue wing. No book is larger than in the game (0.64 seen from far away, BOOK in Controllers/Pose.luau). "seed" fixes where creatures look.
+S["call"]["things"][1]["element"]="fire"; S["call"]["things"][2].update(id="hearthbook",at=[4.3,8.1,-1.6],scale=.64); S["call"]["render"]["points"][0].update(at=[4.3,7.6,-3.2],c="#ffb060")
+g[3]["at"]=[-9.5,0,-7.5]; g[2]["at"]=[3.1,0,4]; S["ranks"]["seed"]=5
+S["call"]["render"]["open"].append([.65,.58,.70,.84,200]); S["frost"]["render"]["open"]=[[.65,.33,.73,.375,400]]  # a chain on the horizon that looks like a road sign, and four far ice balls
 if __name__=="__main__":
     for k in sys.argv[1:] or list(S): json.dump(S[k],open(f"specs/{k}.json","w"))

@@ -2,6 +2,7 @@
 do
 	local env = process.env
 	local spec = serde.decode("json", fs.readFile(env.SPEC))
+	math.randomseed(spec.seed or 7) -- creatures look around by chance: the same number gives the same pose again
 	local Kit = sim:need("ReplicatedStorage/Shared/Kit")
 	local Content = sim:need("ReplicatedStorage/Shared/Content")
 	local Rigs = sim:need(CLIENT .. "Controllers/Rigs")
