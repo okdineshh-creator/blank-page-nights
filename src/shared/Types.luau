@@ -187,7 +187,8 @@ export type Profile = {
 	version: number,
 	clan: string,
 	clanSwaps: number,
-	might: number, -- the trained part of power. 100 for a new player and after a rebirth
+	might: number, -- the trained part of power. 1,000 for a new player and after a rebirth
+	back: number, -- after a rebirth: the might that stands for the old power. Up to there power comes back faster
 	cleared: number, -- the highest level whose captain was beaten
 	place: number, -- the level chosen last
 	skills: { [string]: number }, -- rank of basic skill1 skill2 burst, 0 = not learned

@@ -34,6 +34,7 @@ local INK = Color3.fromHex("14121A")
 local DUST = Color3.fromHex("CFC4B4")
 local WILD = 2.1 -- a beast you fight is this much bigger than one that follows you
 local KEEP = 8 -- finished bodies of one kind that wait to be used again
+local SHARE = 0.5 -- of all pieces (Painter.limit): what the drawings in other people's books and around their beasts may take at most
 local me = Players.LocalPlayer
 
 local Rigs = {}
@@ -51,6 +52,7 @@ export type Rig = typeof(setmetatable({} :: {
 	worn: ((rig: any) -> ())?, loose: boolean,
 	runs: boolean, -- it is worn by somebody who is moving
 	pieces: number, -- parts of its aura at the moment
+	guest: boolean, draws: boolean, near: number, -- a book or beast of somebody else, whether its drawings have room, how far away it is
 }, Rig))
 
 -- ───────────── sheets ─────────────
@@ -303,6 +305,38 @@ local function watch(rig: Rig, you: Vector3?)
 	end
 end
 
+-- Twenty people with open books want many times the pieces there are. Yours and the fights come first. Of what is left the nearest
+-- people get their whole picture, the others show plain pages. Without this the first to come take everything, and your own book
+-- stands half empty.
+local guests: { Rig } = {}
+local needs: { [string]: number } = {} -- the most pieces such a book or beast has asked for
+local peak = 0 -- what everything else took lately: a great attack is felt at once and forgotten slowly
+local function share(eye: Vector3, look: Vector3)
+	table.clear(guests)
+	local _, held = Painter.count()
+	for _, rig in live do
+		if rig.guest then
+			held -= rig.pieces
+			local to = rig.at.Position - eye
+			rig.near = to.Magnitude * (if rig.draws then 0.85 else 1) -- who has it keeps it, or two at the same distance would flicker
+			if rig.shown and to.Magnitude < 45 and to:Dot(look) > -rig.radius - 2 then
+				table.insert(guests, rig)
+			else
+				rig.draws = false
+			end
+		end
+	end
+	table.sort(guests, function(a: Rig, b: Rig)
+		return a.near < b.near
+	end)
+	peak = math.max(held, peak * 0.97)
+	local free, sum = math.clamp(Painter.limit * 0.92 - peak, 0, Painter.limit * SHARE), 0
+	for _, rig in guests do
+		sum += needs[rig.key] or 60
+		rig.draws = sum <= (if rig.draws then free else free * 0.85)
+	end
+end
+
 local function step(dt: number, eye: CFrame)
 	frames += 1
 	local body = me and me.Character
@@ -310,6 +344,9 @@ local function step(dt: number, eye: CFrame)
 	local you = if head and head:IsA("BasePart") then head.CFrame.Position else nil
 	local eyeAt, look = eye.Position, eye.LookVector
 	local first, others, parts, moved = 0, 0, 0, 0 -- parts a picture
+	if frames % 12 == 0 then
+		share(eyeAt, look)
+	end
 	for i = #live, 1, -1 do
 		local rig = live[i]
 		if rig.own and not rig.shell.model.Parent then -- its screen was closed without telling us
@@ -364,8 +401,14 @@ local function step(dt: number, eye: CFrame)
 				put(rig)
 				-- a weak phone leaves out the glow of the many, not the one of a beast, a boss or a book
 				local draws = far < 130 and ahead and (rig.detail >= 2 or far < 45) and (not Painter.low or rig.detail >= 3 or rig.kind ~= "Knights" and far < 60)
-				if draws or rig.dust then
+				if rig.own then -- on a screen it does not matter where the player stands, and a book without its drawings is an empty book
+					draws = not Painter.low or rig.detail >= 3 or rig.kind ~= "Knights"
+				end
+				if (draws and (rig.draws or not rig.guest)) or rig.dust then
 					paintAura(rig, passed, eye)
+					if rig.guest and rig.pieces > (needs[rig.key] or 0) then
+						needs[rig.key] = rig.pieces
+					end
 				else
 					rig.layer:clear()
 					rig.pieces = 0
@@ -601,6 +644,7 @@ local function create(sheet: Sheet, kind: string, key: string, o: Options, view:
 		colourNow = colour, colourTo = colour, flashLeft = 0, face = "", full = false, big = pose.big,
 		layer = layer, d = layer:draw(), context = pose:context(CFrame.new(), 1, false), own = view ~= nil, shown = true, alive = true,
 		wait = 0, turn = o.turn or 0, dust = nil, thrown = false, order = orders, eyes = nil, worn = o.worn, loose = o.loose == true, runs = false, pieces = 0,
+		guest = view == nil and (o.detail or 2) < 2 and scale <= 1 and (kind == "Grimoires" or kind == "Beasts" or kind == "Kids"), draws = false, near = 0,
 	}, Rig) :: any
 	pose.onCue = function(name: string, value: any)
 		onCue(rig, name, value)
@@ -701,8 +745,9 @@ function Rigs.show(kind: string, id: string, view: ViewportFrame, options: Optio
 	view.LightColor = Color3.fromHex("FFF3DC")
 	view.LightDirection = Vector3.new(0.5, -0.9, 0.75)
 	if o.still then
-		-- one picture: what glows and moves around it is painted once
-		if not Painter.low then
+		-- one picture: what glows and moves around it is painted once. A weak phone only needs it for the pages of a book
+		rig.pose.clock = sheet.info.moment or 0 -- when its picture is at its best
+		if not Painter.low or kind == "Grimoires" and not (o :: any).dark then
 			paintAura(rig, 0, camera.CFrame, true)
 		end
 		return rig
