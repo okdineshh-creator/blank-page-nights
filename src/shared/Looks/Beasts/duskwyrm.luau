@@ -43,7 +43,6 @@ return function(s: Kit.Builder)
 	s:ball("Chest", { 3.1, 3.1, 3.2 }, { 0, 0, 0.1 }, "hide")
 	s:ball("Body", { 2.0, 2.2, 3.4 }, { 0, 0.02, 0.2 }, "dark")
 	s:ball("Hips", { 2.6, 2.5, 2.8 }, { 0, 0.06, 0.1 }, "hide")
-	Grim.thorn(s, "Chest", { 0, -0.6, 0.6 }, { 0, -1.5, -1.5 }, 1.0, "scale", nil, 0.6, { 1, 0, 0 })
 	for i = 0, 2 do
 		plate("Chest", { 0, -0.1 + 0.62 * i, -1.5 - 0.06 * i }, { 0, -1.8 + 0.62 * i, -0.86 - 0.42 * i }, 2.5 - 0.2 * i, if i == 1 then "arm" else "belly", { 0, -0.42 + 0.12 * i, -1 }, if i == 1 then 2 else 1, i == 2)
 	end
@@ -241,6 +240,8 @@ return function(s: Kit.Builder)
 			Body = { { 0, 0, 0, 0 }, { 6.0, -2, 0, 0, y = -0.2 }, { 6.5, 4, 0, 0, y = 0.2, e = "out" }, { 7.6, 3, 0, 0, y = 0.1 }, { 9, 0, 0, 0 } },
 			Head = { { 0, 0, 0, 0 }, { 1.0, 2, 24, 0 }, { 2.4, 2, 26, 0 }, { 3.2, 0, -20, 0 }, { 4.8, 0, -22, 0 }, { 5.8, -8, 0, 0 }, { 6.5, 12, 0, 0, e = "out" }, { 7.6, 10, 0, 0 }, { 9, 0, 0, 0 } },
 			Jaw = { { 0, 0, 0, 0 }, { 6.1, 0, 0, 0 }, { 6.5, -30, 0, 0, e = "out" }, { 7.5, -24, 0, 0 }, { 8.1, 0, 0, 0 }, { 9, 0, 0, 0 } },
+			-- the tail lies round to one side, its nib beside the hind foot, never hanging between the legs
+			Tail1 = { { 0, -10, 26, 0 } }, Tail2 = { { 0, -4, 18, 0 } }, Tail3 = { { 0, 2, 14, 0 } }, Tail4 = { { 0, 4, 12, 0 } }, Tail5 = { { 0, 4, 10, 0 } }, Tail6 = { { 0, 2, 8, 0 } },
 		}, { { 0, 0, 0 }, { 1.0, -4, 60 }, { 2.4, -4, 64 }, { 3.4, -6, -54 }, { 4.8, -6, -58 }, { 5.9, -16, 0 }, { 6.5, 22, 0, e = "out" }, { 7.6, 18, 0 }, { 9, 0, 0 } }),
 			both, { { 0, 0.5, 14, 40 }, { 5.9, 0.42, 6, 44 }, { 6.5, 0.98, 30, 12, e = "out" }, { 7.6, 0.94, 26, 14 }, { 8.5, 0.5, 14, 40 }, { 9, 0.5, 14, 40 } }),
 		cues = { { 6.4, "growl" } },
@@ -249,7 +250,7 @@ return function(s: Kit.Builder)
 	clip("walk", {
 		length = W, loop = true, faces = { { 0, "open" } },
 		waves = serpent({ { "Body", "y", 0.14, W / 2, 0.1 }, { "Body", "rz", 2.6, W, 0.25 }, { "Chest", "ry", 5, W }, { "Hips", "ry", -5, W }, { "WingL", "rz", -4, W, 0.1 }, { "WingR", "rz", 4, W, 0.6 }, { "Moon", "y", 0.08, W } }, 3.4, 7, W * 2),
-		keys = Grim.wings(neck({ Body = { { 0, 0, 0, 0, y = -0.2 } } }, { { 0, -14, 0 } }), both, { { 0, 0.42, 16, 44 } }),
+		keys = Grim.wings(neck({ Body = { { 0, 0, 0, 0, y = -0.2 } }, Tail1 = { { 0, -16, 0, 0 } }, Tail2 = { { 0, -8, 0, 0 } }, Tail4 = { { 0, 8, 0, 0 } }, Tail5 = { { 0, 8, 0, 0 } } }, { { 0, -14, 0 } }), both, { { 0, 0.42, 16, 44 } }),
 		cues = { { 0.02, "stomp" }, { 0.77, "stomp" } },
 	}, { LegFL = Legs.pace(W, 0, 1.5, 0.8, 0.6), LegBR = Legs.pace(W, 0.1, 1.5, 0.7, 0.6), LegFR = Legs.pace(W, 0.5, 1.5, 0.8, 0.6), LegBL = Legs.pace(W, 0.6, 1.5, 0.7, 0.6) })
 	-- it does not run. It lifts off the page
