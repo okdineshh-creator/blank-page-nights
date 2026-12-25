@@ -291,7 +291,7 @@ local function atWall(view: any): string?
 	if Goals.beastFirst(view) then
 		return "forge"
 	elseif waves == 0 then
-		return "barrier"
+		return if Run.gate and Run.gate.open then "wave" else "barrier" -- it has burst: what waits behind it comes next
 	elseif not did.loot and Drops and Drops.count() > 0 then
 		did.loot = true
 		return "loot"

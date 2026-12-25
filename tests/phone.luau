@@ -138,7 +138,7 @@ for _, step in { { "loot" }, { "visit", "6" }, { "ready" }, { "win" }, { "strong
 end
 check("a jump to level 6", Run.phase ~= "hub", Run.phase)
 print("steps: " .. table.concat(steps, " "))
-for _, name in { "forge", "barrier", "wave", "choice" } do
+for _, name in { "forge", "wave", "choice" } do
 	check(`tutorial step {name}`, table.find(steps, name) ~= nil)
 end
 table.clear(steps)
