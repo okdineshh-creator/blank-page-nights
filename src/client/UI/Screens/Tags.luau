@@ -1,6 +1,7 @@
 --!strict
 -- What floats above every player: the clan's sign, the name, the rank and the power, with a gold VIP mark for those who
--- have it. Your own shows in the lobby only, so nothing hides the enemies in front of you.
+-- have it. Your own shows in the lobby only, so nothing hides the enemies in front of you, and not while the sign of a
+-- barrier hangs right there.
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -14,6 +15,7 @@ local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Plate = require(Parts.Plate)
+local Walls = require(script.Parent.Walls)
 
 local C = Theme.Color
 local at, px = Fit.at, Fit.px
@@ -21,6 +23,7 @@ local MIDDLE = Vector2.new(0.5, 0.5)
 local WIDE, HIGH = 300, 62
 local NEAR, FAR = 26, 95 -- studs: up to NEAR a tag has its full size, beyond FAR there is none
 local LEAST = 0.45 -- the smallest it gets
+local ABOVE = Vector3.new(0, 1.7, 0) -- how high it floats over the head
 local SEEN = { "Clan", "Rank", "Power", "Vip" } -- the attributes it shows
 
 local Tags = {}
@@ -117,7 +120,7 @@ function Tags.build(clean: any, _: any): ScreenGui
 		end
 		local billboard = Make.new("BillboardGui", me:WaitForChild("PlayerGui"), {
 			Name = "PlayerTag", AlwaysOnTop = false, LightInfluence = 0, ResetOnSpawn = false, Enabled = false, MaxDistance = FAR,
-			Size = UDim2.fromOffset(px(WIDE), px(HIGH)), StudsOffsetWorldSpace = Vector3.new(0, 1.7, 0), SizeOffset = Vector2.new(0, 0.5), ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+			Size = UDim2.fromOffset(px(WIDE), px(HIGH)), StudsOffsetWorldSpace = ABOVE, SizeOffset = Vector2.new(0, 0.5), ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		})
 		local tag: Tag = { gui = billboard, links = {} }
 		tags[player] = tag
@@ -163,14 +166,21 @@ function Tags.build(clean: any, _: any): ScreenGui
 			return
 		end
 		wait = 0.1
-		local eye = (Workspace.CurrentCamera :: Camera).CFrame.Position
+		local camera = Workspace.CurrentCamera :: Camera
+		local eye = camera.CFrame.Position
 		local running = Link.Run ~= nil and Link.Run.area ~= nil
 		for player, tag in tags do
 			local head = tag.gui.Adornee
 			local on = false
 			if gui.Enabled and tag.scale and head and head:IsA("BasePart") and head.Parent then
+				local size = math.clamp(NEAR / math.max((head.CFrame.Position - eye).Magnitude, 1), LEAST, 1)
+				tag.scale.Scale = size
 				on = player ~= me or not (running or me:GetAttribute("Train")) -- your own is in the way in a run and at a grinding station
-				tag.scale.Scale = math.clamp(NEAR / math.max((head.CFrame.Position - eye).Magnitude, 1), LEAST, 1)
+				if on and player == me then
+					local p = camera:WorldToViewportPoint(head.CFrame.Position + ABOVE)
+					local free = if tag.gui.Enabled then 0 else px(14) -- a little more room to come back, so that it does not flicker
+					on = not Walls.covers(p.X, p.Y + free, px(WIDE * 0.75) * size, px(HIGH) * size + free * 2)
+				end
 			end
 			tag.gui.Enabled = on
 		end

@@ -30,10 +30,20 @@ local STRIP, EDGE = 68, 8 -- how far down the strip of a run reaches, and the fr
 local HEAD = 0.37 -- the part of the screen above the player's own name
 local READ = 0.58 -- smaller than this, the words could not be read on a phone and stay away
 local LEAST = 0.42 -- it never gets smaller than this
+local BROAD = 300 -- how wide the number with its word is
 
 export type Wall = { x: number, z: number, height: number, recommended: number, boss: string?, next: boolean? }
 
 local Walls = {}
+
+-- where the sign is on the screen right now, in pixels: the middle of its lower edge, its width and its height
+local spread: { x: number, y: number, wide: number, high: number }? = nil
+
+-- would something else on the screen run into the sign? Places and sizes in the same way as above
+function Walls.covers(x: number, y: number, wide: number, high: number): boolean
+	local own = spread
+	return own ~= nil and math.abs(x - own.x) < (wide + own.wide) / 2 and y > own.y - own.high and y - high < own.y
+end
 
 -- the sign itself, standing on the lower edge of its room
 function Walls.draw(parent: Instance, wall: Wall, own: number): Frame
@@ -154,6 +164,7 @@ function Walls.build(clean: any, _: any): ScreenGui
 	clean:add(Motion.each(gui, function()
 		local camera, now = Workspace.CurrentCamera, wall
 		board.Enabled = gui.Enabled and now ~= nil
+		spread = nil
 		if not now or not camera then
 			return
 		end
@@ -166,6 +177,10 @@ function Walls.build(clean: any, _: any): ScreenGui
 		end
 		if sign then
 			Walls.words(sign, words)
+		end
+		local p = camera:WorldToViewportPoint(place)
+		if board.Enabled and p.Z > 0 and p.Z < board.MaxDistance then
+			spread = { x = p.X, y = p.Y, wide = px(BROAD) * size, high = px(if words then HIGH else LINE) * size }
 		end
 	end))
 	return gui
