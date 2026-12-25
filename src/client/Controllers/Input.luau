@@ -22,8 +22,8 @@ local KEYS: { [Enum.KeyCode]: string } = {
 	[Enum.KeyCode.ButtonR1] = "special", [Enum.KeyCode.ButtonL1] = "ultimate", [Enum.KeyCode.ButtonA] = "dodge", [Enum.KeyCode.ButtonB] = "dodge",
 }
 local LABEL = {
-	keys = { basic = "Click", skill1 = "Q", skill2 = "E", special = "R", ultimate = "G", dodge = "Space" },
-	pad = { basic = "RT", skill1 = "X", skill2 = "Y", special = "RB", ultimate = "LB", dodge = "A" },
+	keys = { basic = "Click", skill1 = "Q", skill2 = "E", special = "R", ultimate = "G", dodge = "Space", stroll = "V" }, -- stroll: Controllers/Stroll
+	pad = { basic = "RT", skill1 = "X", skill2 = "Y", special = "RB", ultimate = "LB", dodge = "A", stroll = "Up" },
 }
 local TAP = 60 -- pixels around an enemy that still count as tapping it
 
@@ -90,11 +90,24 @@ local function dodge()
 	end
 end
 
+-- Holding the button casts again and again, in the rhythm of the combo.
+local function basic(now: number)
+	local view = State.view
+	combo = Combo.step(combo, now - lastBasic)
+	lastBasic, nextBasic = now, now + Combo.wait(combo, if view then view.boosts.speed else 0)
+	Actions.cast("basic", target())
+end
+
 function Input.press(slot: string)
 	held[slot] = true
+	Run.learned(slot)
 	if slot == "dodge" then
 		dodge()
-	elseif slot ~= "basic" and fighting() then
+	elseif slot == "basic" then
+		if fighting() and os.clock() >= nextBasic then
+			basic(os.clock())
+		end
+	elseif fighting() then
 		Actions.cast(slot, target())
 	end
 	tell("press", slot)
@@ -102,14 +115,6 @@ end
 
 function Input.release(slot: string)
 	held[slot] = nil
-end
-
--- Holding the button casts again and again, in the rhythm of the combo.
-local function basic(now: number)
-	local view = State.view
-	combo = Combo.step(combo, now - lastBasic)
-	lastBasic, nextBasic = now, now + Combo.wait(combo, if view then view.boosts.speed else 0)
-	Actions.cast("basic", target())
 end
 
 -- The enemy nearest to the finger. Fingers and WorldToScreenPoint count from the same corner on every screen, also beside a
@@ -168,6 +173,18 @@ function Input.start()
 	end)
 	UserInputService.WindowFocusReleased:Connect(function()
 		table.clear(held)
+	end)
+	Run.on("lesson", function(e)
+		if e.step then
+			table.clear(held) -- a button that is still held down is no answer
+			local lesson = Run.lesson
+			task.delay(e.seconds, function()
+				if lesson and Run.lesson == lesson then -- nobody has pressed: the game shows it
+					Input.press(lesson.slot)
+					Input.release(lesson.slot)
+				end
+			end)
+		end
 	end)
 	RunService.Heartbeat:Connect(function()
 		local now = os.clock()

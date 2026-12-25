@@ -42,10 +42,6 @@ function Actions.enterArea(id: string)
 		ask("EnterLevel", n)
 	end
 end
--- the book turns to the wall and breaks it, from anywhere in the level
--- Nobody breaks a barrier by hand any more. Only here until the last button that calls it is gone.
-function Actions.breakWall()
-end
 -- ends the run and goes home. The bag is safe at a wall and lost in the middle of a fight
 function Actions.leave()
 	ask("Leave")

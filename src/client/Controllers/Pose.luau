@@ -10,15 +10,16 @@ local Content = require(Shared.Content)
 local Ease = require(Shared.Kit.Ease)
 local Try = require(Shared.Util.Try)
 local Types = require(Shared.Types)
+local Joints = require(script.Parent.Joints)
 local Plain = require(script.Parent.Plain)
+local Tempo = require(script.Parent.Tempo)
 
 -- An attack that carries the beast with it: where it is comes from the effect's own `move`.
 export type Act = { fx: string, at: number, c: any, last: CFrame?, left: number? }
-type Pet = { id: string, bond: number, side: Vector3, rig: any, at: CFrame, shown: CFrame?, clip: string, act: Act?, fight: number, c: any, small: number, big: number, size: number }
-type Joints = { right: Motor6D?, left: Motor6D?, waist: Motor6D? }
+type Pet = { id: string, bond: number, side: Vector3, rig: any, at: CFrame, shown: CFrame?, clip: string, act: Act?, fight: number, c: any, small: number, big: number, size: number, slow: boolean? }
 type Style = { right: number, left: number, out: number, turn: number, lean: number, time: number, push: number }
 type Body = {
-	player: Player, root: BasePart?, joints: Joints,
+	player: Player, root: BasePart?, joints: { [string]: Joints.Joint }, jointsAt: number,
 	book: any, bookId: string, tier: number, bookAt: CFrame, bookSide: number, bookX: number, bookHop: number, bookEye: Vector3,
 	pets: { Pet? }, castAt: number, castTo: Vector3?, style: Style,
 }
@@ -36,6 +37,7 @@ local PET = { tall = 2.7, big = 0.85, at = Vector3.new(4.6, 0, 2.6) }
 -- about 13. The thumbnails show them like this. While it circles it stands between this and its size beside the player.
 local TALL: { [string]: number } = { F = 8, E = 9.7, D = 11.4, C = 13.1, B = 14.9, A = 16.6, S = 18.3, SS = 20, DEVIL = 21 }
 local WIDE = 17 -- one with wide wings stays lower: further than this from its middle nothing of it reaches, or it hides the enemies
+local PACE = 0.45 -- how fast its walk goes while its player is on the aura walk (Controllers/Stroll)
 local DEVIL = Vector3.new(5.5, 0, 3.5) -- devils are taller than the player and look over the shoulder
 
 -- What the caster's body does: degrees each arm lifts and opens, the turn and lean of the chest, seconds, and how far the book darts.
@@ -53,10 +55,11 @@ local Rigs: any, Fx: any, Bond: any, Forms: any = nil, nil, nil, nil
 local me = Players.LocalPlayer
 Pose.nearest = nil :: ((Vector3) -> Vector3?)? -- RunView tells where the nearest enemy is
 Pose.times = {} :: { [Player]: number } -- a giant beast: how many times its usual size
+Pose.calm = {} :: { [Player]: number } -- on the aura walk, 0 to 1: the hands stay where they are and the beast paces half a step behind
 Pose.onCast = nil :: ((Player, string) -> ())? -- a spell leaves the hands: who, and which of the styles above
 
 local function swing(b: Body, style: string, to: Vector3?)
-	b.style, b.castAt, b.castTo = STYLE[style], os.clock(), to
+	b.style, b.castAt, b.castTo = STYLE[style], Tempo.clock(), to
 	if Pose.onCast then
 		Pose.onCast(b.player, style)
 	end
@@ -90,29 +93,13 @@ local function spawn(kind: string, id: string, options: any): any
 	return Plain.rig(if kind == "Beasts" then "pet" else "book", id, options.at)
 end
 
-local function findJoints(character: Model): Joints
-	local joints: Joints = {}
-	for _, d in character:GetDescendants() do
-		if d:IsA("Motor6D") then
-			if d.Name == "RightShoulder" or d.Name == "Right Shoulder" then
-				joints.right = d
-			elseif d.Name == "LeftShoulder" or d.Name == "Left Shoulder" then
-				joints.left = d
-			elseif d.Name == "Waist" then
-				joints.waist = d
-			end
-		end
-	end
-	return joints
-end
-
 local function body(player: Player): Body
 	local b = bodies[player]
 	if b then
 		return b
 	end
 	local fresh: Body = {
-		player = player, root = nil, joints = {}, book = nil, bookId = "", tier = 0, bookAt = CFrame.new(), bookSide = -1, bookX = -1, bookHop = 0, bookEye = Vector3.zero,
+		player = player, root = nil, joints = {}, jointsAt = 0, book = nil, bookId = "", tier = 0, bookAt = CFrame.new(), bookSide = -1, bookX = -1, bookHop = 0, bookEye = Vector3.zero,
 		pets = {}, castAt = -10, castTo = nil, style = STYLE.quick1,
 	}
 	bodies[player] = fresh
@@ -146,8 +133,10 @@ end
 function Pose.color(player: Player, source: string): Types.Element
 	local beast = Content.beast[word(player, if source == "second" then "Second" else "Beast")]
 	local book = Content.book[word(player, "Book")]
-	local id = if source ~= "book" and beast then beast.element elseif book then book.element else "ink"
-	return Content.element[id]
+	if source ~= "book" and beast then
+		return Content.magic(beast)
+	end
+	return if book then Content.magic(book) else Content.element.ink
 end
 
 -- The place an attack leaves from.
@@ -192,7 +181,7 @@ end
 -- Where a beast stands while its attack moves it, then a short way back to its usual place. The second result
 -- is false once it is over.
 function Pose.follow(act: Act, usual: CFrame): (CFrame, boolean)
-	local now = os.clock()
+	local now = Tempo.clock()
 	act.c.home = usual
 	local at = if act.left then nil else moveOf(act.fx, now - act.at, act.c)
 	if at then
@@ -226,7 +215,7 @@ function Pose.cast(player: Player, source: string, attack: Types.Attack, c: any)
 			pet.rig:play(attack.clip or "attack", { hit = c.hit })
 			c.start = pet.shown or pet.at -- where it really stands. c.root is the player
 			c.home = c.start
-			pet.act = { fx = attack.fx or attack.id, at = os.clock(), c = c }
+			pet.act = { fx = attack.fx or attack.id, at = Tempo.clock(), c = c }
 		end
 		if ultimate then
 			swing(b, "call", c.to)
@@ -348,6 +337,10 @@ local function heel(b: Body, pet: Pet, i: number, frame: CFrame, dt: number, now
 	if spotOf then
 		side = (spotOf :: any)(rig) -- one with two forms says itself where it stands
 	end
+	local calm = Pose.calm[b.player]
+	if calm and far == 1 then
+		side = side:Lerp(Vector3.new(side.X * 0.86, side.Y, side.Z + 1.8), calm)
+	end
 	local spot = frame * side
 	local goal = Vector3.new(spot.X, frame.Position.Y - 3, spot.Z)
 	local gap = goal - pet.at.Position
@@ -409,9 +402,10 @@ local function carryPet(b: Body, pet: Pet, i: number, frame: CFrame, dt: number,
 		end
 	end
 	local clip = if not moving then "idle" elseif pet.fight > 0.2 then ownStep(pet.id) else "walk"
-	if clip ~= pet.clip then
-		pet.clip = clip
-		pet.rig:play(clip)
+	local slow = clip == "walk" and (Pose.calm[b.player] or 0) > 0.5
+	if clip ~= pet.clip or slow ~= (pet.slow == true) then
+		pet.clip, pet.slow = clip, slow
+		pet.rig:play(clip, if slow then { speed = PACE } else nil)
 	end
 	swell(pet, dt, if i == 1 then Pose.times[b.player] or 1 else 1)
 	pet.shown = at
@@ -477,8 +471,9 @@ local function carry(b: Body, dt: number, now: number)
 	end
 end
 
-local function frameStep(dt: number)
-	local now = os.clock()
+local function frameStep(real: number)
+	local dt = real * Tempo.rate
+	local now = Tempo.clock()
 	local camera = Workspace.CurrentCamera
 	local eye = if camera then camera.CFrame.Position else Vector3.zero
 	for _, player in Players:GetPlayers() do
@@ -488,7 +483,7 @@ local function frameStep(dt: number)
 		if root and root:IsA("BasePart") then
 			if root ~= b.root then
 				b.root = root
-				b.joints = findJoints(character :: Model)
+				b.joints = Joints.of(character :: Model)
 			end
 			dress(b, player == me or (root.CFrame.Position - eye).Magnitude < FAR)
 			carry(b, dt, now)
@@ -498,22 +493,23 @@ end
 
 -- The caster's arms and chest follow the spell, after the walk animation has been worked out.
 local function castStep()
-	local now = os.clock()
+	local now = Tempo.clock()
 	for _, b in bodies do
 		local style, joints = b.style, b.joints
 		local x = (now - b.castAt) / style.time
-		if x >= 0 and x < 1 then
+		if x >= 0 and x < 1 and not Pose.calm[b.player] then
 			local up = Ease.outQuad(Ease.at(x, 0, 0.25)) * (1 - Ease.smooth(Ease.at(x, 0.5, 1)))
-			local right, left, waist = joints.right, joints.left, joints.waist
-			if right and style.right > 0 then
-				right.Transform = right.Transform:Lerp(CFrame.Angles(math.rad(style.right), 0, math.rad(style.out)), up)
+			if not joints.RightShoulder and now > b.jointsAt and b.root and b.root.Parent then -- the body came over the wire bit by bit
+				b.joints, b.jointsAt = Joints.of(b.root.Parent), now + 1
+				joints = b.joints
 			end
-			if left and style.left > 0 then
-				left.Transform = left.Transform:Lerp(CFrame.Angles(math.rad(style.left), 0, math.rad(-style.out)), up)
+			if style.right > 0 then
+				Joints.pose(joints.RightShoulder, CFrame.Angles(math.rad(style.right), 0, math.rad(style.out)), up)
 			end
-			if waist then
-				waist.Transform *= CFrame.Angles(math.rad(style.lean) * up, math.rad(style.turn) * up, 0)
+			if style.left > 0 then
+				Joints.pose(joints.LeftShoulder, CFrame.Angles(math.rad(style.left), 0, math.rad(-style.out)), up)
 			end
+			Joints.add(joints.Waist, CFrame.Angles(math.rad(style.lean) * up, math.rad(style.turn) * up, 0))
 		end
 	end
 end

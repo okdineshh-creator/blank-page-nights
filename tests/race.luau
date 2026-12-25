@@ -50,7 +50,7 @@ table.insert(sim.taps, function(who, message, list)
 		end
 	end
 end)
-player.Character:FindFirstChild("HumanoidRootPart").CFrame = roblox.CFrame.new(0, 3, Config.Walls[1].z + 9)
+player.Character:FindFirstChild("HumanoidRootPart").CFrame = roblox.CFrame.new(0, 3, 24)
 local start, tired = sim.now, false
 while sim.now - start < 1800 do
 	sim:run(0.1)

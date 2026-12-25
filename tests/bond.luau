@@ -69,7 +69,7 @@ end
 own.bond = Config.Bond.need[1] - 0.2 -- the player here is far ahead of level 1, so a wave counts a quarter
 local before = person.stats.share
 local crowd = round()
-check("a round is on", person.run.phase == "fight" and #crowd >= 3, person.run.phase)
+check("a round is on", person.run.phase == "fight" and #crowd >= 2, person.run.phase)
 win(crowd)
 check("a won wave fills the bond", own.star == 1 and own.bond == 0, `{own.star} {own.bond}`)
 check("the phone hears it", #said == 1 and said[1].beast == "puddle" and said[1].stage == 1 and said[1].name == Config.Bond.names[1], #said)

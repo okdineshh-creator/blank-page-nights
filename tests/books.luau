@@ -120,7 +120,7 @@ local function walkIn()
 			for _ in Run.enemies do
 				many += 1
 			end
-			if many >= 3 then
+			if many >= 2 then -- a first wave has two
 				return true
 			end
 		end
@@ -243,7 +243,7 @@ local function press(short)
 		foe.captain = false
 	end
 	tap, lands = sim.now, {}
-	return f:cast(me.UserId, "ultimate", nil, true)
+	return f:cast(me.UserId, "ultimate", nil, short == true) -- a beast with a scene of its own shows all of it only to whoever presses the button
 end
 
 if part == "blows" then

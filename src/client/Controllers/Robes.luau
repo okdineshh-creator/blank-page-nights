@@ -243,6 +243,10 @@ function Robes.blow(player: Player, push: Vector3)
 end
 
 function Robes.start()
+	local Stroll: any = Try.load(script.Parent, "Stroll") -- the aura walk: it needs the coat for its pockets and lifts the cape
+	if Stroll then
+		Stroll.start()
+	end
 	local looks = Shared:FindFirstChild("Looks")
 	robe = Try.load(looks and looks:FindFirstChild("Robes"), "robe")
 	if not robe then

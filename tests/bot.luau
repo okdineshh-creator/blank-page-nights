@@ -9,9 +9,13 @@ local Sim = require("../tools/lune/sim")
 local Bot = {}
 Bot.__index = Bot
 
-local SPEED, REACT = 20, 0.25
+local SPEED, DASH, REACT = 20, 62, 0.25
 local FETCH = 14 -- seconds between two rounds it spends on picking up loot at the most
 local STROLL, WATCH = 8, 4 -- seconds from the gate to the forge, and to look at what came out of it
+
+local function near(x, z, tx, tz)
+	return math.sqrt((x - tx) ^ 2 + (z - tz) ^ 2)
+end
 
 -- options: kind = "hand" | "auto", dodge = share of warnings it gets out of, element, clan, seed
 function Bot.new(sim, name, id, options)
@@ -134,12 +138,17 @@ function Bot:on_die(e)
 	self.foes[e.id] = nil
 end
 function Bot:on_warn(e)
+	for i = #self.warns, 1, -1 do -- those that are over
+		if self.warns[i].till < self:clock() then
+			table.remove(self.warns, i)
+		end
+	end
 	if self.kind == "hand" and self:random() < self.dodges then
 		local attack = self.Content.attack[e.attack]
 		table.insert(self.warns, {
-			from = self.sim.now + REACT, attack = attack, body = 1.2,
+			from = self:clock() + REACT, till = e.hitAt + self.Shapes.length(attack) + 0.3,
 			pieces = self.Shapes.pieces(attack, {
-				x = e.x, z = e.z, face = e.face, tx = e.tx, tz = e.tz, hitAt = e.hitAt, spots = e.spots, arena = self.run.radius + 6,
+				x = e.x, z = e.z, face = e.face, tx = e.tx, tz = e.tz, hitAt = e.hitAt, spots = e.spots, arena = self.run.radius + 6, way = e.way,
 			}),
 		})
 	end
@@ -183,24 +192,70 @@ function Bot:on_wild(e)
 	self:mark("wild " .. e.beast)
 end
 
--- Is this place touched by any warning between now and `ahead` seconds from now?
-function Bot:danger(x, z, now)
-	local worst = nil
-	for _, w in self.warns do
-		if self.sim.now >= w.from then
-			for _, p in w.pieces do
-				if p.till >= now - 0.05 and p.at < now + 1.6 then
-					for i = 0, (if p.till > p.at then 6 else 0) do
-						local at = p.at + (p.till - p.at) * i / 6
-						if at >= now - 0.05 and self.Shapes.touches(p, at, x, z, w.body + 0.6) then
-							worst = math.min(worst or math.huge, at)
+-- When is this place hurt next, for somebody who gets there at `at`? nil = not in the next moments.
+-- marks: { from = when it is noticed, pieces }
+local function hurt(Shapes, marks, x, z, now, at)
+	local soonest = nil
+	for _, mark in marks do
+		if now >= mark.from then
+			for _, p in mark.pieces do
+				if p.till >= at - 0.1 and p.at < at + 1.5 then
+					local many = if p.till > p.at then 10 else 0
+					for i = 0, many do
+						local when = if many == 0 then p.at else p.at + (p.till - p.at) * i / many
+						if when >= at - 0.1 and Shapes.touches(p, when, x, z, 1.9) then
+							soonest = math.min(soonest or math.huge, when)
 						end
 					end
 				end
 			end
 		end
 	end
-	return worst
+	return soonest
+end
+
+-- Would somebody who runs from here to there be hit on the way?
+local function caught(Shapes, marks, x, z, tx, tz, now, time)
+	for i = 1, 3 do
+		local at, px, pz = now + time * i / 4, x + (tx - x) * i / 4, z + (tz - z) * i / 4
+		for _, mark in marks do
+			if now >= mark.from then
+				for _, p in mark.pieces do
+					if at >= p.at and at <= p.till + 0.05 and Shapes.touches(p, at, px, pz, 1.5) then
+						return true
+					end
+				end
+			end
+		end
+	end
+	return false
+end
+
+-- Out of the red marks: when it gets dangerous here, and the nearest place that stays safe for longest on a free way, with
+-- the seconds it takes to walk there. free(x, z): may one stand there? away: how far one likes to be from the enemy
+function Bot.flee(Shapes, marks, x, z, now, free, foe, away)
+	local due = hurt(Shapes, marks, x, z, now, now)
+	if not due then
+		return nil
+	end
+	local best, bestScore = nil, math.huge
+	for ring = 1, 7 do
+		for i = 1, 16 do
+			local turn, far = i / 16 * 2 * math.pi, ring * 3.5
+			local gx, gz = x + math.cos(turn) * far, z + math.sin(turn) * far
+			if free(gx, gz) then
+				local time = far / SPEED
+				local calm = math.min(1.5, (hurt(Shapes, marks, gx, gz, now, now + time) or math.huge) - now - time)
+				if calm > 0.3 and not caught(Shapes, marks, x, z, gx, gz, now, time) then
+					local score = far + (if foe then math.abs(near(gx, gz, foe.x, foe.z) - away) * 0.25 else 0) + (1.5 - calm) * 14
+					if score < bestScore then
+						best, bestScore = { x = gx, z = gz, time = time }, score
+					end
+				end
+			end
+		end
+	end
+	return due, best
 end
 
 function Bot:where()
@@ -209,10 +264,6 @@ function Bot:where()
 		return nil, 0, 0
 	end
 	return root, root.CFrame.Position.X, root.CFrame.Position.Z
-end
-
-local function near(x, z, tx, tz)
-	return math.sqrt((x - tx) ^ 2 + (z - tz) ^ 2)
 end
 
 -- The way there leads through the gaps between the circles.
@@ -263,29 +314,16 @@ function Bot:choose(x, z)
 			foe, far = f, d
 		end
 	end
-	local due = self:danger(x, z, now)
+	local due, safe = Bot.flee(self.Shapes, self.warns, x, z, now, function(gx, gz)
+		return near(gx, gz, run.cx, run.cz) < run.radius - 2
+	end, foe, 24)
+	if due and (not safe or safe.time > due - now) and (self.ready.dodge or 0) <= self.sim.now and (safe or due - now < 0.3) then
+		self:ask("Dodge")
+		self.ready.dodge = self.sim.now + 2
+		self.dash = if safe then self.sim.now + 0.24 else nil
+	end
 	if due then
-		local best, bestScore = nil, math.huge
-		for ring = 1, 5 do
-			for i = 1, 12 do
-				local turn = i / 12 * 2 * math.pi
-				local gx, gz = x + math.cos(turn) * ring * 5, z + math.sin(turn) * ring * 5
-				if near(gx, gz, run.cx, run.cz) < run.radius - 2 and not self:danger(gx, gz, now) then
-					local score = ring * 5 + (if foe then math.abs(near(gx, gz, foe.x, foe.z) - 24) * 0.2 else 0)
-					if score < bestScore then
-						best, bestScore = { gx, gz }, score
-					end
-				end
-			end
-		end
-		if best then
-			if bestScore / SPEED > due - now and (self.ready.dodge or 0) <= self.sim.now then
-				self:ask("Dodge")
-				self.ready.dodge = self.sim.now + 2
-				self.dash = self.sim.now + 0.3
-			end
-			return best[1], best[2]
-		end
+		return if safe then safe.x else x, if safe then safe.z else z
 	end
 	if near(x, z, run.cx, run.cz) > run.radius - 4 then
 		return self:way(x, z, run.cx, run.cz)
@@ -310,7 +348,7 @@ function Bot:walk(dt)
 	local tx, tz = self:choose(x, z)
 	local far = near(x, z, tx, tz)
 	if far > 0.3 then
-		local pace = if self.dash and self.sim.now < self.dash then 45 else SPEED
+		local pace = if self.dash and self.sim.now < self.dash then DASH else SPEED
 		local go = math.min(far, pace * dt)
 		local face = self.Shapes.faceTo(x, z, tx, tz)
 		root.CFrame = self.sim.env.CFrame.new(x + (tx - x) / far * go, 3, z + (tz - z) / far * go) * self.sim.env.CFrame.Angles(0, math.rad(face), 0)

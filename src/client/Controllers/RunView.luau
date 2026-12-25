@@ -21,6 +21,7 @@ local Blaze = require(script.Parent.Blaze)
 local Plain = require(script.Parent.Plain)
 local Pose = require(script.Parent.Pose)
 local State = require(script.Parent.State)
+local Tempo = require(script.Parent.Tempo)
 
 type Sample = { t: number, x: number, z: number, face: number, state: number }
 
@@ -34,6 +35,7 @@ export type Foe = {
 	track: { Sample }, hang: { at: number, time: number, height: number }?, color: Types.Element,
 	act: Pose.Act?, -- a wild beast's own move during an attack
 	fires: { () -> () }?, -- puts out the ground it set on fire
+	marks: { { till: number, stop: () -> () } }?, -- what it has marked on the ground and has not landed yet
 }
 
 local BEHIND = 0.14 -- seconds the picture runs behind the server, so movement is smooth
@@ -60,6 +62,9 @@ local Run = {
 	-- the speed run while it is on: { from = server time it began, waves = won in a row, x, z = where the player dashes to }
 	-- (no place while the next level is on its way)
 	race = nil :: { from: number, waves: number, x: number?, z: number? }?,
+	-- only in the very first fight, while the world waits for a button: which one, and seconds until the game presses it.
+	-- The event "lesson" says when it begins, and with nothing in it when it is over
+	lesson = nil :: { step: string, slot: string, seconds: number }?,
 }
 local origin = Vector3.zero -- enemy places arrive relative to this, the middle of the circle that is fought in
 local asked: { number } = {} -- what every barrier of this level asks for
@@ -105,8 +110,9 @@ function Run.front(): Vector3?
 	return Vector3.new(gate.x + dx * far, 0, gate.z + dz * far)
 end
 
+-- The clock of the fight: server time, except while a lesson slows it down.
 local function clock(): number
-	return Workspace:GetServerTimeNow()
+	return Workspace:GetServerTimeNow() - Tempo.lag()
 end
 
 local function low(): boolean
@@ -140,13 +146,51 @@ local function spawnRig(foe: Foe, at: CFrame): any
 	return rig or Plain.rig(foe.kind, foe.content, at)
 end
 
+-- The bodies of the round after this one are made one by one while it is still being fought, and wait in Rigs' stock. So the
+-- picture does not stop when they step in. The newest round wins.
+local ahead = 0
+local function prepare(level: number, index: number)
+	ahead += 1
+	local mine, info = ahead, Rounds.get(level, index)
+	local list: { any } = {}
+	local count = 0
+	for kind, group in { knight = info.knights or {}, beast = info.beasts or {} } :: { [string]: { [string]: number } } do
+		for id, n in group do
+			for _ = 1, n do
+				count += 1
+				table.insert(list, { kind = kind, content = id, boss = false })
+			end
+		end
+	end
+	local _, size = Rounds.few(math.max(1, count))
+	for _, one in list do
+		one.size = if size > 1 then size else nil
+	end
+	if info.boss then
+		table.insert(list, { kind = "boss", content = info.boss, boss = true })
+	end
+	task.spawn(function()
+		local made = {}
+		for _, one in list do
+			task.wait(if Run.race then 0.05 else 0.6)
+			if ahead ~= mine or not Run.area then
+				break
+			end
+			table.insert(made, spawnRig(one, CFrame.new(origin + Vector3.new(0, -90, 0)))) -- deep in the ground
+		end
+		for _, rig in made do
+			rig:Destroy()
+		end
+	end)
+end
+
 local function facts(kind: string, id: string): (string, Types.Element)
 	if kind == "swarm" then -- they have the colour of the place
 		return Content.swarm[id].name, Content.element[Content.area[Run.area or "chimewick"].element]
 	end
 	local thing = if kind == "knight" then Content.knight[id] elseif kind == "boss" then Content.boss[id] else Content.beast[id]
 	local element = (thing :: any).element or Content.area[(thing :: any).area].element
-	return thing.name, Content.element[element]
+	return thing.name, (thing :: any).color or Content.element[element]
 end
 
 local function foeOf(id: number?): Foe?
@@ -168,6 +212,16 @@ local function addFoe(e: any)
 	end
 end
 
+-- It fell or lost its balance: what it was about to do is off, and so are the marks.
+local function callOff(foe: Foe)
+	for _, mark in foe.marks or {} do
+		if Tempo.clock() < mark.till then
+			mark.stop()
+		end
+	end
+	foe.marks = nil
+end
+
 local function removeFoe(foe: Foe, fell: boolean)
 	Run.enemies[foe.id], Run.small[foe.id] = nil, nil
 	if Run.boss == foe then
@@ -176,6 +230,7 @@ local function removeFoe(foe: Foe, fell: boolean)
 	for _, stop in foe.fires or {} do
 		stop()
 	end
+	callOff(foe)
 	local rig = foe.rig
 	if fell then
 		rig:colour(1)
@@ -203,7 +258,8 @@ local function readSnap(b: buffer)
 	end
 	local snap = Net.unpack(b, origin.X, origin.Z)
 	local now = clock()
-	local t = now - ((now * 1000 - snap.time * 1000) % 4294967296) / 1000
+	local ago = (now * 1000 - snap.time * 1000) % 4294967296
+	local t = now - (if ago > 2147483648 then ago - 4294967296 else ago) / 1000 -- it may be a little ahead of this phone
 	for _, s in snap.list do
 		local foe = foeOf(s.id)
 		if foe then
@@ -251,7 +307,7 @@ local function follow(foe: Foe, t: number)
 	end
 	local up = 0
 	if foe.hang then
-		local since = os.clock() - foe.hang.at
+		local since = Tempo.clock() - foe.hang.at
 		up = Ease.lift(since, foe.hang.time, foe.hang.height)
 		if since > foe.hang.time then
 			foe.hang = nil
@@ -288,7 +344,7 @@ local function describe(attack: Types.Attack, e: any, color: Types.Element, o: a
 	local fixed: { [string]: any } = {
 		attack = attack, color = color, root = root, home = root, to = to, hit = hit, spots = spots, hits = {},
 		seed = math.floor(e.hitAt * 1000) % 1000, power = math.clamp(attack.damage / 3, 0.2, 1), mine = o.mine, low = low(), calm = calm(),
-		arena = Run.radius,
+		arena = Run.radius, centre = Run.centre, way = e.way, n = e.n,
 		socket = o.socket, bone = o.bone or o.socket,
 		target = function(): Vector3
 			local foe = if e.target then Run.enemies[e.target] else nil
@@ -339,15 +395,16 @@ local function guessHits(attack: Types.Attack, e: any, c: any)
 	end)
 end
 
-local function show(attack: Types.Attack, c: any)
+local function show(attack: Types.Attack, c: any): (() -> ())?
 	if Fx then
-		local ok, why = pcall(Fx.play, attack.fx, c)
+		local ok, stop = pcall(Fx.play, attack.fx, c)
 		if ok then
-			return
+			return stop
 		end
-		warn(`[Blank Page Nights] effect {attack.fx}: {why}`)
+		warn(`[Blank Page Nights] effect {attack.fx}: {stop}`)
 	end
 	Plain.effect(attack, c)
+	return nil
 end
 
 -- Ultimates go to Stage first: it shows the big beast, and moves the camera when the ultimate is ours.
@@ -406,13 +463,20 @@ local function onWarn(e: any)
 			return if ok and at then at else stand(foe.pos, foe.face)
 		end,
 	})
-	rig:play(attack.clip or "attack", { hit = c.hit })
+	if not e.n then -- the marks that follow the player are still the same move of the boss
+		rig:play(attack.clip or "attack", { hit = c.hit })
+	end
 	if foe.kind == "beast" and attack.shape ~= "charge" then
-		foe.act = { fx = attack.fx or attack.id, at = os.clock(), c = c }
+		foe.act = { fx = attack.fx or attack.id, at = Tempo.clock(), c = c }
 	end
 	c.enemy = true
 	c.hits = { { t = c.hit, at = c.to, big = foe.boss } }
-	show(attack, c)
+	local stop = show(attack, c)
+	if stop then
+		local marks = foe.marks or {}
+		table.insert(marks, { till = Tempo.clock() + c.hit + Shapes.length(attack), stop = stop })
+		foe.marks = marks
+	end
 end
 
 local function onSeen(userId: number, attackId: string, x: number, z: number, face: number)
@@ -437,13 +501,13 @@ local function onSeen(userId: number, attackId: string, x: number, z: number, fa
 end
 
 -- An effect that is no attack, at a place on the ground, in the colours of this level.
-local function splash(id: string, at: { x: number, z: number }, seed: number)
+local function splash(id: string, at: { x: number, z: number }, seed: number, more: { time: number, tall: number }?)
 	local to = flat(at.x, at.z)
 	local color = Content.element[Content.area[Run.area or "chimewick"].element]
 	if Fx then
 		local ok, why = pcall(Fx.play, id, {
 			attack = { id = id, damage = 0 }, color = color, root = CFrame.new(to), from = CFrame.new(to), to = to, hit = 0, hits = {}, seed = seed, power = 0.3,
-			enemy = true, mine = false, low = low(), calm = calm(),
+			enemy = true, mine = false, low = low(), calm = calm(), time = more and more.time, tall = more and more.tall,
 			socket = function()
 				return CFrame.new(to)
 			end,
@@ -519,6 +583,8 @@ end
 -- A level begins, as a new run or in the middle of one.
 function handle.enter(e)
 	clearAll()
+	Tempo.set(0, 0, 1)
+	Run.lesson = nil
 	if not Run.area then
 		table.clear(Run.cool)
 	end
@@ -550,6 +616,8 @@ function handle.leave(_)
 		Pose.fall(me, false)
 	end
 	clearAll()
+	Tempo.set(0, 0, 1)
+	Run.lesson = nil
 	Run.area, Run.phase, Run.round, Run.centre, Run.gate, Run.barrier, Run.race = nil, "hub", nil, nil, nil, nil, nil
 	atDoor = 0
 	door()
@@ -578,6 +646,9 @@ function handle.round(e)
 	Run.round, Run.phase, Run.gate, Run.barrier, Run.inside, Run.race = e, "fight", nil, nil, false, e.race
 	Run.index, Run.count, Run.bonus = e.index, e.count, e.bonus
 	Run.centre, Run.radius = flat(e.x, e.z), e.radius
+	if not e.opening and e.index < e.count then
+		prepare(e.level, e.index + 1)
+	end
 end
 function handle.spawn(e)
 	for _, one in e do
@@ -600,6 +671,13 @@ function handle.pop(e)
 			Screen.number(foe.id, foe.pos + Vector3.new(0, 3, 0), e.n, { color = foe.color.light })
 		end
 	end
+end
+-- The fight runs at another speed from now on.
+function handle.tempo(e)
+	late -= Tempo.set(e.at, e.lag, e.rate) -- the picture catches up softly with what the message took to arrive
+end
+function handle.lesson(e)
+	Run.lesson = if e.step then e else nil
 end
 handle.warn = onWarn
 handle.cast = onCast
@@ -625,7 +703,7 @@ local function answer(foe: Foe, e: any, away: Vector3)
 	elseif blow.height > 0 and can(rig, "launch") then
 		rig:launch(away, blow.height, blow.time, blow.rest, blow.flips)
 	elseif blow.height > 0 then
-		foe.hang = { at = os.clock(), time = blow.time, height = blow.height }
+		foe.hang = { at = Tempo.clock(), time = blow.time, height = blow.height }
 	else
 		rig:shove(away, blow.knock)
 		if e.big and not foe.boss and foe.state ~= Net.State.windup then
@@ -650,7 +728,7 @@ function handle.hit(e)
 	local away = Vector3.new(foe.pos.X - from.X, 0, foe.pos.Z - from.Z)
 	answer(foe, e, if away.Magnitude > 0.1 then away.Unit else Vector3.new(0, 0, -1))
 	if e.stun and attack and attack.lift and not foe.boss then
-		foe.hang = { at = os.clock(), time = e.stun, height = attack.lift }
+		foe.hang = { at = Tempo.clock(), time = e.stun, height = attack.lift }
 	end
 end
 -- Ground starts to burn, ours or a wild beast's. The beast's own effect draws it, else a plain one.
@@ -688,7 +766,7 @@ end
 function handle.notice(e)
 	local foe = e.foe
 	if foe then
-		foe.hang = { at = os.clock(), time = 0.34, height = if foe.boss then 0.8 else 1.3 }
+		foe.hang = { at = Tempo.clock(), time = 0.34, height = if foe.boss then 0.8 else 1.3 }
 		if can(foe.rig, "has") and foe.rig:has("cheer") then
 			foe.rig:play("cheer")
 		end
@@ -701,11 +779,21 @@ function handle.die(e)
 		removeFoe(e.foe, true)
 	end
 end
+-- A boss is out of breath for a moment: every hit counts more now.
+function handle.open(e)
+	local foe = e.foe
+	if foe then
+		foe.act = nil
+		playOr(foe.rig, "tired", "stagger")
+		splash("boss.open", { x = foe.pos.X, z = foe.pos.Z }, foe.id, { time = e.time, tall = foe.rig.height or 11 })
+	end
+end
 -- A boss loses its balance, then roars.
 function handle.phase(e)
 	local foe = e.foe
 	if foe then
 		foe.act = nil
+		callOff(foe)
 		playOr(foe.rig, "stagger", "hurt")
 		task.delay(Config.Fight.roar - 1.1, function()
 			if Run.enemies[foe.id] == foe then
@@ -775,6 +863,15 @@ local function take(list: { any })
 	end
 end
 
+-- The button of a lesson was pressed: this phone does not wait for the answer of the server.
+function Run.learned(slot: string)
+	if Run.lesson and Run.lesson.slot == slot then
+		Tempo.go()
+		Run.lesson = nil
+		tell("lesson", {})
+	end
+end
+
 function Run.start()
 	local folder = ReplicatedStorage:WaitForChild(Net.Folder)
 	Rigs, Stage, Screen = Try.load(script.Parent, "Rigs"), Try.load(script.Parent, "Stage"), Try.load(script.Parent, "Screen")
@@ -787,7 +884,7 @@ function Run.start()
 	RunService.RenderStepped:Connect(function(dt)
 		-- a hit-stop holds the picture back for a moment, then it catches up
 		local speed = if Screen and can(Screen, "speed") then Screen.speed() else 1
-		late = if speed < 1 then math.min(late + dt * (1 - speed), 0.3) else late * math.exp(-10 * dt)
+		late = if speed < 1 then math.min(late + dt * Tempo.rate * (1 - speed), 0.3) else late * math.exp(-10 * dt)
 		local t = clock() - BEHIND - late
 		if Run.phase == "fight" and not Run.inside then
 			lookInside()

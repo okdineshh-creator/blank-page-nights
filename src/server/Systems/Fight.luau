@@ -9,8 +9,10 @@ local Feel = require(Shared.Kit.Feel)
 local Net = require(Shared.Net)
 local Combo = require(Shared.Rules.Combo)
 local Levels = require(Shared.Rules.Levels)
+local Rounds = require(Shared.Rules.Rounds)
 local Shapes = require(Shared.Rules.Shapes)
 local Types = require(Shared.Types)
+local Bosses = require(script.Parent.Bosses)
 
 type Attack = Types.Attack
 
@@ -41,6 +43,7 @@ export type Fighter = {
 	sceneHits: number, sceneUntil: number, -- the first blow of an ultimate that has the camera, and when the player has it back
 	wish: { slot: string, till: number }?, -- a button pressed on the way to the next round of a race
 	trail: { { number } },
+	least: number, -- no hit brings them below this share of their health. Only in the very first fight more than 0
 }
 
 export type Foe = {
@@ -51,7 +54,10 @@ export type Foe = {
 	dash: { Shapes.Piece }?, helper: boolean, chain: number, liftAt: number,
 	side: number, sideAt: number, backTill: number, rushAt: number, rushTill: number, -- how it moves between two attacks
 	size: number?, worth: number, -- so many times as big as usual, for the phone, and as strong: few of them leave as much loot as many
+	keeps: number, -- no hit brings it below this for now, see Lessons
 	post: { number }, dreadAt: number, dreadTill: number, strollAt: number, strollTo: { number }?, look: number, -- what it does while nobody is there
+	bout: Bosses.Bout?, -- a boss that fights in rows of attacks
+	leap: { number }?, -- where it jumps: from x, z to x, z, landing at this moment
 }
 
 -- One attack of a player: who it is from, how hard it hits, and what it does to those it touches.
@@ -75,11 +81,13 @@ type Patch = {
 -- Without x and z it goes where most enemies stand. after = seconds until it lands. More fields go to the phone as they are.
 export type Strike = { share: number, x: number?, z: number?, radius: number?, after: number?, book: boolean?, from: string? }
 type Struck = { at: number, x: number, z: number, radius: number, target: Foe?, blow: Blow }
+-- Marks of a boss that follow the player, one after the other: what is still to come.
+type Hunt = { foe: Foe, attack: Attack, n: number, at: number, warn: number }
 
 export type Emit = (event: string, fields: { [any]: any }, onlyFor: number?) -> ()
 
 local S = Net.State
-local A, C, F, R = Config.Auto, Config.Cast, Config.Fight, Config.Race
+local A, B, C, F, R = Config.Auto, Config.Boss, Config.Cast, Config.Fight, Config.Race
 local max, min, sqrt = math.max, math.min, math.sqrt
 
 local Fight = {}
@@ -88,7 +96,7 @@ Fight.__index = Fight
 export type Fight = typeof(setmetatable({} :: {
 	x: number, z: number, radius: number, now: number, rng: () -> number, emit: Emit,
 	fighters: { [number]: Fighter }, foes: { [number]: Foe }, actives: { Active }, flights: { Flight },
-	patches: { Patch }, strikes: { Struck }, nextId: number, holdUntil: number, awaySince: number?, attackers: number, kind: string, foePower: number,
+	patches: { Patch }, strikes: { Struck }, hunts: { Hunt }, nextId: number, holdUntil: number, awaySince: number?, attackers: number, kind: string, foePower: number,
 	pourAt: number, pourFew: number, pourMost: number, small: any, smallHp: number, -- the small ones that pour in: when, how many, which, how strong
 	whole: number, -- the health of everybody who has to fall in this round, when it began
 	fast: boolean, -- somebody races through, see Rules/Race: blows are quicker, and what one has left over hits the next enemy
@@ -104,7 +112,7 @@ end
 function Fight.new(o: { x: number, z: number, radius: number, emit: Emit, rng: () -> number, now: number, attackers: number? }): Fight
 	return setmetatable({
 		x = o.x, z = o.z, radius = o.radius, now = o.now, rng = o.rng, emit = o.emit,
-		fighters = {}, foes = {}, actives = {}, flights = {}, patches = {}, strikes = {}, nextId = 0, holdUntil = 0, awaySince = nil :: number?,
+		fighters = {}, foes = {}, actives = {}, flights = {}, patches = {}, strikes = {}, hunts = {}, nextId = 0, holdUntil = 0, awaySince = nil :: number?,
 		attackers = o.attackers or F.attackers, kind = "none", foePower = 0, whole = 1,
 		fast = false,
 		pourAt = math.huge, pourFew = 0, pourMost = 0, small = Content.swarm.blot, smallHp = 1,
@@ -126,7 +134,7 @@ function Fight.join(self: Fight, id: number, stats: Stats): Fighter
 		bookAuto = true, beastAuto = true, bookFree = 0, beastFree = 0, held = 0,
 		ready = {}, busyUntil = 0, safeUntil = 0, stunUntil = 0, graceUntil = 0,
 		hurtAt = 0, healAt = 0, tellAt = 0, beastAt = 0, secondAt = 0, turns = { 0, 0 },
-		step = 0, stepAt = 0, dodgedAt = 0, edgeUntil = 0, sceneHits = 0, sceneUntil = 0, trail = {},
+		step = 0, stepAt = 0, dodgedAt = 0, edgeUntil = 0, sceneHits = 0, sceneUntil = 0, trail = {}, least = 0,
 	}
 	self.fighters[id] = f
 	return f
@@ -473,6 +481,11 @@ function Fight.cast(self: Fight, id: number, slot: string, wanted: number?, alon
 			f.sceneHits, f.sceneUntil = now + deep.hit, now + deep.hold
 		end
 		self.holdUntil = max(self.holdUntil, now + deep.hold)
+		for _, foe in self.foes do
+			if foe.bout then
+				Bosses.hold(foe.bout, now, self.holdUntil)
+			end
+		end
 		f.safeUntil = max(f.safeUntil, now + deep.safe)
 		f.busyUntil = now + lead
 	elseif step then
@@ -543,10 +556,11 @@ local function spawnFoe(self: Fight, o: { [string]: any }): Foe
 	local foe: Foe = {
 		id = self.nextId, kind = o.kind, content = o.content, x = o.x, z = o.z, face = Shapes.faceTo(o.x, o.z, self.x, self.z),
 		hp = o.hp, max = o.hp, state = S.spawn, body = o.body or 1.5, speed = o.speed or 10, reach = o.reach or 8, role = o.role or "light",
-		boss = o.boss == true, captain = o.captain == true, damage = self.foePower * (o.strong or 1), size = o.size, worth = o.strong or 1, attacks = o.attacks or {}, ready = {},
+		boss = o.boss == true, captain = o.captain == true, damage = o.damage or self.foePower * (o.strong or 1), size = o.size, worth = o.strong or 1, keeps = 0, attacks = o.attacks or {}, ready = {},
 		nextAt = now + (o.wait or 1), last = "", phase = o.phase or 1, phases = o.phases or {},
 		busyUntil = now + (o.enter or 0.5), strikeAt = 0, stunUntil = 0, slowUntil = 0, slow = 1, dash = nil, helper = o.helper == true,
 		chain = 0, liftAt = 0, side = 1, sideAt = 0, backTill = 0, rushAt = 0, rushTill = 0, post = { o.x, o.z }, dreadAt = 0, dreadTill = 0, strollAt = 0, strollTo = nil, look = 0,
+		bout = o.bout, leap = nil,
 	}
 	self.foes[foe.id] = foe
 	return foe
@@ -643,7 +657,7 @@ local function smallOnes(self: Fight): number
 end
 
 -- Puts the enemies of a round into the circle. health and recommended come from Runs, fast from Rules/Race.
-function Fight.begin(self: Fight, info: { kind: string, level: number?, index: number?, knights: { [string]: number }?, beasts: { [string]: number }?, boss: string?, beast: string?, enraged: boolean? }, recommended: number, health: number, fast: boolean?)
+function Fight.begin(self: Fight, info: { kind: string, level: number?, index: number?, knights: { [string]: number }?, beasts: { [string]: number }?, boss: string?, beast: string?, enraged: boolean?, far: number? }, recommended: number, health: number, fast: boolean?)
 	self:clear()
 	self.kind, self.fast = info.kind, fast == true
 	if self.fast then
@@ -660,14 +674,11 @@ function Fight.begin(self: Fight, info: { kind: string, level: number?, index: n
 	self.whole = max(1, health)
 	if info.kind == "wave" and info.knights then
 		local line, weight = lineUp(info)
-		-- few of them: each one is bigger and hits harder, so that two are a fight
-		local few = F.few
-		local strong = math.clamp(few.of / #line, 1, few.most)
-		local size = 1 + few.size * max(0, few.of - #line)
+		local strong, size = Rounds.few(#line)
 		for i, one in line do
 			-- a loose crowd: every one somewhere else, casters at the back
 			local spread = (i - (#line + 1) / 2) * 0.42 + (self.rng() - 0.5) * 0.3
-			local x, z = around(self, side + spread, self.radius * (if one.role == "caster" then 0.7 else 0.38) + self.rng() * 12)
+			local x, z = around(self, side + spread, info.far or self.radius * (if one.role == "caster" then 0.7 else 0.38) + self.rng() * 12)
 			table.insert(list, card(spawnFoe(self, {
 				kind = one.kind, content = one.id, x = x, z = z, hp = max(1, math.floor(health * one.weight / weight + 0.5)),
 				body = one.body * size, speed = one.speed, reach = one.reach * size, role = one.role, attacks = one.attacks, strong = strong,
@@ -682,6 +693,7 @@ function Fight.begin(self: Fight, info: { kind: string, level: number?, index: n
 			kind = "boss", content = b.id, x = x, z = z, hp = math.floor(health + 0.5), body = if b.kind == "captain" then 4.2 else 3.4,
 			speed = b.speed, reach = b.reach, role = "boss", boss = true, captain = b.kind == "captain", attacks = b.attacks,
 			phases = b.phases, phase = if info.enraged then #b.phases + 1 else 1, wait = 2.2, enter = if fast then R.enter else 1.6,
+			bout = Bosses.new(b.id), damage = if b.rows then recommended * Config.Power.healthPerPower else nil,
 		})))
 	elseif info.beast then
 		local b = Content.beast[info.beast]
@@ -699,6 +711,7 @@ function Fight.clear(self: Fight)
 	table.clear(self.actives)
 	table.clear(self.flights)
 	table.clear(self.strikes)
+	table.clear(self.hunts)
 	self.holdUntil, self.pourAt = 0, math.huge
 	self.awaySince = nil
 	self.kind = "none"
@@ -723,13 +736,20 @@ function Fight.share(self: Fight): number
 	return math.clamp(sum / self.whole, 0, 1)
 end
 
-local function drop(self: Fight, foe: Foe)
-	self.foes[foe.id] = nil
-	for i = #self.actives, 1, -1 do
-		if self.actives[i].foe == foe then
-			table.remove(self.actives, i)
+-- What an enemy has already marked on the ground never lands.
+local function calm(self: Fight, foe: Foe)
+	for _, list in { self.actives, self.hunts } :: { { any } } do
+		for i = #list, 1, -1 do
+			if list[i].foe == foe then
+				table.remove(list, i)
+			end
 		end
 	end
+end
+
+local function drop(self: Fight, foe: Foe)
+	self.foes[foe.id] = nil
+	calm(self, foe)
 end
 
 -- A small one is gone. by: who burst it (0 = it burst by itself), n: with how much damage.
@@ -800,9 +820,10 @@ function hitFoe(self: Fight, blow: Blow, foe: Foe, x: number, z: number, share: 
 		return 0
 	end
 	local now, f, attack = self.now, blow.fighter, blow.attack
-	local n = max(1, math.floor(blow.amount * (share or 1) * (0.94 + 0.12 * self.rng()) + 0.5))
+	local open = foe.bout ~= nil and Bosses.open(foe.bout, now)
+	local n = max(1, math.floor(blow.amount * (share or 1) * (if open then B.openHits else 1) * (0.94 + 0.12 * self.rng()) + 0.5))
 	local over = n - foe.hp
-	foe.hp = max(0, foe.hp - n)
+	foe.hp = max(foe.keeps, foe.hp - n)
 	if foe.role == "swarm" and foe.hp <= 0 then
 		pop(self, foe, f.id, n)
 		if self.fast then
@@ -816,7 +837,7 @@ function hitFoe(self: Fight, blow: Blow, foe: Foe, x: number, z: number, share: 
 	end
 	self.emit("hit", {
 		id = foe.id, n = n, hp = foe.hp, big = (blow.heavy or attack.damage >= 1) and not share, attack = attack.id, by = f.id, source = blow.source,
-		stun = stun, lift = lift, stagger = stagger, burn = burn,
+		stun = stun, lift = lift, stagger = stagger, burn = burn, open = open or nil,
 	})
 	if self.struck and not foe.helper then
 		self.struck(foe, n, blow.source)
@@ -864,10 +885,10 @@ function hitFoe(self: Fight, blow: Blow, foe: Foe, x: number, z: number, share: 
 		foe.busyUntil = now + F.roar
 		foe.dash, foe.state = nil, S.roar
 		foe.nextAt = foe.busyUntil + 0.4
-		for i = #self.actives, 1, -1 do
-			if self.actives[i].foe == foe then
-				table.remove(self.actives, i)
-			end
+		calm(self, foe)
+		if foe.bout then
+			Bosses.stop(foe.bout)
+			foe.leap, foe.stunUntil = nil, 0
 		end
 		self.emit("phase", { id = foe.id, n = foe.phase })
 		pour(self, F.swarm.phase)
@@ -941,7 +962,7 @@ local function hurt(self: Fight, f: Fighter, foe: Foe, attack: Attack, x: number
 	local n = attack.damage * foe.damage
 	f.graceUntil = now + F.grace
 	f.hurtAt = now
-	f.hp = max(0, f.hp - n)
+	f.hp = max(f.max * f.least, f.hp - n)
 	if attack.stun then
 		f.stunUntil = max(f.stunUntil, now + attack.stun)
 	end
@@ -995,21 +1016,66 @@ local function choose(self: Fight, foe: Foe, far: number): Attack?
 	return nil
 end
 
-local function strike(self: Fight, foe: Foe, attack: Attack, f: Fighter)
-	local now = self.now
-	foe.face = Shapes.faceTo(foe.x, foe.z, f.x, f.z)
-	local hitAt = now + (attack.warn or 1)
-	local tx, tz = f.x, f.z
+-- Marks an attack on the ground and sends its blows on their way. n: which one of the marks that follow the player.
+local function announce(self: Fight, foe: Foe, attack: Attack, tx: number, tz: number, hitAt: number, n: number?): (number, { Shapes.Piece })
 	local spots = Shapes.spots(attack, tx, tz, self.x, self.z, self.radius, self.rng)
 	if attack.shape == "flood" then
 		tx, tz = self.x, self.z
 	end
-	local aim: Shapes.Aim = { x = foe.x, z = foe.z, face = foe.face, tx = tx, tz = tz, hitAt = hitAt, spots = spots, arena = self.radius + F.edge }
+	-- the opening of a ring never begins where the player stands
+	local way = if attack.shape == "ring" and attack.angle then (attack.angle / 2 + B.beside) * (if self.rng() < 0.5 then -1 else 1) else nil
+	local aim: Shapes.Aim = { x = foe.x, z = foe.z, face = foe.face, tx = tx, tz = tz, hitAt = hitAt, spots = spots, arena = self.radius + F.edge, way = way }
 	local pieces = Shapes.pieces(attack, aim)
 	local ends = hitAt + Shapes.length(attack)
 	table.insert(self.actives, {
 		foe = foe, blow = nil, attack = attack, pieces = pieces, done = {}, struck = nobody(#pieces), ends = ends,
 	})
+	self.emit("warn", { id = foe.id, attack = attack.id, x = foe.x, z = foe.z, face = foe.face, tx = tx, tz = tz, hitAt = hitAt, spots = spots, way = way, n = n })
+	return ends, pieces
+end
+
+-- The next mark that follows the player. Every second one lies where they are running to, in the later phases of a boss.
+local function hunting(self: Fight)
+	local now = self.now
+	for i = #self.hunts, 1, -1 do
+		local h = self.hunts[i]
+		if now < self.holdUntil then
+			h.at = max(h.at, self.holdUntil + 0.3)
+		elseif now >= h.at then
+			local f = prey(self, h.foe)
+			if f then
+				local x, z = f.x, f.z
+				if h.n % 2 == 0 and h.foe.phase > 1 then
+					local ox, oz = placeAt(f, now - 0.2)
+					local dx, dz = (x - ox) * 5 * h.warn, (z - oz) * 5 * h.warn
+					local far = sqrt(dx * dx + dz * dz)
+					local go = min(1, B.lead / max(far, 0.01))
+					x, z = x + dx * go, z + dz * go
+				end
+				announce(self, h.foe, h.attack, x, z, now + h.warn, h.n)
+			end
+			h.n, h.at = h.n + 1, h.at + (h.attack.gap or 0.5)
+			if h.n > (h.attack.hunt or 1) then
+				table.remove(self.hunts, i)
+			end
+		end
+	end
+end
+
+-- move: the step in the row of a boss
+local function strike(self: Fight, foe: Foe, attack: Attack, f: Fighter, move: Bosses.Move?)
+	local now, bout = self.now, foe.bout
+	foe.face = Shapes.faceTo(foe.x, foe.z, f.x, f.z)
+	local warn = if bout and move then Bosses.warn(bout, foe.phase, move) else attack.warn or 1
+	local hitAt = now + warn
+	local tx, tz = f.x, f.z
+	local ends, pieces = announce(self, foe, attack, tx, tz, hitAt)
+	if attack.hunt then
+		local gap = attack.gap or 0.5
+		table.insert(self.hunts, { foe = foe, attack = attack, n = 2, at = now + gap, warn = warn })
+		ends = hitAt + (attack.hunt - 1) * gap
+	end
+	foe.leap = if attack.leap then { foe.x, foe.z, tx, tz, hitAt } else nil
 	local hot = attack.linger
 	if hot then
 		table.insert(self.patches, {
@@ -1020,7 +1086,9 @@ local function strike(self: Fight, foe: Foe, attack: Attack, f: Fighter)
 	foe.state, foe.strikeAt = S.windup, hitAt
 	foe.ready[attack.id] = now + attack.cooldown
 	foe.chain += 1
-	if foe.chain < inRow(foe) then
+	if bout and move then
+		foe.busyUntil, foe.nextAt = Bosses.after(bout, foe.phase, move, hitAt, ends)
+	elseif foe.chain < inRow(foe) then
 		foe.busyUntil = ends + F.chainGap
 		foe.nextAt = foe.busyUntil
 	else
@@ -1031,7 +1099,6 @@ local function strike(self: Fight, foe: Foe, attack: Attack, f: Fighter)
 	end
 	foe.last = attack.id
 	foe.dash = if attack.shape == "charge" then pieces else nil
-	self.emit("warn", { id = foe.id, attack = attack.id, x = foe.x, z = foe.z, face = foe.face, tx = tx, tz = tz, hitAt = hitAt, spots = spots })
 end
 
 local function windups(self: Fight): number
@@ -1143,6 +1210,36 @@ local function scurry(self: Fight, foe: Foe, dt: number)
 	end
 end
 
+-- A boss in its row of attacks: the next one, or out of breath. True if it has decided what to do.
+local function perform(self: Fight, foe: Foe, bout: Bosses.Bout, f: Fighter, far: number): boolean
+	if self.now < foe.nextAt then
+		return false
+	end
+	local move = Bosses.next(bout, foe.phase, self.now, self.rng, function(attack: Attack): boolean
+		return far <= Shapes.reach(attack) + foe.body
+	end)
+	if move then
+		strike(self, foe, move.attack, f, move)
+	end
+	return move ~= nil
+end
+
+-- What a boss does while it is busy: it flies to the mark it jumps to, and phones hear when it is out of breath.
+local function carry(self: Fight, foe: Foe, bout: Bosses.Bout)
+	local now, leap = self.now, foe.leap
+	if leap and now >= leap[5] - B.leap then
+		local x = min(1, 1 - (leap[5] - now) / B.leap)
+		foe.x, foe.z = leap[1] + (leap[3] - leap[1]) * x, leap[2] + (leap[4] - leap[2]) * x
+		keepInside(self, foe)
+		foe.leap = if x >= 1 then nil else leap
+	end
+	if not bout.told and now >= bout.openAt then
+		bout.told = true
+		foe.stunUntil = max(foe.stunUntil, bout.openTill)
+		self.emit("open", { id = foe.id, time = bout.openTill - now })
+	end
+end
+
 -- Where to go between two attacks: toward the player (1 to -1) and sideways around them.
 local function roam(self: Fight, foe: Foe, far: number, shy: boolean): (number, number)
 	local now, O = self.now, F.circle
@@ -1188,6 +1285,10 @@ local function think(self: Fight, foe: Foe, dt: number)
 			end
 		end
 	end
+	local bout = foe.bout
+	if bout then
+		carry(self, foe, bout)
+	end
 	if now < foe.busyUntil then
 		if foe.state == S.windup and now >= foe.strikeAt then
 			foe.state = S.strike
@@ -1210,7 +1311,11 @@ local function think(self: Fight, foe: Foe, dt: number)
 		return
 	end
 	local shy = shies(self, foe, f, far)
-	if not shy and now >= foe.nextAt and (foe.boss or windups(self) < self.attackers) then
+	if bout then
+		if perform(self, foe, bout, f, far) then
+			return
+		end
+	elseif not shy and now >= foe.nextAt and (foe.boss or windups(self) < self.attackers) then
 		if foe.boss or far <= foe.reach + 1 then
 			local attack = choose(self, foe, far)
 			if attack then
@@ -1221,7 +1326,7 @@ local function think(self: Fight, foe: Foe, dt: number)
 	end
 	local toX, toZ = (f.x - foe.x) / max(far, 0.01), (f.z - foe.z) / max(far, 0.01)
 	local want, across = roam(self, foe, far, shy)
-	local fast = if storms(self, foe, far) then F.rush.pace elseif want < -1 then 1.4 else 1
+	local fast = if bout then (if now >= foe.nextAt then B.hurry else B.stalk) elseif storms(self, foe, far) then F.rush.pace elseif want < -1 then 1.4 else 1
 	local mx, mz = toX * want - toZ * across, toZ * want + toX * across
 	for _, other in self.foes do
 		if other ~= foe and other.role ~= "swarm" then -- nobody stands inside anybody
@@ -1475,6 +1580,7 @@ function Fight.step(self: Fight, now: number, dt: number)
 	for _, foe in table.clone(self.foes) do -- a small one may burst meanwhile
 		think(self, foe, dt)
 	end
+	hunting(self)
 	if now >= self.pourAt then
 		self.pourAt = now + F.swarm.every * (0.8 + self.rng() * 0.4)
 		local room = self.pourMost - smallOnes(self)

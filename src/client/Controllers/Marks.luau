@@ -69,7 +69,7 @@ local function stageOf(player: Player, now: number): (string, number, boolean)
 end
 
 local function forge(w: Worn, beast: string, stage: number, fine: number, fresh: boolean)
-	local color = Content.element[Content.beast[beast].element]
+	local color = Content.magic(Content.beast[beast])
 	local s = Kit.Sheet.new("bond")
 	Kit.Avatar.bones(s, w.body)
 	bond(s, { stage = stage, fine = fine, body = w.body, main = color.main, light = color.light, wing = if BLADES[color.id] then "blade" else "skin" })

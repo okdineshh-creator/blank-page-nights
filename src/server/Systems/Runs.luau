@@ -22,6 +22,7 @@ local Shapes = require(Shared.Rules.Shapes)
 local Types = require(Shared.Types)
 local Fight = require(script.Parent.Fight)
 local Flags = require(script.Parent.Flags)
+local Lessons = require(script.Parent.Lessons)
 local Link = require(script.Parent.Link)
 local Pay = require(script.Parent.Pay)
 local People = require(script.Parent.People)
@@ -46,7 +47,7 @@ export type Run = {
 	waves: number, bonus: number, -- new rounds in this run, and what they add to all pay
 	index: number, kind: string, recommended: number, auto: boolean, -- the same as in info, for other systems
 	since: number, ink: number, power: number, -- won in this run
-	opening: boolean, -- the very first fight of the game: no barriers, no loot, nothing to lose
+	opening: boolean, lessons: Lessons.Lessons?, -- the very first fight of the game: no barriers, no loot, nothing to lose. It teaches, see Lessons
 	race: boolean, streak: number, raceFrom: number, -- the speed run: on now, rounds won in a row that way, and since when
 	awaySince: number?, out: { { name: string, fields: { [any]: any } } }, last: { number }, seq: number, snap: string,
 }
@@ -54,13 +55,14 @@ export type Run = {
 export type Fallen = { kind: string, content: string, role: string, boss: boolean, captain: boolean, x: number, z: number, last: boolean, worth: number }
 
 local HUB = Content.areas[1]
+local FIRST = Path.wall(HUB, 1) -- the barrier in front of the lobby
 local PLACE_AFTER = 8 -- seconds before auto-farm is put back into the circle
 local SEEN_FAR = 130
 local CRACKS = { 0.67, 0.34, 0.1 } -- the shares of a round's health at which the barrier behind it cracks further
 local PASSED = 2 -- studs behind a burst barrier: here the next round begins
 local STUCK = 9 -- seconds after which auto-farm is carried through a burst barrier, if its phone does not walk
 local OPENING: Info = {
-	level = 1, index = 1, count = 1, kind = "wave", knights = Config.Opening.knights, recommended = Config.Opening.power, circle = 1,
+	level = 1, index = 1, count = 1, kind = "wave", knights = Config.Opening.first.knights, recommended = Config.Opening.power, circle = 1,
 }
 local NEAR = 12 -- studs in front of the first barrier: it bursts for whoever comes this close, and a run begins
 local GRIND = 92 -- studs east of the middle of the square: Power Level Grinding. Auto-farm calls nobody away from there
@@ -228,9 +230,6 @@ end
 
 -- A round's health. The very first rounds of a new player are shorter.
 function Runs.health(profile: Types.Profile, info: Info): number
-	if info == OPENING then
-		return Config.Opening.health
-	end
 	local early = if info.level == 1 and profile.cleared == 0 then Config.Fight.warmUp[info.index] or 1 else 1
 	return info.recommended * Rounds.seconds(info) * Config.Fight.efficiency[info.kind] * early
 end
@@ -367,7 +366,7 @@ end
 
 local function begin(run: Run, info: Info, now: number, again: boolean)
 	local at, o = run.area.rings[info.circle], run.area.origin
-	local x, z, times = o.x + at.x, o.z + at.z, if run.opening then 1 else strength(run.person, info)
+	local x, z, times = o.x + at.x, o.z + at.z, strength(run.person, info)
 	run.info, run.phase, run.at, run.back, run.awaySince = info, "fight", now, nil, nil
 	run.index, run.kind, run.recommended, run.auto = info.index, info.kind, info.recommended, run.person.auto
 	if not run.opening then
@@ -384,6 +383,12 @@ local function begin(run: Run, info: Info, now: number, again: boolean)
 		opening = run.opening or nil, race = racing(run, x, z), known = info.level <= run.person.profile.cleared or nil,
 	})
 	run.fight:move(x, z)
+	if run.opening then
+		run.lessons = Lessons.new(run.fight, run.person.player.UserId, function(event, fields)
+			push(run, event, fields)
+		end, now)
+		return
+	end
 	run.fight:begin(info :: any, info.recommended * times, Runs.health(run.person.profile, info) * times, run.race)
 	if run.race and info.kind ~= "wave" and info.level > run.person.profile.cleared then
 		run.fight:pause(run.person.player.UserId, Config.Race.show) -- the first time you see who it is
@@ -391,7 +396,7 @@ local function begin(run: Run, info: Info, now: number, again: boolean)
 	-- the last round of a level: the next level is loaded meanwhile, so that nobody waits for it. A race needs a second for a
 	-- round, so there it begins in the middle of the level too
 	local soon = info.index == info.count or (run.race and info.index == info.count // 2)
-	if soon and not run.opening and info.level < Levels.cap(run.person.profile.rebirths) then
+	if soon and info.level < Levels.cap(run.person.profile.rebirths) then
 		World.ahead(run.person.player, Levels.get(info.level + 1).area, Config.Start.x, Config.Start.z)
 	end
 	local later = run.area.rings[info.circle + 2]
@@ -531,8 +536,8 @@ local function launch(person: Person, n: number, opening: boolean): Run
 	local now = Workspace:GetServerTimeNow()
 	local run: Run = {
 		person = person, level = n, tier = 1, area = HUB, x = 0, z = 0, fight = nil :: any, phase = "arrive", at = now,
-		info = nil, ahead = nil, onward = false, shut = nil, wall = Config.Walls[1], open = false, crack = 0, burstAt = nil, stay = false, back = nil, waves = 0, bonus = 0,
-		index = 1, kind = "wave", recommended = 0, auto = person.auto, since = now, ink = 0, power = 0, opening = opening,
+		info = nil, ahead = nil, onward = false, shut = nil, wall = FIRST, open = false, crack = 0, burstAt = nil, stay = false, back = nil, waves = 0, bonus = 0,
+		index = 1, kind = "wave", recommended = 0, auto = person.auto, since = now, ink = 0, power = 0, opening = opening, lessons = nil,
 		awaySince = nil, out = {}, last = { 0, 0 }, seq = 0, snap = "", race = false, streak = 0, raceFrom = now,
 	}
 	run.fight = Fight.new({ x = 0, z = 0, radius = HUB.ringRadius, emit = hear(run), rng = math.random :: any, now = now })
@@ -569,14 +574,14 @@ function Runs.enter(person: Person, n: number, walk: boolean?, alone: boolean?):
 	return true
 end
 
--- The first ten seconds, right after choosing a grimoire. The phone asks for it.
+-- The very first fight, right after choosing a grimoire. The phone asks for it.
 function Runs.opening(person: Person)
 	if not person.run and Flags.on("opening") and Goals.opening(person.profile) then
 		start(launch(person, 1, true), 1)
 	end
 end
 
--- The last enemy has burst, or the time is up: a moment to see it, then back to the lobby for the clan.
+-- The last enemy has fallen: a moment to see it, then back to the lobby for the clan.
 local function opened(run: Run, now: number)
 	run.phase, run.at = "opened", now
 	Pay.count(run.person.profile, "opening")
@@ -645,7 +650,11 @@ end
 
 function Runs.cast(person: Person, slot: string, target: number?)
 	local run = person.run :: Run?
-	if run and (run.phase == "fight" or run.phase == "gate") then
+	if run and run.lessons then
+		if run.phase == "fight" then
+			Lessons.cast(run.lessons, slot, target, Workspace:GetServerTimeNow())
+		end
+	elseif run and (run.phase == "fight" or run.phase == "gate") then
 		run.fight:cast(person.player.UserId, slot, target)
 	end
 end
@@ -659,7 +668,9 @@ end
 
 function Runs.dodge(person: Person)
 	local run = person.run :: Run?
-	if run then
+	if run and run.lessons then
+		Lessons.dodge(run.lessons, Workspace:GetServerTimeNow())
+	elseif run then
 		run.fight:dodge(person.player.UserId)
 	end
 end
@@ -675,7 +686,7 @@ function Runs.wander(now: number)
 			if moved then
 				person.setOut = math.max(person.setOut, now + Config.Auto.home)
 			end
-			if math.abs(dx) < Config.Walls[1].width / 2 + 10 and dz < Config.Walls[1].z + NEAR and dz > -FAR then
+			if math.abs(dx) < FIRST.width / 2 + 10 and dz < FIRST.z + NEAR and dz > -FAR then
 				local n = door(person.profile)
 				Runs.enter(person, n, Levels.get(n).area == HUB)
 			elseif person.auto and now >= person.setOut and dx < GRIND then
@@ -747,7 +758,7 @@ end
 -- they have won, is simply in the lobby again. Nothing is lost.
 local function strolledBack(run: Run, x: number, z: number): boolean
 	local dx, dz = math.abs(x - HUB.origin.x), z - HUB.origin.z
-	local away = dz > Config.Start.z + BACK or (dz > Config.Walls[1].z + NEAR + 2 and (dx > ASIDE or run.info ~= nil))
+	local away = dz > Config.Start.z + BACK or (dz > FIRST.z + NEAR + 2 and (dx > ASIDE or run.info ~= nil))
 	return away and run.phase == "gate" and run.area == HUB and not run.person.auto
 end
 
@@ -768,13 +779,14 @@ local function stepRun(run: Run, now: number, dt: number)
 		end
 		run.fight:place(id, x, z, face)
 	end
+	local lessons = run.lessons
 	if run.phase ~= "arrive" then
-		run.fight:step(now, dt)
+		run.fight:step(now - (if lessons then Lessons.lag(lessons, now) else 0), if lessons then dt * lessons.rate else dt)
 	end
 	if run.phase == "gate" then
 		between(run, now, x, z)
-	elseif run.phase == "fight" and run.opening then
-		if run.fight:left() == 0 or run.fight:allDown() or now > run.at + Config.Opening.most then
+	elseif run.phase == "fight" and lessons then
+		if Lessons.step(lessons, now) then
 			opened(run, now)
 		end
 	elseif run.phase == "fight" then
@@ -819,7 +831,7 @@ function Runs.snap(now: number)
 			for _, foe in run.fight.foes do
 				table.insert(foes, foe)
 			end
-			local b = Net.pack(run.seq, now, run.fight.x, run.fight.z, foes)
+			local b = Net.pack(run.seq, if run.lessons then now - Lessons.lag(run.lessons, now) else now, run.fight.x, run.fight.z, foes)
 			local body = buffer.readstring(b, 6, buffer.len(b) - 6)
 			if body ~= run.snap then
 				run.snap = body

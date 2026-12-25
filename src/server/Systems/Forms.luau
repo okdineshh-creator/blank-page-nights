@@ -3,6 +3,7 @@
 -- wall. The phones only read it (attribute Form on the Player) and play the change by themselves, so no phone can ask for it.
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Link = require(script.Parent.Link)
 local People = require(script.Parent.People)
 local Runs = require(script.Parent.Runs)
 
@@ -51,6 +52,10 @@ function Forms.look(person: Person)
 end
 
 function Forms.start()
+	-- the aura walk is only a look, so the server passes it on and nothing more (Controllers/Stroll)
+	Link.on("Stroll", function(player: Player, on: boolean)
+		player:SetAttribute("Stroll", if on then true else nil)
+	end)
 	local since = 0
 	RunService.Heartbeat:Connect(function(dt)
 		since += dt

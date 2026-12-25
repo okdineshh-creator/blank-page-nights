@@ -176,29 +176,27 @@ for i, odd in { "text", 5, {}, { version = 1 }, { version = 2, might = 0 / 0, sk
 	check("odd save " .. i, ok and back.might >= 1000 and back.ink >= 0 and Power.of(back) >= 0, tostring(back))
 end
 
--- the way between the circles always leads through a gap, and arrives
-local middle = { { 0, -60 }, { -115, -60 }, { 115, -60 }, { 0, -175 } }
-for from = 1, 4 do
-	for to = 1, 4 do
-		for try = 1, 30 do
-			local x, z = middle[from][1] + (try * 37 % 60) - 30, middle[from][2] + (try * 53 % 60) - 30
-			local gx, gz = middle[to][1] + (try * 29 % 50) - 25, middle[to][2] + (try * 17 % 50) - 25
+-- the way along the line always leads through the gaps, and arrives
+local line = Content.areas[1]
+for from = 1, 8 do
+	for to = 1, 8 do
+		for try = 1, 12 do
+			local x, z = line.rings[from].x + (try * 37 % 60) - 30, line.rings[from].z + (try * 53 % 60) - 30
+			local gx, gz = line.rings[to].x + (try * 29 % 50) - 25, line.rings[to].z + (try * 17 % 50) - 25
 			local here = false
-			for _ = 1, 900 do
+			for _ = 1, 1300 do
 				local nx, nz = Path.next(x, z, gx, gz)
 				local far = math.sqrt((nx - x) ^ 2 + (nz - z) ^ 2)
 				if math.abs(nx - gx) < 0.01 and math.abs(nz - gz) < 0.01 and far < 1 then
 					here = true
 					break
 				end
-				local ox, oz = x, z
+				local oz = z
 				x += (nx - x) / math.max(far, 1)
 				z += (nz - z) / math.max(far, 1)
-				for circle = 2, 4 do
-					local w = Config.Walls[circle]
-					local cut = if circle == 4 then (oz - w.z) * (z - w.z) < 0 else (ox - w.x) * (x - w.x) < 0 and z > Config.Walls[4].z
-					local side = if circle == 4 then math.abs(x - w.x) else math.abs(z - w.z)
-					check("walks through the gap", not cut or side <= w.width / 2, `{from} to {to}: {x} {z}`)
+				for i = 2, 8 do
+					local w = Path.wall(line, i)
+					check("walks through the gap", (oz - w.z) * (z - w.z) >= 0 or math.abs(x - w.x) <= w.width / 2, `{from} to {to}: {x} {z}`)
 				end
 			end
 			check("arrives", here, `{from} to {to}, now {x} {z}`)

@@ -9,18 +9,22 @@ local StarterPlayer = game:GetService("StarterPlayer")
 local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Ease = require(Shared.Kit.Ease)
 local Try = require(Shared.Util.Try)
 local Run = require(script.Parent.RunView)
+local Tempo = require(script.Parent.Tempo)
 
 local FAR = 26 -- studs behind the player
 local KEEP = 22 -- studs auto-farm stays away from an enemy
 local THERE = 14 -- this close to the middle of the circle a dash is over
+local LENS, CLOSER = 70, 58 -- how wide the camera sees, and while the world is slow
 
 local Camera = {}
 local me = Players.LocalPlayer
 local controls: any = nil
-local Drops: any = nil
-local quick = false -- the character runs at the speed of a race now
+local Drops: any, Stage: any, Sound: any = nil, nil, nil
+local pace = 0 -- the walking speed the character has now
+local slow = 0 -- 0 to 1, how far the camera has moved in on a lesson
 local onward = Vector3.new(0, 0, -1) -- the way of the last step of a dash
 
 -- Roblox's own movement code, to see whether the player steers.
@@ -82,13 +86,30 @@ local function dash(at: Vector3): Vector3?
 end
 
 local function hurry(human: Humanoid, on: boolean)
-	if on ~= quick then
-		quick = on
-		human.WalkSpeed = if on then Config.Race.speed else StarterPlayer.CharacterWalkSpeed
+	local want = (if on then Config.Race.speed else StarterPlayer.CharacterWalkSpeed) * math.max(Tempo.rate, 0.1)
+	if want ~= pace then
+		pace = want
+		human.WalkSpeed = want
 	end
 end
 
-local function walk()
+-- While the world is slow the camera moves in a little. A scene has the camera for itself.
+local function lens(dt: number)
+	local want = if Tempo.rate < 1 then 1 else 0
+	if slow ~= want and not (Stage and Stage.busy()) then
+		slow += math.clamp(want - slow, -dt * 5, dt * 4)
+		local camera = Workspace.CurrentCamera
+		if camera then
+			camera.FieldOfView = LENS + (CLOSER - LENS) * Ease.smooth(slow)
+		end
+	end
+end
+
+local function walk(dt: number)
+	lens(dt)
+	if Tempo.rate < 1 and Sound then
+		Sound.lesson()
+	end
 	local character = me.Character
 	local human = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -116,7 +137,7 @@ end
 
 -- Sets the distance once per life; after that the player may zoom as they like.
 local function back()
-	quick = false -- a new body walks at the usual speed
+	pace = StarterPlayer.CharacterWalkSpeed -- a new body walks at the usual speed
 	me.CameraMaxZoomDistance = FAR
 	me.CameraMinZoomDistance = FAR
 	task.wait(0.2)
@@ -125,10 +146,10 @@ local function back()
 end
 
 function Camera.start()
-	Drops = Try.load(script.Parent, "Drops")
+	Drops, Stage, Sound = Try.load(script.Parent, "Drops"), Try.load(script.Parent, "Stage"), Try.load(script.Parent, "Sound")
 	local camera = Workspace.CurrentCamera
 	if camera then
-		camera.FieldOfView = 70
+		camera.FieldOfView = LENS
 	end
 	me.CharacterAdded:Connect(back)
 	if me.Character then

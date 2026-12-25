@@ -13,6 +13,7 @@ export type Aim = {
 	hitAt: number, -- when the first piece lands
 	spots: { { number } }?,
 	arena: number?, -- radius of the fight circle, for flood
+	way: number?, -- ring with an opening: how many degrees beside the target it begins, below 0 on the left
 }
 
 -- kind    what it is                                              fields used
@@ -20,7 +21,7 @@ export type Aim = {
 -- cone    slice in front                                          x z face range angle
 -- strip   straight bar in front                                   x z face range radius (half width)
 -- flood   everywhere in the circle except the spots               x z range spots radius (their size)
--- ring    grows from the middle, hits as it passes                x z range speed radius (thickness)
+-- ring    grows from the middle, hits as it passes                x z range speed radius (thickness), face angle (its opening)
 -- arm     long arm that turns                                     x z face range angle radius time
 -- dash    the attacker rushes along a strip                       x z face range radius time
 export type Piece = {
@@ -63,6 +64,8 @@ local function beats(a: Attack): (number, number)
 	if a.shape == "zone" or a.shape == "orbit" then
 		local gap = a.gap or 0.5
 		return max(1, math.floor((a.time or 0) / gap + 0.5)), gap
+	elseif a.shape == "star" then
+		return a.waves or 1, a.gap or 0
 	end
 	return a.count or 1, a.gap or 0
 end
@@ -104,7 +107,20 @@ function Shapes.pieces(a: Attack, aim: Aim): { Piece }
 		local n, gap = beats(a)
 		for i = 1, n do
 			local start = at + (i - 1) * gap
-			out[i] = piece("ring", i, start, start + (a.range or 0) / max(1, a.speed or 1), aim, a)
+			local p = piece("ring", i, start, start + (a.range or 0) / max(1, a.speed or 1), aim, a)
+			local way = aim.way or 0
+			p.face = (aim.face + way + (if way < 0 then -1 else 1) * (i - 1) * (a.turn or 0)) % 360 -- the opening moves on with every ring
+			out[i] = p
+		end
+	elseif shape == "star" then
+		local n, gap = beats(a)
+		local arms = a.count or 6
+		for i = 1, n do
+			for k = 1, arms do
+				local p = piece("strip", #out + 1, at + (i - 1) * gap, at + (i - 1) * gap, aim, a)
+				p.face = (aim.face + (k - 1) * 360 / arms + (i - 1) * (a.turn or 0)) % 360
+				table.insert(out, p)
+			end
 		end
 	elseif shape == "sweep" then
 		out[1] = piece("arm", 1, at, at + (a.time or 0.6), aim, a)
@@ -181,7 +197,10 @@ function Shapes.touches(p: Piece, now: number, px: number, pz: number, body: num
 		return true
 	elseif kind == "ring" then
 		local front = (now - p.at) * p.speed
-		return front >= 0 and far <= front + body and far >= front - p.radius - body and far <= p.range + body
+		if front < 0 or far > front + body or far < front - p.radius - body or far > p.range + body then
+			return false
+		end
+		return p.angle <= 0 or far <= body or abs(Shapes.turn(p.face, Shapes.faceTo(p.x, p.z, px, pz))) > p.angle / 2 - math.deg(math.asin(min(1, body / 2 / far)))
 	elseif kind == "arm" then
 		return inStrip(p.x, p.z, Shapes.armFace(p, now), p.range, p.radius, px, pz, body)
 	elseif kind == "dash" then
@@ -228,7 +247,7 @@ end
 -- How far away a target can be and still be hit. Used to choose an attack.
 function Shapes.reach(a: Attack): number
 	local shape = a.shape
-	if shape == "fan" or shape == "line" or shape == "charge" or shape == "ring" or shape == "sweep" then
+	if shape == "fan" or shape == "line" or shape == "charge" or shape == "ring" or shape == "sweep" or shape == "star" then
 		return (a.range or 10) * 0.92
 	elseif shape == "orbit" then
 		return a.radius or 10

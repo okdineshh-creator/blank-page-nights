@@ -31,7 +31,6 @@ local CLOSE = 7 -- nearer than this the goal is reached
 local FAR = 420 -- a goal further away is in another area
 local NEWS = 25 -- seconds the line stays when it leads somewhere new
 local STILL = 7 -- standing around this long brings it back
-local BIG = 3 -- seconds into the opening fight before the guide shows the big spell
 
 local Guide = {}
 local UI: any, Library: any, Drops: any = nil, nil, nil
@@ -66,7 +65,7 @@ local signs: { [string]: Vector3 } = {}
 local function note(thing: Instance)
 	local at = thing.Parent
 	if thing:IsA("StringValue") and thing.Name == "Ways" then
-		square = Ways.read(thing.Value)
+		square, pathTo = Ways.read(thing.Value), Vector3.zero
 		return
 	end
 	local go = if thing:IsA("ProximityPrompt") then thing:GetAttribute("Go") else nil
@@ -131,15 +130,22 @@ local function inSquare(at: Vector3): boolean
 	return at.Z > HUB.origin.z + HUB.barrier.z and math.abs(at.X - HUB.origin.x) < FAR
 end
 
--- The line to a goal. In the square it leads around the shops and walls.
+-- The line to a goal. In the square it leads around the shops and walls, in a level through every gap up to the goal.
 local function lead(at: Vector3, to: Vector3)
-	if square and inSquare(at) and inSquare(to) then
-		if to ~= pathTo or apart(at, pathFrom) > 2.5 then
-			path, pathFrom, pathTo = Ways.path(square, at, to), at, to
-		end
-	else
-		path, pathTo = { if Run.area then Run.way(at, to) else to }, Vector3.zero
+	if to == pathTo and apart(at, pathFrom) < 2.5 then
+		return
 	end
+	pathFrom, pathTo = at, to
+	if square and inSquare(at) and inSquare(to) then
+		path = Ways.path(square, at, to)
+		return
+	end
+	path = {}
+	local from = at
+	repeat
+		from = if Run.area then Run.way(from, to) else to
+		table.insert(path, from)
+	until apart(from, to) < 1 or #path == 4
 end
 
 -- ───────────────────────── the line ─────────────────────────
@@ -319,18 +325,10 @@ local function atHome(view: any): string
 	return if view.waves > 0 then "done" else "walk"
 end
 
--- The first ten seconds: hit them, then the big spell.
-local function inOpening(): string?
-	if Run.phase ~= "fight" then
-		return nil
-	end
-	return if step == "burst" or (step == "wave" and not fresh("wave", BIG) and ready("ultimate")) then "burst" else "wave"
-end
-
 -- Which step fits what is happening. nil = say nothing.
 local function lesson(view: any): string?
 	if view.opening then
-		return inOpening()
+		return nil -- the first fight has its own lessons, see Run.lesson
 	elseif view.book == "" or view.clan == "" or (Library and Library.busy()) or (UI and UI.isOpen()) then
 		return nil
 	elseif Run.phase == "hub" then

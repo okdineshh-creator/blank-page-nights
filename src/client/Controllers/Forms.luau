@@ -10,6 +10,7 @@ local Content = require(Shared.Content)
 local Kit = require(Shared.Kit)
 local ChangeModule = require(Shared.Kit.Change)
 local SheetModule = require(Shared.Kit.Sheet)
+local Sounds = require(Shared.Content.Sounds)
 local Try = require(Shared.Util.Try)
 local Painter = require(script.Parent.Painter)
 local Rigs = require(script.Parent.Rigs)
@@ -20,7 +21,7 @@ type Style = ChangeModule.Style
 -- a change on its way. The bodies are ready at Times.stand or Times.back, the marks on the ground live longer
 type Turn = { up: boolean, t: number, cast: Cast, curled: boolean, shut: boolean, out: boolean, said: number, stop: (() -> ())? }
 -- what a devil may add to its own change: Fx/Devils/<id>.luau returns { change = fn(d, t, c), back = fn(d, t, c) }
-type Own = { change: ((any, number, any) -> ())?, back: ((any, number, any) -> ())? }
+type Own = { change: ((any, number, any) -> ())?, back: ((any, number, any) -> ())?, whole: boolean? } -- whole: it draws all of it, nothing of Kit/Change
 
 local Ease = Kit.Ease
 local Change = Kit.Change
@@ -48,7 +49,7 @@ export type Two = typeof(setmetatable({} :: {
 	kid: any, adult: any, form: string, turn: Turn?, cooling: { Turn }, wait: number, -- wait: before it changes back
 	at: CFrame, was: CFrame, foot: Vector3, kidAt: CFrame, still: number, stood: number, clock: number, slide: number, from: CFrame,
 	scale: number, height: number, radius: number, side: Vector3, yaw: number, turning: boolean,
-	mutter: number, hum: number, -- seconds until its next word, and until the sound of its fire runs out
+	mutter: number, hum: number, trick: number, -- seconds until its next word, until the sound of its fire runs out, until it shows its trick again
 	shown: boolean, close: boolean, base: string, layer: Painter.Layer, d: any, drawn: boolean, alive: boolean, style: Style, own: Own,
 }, Two))
 
@@ -98,7 +99,7 @@ local function styleOf(id: string, sheet: any): Style
 	local glow = colorOf(sheet, says.glow, if element then element.glow else Color3.fromHex("FF5A2A"))
 	return {
 		shell = says.shell or "rock", glow = glow, dark = colorOf(sheet, says.dark, Color3.fromHex("15111A")),
-		hot = colorOf(sheet, says.hot, glow:Lerp(Color3.new(1, 1, 1), 0.55)), title = says.title,
+		hot = colorOf(sheet, says.hot, glow:Lerp(Color3.new(1, 1, 1), 0.55)), title = says.title, still = says.still,
 	}
 end
 
@@ -138,6 +139,12 @@ local function say(name: string, at: any, more: any?)
 	end
 end
 
+-- The ten devils have a sound of their own for the change, run up to the burst and shut at 1.0. The others share one.
+local function voice(self: Two, word: string, usual: string): string
+	local own = `{self.id}.{word}`
+	return if Sounds.list[own] then own else usual
+end
+
 local function wanted(self: Two): string
 	return if self.player:GetAttribute("Form") == "adult" then "adult" else "kid"
 end
@@ -149,7 +156,8 @@ end
 
 local function kidOf(self: Two): any
 	if not self.kid then
-		local rig = Rigs.spawn("Kids", self.id, { at = self.kidAt, detail = detailOf(self), colour = 1, tier = self.tier, clip = self.base })
+		local small = Rigs.sheet("Kids", self.id, self.tier).info.size -- one that is drawn larger than it is
+		local rig = Rigs.spawn("Kids", self.id, { at = self.kidAt, detail = detailOf(self), colour = 1, tier = self.tier, scale = small, clip = self.base })
 		self.kid = rig
 	end
 	return self.kid
@@ -214,8 +222,9 @@ end
 
 local function castFor(self: Two, root: CFrame): Cast
 	local calm, low = Screen ~= nil and Screen.calm(), Painter.low
+	local kid = Rigs.sheet("Kids", self.id, self.tier)
 	return {
-		root = root, from = self.kidAt, tall = self.height, kid = Rigs.sheet("Kids", self.id, self.tier).height, seed = math.random(1, 60),
+		root = root, from = self.kidAt, tall = self.height, kid = kid.height * (kid.info.size or 1), seed = math.random(1, 60),
 		mine = self.mine, calm = calm, low = low or not self.mine and #live > FEW, turn = TURNS[1], reach = 1, style = self.style, tone = Change.tone(self.style),
 	}
 end
@@ -275,7 +284,7 @@ local function begin(self: Two, form: string, eye: CFrame)
 	table.insert(self.cooling, turn)
 	adultOf(self)
 	if up then
-		say("devil.turn", self.kidAt.Position, { pitch = 1.28 }) -- ends exactly at the burst
+		say(voice(self, "transform", "devil.turn"), self.kidAt.Position, { pitch = 1.28 }) -- ends exactly at the burst
 		-- the camera goes along once, not every time the player farms by himself
 		if self.mine and not (RunView and RunView.auto) then
 			aim(c, math.sign(self.side.X))
@@ -320,7 +329,7 @@ local function goUp(self: Two, turn: Turn)
 		adult:move(c.root)
 		adult:play("rise")
 		dress(self)
-		say("devil.risen", Change.heart(c))
+		say(voice(self, "risen", "devil.risen"), Change.heart(c))
 		if self.mine then
 			if Sound then
 				Sound.duck(2.2)
@@ -377,6 +386,12 @@ local function hover(self: Two, dt: number, eye: CFrame)
 	local quick = 1 - math.exp(-(if self.still > 1.1 then 4 else 9) * dt)
 	self.kidAt = self.kidAt:Lerp(frame, quick)
 	kidOf(self):move(self.kidAt)
+	-- one that knows a trick shows it when it is summoned, and now and then while its player stands
+	self.trick -= dt
+	if self.trick <= 0 and self.shown and self.still > 0.4 and self.kid:has("trick") then
+		self.trick = 14 + 10 * math.random()
+		self.kid:play("trick")
+	end
 	-- it mutters to its own player now and then, and its fire is never quite silent
 	if self.mine and self.shown then
 		self.mutter -= dt
@@ -443,12 +458,16 @@ local function paint(self: Two, eye: CFrame, dt: number)
 		local c, own = turn.cast, self.own
 		d.eye, d.low = eye, c.low or layer.low
 		if turn.up then
-			Change.draw(d, turn.t, c)
+			if not own.whole then
+				Change.draw(d, turn.t, c)
+			end
 			if own.change then
 				own.change(d, turn.t, c)
 			end
 		else
-			Change.undo(d, turn.t, c)
+			if not own.whole then
+				Change.undo(d, turn.t, c)
+			end
 			if own.back then
 				own.back(d, turn.t, c)
 			end
@@ -688,7 +707,7 @@ function Forms.rig(player: Player, id: string, options: any): Two
 		kid = nil, adult = nil, form = "kid", turn = nil, cooling = {}, wait = 0,
 		at = at, was = at, foot = at.Position, kidAt = at * CFrame.new(0, HIGH, 0), still = 0, stood = 9, clock = math.random() * 50, slide = 1, from = at,
 		scale = scale, height = sheet.height * scale, radius = sheet.radius * scale, side = BESIDE[1], yaw = if camera then yawOf(camera.CFrame.LookVector) else 0, turning = false,
-		mutter = 6, hum = 1, shown = true, close = false, base = "idle", layer = layer, d = layer:draw(), drawn = false, alive = true,
+		mutter = 6, hum = 1, trick = 0.5, shown = true, close = false, base = "idle", layer = layer, d = layer:draw(), drawn = false, alive = true,
 		style = styleOf(id, Rigs.sheet("Kids", id, tier)), own = Try.load(folder and folder:FindFirstChild("Devils"), id) or {},
 	}, Two) :: any
 	self.form = wanted(self)

@@ -46,7 +46,7 @@ function Bond.play(player: Player, beast: string, stage: number)
 		return
 	end
 	local row = Content.beast[beast]
-	local color = Content.element[if row then row.element else "ink"]
+	local color = if row then Content.magic(row) else Content.element.ink
 	Feel.at(`bond{math.clamp(stage, 1, 4)}`, feet(), color, {
 		mine = mine,
 		target = feet,

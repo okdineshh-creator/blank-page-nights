@@ -139,7 +139,7 @@ local function ultimate(): string?
 	return nil
 end
 
--- the start of a new player: the grimoire, the ten seconds of fighting, the clan and the first beast
+-- the start of a new player: the grimoire, the first fight with nobody at the buttons, the clan and the first beast
 local function begin(): string?
 	Actions.cheat("fresh")
 	hold(3, function()
@@ -149,7 +149,7 @@ local function begin(): string?
 	hold(3, function()
 		return Run.phase == "fight"
 	end)
-	hold(25, function()
+	hold(75, function()
 		return Run.phase == "hub" and not State.view.opening
 	end)
 	Actions.chooseClan(Content.clans[1].id)

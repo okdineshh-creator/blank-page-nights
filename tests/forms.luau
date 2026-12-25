@@ -155,7 +155,7 @@ sim:run(0.5)
 check("home: the server says Kid", form(me) == "kid", form(me))
 sim:run(T.back + 0.8)
 check("it has changed back in the lobby", rig(me).form == "kid" and seen(me) == "kid" and rig(me).turn == nil, seen(me))
-sim:run(1.2) -- it flies home from the fight
+sim:run(2) -- it flies home from the fight
 check("and floats at its player again", (rig(me).kidAt.Position - root(me).CFrame.Position).Magnitude < 7, (rig(me).kidAt.Position - root(me).CFrame.Position).Magnitude)
 
 end

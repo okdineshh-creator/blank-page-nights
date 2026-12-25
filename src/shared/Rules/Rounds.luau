@@ -4,7 +4,6 @@
 local Config = require(script.Parent.Parent.Config)
 local Content = require(script.Parent.Parent.Content)
 local Levels = require(script.Parent.Levels)
-local Path = require(script.Parent.Path)
 
 local Rounds = {}
 
@@ -19,7 +18,7 @@ export type RoundInfo = {
 	beast: string?,
 	enraged: boolean?, -- the mid boss, once a player meets it for the second time
 	recommended: number,
-	circle: number, -- which circle of the area it is fought in, see Rules/Path
+	circle: number, -- which circle of the line it is fought in
 }
 
 function Rounds.count(n: number): number
@@ -61,7 +60,7 @@ function Rounds.get(n: number, index: number): RoundInfo
 	local info: RoundInfo = {
 		level = level.n, index = index, count = #area.rounds, kind = round.kind, knights = round.knights, boss = round.boss,
 		recommended = math.floor(level.base * Config.Steps.rounds[index] + 0.5),
-		circle = Path.circle(area, index),
+		circle = index,
 	}
 	if round.kind == "wave" then
 		info.beasts = animals(area, level.n, index)
@@ -107,6 +106,12 @@ function Rounds.meet(profile: any, n: number, index: number): RoundInfo
 	local info = Rounds.get(n, index)
 	local beast = if info.kind == "mid" and n <= profile.cleared then Rounds.unbeaten(profile, n) else nil
 	return if beast then Rounds.wild(n, beast) else info
+end
+
+-- A wave of few enemies is still a fight: so many times as hard each of them hits, and so many times as big it is.
+function Rounds.few(count: number): (number, number)
+	local few = Config.Fight.few
+	return math.clamp(few.of / count, 1, few.most), 1 + few.size * math.max(0, few.of - count)
 end
 
 -- How many plain waves a round is worth.

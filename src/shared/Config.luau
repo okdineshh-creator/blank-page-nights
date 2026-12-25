@@ -131,11 +131,40 @@ Config.Fight = {
 	strollPace = 0.5, -- at this share of their speed
 }
 
--- The first ten seconds of the game: the new grimoire tears a few weak enemies apart, before any other choice.
+-- Bosses strike in rows of attacks, see Systems/Bosses. The damage of a boss row is the share of health it takes from a player
+-- with the recommended power. Lists go by phase, and every boss ends with the last number.
+Config.Boss = {
+	tempo = { 1, 0.9, 0.8 }, -- how long its marks are seen, compared with what the attack says
+	again = 0.72, -- the same attack once more, aimed anew
+	least = 0.75, -- but never shorter than this, a thumb needs its time
+	between = { 0.4, 0.3, 0.2 }, -- seconds between two attacks of a row
+	settle = 0.25, -- after the last one
+	rest = { 1.3, 1, 0.7 }, -- before the next row
+	open = 2.2, openHits = 1.5, -- out of breath for this long after a row with a !, and every hit counts so many times
+	chase = 1.4, -- it runs after a player out of reach for this long, then does something else
+	hurry = 2.2, stalk = 1.5, -- so many times its speed while it runs, and between two rows
+	leap = 0.5, -- a jump takes this long
+	beside = 35, -- degrees between the player and the nearer edge of the first opening in a ring
+	lead = 14, -- marks that follow lie up to this many studs ahead of a running player
+}
+
+-- The very first fight, right after the choice of a grimoire. It is always won, and three times the world slows down until the
+-- player has pressed one button: attack, dash, ultimate. See Systems/Lessons. Health counts in seconds of the player's own magic.
 Config.Opening = {
-	knights = { ringer = 7 } :: { [string]: number }, power = 150, health = 7700, -- how hard they hit, and all their health together
+	-- the first two show attack and dash. rest: seconds before they strike, most: after this long the dash waits for the next ones
+	first = { knights = { ringer = 2 } :: { [string]: number }, health = 6.5, far = 13 :: number?, attackers = 1, rest = 2, most = 12 },
+	-- the next ones are for the ultimate, which comes after `rest` seconds of fighting and sweeps them all away
+	crowd = { knights = { ringer = 4, belfryGuard = 1 } :: { [string]: number }, health = 26, far = nil :: number?, attackers = 2, rest = 6, most = 0 },
+	power = 800, -- how hard they hit: each blow costs a new player about a twelfth
 	from = 24, -- studs from the middle of the circle where the player stands
-	most = 25, after = 1.4, -- it never lasts longer than this, and the last blow can be seen for this long
+	meet = 2, breath = 0.9, -- seconds before the first lesson, and between the two groups
+	slow = 0.2, patience = 7, -- how fast the world runs while it waits for a button, and after how long the game presses it
+	notice = 0.5, still = 0.12, close = 3, -- the dash is shown so long before a blow lands this close, and here the blow stands still
+	alone = 1, -- after the first spell the grimoire goes on by itself
+	charge = 45, -- the ultimate is ready when its lesson comes, not before this
+	spare = 0.35, least = 0.35, -- enemies that are still needed keep this share of their health, and so does the player, always
+	storm = 3, -- seconds after the ultimate whoever is left falls too
+	most = 100, after = 2, -- it never lasts longer than this, and the last blow can be seen for this long
 }
 
 -- Recommended power inside a level = its base x step. Three waves, a boss, three waves, the captain. Every round asks
@@ -145,9 +174,6 @@ Config.Steps = {
 	rounds = { 0.8, 0.9, 1.02, 1.16, 1.3, 1.46, 1.65, 2.05 },
 	wild = 1.15, -- the wild beast after a captain = the captain's step times this
 }
-
--- Only for a land that still has the old shape, four circles: 1 middle, 2 left, 3 right, 4 far. See Rules/Path
-Config.Path = { 1, 3, 1, 2, 1, 3, 1, 4 }
 
 -- Enemies have a fixed strength, so growing stronger is felt. Only somebody weaker gets help. Rules/Adapt
 Config.Adapt = {
@@ -169,15 +195,6 @@ Config.Race = {
 	pay = 0.15, -- a round won in the race takes a seventh of the time and pays this share of its power and ink. Loot falls as always
 }
 
--- The first barrier is the same in every land. The others here belong to the old shape too, by the circle they lead into; 5 is
--- the way on to the next level. face = the way in, 0 is toward -z.
-Config.Walls = {
-	{ x = 0, z = 15, width = 60, face = 0 },
-	{ x = -57.5, z = -60, width = 22, face = 90 },
-	{ x = 57.5, z = -60, width = 22, face = 270 },
-	{ x = 0, z = -117.5, width = 22, face = 0 },
-	{ x = 0, z = -226, width = 26, face = 0 },
-}
 Config.Start = { x = 0, z = 42 } -- where a run begins, in front of the first wall
 
 Config.Pay = {
@@ -296,7 +313,7 @@ Config.Auto = {
 	unlockCaptains = 1, -- captains beaten before the auto-farm switch appears
 	rejoin = 18 * 60, -- idle seconds before the player is sent into a fresh server, see Systems/Stay
 	-- auto-farm takes a round only with this many times its recommended power
-	need = { wave = 0.85, mid = 1, captain = 1.1, wild = 1.1 } :: { [string]: number },
+	need = { wave = 0.85, mid = 2, captain = 2.5, wild = 1.1 } :: { [string]: number },
 	care = 1.15, -- after a fall it asks for this many times more
 	careMost = 3,
 	calm = 0.98, -- and a little less again after every won round
