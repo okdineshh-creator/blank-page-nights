@@ -72,6 +72,10 @@ def sec4(a):
 def lua(value):
     if isinstance(value, bool):
         return "true" if value else "false"
+    if isinstance(value, list):
+        return "{ " + ", ".join(map(lua, value)) + " }"
+    if isinstance(value, dict):
+        return "{ " + ", ".join(f"{key(k)} = {lua(v)}" for k, v in value.items()) + " }"
     return f"{value:g}" if isinstance(value, (int, float)) else f'"{value}"'
 
 
@@ -167,6 +171,7 @@ export type Entry = {{
 	tune: boolean?, -- a clean note, so its pitch does not wander
 	reach: number?, -- heard this many times further than others
 	spare: string?, -- the sound that plays while the file above is not uploaded
+	also: {{ {{ at: number, name: string, pitch: number?, volume: number? }} }}?, -- and these with it, `at` seconds later
 }}
 export type Track = {{
 	file: string, volume: number,

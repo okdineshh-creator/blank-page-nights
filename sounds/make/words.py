@@ -204,6 +204,26 @@ BORROWED = {
 # the speed run: one bowl for every wave, higher and higher, and the wind of the run
 LENT["race.wave"] = ("emblem.link", {"skip": 0.125, "most": 3, "gap": 0.05, "weight": 6, "tune": True, "volume": 2.6})
 LENT["race.wind"] = ("wind.long", {"most": 2, "long": True, "weight": 2, "pitch": 1.1, "volume": 1.1})
+
+# The bass line under an aura that has grown for minutes (Fx/Common/Bass.luau plays it, in the key and in the time of the
+# town's song): the great drum on a low D, a short one an octave above it, and the bowls of the walls an octave down.
+LENT["aura.bass"] = ("any.boom.big", {"pitch": 0.913, "volume": 0.85, "most": 2, "gap": 0.1, "weight": 2, "tune": True})
+LENT["aura.tap"] = ("any.boom", {"pitch": 0.99, "volume": 0.72, "most": 2, "gap": 0.1, "weight": 2, "tune": True})
+LENT["aura.hum"] = ("seal.hum", {"pitch": 0.5, "volume": 2.1, "most": 1, "long": True, "tune": True})
+LENT["aura.step"] = ("library.hush", {"pitch": 1.92, "volume": 0.8, "most": 2, "weight": 3, "tune": True, "also": [
+    {"at": 0.52, "name": "any.boom.big", "pitch": 0.913, "volume": 0.9}, {"at": 0.52, "name": "library.down", "pitch": 1, "volume": 0.6}]})
+LENT["aura.full"] = ("library.hush", {"volume": 1.0, "most": 1, "weight": 6, "tune": True, "also": [
+    {"at": 1, "name": "any.boom.big", "pitch": 0.913, "volume": 1.1}, {"at": 1, "name": "library.down", "pitch": 0.75, "volume": 0.9}, {"at": 1.02, "name": "any.bell.big", "volume": 0.6}]})
+# A boss: the wind that rises until the blow (Heard.luau fits its length), and the moment when it is out of breath.
+LENT["boss.rise"] = ("library.hush", {"volume": 0.75, "most": 2, "gap": 0.2, "weight": 3, "tune": True})
+LENT["boss.open"] = ("any.bell.big", {"pitch": 1.5, "volume": 0.8, "most": 1, "gap": 0.5, "weight": 4, "tune": True, "also": [{"at": 0.12, "name": "any.heave", "pitch": 0.7, "volume": 1.4}]})
+# Slow motion while somebody learns something (Sound.lesson): the world sinks away, and later rushes on again.
+LENT["slow.in"] = ("any.dark", {"pitch": 0.8, "volume": 1.6, "most": 1, "gap": 0.5, "weight": 3, "also": [{"at": 0, "name": "library.down", "pitch": 1.3, "volume": 0.35}]})
+LENT["slow.out"] = ("library.hush", {"pitch": 2.4, "volume": 0.8, "most": 1, "gap": 0.5, "weight": 3})
+# The proud walk (Controllers/Stroll.luau): a slow breath in and a dark swell, calm steps with weight, a hum that grows with the power.
+LENT["stroll.on"] = ("any.breath", {"pitch": 0.62, "volume": 1.2, "most": 1, "gap": 0.3, "weight": 2, "tune": True, "also": [{"at": 0.2, "name": "any.dark", "pitch": 0.6, "volume": 0.9}]})
+LENT["stroll.step"] = ("devil.step", {"pitch": 0.94, "volume": 0.6, "most": 2, "gap": 0.1})
+LENT["stroll.hum"] = ("seal.hum", {"pitch": 0.5, "volume": 1.0, "most": 1, "long": True, "tune": True})
 for _who, (_pitch, _loud, _family) in BORROWED.items():
     for _word, _source in _family.items():
         LENT[f"{_who}.{_word}"] = (_source, {"like": True, "pitch": _pitch, "volume": _loud})
