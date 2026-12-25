@@ -97,7 +97,7 @@ local function actorOf(t: Trainer, id: string, star: number, i: number, team: nu
 		if not near then
 			rig:play("appear")
 		end
-		return { id = id, book = false, rig = rig, at = at, home = home, act = nil, clip = "idle", there = false, basic = beast.basic, big = beast.special, color = Content.element[beast.element] }
+		return { id = id, book = false, rig = rig, at = at, home = home, act = nil, clip = "idle", there = false, basic = beast.basic, big = beast.special, color = Content.magic(beast) }
 	end
 	-- no beast yet: the grimoire flies over and casts by itself
 	local spells = Content.spellsOf(id)

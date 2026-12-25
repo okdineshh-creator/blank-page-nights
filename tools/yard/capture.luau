@@ -36,6 +36,8 @@ return function(world, skip)
 				k, size, cf = "cyl", Vector3.new(size.Y, size.X, size.Z), cf * UP
 			elseif p.Shape == roblox.Enum.PartType.Wedge then
 				k = "wedge"
+			elseif p.Shape == roblox.Enum.PartType.CornerWedge then
+				k = "corner"
 			end
 			local mat = if p.Material == NEON then "neon" elseif p.Material == FIELD then "field" elseif p.Reflectance > 0.1 then "metal" else "smooth"
 			local h = glow[p.Parent]

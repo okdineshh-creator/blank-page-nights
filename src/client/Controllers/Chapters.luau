@@ -150,7 +150,7 @@ local function giantStrikes(e: any)
 	local feet = floorOf(me)
 	local to = Vector3.new(e.x, feet.Y, e.z)
 	local c = Casting.of({
-		attack = beast.special, color = Content.element[beast.element], stand = feet, to = to, hit = due(e), seed = blows, step = 3, big = true, mine = true, arena = Run.radius,
+		attack = beast.special, color = Content.magic(beast), stand = feet, to = to, hit = due(e), seed = blows, step = 3, big = true, mine = true, arena = Run.radius,
 		socket = function(name: string?): CFrame
 			return Pose.from(me, "beast", name)
 		end,
