@@ -1,6 +1,6 @@
 #!/bin/bash
 # Everything that can be checked about one finished beast or devil, a few checks at a time. Build of the game first, by itself.
-#   tools/beast.sh deadweight            all of it: 6 to 9 minutes
+#   tools/beast.sh deadweight            all of it: 7 to 10 minutes
 #   tools/beast.sh deadweight quick      a first look: errors, a full wave, what stays behind: 3 minutes
 # The full answers land in out/beast/<id>. Ends with "all passed", or with the names of the checks that failed.
 cd "$(dirname "$0")/.." || exit 1
@@ -12,7 +12,7 @@ rojo build default.project.json -o dist/game.rbxl >/dev/null || exit 1
 DEVIL=$([ -f "src/shared/Looks/Kids/$ID.luau" ] && echo yes)
 # the longest first
 CHECKS=("after full home" "after low home" "after full stay" "after low stay" "fight full" "fight low" "pieces low")
-[ -z "$QUICK" ] && CHECKS=("books leave" "after full home" "books blows" "books camera" "after full stay" "after low home" "after low stay" "fight full" "fight low" "pieces full" "pieces low")
+[ -z "$QUICK" ] && CHECKS=("books leave" "after full home" "books blows" "books camera" "after full stay" "after low home" "after low stay" "fight full" "fight low" "after full race" "after low race" "pieces full" "pieces low")
 [ -n "$DEVIL" ] && CHECKS+=("crowd full" "fall full")
 [ -n "$DEVIL" ] && [ -z "$QUICK" ] && CHECKS+=("crowd low" "fall low")
 run() {

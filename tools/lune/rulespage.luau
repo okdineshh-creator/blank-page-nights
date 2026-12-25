@@ -43,29 +43,48 @@ local function names(items)
 	return table.concat(t, ", ")
 end
 local RARITIES = { "common", "uncommon", "rare", "epic", "legendary", "mythic" }
-local R = Config.Run
+local B, few = Config.Bonus, Config.Fight.few
+local rounds = Content.openAreas[1].rounds
+-- waves before the first boss of a level
+local waves = 0
+while rounds[waves + 1].kind == "wave" do
+	waves += 1
+end
+local WORDS = { "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten" }
+local function count(round)
+	local n = 0
+	for _, k in round.knights or {} do
+		n += k
+	end
+	return n
+end
 
 -- ───────────── the short version ─────────────
 
 w("# Blank Page Nights: the rules")
 w("")
-w("*Draft 2, 25 Dec 2026, for the new loop: walls, levels, a bag you can lose, training, forging, rebirth every six levels. Written straight from the game's data. Numbers may still move while a test bot plays the game. Every name, knight, boss, beast and book here is our own.*")
+w(`*Version {Config.Version}, 25 Dec 2026: one straight line to every level, barriers that burst by themselves, a bag you can lose, training, forging, rebirth every six levels. Written straight from the game's data. Numbers may still move while a test bot plays the game. Every name, knight, boss, beast and book here is our own.*`)
 head(2, "The game in one minute")
 w("1. The Unwriter wiped the colour out of the world. You are an ink knight with one blank book.")
-w(`2. Pick fire, water, air or earth and press your hand on the page. You get **one free grimoire**, uncommon {percent(Config.Starter.uncommon)} of the time and otherwise common. Then choose a clan.`)
-w("3. Go through the gate into **Level 1**. Break the wall, beat the wave, collect the loot. **After every second wave a boss appears.**")
-w("4. Then choose: break the next wall and earn more with every wave, or **go home and keep your bag**. If you fall, the bag is lost.")
-w("5. You attack only with your **grimoire** and your **beast**. They fight by themselves; your own taps go first.")
-w("6. In the lobby you sell loot, forge grimoires, beasts and power-ups from it, raise your spells, and let your beast train.")
-w(`7. After Level {Config.Level.rebirth} you can be **reborn**. Your power starts again, everything else stays, and you grow faster than ever.`)
+w(`2. Pick fire, water, air or earth and press your hand on the page. You get **one free grimoire**, uncommon {percent(Config.Starter.uncommon)} of the time and otherwise common.`)
+w("3. Your first fight begins at once. Time nearly stands still while it teaches you to attack, to dash and to use your ultimate, and you always win it. Then choose a clan and **forge your first beast**.")
+w(`4. Go through the gate into **Level 1**. Beat the wave, collect the loot. The barrier behind it bursts with the last enemy. **After {WORDS[waves]} waves comes a boss, after {WORDS[waves]} more the main boss of the level.**`)
+w("5. After every fight you choose: go on and earn more with every wave, or **go home and keep your bag**. If you fall, the bag is lost.")
+w("6. You attack only with your **grimoire** and your **beast**. They fight by themselves; your own taps go first. Nothing dodges for you, and a boss asks for it.")
+w("7. The first wave is easy to win. After it you have to grow: train at Power Level Grinding, sell loot, forge grimoires and beasts, raise your spells.")
+w(`8. After Level {Config.Level.rebirth} you can be **reborn**. Your power starts again, everything else stays, and you grow faster than ever.`)
 
 -- ───────────── a run ─────────────
 
 head(2, "A run")
-w(`- **The wall.** Every wave stands behind a wall. One or two spells break it.`)
-w(`- **The clock.** After a win a new wall stands and a clock runs for {R and R.respawn or 25} seconds. Break the wall for the next wave, go home, or wait: then the same enemies come back, so you can stay in one place and farm.`)
-w("- **The way on.** Behind a captain's wall lies the next level. The run goes on, with the same bag.")
-w(`- **Run bonus.** Every new wave in a run adds {percent(R and R.bonus or 0.04)} to power, ink and loot luck, up to {percent(R and R.bonusMost or 1)}. It ends with the run.`)
+w(`- **One straight line.** A level is {WORDS[#rounds]} circles behind each other, with a barrier between them. The first barrier opens when you walk up to it.`)
+w("- **The barrier** cracks while the enemies before it lose health, and bursts with the last of them. Nobody has to hit it. It shows the power the next round asks for, and its colour says whether you are strong enough.")
+w(`- **Few enemies, each a real opponent.** The first wave of the game has {WORDS[count(rounds[1])]}. The fewer they are, the harder each one hits, up to {few.most} times.`)
+w(`- **The clock.** After a win a clock runs for {Config.Fight.back} seconds. Walk on, go home, or wait: then the same enemies come back, so you can stay in one place and farm.`)
+w("- **The way on.** Behind the last barrier of a level lies the next level. The run goes on, with the same bag.")
+w(`- **Enemies never grow with you.** A round is as strong as its number says, so every bit of power is felt. Whoever has {Config.Race.ahead} times the power the next round asks for runs through without a stop.`)
+w(`- **Too weak for the number?** Then grow first: train at Power Level Grinding, forge, raise your spells. Every fall in the same round takes {percent(Config.Adapt.fall)} off its enemies, down to {percent(Config.Adapt.floor)}, so nobody is stuck for good.`)
+w(`- **Run bonus.** Every new wave in a run adds {percent(B.step)} to power, ink and loot luck, up to {percent(B.most)}. It ends with the run.`)
 w("- **Falling** ends the run. You lose the bag, your place in the level and the run bonus. Power, ink, grimoires, beasts, allies, forged upgrades and opened levels stay. Three seconds later you are in the lobby.")
 w("- Everybody fights their own waves, so nobody steals kills, and friends nearby raise your ink.")
 
@@ -131,7 +150,7 @@ grid(rows)
 -- ───────────── training ─────────────
 
 head(2, "Power Level Grinding")
-w("A hill beside the square with stations where your beast attacks a target for power. Every level has eight stations of its own, and every rebirth has one. The hill shows six levels at a time.")
+w(`A hill beside the square with stations where your beast attacks a target for power. Every level has eight stations of its own, and every rebirth has one. The hill shows {WORDS[Yard.levels]} levels at a time.`)
 local Grind, fresh = need("Content/Grind"), { cleared = 0, rebirths = 0, yard = Yard.fresh().yard }
 rows = { { "Station", "Number on level 1", "On level 2", "Opens" } }
 for k = 1, Yard.each do
@@ -148,7 +167,7 @@ w(`- Others who train at the same time help: {percent(Yard.friend)} more for eac
 -- ───────────── levels, knights, bosses ─────────────
 
 head(2, "Levels")
-w(`Levels go on without end. Levels 1 to {#Content.openAreas} are the areas below; after that they start again, stronger each time. Beating a captain opens the next level. Every rebirth opens {Config.Level.rebirth} more.`)
+w(`Levels go on without end. Levels 1 to {#Content.openAreas} are the areas below; after that they start again, stronger each time. Beating the main boss of a level opens the next one. Every rebirth opens {Config.Level.rebirth} more.`)
 for i, area in Content.openAreas do
 	local list = {}
 	for n = 1, #area.rounds do
@@ -250,7 +269,7 @@ w("")
 w(`Allies stand in your squad and give the boosts from the tables above, {Config.Ally.slots} at a time. A double gives a star, up to {Config.Ally.maxStar}.`)
 
 head(2, "Farming while away")
-w("- **Auto-farm** plays the runs for you: it breaks walls, collects loot and goes home when the bag is full. It never dodges, so playing yourself is still faster.")
+w("- **Auto-farm** plays the runs for you: it walks on through the barriers, uses the ultimate, collects loot, goes home where the next round is too strong and trains on the hill until it is strong enough. It never dodges, so playing yourself is still faster.")
 w("- **Training** goes on in the lobby for as long as you are in the game.")
 w(`- **Offline pay** is {percent(Config.Offline.share)} of your farm speed for up to {Config.Offline.hours} hours. Roblox disconnects idle players after 20 minutes, so this takes over from there.`)
 
