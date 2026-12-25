@@ -112,7 +112,7 @@ local function blank()
 		books = {}, book = "", beasts = {}, beast = "", allies = {}, squad = {}, wild = {}, vessels = 0, beastPity = 0, bookPity = {},
 		areas = {}, area = "", waves = 0, powerBest = 0, seen = {}, codes = {}, settings = {}, farm = { ink = 0, xp = 0, at = 0 }, stats = {}, firstJoin = 0, lastSeen = 0,
 		owned = {}, timers = {}, receipts = {}, bought = {}, friends = 0,
-		might = 100, skills = { basic = 1, skill1 = 0, skill2 = 0, burst = 1 },
+		might = 100, back = 0, skills = { basic = 1, skill1 = 0, skill2 = 0, burst = 1 },
 		bag = {}, loot = {}, autoSell = "off", ups = {}, kills = 0, forges = 0, lucky = 0, ultra = 0, used = {}, ultraBar = 0, devil = 0,
 	}
 end

@@ -96,7 +96,7 @@ local function fight(stage, areaId, player, round, foes)
 end
 
 Scenes.wave = { play = function(stage)
-	local drawn, Run = fight(stage, "chimewick", "early", { index = 4, count = 9, kind = "wave", loop = 1, recommended = 110, word = "Fair" }, {
+	local drawn, Run = fight(stage, "chimewick", "early", { index = 4, count = 9, kind = "wave", loop = 1, recommended = 110, word = "Wave 4" }, {
 		{ content = "ringer", x = -16, z = -8, max = 260 }, { content = "ringer", x = -6, z = -20, max = 260 }, { content = "chorister", pic = "ringer", x = 6, z = -26, max = 240 },
 		{ content = "ringer", x = 12, z = -9, max = 260 }, { content = "belfryGuard", pic = "ringer", x = 21, z = -20, max = 640, tall = 6 },
 	})
@@ -120,7 +120,7 @@ Scenes.allChapters = { play = function(stage)
 		p.chapters = { twin = "matchbook", curse = 2, notes = {}, gauge = 1, page = 0, pen = 1e9 }
 		return p
 	end
-	local drawn = fight(stage, "chimewick", "thirty", { index = 4, count = 9, kind = "wave", loop = 1, recommended = 110, word = "Fair" }, {
+	local drawn = fight(stage, "chimewick", "thirty", { index = 4, count = 9, kind = "wave", loop = 1, recommended = 110, word = "Wave 4" }, {
 		{ content = "ringer", x = -16, z = -8, max = 260 }, { content = "ringer", x = -6, z = -20, max = 260 }, { content = "ringer", x = 12, z = -9, max = 260 },
 	})
 	stage.UI.start()
@@ -129,7 +129,7 @@ Scenes.allChapters = { play = function(stage)
 	return { settle = 0.4, world = { element = "sound", colour = 0.45, foes = drawn } }
 end }
 Scenes.boss = { play = function(stage)
-	local drawn, Run = fight(stage, "kilnDeep", "mid", { index = 6, count = 9, kind = "captain", loop = 1, recommended = 2240, word = "Fair", boss = "kilnjaw" }, {
+	local drawn, Run = fight(stage, "kilnDeep", "mid", { index = 6, count = 9, kind = "captain", loop = 1, recommended = 2240, word = "Boss", boss = "kilnjaw" }, {
 		{ kind = "boss", content = "kilnjaw", x = 0, z = -26, max = 96000, hp = 61400, tall = 15, pic = "crackbell" },
 	})
 	stage.UI.start()
@@ -157,7 +157,7 @@ Scenes.townMid = { play = function(stage)
 end }
 -- the first minute of the first fight: one spell, the big one and the dodge, and little health left
 Scenes.first = { play = function(stage)
-	local drawn, Run = fight(stage, "chimewick", "early", { index = 1, count = 9, kind = "wave", loop = 1, recommended = 60, word = "Fair" }, {
+	local drawn, Run = fight(stage, "chimewick", "early", { index = 1, count = 9, kind = "wave", loop = 1, recommended = 60, word = "Wave 1" }, {
 		{ content = "ringer", x = -16, z = -8, max = 260 }, { content = "ringer", x = 8, z = -20, max = 260 },
 	})
 	stage.State.set({ skills = { basic = 1, skill1 = 0, skill2 = 0, burst = 1 }, bag = {} })
@@ -255,6 +255,40 @@ Scenes.bagFull = wall("mid", "kilnDeep", 9, { id = 1, level = 9, index = 5, coun
 	stage.State.set({ bag = { scrap = 30, shard = 22, gear = 18 } })
 	stage.run(0.6)
 end)
+-- a strong player races through the waves: the clock, and what was found below it
+local RINGERS = { { content = "ringer", x = -16, z = -8, max = 260 }, { content = "ringer", x = -6, z = -20, max = 260 }, { content = "belfryGuard", pic = "ringer", x = 12, z = -16, max = 640, tall = 6 } }
+Scenes.race = { play = function(stage)
+	local race = { from = 1.8e9 + stage.sim.now - 21.4, waves = 17 }
+	local round = { index = 4, count = 9, kind = "wave", loop = 1, recommended = 110, word = "Wave 4", race = race, known = true }
+	local drawn, Run = fight(stage, "chimewick", "mid", round, RINGERS)
+	Run.race = race
+	stage.UI.start()
+	stage.run(0.3)
+	Run.fire("round", round)
+	Run.fire("follow", { id = "drownlight", tier = "rare", isNew = true })
+	stage.run(1.2)
+	stage.place()
+	Run.fire("take", { list = { { item = "feather", n = 1 }, { item = "scale", n = 1 } }, count = 34, room = 55 })
+	stage.run(0.1)
+	Run.fire("take", { list = { { item = "feather", n = 1 } }, count = 35, room = 55 })
+	stage.run(0.5)
+	return { settle = 0.35, world = { element = "sound", colour = 0.45, foes = drawn } }
+end }
+-- three notes to pick from after a boss, while the reward still counts up
+Scenes.notes = { play = function(stage)
+	stage.State.players.noted = function()
+		local p = stage.State.players.mid()
+		p.chapters = { notes = {}, offer = { "nib", "hourglass", "pockets" }, til = 1.8e9 + stage.sim.now + 9 }
+		return p
+	end
+	local drawn, Run = fight(stage, "chimewick", "noted", { index = 4, count = 9, kind = "wave", loop = 1, recommended = 110, word = "Wave 4" }, {})
+	Run.phase = "gate"
+	stage.UI.start()
+	stage.run(0.4)
+	Run.fire("clear", { ink = 480, power = 72, torn = 1 })
+	stage.run(1)
+	return { settle = 0.3, world = { element = "sound", colour = 0.45, foes = drawn } }
+end }
 -- the end of a run
 local function over(player, e, settle, seconds)
 	return { play = function(stage)
@@ -263,6 +297,9 @@ local function over(player, e, settle, seconds)
 		stage.run(0.3)
 		stage.Run.fire("over", e)
 		stage.Run.area = nil
+		if e.how == "home" then
+			stage.Run.fire("leave", {})
+		end
 		stage.run(seconds or 0.1)
 		return { settle = settle, world = out.world }
 	end }
@@ -294,14 +331,14 @@ Scenes.guideHome = lesson("gate", "home", { count = 8, of = 9 })
 Scenes.guideForge = lesson("town", "forge", { count = 9, of = 9 })
 Scenes.guideDone = lesson("town", "done", { count = 6, of = 6 }, 0.5)
 Scenes.waveCard = { play = function(stage)
-	local drawn, Run = fight(stage, "chimewick", "early", { index = 4, count = 9, kind = "wave", loop = 1, recommended = 110, word = "Fair" }, {})
+	local drawn, Run = fight(stage, "chimewick", "early", { index = 4, count = 9, kind = "wave", loop = 1, recommended = 110, word = "Wave 4" }, {})
 	stage.UI.start()
 	stage.run(0.3)
 	Run.fire("round", Run.round)
 	return { settle = 0.6, world = { element = "sound", colour = 0.45, foes = drawn } }
 end }
 Scenes.bossCard = { play = function(stage)
-	local drawn, Run = fight(stage, "kilnDeep", "mid", { index = 6, count = 9, kind = "captain", loop = 1, recommended = 2240, word = "Fair", boss = "kilnjaw" }, {
+	local drawn, Run = fight(stage, "kilnDeep", "mid", { index = 6, count = 9, kind = "captain", loop = 1, recommended = 2240, word = "Boss", boss = "kilnjaw" }, {
 		{ kind = "boss", content = "kilnjaw", x = 0, z = -26, max = 96000, tall = 15, pic = "crackbell" },
 	})
 	stage.UI.start()
@@ -513,10 +550,6 @@ Scenes.forgeLate = page("forge", "late")
 -- Devil Ink still covers seven forges
 Scenes.forgeDevil = page("forge", "mid", function(stage)
 	stage.State.set({ devil = 7 })
-	stage.run(1)
-end)
-Scenes.forgeWish = page("forge", "early", function(stage)
-	press(stage, "Lucky Ink")
 	stage.run(1)
 end)
 -- emblems from three levels and three Devil Emblems, and a beast that was forged on level 3
