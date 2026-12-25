@@ -101,10 +101,10 @@ function Power.health(profile: any, boosts: Boosts.Boosts?): number
 	return math.floor(math.min(MOST, Power.of(profile, b) * P.healthPerPower * (1 + b.health) * b.life) + 0.5)
 end
 
--- "Easy", "Fair" or "Hard" for a recommended power.
+-- "Easy", "Fair" or "Hard" for a recommended power. Fair = as strong as the round asks for.
 function Power.word(power: number, recommended: number): string
 	local share = power / math.max(1, recommended)
-	return if share >= 1 then "Easy" elseif share >= 0.6 then "Fair" else "Hard"
+	return if share >= 1.5 then "Easy" elseif share >= 0.95 then "Fair" else "Hard"
 end
 
 return Power

@@ -93,7 +93,7 @@ local function climb(at: Vector3, to: Vector3): Vector3
 		return to
 	end
 	local own, up = if at.Y < 3 then foot else nil, nil
-	for i = 1, Stations.levels + 1 do
+	for i = 1, Stations.steps + 1 do
 		local way = signs[string.format("Way%02d", i)]
 		if way and math.abs(way.Y - at.Y) < 3 then
 			own = way

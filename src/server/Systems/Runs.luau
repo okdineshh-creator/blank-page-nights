@@ -243,7 +243,7 @@ end
 local function strength(person: Person, info: Info): number
 	local lost, power = person.lost, person.stats.power
 	local falls = if lost and lost.level == info.level and lost.index == info.index then lost.times else 0
-	local times = hard(person) * Adapt.times(info.recommended, power, falls)
+	local times = hard(person) * Adapt.times(falls)
 	return if devil(person) then math.min(times, power / (info.recommended * Config.Race.ahead)) else times
 end
 
@@ -449,6 +449,7 @@ local function finish(run: Run, how: string, now: number)
 	push(run, "over", {
 		how = how, level = run.level, index = run.index, ink = run.ink, power = run.power, seconds = now - run.since, things = things,
 		recommended = if run.info then run.info.recommended * hard(run.person) else nil, -- what the last round asked for
+		boss = if run.info and run.info.kind ~= "wave" then run.info.kind else nil, -- and whether it was a boss, who wants to be dodged
 	})
 end
 
@@ -457,7 +458,8 @@ local function home(run: Run, now: number)
 	push(run, "leave")
 	flush(run)
 	Runs.drop(person)
-	person.setOut = now + Config.Auto.home
+	local ready = Farm.sure(Goals.ahead(person.profile), person.stats.power / hard(person), person.care)
+	person.setOut = now + (if ready then Config.Auto.home else Config.Auto.train)
 	World.arrive(person.player, HUB)
 	People.changed(person)
 end

@@ -38,10 +38,11 @@ function Economy.roundPower(profile: any, boosts: Boosts.Boosts, info: Rounds.Ro
 	return share(info.level) * info.recommended * Rounds.worth(info) * Economy.gain(boosts) * Economy.again(profile) * (1 + bonus)
 end
 
--- The power so many won waves would give in the best place for this player: never more than their own strength allows.
+-- The power so many won waves would give in the best place for this player: waves as strong as they are, up to the end of
+-- their best level.
 function Economy.trained(profile: any, boosts: Boosts.Boosts, waves: number): number
 	local top = Levels.top(profile)
-	return share(top) * math.min(Power.steady(profile, boosts), Levels.get(top).base) * waves * Economy.gain(boosts)
+	return share(top) * math.min(Power.steady(profile, boosts), Levels.get(top).next) * waves * Economy.gain(boosts)
 end
 
 -- Adds power to the save: the trained part grows by what is left after all multipliers. Returns what the player
@@ -63,7 +64,8 @@ end
 
 -- Ink of one plain wave on a level, before boosts and rebirths.
 function Economy.inkOn(n: number): number
-	return Config.Pay.ink * Levels.get(n).base / Config.Level.base
+	local P, early = Config.Pay, math.min(n, Config.Level.rebirth) - 1
+	return math.min(1e280, P.ink * P.inkEarly ^ early * P.inkLater ^ (n - 1 - early))
 end
 
 -- The same for the best open level. Prices are set in these, so they always cost the same effort.

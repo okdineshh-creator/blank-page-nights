@@ -4,14 +4,30 @@
 -- "wall", the door to a run
 local Config = require(script.Parent.Parent.Config)
 local Economy = require(script.Parent.Economy)
+local Levels = require(script.Parent.Levels)
 local Mix = require(script.Parent.Mix)
 local Parts = require(script.Parent.Parts)
+local Power = require(script.Parent.Power)
+local Rounds = require(script.Parent.Rounds)
 local Skills = require(script.Parent.Skills)
 local Yard = require(script.Parent.Yard)
 
 local Goals = {}
 
 export type Goal = { text: string, share: number, go: string }
+
+-- The first round this player has never won.
+function Goals.ahead(profile: any): Rounds.RoundInfo
+	local top, yard = Levels.top(profile), profile.yard
+	return Rounds.get(top, math.min((if yard.level == top then yard.waves else 0) + 1, Rounds.count(top)))
+end
+
+-- Better off on the hill than in front of that round? Whoever stays there until the line leads on gets about as far as the
+-- next boss.
+function Goals.weak(profile: any): boolean
+	local R = Config.Ready
+	return Power.of(profile) < Goals.ahead(profile).recommended * (if Levels.top(profile) == 1 then R.first else R.later)
+end
 
 local function place(profile: any): string
 	if profile.book == "" then
@@ -31,7 +47,8 @@ local function place(profile: any): string
 		end
 	end
 	local stall = Parts.fn("Forge", "stall") -- a shop that has something for them and that they have never used
-	return (if stall then stall(profile) else nil) or "wall"
+	local shop = if stall then stall(profile) else nil
+	return shop or (if profile.waves > 0 and Goals.weak(profile) then "train" else "wall")
 end
 
 -- Right after the first grimoire comes a short fight with it, once.

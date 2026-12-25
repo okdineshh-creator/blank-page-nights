@@ -10,7 +10,8 @@ export type Level = {
 	area: Types.Area,
 	tier: number, -- 1 on the first way through the areas, 2 on the second...
 	place: number, -- 1 to the number of areas
-	base: number, -- recommended power at step 1
+	base: number, -- recommended power of its first wave
+	next: number, -- and of the first wave of the level after it
 }
 
 local ROMAN = { "", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X" }
@@ -21,14 +22,16 @@ local function whole(n: number): number
 	return math.max(1, math.floor(n))
 end
 
+local function asks(n: number): number
+	local L = Config.Level
+	return math.min(1e280, L.asks[math.min(n, #L.asks)] * L.later ^ math.max(0, n - #L.asks))
+end
+
 function Levels.get(n: number): Level
 	n = whole(n)
-	local areas, L = Content.openAreas, Config.Level
+	local areas = Content.openAreas
 	local place = (n - 1) % #areas + 1
-	return {
-		n = n, area = areas[place], tier = (n - 1) // #areas + 1, place = place,
-		base = math.min(1e280, L.base * L.early ^ math.min(n - 1, L.rebirth - 1) * L.later ^ math.max(0, n - L.rebirth)),
-	}
+	return { n = n, area = areas[place], tier = (n - 1) // #areas + 1, place = place, base = asks(n), next = asks(n + 1) }
 end
 
 -- "Kiln Deep", "Kiln Deep II", and from the eleventh time on "Kiln Deep 11"
@@ -51,7 +54,7 @@ end
 function Levels.fair(profile: any, power: number): number
 	local best = 1
 	for n = Levels.top(profile), 1, -1 do
-		if Levels.get(n).base * Config.Steps.rounds[1] <= power then
+		if Levels.get(n).base <= power then
 			best = n
 			break
 		end

@@ -66,7 +66,7 @@ function View.build(person: Person): { [string]: any }
 	out.bookPower = math.floor(person.stats.book + 0.5)
 	out.health = person.stats.health
 	out.level = Levels.top(p) -- the highest one they may enter
-	out.powerNext = Levels.get(out.level + 1).base * Config.Steps.rounds[1] -- what the first wave after it asks for
+	out.powerNext = Levels.get(out.level).next -- what the first wave after it asks for
 	out.rebirthAt = Economy.rebirthAt(p)
 	out.rank = if person.topRank then Config.TopRank else Economy.rank(p.rebirths)
 	out.bookPrice = Economy.bookPrice(p.bookLevel)

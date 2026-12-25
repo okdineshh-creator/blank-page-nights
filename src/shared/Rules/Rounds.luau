@@ -52,6 +52,18 @@ local function animals(area: any, level: number, index: number): { [string]: num
 	return { [list[(index + level) % #list + 1]] = 1 }
 end
 
+-- Three digits are enough for the sign on a barrier.
+local function nice(x: number): number
+	local size = 10 ^ math.max(0, math.floor(math.log10(x)) - 2)
+	return math.floor(x / size + 0.5) * size
+end
+
+-- The recommended power. Level 1 has its own list, every other level climbs evenly to where the next one begins.
+local function asked(level: Levels.Level, index: number): number
+	local S = Config.Steps
+	return nice(level.base * (if level.n == 1 then S.first[index] else (level.next / level.base) ^ S.rise[index]))
+end
+
 function Rounds.get(n: number, index: number): RoundInfo
 	local level = Levels.get(n)
 	local area = level.area
@@ -59,7 +71,7 @@ function Rounds.get(n: number, index: number): RoundInfo
 	local round = area.rounds[index]
 	local info: RoundInfo = {
 		level = level.n, index = index, count = #area.rounds, kind = round.kind, knights = round.knights, boss = round.boss,
-		recommended = math.floor(level.base * Config.Steps.rounds[index] + 0.5),
+		recommended = asked(level, index),
 		circle = index,
 	}
 	if round.kind == "wave" then
@@ -86,7 +98,7 @@ function Rounds.wild(n: number, beast: string): RoundInfo
 	end
 	local info = Rounds.get(n, index)
 	info.kind, info.boss, info.beast, info.enraged = "wild", nil, beast, nil
-	info.recommended = math.floor(info.recommended * Config.Steps.wild + 0.5)
+	info.recommended = nice(info.recommended * Config.Steps.wild)
 	return info
 end
 

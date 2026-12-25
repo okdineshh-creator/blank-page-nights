@@ -4,7 +4,7 @@
 
 local Config = {}
 
-Config.Version = "0.15.0"
+Config.Version = "0.16.1"
 Config.StoreName = "BlankPageNights_v1"
 Config.MaxPlayers = 20 -- also set in Studio: Game Settings > Places > Max players
 
@@ -39,9 +39,8 @@ Config.Power = {
 
 -- Levels are places: 1 to 6 are the six areas, 7 and up the same areas again, stronger. See Rules/Levels.
 Config.Level = {
-	base = 1000, -- recommended power at step 1 of level 1
-	early = 2.7, -- each level up to the first rebirth asks for this many times more
-	later = 1.5, -- and each one after it for this many
+	asks = { 1000, 22000, 110000, 550000, 2.3e6, 8.5e6, 2.5e7 }, -- recommended power of the first wave, level by level
+	later = 2, -- after the last of these every level asks for this many times more
 	rebirth = 6, -- levels for each rebirth
 }
 
@@ -96,12 +95,12 @@ Config.Fight = {
 	-- a wave of few enemies: each of them hits as hard as `of` / their number, at most `most` times, and is `size` bigger for
 	-- every one that is missing
 	few = { of = 5, most = 2.4, size = 0.11 },
-	enemyDamage = 0.55, -- scales every enemy attack
+	enemyDamage = 0.9, -- scales the attacks of knights and animals
 	maxEnemies = 8,
 	regen = 0.04, -- share of health back each second when not hit for 4 seconds
 	-- health of a round = recommended power x seconds above x this. Found with the test bot.
-	efficiency = { wave = 1.4, mid = 1.7, captain = 1.6, wild = 1.6 } :: { [string]: number },
-	warmUp = { 0.45, 0.5, 0.55, 0.7, 0.7, 0.8, 0.9 }, -- the very first rounds are shorter, before the skills open
+	efficiency = { wave = 1.1, mid = 1.7, captain = 1.6, wild = 1.6 } :: { [string]: number },
+	warmUp = { 0.55, 0.8, 0.85, 1, 0.9, 0.95, 1, 1 }, -- the very first rounds are shorter, before the skills open
 	attackers = 3, -- knights that may wind up at the same moment
 	dread = { reach = 14, every = 4, time = 0.8 }, -- near a devil smaller enemies step back this often and this long
 	animalHealth = 1.8, -- an animal among the knights, a plain knight has 1
@@ -167,18 +166,21 @@ Config.Opening = {
 	most = 100, after = 2, -- it never lasts longer than this, and the last blow can be seen for this long
 }
 
--- Recommended power inside a level = its base x step. Three waves, a boss, three waves, the captain. Every round asks
--- for about an eighth more than the one before it. The captain is the peak: a bigger step, and only a small one from
--- there to the first wave of the next level.
+-- Recommended power inside a level: three waves, a boss, three waves, the captain. A new player has about 1,700 with the
+-- first beast: enough for the first wave and not for the second one. From there on every round has to be earned in the
+-- lobby, and a captain stands right before the first wave of the next level.
 Config.Steps = {
-	rounds = { 0.8, 0.9, 1.02, 1.16, 1.3, 1.46, 1.65, 2.05 },
-	wild = 1.15, -- the wild beast after a captain = the captain's step times this
+	first = { 1, 4, 5, 7, 9, 11, 14, 19 }, -- level 1, times its first wave
+	rise = { 0, 0.13, 0.26, 0.42, 0.52, 0.64, 0.78, 0.95 }, -- the others: how far on the way to where the next level begins
+	wild = 1.15, -- a wild beast asks for this many times what the boss asks for whose place it takes
 }
 
--- Enemies have a fixed strength, so growing stronger is felt. Only somebody weaker gets help. Rules/Adapt
+-- The gold line leads to the hill until a player has this many times what the next new round asks for: in level 1, and later
+Config.Ready = { first = 1.2, later = 2 }
+
+-- Enemies have a fixed strength: weak players have to grow, strong ones feel that they have grown. Rules/Adapt
 Config.Adapt = {
-	down = 0.3, least = 0.75, -- somebody weaker meets softer ones
-	fall = 0.1, floor = 0.6, -- every fall in the same round takes this much off, down to this share
+	fall = 0.05, floor = 0.8, -- every fall in the same round takes this much off, down to this share
 }
 
 -- The speed run of a player who is far ahead, see Rules/Race
@@ -198,17 +200,18 @@ Config.Race = {
 Config.Start = { x = 0, z = 42 } -- where a run begins, in front of the first wall
 
 Config.Pay = {
-	power = 0.075, -- a won wave gives this share of its recommended power
-	ink = 7, -- a wave in level 1. Stronger levels pay in step with their strength
-	mid = 2.5, -- a mid boss pays this many waves
-	captain = 6,
-	wild = 5,
+	power = 0.04, -- a won wave gives this share of its recommended power. The rest is earned on the hill
+	ink = 7, -- a wave in level 1
+	inkEarly = 2.7, inkLater = 1.5, -- times more for every level up to the first rebirth, and for every one after it
+	mid = 2, -- a mid boss pays this many waves
+	captain = 4,
+	wild = 3,
 	back = 3, -- after a rebirth power comes so many times as fast until the old power is there again
 	born = 0.35, -- and with every rebirth faster still: (1 + rebirths) ^ this
 	far = 6, -- above this level a wave gives far / level of that share: the climb never ends, it only takes longer
 	deep = 200, -- above this level the climb slows down once more, see Economy.far. A day and a night of farming get here
 	last = 450, -- above this level it slows down for good. Who keeps their power through rebirths would be at the end of all numbers in two days
-	pace = 0.06, -- waves worth of pay a fighting player wins per second, for training and offline pay
+	pace = 0.035, -- waves worth of pay a fighting player wins per second, for gifts and the bond
 }
 
 -- Every new wave in one run adds to it. It is lost when the run ends.
@@ -313,13 +316,14 @@ Config.Auto = {
 	unlockCaptains = 1, -- captains beaten before the auto-farm switch appears
 	rejoin = 18 * 60, -- idle seconds before the player is sent into a fresh server, see Systems/Stay
 	-- auto-farm takes a round only with this many times its recommended power
-	need = { wave = 0.85, mid = 2, captain = 2.5, wild = 1.1 } :: { [string]: number },
+	need = { wave = 1.7, mid = 2.1, captain = 2.7, wild = 2.1 } :: { [string]: number }, -- it does not dodge
 	care = 1.15, -- after a fall it asks for this many times more
 	careMost = 3,
 	calm = 0.98, -- and a little less again after every won round
 	look = 3.5, -- seconds at a wall, to pick things up
 	walk = 5, -- seconds from circle to circle, only used to compare levels
 	home = 6, -- seconds you stand still in the lobby before it sets out again
+	train = 90, -- and while the next new round is too much for it: so long it trains on the hill first
 }
 
 Config.Shop = {
@@ -354,12 +358,15 @@ Config.Save = { every = 90, lockStale = 240 }
 -- Milestones the test bot checks, in minutes of active play. Fails if off by more than the margin.
 Config.Milestones = {
 	margin = 0.35,
-	firstMid = 2,
-	firstCaptain = 4.5,
-	level2 = 5,
-	level3 = 10,
-	firstRebirth = 32,
-	firstBeast = 3,
+	firstBeast = 1.5,
+	wave1 = 2, -- a sure win
+	wave2 = 6, -- the first one that asks for the hill
+	wave3 = 8,
+	firstMid = 11,
+	firstCaptain = 21,
+	level2 = 21,
+	level3 = 33,
+	firstRebirth = 62,
 }
 
 return Config
