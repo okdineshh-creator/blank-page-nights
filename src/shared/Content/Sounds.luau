@@ -127,6 +127,25 @@ local effects1: Rows = {
 	["blot.wet"] = { file = "bpn-effects-1", cuts = { { 140.91, 141.35 }, { 141.47, 141.91 }, { 142.03, 142.47 }, { 142.59, 143.03 } }, pitch = 1.3, volume = 0.6, most = 2, gap = 0.13 }, -- pieces of ink.splat
 	["blot.pop"] = { file = "bpn-effects-1", cuts = { { 106.43, 106.81 }, { 106.93, 107.31 }, { 107.43, 107.81 } }, volume = 1.15, climb = true, most = 5, gap = 0.066, chain = 0.5, weight = 2 }, -- pieces of glass.bubble
 	["train.hop"] = { file = "bpn-effects-1", cuts = { { 34.59, 35.01 } }, pitch = 1.5, volume = 0.35, most = 2, gap = 0.09 }, -- pieces of coin.get
+	["blow.thud"] = { file = "bpn-effects-1", cuts = { { 73.14, 73.91 }, { 74.03, 74.8 } }, pitch = 1, volume = 1, most = 5, weight = 2 }, -- pieces of earth.thud
+	["blow.wave"] = { file = "bpn-effects-1", cuts = { { 157.46, 158.58 } }, pitch = 0.8, volume = 1, most = 3, weight = 2 }, -- pieces of water.wave
+	["edgewise.cut"] = { file = "bpn-effects-1", cuts = { { 93.93, 94.34 }, { 94.49, 94.9 }, { 95.05, 95.46 } }, pitch = 0.8, volume = 1.6, most = 5, weight = 4, also = { { at = 0, name = "blow.stab", pitch = 1.1, volume = 0.85 } } }, -- pieces of paper.cut
+	["edgewise.cut.big"] = { file = "bpn-effects-1", cuts = { { 96.87, 99.09 } }, pitch = 0.8, volume = 1, most = 2, weight = 7, also = { { at = 0, name = "blow.slam", pitch = 0.8, volume = 0.8 } } }, -- pieces of paper.burst
+	["edgewise.page"] = { file = "bpn-effects-1", cuts = { { 92.79, 93.78 } }, pitch = 0.8, volume = 1.2, most = 3, weight = 4, also = { { at = 0, name = "blow.wind", pitch = 1, volume = 0.9 } } }, -- pieces of paper.skill2
+	["crease.unfold"] = { file = "bpn-effects-1", cuts = { { 92.79, 93.78 } }, pitch = 0.72, volume = 1.5, most = 3, weight = 5, also = { { at = 0, name = "blow.slam", pitch = 0.85, volume = 0.9 }, { at = 0, name = "any.crumple", pitch = 0.7, volume = 1 } } }, -- pieces of paper.skill2
+	["crease.slam"] = { file = "bpn-effects-1", cuts = { { 96.87, 99.09 } }, pitch = 0.8, volume = 0.9, most = 3, weight = 5, also = { { at = 0, name = "any.crash", pitch = 0.75, volume = 0.7 } } }, -- pieces of paper.burst
+	["crease.burst"] = { file = "bpn-effects-1", cuts = { { 96.87, 99.09 } }, pitch = 1.2, volume = 0.75, most = 5, weight = 3, also = { { at = 0, name = "any.stomp", pitch = 1, volume = 0.9 } } }, -- pieces of paper.burst
+	["puffCullet.burst"] = { file = "bpn-effects-1", cuts = { { 102.27, 103.09 }, { 103.21, 104.03 }, { 104.15, 104.97 } }, pitch = 0.8, volume = 1.3, most = 5, weight = 4, also = { { at = 0, name = "any.stomp", pitch = 1, volume = 1 }, { at = 0, name = "any.bubble", pitch = 0.6, volume = 1.2 } } }, -- pieces of glass.break
+	["puffCullet.pop"] = { file = "bpn-effects-1", cuts = { { 109.22, 111.64 } }, pitch = 0.8, volume = 1.05, most = 2, weight = 6, also = { { at = 0, name = "glass.bubble", pitch = 0.5, volume = 1.6 } } }, -- pieces of glass.burst
+	["kilnjaw.spire"] = { file = "bpn-effects-1", cuts = { { 102.27, 103.09 }, { 103.21, 104.03 }, { 104.15, 104.97 } }, pitch = 0.7, volume = 1.3, most = 5, weight = 4, also = { { at = 0, name = "blow.thud", pitch = 1.1, volume = 0.8 } } }, -- pieces of glass.break
+	["kilnjaw.river"] = { file = "bpn-effects-1", cuts = { { 54.028, 55.3 } }, pitch = 0.85, volume = 1.2, most = 2, weight = 5, also = { { at = 0, name = "fire.boom", pitch = 0.8, volume = 0.9 } } }, -- pieces of fire.skill2
+	["tidewright.tide"] = { file = "bpn-effects-1", cuts = { { 161.33, 163.85 } }, pitch = 0.8, volume = 1.2, most = 1, weight = 9, also = { { at = 0, name = "any.boom.big", pitch = 0.8, volume = 1 }, { at = 0.02, name = "water.slam", pitch = 0.7, volume = 1 }, { at = 0.15, name = "blow.wave", pitch = 0.9, volume = 1 } } }, -- pieces of water.burst
+	["tidewright.rise"] = { file = "bpn-effects-1", cuts = { { 160.04, 161.21 } }, pitch = 1.17, volume = 1.5, most = 3, weight = 3, also = { { at = 0, name = "any.charge", pitch = 1.2, volume = 0.8 } } }, -- pieces of water.charge
+	["tidewright.stir"] = { file = "bpn-effects-1", cuts = { { 153.45, 154.62 } }, pitch = 0.75, volume = 1.5, most = 2, weight = 4, also = { { at = 0, name = "porthole.whirl", pitch = 0.8, volume = 0.7 } } }, -- pieces of water.skill2
+	["tidewright.wave"] = { file = "bpn-effects-1", cuts = { { 158.7, 159.92 } }, pitch = 0.8, volume = 1, most = 3, weight = 5, also = { { at = 0, name = "any.stomp", pitch = 0.8, volume = 0.8 }, { at = 0, name = "blow.wave", pitch = 1, volume = 0.8 } } }, -- pieces of water.slam
+	["weathervaneRook.gust"] = { file = "bpn-effects-1", cuts = { { 64.72, 67.04 } }, pitch = 1.1, volume = 0.85, most = 2, weight = 5 }, -- pieces of air.burst
+	["kiteDuke.bolt"] = { file = "bpn-effects-1", cuts = { { 114.35, 114.69 }, { 114.81, 115.15 }, { 115.27, 115.61 }, { 115.73, 116.07 } }, pitch = 0.85, volume = 1.5, most = 6, weight = 3, also = { { at = 0, name = "any.stomp", pitch = 1.1, volume = 0.8 } } }, -- pieces of storm.zap
+	["rimeSkater.icicle"] = { file = "bpn-effects-1", cuts = { { 132.22, 132.84 }, { 132.96, 133.58 }, { 133.7, 134.32 } }, pitch = 0.9, volume = 1.3, most = 4, weight = 4, also = { { at = 0, name = "any.stomp", pitch = 1, volume = 0.8 } } }, -- pieces of frost.crack
 	["old.strikethrough.cut"] = { file = "bpn-effects-1", cuts = { { 93.9, 94.34 }, { 94.46, 94.9 }, { 95.02, 95.46 } }, most = 3, pitch = 0.9 }, -- pieces of paper.cut
 	["old.quillflock.burst"] = { file = "bpn-effects-1", cuts = { { 64.72, 67.04 } }, most = 1, weight = 8, pitch = 0.8 }, -- pieces of air.burst
 	["old.bottomwell.rise"] = { file = "bpn-effects-1", cuts = { { 146.56, 147.73 } }, most = 1, weight = 4, pitch = 0.8 }, -- pieces of ink.charge
@@ -323,6 +342,26 @@ local effects2: Rows = {
 	["slow.in"] = { file = "bpn-effects-2", cuts = { { 153.21, 154.33 } }, pitch = 0.8, volume = 1.6, most = 1, gap = 0.5, weight = 3, also = { { at = 0, name = "library.down", pitch = 1.3, volume = 0.35 } } }, -- pieces of any.dark
 	["slow.out"] = { file = "bpn-effects-2", cuts = { { 120.17, 121.29 } }, pitch = 2.4, volume = 0.8, most = 1, gap = 0.5, weight = 3 }, -- pieces of library.hush
 	["stroll.on"] = { file = "bpn-effects-2", cuts = { { 10.54, 11.36 }, { 11.48, 12.3 } }, pitch = 0.62, volume = 1.2, most = 1, gap = 0.3, weight = 2, tune = true, also = { { at = 0.2, name = "any.dark", pitch = 0.6, volume = 0.9 } } }, -- pieces of any.breath
+	["blow.slam"] = { file = "bpn-effects-2", cuts = { { 176.33, 177.05 }, { 177.17, 177.89 } }, pitch = 1, volume = 1, most = 4, weight = 3 }, -- pieces of any.slam
+	["blow.wind"] = { file = "bpn-effects-2", cuts = { { 42.4, 43.34 }, { 43.74, 44.68 } }, pitch = 0.8, volume = 1.2, most = 4, weight = 2 }, -- pieces of any.wind
+	["dob.tap"] = { file = "bpn-effects-2", cuts = { { 24.88, 25.8 }, { 25.92, 26.84 } }, pitch = 1.3, volume = 0.75, most = 5, weight = 2 }, -- pieces of any.boom
+	["dob.stick"] = { file = "bpn-effects-2", cuts = { { 29.74, 30 }, { 30.12, 30.38 }, { 30.5, 30.76 } }, pitch = 0.8, volume = 1.3, most = 5, weight = 3, also = { { at = 0, name = "dob.tap", pitch = 1, volume = 1 } } }, -- pieces of any.stick
+	["dob.boom"] = { file = "bpn-effects-2", cuts = { { 24.88, 25.8 }, { 25.92, 26.84 } }, pitch = 0.95, volume = 1.1, most = 3, weight = 4, also = { { at = 0, name = "blow.thud", pitch = 0.8, volume = 0.7 } } }, -- pieces of any.boom
+	["dob.boom.big"] = { file = "bpn-effects-2", cuts = { { 26.96, 28.58 } }, pitch = 0.85, volume = 1.15, most = 2, weight = 7, also = { { at = 0, name = "blow.slam", pitch = 0.7, volume = 0.8 }, { at = 0, name = "any.cymbal", pitch = 0.8, volume = 0.6 } } }, -- pieces of any.boom.big
+	["crackbell.bell"] = { file = "bpn-effects-2", cuts = { { 15.9, 17.42 }, { 17.54, 19.06 } }, pitch = 0.75, volume = 1.15, most = 5, weight = 4, tune = true, also = { { at = 0, name = "blow.thud", pitch = 1, volume = 0.7 } } }, -- pieces of any.bell
+	["crackbell.bell.big"] = { file = "bpn-effects-2", cuts = { { 19.18, 21.8 } }, pitch = 0.667, volume = 1.05, most = 2, weight = 7, tune = true, also = { { at = 0, name = "blow.slam", pitch = 0.75, volume = 1 }, { at = 0, name = "any.bell", pitch = 0.69, volume = 0.7 }, { at = 0, name = "any.clang", pitch = 0.5, volume = 0.6 } } }, -- pieces of any.bell.big
+	["crackbell.fall"] = { file = "bpn-effects-2", cuts = { { 21.92, 22.69 } }, pitch = 1.26, volume = 1.2, most = 2, weight = 2 }, -- pieces of any.fall
+	["crackbell.swing"] = { file = "bpn-effects-2", cuts = { { 23.01, 23.38 }, { 23.7, 24.07 }, { 24.39, 24.76 } }, pitch = 0.6, volume = 1.5, most = 2, weight = 4, also = { { at = 0, name = "blow.wind", pitch = 0.8, volume = 1 } } }, -- pieces of any.swing
+	["crease.crumple"] = { file = "bpn-effects-2", cuts = { { 33.85, 34.58 }, { 34.79, 35.52 } }, pitch = 0.6, volume = 1.8, most = 2, weight = 6, also = { { at = 0, name = "blow.slam", pitch = 0.8, volume = 1 }, { at = 0, name = "paper.burst", pitch = 0.9, volume = 0.8 } } }, -- pieces of any.crumple
+	["puffCullet.breath"] = { file = "bpn-effects-2", cuts = { { 10.73, 11.36 }, { 11.67, 12.3 } }, pitch = 0.7, volume = 2, most = 2, weight = 4, also = { { at = 0, name = "fire.skill1", pitch = 0.9, volume = 0.9 }, { at = 0, name = "blow.wind", pitch = 1.2, volume = 0.8 } } }, -- pieces of any.breath
+	["puffCullet.land"] = { file = "bpn-effects-2", cuts = { { 176.33, 177.05 }, { 177.17, 177.89 } }, pitch = 1.05, volume = 0.95, most = 4, weight = 4, also = { { at = 0, name = "any.bubble", pitch = 0.7, volume = 1.3 } } }, -- pieces of any.slam
+	["chainSal.swing"] = { file = "bpn-effects-2", cuts = { { 23.01, 23.38 }, { 23.7, 24.07 }, { 24.39, 24.76 } }, pitch = 0.55, volume = 1.6, most = 2, weight = 5, also = { { at = 0, name = "any.chain", pitch = 0.7, volume = 1.3 }, { at = 0, name = "any.crash", pitch = 0.65, volume = 0.5 } } }, -- pieces of any.swing
+	["chainSal.hook"] = { file = "bpn-effects-2", cuts = { { 35.64, 36.46 }, { 36.58, 37.4 } }, pitch = 0.9, volume = 1.3, most = 3, weight = 4, also = { { at = 0, name = "blow.stab", pitch = 0.9, volume = 1 } } }, -- pieces of any.chain
+	["chainSal.drop"] = { file = "bpn-effects-2", cuts = { { 3.82, 4.94 }, { 5.06, 6.18 } }, pitch = 0.7, volume = 1.1, most = 4, weight = 5, also = { { at = 0, name = "blow.slam", pitch = 0.75, volume = 0.9 }, { at = 0.05, name = "water.splash", pitch = 0.75, volume = 1.2 } } }, -- pieces of any.crash
+	["tidewright.anchor"] = { file = "bpn-effects-2", cuts = { { 1, 1.82 }, { 1.94, 2.76 }, { 2.88, 3.7 } }, pitch = 0.55, volume = 1.4, most = 2, weight = 6, also = { { at = 0, name = "blow.slam", pitch = 0.8, volume = 1 } } }, -- pieces of any.clang
+	["kiteDuke.fall"] = { file = "bpn-effects-2", cuts = { { 22.22, 22.69 } }, pitch = 1.1, volume = 1.2, most = 1, weight = 3 }, -- pieces of any.fall
+	["kiteDuke.crash"] = { file = "bpn-effects-2", cuts = { { 3.82, 4.94 }, { 5.06, 6.18 } }, pitch = 0.75, volume = 1.15, most = 2, weight = 6, also = { { at = 0, name = "blow.slam", pitch = 0.7, volume = 1 }, { at = 0.05, name = "storm.thunder", pitch = 1.15, volume = 0.5 } } }, -- pieces of any.crash
+	["rimeSkater.whoosh"] = { file = "bpn-effects-2", cuts = { { 22.81, 23.38 }, { 23.5, 24.07 }, { 24.19, 24.76 } }, pitch = 1.1, volume = 1, most = 3, weight = 2, also = { { at = 0, name = "frost.skate", pitch = 1.35, volume = 1.2 } } }, -- pieces of any.swing
 	["ashimp.step"] = { file = "bpn-effects-2", cuts = { { 175.43, 175.61 }, { 175.73, 175.91 }, { 176.03, 176.21 } }, most = 3, gap = 0.07, pitch = 1.14, volume = 0.9 }, -- pieces of foe.step
 	["gloombat.step"] = { file = "bpn-effects-2", cuts = { { 175.43, 175.61 }, { 175.73, 175.91 }, { 176.03, 176.21 } }, most = 3, gap = 0.07, pitch = 1.24, volume = 0.9 }, -- pieces of foe.step
 	["old.halfpast.stop"] = { file = "bpn-effects-2", cuts = { { 121.41, 122.13 } }, weight = 5, pitch = 0.8 }, -- pieces of library.snap
@@ -573,6 +612,13 @@ local effects4: Rows = {
 	["barrier.strain"] = { file = "bpn-effects-4", cuts = { { 43, 43.97 }, { 44.09, 45.06 } }, pitch = 1, volume = 1.1, most = 1, gap = 0.4, weight = 2 }, -- pieces of any.tighten
 	["stroll.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, pitch = 0.94, volume = 0.6, most = 2, gap = 0.1 }, -- pieces of devil.step
 	["stroll.hum"] = { file = "bpn-effects-4", cuts = { { 38.774, 42.7195 } }, pitch = 0.5, volume = 1, most = 1, long = true, tune = true }, -- pieces of seal.hum
+	["blow.stab"] = { file = "bpn-effects-4", cuts = { { 45.25, 45.82 }, { 46.01, 46.58 }, { 46.77, 47.34 }, { 47.53, 48.1 } }, pitch = 1, volume = 1, most = 5, weight = 2 }, -- pieces of any.stab
+	["kiteDuke.tighten"] = { file = "bpn-effects-4", cuts = { { 43.25, 43.97 }, { 44.34, 45.06 } }, pitch = 1, volume = 1.1, most = 2, weight = 2 }, -- pieces of any.tighten
+	["rimeSkater.gust"] = { file = "bpn-effects-4", cuts = { { 64.49, 65.43 }, { 65.58, 66.52 }, { 66.67, 67.61 } }, pitch = 0.85, volume = 1.7, most = 3, weight = 4, also = { { at = 0, name = "blow.wind", pitch = 1.3, volume = 1 } } }, -- pieces of frost.spray
+	["rimeSkater.icebreak"] = { file = "bpn-effects-4", cuts = { { 72.61, 74.33 }, { 74.45, 76.17 } }, pitch = 0.85, volume = 1.1, most = 2, weight = 8, also = { { at = 0, name = "frost.shatter", pitch = 1.15, volume = 0.6 } } }, -- pieces of frost.slam
+	["ladyFrostpane.gust"] = { file = "bpn-effects-4", cuts = { { 64.49, 65.43 }, { 65.58, 66.52 }, { 66.67, 67.61 } }, pitch = 0.75, volume = 1.8, most = 3, weight = 4, also = { { at = 0, name = "blow.wind", pitch = 1.1, volume = 1.1 } } }, -- pieces of frost.spray
+	["ladyFrostpane.icebreak"] = { file = "bpn-effects-4", cuts = { { 80.61, 83.63 } }, pitch = 0.95, volume = 1, most = 4, weight = 8, gap = 0.3, also = { { at = 0, name = "blow.slam", pitch = 0.85, volume = 0.9 } } }, -- pieces of frost.shatter
+	["ladyFrostpane.deepfreeze"] = { file = "bpn-effects-4", cuts = { { 83.75, 86.67 } }, pitch = 1.013, volume = 1.15, most = 1, weight = 8, also = { { at = 2.3, name = "frost.burst", pitch = 0.85, volume = 1 }, { at = 2.3, name = "any.boom.big", pitch = 0.8, volume = 1 } } }, -- pieces of frost.deep
 	["cinderhound.gallop"] = { file = "bpn-effects-4", cuts = { { 250.89, 253.01 } }, most = 1, weight = 3, pitch = 1.26, volume = 0.9 }, -- pieces of andras.gallop
 	["cinderhound.howl"] = { file = "bpn-effects-4", cuts = { { 247.85, 250.77 } }, most = 1, weight = 5, pitch = 1.26, volume = 0.9 }, -- pieces of andras.howl
 	["ashimp.cry"] = { file = "bpn-effects-4", cuts = { { 280.94, 281.91 }, { 282.03, 283 }, { 283.12, 284.09 } }, most = 2, gap = 0.2, pitch = 1.14, volume = 0.9 }, -- pieces of imp.cry
@@ -834,6 +880,8 @@ local effects5: Rows = {
 	["porthole.hop"] = { file = "bpn-effects-5", cuts = { { 257.08, 257.9 }, { 258.02, 258.84 } } },
 	["porthole.squeak"] = { file = "bpn-effects-5", cuts = { { 254.26, 255.08 }, { 255.2, 256.02 }, { 256.14, 256.96 } }, most = 2 },
 	["train.pop"] = { file = "bpn-effects-5", cuts = { { 185, 185.26 }, { 185.38, 185.64 } }, volume = 1.15, climb = true, most = 6, gap = 0.075, chain = 0.55, also = { { at = 0, name = "glass.bubble", pitch = 1.25, volume = 0.4 } } }, -- pieces of train.gain
+	["crackbell.scream"] = { file = "bpn-effects-5", cuts = { { 247.19, 248.95 } }, pitch = 0.75, volume = 1.3, most = 1, weight = 6, also = { { at = 0, name = "sound.burst", pitch = 0.9, volume = 0.7 } } }, -- pieces of any.scream
+	["kilnjaw.roar"] = { file = "bpn-effects-5", cuts = { { 240.07, 241.85 }, { 242.11, 243.89 } }, pitch = 0.8, volume = 1.2, most = 1, weight = 7, also = { { at = 0, name = "fire.burst", pitch = 0.9, volume = 0.9 } } }, -- pieces of any.roar
 	["cinderhound.cry"] = { file = "bpn-effects-5", cuts = { { 127.8, 128.92 }, { 129.04, 130.16 } }, most = 2, gap = 0.3, spare = "old.emberhound.cry", pitch = 1.26, volume = 0.9 }, -- pieces of emberhound.cry
 	["cinderhound.roar"] = { file = "bpn-effects-5", cuts = { { 130.28, 133 } }, most = 1, weight = 6, spare = "old.emberhound.roar", pitch = 1.26, volume = 0.9 }, -- pieces of emberhound.roar
 	["cinderhound.growl"] = { file = "bpn-effects-5", cuts = { { 133.12, 134.34 }, { 134.46, 135.68 } }, most = 1, gap = 0.6, spare = "old.emberhound.growl", pitch = 1.26, volume = 0.9 }, -- pieces of emberhound.growl
@@ -1211,40 +1259,24 @@ return {
 	-- These begin with a run-up, but are only played on the moment of a blow: seconds to leave out, for each cut.
 	late = {
 		["amberhorn.toss"] = { 0.098, 0.103, 0.108 },
-		["archdrake.breath"] = { 0.212, 0.183 },
-		["archdrake.sky"] = { 0.302, 0.277 },
 		["auroraCaster.aurora"] = { 0.282, 0.317 },
-		["chainSal.drop"] = { 0.497 },
-		["chainSal.swing"] = { 0.208, 0.203, 0.198 },
 		["cinderhound.dash"] = { 0.058, 0.053, 0.063 },
 		["cinderhound.flame"] = { 0.078 },
-		["crackbell.fall"] = { 0.497 },
-		["crackbell.scream"] = { 0.063 },
-		["crackbell.swing"] = { 0.208, 0.203, 0.198 },
-		["crackbell.whirl"] = { 0.208, 0.203, 0.198 },
-		["crease.crumple"] = { 0.093, 0.113 },
+		["crease.roll"] = { 0.108 },
 		["diverGuard.drop"] = { 0.497 },
 		["fire.roar"] = { 0.103, 0.178 },
 		["fire.sweep"] = { 0.208, 0.203, 0.198 },
 		["furnaceGuard.roar"] = { 0.103, 0.178 },
 		["gloombat.blades"] = { 0.078 },
-		["kilnjaw.river"] = { 0.098 },
-		["kilnjaw.roar"] = { 0.103, 0.178 },
+		["kilnjaw.crumble"] = { 0.108 },
 		["kiteDuke.stab"] = { 0.073, 0.073, 0.073, 0.073 },
-		["ladyFrostpane.gust"] = { 0.302, 0.277 },
 		["millGuard.sweep"] = { 0.208, 0.203, 0.198 },
 		["millGuard.whirl"] = { 0.208, 0.203, 0.198 },
 		["overlord.claw"] = { 0.108, 0.113 },
 		["overlord.wave"] = { 0.232 },
 		["page.get"] = { 0.063 },
-		["puffCullet.breath"] = { 0.212, 0.183 },
 		["stoker.swing"] = { 0.208, 0.203, 0.198 },
-		["tidewright.stir"] = { 0.153 },
-		["tidewright.tide"] = { 0.512 },
-		["tidewright.wave"] = { 0.512 },
-		["veilstalker.roar"] = { 0.103, 0.178 },
 		["weathervaneRook.arrow"] = { 0.173, 0.173, 0.173 },
-		["weathervaneRook.gust"] = { 0.302, 0.277 },
 		["weathervaneRook.spin"] = { 0.208, 0.203, 0.198 },
 		["windRunner.rush"] = { 0.058, 0.053, 0.063 },
 	} :: { [string]: { number } },
