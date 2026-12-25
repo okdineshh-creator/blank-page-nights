@@ -110,16 +110,21 @@ def main(project):
             tracks[name] = t | {"spare": {"file": old["file"], "layers": old["layers"]}}
     files = sorted(set(home.values())) + ["bpn-places"] + sorted({f["file"] for t in tracks.values() for f in (t, t.get("spare", t))})
     rows = {file: [] for file in sorted(set(home.values()))}
+    own = [name for name in LENT if name in sounds]  # it has its own recording now: the borrowed one plays until the file is uploaded
+    for name in own:
+        sounds[name] = sounds[name] | {"play": sounds[name]["play"] | {"spare": f"old.{name}"}}
+    lent = {f"old.{name}" if name in own else name: what for name, what in LENT.items()}
     for name, e in sounds.items():
         list_ = ", ".join(f"{{ {a:g}, {b:g} }}" for a, b in cuts[name])
         extra = "".join(f", {k} = {lua(v)}" for k, v in e["play"].items())
         rows[home[name]].append(f"\t{key(name)} = {{ file = \"{home[name]}\", cuts = {{ {list_} }}{extra} }},")
-    for name, (other, play) in LENT.items():
+    for name, (other, play) in lent.items():
         if play.pop("like", False):  # played the way the lent sound is played, only higher or lower
             same = sounds[other]["play"]
             play = same | play | {"volume": round(play["volume"] * same.get("volume", 1), 3), "pitch": round(play["pitch"] * same.get("pitch", 1), 3)}
             play = {k: v for k, v in play.items() if not (k == "volume" and v == 1) and not (k == "pitch" and v == 1)}
-        list_ = ", ".join(f"{{ {a:g}, {b:g} }}" for a, b in cuts[other])
+        skip = play.pop("skip", 0)  # seconds that are left out at the start of every piece
+        list_ = ", ".join(f"{{ {a + skip:g}, {b:g} }}" for a, b in cuts[other])
         extra = "".join(f", {k} = {lua(v)}" for k, v in play.items())
         rows[home[other]].append(f"\t{key(name)} = {{ file = \"{home[other]}\", cuts = {{ {list_} }}{extra} }}, -- pieces of {other}")
     part = {file: file.removeprefix("bpn-").replace("-", "") for file in rows}  # bpn-effects-1 is the table effects1

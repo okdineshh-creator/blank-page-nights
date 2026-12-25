@@ -26,6 +26,7 @@ def names():
     import noble  # noqa: F401
     import monsters  # noqa: F401
     import anvil  # noqa: F401
+    import tenfold  # noqa: F401
 
     return effects.LIST
 

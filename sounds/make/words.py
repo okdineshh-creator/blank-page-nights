@@ -202,8 +202,12 @@ BORROWED = {
     "colossus": (0.84, 1.05, {w: f"mammon.{w}" for w in ("cry", "roar", "growl", "melt")} | {"step": "gatewarden.step", "fist": "gatewarden.fist", "grind": "gatewarden.grind", "chain": "emberhound.chain", "chains": "emberhound.chain", "quake": "cairnhorn.quake", "stones": "cairnhorn.stones", "rumble": "overlord.rumble"}),
 }
 # the speed run: one bowl for every wave, higher and higher, and the wind of the run
-LENT["race.wave"] = ("emblem.link", {"most": 3, "gap": 0.05, "weight": 5, "tune": True, "volume": 1.5})
+LENT["race.wave"] = ("emblem.link", {"skip": 0.125, "most": 3, "gap": 0.05, "weight": 6, "tune": True, "volume": 2.6})
 LENT["race.wind"] = ("wind.long", {"most": 2, "long": True, "weight": 2, "pitch": 1.1, "volume": 1.1})
 for _who, (_pitch, _loud, _family) in BORROWED.items():
     for _word, _source in _family.items():
+        LENT[f"{_who}.{_word}"] = (_source, {"like": True, "pitch": _pitch, "volume": _loud})
+from ten import TEN  # noqa: E402  the ten devils of 25 December, on borrowed sounds
+for _who, _family in TEN.items():
+    for _word, (_source, _pitch, _loud) in _family.items():
         LENT[f"{_who}.{_word}"] = (_source, {"like": True, "pitch": _pitch, "volume": _loud})

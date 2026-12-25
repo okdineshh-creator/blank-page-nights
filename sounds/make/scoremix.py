@@ -46,7 +46,7 @@ def mix(rows, long, seed=5, place=None):
     fx, music = np.zeros((n + SR * 8, 2)), np.zeros((n, 2))
     hushes = [(t, a[0]) for t, name, a in rows if name == "hush"]
     ducks = [(t, a[0], a[1] if len(a) > 1 else 0.55) for t, name, a in rows if name == "duck"]
-    last, climbs, before = {}, {}, {}
+    last, climbs, before, busy = {}, {}, {}, {}
     for t, name, a in rows:
         if name in ("hush", "duck", "end", "gain") or name.startswith(("level:", "stop:", "music:")):
             continue
@@ -72,6 +72,12 @@ def mix(rows, long, seed=5, place=None):
         x = np.load(f"out/takes/{real}.{take}.npy").astype(float)
         cut = min([h for h, _ in hushes if h > t] + [s for s, k, _ in rows if k == "stop:" + name and s > t] + [long + 7])
         i = int(t * SR)
+        if play.get("most") and not play.get("long"):  # as in the game: no more than this many of one name at once
+            ends = [b for b in busy.get(name, []) if b > t]
+            busy[name] = ends
+            if len(ends) >= play["most"]:
+                continue
+            ends.append(min(cut, t + len(x) / SR / pitch))
         if play.get("long"):
             stop = min(cut, t + (a[2] if len(a) > 2 else long), long)
             steps = int((stop - t) * GRID) + 2
