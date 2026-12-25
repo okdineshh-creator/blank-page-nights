@@ -23,6 +23,7 @@ local MIDDLE, CENTRE = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 local CENTER = Enum.TextXAlignment.Center
 local STEPS = { "Drag your emblems in", "Hold to heat it" }
 local ALL = 4 -- steps of the first forging, together with the two of the show
+local HELLO = 2.4 -- seconds the line before the first forging stays
 local PAPER = 375 -- the show counts the height of the screen like this. Its line: Library/Card, function lesson
 
 local First = {}
@@ -30,6 +31,54 @@ local First = {}
 -- beast = who comes, count = how many of the bowls are full
 export type Now = { beast: string, count: number, of: number }
 export type First = { show: (Now, boolean) -> (), slide: (boolean) -> (), strain: (number) -> (), swallow: (Vector2) -> () }
+
+local said = false
+
+-- Before the forge comes in for the very first time: two eyes open in the dark, in the colour of your grimoire, and one
+-- line says what is about to happen. Then the dark parts like two lids. A tap makes it shorter
+function First.hello(book: string)
+	if said then
+		return
+	end
+	said = true
+	local magic = Content.element[if Content.book[book] then Content.book[book].element else "fire"]
+	local gui = Fit.layer("Hello", Theme.Layer.curtain, true)
+	local over = false
+	local lids: { Frame } = {}
+	for i = 0, 1 do
+		lids[i] = Make.box(gui, UDim2.new(1, 0, 0.5, 1), UDim2.fromScale(0, i * 0.5), { BackgroundColor3 = C.ink, Active = true, Name = "Lid" })
+	end
+	local size, eye = Fit.pick(46, 60, 74), Fit.pick(130, 170, 210)
+	local box = Make.box(gui, UDim2.fromScale(1, 1), nil, { ZIndex = 3, Name = "Words" })
+	local light = Make.glow(box, at(0, eye * 2.6, 0, eye * 1.7), UDim2.fromScale(0.5, 0.36), magic.main, 0.3, { ZIndex = 0 })
+	local eyes = Icon.draw(box, "eyes", eye, magic.light, C.ink)
+	eyes.AnchorPoint, eyes.Position = MIDDLE, UDim2.fromScale(0.5, 0.36)
+	local words = Make.text(box, "title", size, "Now let's get you a beast", C.parchment, { Size = at(1, -20, 0, size * 1.2), Position = UDim2.new(0, Fit.px(10), 0.36, Fit.px(eye * 0.36)), TextXAlignment = CENTER, MaxVisibleGraphemes = 0 })
+	Motion.pop(eyes, 0.1, "big")
+	Motion.sway(light, 0.7, { Size = at(0, eye * 3.1, 0, eye * 2) })
+	Motion.over(words, 0.8, { MaxVisibleGraphemes = 40 }, Enum.EasingStyle.Linear, nil, 0.35)
+	Link.sound("ui.captain")
+
+	local function leave()
+		if over then
+			return
+		end
+		over = true
+		Motion.vanish(eyes, 0.22)
+		Motion.over(words, 0.18, { TextTransparency = 1 })
+		light.Visible = false
+		for i = 0, 1 do
+			lids[i].Active = false
+			Motion.over(lids[i], 0.5, { Position = UDim2.fromScale(0, i * 1.52 - 0.52) }, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut)
+		end
+		task.delay(0.55, function()
+			gui:Destroy()
+		end)
+	end
+	local tap = Make.new("TextButton", gui, { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5, Name = "Tap", AutoButtonColor = false })
+	tap.Activated:Connect(leave)
+	task.delay(HELLO, leave)
+end
 
 -- the line of the step, and a diamond for each of them. k = units of one unit of the show
 local function steps(holder: Frame, k: number): (step: number, loud: boolean) -> ()
