@@ -18,6 +18,7 @@ for (let i = 0; i < args.length; i++) if (args[i].startsWith("--")) opt[args[i].
     page.on("pageerror", (e) => { console.error("page error:", e.message); process.exitCode = 1; });
     page.on("console", (m) => { if (m.type() === "error") console.error("page:", m.text().slice(0, 600)); });
     await page.goto("file://" + path.join(__dirname, "lens.html")); await page.waitForFunction("window.ready3");
+    if (spec.nofolk) { const go = new Set((world.frames[0]?.moved || []).map((m) => m[0])); world.shapes = world.shapes.filter((q, i) => !(go.has(i) && q[9] < 14 && q[10] > 20)); } // nobody in the town
     if (spec.clear) world.shapes = world.shapes.filter((s) => !spec.clear.some(([x, z, r, low = 0.6, high = 1e9]) => (s[8] - x) ** 2 + (s[10] - z) ** 2 < r * r && s[9] + Math.abs(s[6]) / 2 > low && s[9] < high));
     if (spec.nomist) world.mists = [];
     await page.evaluate((d) => window.open3(d), { world, size: [+W, +H], focus: spec.focus || [0, 0, 0], shadow: spec.shadow || 60, lamps: spec.lamps || 7, glows: spec.glows || 5, env: spec.env, sharp: spec.sharp });
@@ -29,6 +30,7 @@ for (let i = 0; i < args.length; i++) if (args[i].startsWith("--")) opt[args[i].
       if (spec.drop) f.fx = f.fx.filter((x) => !spec.drop.includes(x.k + ":" + (x.t || x.m || "")));
       if (spec.norings) f.fx = f.fx.filter((x) => !(x.k === "ring" && Math.max(...[].concat(x.s || x.r || 0)) > spec.norings));
       if (spec.hide) f.fx = f.fx.filter((x) => !spec.hide.some((h) => x.c === h.c && (!h.k || x.k === h.k) && (!h.thin || (x.s && Math.abs(x.s[2] - h.thin) < 0.03))));
+      if (spec.recolor) for (const x of f.fx) if (spec.recolor[x.c]) [x.c, x.m] = spec.recolor[x.c];
       if (walls) for (const k in spec.walls) if (n < spec.walls[k]) f.fx.push(...walls[+k].pieces);
       if (spec.extra) f.fx.push(...require(path.join(__dirname, "extra.cjs"))(spec, n, head));
       const focus = spec.focus || [c.l[0], 0, c.l[2]];
