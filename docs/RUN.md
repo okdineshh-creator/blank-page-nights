@@ -1,6 +1,6 @@
 # The run: how the core loop works now
 
-*Owner: core. Last changed 25 Dec, 02:30 UTC, version 0.16.0. Follows the owner's messages up to 25 Dec, 01:40 UTC and wins over older pages. Everything here is in the game.*
+*Owner: core. Last changed 25 Dec 2026, 03:30 UTC, version 0.16.4. Follows the owner's messages up to 25 Dec, 03:21 UTC and wins over older pages. Everything here is in the game.*
 
 ## Words
 | Word | Meaning |

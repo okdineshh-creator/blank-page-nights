@@ -1,36 +1,50 @@
-# Core loop (server and client wiring)
+# The core: server and phone side
 
-You own the server, `init.client.luau`, `State`, `Actions`, `RunView`, `Input`, `Camera`, `Pose` (the avatar's casting arms), Net, Config, Rules, Content and tests. The data is written and passes 1,067 checks (`lune run tests/rules`). Decisions behind it: `DECISIONS.md`.
+*Rewritten 25 Dec 2026 for version 0.16.4. It replaces the plan that stood here on the first day. What a run is and every event: [RUN.md](RUN.md). Every number: [RULES.md](RULES.md). Build, test, publish: [SHIPPING.md](SHIPPING.md).*
+
+## Find a file
+Every file begins with two lines that say what it is for. `bash tools/files.sh src/server/Systems` prints them for a folder, `bash tools/files.sh` for the whole code. Read those before opening files.
+
+## Who does what
+| Part | Files | In short |
+|---|---|---|
+| Start | `src/server/init.server.luau` | Starts every system, says which function answers which message of a phone, runs the clock: 20 steps a second for all fights, 10 pictures a second to the phones |
+| Messages | `src/shared/Net.luau`, `src/shared/Requests/*`, `Systems/Link`, `Systems/Guard` | The only place with remotes. Every message has its argument types, ranges and a limit of how often, and Guard drops the rest. A new message is one line in Net or a file in Requests |
+| Save | `Systems/Profiles`, `Systems/Blank`, `Rules/Parts` | One server holds a save at a time. A save that cannot be read is never replaced by a new one. `Blank` repairs old saves, so a new field needs a default there or in the `fresh()` of its own rules file |
+| Player | `Systems/People`, `Systems/View` | `People.get(player)` = save, worked-out numbers and this visit. After touching a save always `People.changed(person)`. `View` sends the phone what changed |
+| Run | `Systems/Runs` | Which level, which round, barriers, 25 seconds, going home, falling, auto-farm, speed run |
+| Fight | `Systems/Fight` | Plain numbers without parts and remotes. Enemies walk, warn, hit; books and beasts cast; damage only comes from here |
+| Boss | `Systems/Bosses`, rows of attacks in `Content/Areas`, `Config.Boss` | Rows of attacks for every phase |
+| First fight | `Systems/Lessons`, `Config.Opening`, phone: `Controllers/Tempo` | Slow motion lessons, always won |
+| Pay | `Systems/Pay`, `Rules/Economy`, `Config.Pay` | The only way to give or take ink and power |
+| Robux | `Systems/Shop`, `Rules/Shop`, `Content/Shop`, `Content/ShopIds` | A payment is written into the save together with what it gives, so nothing is lost or given twice. Number 0 in ShopIds hides an item |
+| Off switches | `Systems/Flags`, `Config.Flags` | Turn a part off in the running game from Studio's command bar: `require(game.ServerScriptService.Server.Systems.Flags).set("name", false)` |
+| Phone | `Controllers/State`, `Actions`, `RunView`, `Input`, `Camera`, `Pose`, `Gate`, `Guide` | State = what the server says about me, Actions = everything I may ask for, RunView = my fight. Screens only read State and RunView and only press Actions |
+| Trying out | `Controllers/Tester`, `Controllers/Checkup`, `Systems/Cheats` | The TEST tab. Exists only in Studio, `tests/live` makes sure of that |
 
 ## How a fight works
-- **One run per player.** A `Run` has members (up to 4, only the owner until `Flags.joinRuns` is on), an area, a round number, enemies, a state. Everything for a run is sent only to its members.
-- **Enemies are plain tables**, no parts, moved 10 times a second: walk toward the nearest member until inside `reach`, wait for a cooldown, start an attack (`warn` event), stand still until it lands, hit whoever is still inside the drawn shape. Give 0.15 s of mercy and test the place the player had when the hit landed minus their lag.
-- **What was drawn is what hurts.** Compute the shape once at `warn` time, send it, test against the same shape.
-- **Damage.** Player attack: `attack.damage x bookPower` per hit (beast attacks use `beastShare x` the same book power, so a beast adds its share of power per second). Enemy attack: `attack.damage x recommended x healthPerPower x enemyDamage`.
-- **Enemy health.** Round health = `recommended x Rounds.seconds(info) x efficiency`, shared out by each knight's `health` weight. Find `efficiency` with the bot so a fight at equal power lasts the seconds in `Config.Fight`.
-- **Cast.** The phone sends slot and maybe a tapped enemy. The server checks cooldown (minus `boosts.speed`), picks the target (tapped, else nearest in reach, captains first), computes hits and times, sends `cast` and `hit`. Allow 10% early for lag.
-- **Ultimate.** Slot `ultimate` = the beast's ultimate, or the book's `burst` with no beast. Enemies in the run hold still for the cutscene (4 s), the caster is safe for 4.5 s, damage lands at `hitAt` (2.8 s after the tap, 1.15 s for a book's burst, 0.35 s for the short version). Other runs never notice.
-- **Dodge.** 0.35 s of safety every 2 s. The phone moves the body, the server only grants the safety.
-- **Rounds.** Barrier first (state `barrier`, only once ever per area, 12 s of damage, 4 crack stages), then `Rounds.get(area, n)` forever, 2 s apart. After a captain falls, if `area.wild` has a beast this player never beat, insert `Rounds.wild`. In loops 2 and up the last mid-boss slot is a wild beast, taking turns through `area.wild`.
-- **Losing** costs nothing: `down` for 3 s, same round again, full health.
-- **Auto** casts every slot when ready, keeps the ultimate for bosses, never dodges, walks the avatar near the enemies (client moves it), goes back one loop after two losses in a row.
-- **Snapshots.** `Net.pack` to the members on the unreliable `Snap`, 10 a second, skipped when nothing moved.
-- **Ground.** Local coordinates are the same in every area: arrive at z = 70 looking toward -z, barrier at z = 15, ring 1 at (0, -60) radius 48, others at (115, -60), (-115, -60), (0, -175). Pick a ring no other run in the server is using. World x = `area.origin.x + local x`.
+- **One private run for each player**, drawn only on their phone. Twenty people can fight in the same circle without seeing each other's enemies.
+- **What was drawn is what hurts.** The server works out the shape of an attack once, sends it as a warning, and tests the hit against the same shape (`Rules/Shapes`). A player is tested at the place they had when the hit landed, minus their delay.
+- **A phone only sends "button pressed"** and maybe the enemy it tapped. Cooldown, target, reach, damage and drops are the server's.
+- **Power decides everything.** Damage and health come from the one power number (`Rules/Power`). A round has a recommended power, and a fight at exactly that power lasts the seconds in `Config.Fight`.
+- **Enemies have a fixed strength** (`Rules/Adapt`). They never grow with the player.
+- **The ground.** A level is one straight line towards -z: start at z 42, first barrier at 15, eight circles of radius 48 from z -60 to -865, 115 studs apart (`Rules/Path`). World x and z = `area.origin` plus these.
+- **The fight has its own clock** on the phone, because the lessons slow it down. Whatever draws the fight reads `Tempo.clock()`.
 
-## Systems to write
-Guard (types, ranges and rate limits straight from `Net.Requests`), Profiles, State (send only what changed), Runs, Combat, Enemies, Beasts, Books (altar, equip, upgrade), Library (vessel), Rebirth, Auto, Offline (starts the second you leave), Boards, Codes (list on the server only), Friends, Presence (what others wear), World (teleport, stream before moving), Cheats (Studio only), SelfTest (green or red per system on the first Play in Studio).
+## How to add
+- **A number:** `src/shared/Config.luau` or the content file. Never in the middle of code. Then run the tests, a bot plays the pace.
+- **An enemy, a beast, a grimoire, a devil:** content row, look file, effect file, all with the same id. See [LOOKS.md](LOOKS.md) and [TEN.md](TEN.md). Something missing gets a plain stand-in, so the game never breaks on it.
+- **A system:** server file in `Systems` with `start()`, rules file with `fresh`, `repair` and `boost`, phone file in `Controllers` with `start()`. The table in RUN.md says what the core looks for by name.
 
-## Reuse from the old game
-`docs/old/ProfileService.old.txt` has a saving module worth adapting: `UpdateAsync` with a lock `{ id, at }`, a failed load is never replaced by a fresh profile, kick when another server holds the save, separate Studio store, memory fallback, retries, `BindToClose`. `docs/old/` also has Net, Odds, Parties and Boards. Treat them as reading material; bring over what fits and rename everything.
+## Rules that must stay
+1. The server decides every hit, drop, coin and roll. Every chance on a screen is the number the server rolls with (`tests/odds`).
+2. A devil's chance is exactly 0 in level 1, on every way. Only bought Devil Ink raises it anywhere. No pity, no guarantee.
+3. Nothing bought is lost or given twice (`tests/shop`), nothing saved is lost (`tests/save`, `tests/shutdown`).
+4. A phone may send anything at any moment (`tests/hostile`).
+5. Playing yourself always pays better than waiting: whoever strikes in time at a station gets up to three times as much as somebody who only stands there (`tests/yard`), and only somebody who dodges wins a boss at the recommended power (`tests/bosses`).
 
-## Testing without Roblox
-`tools/lune/sim.luau` runs the built place with its own clock and stand-ins for services, remotes and data stores.
-```lua
-local sim = Sim.new("dist/game.rbxl")
-sim:start("ServerScriptService/Server")          -- runs init.server
-local p = sim:join("Tester", 101)                -- a player joins
-sim.taps[1] = function(player, remote, ...) end  -- see everything the server sends
-sim:run(60)                                      -- one minute passes
-sim.storeDown = true                             -- the data store fails
-```
-Write a bot that plays by hand-like rules (reacts in 0.25 s, dodges 70% of warnings) and one that only uses auto, then tune `Config` until `Config.Milestones` pass.
+## Open in this part
+- Never seen in the real Studio yet: a boss with the new rows, the casting arms on newer avatars, 5 minutes on the training hill, two real players on one server, a real purchase, a real save over two servers.
+- Up to four players in one run are prepared in `Runs` (`Config.Flags.joinRuns`), but off: no screen and no test with real players.
+- Auto-farm past Roblox's 20 idle minutes is prepared in `Systems/Stay`, but off, because it works around a limit of Roblox. Offline pay takes over.
+- The town draws 683 objects in Studio, the goal is 500 for weak phones.

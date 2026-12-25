@@ -1,5 +1,7 @@
 # Who owns which files
 
+*From the days when sixteen sessions built the game in one shared folder. In a copy of the repository nobody needs `get.sh` and `put.sh`: work there and save with git ([SETUP.md](SETUP.md), chapter 7). The table still shows which files belong together.*
+
 One folder is the master copy: `/mnt/project-files/blank-page-nights/`. Work on your own disk, then copy back **only the files you own**.
 
 ```

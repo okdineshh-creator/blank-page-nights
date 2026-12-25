@@ -1,6 +1,6 @@
 # Blank Page Nights: the rules
 
-*Version 0.16.3, 25 Dec 2026: one straight line to every level, barriers that burst by themselves, a bag you can lose, training, forging, rebirth every six levels. Written straight from the game's data. Numbers may still move while a test bot plays the game. Every name, knight, boss, beast and book here is our own.*
+*Version 0.16.4, 25 Dec 2026: one straight line to every level, barriers that burst by themselves, a bag you can lose, training, forging, rebirth every six levels. Written straight from the game's data. Numbers may still move while a test bot plays the game. Every name, knight, boss, beast and book here is our own.*
 
 ## The game in one minute
 1. The Unwriter wiped the colour out of the world. You are an ink knight with one blank book.
@@ -125,7 +125,7 @@ Devils are a rank of their own, above SS. Nobody messes with them.
 - Nobody pays for nothing: Devil Ink is not sold before a player has reached level 2, and a forge with emblems from level 1 never uses one up. Five Devil Emblems belong to no level, so for them the highest level a player has reached counts.
 - In countries that forbid paid random items it is hidden, and everybody there keeps the normal chance.
 - A devil adds 25 times your own power straight from the forge, a beast of rank SS once. It needs no upgrade: even at the last stage of its bond an SS beast adds 2 times.
-- So far: Naberius with the grimoire Black Window, Deadweight, Infernal Overlord with the grimoire Cinderbound. You never get one twice until you have them all.
+- So far: Naberius with the grimoire Black Window, Deadweight, Halfpast, Infernal Overlord with the grimoire Cinderbound. You never get one twice until you have them all.
 
 ### Beasts that follow you home
 When a boss falls, a beast can follow you home. In the middle of a level that happens in 6% of fights, after the last boss in 14%. The first last boss you ever beat always brings one. After one has come, the next needs at least 10 minutes. Who it is:
@@ -262,6 +262,7 @@ One beast walks at your side and fights by itself. Its special and its ultimate 
 | **Infernal Colossus** | Legendary | Earth | Every step shakes the ground. Nobody has seen it run yet | Chain Quake | The Mountain Roars |
 | **Naberius** | Mythic | Frost | Every window is his. He looks out of the one you just closed. | Shut the Box | The Smallest Room |
 | **Deadweight** | Mythic | Earth | It never runs after anyone. Sooner or later they all fall its way. | Gravity Crush | Dead Centre |
+| **Halfpast** | Mythic | Sound | It has all the time in the world. It took it from the others. | Six Arm Freeze | The Long Minute |
 | **Infernal Overlord** | Mythic | Fire | They crowned it for the fire. The crown broke. The fire did not go out. | Crown of Cinders | Burn the Page |
 
 ### The rarer the beast, the bigger the ultimate

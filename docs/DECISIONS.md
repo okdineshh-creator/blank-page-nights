@@ -2,18 +2,27 @@
 
 24 Dec 2026. Four seats argued every item separately: **P** Progression, **L** Player, **B** Builder, **S** Skeptic. Full arguments are in `docs/council/`. This page is the ruling. Newest words from the owner beat anything here.
 
-## Overruled since: the owner's loop of 24 December, 18:53 UTC
-RUN.md describes it and wins over everything below. In short:
+## Overruled since
+The owner's words of 24 and 25 December win over everything below. [RUN.md](RUN.md) describes the game as it is now. In short:
 
 | Was | Is now |
 |---|---|
-| One barrier for each area, waves loop behind it (F3, F4, F33) | A wall before every wave. 25 seconds to break it, go home, or meet the same enemies again |
+| One barrier for each area, waves loop behind it (F3, F4, F33) | Every level is one straight line of eight arenas with a barrier before each. A barrier **bursts by itself with the last enemy** in front of it; only the first one of a run opens when you walk up to it. After 25 seconds the same enemies come back for whoever stays |
+| Area 1: wave, wave, boss, wave, wave, captain (F4) | **Three waves, a boss, three waves, the main boss.** The first waves have two strong enemies. The last barrier leads into the next level |
+| Easy at the start, milestones by the minute (F34) | **Hard on purpose:** a new player wins the first wave and then has to grow. First fight after the choice of a grimoire is always won, with slow motion lessons, then comes the first beast from the forge |
 | Character levels and XP, rebirth at 50 (F14) | Levels are places. Rebirth every 6 levels, and it takes only power |
 | Losing costs nothing | Falling ends the run and loses the bag, the place in the level and the run bonus. Everything owned stays |
-| Altar rolls for books, vessels for beasts (F10, F11) | Loot is sold or forged into grimoires, beasts ranked F to SS and power-ups. The library is mainly for ally knights |
+| Altar rolls for books, vessels for beasts (F10, F11) | Loot is sold or forged into grimoires, beasts ranked F to SS and power-ups. Same emblems and same luck give the same beast, three forges in a row, then a rest (5, 15, then always 40 minutes, or 59 Robux). The library is mainly for ally knights |
 | Skills open at levels 3 and 10 (F6) | Bought and raised with ink in the lobby, without an end |
 | Skill tree out (F29) | Still out. In its place: a new way to play every 5 rebirths, the Lost Chapters |
-| Beasts only fight (F9) | They also train in the lobby and get stronger for good |
+| Beasts only fight (F9) | They also train at their stations in **Power Level Grinding**: four free stations and four for Robux in the first level, big bouncing numbers, an aura in four steps after 1, 2, 3 and 4.5 minutes |
+| One bar for everybody's pace | **Speed run:** whoever is far stronger than the next round never waits, from level to level |
+| Auto-farm with full pay (F15) | It takes only rounds it can win without dodging. At the recommended power only somebody who dodges beats a boss |
+| Ultimate always 4 seconds (F8) | By rank: 1.5 seconds for low ranks, 4 to 5 for the highest |
+| Daily reward later (F20) | In: 28 nights, one gift a day, nothing lost by missing one |
+| No beast from a boss | Eight beasts can follow a player home after a boss: Common 60%, Uncommon 25%, Rare 11%, Legendary 4% |
+| Nine cute beasts | Those are enemies now. The player's beasts are fierce monsters from F to SS, and devils are a rank of their own above SS |
+| No devils | A devil is a trophy: overpowered without upgrades, 1 in 10,000, only bought Devil Ink raises it, chance exactly 0 in level 1, no pity, no guarantee. **Kept secret** outside the game: no picture and no name on the game page, in the shop or in lists |
 
 ## The plan in six lines
 1. Six areas open at launch, built in order. Two more stand sealed but visible. Anything unfinished ships switched off, never half done.

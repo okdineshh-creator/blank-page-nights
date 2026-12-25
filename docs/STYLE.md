@@ -25,7 +25,7 @@ Magic (main / light / deep): fire `#FF7A1A #FFD27A #A8320A`, water `#1FA2FF #A6E
 Rarity: Common `#B9B2A3`, Uncommon `#6CC24A`, Rare `#3E9BFF`, Epic `#A95CFF`, Legendary `#FFB627`, Mythic `#FF4F81` with a moving shine. Always write the word too.
 
 ## World
-Every number (light presets, haze, clouds, ground colours) and the building checklist are in [WORLD_LOOK.md](/mnt/project-files/world-look/WORLD_LOOK.md). In code: `src/shared/Looks/Areas/Light.luau`.
+Every number (light presets, haze, clouds, ground colours) and the building checklist are in `world-look/WORLD_LOOK.md`. In code: `src/shared/Looks/Areas/Light.luau`.
 - **Clear day is the baseline** and the square always has it. Sunset and night are presets: the attribute `Light` on Workspace switches them, each area picks one and changes a few numbers. Look files use `light`, `square` and `life`.
 - Base colours: cream walls, brown timber `#6E4A34`, terracotta book roofs with a few in teal, blue and ochre, meadow greens, blue ink canals `#2F86CC`, gold `#F2BE4E`. Shadows are violet-blue. Dark lines are plum brown, never black.
 - Flat painted colour on SmoothPlastic, no gritty textures. Big outlines first: a building reads from 300 studs by its shape alone.
