@@ -62,7 +62,7 @@ function Tags.draw(parent: Instance, look: Look): Frame
 	local low = Make.box(words, at(0, 0, 0, 24), nil, { LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.X, Name = "Power" })
 	Make.list(low, true, 5)
 	loud(low, "title", 21, look.rank, C.parchment, 1)
-	Icon.draw(low, "power", 17, C.gold, C.ink).LayoutOrder = 2
+	Icon.draw(low, "power", 22, C.gold, C.ink).LayoutOrder = 2
 	loud(low, "number", 21, Fmt.number(look.power), C.goldPale, 3)
 	return box
 end

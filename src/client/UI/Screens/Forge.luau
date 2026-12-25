@@ -140,7 +140,7 @@ local function build(api: any, forge: any): Over
 	-- the outer quarters are darker, so that numbers can be read on them
 	local shades = {}
 	for i = 0, 1 do
-		shades[i + 1] = Make.box(layer, UDim2.fromScale(0.34, 1), UDim2.fromScale(0.66 * i, 0), { BackgroundColor3 = C.ink, ZIndex = 0, Name = "Shade" })
+		shades[i + 1] = Make.box(layer, UDim2.fromScale(0.34, 1), UDim2.fromScale(0.66 * i, 0), { BackgroundColor3 = C.ink, BackgroundTransparency = 1, ZIndex = 0, Name = "Shade" })
 		Make.fade(shades[i + 1], 180 * i, { 0, 0.8, 0.55, 0.55, 1, 0 })
 	end
 	-- the first beast takes four emblems and is certain. Everything later has five bowls and chances

@@ -99,7 +99,7 @@ local function crest(parent: Instance): (Frame, (any) -> ())
 			sign:Destroy()
 		end
 		line.BackgroundColor3 = if clan then clan.cloak else C.night
-		local new = Icon.draw(box, if clan then clan.emblem else "power", 30, if clan then clan.trim else C.gold, line.BackgroundColor3, C.pageWhite)
+		local new = Icon.draw(box, if clan then clan.emblem else "you", 30, if clan then clan.trim else C.gold, line.BackgroundColor3, C.pageWhite)
 		new.AnchorPoint, new.Position = Vector2.new(0.5, 0.5), CENTER
 		sign = new
 	end
@@ -120,7 +120,7 @@ function Deck.build(clean: any, _: any): ScreenGui
 	local words = Make.box(box, at(1, -x, 0, 24), at(0, x, 0, -3), { Name = "Words" })
 	local mine = Make.box(words, UDim2.fromScale(1, 1), nil, { Name = "Power" })
 	Make.list(mine, true, 5)
-	Icon.draw(mine, "power", 18, C.gold, C.ink)
+	local stone = Icon.draw(mine, "power", 28, C.gold, C.ink)
 	local power = outlined(mine, "number", 27, "0", C.goldPale, {})
 	-- the power that the next level asks for
 	local level = outlined(words, "label", Fit.pick(16, 18, 19), "", C.white, { AnchorPoint = Vector2.new(1, 0), Position = at(1, 0, 0, 5) })
@@ -167,6 +167,7 @@ function Deck.build(clean: any, _: any): ScreenGui
 		local more = view.power - lastPower
 		if not first and more > lastPower * 0.004 and gui.Enabled then
 			Motion.beat(power, 1.25)
+			Motion.beat(stone, 1.35)
 			if os.clock() - lastRise > 0.5 and more >= 1 then
 				lastRise = os.clock()
 				Burst.rise(box, at(1, -26, 0, -6), "+" .. Fmt.number(more), C.easy, 22)

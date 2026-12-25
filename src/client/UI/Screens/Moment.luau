@@ -102,7 +102,7 @@ end
 -- the old power runs out with the ink, and starts again from almost nothing. Whoever owns Keep Your Power sees it stay
 local function runOut(gui: ScreenGui, from: number, to: number): Frame
 	local box = Make.box(gui, at(0, 300, 0, 60), UDim2.fromScale(0.5, 0.8), { AnchorPoint = MIDDLE, Name = "Power" })
-	local sign = Icon.draw(box, "power", 32, C.goldPale, C.ink)
+	local sign = Icon.draw(box, "power", 46, C.gold, C.ink)
 	sign.AnchorPoint, sign.Position = Vector2.new(1, 0.5), at(0.5, -56, 0.5, 0)
 	local label = Make.text(box, "number", 52, Fmt.number(from), C.goldPale, { Size = at(0, 220, 1, 0), Position = at(0.5, -44, 0, 0) })
 	Make.outline(label, C.ink, 3)

@@ -17,7 +17,7 @@ local Menu = { changed = Signal.new() } -- fires with true when the book opens a
 -- every chapter of the book has a colour of its own, on its tab and on its pages
 local MAGIC = Content.element
 local TABS: { Spread.Tab } = {
-	{ id = "home", word = "You", icon = "power", color = MAGIC.storm.main },
+	{ id = "home", word = "You", icon = "you", color = MAGIC.storm.main },
 	{ id = "map", word = "Map", icon = "map", color = MAGIC.air.main },
 	{ id = "loot", word = "Market", icon = "chest", color = MAGIC.fire.main },
 	{ id = "book", word = "Book", icon = "book", color = MAGIC.paper.deep },

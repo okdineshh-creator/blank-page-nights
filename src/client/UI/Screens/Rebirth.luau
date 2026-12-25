@@ -122,7 +122,7 @@ local function left(page: Frame, spread: any, api: any)
 	-- the numbers that grow, and the chapter this very rebirth would open
 	local y = pad + tall + gap
 	local cells: { Grow } = {}
-	for _, one in { { icon = "ink", word = "Ink", per = Config.Rebirth.inkPer }, { icon = "power", word = "Damage", per = Config.Rebirth.damagePer } } do
+	for _, one in { { icon = "ink", word = "Ink", per = Config.Rebirth.inkPer }, { icon = "damage", word = "Damage", per = Config.Rebirth.damagePer } } do
 		table.insert(cells, { icon = one.icon, word = one.word, from = `x{1 + view.rebirths * one.per}`, to = `x{1 + (view.rebirths + 1) * one.per}`, color = spread.color })
 	end
 	local coming = Chapters.next(view)

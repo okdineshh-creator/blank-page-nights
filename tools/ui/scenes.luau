@@ -28,6 +28,26 @@ Scenes.icons = { play = function(stage)
 	return { bare = true }
 end }
 
+-- one icon in every size and on every ground it is used on
+Scenes.powerSign = { play = function(stage)
+	local Icon, Make, Fit = stage.need("UI/Parts/Icon"), stage.need("UI/Parts/Make"), stage.need("UI/Parts/Fit")
+	local C = stage.shared("Theme").Color
+	local gui = Fit.layer("Sheet", 1, true)
+	local grounds = { C.ink, C.parchment, stage.roblox.Color3.fromHex("7A6A78"), stage.roblox.Color3.fromHex("D8772E") }
+	for i, ground in grounds do
+		local back = Make.box(gui, stage.roblox.UDim2.fromScale(1, 0.25), stage.roblox.UDim2.fromScale(0, (i - 1) / 4), { BackgroundColor3 = ground })
+		for n, name in { "power", "you", "fire", "storm", "crown", "damage" } do
+			local x = 16 + (n - 1) * 210
+			for _, size in { 80, 36, 24, 18, 14 } do
+				local icon = Icon.draw(back, name, size, C.gold, C.ink)
+				icon.Position = Fit.at(0, x, 0.5, -size / 2)
+				x += size + 7
+			end
+		end
+	end
+	return { bare = true }
+end }
+
 -- the pieces of loot and the signs of the loop, large
 Scenes.loot = { play = function(stage)
 	local Icon, Make, Fit = stage.need("UI/Parts/Icon"), stage.need("UI/Parts/Make"), stage.need("UI/Parts/Fit")

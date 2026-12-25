@@ -28,7 +28,7 @@ local ELEMENT = Content.element
 local Upgrades = {}
 
 local LOOKS: { [string]: { icon: string, color: Color3, line: string } } = {
-	strength = { icon = "power", color = ELEMENT.fire.main, line = "Hit harder" },
+	strength = { icon = "damage", color = ELEMENT.fire.main, line = "Hit harder" },
 	luck = { icon = "luck", color = Content.rank.E.color, line = "Better beasts, not devils" },
 	bag = { icon = "bag", color = ELEMENT.earth.main, line = "Carry more loot" },
 	drops = { icon = "chest", color = ELEMENT.glass.main, line = "More loot falls" },

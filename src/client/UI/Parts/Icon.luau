@@ -9,7 +9,7 @@ local Fit = require(script.Parent.Fit)
 -- l = line {x1, y1, x2, y2, width}  r = block {x, y, width, height, turn, corner}, x and y are its middle
 -- d = diamond {x, y, width}         b = brush {x1, y1, bendX, bendY, x2, y2, start, middle, end}
 -- a = brushed arc {x, y, radius, from, to, start, middle, end}, degrees, 0 = right, 90 = down
--- c = 0 paints in the colour behind the drawing (a hole), c = 2 in the second colour
+-- c = 0 paints in the colour behind the drawing (a hole), c = 2 in the second colour, c = 3 in a very light tone of its own
 type Mark = { [any]: any }
 
 local MARKS: { [string]: { Mark } } = {
@@ -35,7 +35,12 @@ local MARKS: { [string]: { Mark } } = {
 	settings = { { "r", 12, 6, 18, 1.8, 0, 0.9 }, { "r", 12, 12, 18, 1.8, 0, 0.9 }, { "r", 12, 18, 18, 1.8, 0, 0.9 }, { "d", 16, 6, 6.6 }, { "d", 7.6, 12, 6.6 }, { "d", 14, 18, 6.6 } },
 	auto = { { "l", 5, 6, 11, 12, 3 }, { "l", 11, 12, 5, 18, 3 }, { "l", 13, 6, 19, 12, 3 }, { "l", 19, 12, 13, 18, 3 } },
 	leave = { { "l", 3.6, 12, 12, 4.4, 2.8 }, { "l", 12, 4.4, 20.4, 12, 2.8 }, { "r", 12, 16, 12.6, 9, 0, 0.8 }, { "r", 12, 17.6, 3.8, 6, c = 0 } },
-	power = { { "d", 12, 12, 21 }, { "d", 12, 12, 12.6, c = 0 }, { "d", 12, 12, 6.8 } },
+	-- the one sign for power level: a burning stone with an ink edge, so it stands out on every ground
+	power = { { "d", 12, 14.6, 22.4, c = 0 }, { "b", 6.6, 13, 2, 8.8, 4, 1.8, 8.6, 7.4, 2.8, c = 0, n = 5 }, { "b", 17.4, 13, 22, 8.8, 20, 1.8, 8.6, 7.4, 2.8, c = 0, n = 5 }, { "b", 12, 12, 10, 5.6, 12.4, -0.6, 12.4, 9, 2.8, c = 0, n = 5 },
+		{ "d", 12, 14.6, 18.4 }, { "b", 6.6, 13, 2, 8.8, 4, 1.8, 6.2, 5, 0.4 }, { "b", 17.4, 13, 22, 8.8, 20, 1.8, 6.2, 5, 0.4 }, { "b", 12, 12, 10, 5.6, 12.4, -0.6, 10, 6.6, 0.4 },
+		{ "d", 12, 14.4, 11, c = 0 }, { "d", 12, 14.4, 6.6, c = 3 } },
+	-- the player: a head over a cape with its clasp
+	you = { { "o", 12, 6.6, 4.8 }, { "r", 12, 18, 17.6, 11, 0, 5 }, { "r", 12, 21, 17.6, 5.4, 0, 0.8 }, { "d", 12, 16.6, 5, c = 0 } },
 	health = { { "o", 8.3, 8.8, 5.2 }, { "o", 15.7, 8.8, 5.2 }, { "d", 12, 12.5, 14.7 } },
 	crown = { { "r", 12, 19, 16, 3.2, 0, 0.6 }, { "b", 5, 17, 4.4, 12, 3.6, 7.4, 4, 3, 1 }, { "b", 19, 17, 19.6, 12, 20.4, 7.4, 4, 3, 1 }, { "b", 12, 17, 12, 10, 12, 3.8, 8, 4, 1 }, { "o", 8.4, 16, 2.6 }, { "o", 15.6, 16, 2.6 } },
 	gift = { { "r", 12, 15.6, 15, 10.6, 0, 1 }, { "r", 12, 8.6, 18, 4, 0, 1 }, { "r", 12, 14, 2, 14, c = 0 }, { "b", 12, 6.6, 8, 1, 5.6, 5, 1.6, 2.2, 1.6 }, { "b", 12, 6.6, 16, 1, 18.4, 5, 1.6, 2.2, 1.6 } },
@@ -205,9 +210,9 @@ function Icon.draw(parent: Instance?, name: string, size: number, color: Color3,
 	box.BackgroundTransparency = 1
 	box.BorderSizePixel = 0
 	box.Size = UDim2.fromOffset(Fit.px(size), Fit.px(size))
-	local colors = { [0] = behind or Theme.Color.ink, color, second or behind or Theme.Color.ink }
+	local colors = { [0] = behind or Theme.Color.ink, color, second or behind or Theme.Color.ink, color:Lerp(Theme.Color.white, 0.72) }
 	-- small drawings need fewer steps in a bend
-	local fine = if size >= 40 then 1.3 elseif size >= 22 then 1 else 0.7
+	local fine = if size >= 90 then 2.4 elseif size >= 40 then 1.3 elseif size >= 22 then 1 else 0.7
 	for _, m in MARKS[name] or MARKS.burst do
 		local kind, paint = m[1], colors[m.c or 1]
 		if kind == "o" then
@@ -231,7 +236,7 @@ function Icon.draw(parent: Instance?, name: string, size: number, color: Color3,
 			brush(box, function(t)
 				local u = 1 - t
 				return u * u * x1 + 2 * u * t * bx + t * t * x2, u * u * y1 + 2 * u * t * by + t * t * y2
-			end, m[8], m[9], m[10], math.max(4, math.floor(far / 2.2 * fine)), paint)
+			end, m[8], m[9], m[10], m.n or math.max(4, math.floor(far / 2.2 * fine)), paint)
 		elseif kind == "a" then
 			local x, y, r, from, to = m[2], m[3], m[4], math.rad(m[5]), math.rad(m[6])
 			brush(box, function(t)

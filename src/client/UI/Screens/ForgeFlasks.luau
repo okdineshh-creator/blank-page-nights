@@ -183,11 +183,12 @@ function Flasks.new(layer: ScreenGui, place: Place, api: any, mould: Vector2, ch
 			})
 		end
 	end
+	-- they come in with the forge: until the first time they are out of sight
 	function self:slide(on: boolean)
 		shut()
 		for _, one in all do
 			one.box.Active = on
-			Motion.to(one.box:FindFirstChild("Pop") or Make.new("UIScale", one.box, { Name = "Pop", Scale = if on then 0 else 1 }), if on then "normal" else "leave", { Scale = if on then 1 else 0 })
+			Motion.to(one.box:FindFirstChild("Pop") or Make.new("UIScale", one.box, { Name = "Pop", Scale = 0 }), if on then "normal" else "leave", { Scale = if on then 1 else 0 })
 		end
 	end
 	return self

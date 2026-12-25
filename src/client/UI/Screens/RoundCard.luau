@@ -38,7 +38,7 @@ end
 local function powerLine(parent: Instance, round: any, size: number): Frame
 	local row = Make.box(parent, at(0, 300, 0, size + 4), nil, { Name = "Power" })
 	Make.list(row, true, 8, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
-	Icon.draw(row, "power", size * 0.9, C.gold, C.ink)
+	Icon.draw(row, "power", size * 1.3, C.gold, C.ink)
 	local need = round.recommended or 0
 	Make.word(row, "label", size, `Power {Fmt.number(need)}`, C.parchment)
 	if Link.State then

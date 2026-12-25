@@ -25,7 +25,7 @@ type Step = { text: string, icon: string, spot: string?, press: string?, walk: b
 local STEPS: { [string]: Step } = {
 	walk = { text = "Follow the gold line", icon = "map", walk = true },
 	barrier = { text = "Break the wall", icon = "wall", spot = "wall", press = "Tap" },
-	wave = { text = "Clear the wave", icon = "power", spot = "basic", press = "Hold" },
+	wave = { text = "Clear the wave", icon = "bolt", spot = "basic", press = "Hold" },
 	dodge = { text = "Dodge out of the red mark", icon = "dodge", spot = "dodge", press = "Tap" },
 	burst = { text = "Use your big spell", icon = "burst", spot = "ultimate", press = "Tap" },
 	loot = { text = "Walk over the loot", icon = "bag" },

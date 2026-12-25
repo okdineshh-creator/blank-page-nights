@@ -100,7 +100,7 @@ local function luck(holder: Frame, s: number): Show
 		return cell, word
 	end
 	local _, you = part(1, "allies", C.parchment, true)
-	local _, loot = part(2, "power", C.gold, false)
+	local _, loot = part(2, "lootgem", C.gold, false)
 	local inkCell, ink = part(3, "ink", Content.rank.E.color, false)
 
 	-- the fire burns right behind it, so it stands on a breath of darkness
