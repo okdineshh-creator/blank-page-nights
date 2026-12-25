@@ -22,6 +22,9 @@ return function(w, need)
 	local function commas(n)
 		return (string.gsub(string.gsub(tostring(n), "(%d)(%d%d%d)$", "%1,%2"), "^,", ""))
 	end
+	local function whole(n)
+		return math.floor(n + 0.5)
+	end
 	-- "Fire brings Ember Hound, Water brings Drownlight, ..."
 	local function firsts()
 		local t = {}
@@ -54,47 +57,62 @@ return function(w, need)
 	w("## The forge")
 	w("### Beasts")
 	local F = G.Forge
-	w(`The forge has a ring of {F.sockets} sockets. Drag any loot you like into them: that is your emblems. An emblem takes {B.pieces / F.sockets} pieces, a captain's trophy goes in alone. Three dials move with every emblem, and each one decides one thing:`)
+	local H = G.Heat
+	w(`The forge has a ring of {F.sockets} sockets. Drag any loot you like into them: that is your emblems. An emblem takes {B.pieces / F.sockets} pieces, a captain's trophy goes in alone.`)
+	w("")
+	w("**The same emblems with the same luck always make the same beast.** Only the tiny chance of a devil is left to luck. The order in the ring does not matter, and two players with the same luck get the same. The page beside the ring shows who comes before you commit. Three dials move with every emblem, and each one decides one thing:")
 	w("")
 	w("| Dial | Comes from | Decides |")
 	w("|---|---|---|")
-	w("| **Luck, in percent** | how good the emblems are, times your own luck and the charm you add | the **rank** of the beast, F to SS |")
-	w(`| **Lean** | the elements of the emblems; a trophy calls {if F.trophy == 2 then "twice" else F.trophy .. " times"} as loud | which **kind** of beast of that rank comes, never the rank itself |`)
+	w(`| **Luck, in percent** | how good the emblems are, times your own luck, and {if B.lucky == 2 then "twice" else B.lucky .. " times"} as much with a Lucky Ink | the **rank** of the beast, F to SS |`)
+	w(`| **Lean** | the elements of the emblems; a trophy calls {if F.trophy == 2 then "twice" else F.trophy .. " times"} as loud | which **beast** of that rank comes, where there is more than one: the one whose element is called the loudest. Never the rank itself |`)
 	w(`| **Forge factor** | {F.link * 100}% for every two neighbours in the ring with the same element, and up to {F.work * 100}% for heating and striking well with your own hands | how **strong** the beast is, for good. Never how rare it is |`)
 	w("")
 	w(`At the forge you pick the level, and only emblems of that level go in. Every level makes the beast {F.level * 100}% stronger than the level before. When you forge the same beast on a later level, it moves up to that level.`)
 	w("")
-	w("The exact chance of every rank and of every beast stands beside the ring and changes with each emblem. The server rolls when you commit. The hammer work comes after that and only makes the beast stronger, so the chances you saw are the ones that count.")
+	local soon = {}
+	for i, seconds in H.first do
+		table.insert(soon, `{seconds // 60} minutes for the {if i == 1 then "first" else "next"} {H.row}`)
+	end
+	local new = if #soon > 0 then ` A new player waits less: {table.concat(soon, ", ")}.` else ""
+	w(`**{H.row} beasts in a row, then the forge rests.** All {H.row} come back {H.rest // 60} minutes after the last one, also while you are away.{new} The very first beast does not count, and grimoires, skills and stars need no heat. The Hot Forge from the Robux shop takes the rest away {if H.skip.hours == math.huge then "forever" else `for {H.skip.hours} hours`}. While it runs, {H.skip.S} of 100 forges come out as S and {H.skip.SS} as SS where the emblems alone bring less. It never makes a beast worse, and the chance of a devil stays the same.`)
 	w("")
 	w(`**The very first beast is sure.** Right after the grimoire and the clan the chest holds {G.First.emblems} Paper Scraps, and the forge has only {G.First.emblems} sockets open, one scrap each. It takes four steps by hand: lay in, heat, strike, open. The beast belongs to your grimoire: {firsts()}. It always starts with rank {G.First.rank}, so nobody has a better start than anybody else.`)
 	w("")
 	local start = { forges = 1, beasts = {}, cleared = B.devilFrom - 1 }
 	local ranks = { "F", "E", "D", "C", "B", "A", "S", "SS" }
-	w(`Chances with luck 1, before any boost, with emblems from level {B.devilFrom} or higher. With emblems from level 1 the chance of a devil is 0%, and the ranks share the rest:`)
+	w("| Rank | " .. table.concat(ranks, " | ") .. " |")
+	w("|---|" .. string.rep("---|", #ranks))
+	local asks = {}
+	for _, rank in ranks do
+		table.insert(asks, `{commas(whole(B.asks[rank] * 100))}%`)
+	end
+	w("| Luck on the dial it asks for | " .. table.concat(asks, " | ") .. " |")
 	w("")
-	w("| Five emblems | Luck | " .. table.concat(ranks, " | ") .. " | Devil |")
-	w("|---|---|" .. string.rep("---|", #ranks + 1))
-	local function row(name, mix, charm, luck)
+	w("So this is what five emblems of one kind bring, the better your own luck gets:")
+	w("")
+	local lucks = { 1, 1.5, 2, 3, 5, 10, 20 }
+	local head = {}
+	for _, luck in lucks do
+		table.insert(head, `{commas(whole(luck * 100))}%`)
+	end
+	w("| Five emblems, and your own luck is | " .. table.concat(head, " | ") .. " |")
+	w("|---|" .. string.rep("---|", #lucks))
+	local function row(name, mix, charm)
 		local t = {}
-		local list = {}
-		for _, entry in Mix.byRank(Mix.odds(start, mix, charm, luck)) do
-			list[if entry.devil then "devil" else entry.rank] = entry.units
+		for _, luck in lucks do
+			table.insert(t, Mix.sure(start, mix, charm, luck).rank)
 		end
-		for _, rank in ranks do
-			table.insert(t, if list[rank] then percent(list[rank]) else "0%")
-		end
-		table.insert(t, percent(list.devil or 0))
-		local strength = if charm == "ultra" then "" else `{math.floor(Mix.strength(luck, mix, charm) * 100 + 0.5)}%`
-		w(`| {name} | {strength} | ` .. table.concat(t, " | ") .. " |")
+		w(`| {name} | ` .. table.concat(t, " | ") .. " |")
 	end
 	for _, item in Content.loot do
 		if not item.trophy then
-			row(item.name, Mix.same(item.rank, nil, B.devilFrom), nil, 1)
+			row(item.name, Mix.same(item.rank))
 		end
 	end
-	row("One of each from Gear Tooth to Dawn Gem", { "gear.2", "bone.2", "feather.2", "horn.2", "gem.2" }, nil, 1)
-	row("**Ultra Luck**, luck 1", Mix.same("F", nil, B.devilFrom), "ultra", 1)
-	row("**Ultra Luck**, very high luck", Mix.same("SS", nil, B.devilFrom), "ultra", 1000)
+	row("Paper Scraps with a **Lucky Ink**", Mix.same("F"), "lucky")
+	row("Paper Scraps with an **Ultra Luck**", Mix.same("F"), "ultra")
+	row("Dawn Gems with an **Ultra Luck**", Mix.same("SS"), "ultra")
 	w("")
 	w("| Beast | Rank | Called by |")
 	w("|---|---|---|")
@@ -115,7 +133,7 @@ return function(w, need)
 		end
 	end
 	w("")
-	w("- **Ultra Luck** gives S or SS for sure.")
+	w(`- **Ultra Luck** gives S for sure, and SS when the luck on the dial is {commas(whole(B.ultra.from * 100))}% or more.`)
 	w(`- You earn Ultra Luck by playing: every rebirth brings one, and every beast you forge fills a bar that gives one when it is full.`)
 	w(`- **Lucky Ink** doubles your luck for one forge. Wild beasts leave one each time you beat them.`)
 	local lucky, ultra = Content.recipe["charm.lucky"], Content.recipe["charm.ultra"]
@@ -222,6 +240,6 @@ return function(w, need)
 	w("### Luck")
 	w(`Your luck starts at 1. It grows with the Luck skill ({G.Luck.step * 100}% each), with every enemy you beat (100 enemies 1%, 10,000 enemies 10%), with your clan, allies and gifts. The forge lists where it comes from.`)
 	w("")
-	w("**For Robux:** Big Bag, Giant Bag, Loot Magnet, Double Loot, Lucky Ink, Ultra Luck, Devil Ink, Keep Your Power and the training stations. Double Loot and the three inks touch chances, so Roblox counts them as paid random items: the exact numbers stand in the shop and at the forge, and players in countries that forbid them do not see them. Lucky Ink and Ultra Luck can also be earned by playing, Devil Ink can not. Loot itself is never sold.")
+	w("**For Robux:** Big Bag, Giant Bag, Loot Magnet, Double Loot, Lucky Ink, Ultra Luck, Devil Ink, Hot Forge, Keep Your Power and the training stations. Double Loot, the three inks and the Hot Forge touch chances, so Roblox counts them as paid random items: the exact numbers stand in the shop and at the forge, and players in countries that forbid them do not see them. Lucky Ink and Ultra Luck can also be earned by playing, Devil Ink can not. Loot itself is never sold.")
 	w("")
 end

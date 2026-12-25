@@ -1,6 +1,6 @@
 --!strict
 -- Everything the forge can make, in the order the screens show it.
---   beast  five emblems of one rank. The only recipe with chances, see Rules/Mix, where the five may also differ
+--   beast  five emblems of one rank. What comes is in Rules/Mix, where the five may also differ
 --   book   a grimoire, always works
 --   power  a skill with endless levels, paid with ink
 --   charm  Lucky Ink and Ultra Luck for ink, one at a time. Each one costs a little more than the last
@@ -29,14 +29,10 @@ local function add(recipe: any)
 	table.insert(list, recipe)
 end
 
-local LINES = {
-	F = "Mostly small beasts", E = "A little luckier", D = "Better loot, better chances", C = "Good beasts start to show",
-	B = "B and A come more often", A = "Now and then an S", S = "The strong ones hear it", SS = "The best loot there is",
-}
 for _, item in Loot do
 	if not item.trophy then
 		add({
-			id = "beast." .. item.rank, kind = "beast", rank = item.rank, name = `{item.name} forge`, line = (LINES :: any)[item.rank],
+			id = "beast." .. item.rank, kind = "beast", rank = item.rank, name = `{item.name} forge`, line = `{math.floor(Grind.Beast.quality[item.rank] * 100 + 0.5)}% luck`,
 			needs = { [item.id] = Grind.Beast.pieces },
 		})
 	end

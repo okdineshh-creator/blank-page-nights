@@ -105,7 +105,7 @@ Grind.Beast = {
 
 -- ───────────────────────── the five emblems ─────────────────────────
 Grind.Forge = {
-	sure = false, -- the same emblems and the same luck always make the same beast. false: every rank by chance, see Beast.odds
+	sure = true, -- the same emblems and the same luck always make the same beast. false: every rank by chance, see Beast.odds
 	sockets = 5, -- emblems for one beast, in a ring. A trophy is an emblem alone
 	lean = 4, -- with all five of one element, beasts of that element come this many times as often on top, within their rank
 	trophy = 2, -- a trophy calls so many times as loud
@@ -118,9 +118,10 @@ Grind.Forge = {
 -- The forge stays hot for so many beasts in a row, then it has to cool down for so many seconds, also while the player is
 -- away. A row that was not used up is whole again after the same rest. The very first beast does not count, and grimoires,
 -- skills and stars need no heat at all.
+-- first: a new player's first rows rest less, so many seconds each. {} = everybody waits the whole time from the start.
 -- skip: the item from the Robux shop that keeps it hot for so many hours, math.huge = forever. While it runs, so many of 100
 -- forges come out as S and as SS, whatever the emblems are. It never makes a beast worse and never moves a devil.
-Grind.Heat = { row = 3, rest = 2400, skip = { hours = 24, S = 4, SS = 1 } :: { [string]: number } }
+Grind.Heat = { row = 3, rest = 2400, first = { 300, 900 } :: { number }, skip = { hours = 24, S = 4, SS = 1 } :: { [string]: number } }
 
 -- The very first beast, right after the grimoire and the clan. Everybody has the four plain emblems for it, and it is sure:
 -- the beast of your grimoire's element, no roll and no devil. All start with the same rank, so every later forge can only

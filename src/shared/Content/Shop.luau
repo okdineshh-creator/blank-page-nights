@@ -12,13 +12,16 @@ local Ids = require(script.Parent.ShopIds)
 
 -- The chances in these texts come from Content/Grind, so a changed number never leaves a wrong promise behind.
 local B, Heat = Grind.Beast, Grind.Heat
-local ULTRA = `SS has {B.ultra.ss}% to {B.ultra.ssMost}%, higher the more luck you have, and the rest is S.`
+local ULTRA = `It is SS when the luck on the dial is {B.ultra.from * 100}% or more, and S below that.`
 local SAME = `It does not change the chance of a devil: {Chance(B.devilChance / 100)}, and 0% with emblems from level 1.`
 local before, after, forges = B.devilChance / 100, B.devilChance / 100 * B.devilInk.times, B.devilInk.forges
 local function any(chance: number): number -- percent, for all the forges of one Devil Ink together
 	return math.floor((1 - (1 - chance) ^ forges) * 1000 + 0.5) / 10
 end
 local rite = B.rite.chance / 100
+-- how long the Hot Forge keeps the fire going
+local hours = Heat.skip.hours
+local long = if hours == math.huge then "forever" elseif hours < 2 then `for {math.floor(hours * 60 + 0.5)} minutes` else `for {hours} hours`
 
 local list: { any } = {
 	-- kept forever
@@ -67,7 +70,7 @@ local list: { any } = {
 	{
 		id = "doubleLoot", kind = "pass", group = "forever", price = 349, icon = "bag",
 		name = "Double Loot", line = "Twice the loot, forever",
-		detail = "Every enemy leaves twice as many pieces of loot. How good each piece is stays the same, and so do the chances of every beast at the forge.",
+		detail = "Every enemy leaves twice as many pieces of loot. How good each piece is stays the same, and so does the beast that a mix of emblems brings.",
 		random = true,
 	},
 	{
@@ -120,25 +123,25 @@ local list: { any } = {
 	},
 	{
 		id = "hotForge", kind = "product", group = "luck", price = 59, icon = "hourglass", random = true, heat = true,
-		name = "Hot Forge", line = `No waiting at the forge for {Heat.skip.hours} hours`,
-		detail = `Forge without the {Heat.rest // 60} minutes of rest after every {Heat.row}. The {Heat.skip.hours} hours also run while you are away. `
-			.. `{Heat.skip.S + Heat.skip.SS} of 100 forges then come out better than your emblems: {Heat.skip.S}% S and {Heat.skip.SS}% SS. `
-			.. `{SAME} The forge shows all exact chances.`,
+		name = "Hot Forge", line = `The forge stays hot {long}`,
+		detail = `Forge {long} without the rest after every {Heat.row} beasts. {if hours == math.huge then "" else "The time runs on while you are away, and one more adds to it. "}`
+			.. `{Heat.skip.S + Heat.skip.SS} of 100 then come out better: {Heat.skip.S}% S and {Heat.skip.SS}% SS. `
+			.. `{SAME} The forge shows every chance.`,
 	},
 	{
 		id = "luckyInk", kind = "product", group = "luck", price = 99, icon = "luck", random = true,
 		name = "10 Lucky Ink", line = "Twice the luck for 10 forges",
-		detail = `One Lucky Ink doubles your luck for one forge. {SAME} The forge shows every exact chance, with and without it, before you use it. You also win Lucky Ink from wild beasts.`,
+		detail = `One Lucky Ink doubles your luck for one forge, so the same emblems can bring a better rank. {SAME} The forge shows what comes before you use it. You also win Lucky Ink from wild beasts.`,
 	},
 	{
 		id = "ultraLuck", kind = "product", group = "luck", price = 149, icon = "luck", random = true,
 		name = "Ultra Luck", line = "One beast of rank S or SS, for sure",
-		detail = `Your next beast is rank S or SS for sure. {ULTRA} {SAME} The forge shows your exact chances before you use it. You also earn Ultra Luck by forging.`,
+		detail = `Your next beast is rank S or SS for sure. {ULTRA} {SAME} The forge shows which one before you use it. You also earn Ultra Luck by forging.`,
 	},
 	{
 		id = "ultraLuck5", kind = "product", group = "luck", price = 599, icon = "luck", random = true,
 		name = "5 Ultra Luck", line = "Five beasts of rank S or SS, for sure",
-		detail = `Five times Ultra Luck. Each one gives a beast of rank S or SS for sure. {ULTRA} {SAME} The forge shows your exact chances before you use them.`,
+		detail = `Five times Ultra Luck. Each one gives a beast of rank S or SS for sure. {ULTRA} {SAME} The forge shows which one before you use them.`,
 	},
 	{
 		id = "party", kind = "product", group = "server", price = 129, icon = "allies",

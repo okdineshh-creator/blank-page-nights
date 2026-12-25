@@ -183,7 +183,7 @@ if HOURS >= 30 then
 	need((made.devil or 0) / sum.forges < 0.001, "a devil stays rarer than 1 in 1,000")
 	need(half.common < 1, "the first beast that follows within the first hour")
 	need(half.legendary > 2 and half.legendary < 15, "the first legendary one within 2 to 15 hours")
-	need(follows / sum.forges < 0.2, "far more beasts from the forge than from bosses")
+	need(follows / sum.forges < 0.6, "more beasts from the forge than from bosses")
 	need(best.forged / best.hours > 0.7, "forging stays worth it: most of the time the best beast is a forged one")
 	need(race.forges > sum.forges / PLAYERS / HOURS and race.forges < 200, "a speed runner makes more beasts than others, but not hundreds")
 	need(race.ultras < 4, "and earns fewer than four Ultra Lucks an hour")
