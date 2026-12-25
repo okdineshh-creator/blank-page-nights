@@ -97,8 +97,9 @@ if process.args[1] == "phone" then
 	sim:run(0.5)
 	for _, bot in bots do
 		begin(bot)
+		stand(bot, FIRST + V3.new(0, 0, 9)) -- on the plate the training would begin by itself
 	end
-	local top = 19 -- its level is won, so all its free stations are open
+	local top = 19 * 6 + 1 -- one more than 19 rebirths need. It is won, so all its free stations are open
 	local BEASTS = { "emberhound", "tollwing", "cairnhorn", "shardtail" }
 	for i, bot in bots do
 		give(bot, function(profile)
@@ -117,7 +118,7 @@ if process.args[1] == "phone" then
 	local State, Actions, Run = get("State"), get("Actions"), get("RunView")
 	local clock = os.clock()
 	sim:run(3)
-	check("the phone sees the training", State.view.training ~= nil and State.view.training.target == `L{top}S1`)
+	check("the phone sees the training", State.view.training ~= nil and State.view.training.target == `L{top}S1`, State.view.training and State.view.training.target)
 	check("the ring closes around the target", sim.actions.GrindStrike ~= nil)
 	local usual = get("Pose").info(me.player)
 	check("beasts that train do not walk beside their player as well", usual.rig and not usual.rig.shown and usual.secondRig and not usual.secondRig.shown, `{usual.beast} and {usual.second}`)
@@ -191,14 +192,16 @@ if process.args[1] == "phone" then
 		profile.rebirths = 20
 	end)
 	sim:run(5) -- the chapter opens in front of the player
-	give(me, function(profile)
-		profile.might = 15000 * profile.might / personOf(me).steady
-		profile.settings.race = "off" -- a speed run takes the middle note by itself, and here the cards are looked at
-	end)
 	Actions.ask("Twin", "tideAtlas")
 	Actions.ask("Curse", 3)
 	sim:run(1)
 	Actions.ask("EnterLevel", 1)
+	sim:run(0.5)
+	give(me, function(profile)
+		profile.might = 22000 * profile.might / personOf(me).steady -- the first boss is a real fight, so the gauge fills
+		profile.settings.race = "off" -- a speed run takes the middle note by itself, and here the cards are looked at
+	end)
+	me.train = function() end -- it stays this weak
 	local strikes, seen, think = { twin = 0, giant = 0 }, {}, me.think
 	me.loaded = stay
 	Run.on("strike", function(e)
@@ -220,7 +223,7 @@ if process.args[1] == "phone" then
 		end
 	end
 	play(60)
-	if not seen.giant then
+	if not seen.giant or not seen.offer then
 		play(60)
 	end
 	check("strikes reach the phone", strikes.twin > 5, strikes.twin)
@@ -669,7 +672,7 @@ give(hero, function(profile)
 end)
 check("power is multiplied for good", near(personOf(hero).boosts.might, 3 * 5 * 8 * 13, 0.001), personOf(hero).boosts.might)
 give(hero, function(profile)
-	strength(profile, 700)
+	strength(profile, 3500) -- enough for all of level 1, with the curse
 end)
 hero:ask("Twin", hero.view.book)
 sim:run(0.3)
@@ -731,12 +734,12 @@ check("fire and water make Steam", strikes[1] and (function()
 	end
 	return false
 end)())
-if notesMost < 2 then
-	Bot.play(sim, { hero }, 30)
+if notesMost < 2 or blows < 5 then
+	Bot.play(sim, { hero }, 120)
 end
 check("notes after bosses", offers >= 2 and notesMost >= 2, `{offers} offers, {notesMost} notes`)
 check("the beast grows", giants >= 1 and blows >= 5, `{giants} times, {blows} blows`)
-print(`  a run of 150 s: {twins} strikes of the second grimoire, {mixes} mixed, giant {giants} times with {blows} blows, {notesMost} notes, fell {hero.falls} times`)
+print(`  a long run: {twins} strikes of the second grimoire, {mixes} mixed, giant {giants} times with {blows} blows, {notesMost} notes, fell {hero.falls} times`)
 hero:ask("Leave")
 hero.think = function() end
 sim:run(4)
@@ -793,6 +796,9 @@ check("one page at a time", hero.player:GetAttribute("Page") == where)
 Bot.play(sim, { hero }, Rules.page.lie + 1)
 check("it shuts over them", from.page == 1, from.page)
 
+give(hero, function(profile)
+	strength(profile, 500)
+end)
 local ring, square = {}, {}
 for i = 0, 13 do
 	ring[i + 1] = { math.cos(i / 13 * math.pi * 2) * 11, math.sin(i / 13 * math.pi * 2) * 11 }

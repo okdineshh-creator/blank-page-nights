@@ -2,8 +2,9 @@
 -- Power Level Grinding: its stations, what opens them, what they pay, and how a beast grows by training.
 -- Pure sums. The server pays with them and the phone shows them, so both always say the same number.
 --
--- Every level has eight stations of its own: four free ones, three for Robux and one very special one. The place shows
--- the six levels of a rebirth at once, the next rebirth brings six new ones. A station bought for a level stays forever.
+-- Every level has eight stations of its own: four free ones in front, and on the step behind them three for Robux and one
+-- very special one. The place shows three levels at once, and of those only what the player has reached: a new player sees
+-- eight stations. One that is bought for a level stays forever.
 local Config = require(script.Parent.Parent.Config)
 local Content = require(script.Parent.Parent.Content)
 local Theme = require(script.Parent.Parent.Theme)
@@ -33,17 +34,19 @@ export type Station = {
 
 local Yard = {}
 
-Yard.levels = Config.Level.rebirth -- levels the place shows at once
+Yard.levels = 3 -- levels the place shows at once
 Yard.free = 4
 Yard.each = 8 -- stations of a level
-Yard.ends = { 20, 40, 80, 200, 500, 1200 } -- the best free station of the first levels. After them they grow like the levels
+Yard.across = 4 -- and of one step: a level has two of them
+Yard.steps = Yard.levels * Yard.each / Yard.across
+Yard.ends = { 20, 100, 500, 2000, 8000, 25000, 50000 } -- the best free station of the first levels. After them they grow like the levels
 Yard.paid = { -- what Robux buys for one level: so many times its best free station
 	{ kind = "robux10", item = "station10", price = 10, by = 2, target = "iron" },
 	{ kind = "robux20", item = "station20", price = 20, by = 3, target = "silver" },
 	{ kind = "robux30", item = "station30", price = 30, by = 4, target = "ruby" },
 	{ kind = "premium", item = "station59", price = 59, by = 5, target = "golden" },
 }
-Yard.unit = 0.021 -- what 1x pays, as a share of what a fighting player wins on level 1 in the same time
+Yard.unit = 1.5 -- the power 1x pays in a second while nobody strikes
 Yard.reach = 8 -- studs from the middle of a station to its target
 Yard.reborn = 4 -- places for the stations of rebirths, on the top
 
@@ -55,6 +58,10 @@ Yard.heat = {
 	up = { perfect = 2, good = 1, miss = -2 } :: { [string]: number }, -- steps
 	rest = 2, -- rings a player may let pass. Then it cools down, one step with every ring
 }
+
+-- Whoever trains so many seconds without a break gets an aura, in four steps. It looks strong and gives nothing.
+Yard.aura = { 60, 120, 180, 270 }
+Yard.auraRest = 6 -- seconds they may be away from their station before it is gone
 
 Yard.bookShare = 0.5 -- the grimoire trains alone while a player has no beast
 Yard.helpers = { 2, 8 } -- at these rebirths one more of your beasts joins the training by itself
@@ -101,7 +108,7 @@ local function freeTimes(level: number, k: number): number
 	return nice(before + (Yard.top(level) - before) * k / Yard.free)
 end
 
--- The six levels that stand there now: 1 to 6, then 7 to 12... Returns the one before the first.
+-- The levels that stand there now: 1 to 3, then 4 to 6... Returns the one before the first.
 function Yard.round(view: any): number
 	return (Levels.top(view) - 1) // Yard.levels * Yard.levels
 end
@@ -143,7 +150,7 @@ end
 local function rebirthStation(view: any, rebirth: number, place: number): Station
 	local open = view.rebirths >= rebirth
 	return {
-		id = `R{rebirth}`, spot = `StationR{place}`, kind = "rebirth", level = 0, rebirth = rebirth, times = Yard.top(rebirth * Yard.levels + 2),
+		id = `R{rebirth}`, spot = `StationR{place}`, kind = "rebirth", level = 0, rebirth = rebirth, times = Yard.top(rebirth * Config.Level.rebirth + 2),
 		target = targets[REBORN[(rebirth - 1) % #REBORN + 1]], price = nil, item = nil, owned = false, open = open, need = if open then "" else `Rebirth {rebirth}`,
 	}
 end
@@ -170,7 +177,12 @@ function Yard.get(view: any, id: string): Station?
 	return nil
 end
 
--- The station a place in the world stands for. round = the level before its six, the newest ones without it.
+-- Does it stand there for this player? What belongs to later levels and rebirths is not even hinted at.
+function Yard.seen(view: any, s: Station): boolean
+	return if s.kind == "rebirth" then s.open else s.level <= Levels.top(view)
+end
+
+-- The station a place in the world stands for. round = the level before the first one shown, the newest ones without it.
 function Yard.at(view: any, spot: string, round: number?): Station?
 	local place = tonumber(string.match(spot, "^Station(%d+)$") or "")
 	if place and place >= 1 and place <= Yard.levels * Yard.each then
@@ -180,7 +192,7 @@ function Yard.at(view: any, spot: string, round: number?): Station?
 	return if side and side >= 1 and side <= Yard.reborn then rebirthStation(view, math.max(1, view.rebirths) + side - 1, side) else nil
 end
 
--- All of them, in the order in which they stand: six levels with eight each, then those of the rebirths.
+-- All of them, in the order in which they stand: the levels with eight each, then those of the rebirths.
 function Yard.stations(view: any, round: number?): { Station }
 	local out: { Station } = {}
 	for place = 1, Yard.levels * Yard.each do
@@ -293,18 +305,31 @@ function Yard.together(trainers: number): number
 end
 
 -- The power so many seconds at a station with this number are worth, with everything that makes power grow faster.
--- beasts = how many train, 0 = the grimoire alone. After a rebirth the blows are as weak as the player, so the old power
--- comes back step by step here too, as it does in fights.
+-- beasts = how many train, 0 = the grimoire alone. Whoever is weaker than their level, as after a rebirth, hits softer.
 function Yard.pay(profile: any, boosts: Boosts.Boosts, times: number, beasts: number, seconds: number): number
 	local team = if beasts == 0 then Yard.bookShare else 1 + Yard.helper * (beasts - 1)
-	local strong = math.min(1, Power.steady(profile, boosts) / Levels.get(Levels.top(profile)).base)
+	local strong = math.min(1, Power.steady(profile, boosts) / Levels.get(Levels.top(profile)).base) ^ 0.5
 	local faster = Economy.gain(boosts) * Economy.again(profile)
-	return Config.Pay.power * Config.Level.base * Economy.pace * Yard.unit * times * team * strong * seconds * faster
+	return Yard.unit * times * team * strong * seconds * faster
 end
 
 -- What the warmth of the striking multiplies the pay by. heat = 0 to Yard.heat.steps
 function Yard.warm(heat: number): number
 	return 1 + (Yard.heat.most - 1) * heat / Yard.heat.steps
+end
+
+-- How far the aura has come after so many seconds: 0 to 4.
+function Yard.auraOf(seconds: number): number
+	local n = 0
+	for i, at in Yard.aura do
+		n = if seconds >= at then i else n
+	end
+	return n
+end
+
+-- How wild the numbers of a station look, 1 to 8: its place in its level, so those for Robux are the wildest.
+function Yard.wild(s: Station): number
+	return if s.kind == "rebirth" then Yard.free + 2 else ((tonumber(string.match(s.spot, "%d+$")) or 1) - 1) % Yard.each + 1
 end
 
 -- Seconds between two rings. Fast targets get one for every second blow.
@@ -323,7 +348,7 @@ end
 -- Power a minute at a station while its player does nothing and nobody else trains. beastId "" = the beast at the player's side.
 function Yard.rate(view: any, id: string, beastId: string): number
 	local s = Yard.get(view, id)
-	return if s then Yard.pay(view, view.boosts, s.times, #Yard.team(view, if beastId ~= "" then beastId else view.beast), 60) else 0
+	return if s then Yard.pay(view, view.boosts, s.times, #Yard.team(view, if beastId ~= "" then beastId else view.beast), 60) * view.boosts.timesPower else 0
 end
 
 -- Has a beast, and no beast of this player ever trained: time to see the place. The gold line leads there.

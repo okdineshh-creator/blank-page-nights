@@ -1,6 +1,7 @@
 --!strict
 -- Power Level Grinding on a phone: every trainer's beasts run to their station and strike its target, for all to see, and
--- your own training is played: a ring closes, and a strike in time warms it up. What it pays is the server's business.
+-- your own training is played: stand on a plate and it starts, a ring closes, and a strike in time warms it up. What it
+-- pays is the server's business, Gains throws the numbers, Auras draws who has trained for minutes.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -13,7 +14,9 @@ local Theme = require(Shared.Theme)
 local Try = require(Shared.Util.Try)
 local Types = require(Shared.Types)
 local Actions: any = require(script.Parent.Actions)
+local Auras = require(script.Parent.Auras)
 local Casting = require(script.Parent.Casting)
+local Gains = require(script.Parent.Gains)
 local Painter = require(script.Parent.Painter)
 local Pose = require(script.Parent.Pose)
 local Stage: any = require(script.Parent.Stage)
@@ -26,7 +29,7 @@ type Actor = {
 	basic: Types.Attack, big: Types.Attack, color: Types.Element,
 }
 type Trainer = {
-	player: Player, key: string, target: Rules.Target, stand: Stands.Stand, side: number, team: { Actor },
+	player: Player, key: string, target: Rules.Target, wild: number, stand: Stands.Stand, side: number, team: { Actor },
 	blow: number, due: { { at: number, big: boolean, from: Actor } }, bank: number, mine: boolean, hidden: { any },
 }
 type Near = { player: Player, key: string, spot: string, far: number, side: number }
@@ -47,6 +50,7 @@ local drawn: { [Player]: Trainer } = {}
 local Rigs: any, Fx: any, Feel: any, Screen: any, Sound: any, UI: any = nil, nil, nil, nil, nil, nil
 local paint: any, layer: any = nil, nil -- rings and light of our own
 local rings: { { at: Vector3, t: number, wide: number, color: Color3 } } = {}
+local bursts: { { at: Vector3, floor: number, t: number, wild: number, big: boolean, mine: boolean, color: Types.Element } } = {} -- what flies off a target that is hit
 local struck, warm = 0, 0 -- the last ring we struck, and our own warmth
 local playing = false
 local finds: { { item: any, from: Vector3, t: number } } = {}
@@ -164,16 +168,18 @@ end
 
 -- ───────────── blows ─────────────
 
--- Shows what so many seconds of training are worth. Less than one is kept for the next time.
-local function gain(t: Trainer, seconds: number, big: boolean)
-	local training = State.view and State.view.training
-	if training and Screen then
-		t.bank += training.rate / 60 * seconds
-		if t.bank >= 1 then
-			Screen.number(t, t.stand.hit + Vector3.new(0, 2.5, 0), math.floor(t.bank), { sign = "+", color = if big then PALE else GOLD, big = big })
-			t.bank %= 1
-		end
+-- What has been won since the last numbers jumps out of the target. A light blow keeps a part back for the next heavy one.
+local function gain(t: Trainer, big: boolean)
+	local whole = math.floor(if big or t.bank < 5 then t.bank else t.bank * 0.7)
+	if whole >= 1 then
+		t.bank -= whole
+		local hit, at = t.stand.hit, t.stand.at.Position
+		Gains.burst(CFrame.lookAt(hit, Vector3.new(at.X, hit.Y, at.Z)), t.stand.foot.Y, whole, t.wild, big)
 	end
+end
+
+local function burst(t: Trainer, big: boolean, color: Types.Element)
+	table.insert(bursts, { at = t.stand.hit, floor = t.stand.foot.Y, t = 0, wild = t.wild, big = big, mine = t.mine, color = color })
 end
 
 -- The blow lands: the target answers, and our own gain flies up.
@@ -191,11 +197,12 @@ local function land(t: Trainer, big: boolean, a: Actor)
 	if Sound then
 		Sound.play("train.hit", { at = hit, heavy = big, volume = if t.mine then 1 else 0.5 })
 	end
+	burst(t, big, a.color)
 	if t.mine then
-		-- every blow is worth the same share of what the server pays, a big one as much as `big` of them
-		local target = t.target
-		local one = target.beat * target.every / (target.every - 1 + target.big)
-		gain(t, one * (if big then target.big else 1), big)
+		gain(t, big)
+		if big and t.wild > Rules.free and Screen then
+			Screen.shake(0.06 * (t.wild - Rules.free)) -- what Robux buy can be felt
+		end
 	end
 end
 
@@ -254,6 +261,7 @@ local function press()
 		end
 	end
 	ring(t.stand.foot, if best then 12 else 7, if best then PALE else GOLD)
+	gain(t, best)
 	if Sound then
 		Sound.play(if best then "train.gain" else "train.hit", { at = hit, heavy = best })
 	end
@@ -316,6 +324,38 @@ local function glow(d: any, t: Trainer, now: number, heat: number)
 	end
 end
 
+-- What flies off the targets: sparks in the colour of the beast, and from the Robux stations more of them, with rays of
+-- light that shoot up. The higher the station, the more there is to see.
+local BURST = 0.7
+local function fly(d: any, dt: number)
+	for i = #bursts, 1, -1 do
+		local b = bursts[i]
+		b.t += dt
+		local x = b.t / BURST
+		if x >= 1 then
+			table.remove(bursts, i)
+			continue
+		end
+		local bought = b.wild > Rules.free
+		local n = (3 + b.wild * (if bought then 2 else 1)) * (if b.big then 2 else 1)
+		d:sparks(b.at, b.t, {
+			n = if b.mine then n else math.ceil(n / 3), seed = i + b.wild, color = PALE, color2 = b.color.main, speed = 13 + 1.6 * b.wild, spread = 0.8, gravity = 34,
+			size = 0.2 + 0.02 * b.wild, long = 2.4, life = BURST,
+		})
+		if bought and (b.big or b.mine) then
+			local floor = Vector3.new(b.at.X, b.floor + 0.14, b.at.Z)
+			d:ring(CFrame.new(floor), 3 + (6 + 2 * (b.wild - Rules.free)) * Ease.outCubic(x), 0.9 * (1 - x), PALE, 1 - x)
+			local rays = if b.big then b.wild - Rules.free + 1 else 1
+			for k = 1, rays do
+				local a = k / rays * 2 * math.pi + b.wild
+				local foot = floor + Vector3.new(math.cos(a), 0, math.sin(a)) * (if rays == 1 then 0 else 2.6)
+				local tall = (if b.big then 16 else 8) * Ease.outCubic(x)
+				d:beam(foot, foot + Vector3.new(0, tall, 0), 0.5 * (1 - x), if k % 2 == 0 then GOLD else PALE, 0.9 * (1 - x))
+			end
+		end
+	end
+end
+
 local function play(d: any, now: number)
 	local t = drawn[me]
 	local on = ready(t)
@@ -375,7 +415,7 @@ local function make(near: Near): Trainer?
 		return nil
 	end
 	local t: Trainer = {
-		player = player, key = near.key, target = station.target, stand = stand, side = near.side, team = {}, blow = 0, due = {}, bank = 0, mine = player == me, hidden = {},
+		player = player, key = near.key, target = station.target, wild = Rules.wild(station), stand = stand, side = near.side, team = {}, blow = 0, due = {}, bank = 0, mine = player == me, hidden = {},
 	}
 	local ids = string.split(parts[2] or "", ",")
 	if ids[1] == "" then
@@ -475,12 +515,31 @@ local function look(eye: Vector3)
 	end
 end
 
+-- Standing on a plate is enough: the beasts begin there, unless they are already at a better station.
+local stood: Stands.Stand? = nil
+local function stand()
+	local at, view = Pose.where(me), State.view
+	local under = if at then Stands.under(at) else nil
+	if under ~= stood and view then
+		stood = under
+		local now = Rules.get(view, view.yard.target) -- also in the moment in which they change places
+		if under and under.station.open and (not now or now.times < under.station.times) then
+			Actions.ask("Train", under.station.id, view.yard.beast)
+		end
+	end
+end
+
 local wait = 0
 local function step(dt: number, eye: CFrame)
 	wait -= dt
 	if wait <= 0 then
 		wait = 0.5
 		look(eye.Position)
+		stand()
+	end
+	local own, training = drawn[me], State.view and State.view.training
+	if own and training then
+		own.bank += training.rate / 60 * dt
 	end
 	for _, t in drawn do
 		for _, a in t.team do
@@ -491,10 +550,11 @@ local function step(dt: number, eye: CFrame)
 		end
 	end
 	local now = Workspace:GetServerTimeNow()
-	if #rings > 0 or paint.busy or next(drawn) then
-		paint.busy = #rings > 0 or next(drawn) ~= nil
+	if #rings + #bursts > 0 or paint.busy or next(drawn) then
+		paint.busy = #rings + #bursts > 0 or next(drawn) ~= nil
 		layer:open()
 		play(paint.d, now)
+		fly(paint.d, dt)
 		findings(paint.d, dt, now)
 		for player, t in drawn do
 			local heat = if t.mine then warm else tonumber(player:GetAttribute("Heat")) or 0
@@ -532,6 +592,8 @@ function Yard.start()
 	State.on("training", seeOff)
 	State.on("beasts", onBeasts)
 	Stands.start()
+	Gains.start()
+	Auras.start()
 end
 
 return Yard

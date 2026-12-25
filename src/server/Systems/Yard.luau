@@ -1,7 +1,8 @@
 --!strict
 -- Power Level Grinding: beasts train at their player's station for as long as that player is in the lobby. Pays every
 -- second, more while the player strikes in time, opens stations, sells them and brings finds. Phones only ask.
--- What everybody sees are attributes on the Player: Train = "station|beast:stage,beast:stage", Heat = how warm it is.
+-- What everybody sees are attributes on the Player: Train = "station|beast:stage,beast:stage", Heat = how warm it is,
+-- Aura = how far the aura of a long training has come, 0 to 4.
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -44,6 +45,7 @@ local BOND = 0.4 -- a second of training brings beast and player as close as thi
 local trainers: { [Person]: Trainer } = {}
 local total: { [Person]: number } = {} -- power trained in this visit, for the board
 local before: { [Person]: number } = {} -- the strongest station that was open a moment ago
+local long: { [Person]: { seconds: number, away: number } } = {} -- of training without a break, and how long the break is
 
 local function count(): number
 	local n = 0
@@ -227,15 +229,39 @@ local function moveUp(person: Person)
 	local best = Rules.best(profile)
 	local last = before[person]
 	before[person] = best.times
-	if last and best.times > last and profile.yard.target ~= "" then
+	if person.auto and profile.yard.target == "" then
+		profile.yard.target = best.id -- auto-farm trains too, whenever it is at home
+	elseif last and best.times > last and profile.yard.target ~= "" then
 		profile.yard.target = best.id
 		stop(person)
 		Link.toast(person.player, `New station: {best.target.name}, {best.times}x`, "good")
 	end
 end
 
+-- Minutes of training without a break build up an aura that everybody sees. It gives no power.
+local function glow(person: Person, seconds: number)
+	local t, l = trainers[person], long[person]
+	if t and near(t) then
+		l = l or { seconds = 0, away = 0 }
+		l.seconds, l.away = l.seconds + seconds, 0
+		long[person] = l
+	elseif l then
+		l.away += seconds
+		if l.away > Rules.auraRest then
+			long[person], l = nil, nil :: any
+		end
+	end
+	local steps = if l then Rules.auraOf(l.seconds) else 0
+	if (person.player:GetAttribute("Aura") or 0) ~= steps then
+		person.player:SetAttribute("Aura", steps)
+	end
+end
+
+local last = os.clock()
 local function step()
 	local clock, now = os.clock(), Workspace:GetServerTimeNow()
+	local passed = math.min(clock - last, 5)
+	last = clock
 	for _, person in People.all() do
 		if person.profile.book ~= "" then
 			moveUp(person)
@@ -258,6 +284,7 @@ local function step()
 				pay(t, seconds)
 			end
 		end
+		glow(person, passed)
 	end
 end
 
@@ -285,7 +312,7 @@ local function buy(person: Person, id: string)
 	end
 end
 
--- To the foot of the hill, or straight to the step of the level this player fights in. Back = to the square.
+-- To the foot of the hill, or straight to the free stations of the level this player fights in. Back = to the square.
 local function travel(person: Person, goal: string)
 	local player = person.player
 	if not Runs.inLobby(person) then
@@ -293,7 +320,7 @@ local function travel(person: Person, goal: string)
 	elseif goal == "square" then
 		World.arrive(player, HUB)
 	elseif goal == "grind" then
-		local step = (Levels.top(person.profile) - 1) % Rules.levels + 1
+		local step = (Levels.top(person.profile) - 1) % Rules.levels * Rules.steps // Rules.levels + 1
 		local part = mark(if step == 1 then "Grind" else string.format("Way%02d", step))
 		local character = player.Character
 		if part and character then
@@ -333,7 +360,7 @@ local function view(person: Person, out: { [string]: any })
 	out.training = if t
 		then {
 			target = t.station.id, beast = t.team[1] or "", team = t.team, since = t.since, heat = t.heat, found = t.found,
-			rate = worth(t, 60), earned = math.floor(t.earned),
+			rate = worth(t, 60) * t.person.boosts.timesPower, earned = math.floor(t.earned),
 		}
 		else nil
 end
@@ -365,7 +392,7 @@ function Yard.start()
 		for person in total do
 			if person.player == player then
 				stop(person)
-				total[person], before[person] = nil, nil
+				total[person], before[person], long[person] = nil, nil, nil
 			end
 		end
 	end)
