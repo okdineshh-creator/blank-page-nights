@@ -20,6 +20,7 @@ local Gains = require(script.Parent.Gains)
 local Painter = require(script.Parent.Painter)
 local Pose = require(script.Parent.Pose)
 local Stage: any = require(script.Parent.Stage)
+local Shards = require(script.Parent.Parent.Fx.Yard.Shards)
 local Stands = require(script.Parent.Stands)
 local State = require(script.Parent.State)
 local YardMark = require(script.Parent.YardMark)
@@ -168,18 +169,24 @@ end
 
 -- ───────────── blows ─────────────
 
+-- The middle of a target, looking out at whoever stands in front of it.
+local function face(t: Trainer): CFrame
+	local hit, at = t.stand.hit, t.stand.at.Position
+	return CFrame.lookAt(hit, Vector3.new(at.X, hit.Y, at.Z))
+end
+
 -- What has been won since the last numbers jumps out of the target. A light blow keeps a part back for the next heavy one.
 local function gain(t: Trainer, big: boolean)
 	local whole = math.floor(if big or t.bank < 5 then t.bank else t.bank * 0.7)
 	if whole >= 1 then
 		t.bank -= whole
-		local hit, at = t.stand.hit, t.stand.at.Position
-		Gains.burst(CFrame.lookAt(hit, Vector3.new(at.X, hit.Y, at.Z)), t.stand.foot.Y, whole, t.wild, big)
+		Gains.burst(face(t), t.stand.foot.Y, whole, t.wild, big)
 	end
 end
 
 local function burst(t: Trainer, big: boolean, color: Types.Element)
 	table.insert(bursts, { at = t.stand.hit, floor = t.stand.foot.Y, t = 0, wild = t.wild, big = big, mine = t.mine, color = color })
+	Shards.burst(t.player, face(t), t.stand.foot.Y, t.wild, big, t.mine, Painter.low)
 end
 
 -- The blow lands: the target answers, and our own gain flies up.
@@ -261,6 +268,9 @@ local function press()
 		end
 	end
 	ring(t.stand.foot, if best then 12 else 7, if best then PALE else GOLD)
+	if best then
+		Shards.burst(me, face(t), t.stand.foot.Y, t.wild, false, true, Painter.low)
+	end
 	gain(t, best)
 	if Sound then
 		Sound.play(if best then "train.gain" else "train.hit", { at = hit, heavy = best })
@@ -550,11 +560,13 @@ local function step(dt: number, eye: CFrame)
 		end
 	end
 	local now = Workspace:GetServerTimeNow()
-	if #rings + #bursts > 0 or paint.busy or next(drawn) then
-		paint.busy = #rings + #bursts > 0 or next(drawn) ~= nil
+	local some = #rings + #bursts > 0 or Shards.busy() or next(drawn) ~= nil
+	if some or paint.busy then
+		paint.busy = some
 		layer:open()
 		play(paint.d, now)
 		fly(paint.d, dt)
+		Shards.draw(paint.d, dt, Pose.where)
 		findings(paint.d, dt, now)
 		for player, t in drawn do
 			local heat = if t.mine then warm else tonumber(player:GetAttribute("Heat")) or 0
