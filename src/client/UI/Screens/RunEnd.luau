@@ -253,7 +253,7 @@ function RunEnd.build(clean: any, api: any): ScreenGui
 		end
 		if e.how == "fell" then
 			fell(gui, e, api, close)
-		else
+		elseif next(e.things or {}) or (e.power or 0) > 0 or (e.ink or 0) > 0 then -- who brings nothing back sees no card
 			-- the way home comes first
 			task.delay(0.5, function()
 				if turn == mine then

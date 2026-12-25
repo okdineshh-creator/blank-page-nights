@@ -3,6 +3,7 @@
 -- chance. Opened with their Details button. The numbers come from the rules, the same ones the server rolls with.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
+local Grind = require(Shared:WaitForChild("Content"):WaitForChild("Grind"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Odds = require(Shared:WaitForChild("Rules"):WaitForChild("Odds"))
 local Loot = require(Shared:WaitForChild("Rules"):WaitForChild("Loot"))
@@ -17,11 +18,13 @@ local Icon = require(Parts.Icon)
 local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Page = require(Parts.Page)
+local Piece = require(Parts.Piece)
 local Plate = require(Parts.Plate)
 local Posts = require(Parts.Posts)
 local Secret = require(Parts.Secret)
 local Tier = require(Parts.Tier)
 local Anvil = require(script.Parent.Forge)
+local Dials = require(script.Parent.ForgeDials)
 
 local C = Theme.Color
 local at = Fit.at
@@ -30,9 +33,11 @@ local CENTER = Enum.TextXAlignment.Center
 
 local Chances = {}
 
--- word and color say how rare it is, order sorts the list, the best first
-type Row = { name: string, word: string, color: Color3, order: number, share: number }
-type List = { title: string, line: string, rows: { Row } }
+-- word and color say how rare it is, order sorts the list, the best first. many = so many things with the same chance each
+type Row = { name: string, word: string, color: Color3, order: number, share: number, many: number? }
+-- a rank of the sure forge: who would come, and the luck it takes
+type Step = { rank: string, name: string, new: boolean, luck: number, now: boolean }
+type List = { title: string, line: string, rows: { Row }, steps: { Step }? }
 
 local function row(name: string, rarityId: string, share: number): Row
 	local rarity = (Theme.Rarity :: any)[rarityId]
@@ -65,17 +70,43 @@ local function vessel(view: any): List
 	return { title = "Everyone inside", line = "Every new place brings three more knights", rows = rows }
 end
 
+-- The sure forge: every rank with the luck it takes, and the beast that these emblems would call there. The best first
+local function steps(view: any, mix: { [number]: string }, charm: string?): { Step }
+	local B, out = Grind.Beast, {} :: { Step }
+	local asks: { [string]: number } = if charm == "ultra" then { S = 0, SS = B.ultra.from } else B.asks
+	local lying = if next(mix) then mix else Mix.same("F")
+	local each, now = Mix.strength(1, lying, charm), if next(mix) then Mix.sure(view, mix, charm).rank else ""
+	for i = #Content.ranks, 1, -1 do
+		local rank = Content.ranks[i].id
+		local luck = asks[rank]
+		if luck then
+			local id = Mix.sure(view, lying, charm, luck / each).id
+			table.insert(out, { rank = rank, name = Content.beast[id].name, new = view.beasts[id] == nil, luck = luck, now = rank == now })
+		end
+	end
+	return out
+end
+
 -- the beasts for the emblems and the ink that are in the forge right now
 local function forge(view: any): List
 	local mix, charm, level = Anvil.now()
 	local open = Secret.open(view, mix, level)
 	local rows: { Row } = {}
+	local dark: Row? = nil -- the devils nobody knows yet, all equally likely
 	if not open then
 		table.insert(rows, { name = "Unknown devil", word = `From level {Secret.from}`, color = Content.devil.color, order = Content.devil.order, share = 0 })
 	end
 	for _, entry in Mix.odds(view, mix, charm, nil, nil, level) do
-		local rank = if entry.devil then Content.devil else Content.rank[entry.rank]
-		table.insert(rows, { name = if Secret.is(view, entry.id) then "Unknown devil" else Content.beast[entry.id].name, word = if entry.devil then rank.name else `Rank {rank.name}`, color = rank.color, order = rank.order, share = entry.units / Odds.Total })
+		local rank, share = if entry.devil then Content.devil else Content.rank[entry.rank], entry.units / Odds.Total
+		local unknown = Secret.is(view, entry.id)
+		if unknown and dark and dark.share == share then
+			dark.many = (dark.many or 1) + 1
+			dark.name = `{dark.many} unknown devils`
+			continue
+		end
+		local new: Row = { name = if unknown then "Unknown devil" else Content.beast[entry.id].name, word = if entry.devil then rank.name else `Rank {rank.name}`, color = rank.color, order = rank.order, share = share }
+		dark = if unknown then new else dark
+		table.insert(rows, new)
 	end
 	local n = 0
 	for _ in mix do
@@ -88,7 +119,11 @@ local function forge(view: any): List
 	if open and (view.devil or 0) > 0 then
 		table.insert(with, "Devil Ink")
 	end
-	return { title = "Every beast", line = `{table.concat(with, ", ")}, luck {math.floor(Mix.strength(view.luck or 1, mix, charm) * 100 + 0.5)}%`, rows = rows }
+	local sure = Grind.Forge.sure and (view.forges or 0) > 0
+	return {
+		title = if sure then "This forge" else "Every beast", rows = rows, steps = if sure then steps(view, mix, charm) else nil,
+		line = `{table.concat(with, ", ")}, luck {Dials.whole(Mix.strength(view.luck or 1, mix, charm))}`,
+	}
 end
 
 -- the emblems that turn up at a station of Power Level Grinding, one every minute
@@ -143,6 +178,27 @@ function Chances.build(spread: any, clean: any, api: any, detail: any?)
 	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
 	local size, rowH = if roomy then 22 else 17, if roomy then 31 else 23
 	local buttonH = if roomy then 62 else 46
+
+	-- what more luck would bring: every rank with its beast and the luck it takes. The one that is reached lies on gold
+	local function climb(page: Frame, ladder: { Step }, x: number, y: number, across: number, room: number)
+		local letters = if roomy then 36 else 25
+		Page.title(page, "More luck, better beast", x, y, letters, across)
+		Make.text(page, "label", size * 0.94, "Same emblems, same luck, same beast", Page.quiet, { Size = at(0, across, 0, size + 2), Position = at(0, x, 0, y + letters + 2) })
+		y += letters + size + (if roomy then 18 else 7)
+		local tall = math.min(rowH * 1.35, (room - letters - size - (if roomy then 18 else 7) + (if roomy then 27 else 20)) / #ladder)
+		for i, step in ladder do
+			local top = y + (i - 1) * tall
+			if step.now then
+				Make.box(page, at(0, across + 12, 0, tall), at(0, x - 6, 0, top), { BackgroundColor3 = C.gold, BackgroundTransparency = 0.55, Name = "Now" })
+			end
+			Piece.rank(page, step.rank, math.min(tall * 0.92, size * 1.3), at(0, x + 9, 0, top + tall / 2), { ZIndex = 2 })
+			Make.text(page, "label", size, step.name, C.textOnPage, { Size = at(0, across * 0.5 - 26, 0, tall), Position = at(0, x + 26, 0, top) })
+			Make.text(page, "label", size * 0.88, if step.new then "New" else "Yours", if step.new then C.goldDeep else Page.quiet, { Size = at(0, across * 0.2, 0, tall), Position = at(0, x + across * 0.52, 0, top) })
+			Make.text(page, "number", size, if step.luck > 0 then Dials.whole(step.luck) else "Any luck", C.textOnPage, { Size = at(0, across * 0.28, 0, tall), Position = at(0, x + across * 0.72, 0, top), TextXAlignment = RIGHT })
+			Make.box(page, at(0, across, 0, 1), at(0, x, 0, top + tall), { BackgroundColor3 = C.goldDeep, BackgroundTransparency = 0.75 })
+		end
+	end
+
 	local at1 = 1 -- the leaf that is open, when the list is long
 
 	local function draw()
@@ -164,9 +220,15 @@ function Chances.build(spread: any, clean: any, api: any, detail: any?)
 		local ends = { h + pad, h + pad - buttonH - size - (if roomy then 18 else 8) }
 		local room = { ends[1] - starts[1], ends[2] - starts[2] }
 		local fits = { math.floor(room[1] / rowH), math.floor(room[2] / rowH) }
-		local each, tall = fits[1] + fits[2], rowH
+		local each = fits[1] + fits[2]
+		local tall: number = rowH
 		local leaves = math.max(1, math.ceil(#list.rows / each))
-		if leaves == 1 then
+		local ladder = if #list.rows <= fits[1] then list.steps else nil
+		if ladder then
+			fits[1] = #list.rows
+			tall = math.min(rowH * 1.5, room[1] / #list.rows)
+			climb(pages[2], ladder, pad, starts[2], w, room[2])
+		elseif leaves == 1 then
 			-- a short list spreads over both pages
 			fits[1] = math.ceil(#list.rows * room[1] / (room[1] + room[2]))
 			tall = math.min(rowH * 1.5, room[1] / fits[1], room[2] / math.max(1, #list.rows - fits[1]))
@@ -176,6 +238,7 @@ function Chances.build(spread: any, clean: any, api: any, detail: any?)
 		local rounded = false
 		for i, row in list.rows do
 			local text, cut = percent(row.share)
+			text ..= if row.many then " each" else ""
 			rounded = rounded or cut
 			local n = i - (at1 - 1) * each
 			if n < 1 or n > each then
@@ -191,13 +254,13 @@ function Chances.build(spread: any, clean: any, api: any, detail: any?)
 			local name = math.min(size, (w * 0.5 - 27) / (#row.name * 0.3)) -- a long name gets smaller letters
 			Make.text(page, "label", name, row.name, C.textOnPage, { Size = at(0, w * 0.5 - 21, 0, tall), Position = at(0, pad + 21, 0, y) })
 			Make.text(page, "label", size * 0.88, row.word, Page.quiet, { Size = at(0, w * 0.24, 0, tall), Position = at(0, pad + w * 0.5, 0, y) })
-			Make.text(page, "number", size, text, C.textOnPage, { Size = at(0, w * 0.3, 0, tall), Position = at(0, pad + w * 0.7, 0, y), TextXAlignment = RIGHT })
+			Make.text(page, "number", math.min(size, w / #text), text, C.textOnPage, { Size = at(0, w * 0.3, 0, tall), Position = at(0, pad + w * 0.7, 0, y), TextXAlignment = RIGHT })
 			Make.box(page, at(0, w, 0, 1), at(0, pad, 0, y + tall), { BackgroundColor3 = C.goldDeep, BackgroundTransparency = 0.75 })
 		end
 
 		-- the way back, and the other leaves of a long list
 		local page, y = pages[2], h + pad - buttonH
-		Make.text(page, "label", size * 0.9, if rounded then "Long numbers are rounded. Together they make 100%" else "Together they make exactly 100%", Page.quiet, { Size = at(0, w, 0, size), Position = at(0, pad, 0, y - size - (if roomy then 9 else 4)), TextXAlignment = CENTER })
+		Make.text(if ladder then pages[1] else page, "label", size * 0.9, if rounded then "Long numbers are rounded. Together they make 100%" else "Together they make exactly 100%", Page.quiet, { Size = at(0, w, 0, size), Position = at(0, pad, 0, if ladder then h + pad - size else y - size - (if roomy then 9 else 4)), TextXAlignment = CENTER })
 		local arrow = buttonH * 1.1
 		local wide = if leaves > 1 then w - 2 * arrow - 60 else w
 		Button.color(page, "Back", at(0, wide, 0, buttonH), at(0, pad, 0, y), spread.color, function()
@@ -226,7 +289,7 @@ function Chances.build(spread: any, clean: any, api: any, detail: any?)
 	draw()
 	-- luck and new beasts change the numbers while you look at them
 	clean:add(State.on("*", function(_, old)
-		if old.boosts ~= nil or old.luck ~= nil or old.areas ~= nil or old.forges ~= nil or old.devil ~= nil then
+		if old.boosts ~= nil or old.luck ~= nil or old.areas ~= nil or old.forges ~= nil or old.devil ~= nil or old.forgeFree ~= nil then
 			draw()
 		end
 	end))

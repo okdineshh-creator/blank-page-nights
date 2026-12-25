@@ -522,9 +522,16 @@ local function forging(begin, story, seconds)
 	end }
 end
 -- what the player of tools/loop.sh carries home, so that both films fit together
-Scenes.forgeFilm = forging(function(stage)
+local function home(stage, row, wait)
+	stage.shared("Content/Grind").Forge.sure = true
 	stage.State.play("mid")
-	stage.State.set({ loot = { shard = 8, bone = 9, feather = 14, horn = 3, gem = 5, frostTear = 1 }, ultra = 1, lucky = 1, ups = {}, kills = 0, forges = 9 })
+	stage.State.set({
+		loot = { shard = 8, bone = 9, feather = 14, horn = 3, gem = 5, frostTear = 1 }, ultra = 1, lucky = 1, ups = {}, kills = 0, forges = 9,
+		forgeRow = row, forgeAt = 1.8e9 + stage.sim.now + wait,
+	})
+end
+Scenes.forgeFilm = forging(function(stage)
+	home(stage, 1, 2210)
 end, function(carry, touch)
 	carry(1, "Dawn Gem", 3)
 	carry(1.95, "Bright Feather", 1)
@@ -534,6 +541,14 @@ end, function(carry, touch)
 	touch(5.75, "Ultra Luck")
 	touch(6.95, "Gold", 1.35)
 end, 8.6)
+-- three beasts were forged, now it rests
+Scenes.restFilm = forging(function(stage)
+	home(stage, 3, 1534)
+end, function(carry, touch)
+	carry(1, "Dawn Gem", 3)
+	touch(1.8, "Bright Feather")
+	touch(2.3, "Bright Feather")
+end, 4)
 -- the very first one: four scraps of paper, and the beast is certain
 Scenes.firstFilm = forging(function(stage)
 	stage.State.play("early")
@@ -577,48 +592,24 @@ Scenes.forgeRite = page("forge", "mid", function(stage)
 	press(stage, "Gold")
 	stage.run(1.5)
 end)
--- STAND-IN until the rule of the loot thread is here: the luck of the mix reaches one rank, and that is what comes out
-local function surely(stage, patch)
-	local Mix, Content = stage.shared("Rules/Mix"), stage.shared("Content")
-	local steps = { F = 0, E = 1.5, D = 2.6, C = 4.2, B = 7, A = 12, S = 20, SS = 34 }
-	local odds = Mix.odds
-	Mix.steps = function()
-		return steps
+-- the sure forge: the luck reaches one rank, three beasts in a row, and then the forge rests. shop = the way on for Robux is sold
+local function sure(stage, row, wait, shop, more)
+	stage.shared("Content/Grind").Forge.sure = true
+	if not shop then
+		stage.shared("Content").shopItem.hotForge = nil
 	end
-	Mix.odds = function(view, mix, charm, luck, ink, level)
-		local list, strength, best = odds(view, mix, charm, luck, ink, level), Mix.strength(luck or view.luck or 1, mix, charm), "F"
-		for _, rank in Content.ranks do
-			best = if strength >= steps[rank.id] then rank.id else best
-		end
-		local out, rest = {}, 100000
-		for _, one in list do
-			if one.devil then
-				table.insert(out, one)
-				rest -= one.units
-			end
-		end
-		for _, one in list do
-			if one.rank == best and not one.devil then
-				one.units = rest
-				table.insert(out, 1, one)
-				break
-			end
-		end
-		return out
-	end
-	Content.shopItem.forgeOn = if patch.sold then { id = "forgeOn", price = 59, productId = 0, kind = "product" } else nil
-	table.insert(Content.shop, Content.shopItem.forgeOn)
 	levels(stage)
-	stage.State.set(patch)
+	stage.State.set({ forgeRow = row, forgeAt = if wait > 0 then 1.8e9 + stage.sim.now + wait else 0 })
+	stage.State.set(more or {})
 	stage.run(0.5)
 end
 Scenes.forgeSure = page("forge", "mid", function(stage)
-	surely(stage, { forgeLeft = 2, forgeAt = 0 })
+	sure(stage, 1, 2293, true)
 	press(stage, "Gold")
 	stage.run(1.8)
 end)
 Scenes.forgeSureNew = page("forge", "mid", function(stage)
-	surely(stage, { forgeLeft = 3, forgeAt = 0 })
+	sure(stage, 0, 0, true)
 	press(stage, "LevelUp")
 	stage.run(0.5)
 	press(stage, "LevelUp")
@@ -630,13 +621,47 @@ Scenes.forgeSureNew = page("forge", "mid", function(stage)
 	press(stage, "Gold")
 	stage.run(1.8)
 end)
+Scenes.forgeSureEmpty = page("forge", "mid", function(stage)
+	sure(stage, 2, 2293, true)
+end)
+Scenes.forgeSureUltra = page("forge", "mid", function(stage)
+	sure(stage, 1, 2293, true, { ultra = 2 })
+	press(stage, "Ultra Luck")
+	stage.run(0.5)
+	press(stage, "Gold")
+	stage.run(1.8)
+end)
+Scenes.forgeHot = page("forge", "mid", function(stage)
+	sure(stage, 0, 0, true, { forgeFree = 1.8e9 + stage.sim.now + 82740 })
+	press(stage, "Gold")
+	stage.run(1.8)
+end)
 Scenes.forgeRest = page("forge", "mid", function(stage)
-	surely(stage, { forgeLeft = 0, forgeAt = 1.8e9 + stage.sim.now + 2293 })
+	sure(stage, 3, 2293, false)
 end)
 Scenes.forgeRestSold = page("forge", "mid", function(stage)
-	surely(stage, { forgeLeft = 0, forgeAt = 1.8e9 + stage.sim.now + 900, sold = true })
+	sure(stage, 3, 900, true)
 	press(stage, "Paper Scrap")
 	stage.run(1)
+end)
+-- the list of everything that can come out, with five emblems in the sure forge
+local function listed(wait, more, up)
+	return page("forge", "mid", function(stage)
+		sure(stage, 1, wait, true, more and more(stage))
+		for _ = 1, up or 0 do
+			press(stage, "LevelUp")
+			stage.run(0.5)
+		end
+		press(stage, "Gold")
+		stage.run(1.8)
+		press(stage, "Details")
+		stage.run(1)
+	end)
+end
+Scenes.chancesSure = listed(2293)
+Scenes.chancesSureDevil = listed(2293, nil, 2)
+Scenes.chancesHot = listed(0, function(stage)
+	return { forgeFree = 1.8e9 + stage.sim.now + 82740 }
 end)
 Scenes.pages = page("pages", "mid")
 Scenes.upgrades = page("power", "mid")
@@ -775,6 +800,10 @@ Scenes.shopDevil = shop(nil, "devilInk")
 Scenes.shopLucky = shop(nil, "luckyInk")
 Scenes.shopUltra = shop(nil, "ultraLuck")
 Scenes.shopUltra5 = shop(nil, "ultraLuck5")
+Scenes.shopHot = { play = function(stage)
+	stage.shared("Content/Grind").Forge.sure = true
+	return shop(nil, "hotForge").play(stage)
+end }
 Scenes.shopOwned = shop({ owned = { doubleInk = true, vip = true } }, "everything")
 Scenes.shopBoost = shop({ owned = { vip = true }, timers = { power = 1512 } }, "power30")
 Scenes.shopLevels = shop(nil, "catchUp")

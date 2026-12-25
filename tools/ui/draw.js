@@ -245,7 +245,8 @@ function strokeBox(e, n, s, r) {
   if (a <= 0.003 || T <= 0) return;
   const g = gradientOf(s);
   const miter = get(s, "LineJoinMode", "Round") === "Miter";
-  const R = r > 0 ? r + T : miter ? 0 : T;
+  const R = miter ? 0 : r + T; // sharp joints are square outside in Roblox, also around a circle
+  if (miter && r > 1.5) problems.push(`a line with sharp joints around the round "${n.n}"`);
   if (!g) { el("div", { position: "absolute", left: -T + "px", top: -T + "px", width: n.w + 2 * T + "px", height: n.h + 2 * T + "px", boxSizing: "border-box", border: `${T}px solid ${rgba(col, a)}`, borderRadius: R + "px", pointerEvents: "none" }, e); return; }
   // gradient stroke: paint the ring on a canvas mask
   const W = n.w + 2 * T, H = n.h + 2 * T, q = window.devicePixelRatio || 1;

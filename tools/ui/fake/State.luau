@@ -6,7 +6,7 @@ local Content = require(Shared:WaitForChild("Content"))
 local Config = require(Shared:WaitForChild("Config"))
 local Boosts, Economy, Power, Shop = require(Rules.Boosts), require(Rules.Economy), require(Rules.Power), require(Rules.Shop)
 local Forge, Levels, Loot = require(Rules.Forge), require(Rules.Levels), require(Rules.Loot)
-local Parts = require(Rules.Parts)
+local Parts, Heat, Grind = require(Rules.Parts), require(Rules.Heat), require(Shared.Content.Grind)
 -- until the core brings it
 if not Economy.waveInk then
 	Economy.waveInk = function(p)
@@ -62,6 +62,7 @@ local function finish(p)
 	p.goal = { text = "", share = 0, go = "map" }
 	p.bagRoom, p.paidLuck = Loot.room(p), true
 	p.luck, p.luckFrom = Forge.luck(p, b), Forge.luckFrom(p, b)
+	p.forgeLeft = math.min(Grind.Heat.row, (Heat.left(p)))
 	p.sale = {}
 	for _, item in Content.shop do
 		p.sale[item.id] = if Shop.useful(p, item) then true else nil

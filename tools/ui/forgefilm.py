@@ -20,6 +20,9 @@ WIDE, HIGH = 1280, 720
 STORIES = {
     "forgeFilm": {"forge": "usual", "luck": "ultra", "sure": "S", "lean": "fire", "loot": ["feather", "feather", "gem", "feather", "frostTear"],
                   "items": [{"kind": "beast", "id": "gatewarden", "rank": "S", "isNew": True, "star": 0, "factor": 1.1}], "taps": 0.3},
+    # the forge rests: only pictures, nothing comes out of it
+    "restFilm": {"forge": "usual", "luck": "none", "sure": "F", "lean": "air", "loot": ["feather", "feather", "gem"],
+                 "items": [{"kind": "beast", "id": "emberhound", "rank": "F", "isNew": True, "star": 0, "factor": 1.1}], "taps": 0.3},
     "firstFilm": {"forge": "first", "lean": "fire", "loot": ["scrap"] * 4,
                   "items": [{"kind": "beast", "id": "emberhound", "rank": "F", "isNew": True, "star": 0, "factor": 1.1}], "taps": 0.7, "opens": [1.6, 2.6], "again": False},
 }

@@ -65,6 +65,25 @@ function Forge.now(): ({ [number]: string }, string?, number)
 	return mix, charm, level or 1
 end
 
+-- Without a roll: the rank this luck reaches, the luck every rank asks for, who comes, and what that is for this player
+local function certain(view: any, sure: Mix.Sure, ranks: { [string]: number }): Dials.Sure
+	local B, mine = Grind.Beast, view.beasts[sure.id]
+	local met = if not mine then "Same mix, same beast" elseif mine.star < Config.Beast.maxStar then "One more star" else "You have every star"
+	if sure.bonus > 0 then
+		local more = {}
+		for _, rank in { "S", "SS" } do
+			if rank ~= sure.rank and ranks[rank] then
+				table.insert(more, `{ranks[rank] / 1000}% {rank}`)
+			end
+		end
+		met = `Hot Forge: {table.concat(more, ", ")}`
+	end
+	return {
+		rank = sure.rank, asks = if charm == "ultra" then { S = 0, SS = B.ultra.from } else B.asks,
+		name = if mine then Content.beast[sure.id].name else "New beast", met = met,
+	}
+end
+
 -- everything the numbers say, from the rules
 local function numbers(view: any, lying: { [number]: string }): Dials.Now
 	local odds = Mix.odds(view, lying, charm, nil, nil, level)
@@ -74,8 +93,6 @@ local function numbers(view: any, lying: { [number]: string }): Dials.Now
 	end
 	local toward, share = Mix.toward(lying)
 	local first = Mix.kinds(odds)[1]
-	local steps = if (Mix :: any).steps then (Mix :: any).steps(view, level) else nil
-	local mine = view.beasts[first.id]
 	local pairs = 0
 	for _, on in Mix.links(lying) do
 		pairs += if on then 1 else 0
@@ -91,8 +108,7 @@ local function numbers(view: any, lying: { [number]: string }): Dials.Now
 		own = own, emblems = Mix.quality(lying), ink = Mix.strength(1, FULL, charm) / Mix.strength(1, FULL), luck = luck, rite = rite, locked = not open,
 		ranks = ranks, lean = Mix.lean(lying), toward = toward, share = share,
 		beast = if next(lying) then first.id else nil, units = first.units, factor = Mix.factor(lying), pairs = pairs,
-		steps = steps, name = if mine then Content.beast[first.id].name else "New beast",
-		met = if not steps then nil elseif not mine then "Same mix, same beast" elseif mine.star < Config.Beast.maxStar then "One more star" else "You have every star",
+		sure = if Grind.Forge.sure then certain(view, Mix.sure(view, lying, charm), ranks) else nil,
 	}
 end
 
@@ -330,10 +346,10 @@ local function build(api: any, forge: any): Over
 		local box = buttons:add(Make.box(corner, at(0, wide, 0, high), at(0, w - right - 10 - wide, 0, h - 10 - high), { Name = "Now" }))
 		local size, text = UDim2.fromScale(1, 1), math.min(25 * s, wide / 6.2)
 		if Rest.wait(view) > 0 then
-			Rest.rest(box, view, text, api, light)
+			Rest.rest(box, s, text, api, light)
 			return
 		end
-		Rest.flames(box, view, s, 0, -6 * s, api)
+		Rest.flames(box, s, 0, -6 * s, api, light)
 		if n == bowls then
 			local most = Mix.most(view, mix, charm, view.paidLuck == true)
 			times = math.clamp(times, 1, math.max(1, most))
@@ -388,7 +404,7 @@ local function build(api: any, forge: any): Over
 	-- ───────────── what changes ─────────────
 
 	clean:add(State.on("*", function(_, old)
-		for _, name in { "loot", "lucky", "ultra", "paidLuck", "luck", "forges", "devil", "sale", "ultraBar" } do
+		for _, name in { "loot", "lucky", "ultra", "paidLuck", "luck", "forges", "devil", "sale", "ultraBar", "forgeLeft", "forgeAt", "forgeFree" } do
 			if old[name] ~= nil and not lit then
 				settle()
 				return
