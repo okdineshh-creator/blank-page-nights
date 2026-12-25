@@ -72,10 +72,34 @@ def merged(mine, base, theirs):
         spot.unlink()
 
 
+def dropped(base, there):
+    """Files that somebody has taken off the master leave your copy as well, into .base/dropped. Otherwise they would live on
+    in every place you build. One that you have changed stays, and you are told."""
+    if len(there) < 0.8 * len(base.rows):
+        return [], []  # the shared folder is not all there at the moment
+    began = min((f.stat().st_mtime for f in (base.folder / "files").rglob("*") if f.is_file()), default=0)
+    old = [p for p in base.rows if p not in there and (base.home / p).is_file()]
+    old += [p for p, when, _ in walk(base.home) if p not in there and p not in base.rows and when / 1e9 < began and p.endswith(".luau") and p.split("/")[0] in ("src", "tests")]
+    away, kept = [], []
+    for path in old:
+        mine, row = base.home / path, base.rows.get(path)
+        if (MASTER / path).exists():
+            continue
+        if row and digest(mine.read_bytes()) != row["h"]:
+            kept.append(path)
+            continue
+        spot = base.folder / "dropped" / path
+        spot.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(mine, spot)
+        away.append(path)
+    return away, kept
+
+
 def get(home):
     base = Base(home)
-    took, both, clash, unsure = 0, [], [], []
+    took, both, clash, unsure, there_now = 0, [], [], [], set()
     for path, when, size in walk(MASTER):
+        there_now.add(path)
         mine, row = base.home / path, base.rows.get(path)
         same = row and row["m"] == when and row["s"] == size  # the master has not changed since the last time
         if same and mine.exists():
@@ -110,7 +134,12 @@ def get(home):
             mine.write_bytes(text)
             both.append(path)
         base.note(path, theirs, when, size)
+    away, kept = dropped(base, there_now) if not base.fresh else ([], [])
     base.close()
+    if away:
+        print("taken off the master by their owners, now in .base/dropped: " + ", ".join(away))
+    if kept:
+        print("somebody took these off the master, but you have changed them, so they are still here: " + ", ".join(kept))
     for path in both:
         print(f"merged, you and somebody else changed it, please look once: {path}")
     for path in clash:

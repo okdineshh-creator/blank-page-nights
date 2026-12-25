@@ -583,6 +583,22 @@ local function scenery()
 		end
 	end
 	scene.world.shapes, scene.world.frames = still, nil
+	-- the world's own tool draws every area around 0, in the game each one stands at its own place
+	local x, z = area.origin.x, area.origin.z
+	for _, shape in still do
+		shape[9] += x
+		shape[11] += z
+	end
+	for _, list in { scene.world.lights or {}, scene.world.mists or {}, scene.world.nets or {}, scene.world.signs or {} } do
+		for _, thing in list do
+			thing.p[1] += x
+			thing.p[3] += z
+		end
+	end
+	if scene.world.land then
+		scene.world.land.x0 += x
+		scene.world.land.z0 += z
+	end
 	scene.focus, scene.shadow = { round(mid.X), 0, round(mid.Z) }, 80
 	scene.env.floor.r = 160
 	local home = sim.game:GetService("Workspace"):FindFirstChild("World")
