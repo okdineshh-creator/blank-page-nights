@@ -931,7 +931,7 @@ Halfpast["halfpast.wild2"] = {
 			X.chips(d, far, h, { n = 22, size = 0.9, speed = 28, seed = (c.seed or 1) % 40, life = 1, sink = 4 })
 		end
 	end,
-	cues = { { "hit", "sound", "halfpast.stick" }, { "hit", "impact", 0.05 }, { "hit", "stop", 0.05 }, { "hit", "shake", 0.6 }, { "hit", "haze", 0.25 } },
+	cues = { { "hit", "sound", "halfpast.tock", after = -0.7 }, { "hit", "sound", "halfpast.tick", after = -0.35 }, { "hit", "sound", "halfpast.stick" }, { "hit", "impact", 0.05 }, { "hit", "stop", 0.05 }, { "hit", "shake", 0.6 }, { "hit", "haze", 0.25 } },
 }
 
 -- Ground on which the time has stopped: a dial whose hand jumps once a second and hurts with every jump
