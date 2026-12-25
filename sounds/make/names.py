@@ -14,7 +14,7 @@ for p in glob.glob(f"{root}/src/client/**/*.luau", recursive=True):
 missing = {}
 for n, where in sorted(used.items()):
     m = re.match(r"^(\w+)\.([A-Za-z]+)\d*\.?([A-Za-z]*)$", n)
-    ok = n in lst or (m and m.group(2).lower() in words)
+    ok = n in lst or n in ("hush", "hush.long", "time.stop", "time.go") or (m and m.group(2).lower() in words)
     if not ok:
         missing[n] = where
 print(len(lst), "in the list,", len(words), "words,", len(used), "names used,", len(missing), "unknown")

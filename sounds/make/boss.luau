@@ -44,8 +44,11 @@ Bot.play(sim, { bot }, 40, function() return person.run ~= nil end)
 Cheats.run(person, "level", tostring(math.max(level, 1) + 1))
 person.profile.settings.tutorial, person.profile.forges, person.profile.tour = "done", 3, nil
 Cheats.run(person, "visit", tostring(level))
+person.profile.cleared = level - 1 -- on a level nobody has beaten yet a full bag does not send anybody home
+People.changed(person)
+sim.step = 1 / 20 -- the way to the boss in big steps
 local boss
-local function kind() local info = person.run and person.run.info return info and info.kind end
+local function kind() return person.run and person.run.kind end
 for i = 1, 900 do
 	Bot.play(sim, { bot }, 0.2)
 	local run = person.run
@@ -54,12 +57,15 @@ for i = 1, 900 do
 			if foe.boss and kind() == wanted then boss = foe end
 		end
 		if boss then break end
+		if run.info then Cheats.run(person, "power", tostring(math.floor((run.ahead or run.info).recommended * 1.1))) end -- or the pretend player goes home to train
 		if run.phase == "fight" then Cheats.run(person, "win") end
 		for _, f in run.fight.fighters do f.hp = f.max end
 	end
 end
 if not boss then print("no boss found, round kind", kind()) process.exit(1) end
+Cheats.run(person, "power", tostring(math.floor(person.run.recommended)))
 print("boss", boss.content or boss.id, "after", math.floor(sim.now), "s, phases", #(Content.boss[boss.content or ""] and Content.boss[boss.content].phases or {}) + 1)
+sim.step = 1 / 60
 on = true
 local phases = Content.boss[boss.content] and Content.boss[boss.content].phases or {}
 local start = sim.now

@@ -223,6 +223,9 @@ LENT["boss.rage"] = ("overlord.wave", {"pitch": 0.8, "volume": 0.95, "most": 1, 
 LENT["boss.pass"] = ("any.wind", {"pitch": 0.85, "volume": 1.3, "most": 3, "gap": 0.2, "weight": 4})
 LENT["boss.open"] = ("any.bell.big", {"pitch": 1.5, "volume": 0.8, "most": 1, "gap": 0.5, "weight": 4, "tune": True, "also": [{"at": 0.12, "name": "any.heave", "pitch": 0.7, "volume": 1.4}]})
 # A barrier that is about to burst.
+# the numbers that jump out of a training station: one note each, several at once run up the scale. And their tick on the stone
+LENT["train.pop"] = ("train.gain", {"volume": 1.15, "climb": True, "most": 6, "gap": 0.075, "chain": 0.55, "also": [{"at": 0, "name": "glass.bubble", "pitch": 1.25, "volume": 0.4}]})
+LENT["train.hop"] = ("coin.get", {"pitch": 1.5, "volume": 0.35, "most": 2, "gap": 0.09})
 LENT["barrier.strain"] = ("any.tighten", {"pitch": 1, "volume": 1.1, "most": 1, "gap": 0.4, "weight": 2})
 # How each of the ten devils changes from small to great, out of its own sounds. The change plays them 1.28 times as fast:
 # (own sound, how long it runs up to its peak), what shuts at 1.0, the shell bursts at 1.25, what it bursts with.
