@@ -436,6 +436,32 @@ function Ten.on(base: Pose, more: Pose): Pose
 	return out
 end
 
+-- Arms by where they point instead of by their angles. For every arm two directions as { outward, up, front }, first the upper one, then the
+-- lower one, both as seen from the chest; the same numbers do for the left and the right side. A third entry turns the hand. Put on `base`:
+--   Ten.aim(stand, { ArmR = { { 0.8, -0.5, 0.3 }, { 0.1, 1, 0.3 } }, Mid = { { 1, 0, 0 }, { 0, 1, 0 }, { -20, 0, 0 } } })
+local LOWER: { [string]: { string } } = { Arm = { "Arm%sb", "Hand%s" }, Mid = { "Mid%sb", "Mid%sh" }, Low = { "Low%sb", "Low%sh" } }
+local function towards(v: Vector3): (number, number)
+	return math.deg(math.atan2(-v.Z, -v.Y)), math.deg(math.asin(math.clamp(v.X, -1, 1)))
+end
+function Ten.aim(base: Pose, arms: { [string]: { V } }): Pose
+	local more: Pose = {}
+	for name, way in arms do
+		local L = string.sub(name, 4)
+		local side = if L == "L" then -1 else 1
+		local lower = LOWER[string.sub(name, 1, 3)]
+		local u, v = way[1], way[2]
+		local a, b = towards(Vector3.new(u[1], u[2], -u[3]).Unit)
+		local frame = CFrame.fromEulerAnglesYXZ(math.rad(a), 0, math.rad(b))
+		local a2, b2 = towards(frame:VectorToObjectSpace(Vector3.new(v[1], v[2], -v[3]).Unit))
+		more[name] = { a, 0, side * b }
+		more[string.format(lower[1], L)] = { a2, 0, side * b2 }
+		if way[3] then
+			more[string.format(lower[2], L)] = way[3]
+		end
+	end
+	return Ten.on(base, more)
+end
+
 local function wingRow(w: Wing, keys: { [string]: any }, L: string, t: number, v: V, ease: string?)
 	local side = if L == "L" then -1 else 1
 	local open, lift, sweep = v[1] or 1, v[2] or 0, v[3] or 0

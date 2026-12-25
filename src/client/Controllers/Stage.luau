@@ -19,7 +19,7 @@ local Rigs = require(script.Parent.Rigs)
 type Line = Kit.Line
 type Thing = { it: any, x: number, z: number, gone: boolean }
 type Show = {
-	cut: boolean?, -- the camera jumps back instead of flying
+	cut: boolean?, -- the camera jumps back instead of flying (scene.cut: its last shot looks at the beast from the front)
 	c: any, book: any, info: any, entry: any, line: Line, depth: Kit.Depth, t: number,
 	camera: boolean, hold: number, back: number?, -- back: seconds since the camera started to return
 	left: boolean, -- the player asked for it to end early
@@ -120,6 +120,13 @@ function Stage.wash(kind: string, power: number, color: Color3)
 	washes[kind] = { power = power, color = color, t = 0 }
 end
 
+-- Time stands still: the colours leave the picture for so many seconds and come back with the blow (cue "still").
+-- much: 1 = all of them, 0.5 = what is red is still red
+local halt = { t = 0, long = 0, much = 1 }
+function Stage.still(seconds: number, much: number?)
+	halt = { t = 0, long = seconds, much = much or 1 }
+end
+
 local function strength(kind: string): (number, Color3)
 	local one = washes[kind]
 	if not one then
@@ -147,9 +154,11 @@ local function washing(dt: number): number -- how strong the haze is, for the ca
 		end
 	end
 	local power, tone = strength("tint")
-	wash.Enabled = power > 0.01
-	if power > 0.01 then
-		wash.TintColor = C.white:Lerp(tone, power)
+	halt.t += dt
+	local grey = if halt.t < halt.long then halt.much * Ease.at(halt.t, 0, 0.06) * (1 - Ease.at(halt.t, halt.long - 0.1, halt.long)) else 0
+	wash.Enabled = power > 0.01 or grey > 0.01
+	if wash.Enabled then
+		wash.TintColor, wash.Saturation, wash.Contrast = C.white:Lerp(tone, power), -0.96 * grey, 0.1 * grey
 	end
 	local heat = if calm then 0 else strength("haze")
 	blur.Enabled = heat > 0.02 and not Painter.low
@@ -585,7 +594,7 @@ function Stage.ultimate(c: any, info: any): boolean
 	end
 	local show: Show = {
 		c = c, book = book, info = ours, entry = entry, line = line, depth = depth, t = 0, camera = camera, hold = info.hold or depth.hold, back = nil, left = false,
-		beast = nil, began = false, away = false, layer = layer, d = layer:draw(), cue = 1, realm = scene.realm, place = nil, rolls = 0, things = {},
+		cut = scene.cut, beast = nil, began = false, away = false, layer = layer, d = layer:draw(), cue = 1, realm = scene.realm, place = nil, rolls = 0, things = {},
 	}
 	Fx.play(id, c, line)
 	table.insert(shows, show)

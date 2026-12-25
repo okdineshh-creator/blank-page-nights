@@ -43,6 +43,7 @@ export type Attack = {
 	angle: number?, -- degrees
 	count: number?,
 	gap: number?,
+	same: boolean?, -- bolt: all its blows go into the same enemy instead of spreading
 	speed: number?,
 	time: number?,
 	push: number?, -- studs outward, negative pulls in

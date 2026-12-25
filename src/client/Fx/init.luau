@@ -148,6 +148,7 @@ end
 
 -- One cue. at: seconds after the start, for the place a sound comes from.
 -- Full screen ones: { t, "vignette", 0.6, "C01830" }  { t, "tint", 0.3, "FF9A3D" }  { t, "haze", 0.5 }
+-- { t, "still", 1.7, 1 }: time stands still, the picture has no colours for so many seconds (0.5: only half of them)
 function Fx.cue(cue: Cue, c: any)
 	local kind, value = cue.kind, cue.value
 	if kind == "sound" then
@@ -186,6 +187,8 @@ function Fx.cue(cue: Cue, c: any)
 			Screen.impact(value)
 		elseif kind == "lines" then
 			Screen.lines(value or 0.5)
+		elseif Stage and kind == "still" then
+			Stage.still(value, cue.more)
 		elseif Stage and (kind == "vignette" or kind == "tint" or kind == "haze") then
 			Stage.wash(kind, value, if cue.more then (if type(cue.more) == "string" and #cue.more == 6 then Color3.fromHex(cue.more) else tint(c, cue.more)) else c.color.main)
 		end
