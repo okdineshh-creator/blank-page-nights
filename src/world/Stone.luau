@@ -204,12 +204,13 @@ function Stone.drop(w: W, s: number, color: string)
 	w:box(s * 0.5, s * 0.5, 0.2, 0, s * 0.354, 0, color, { r = { 0, 0, 45 }, shade = false })
 end
 
--- the nib of a pen, s studs high, its point down. Two halves with a slit between them
+-- the nib of a pen, s studs high, its point down. The slit runs from the point to the hole and ends there: a slit that
+-- goes on above the hole reads as a cross from a player's height
 function Stone.nib(w: W, s: number, color: string)
 	w:box(s * 0.21, s * 0.08, 0.14, 0, s * 0.46, 0, color, { shade = false })
+	w:box(s * 0.212, s * 0.32, 0.14, 0, s * 0.22, 0, color, { shade = false })
 	for side = -1, 1, 2 do
 		w:wedge(0.14, s * 0.56, s * 0.2, side * s * 0.112, -s * 0.5, 0, color, { r = { 0, -side * 90, 180 }, shade = false })
-		w:box(s * 0.094, s * 0.32, 0.14, side * s * 0.059, s * 0.22, 0, color, { shade = false })
 		w:wedge(0.14, s * 0.32, s * 0.106, side * s * 0.159, s * 0.06, 0, color, { r = { 0, -side * 90, 0 }, shade = false })
 	end
 end

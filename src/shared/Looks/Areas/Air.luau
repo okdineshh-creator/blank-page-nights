@@ -10,6 +10,7 @@ local BOX = Vector3.new(80, 40, 80) -- studs around the camera
 local LIFE = 8 -- seconds one seed or mote lives, about
 local MOST = 60 -- of one kind alive at once
 local FEW = 14 -- the same on weak phones
+local CLEAR = 7 -- studs around the eye that scraps fly around. Right in front of it one looks like a big floating square
 
 type Scrap = { part: Part, at: Vector3, speed: number, spin: Vector3 }
 local scraps: { Scrap } = {}
@@ -174,6 +175,10 @@ function Air.step(now: number, eye: Vector3)
 		local at = Vector3.new(
 			(x - eye.X) % BOX.X + eye.X - BOX.X / 2, (y - eye.Y) % BOX.Y + eye.Y - BOX.Y / 2, (s.at.Z - eye.Z) % BOX.Z + eye.Z - BOX.Z / 2
 		)
+		local off = at - eye
+		if off.Magnitude < CLEAR and off.Magnitude > 0.01 then
+			at = eye + off.Unit * CLEAR
+		end
 		table.insert(parts, s.part)
 		table.insert(places, CFrame.new(at) * CFrame.Angles(s.spin.X * now, s.spin.Y * now, s.spin.Z * now))
 	end

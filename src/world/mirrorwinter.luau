@@ -541,7 +541,7 @@ local function wild(w: W)
 				return k * 92, o[2] + k * 13 + sin(k * 1.1 + o[3]) * 9, o[1] + k * 92 * o[5] + sin(k * 0.95 + o[3]) * 58
 			end
 			w:object(0, 0, 0, 0, function()
-				w:colourLast()
+				w:colourFirst() -- the first thing you see here, and the picture on the game's page
 				w:moving("drift", 18, 46, function()
 					for k = -8, 8 do
 						local x0, y0, z0 = at(k)
