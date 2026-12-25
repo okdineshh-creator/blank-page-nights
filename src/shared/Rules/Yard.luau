@@ -298,7 +298,8 @@ end
 function Yard.pay(profile: any, boosts: Boosts.Boosts, times: number, beasts: number, seconds: number): number
 	local team = if beasts == 0 then Yard.bookShare else 1 + Yard.helper * (beasts - 1)
 	local strong = math.min(1, Power.steady(profile, boosts) / Levels.get(Levels.top(profile)).base)
-	return Config.Pay.power * Config.Level.base * Economy.pace * Yard.unit * times * team * strong * seconds * Economy.gain(profile, boosts)
+	local faster = Economy.gain(boosts) * Economy.again(profile)
+	return Config.Pay.power * Config.Level.base * Economy.pace * Yard.unit * times * team * strong * seconds * faster
 end
 
 -- What the warmth of the striking multiplies the pay by. heat = 0 to Yard.heat.steps
