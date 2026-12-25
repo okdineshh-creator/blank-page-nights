@@ -55,7 +55,7 @@ local SHARE: { [string]: number } = {
 	slate = 0.7, cobble = 0.6, rock = 0.36, brick = 0.62, planks = 0.66, shingle = 0.49, clay = 0.36, grass = 0.4, leaf = 0.21,
 	ground = 0.2, mud = 0.26, sand = 0.74, plaster = 0.74, limestone = 0.83, sandstone = 0.44, granite = 0.4, marble = 0.6,
 	basalt = 0.36, metal = 0.6, rust = 0.35, foil = 0.6, fabric = 0.3, leather = 0.77, pavement = 0.45, lava = 0.25, wood = 0.78,
-	concrete = 0.66, pebble = 0.66, snow = 0.72, glacier = 0.79, blocks = 0.62, darkblocks = 0.62,
+	concrete = 0.66, pebble = 0.66, snow = 0.72, glacier = 0.79, blocks = 0.8, darkblocks = 0.62, -- between the blocks (0.62) and the plain stone under them
 }
 local BACK = 0.375 -- how much of it is given back: 0.5 is all, and a little less keeps rough stone dark and heavy
 

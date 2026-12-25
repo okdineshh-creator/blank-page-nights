@@ -317,14 +317,14 @@ end
 
 -- ───────────────────────── wall blocks ─────────────────────────
 
-local variants: { [MaterialVariant]: Instance } = {} -- the block materials, and where they belong
+local variants: { MaterialVariant } = {} -- the block materials
 local SIZES = { Paint.BLOCKS.studs, 16, 32, 0 }
 local size = 1
 
 -- 0 takes the block materials away on this screen: the walls then show their plain stone
 local function showBlocks(studs: number)
-	for variant, place in variants do
-		variant.Parent = if studs > 0 then place else nil
+	for _, variant in variants do
+		variant.Parent = if studs > 0 then MaterialService else nil
 		if studs > 0 then
 			variant.StudsPerTile = studs
 		end
@@ -339,25 +339,29 @@ function World.tryBlocks(): number
 	return SIZES[size]
 end
 
--- Walls would turn flat and white if the pictures of the blocks could not be loaded, so then they go back to plain stone
-local function checkBlocks()
+-- Studio draws the blocks straight from their pictures. A published game needs a pack that Roblox makes of them, and when
+-- that fails (it did for many games from 23 December 2026) such walls are black or bare. So players see plain stone, which
+-- always works, until the server sets the attribute Blocks on Workspace
+local function startBlocks()
 	for _, name in Paint.BLOCKS.names do
-		local variant = MaterialService:FindFirstChild(name)
-		if variant and variant:IsA("MaterialVariant") then
-			variants[variant] = MaterialService
+		local variant = MaterialService:WaitForChild(name, 30)
+		if variant then
+			table.insert(variants, variant :: MaterialVariant)
 		end
 	end
-	local pictures, lost = {}, 0
-	for _, picture in Paint.BLOCKS.pictures do
-		table.insert(pictures, picture)
+	if RunService:IsStudio() then
+		ContentProvider:PreloadAsync({ Paint.BLOCKS.pictures.ColorMap }, function(_: string, status: Enum.AssetFetchStatus)
+			if status == Enum.AssetFetchStatus.Failure then
+				showBlocks(0)
+			end
+		end)
+		return
 	end
-	ContentProvider:PreloadAsync(pictures, function(_: string, status: Enum.AssetFetchStatus)
-		lost += if status == Enum.AssetFetchStatus.Failure or status == Enum.AssetFetchStatus.TimedOut then 1 else 0
-	end)
-	if lost > 0 then
-		showBlocks(0)
-		warn(`Wall blocks: {lost} of {#pictures} pictures could not be loaded, so the walls show plain stone`)
+	local function read()
+		showBlocks(if Workspace:GetAttribute("Blocks") then Paint.BLOCKS.studs else 0)
 	end
+	Workspace:GetAttributeChangedSignal("Blocks"):Connect(read)
+	read()
 end
 
 local aimed: { [any]: boolean } = {}
@@ -587,7 +591,7 @@ function World.start()
 	goTo(HUB)
 	gates()
 	handLight()
-	task.spawn(checkBlocks)
+	task.spawn(startBlocks)
 	Motion.sound = function(name: string, at: Vector3, pitch: number)
 		Sound.play("world." .. name, { at = at, pitch = pitch })
 	end

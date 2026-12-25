@@ -141,12 +141,14 @@ This is why earlier versions looked different in Studio than in our pictures. Th
 
 We use Roblox's own materials, so nothing has to be uploaded.
 
-- **Castle walls:** two MaterialVariants, "Wall Blocks" (over Limestone) and "Dark Wall Blocks" (over Slate). They show Roblox's own brick pictures three times as large: colour 9920482813, relief 9438453152, roughness 9438453413, 24 studs per tile. Roblox lists these numbers for its materials in [its documentation](https://create.roblox.com/docs/parts/materials). If a picture does not load, the walls show plain stone and the Output says so.
+- **Castle walls:** two MaterialVariants, "Wall Blocks" (over Limestone) and "Dark Wall Blocks" (over Slate). They show Roblox's own brick pictures three times as large: colour 9920482813, relief 9438453152, roughness 9438453413, 24 studs per tile. Roblox lists these numbers for its materials in [its documentation](https://create.roblox.com/docs/parts/materials). Studio always shows them. In the published game the walls start with plain Limestone and Slate, see below.
 - **Single stones, arches, trims, statues:** Limestone and Slate. **Footings:** Cobblestone.
 - **Roofs:** RoofShingles in blue-grey slate. **Timber:** Wood and WoodPlanks. **Fittings:** Metal in aged gold, CorrodedMetal.
 - **Neon** only for magic, fire, seals, letters and lit windows.
 
 To change the blocks: select the variant in MaterialService and change `StudsPerTile`. Larger numbers make larger blocks.
+
+**Why players see plain stone first:** for such a variant Roblox makes a pack of the pictures when you publish. Since 23 December 2026 this [fails for many games](https://devforum.roblox.com/t/pbr-textures-fail-to-load-in-game-and-texturepack-uploads-return-http-429/5045469), and then the walls turn black or bare. Studio does not show the mistake, it only writes "Failed to upload TexturePack" in red. Plain stone always works. Once the pack is there, the server can switch the blocks on for everybody with the attribute `Blocks` on Workspace, without a new version.
 
 ## Ground colours
 
