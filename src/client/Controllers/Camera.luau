@@ -1,20 +1,27 @@
 --!strict
 -- The camera keeps Roblox's own feel, set back far enough to see a whole fight. Also walks the player's
--- character while auto-farm is on, unless they steer themselves: to the enemies, the loot and the next wall.
+-- character while auto-farm is on, unless they steer themselves: to the enemies, the loot and the next wall. In a race
+-- (Rules/Race) it dashes from circle to circle for everybody, and whoever steers is just as fast.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterPlayer = game:GetService("StarterPlayer")
 local Workspace = game:GetService("Workspace")
-local Try = require(ReplicatedStorage:WaitForChild("Shared").Util.Try)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Try = require(Shared.Util.Try)
 local Run = require(script.Parent.RunView)
 
 local FAR = 26 -- studs behind the player
 local KEEP = 22 -- studs auto-farm stays away from an enemy
+local THERE = 14 -- this close to the middle of the circle a dash is over
 
 local Camera = {}
 local me = Players.LocalPlayer
 local controls: any = nil
 local Drops: any = nil
+local quick = false -- the character runs at the speed of a race now
+local onward = Vector3.new(0, 0, -1) -- the way of the last step of a dash
 
 -- Roblox's own movement code, to see whether the player steers.
 local function steering(): boolean
@@ -62,15 +69,43 @@ local function goal(at: Vector3): Vector3?
 	return nil
 end
 
+-- Where a race leads right now, nil = there. While the next level is on its way, straight on.
+local function dash(at: Vector3): Vector3?
+	local race = Run.race
+	if not race then
+		return nil
+	elseif not race.x or not race.z then
+		return at + onward * 20
+	end
+	local to = Vector3.new(race.x, 0, race.z)
+	return if (to - at).Magnitude > THERE then Run.way(at, to) else nil
+end
+
+local function hurry(human: Humanoid, on: boolean)
+	if on ~= quick then
+		quick = on
+		human.WalkSpeed = if on then Config.Race.speed else StarterPlayer.CharacterWalkSpeed
+	end
+end
+
 local function walk()
 	local character = me.Character
 	local human = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not Run.auto or not human or not (root and root:IsA("BasePart")) or Run.phase == "down" or Run.phase == "hub" or steering() then
+	if not human or not (root and root:IsA("BasePart")) then
 		return
 	end
+	local still = Run.phase == "down" or Run.phase == "hub"
 	local at = Vector3.new(root.CFrame.Position.X, 0, root.CFrame.Position.Z)
-	local to = goal(at)
+	local ahead = if still then nil else dash(at)
+	hurry(human, ahead ~= nil)
+	if still or not (Run.auto or Run.race) or steering() then
+		return
+	end
+	local to = ahead or goal(at)
+	if ahead and (ahead - at).Magnitude > 1 then
+		onward = (ahead - at).Unit
+	end
 	if to then
 		local way = Vector3.new(to.X - at.X, 0, to.Z - at.Z)
 		if way.Magnitude > 1 then
@@ -81,6 +116,7 @@ end
 
 -- Sets the distance once per life; after that the player may zoom as they like.
 local function back()
+	quick = false -- a new body walks at the usual speed
 	me.CameraMaxZoomDistance = FAR
 	me.CameraMinZoomDistance = FAR
 	task.wait(0.2)

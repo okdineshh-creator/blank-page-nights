@@ -73,6 +73,9 @@ for id, b in Content.beast do
 end
 local specials = {}
 for _, b in Content.beasts do
+	if b.tier then
+		continue -- the beasts that follow after a boss are a family of their own
+	end
 	local a = b.special
 	local key = `{b.element} {a.shape}`
 	check("special shapes differ inside an element", not specials[key], key)
@@ -96,19 +99,15 @@ check("moths add 10%", Power.of(p) == 1100)
 p.beasts.puddle = { star = 0, aspect = "bright" }
 p.beast = "puddle"
 check("a rare beast adds power", Power.of(p) > 1300, tostring(Power.of(p)))
--- enemies follow the player, but never so far that being stronger stops paying off
+-- a round never grows with somebody who is stronger. It is softer for somebody weaker, and after every fall
 local times = need("Rules/Adapt").times
-check("as strong as asked: nothing changes", times(1000, 1000, 1000, 0) == 1)
-local before = 0
 for _, power in { 1000, 1500, 3000, 10000, 1e6 } do
-	local t = times(1000, power, power, 0)
-	check("stronger players meet stronger enemies", t >= 1 and t <= Config.Adapt.most, t)
-	check("and still win faster than before", power / t > before, power)
-	before = power / t
+	check("strong players meet the same enemies as everybody", times(1000, power, 0) == 1, power)
 end
-check("a devil hardly counts: 26 times the power, less than 1.4 times the enemies", times(1000, 26000, 1000, 0) < 1.4)
-check("weaker players meet softer ones", times(1000, 500, 500, 0) < 0.9 and times(1000, 10, 10, 0) == Config.Adapt.least)
-check("every fall helps, down to a floor", times(1000, 1000, 1000, 1) < 1 and times(1000, 1000, 1000, 2) < times(1000, 1000, 1000, 1) and times(1000, 1000, 1000, 99) == Config.Adapt.floor)
+check("weaker players meet softer ones", times(1000, 500, 0) < 0.9 and times(1000, 10, 0) == Config.Adapt.least)
+check("every fall helps, down to a floor", times(1000, 1000, 1) < 1 and times(1000, 1000, 2) < times(1000, 1000, 1) and times(1000, 1000, 99) == Config.Adapt.floor)
+local easy = need("Rules/Race").easy
+check("far ahead a round is run through", easy(1000 * Config.Race.ahead, 1000) and not easy(1000 * Config.Race.ahead - 1, 1000))
 check("words", Power.word(100, 100) == "Easy" and Power.word(70, 100) == "Fair" and Power.word(50, 100) == "Hard")
 
 -- levels: the six areas, then the same six again as a stronger version, one step after another without a gap

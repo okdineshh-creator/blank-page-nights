@@ -69,6 +69,20 @@ local function known(list: any, has: { [string]: any }, fix: (any) -> any): { [s
 	return out
 end
 
+-- A beast whose id has changed since keeps all it has learned: its row names the old id in `was`.
+local function renamed(p: any)
+	for _, beast in Content.beasts :: { any } do
+		for _, old in beast.was or {} do
+			if not Content.beast[old] and type(p.beasts[old]) == "table" then
+				if type(p.beasts[beast.id]) ~= "table" then
+					p.beasts[beast.id] = p.beasts[old]
+				end
+				p.beast = if p.beast == old then beast.id else p.beast
+			end
+		end
+	end
+end
+
 -- keeps the numbers of an "id = number" list
 local function numbers(list: any): { [string]: number }
 	local out: { [string]: number } = {}
@@ -141,6 +155,7 @@ function Blank.repair(data: any, now: number): Types.Profile
 	p.books = known(p.books, Content.book, function(b)
 		return { n = math.max(1, number(b.n, 1, 1e9, 1)) }
 	end)
+	renamed(p)
 	p.beasts = known(p.beasts, Content.beast, function(b)
 		b.star = math.floor(number(b.star, 0, Config.Beast.maxStar, 0)) -- keeps what other parts add: rank, training
 		b.aspect = if b.aspect == "burning" then "burning" else "bright"

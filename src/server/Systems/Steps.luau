@@ -7,7 +7,12 @@ local Config = require(Shared.Config)
 local Content = require(Shared.Content)
 local People = require(script.Parent.People)
 
-local ORDER = { "Joined", "Book", "Clan", "Barrier", "First boss", "First captain", "Second area", "First beast", "Rebirth" }
+-- In the order a new player gets there. Roblox takes a step that comes too early as a sign that all before it are done, so a
+-- step in the wrong place spoils the whole chart
+local ORDER = {
+	"Joined", "Book", "First fight", "Clan", "First beast", "Barrier", "First wave", "First boss", "First captain",
+	"Second area", "Rebirth",
+}
 
 local Steps = {}
 
@@ -34,11 +39,20 @@ function Steps.look(person: People.Person)
 	if p.book ~= "" then
 		Steps.reach(person, "Book")
 	end
+	if (p.stats.opening or 0) > 0 then
+		Steps.reach(person, "First fight")
+	end
 	if p.clan ~= "" then
 		Steps.reach(person, "Clan")
 	end
+	if next(p.beasts) then
+		Steps.reach(person, "First beast")
+	end
 	if first and first.open then
 		Steps.reach(person, "Barrier")
+	end
+	if p.waves > 0 then
+		Steps.reach(person, "First wave")
 	end
 	if first and first.colour >= (Config.World.colour + 100) / 2 then
 		Steps.reach(person, "First boss")
@@ -48,9 +62,6 @@ function Steps.look(person: People.Person)
 	end
 	if second and second.open then
 		Steps.reach(person, "Second area")
-	end
-	if next(p.beasts) then
-		Steps.reach(person, "First beast")
 	end
 	if p.rebirths > 0 then
 		Steps.reach(person, "Rebirth")

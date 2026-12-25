@@ -34,6 +34,7 @@ export type Fighter = {
 	bookAuto: boolean, beastAuto: boolean, -- they fight by themselves
 	bookFree: number, beastFree: number, -- until then the player is in charge of that side
 	breaking: boolean, -- the book has been told to break the wall
+	held: number, -- until then the beast is busy with something else, see Fight.holdBeast
 	ready: { [string]: number }, busyUntil: number, safeUntil: number, stunUntil: number, graceUntil: number,
 	hurtAt: number, healAt: number, tellAt: number, beastAt: number, secondAt: number, turns: { number }, -- turns: how far each beast is in its own list of attacks
 	step: number, stepAt: number, -- the combo of basic spells
@@ -76,7 +77,7 @@ type Struck = { at: number, x: number, z: number, radius: number, target: Foe?, 
 export type Emit = (event: string, fields: { [any]: any }, onlyFor: number?) -> ()
 
 local S = Net.State
-local A, C, F = Config.Auto, Config.Cast, Config.Fight
+local A, C, F, R = Config.Auto, Config.Cast, Config.Fight, Config.Race
 local max, min, sqrt = math.max, math.min, math.sqrt
 
 local Fight = {}
@@ -88,6 +89,7 @@ export type Fight = typeof(setmetatable({} :: {
 	patches: { Patch }, strikes: { Struck }, nextId: number, holdUntil: number, awaySince: number?, attackers: number, kind: string, foePower: number,
 	pourAt: number, pourFew: number, pourMost: number, small: any, smallHp: number, -- the small ones that pour in: when, how many, which, how strong
 	wallFrom: number, -- a wall that has just gone up cannot be hit before this moment
+	fast: boolean, -- somebody races through, see Rules/Race: blows are quicker, and what one has left over hits the next enemy
 	fell: ((Foe, boolean) -> ())?, struck: ((Foe, number, string) -> ())?, -- for whoever pays: an enemy fell, an enemy was hit
 }, Fight))
 
@@ -102,6 +104,7 @@ function Fight.new(o: { x: number, z: number, radius: number, emit: Emit, rng: (
 		x = o.x, z = o.z, radius = o.radius, now = o.now, rng = o.rng, emit = o.emit,
 		fighters = {}, foes = {}, actives = {}, flights = {}, patches = {}, strikes = {}, nextId = 0, holdUntil = 0, awaySince = nil :: number?,
 		attackers = o.attackers or F.attackers, kind = "none", foePower = 0, wallFrom = 0,
+		fast = false,
 		pourAt = math.huge, pourFew = 0, pourMost = 0, small = Content.swarm.blot, smallHp = 1,
 		fell = nil :: ((Foe, boolean) -> ())?, struck = nil :: ((Foe, number, string) -> ())?,
 	}, Fight)
@@ -118,7 +121,7 @@ function Fight.join(self: Fight, id: number, stats: Stats): Fighter
 	local f: Fighter = {
 		id = id, stats = stats, x = self.x, z = self.z + self.radius, face = 0, here = false,
 		hp = stats.health, max = stats.health, down = false, auto = false,
-		bookAuto = true, beastAuto = true, bookFree = 0, beastFree = 0, breaking = false,
+		bookAuto = true, beastAuto = true, bookFree = 0, beastFree = 0, breaking = false, held = 0,
 		ready = {}, busyUntil = 0, safeUntil = 0, stunUntil = 0, graceUntil = 0,
 		hurtAt = 0, healAt = 0, tellAt = 0, beastAt = 0, secondAt = 0, turns = { 0, 0 },
 		step = 0, stepAt = 0, dodgedAt = 0, edgeUntil = 0, trail = {},
@@ -336,12 +339,17 @@ local function launch(self: Fight, blow: Blow, lead: number, step: number?, dept
 		tx, tz = onWall(target, x, z)
 	end
 	local face = Shapes.faceTo(x, z, tx, tz)
+	if self.fast and not depth then
+		lead = min(lead, R.flight)
+		blow.hitAt = now + lead
+	end
 	local hitAt = now + lead
 	local spots: { { number } }? = nil
 	if attack.shape == "bolt" then
 		-- a spell flies, a beast's attack always takes the same time so its move can be read
 		local function flight(toX: number, toZ: number): number
-			return if blow.source == "book" then C.lead + gap(x, z, toX, toZ) / (attack.speed or 80) else lead
+			local time = if blow.source == "book" then C.lead + gap(x, z, toX, toZ) / (attack.speed or 80) else lead
+			return if self.fast then min(time, R.flight) else time
 		end
 		hitAt = now + flight(tx, tz)
 		blow.hitAt = hitAt
@@ -460,11 +468,28 @@ function Fight.holdBeast(self: Fight, id: number, seconds: number)
 	local f = self.fighters[id]
 	if f then
 		local till = self.now + seconds
+		f.held = max(f.held, till)
 		f.beastAt = max(f.beastAt, till)
 		f.ready.special = max(f.ready.special or 0, till)
 		if f.stats.beast then
 			f.ready.ultimate = max(f.ready.ultimate or 0, till)
 		end
+	end
+end
+
+-- Book and beast may strike again at once, and so may everybody else's.
+local function fresh(self: Fight)
+	for _, f in self.fighters do
+		f.ready.basic, f.step, f.stepAt, f.busyUntil = 0, 0, 0, min(f.busyUntil, self.now)
+		f.beastAt, f.secondAt = min(f.beastAt, max(self.now, f.held)), min(f.secondAt, max(self.now, f.held))
+	end
+end
+
+-- Book and beast wait for a moment.
+function Fight.pause(self: Fight, id: number, seconds: number)
+	local f = self.fighters[id]
+	if f then
+		f.busyUntil = max(f.busyUntil, self.now + seconds)
 	end
 end
 
@@ -595,10 +620,13 @@ local function smallOnes(self: Fight): number
 	return n
 end
 
--- Puts the enemies of a round into the circle. health and recommended come from Runs.
-function Fight.begin(self: Fight, info: { kind: string, level: number?, index: number?, knights: { [string]: number }?, beasts: { [string]: number }?, boss: string?, beast: string?, enraged: boolean? }, recommended: number, health: number)
+-- Puts the enemies of a round into the circle. health and recommended come from Runs, fast from Rules/Race.
+function Fight.begin(self: Fight, info: { kind: string, level: number?, index: number?, knights: { [string]: number }?, beasts: { [string]: number }?, boss: string?, beast: string?, enraged: boolean? }, recommended: number, health: number, fast: boolean?)
 	self:clear()
-	self.kind = info.kind
+	self.kind, self.fast = info.kind, fast == true
+	if self.fast then
+		fresh(self)
+	end
 	self.foePower = recommended * Config.Power.healthPerPower * F.enemyDamage
 	local W, level = F.swarm, info.level or 1
 	self.small = SMALL[Levels.get(level).area.id]
@@ -616,7 +644,7 @@ function Fight.begin(self: Fight, info: { kind: string, level: number?, index: n
 			table.insert(list, card(spawnFoe(self, {
 				kind = one.kind, content = one.id, x = x, z = z, hp = max(1, math.floor(health * one.weight / weight + 0.5)),
 				body = one.body, speed = one.speed, reach = one.reach, role = one.role, attacks = one.attacks,
-				wait = 0.9 + i * 0.35 + self.rng() * 0.8, enter = 0.5 + i * 0.07,
+				wait = 0.9 + i * 0.35 + self.rng() * 0.8, enter = if fast then R.enter else 0.5 + i * 0.07,
 			})))
 		end
 	elseif info.boss then
@@ -625,26 +653,35 @@ function Fight.begin(self: Fight, info: { kind: string, level: number?, index: n
 		table.insert(list, card(spawnFoe(self, {
 			kind = "boss", content = b.id, x = x, z = z, hp = math.floor(health + 0.5), body = if b.kind == "captain" then 4.2 else 3.4,
 			speed = b.speed, reach = b.reach, role = "boss", boss = true, captain = b.kind == "captain", attacks = b.attacks,
-			phases = b.phases, phase = if info.enraged then #b.phases + 1 else 1, wait = 2.2, enter = 1.6,
+			phases = b.phases, phase = if info.enraged then #b.phases + 1 else 1, wait = 2.2, enter = if fast then R.enter else 1.6,
 		})))
 	elseif info.beast then
 		local b = Content.beast[info.beast]
 		local x, z = around(self, side, self.radius * 0.5)
 		table.insert(list, card(spawnFoe(self, {
 			kind = "beast", content = b.id, x = x, z = z, hp = math.floor(health + 0.5), body = 3.4, speed = b.wild.speed, reach = b.wild.reach,
-			role = "boss", boss = true, captain = true, attacks = b.wild.attacks, wait = 2.2, enter = 1.6,
+			role = "boss", boss = true, captain = true, attacks = b.wild.attacks, wait = 2.2, enter = if fast then R.enter else 1.6,
 		})))
 	end
 	self.emit("spawn", list)
 end
 
--- The wall before the next round. It stands still; the way it faces is the way through.
-function Fight.wall(self: Fight, content: string, x: number, z: number, face: number, width: number, health: number): Foe
+-- The wall before the next round. It stands still; the way it faces is the way through. fast: book and beast turn to it at
+-- once, and the first blow bursts it.
+function Fight.wall(self: Fight, content: string, x: number, z: number, face: number, width: number, health: number, fast: boolean?): Foe
 	self:clear()
-	self.kind = "barrier"
-	self.wallFrom = self.now + F.wallWait
-	local foe = spawnFoe(self, { kind = "barrier", content = content, x = x, z = z, hp = max(1, math.floor(health + 0.5)), body = width / 2, enter = 0 })
+	self.kind, self.fast = "barrier", fast == true
+	self.wallFrom = self.now + (if fast then 0 else F.wallWait)
+	local foe = spawnFoe(self, {
+		kind = "barrier", content = content, x = x, z = z, hp = if fast then 1 else max(1, math.floor(health + 0.5)), body = width / 2, enter = 0,
+	})
 	foe.state, foe.face = S.idle, face
+	if fast then
+		fresh(self)
+		for _, f in self.fighters do
+			f.breaking = true
+		end
+	end
 	self.emit("barrier", { id = foe.id, x = x, z = z, hp = foe.hp, max = foe.max, crack = 0 })
 	return foe
 end
@@ -733,15 +770,35 @@ local function shove(foe: Foe, push: number, x: number, z: number)
 end
 
 -- share: less than the whole for those only touched by the splash. burn: burning ground, which moves nobody
-local function hitFoe(self: Fight, blow: Blow, foe: Foe, x: number, z: number, share: number?, burn: boolean?): number
+local hitFoe: (Fight, Blow, Foe, number, number, number?, boolean?) -> number
+
+-- What a blow has left over goes on to the next enemy, and so on: one blow of somebody strong enough sweeps the circle.
+local function sweep(self: Fight, blow: Blow, from: Foe, over: number, burn: boolean?)
+	local best: Foe?, bestFar = nil, math.huge
+	for _, foe in self.foes do
+		local far = gap(foe.x, foe.z, from.x, from.z) + (if foe.helper then 1000 else 0)
+		if foe.kind ~= "barrier" and far < bestFar then
+			best, bestFar = foe, far
+		end
+	end
+	if best and over > 0 then
+		hitFoe(self, blow, best, from.x, from.z, over / blow.amount, burn)
+	end
+end
+
+function hitFoe(self: Fight, blow: Blow, foe: Foe, x: number, z: number, share: number?, burn: boolean?): number
 	if foe.hp <= 0 or self.foes[foe.id] ~= foe then
 		return 0
 	end
 	local now, f, attack = self.now, blow.fighter, blow.attack
 	local n = max(1, math.floor(blow.amount * (share or 1) * (0.94 + 0.12 * self.rng()) + 0.5))
+	local over = n - foe.hp
 	foe.hp = max(0, foe.hp - n)
 	if foe.role == "swarm" and foe.hp <= 0 then
 		pop(self, foe, f.id, n)
+		if self.fast then
+			sweep(self, blow, foe, over, burn)
+		end
 		return n
 	end
 	local stun, lift, stagger = nil, nil, nil
@@ -794,6 +851,8 @@ local function hitFoe(self: Fight, blow: Blow, foe: Foe, x: number, z: number, s
 				end
 				self.pourAt = math.huge
 				table.clear(self.actives)
+			elseif self.fast then
+				sweep(self, blow, foe, over, burn)
 			end
 		end
 	elseif foe.phases[foe.phase] and foe.hp / foe.max <= foe.phases[foe.phase] then
@@ -1342,23 +1401,25 @@ end
 -- after it, that side waits a moment for the player.
 local function alone(self: Fight, f: Fighter)
 	local now = self.now
+	local swift = f.auto or self.fast
 	local function due(slot: string): boolean
-		return now >= (f.ready[slot] or 0) + (if f.auto then 0 else A.late)
+		return now >= (f.ready[slot] or 0) + (if swift then 0 else A.late)
 	end
 	if f.auto then
 		big(self, f)
 	end
-	if f.beastAuto and now >= f.beastFree and due("special") then
+	if f.beastAuto and now >= f.beastFree and due("special") and not (self.fast and self.kind == "barrier") then
 		self:cast(f.id, "special", nil, true)
 	end
 	if f.breaking or (f.bookAuto and now >= f.bookFree) then
-		if due("skill2") then
+		local plain = self.fast and self.kind == "barrier" -- one blow is enough for that wall, the skills are for the next wave
+		if not plain and due("skill2") then
 			self:cast(f.id, "skill2", nil, true)
 		end
-		if due("skill1") then
+		if not plain and due("skill1") then
 			self:cast(f.id, "skill1", nil, true)
 		end
-		if now >= f.stepAt + Combo.wait(math.max(1, f.step), f.stats.speed) * (if f.auto then 1 else A.slow) then
+		if now >= f.stepAt + Combo.wait(math.max(1, f.step), f.stats.speed) * (if swift then 1 else A.slow) then
 			self:cast(f.id, "basic", nil, true)
 		end
 	end

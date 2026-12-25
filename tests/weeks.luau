@@ -164,7 +164,7 @@ local function run()
 				return
 			end
 			local long = LONG[info.kind]
-			local enemies = info.recommended * Adapt.times(info.recommended, person.stats.power, person.stats.book, 0)
+			local enemies = info.recommended * Adapt.times(info.recommended, person.stats.power, 0)
 			now += GAP + math.max(long[3], long[1] * (person.stats.power / enemies) ^ -long[2])
 			fights += 1
 			local bonus = math.min(Config.Bonus.most, Config.Bonus.step * waves)

@@ -89,6 +89,8 @@ local CHOICES: { Choice } = {
 	{ text = "Much ink", fn = cheat("ink", "1e9") },
 	{ text = "Rebirth ready", fn = cheat("level", "6") },
 	{ text = "VIP looks", fn = cheat("own", "vip") },
+	{ text = "Next daily look", fn = cheat("night") },
+	{ text = "One more friend", fn = cheat("friend") },
 	-- the powers that come with rebirth 5, 10, 15, 20, 25 and 30, one after the other
 	{ text = "Next rebirth power", fn = function()
 		local now = if State.view then State.view.rebirths else 0

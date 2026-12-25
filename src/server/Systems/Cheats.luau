@@ -13,6 +13,7 @@ local Power = require(Shared.Rules.Power)
 local Parts = require(Shared.Rules.Parts)
 local Shop = require(Shared.Rules.Shop)
 local Blank = require(script.Parent.Blank)
+local Friends = require(script.Parent.Friends)
 local Library = require(script.Parent.Library)
 local Pay = require(script.Parent.Pay)
 local People = require(script.Parent.People)
@@ -151,6 +152,17 @@ local DO: { [string]: (Person, string) -> () } = {
 		for _, item in Content.loot do
 			Loot.add((person.profile :: any).loot, Loot.at(item.id, Levels.top(person.profile)), 10)
 		end
+	end,
+	-- the last of the next seven daily gifts is ready to take, the one that brings a look to wear
+	night = function(person)
+		local profile = person.profile :: any
+		profile.waves, profile.forges, profile.settings.tutorial = math.max(1, profile.waves), math.max(1, profile.forges), "done"
+		profile.daily.n, profile.daily.last = profile.daily.n // 7 % 4 * 7 + 6, 0
+	end,
+	-- one more friend in the server, nobody again after the third
+	friend = function(person)
+		person.profile.waves, person.profile.settings.tutorial = math.max(1, person.profile.waves), "done"
+		Friends.pretend(person)
 	end,
 	-- a new save: the first choices, the tutorial, everything from the start
 	fresh = function(person)

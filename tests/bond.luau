@@ -23,6 +23,7 @@ local person = People.get(player)
 local profile = person.profile
 profile.book, profile.books, profile.clan, profile.might, profile.cleared = "matchbook", { matchbook = { n = 1 } }, "lanternMoths", 1e6, 3
 profile.beasts, profile.beast = { puddle = { star = 0, aspect = "bright", rank = "F" } }, "puddle"
+profile.settings.race = "off" -- so that every round waits for the test
 People.changed(person)
 sim:run(0.3)
 

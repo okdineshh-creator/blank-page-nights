@@ -87,6 +87,15 @@ function World.where(player: Player): (number?, number, number)
 	return at.X, at.Z, Shapes.faceTo(0, 0, look.X, look.Z)
 end
 
+-- Loads a place where the player will be soon.
+function World.ahead(player: Player, area: Area, x: number, z: number)
+	task.spawn(function()
+		pcall(function()
+			player:RequestStreamAroundAsync(Vector3.new(area.origin.x + x, area.arrive.y, area.origin.z + z), 8)
+		end)
+	end)
+end
+
 -- Loads the place around the goal first, then moves, so nobody drops through a floor that is not there yet.
 function World.move(player: Player, area: Area, x: number, z: number, face: number, done: (() -> ())?)
 	task.spawn(function()

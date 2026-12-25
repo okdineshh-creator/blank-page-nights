@@ -14,7 +14,7 @@ local Plain = require(script.Parent.Plain)
 
 -- An attack that carries the beast with it: where it is comes from the effect's own `move`.
 export type Act = { fx: string, at: number, c: any, last: CFrame?, left: number? }
-type Pet = { id: string, bond: number, side: Vector3, rig: any, at: CFrame, shown: CFrame?, clip: string, act: Act?, fight: number, c: any, small: number, size: number }
+type Pet = { id: string, bond: number, side: Vector3, rig: any, at: CFrame, shown: CFrame?, clip: string, act: Act?, fight: number, c: any, small: number, big: number, size: number }
 type Joints = { right: Motor6D?, left: Motor6D?, waist: Motor6D? }
 type Style = { right: number, left: number, out: number, turn: number, lean: number, time: number, push: number }
 type Body = {
@@ -32,6 +32,10 @@ local BOOK = { scale = 0.42, far = 0.64, at = Vector3.new(-3.2, 1.05, -1.9), sid
 local TILT = 11 -- degrees the books lean back by themselves, in their own idle
 -- Beasts trot behind, one on each side, about half as tall as the player. Among the enemies they grow.
 local PET = { tall = 2.7, big = 0.85, at = Vector3.new(4.6, 0, 2.6) }
+-- How tall a beast rises for its blows, in studs, by its rank. The player is 5.5, a knight as well, the last boss of a level
+-- about 13. The thumbnails show them like this. While it circles it stands between this and its size beside the player.
+local TALL: { [string]: number } = { F = 8, E = 9.7, D = 11.4, C = 13.1, B = 14.9, A = 16.6, S = 18.3, SS = 20, DEVIL = 21 }
+local WIDE = 17 -- one with wide wings stays lower: further than this from its middle nothing of it reaches, or it hides the enemies
 local DEVIL = Vector3.new(5.5, 0, 3.5) -- devils are taller than the player and look over the shoulder
 
 -- What the caster's body does: degrees each arm lifts and opens, the turn and lean of the chest, seconds, and how far the book darts.
@@ -257,12 +261,18 @@ end
 
 -- ───────────────────────── every frame ─────────────────────────
 
-local function petScale(id: string): number
+-- Its size beside the player, and in a blow.
+local function petScale(id: string, rank: string?): (number, number)
 	local rigs: any = Rigs
 	local ok, sheet = pcall(function(): any
 		return rigs.sheet("Beasts", id)
 	end)
-	return if ok and sheet then sheet.info.side or math.min(1, PET.tall / sheet.height) else 0.5
+	if not ok or not sheet then
+		return 0.5, PET.big
+	end
+	local small = sheet.info.side or math.min(1, PET.tall / sheet.height)
+	local tall = TALL[rank or ""]
+	return small, math.max(small, if tall then math.min(tall / sheet.height, WIDE / sheet.radius) else PET.big)
 end
 
 -- The moment a bond reaches its next stage. The effect files may have a scene for it.
@@ -302,9 +312,9 @@ local function dress(b: Body, near: boolean)
 			if beast then
 				local side = if beast.rank then DEVIL else PET.at
 				local at = if grown and pet then pet.at else root.CFrame * CFrame.new(if i == 1 then side.X else -side.X, -3, side.Z)
-				local small = petScale(id)
+				local small, big = petScale(id, beast.rank)
 				local rig = spawn("Beasts", id, { at = at, detail = if player == me then 2 else 1, colour = 1, scale = small, tier = bond, player = player })
-				b.pets[i] = { id = id, bond = bond, side = side, at = at, shown = nil, clip = "idle", act = nil, fight = 0, c = nil, rig = rig, small = small, size = small }
+				b.pets[i] = { id = id, bond = bond, side = side, at = at, shown = nil, clip = "idle", act = nil, fight = 0, c = nil, rig = rig, small = small, big = big, size = small }
 				if grown then
 					bonded(player, id, bond)
 				end
@@ -355,7 +365,7 @@ end
 -- Small beside the player, bigger while it circles among the enemies, biggest while it strikes.
 local function swell(pet: Pet, dt: number, times: number)
 	local k = if pet.act then 1 else Ease.smooth(pet.fight) * 0.6
-	local goal = (pet.small + (math.max(PET.big, pet.small) - pet.small) * k) * times
+	local goal = (pet.small + (pet.big - pet.small) * k) * times
 	pet.size += (goal - pet.size) * (1 - math.exp(-9 * dt))
 	if math.abs(pet.size - goal) < 0.01 then
 		pet.size = goal

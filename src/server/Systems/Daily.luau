@@ -48,8 +48,10 @@ end
 
 function Daily.start()
 	People.onJoin(function(person)
-		local daily = (person.profile :: any).daily
-		daily.last = math.min(daily.last, Rules.today(Daily.now())) -- after a clock that ran ahead, nobody waits for years
+		local daily, today = (person.profile :: any).daily, Rules.today(Daily.now())
+		if daily.last > today + 1 then -- after a clock that ran far ahead, nobody waits for years
+			daily.last = today
+		end -- one day ahead is true: midnight comes to one server a few seconds before the next
 		wear(person, daily.look)
 	end)
 	on("Night", take)

@@ -20,9 +20,10 @@ local World: any = nil
 local wall: Wall? = nil
 local layer: Painter.Layer
 
-local function solid(at: CFrame, width: number): Part
+local function solid(at: CFrame, width: number, open: boolean): Part
 	local p = Instance.new("Part")
 	p.Name, p.Anchored, p.Transparency, p.CanQuery, p.CanTouch, p.CastShadow = "Wall", true, 1, false, false, false
+	p.CanCollide = not open -- in a race it bursts before the player gets there
 	p.Size = Vector3.new(width, HIGH, THICK)
 	p.CFrame = at * CFrame.new(0, HIGH / 2, 0)
 	p.Parent = workspace
@@ -47,7 +48,7 @@ local function stand(e: any)
 	local color = Content.element[Content.area[Run.area :: string].element]
 	wall = {
 		at = at, width = e.width, color = color.main, light = color.light, from = os.clock(), crack = 0, hitAt = 0, burst = nil,
-		shut = e.shut ~= nil, body = solid(at, e.width),
+		shut = e.shut ~= nil, body = solid(at, e.width, e.race ~= nil),
 	}
 end
 

@@ -10,6 +10,7 @@
 --   looter.said = function(what)        "beast", "ultra", "devil", a rank or a tier, each time it happens
 --   looter:plan()                       the next beast it would forge: five emblems, how many, "ultra" "lucky" or nil
 --   looter:power(ink)                   the cheapest skill for this much ink, nil if there is none
+--   looter.now = seconds                a clock, for what needs a rest in between: beasts that follow, Devil Emblems
 local Looter = {}
 Looter.__index = Looter
 
@@ -56,7 +57,11 @@ function Looter:round(level, row, bonus)
 	local boosts = self:boosts()
 	for _, foe in foes(self.Content, row) do
 		self.p.kills += 1
-		for _, item in Loot.drops(level, foe, bonus, boosts, self.rng) do
+		for _, item in Loot.drops(level, foe, bonus, boosts, self.rng, self.now and Loot.devilRests(self.p, self.now)) do
+			if item == Loot.Devil then
+				self.p.devilAt = self.now or 0
+				self.said("emblem")
+			end
 			self.pieces += 1
 			local worst = if self:full() then Loot.worst(bag) else nil
 			if worst and Loot.value(worst) >= Loot.value(item) then
@@ -75,8 +80,12 @@ end
 
 -- A boss has fallen: does a beast follow? The same as server/Systems/Tiers.
 function Looter:follow(who)
+	if self.now and self.Tiers.wait(self.p, self.now) > 0 then
+		return
+	end
 	local id = self.Tiers.roll(who, self.rng, who == "captain" and self.p.follows == 0)
 	if id then
+		self.p.followAt = self.now or 0
 		local tier = self.Content.beast[id].tier
 		self.p.follows += 1
 		self.tame[tier] = (self.tame[tier] or 0) + 1

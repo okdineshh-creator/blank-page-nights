@@ -57,8 +57,8 @@ local function cast(id, more)
 end
 sim.env.workspace.CurrentCamera.CFrame = CF.new(V3.new(0, 9, 20), to)
 
-local function begin()
-	local great = cast("overlord.ultimate", { mine = true })
+local function begin(mine)
+	local great = cast("overlord.ultimate", { mine = mine ~= false })
 	Painter.limit, Painter.missed = 1e9, 0
 	assert(Stage.ultimate(great, { beast = "overlord" }), "no scene")
 end
@@ -112,6 +112,19 @@ local _, held = Painter.count()
 check("the old hits leave when pieces are missing", Fx.count() < busy, `{busy} before, {Fx.count()} after`)
 check("the scene uses all the room there is", held >= tight * 0.9 and Painter.missed > 0, `{held} of {tight}, {Painter.missed} missed, {Fx.count()} effects`)
 check("the scene and the warning stay", Fx.count() >= 2, Fx.count())
+rest()
+
+-- the scene of another player takes nothing away from your own fight
+for i = 1, 4 do
+	Fx.play(small, cast(small, { seed = i, hit = 0.2, mine = true }))
+end
+for i = 1, 8 do
+	Fx.play(small, cast(small, { seed = i, hit = 0.2 }))
+end
+play(0.3, tight)
+begin(false)
+play(0.8, 60)
+check("for somebody else's scene only the effects of others leave", Fx.count() == 5, Fx.count())
 rest()
 
 -- without a scene nobody has to go

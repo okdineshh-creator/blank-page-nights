@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Content = require(Shared.Content)
 local Goals = require(Shared.Rules.Goals)
 local Stations = require(Shared.Rules.Yard)
+local Ways = require(Shared.Looks.Areas.Ways)
 local Theme = require(Shared.Theme)
 local Try = require(Shared.Util.Try)
 local Actions = require(script.Parent.Actions)
@@ -19,6 +20,7 @@ local C = Theme.Color
 local HUB = Content.areas[1]
 local STEPS = { "forge", "walk", "barrier", "wave", "dodge", "burst", "loot", "choice", "train", "mark", "done" }
 
+local FLAME = Color3.fromHex("FFA61F") -- the arrows are deeper than the gold of the screens, because the paving is pale
 local GAP = 3.6 -- studs between two arrows
 local FLOW = 8 -- studs a second they run
 local SEEN = 58 -- studs of the line that are drawn
@@ -36,7 +38,9 @@ local UI: any, Library: any, Drops: any = nil, nil, nil
 local me = Players.LocalPlayer
 local layer: Painter.Layer
 local strength = 0 -- 0 hidden, 1 fully there
-local target: Vector3? = nil
+local path: { Vector3 } = {} -- the corners of the way, the goal last
+local pathFrom, pathTo = Vector3.zero, Vector3.zero
+local square: Ways.Map? = nil -- what stands in the way in the lobby
 local goalPlace, showUntil = "", 0
 local lastPlace, movedAt = Vector3.zero, 0
 local step: string? = nil -- of the first run
@@ -61,6 +65,10 @@ end
 local signs: { [string]: Vector3 } = {}
 local function note(thing: Instance)
 	local at = thing.Parent
+	if thing:IsA("StringValue") and thing.Name == "Ways" then
+		square = Ways.read(thing.Value)
+		return
+	end
 	local go = if thing:IsA("ProximityPrompt") then thing:GetAttribute("Go") else nil
 	if type(go) == "string" and at and at:IsA("BasePart") then
 		signs[go] = at.CFrame.Position
@@ -117,6 +125,21 @@ local function aim(at: Vector3, view: any): (Vector3?, boolean)
 	return nil, true
 end
 
+local function inSquare(at: Vector3): boolean
+	return at.Z > HUB.origin.z + HUB.barrier.z and math.abs(at.X - HUB.origin.x) < FAR
+end
+
+-- The line to a goal. In the square it leads around the shops and walls.
+local function lead(at: Vector3, to: Vector3)
+	if square and inSquare(at) and inSquare(to) then
+		if to ~= pathTo or apart(at, pathFrom) > 2.5 then
+			path, pathFrom, pathTo = Ways.path(square, at, to), at, to
+		end
+	else
+		path, pathTo = { if Run.area then Run.way(at, to) else to }, Vector3.zero
+	end
+end
+
 -- ───────────────────────── the line ─────────────────────────
 
 -- How high the ground is at a place, for somebody who stands `from` high. Every floor lies at 0 and does not answer to a
@@ -161,29 +184,40 @@ local function arrow(d: any, at: CFrame, wide: number, color: Color3, size: numb
 	for side = -1, 1, 2 do
 		local wing = at * CFrame.new(side * wide * 0.5, 0, wide * 0.36) * CFrame.Angles(0, math.rad(side * 54), 0)
 		local long = wide * 1.24
-		d:box(wing * CFrame.new(0, -0.05, 0), Vector3.new(0.66 * size, 0.06, long + 0.34 * size), C.ink, 1, "smooth")
-		d:box(wing, Vector3.new(0.4 * size, 0.08, long), color, 1, "neon")
+		d:box(wing * CFrame.new(0, -0.05, 0), Vector3.new(0.98 * size, 0.06, long + 0.44 * size), C.ink, 1, "smooth")
+		d:box(wing, Vector3.new(0.56 * size, 0.08, long), color, 1, "neon")
 	end
 end
 
--- Arrows that run toward the goal. They stand in the world, so walking does not drag them along. Near the player
--- they are wide, because from the usual camera the player's own back hides whatever lies straight ahead.
-local function arrows(d: any, from: Vector3, to: Vector3, now: number, alpha: number)
-	local far = apart(from, to)
-	local way = Vector3.new(to.X - from.X, 0, to.Z - from.Z).Unit
+-- Arrows that run toward the goal, around every corner of the path. They stand in the world, so walking does not drag them
+-- along. Near the player they are wide, because from the usual camera the player's own back hides whatever lies straight ahead.
+local function arrows(d: any, from: Vector3, now: number, alpha: number)
+	local far, last = 0, from
+	local ends: { number }, ways: { Vector3 } = {}, {} -- how long the way is up to each corner, and where it leads there
+	for i, to in path do
+		local leg = Vector3.new(to.X - last.X, 0, to.Z - last.Z)
+		far += leg.Magnitude
+		ends[i], ways[i] = far, if leg.Magnitude > 0.01 then leg.Unit else Vector3.zAxis
+		last = to
+	end
 	local gap = if Painter.low then GAP * 1.6 else GAP
 	local flow = now * FLOW % gap
-	local last = from
+	local corner = 1
+	last = from
 	for i = 0, math.floor(SEEN / gap) + 1 do
 		local s = i * gap + (far - flow) % gap
 		if s > math.min(far - 3, SEEN) then
 			break
 		end
-		last = ground(from + way * s, last.Y)
+		while s > ends[corner] do
+			corner += 1
+		end
+		local way = ways[corner]
+		last = ground(path[corner] - way * (ends[corner] - s), last.Y)
 		local fade = alpha * math.clamp(s / 1.4, 0, 1) * math.clamp((SEEN - s) / 12, 0, 1) * math.clamp((far - 3 - s) / 3, 0, 1)
 		local beat = 0.5 + 0.5 * math.cos((s - now * 16) * 0.32)
 		local wide = SLIM + (WIDE - SLIM) * math.clamp(1 - s / 16, 0, 1)
-		arrow(d, laid(last, way, wide), wide, C.gold:Lerp(C.goldPale, beat * 0.7), math.sqrt(fade) * (0.88 + 0.12 * beat))
+		arrow(d, laid(last, way, wide), wide, FLAME:Lerp(C.goldPale, beat * 0.45), math.sqrt(fade) * (0.88 + 0.12 * beat))
 	end
 end
 
@@ -346,12 +380,12 @@ local function frame(dt: number)
 		if to and apart(at, to) > CLOSE and apart(at, to) < FAR and not (Library and Library.busy()) then
 			want = always or step ~= nil or now < showUntil
 			if want then
-				target = if Run.area then Run.way(at, to) else to
+				lead(at, to)
 			end
 		end
 	end
 	strength = math.clamp(strength + (if want then dt else -dt) * 3, 0, 1)
-	local goal = target
+	local goal = path[#path]
 	if strength <= 0 or not goal or not at then
 		layer:clear()
 		return
@@ -359,7 +393,7 @@ local function frame(dt: number)
 	layer:open()
 	local d = layer:draw()
 	if apart(at, goal) > 3 then
-		arrows(d, at, goal, now, strength)
+		arrows(d, at, now, strength)
 	end
 	beacon(d, goal, at, now, strength)
 	layer:close()

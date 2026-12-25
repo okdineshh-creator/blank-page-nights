@@ -65,11 +65,16 @@ local function install()
 		return { ArePaidRandomItemsRestricted = market.restricted }
 	end)
 	roblox.implementMethod("AnalyticsService", "LogOnboardingFunnelStepEvent", function() end)
-	-- auto-farm walks for the player: here they get there at 16 studs a second
+	-- auto-farm and the race walk for the player: here they get there at the speed of the body
+	local moved = {}
 	roblox.implementMethod("Player", "Move", function(self, way)
 		local root = self.Character and self.Character:FindFirstChild("HumanoidRootPart")
+		local human = self.Character and self.Character:FindFirstChildOfClass("Humanoid")
+		local now = Harness.sim.now
+		local dt = math.clamp(now - (moved[self.UserId] or 0), 0, 0.05)
+		moved[self.UserId] = now
 		if root and way.Magnitude > 0.1 then
-			root.CFrame += way.Unit * 16 / 20
+			root.CFrame += way.Unit * (if human then human.WalkSpeed else 16) * dt
 		end
 	end)
 	roblox.implementMethod("TeleportOptions", "SetTeleportData", function(self, data)
@@ -128,6 +133,7 @@ end
 function Harness.new(options)
 	options = options or {}
 	local sim = Sim.new("dist/game.rbxl", options)
+	Harness.sim = sim
 	install()
 	sim.game.JobId = options.jobId or "server-1"
 	sim.game.PlaceId = 1

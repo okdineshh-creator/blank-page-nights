@@ -47,6 +47,9 @@ local Run = {
 	cool = {} :: { [string]: { ready: number, length: number } }, auto = false,
 	centre = nil :: Vector3?, radius = 48, -- the circle that is fought in
 	inside = false, -- the player has stepped into it since the round began. The event "inside" says when
+	-- the speed run while it is on: { from = server time it began, waves = won in a row, x, z = where the player dashes to }
+	-- (no place while the next level is on its way)
+	race = nil :: { from: number, waves: number, x: number?, z: number? }?,
 }
 local origin = Vector3.zero -- enemy places arrive relative to this
 
@@ -144,7 +147,7 @@ local function addFoe(e: any)
 		boss = e.kind ~= "knight" and not e.small, rig = nil, state = Net.State.spawn, track = {}, hang = nil, color = color, act = nil,
 	}
 	foe.rig = spawnRig(foe, stand(foe.pos, foe.face))
-	foe.rig:play(if foe.boss then "intro" else "spawn")
+	foe.rig:play(if foe.boss and not (Run.race and Run.round and Run.round.known) then "intro" else "spawn")
 	local list = if e.kind == "swarm" then Run.small else Run.enemies
 	list[foe.id] = foe
 	if foe.boss then
@@ -458,6 +461,9 @@ local function clearAll()
 	if Fx then
 		Fx.clear()
 	end
+	if Stage then
+		Stage.clear() -- or the scene of an ultimate would keep the camera in the level that has just been left
+	end
 end
 
 -- A level begins, as a new run or in the middle of one.
@@ -473,10 +479,13 @@ function handle.enter(e)
 	Run.centre, Run.radius = origin, e.radius
 	Run.me = { hp = e.hp, max = e.max }
 	Run.auto = e.auto
+	if Run.race then
+		Run.race = { from = Run.race.from, waves = Run.race.waves }
+	end
 end
 -- The run is over. "leave" follows when the player is back in the lobby, after a fall three seconds later.
 function handle.over(e)
-	Run.gate, Run.barrier = nil, nil
+	Run.gate, Run.barrier, Run.race = nil, nil, nil
 	if e.how == "fell" then
 		Run.phase = "down"
 	end
@@ -489,10 +498,10 @@ function handle.leave(_)
 		Pose.fall(me, false)
 	end
 	clearAll()
-	Run.area, Run.phase, Run.round, Run.centre, Run.gate, Run.barrier = nil, "hub", nil, nil, nil, nil
+	Run.area, Run.phase, Run.round, Run.centre, Run.gate, Run.barrier, Run.race = nil, "hub", nil, nil, nil, nil, nil
 end
 function handle.gate(e)
-	Run.phase, Run.gate, Run.bonus = "gate", e, e.bonus
+	Run.phase, Run.gate, Run.bonus, Run.race = "gate", e, e.bonus, e.race
 	if not e.next then
 		Run.index, Run.count = e.index, e.count
 	end
@@ -505,7 +514,7 @@ function handle.barrier(e)
 end
 function handle.round(e)
 	clearFoes()
-	Run.round, Run.phase, Run.gate, Run.barrier, Run.inside = e, "fight", nil, nil, false
+	Run.round, Run.phase, Run.gate, Run.barrier, Run.inside, Run.race = e, "fight", nil, nil, false, e.race
 	Run.index, Run.count, Run.bonus = e.index, e.count, e.bonus
 	Run.centre, Run.radius = flat(e.x, e.z), e.radius
 end

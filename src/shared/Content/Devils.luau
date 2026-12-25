@@ -4,7 +4,7 @@
 -- Rows are like the ones in Content/Beasts, and these words are new:
 -- rank    the rank a beast has by itself, or "DEVIL". Its strength comes from there (Grind.Beast.power), not from the damage here
 -- rarity  how deep the ultimate goes (Kit/Depth): F E uncommon, D C rare, B A epic, S legendary, SS mythic
--- was     the animals of old saves that turn into this beast
+-- was     the ids of old saves that turn into this beast: animals, or a name it had before
 -- wild    how it fights as an enemy, for the areas that list it (Content/Areas, `wild`)
 -- chain   the attacks a devil goes through one after the other while it fights (basic is the first of them). cooldown there is
 --         the pause until the next one, warn the time from the start of the move to the blow, the same as `hit` in the clip.
@@ -113,7 +113,7 @@ return {
 			} },
 		},
 		{
-			id = "hivecrown", name = "Hivecrown", title = "The swarm that stands upright", element = "earth", rarity = "mythic", rank = "SS", area = "paperwood",
+			id = "hivecrown", name = "Hivecrown", title = "The swarm that stands upright", element = "earth", rarity = "mythic", rank = "SS", area = "paperwood", was = { "beelzebub" },
 			about = "You heard one fly and thought nothing of it. It was counting you",
 			basic = { id = "hivecrown.basic", name = "Here, There", shape = "bolt", speed = 90, damage = 1, warn = 0.5, cooldown = 1.4 },
 			special = { id = "hivecrown.special", name = "Two Stings", shape = "burst", radius = 12, count = 2, gap = 0.82, damage = 3.4, stun = 0.8, warn = 0.62, cooldown = 13 },

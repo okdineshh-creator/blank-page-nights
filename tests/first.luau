@@ -26,6 +26,22 @@ local function mark(name)
 	end
 end
 
+-- Roblox's chart of new players only makes sense if its steps are reached one after the other
+local People = sim:need("ServerScriptService/Server/Systems/People")
+local reached = 0
+local function steps(want, name)
+	local stats = People.get(sim.game:GetService("Players"):FindFirstChild("Newcomer")).profile.stats
+	local most, gap = 0, nil
+	for i = 1, 20 do
+		if stats["step" .. i] then
+			most = i
+			gap = gap or (if i > 1 and not stats["step" .. (i - 1)] then i - 1 else nil)
+		end
+	end
+	check(`Roblox's chart is at step {want} {name}`, most == want and not gap and most >= reached, `{most}, missing {gap}`)
+	reached = most
+end
+
 local function pass(seconds, until_)
 	local stop = clock + seconds
 	while clock < stop - 0.01 and not (until_ and until_()) do
@@ -111,12 +127,14 @@ check("it ends by itself", pass(30, function()
 	return Run.phase == "hub"
 end), Run.phase)
 mark("back in the lobby")
+steps(3, "after the opening fight")
 local clan = sim:need("ReplicatedStorage/Shared/Content").clans[1].name
 choose(clan)
 check("the clan is chosen", pass(5, function()
 	return State.view.clan ~= ""
 end))
 mark("clan chosen")
+steps(4, "after the clan")
 
 -- 2. along the gold line to the forge
 local forge = sign("forge")
@@ -156,6 +174,7 @@ pass(90, function()
 end)
 check("the first beast is born", next(State.view.beasts) ~= nil)
 mark("first beast")
+steps(5, "after the first beast")
 print(`           {next(State.view.beasts)}`)
 
 -- 3. to the barrier
@@ -181,6 +200,8 @@ for _ = 1, 20 do
 end
 check("the first barrier breaks", Run.phase == "fight", Run.phase)
 mark("first barrier broken")
+pass(TAP)
+steps(6, "after the first barrier")
 check("no errors", #sim.errors == 0, sim.errors[1])
 
 check("first spell within 20 seconds", (marks["first spell"] or 999) < 20, marks["first spell"])

@@ -2,6 +2,7 @@
 -- The 28 nights and playing with friends: gifts grow, a missed day loses nothing, nobody gets two on one day, whatever a
 -- phone sends or a save holds, and nothing free ever touches the chance of a devil.
 -- Usage: tools/bin/lune run tests/daily
+local roblox = require("@lune/roblox")
 local Harness = require("./harness")
 local Sim = require("../tools/lune/sim")
 local check, done = Harness.checks("daily")
@@ -17,14 +18,21 @@ local function befriend(a, b)
 	friends[`{a}:{b}`], friends[`{b}:{a}`] = true, true
 end
 
--- one server with everything the checks need
-local function server(id)
-	local sim = Harness.server({ stores = stores, jobId = id, quiet = true, strict = false, flags = { IsStudio = false } })
+-- one server with everything the checks need. slow = Roblox takes a moment to say who is a friend
+local function server(id, slow)
+	local sim = Harness.new({ stores = stores, jobId = id, quiet = true, strict = false, flags = { IsStudio = false } })
+	if slow then
+		local module, places = sim.game:GetService("ServerScriptService").Server.Systems.Friends, nil
+		module.Source, places = string.gsub(module.Source, "return a:IsFriendsWithAsync", "task.wait(0.3)\n\t\t%0")
+		assert(places == 1, "the question to Roblox has moved")
+	end
 	sim.friends = setmetatable({}, { __index = function(_, pair)
 		asked += 1
 		assert(not silent, "Roblox does not answer")
 		return friends[pair]
 	end })
+	sim:start("ServerScriptService/Server")
+	sim:run(0.2)
 	local function shared(name)
 		return sim:need("ReplicatedStorage/Shared/" .. name)
 	end
@@ -314,18 +322,202 @@ do
 	a.sim:run(90)
 	check("it is asked again a little later", newer.friends == 1 and them.friends == 1, newer.friends)
 	asked = 0
-	a.sim:run(600)
+	a.sim:run(600, 0.25)
 	check("and nobody is asked for ever", asked == 0, asked)
 	silent = true
 	local never, last = a.join("Never", 32)
 	asked = 0
-	a.sim:run(1200)
+	a.sim:run(1200, 0.25)
 	check("if Roblox never answers, it stops asking", asked < 60 and last.friends == 0, asked)
 	silent = false
 	for _, player in { one, stranger, late, never } do
 		a.sim:leave(player)
 	end
 	a.sim:run(1)
+end
+
+-- ───────────── two servers, midnight and days away ─────────────
+do
+	local d, e = server("server-d"), server("server-e")
+	local MIDNIGHT = NOON + DAY / 2
+	local function pass(seconds) -- both live through the same seconds
+		for _ = 1, seconds * 2 do
+			d.sim:run(0.5)
+			e.sim:run(0.5)
+		end
+	end
+	local function clock(g, at)
+		g.Daily.now = function()
+			return at
+		end
+	end
+	local function stored(id)
+		for name, store in stores do
+			if not string.find(name, "board") and store["User_" .. id] then
+				return store["User_" .. id].data
+			end
+		end
+		return nil
+	end
+
+	-- the same player comes to a second server while the first one still holds the save
+	local one, here = d.join("Bo", 61)
+	d.ask(one, "Night")
+	local twin = e.sim:join("Bo", 61)
+	for _ = 1, 4 do
+		pass(1)
+		e.send(twin, "Night")
+	end
+	check("a save is open on one server only, the other one gives nothing", here.profile.daily.n == 1 and e.me(twin) == nil)
+	d.sim:leave(one)
+	pass(9)
+	e.ask(twin, "Ready")
+	e.ask(twin, "Night")
+	local there = e.me(twin)
+	check("and then it knows that today's gift is taken", there ~= nil and there.profile.daily.n == 1)
+	e.sim:leave(twin)
+
+	-- a server stops dead right after the gift, before anything is saved, and wakes up again much later
+	local two, asleep = d.join("Cy", 62)
+	d.sim:run(100, 0.25) -- long enough for one save
+	local gift = Rules.gift(asleep.profile, 1)
+	local had = asleep.profile.loot[gift.piece] or 0
+	d.ask(two, "Night")
+	check("the gift is taken but not saved yet", asleep.profile.daily.n == 1 and stored(62).daily.n == 0)
+	e.sim:run(400, 0.25)
+	local again, awake = e.join("Cy", 62)
+	e.ask(again, "Night")
+	e.ask(again, "Night")
+	check("what was never saved can be taken once more, and only once", awake.profile.daily.n == 1 and awake.profile.loot[gift.piece] == had + gift.pieces, awake.profile.daily.n)
+	d.sim:run(30)
+	e.sim:leave(again)
+	e.sim:run(3)
+	check("the first server wakes up and writes nothing over it", stored(62).daily.n == 1 and stored(62).loot[gift.piece] == had + gift.pieces)
+
+	-- two clocks are never quite the same: here the new day has begun, over there it has not
+	clock(d, MIDNIGHT + 2)
+	clock(e, MIDNIGHT - 5)
+	local early = d.join("Ed", 63)
+	d.ask(early, "Night")
+	d.sim:leave(early)
+	pass(3)
+	local late, person = e.join("Ed", 63)
+	local p = person.profile
+	e.ask(late, "Night")
+	clock(e, MIDNIGHT + 1)
+	e.ask(late, "Night")
+	check("a server whose clock is a little behind gives no second gift", p.daily.n == 1, p.daily.n)
+
+	-- midnight
+	p.daily = { n = 1, last = Rules.today(MIDNIGHT), look = "" }
+	clock(e, MIDNIGHT + DAY - 1)
+	e.ask(late, "Night")
+	local before = p.daily.n
+	clock(e, MIDNIGHT + DAY)
+	e.ask(late, "Night")
+	e.ask(late, "Night")
+	check("the day changes at midnight and not a second earlier", before == 1 and p.daily.n == 2, `{before} {p.daily.n}`)
+
+	-- one missed day, a whole week, more than a year
+	local day, fine = 1, true
+	for i, away in { 2, 8, 400 } do
+		day += away
+		clock(e, MIDNIGHT + day * DAY)
+		local next = Rules.gift(p, p.daily.n + 1)
+		local pieces = p.loot[next.piece] or 0
+		for _ = 1, 4 do
+			e.ask(late, "Night")
+		end
+		fine = fine and p.daily.n == 2 + i and next.night == 2 + i and p.loot[next.piece] == pieces + next.pieces
+	end
+	check("after a missed day, week or year the next gift in the row is waiting, one of it", fine, p.daily.n)
+
+	p.cleared = 40
+	local count = p.daily.n
+	e.ask(late, "Rebirth")
+	e.ask(late, "Night")
+	check("a rebirth keeps the row and brings no second gift", p.rebirths == 2 and p.daily.n == count, `{p.rebirths} {p.daily.n}`)
+	check("no errors on both servers", #d.sim.errors == 0 and #e.sim.errors == 0, d.sim.errors[1] or e.sim.errors[1])
+end
+
+-- ───────────── a friend leaves in the middle of a fight ─────────────
+do
+	befriend(71, 72)
+	befriend(71, 73)
+	local f = server("server-f", true)
+	local sim, Runs = f.sim, f.system("Runs")
+	local hero, me = f.join("Hero", 71)
+	local ink, gain, loot = me.boosts.ink, me.boosts.gain, me.boosts.loot
+	local function bonus(n) -- exactly what n friends bring, and not a bit of health
+		local each = f.shared("Config").Friends.each * n
+		return me.friends == n and math.abs(me.boosts.ink - ink - each) < 1e-6 and math.abs(me.boosts.gain - gain - each) < 1e-6 and math.abs(me.boosts.loot - loot - each) < 1e-6
+	end
+	local pal, other = f.join("Pal", 72)
+	sim:run(1)
+	for _, person in { me, other } do
+		sim:spawn(function()
+			Runs.enter(person, 2)
+		end)
+		sim:run(3)
+		Runs.breakWall(person)
+		for _ = 1, 40 do
+			if person.run.phase == "fight" then
+				break
+			end
+			sim:run(0.25)
+		end
+	end
+	local run = me.run
+	check("both are fighting, with the bonus", run.phase == "fight" and other.run.phase == "fight" and bonus(1), `{run.phase} {other.run.phase} {me.friends}`)
+	local fighter, piece = run.fight.fighters[71], f.Loot.piece(1, 2)
+	me.profile.bag[piece] = 3
+	fighter.hp = fighter.max * 0.6
+	local hp, index, power = fighter.hp, run.index, me.stats.power
+	sim:leave(pal)
+	check("the friend leaves: the bonus goes at once", bonus(0), me.friends)
+	check("the fight does not notice", me.run == run and run.phase == "fight" and run.index == index and fighter.hp == hp and me.stats.power == power, `{run.phase} {fighter.hp} of {hp}`)
+	check("what is in the bag stays", me.profile.bag[piece] == 3)
+	local waves = me.profile.waves
+	for _ = 1, 60 do
+		if run.phase ~= "fight" then
+			break
+		end
+		fighter.hp = fighter.max
+		for _, foe in run.fight.foes do
+			foe.hp = math.min(foe.hp, 1)
+		end
+		hero.Character.HumanoidRootPart.CFrame = roblox.CFrame.new(run.fight.x, 3, run.fight.z)
+		sim:run(0.5)
+	end
+	check("and the round can be won", me.run == run and me.profile.waves == waves + 1, `{run.phase} {me.profile.waves}`)
+	pal = f.join("Pal", 72)
+	sim:run(1)
+	check("a friend who comes back counts once", bonus(1), me.friends)
+
+	-- Roblox takes a moment to answer, and at every possible moment of that somebody is gone again
+	befriend(72, 73)
+	for wait = 0, 14 do
+		local short = sim:join("Short", 73)
+		sim:run(wait * 0.05)
+		sim:leave(short)
+	end
+	sim:run(5)
+	check("a friend who is gone before the answer comes leaves nothing behind", bonus(1) and #f.system("View").build(me).company == 1, me.friends)
+	local wrong = nil
+	for wait = 0, 14 do
+		local short = sim:join("Short", 73)
+		sim:run(wait * 0.05)
+		sim:leave(pal)
+		sim:run(1)
+		if f.me(short).friends ~= 1 or not bonus(1) then
+			wrong = wrong or `{wait * 0.05} s: {f.me(short).friends} {me.friends}`
+		end
+		sim:leave(short)
+		pal = sim:join("Pal", 72)
+		sim:run(1)
+	end
+	check("nor does one who was here first and goes while Roblox is being asked", wrong == nil and bonus(1), wrong or me.friends)
+	check("no errors when friends come and go", #sim.errors == 0, sim.errors[1])
 end
 
 -- ───────────── the rarest beasts of all ─────────────
@@ -523,7 +715,7 @@ do
 
 	-- the test tab in Studio makes the next gift ready on the same day: the sky comes back by itself, look after look
 	local worn = {}
-	sim:run(60) -- the quiet minute after the fall
+	sim:run(60, 0.1) -- the quiet minute after the fall
 	for week = 1, 4 do
 		p.daily.n, p.daily.last = week * 7 - 1, 0
 		g.People.changed(person)
@@ -538,6 +730,46 @@ do
 	check("a gift that is ready again opens the sky again", table.concat(worn, " ") == "pages ribbons stars dawn", table.concat(worn, " "))
 	sim:run(6)
 	check("and after it was taken the sky stays closed", not sky())
+
+	-- midnight comes while the sky is open, to a phone whose clock is two seconds ahead of the server's
+	local clocks, noon = fakes.Daily.Workspace, g.Daily.now
+	local usual, midnight = clocks.GetServerTimeNow, NOON + DAY / 2 + g.day * DAY
+	local server = midnight - 1
+	g.Daily.now = function()
+		return server
+	end
+	clocks.GetServerTimeNow = function()
+		return server + 2
+	end
+	p.daily.n, p.daily.last = 2, Rules.today(server)
+	g.People.changed(person)
+	sim:run(5)
+	check("midnight turns the sky to the next gift by itself", sky() ~= nil and find(sky(), "Gold") ~= nil and string.find(words(sky()), "Night 3") ~= nil, words(sky()))
+	press(sky(), "Gold")
+	sim:run(1)
+	check("a second too early the server gives nothing", p.daily.n == 2)
+	server = midnight + 1
+	sim:run(5)
+	press(sky(), "Gold")
+	press(sky(), "Gold")
+	sim:run(2)
+	check("a moment later the same button gives it, once", p.daily.n == 3, p.daily.n)
+	press(sky(), "Close")
+	g.day += 1
+	g.Daily.now, clocks.GetServerTimeNow = noon, usual
+
+	-- home after a week: first the pay for the time away, then the gift
+	sim:run(12) -- the last gift is saved by now: a save collects that pay by itself
+	g.day += 7
+	person.offline = { seconds = 7 * DAY, ink = 5, power = 5 }
+	g.People.changed(person)
+	sim:run(8)
+	check("the pay for the time away comes first", not sky())
+	Actions.claimOffline()
+	sim:run(8)
+	check("then the next gift in the row, after seven missed days", sky() ~= nil and string.find(words(sky()), "Night 4") ~= nil, words(sky()))
+	press(sky(), "Close")
+
 	p.daily.n, p.daily.look = 7, "pages"
 	player:SetAttribute("Halo", "pages")
 	g.People.changed(person)
@@ -593,7 +825,8 @@ do
 	local function fresh(answer)
 		may = answer
 		sim.modules[module] = nil
-		screen:FindFirstChild("Company"):Destroy()
+		local old = screen:FindFirstChild("Company")
+		old.Name, old.Enabled = "Old", false -- it still listens, so it can't be destroyed
 		sim:need(path).build({ add = function(_, thing)
 			return thing
 		end }, UI)
@@ -622,6 +855,15 @@ do
 	check("but a moment later", friendsBox().Position == rest)
 	sim:run(11)
 	check("and it goes again by itself", friendsBox().Position == away)
+	friend = g.join("Finn", 52)
+	Runs.say(person, "captain", {})
+	sim:run(7)
+	check("after the next captain the friend is in the row", friendsBox().Position == rest and find(friendsBox(), "Friend") ~= nil)
+	sim:leave(friend)
+	sim:run(1)
+	check("the friend leaves in the middle of the run: the face goes, the run goes on", find(friendsBox(), "Friend") == nil and Run.area ~= nil and person.run ~= nil and person.friends == 0)
+	sim:run(11)
+	check("and the row goes as always", friendsBox().Position == away)
 	check("nobody is asked twice", invites == 1)
 	Actions.leave()
 	sim:run(1)

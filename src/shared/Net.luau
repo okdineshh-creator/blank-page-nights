@@ -64,6 +64,7 @@ Net.Settings = { -- allowed values
 	tutorial = { "new", "done" }, -- the steps of the first run
 	bookAuto = { "on", "off" }, -- the grimoire fights by itself
 	beastAuto = { "on", "off" }, -- and so does the beast
+	race = { "on", "off" }, -- far ahead of a level nobody waits at a wall, see Rules/Race
 	robe = { "on", "off" }, -- the robe and cape over your own clothes
 }
 

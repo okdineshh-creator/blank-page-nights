@@ -143,6 +143,12 @@ passDone(live, ben, "doubleXp", true)
 live:run(2)
 check("a real pass is given", Boosts.owns(b.profile, "doubleXp") and b.boosts.timesGain == 2)
 check("and not sold again", live:need("ServerScriptService/Server/Systems/Shop").sale(b).doubleXp == nil)
+passDone(live, ben, "vip", true)
+live:run(1)
+passDone(live, ben, "doubleInk", true) -- while Roblox still books the first one
+market.owned[`2 {numbers.vip}`], market.owned[`2 {numbers.doubleInk}`] = true, true
+live:run(8)
+check("two passes paid one right after the other both arrive", Boosts.owns(b.profile, "vip") and Boosts.owns(b.profile, "doubleInk"))
 market.owned[`3 {numbers.everything}`] = true
 local _, c = start(live, "Cat", 3)
 check("a pass bought on the website works on joining", Boosts.owns(c.profile, "vip") and Boosts.owns(c.profile, "doubleInk") and Boosts.allySlots(c.profile) == 4)

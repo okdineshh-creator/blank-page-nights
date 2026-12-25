@@ -20,7 +20,7 @@ end
 -- farm day and night for months still fit into a save. Waves and training stations both use this.
 function Economy.far(n: number): number
 	local P = Config.Pay
-	return math.min(1, P.far / n) * math.min(1, P.deep / n) ^ 1.5
+	return math.min(1, P.far / n) * math.min(1, P.deep / n) ^ 1.5 * math.min(1, P.last / n) ^ 4
 end
 
 -- The share of its recommended power that a wave of level n pays.

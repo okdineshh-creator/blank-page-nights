@@ -4,7 +4,7 @@
 
 local Config = {}
 
-Config.Version = "0.12.0"
+Config.Version = "0.13.0"
 Config.StoreName = "BlankPageNights_v1"
 Config.MaxPlayers = 20 -- also set in Studio: Game Settings > Places > Max players
 
@@ -147,12 +147,20 @@ Config.Steps = {
 -- The way through the four circles of an area: 1 middle, 2 left, 3 right, 4 far. Captains wait in the far one.
 Config.Path = { 1, 3, 1, 2, 1, 3, 1, 4 }
 
--- Enemies follow the player, so no round is a walk and none is a wall. Rules/Adapt
+-- Enemies have a fixed strength, so growing stronger is felt. Only somebody weaker gets help. Rules/Adapt
 Config.Adapt = {
-	up = 0.35, most = 2.5, -- somebody stronger than a round asks for meets enemies (how much stronger) ^ up times as strong
-	beast = 1, -- a beast counts for that at most as much as the book itself, so a devil stays far ahead of everything
 	down = 0.3, least = 0.75, -- somebody weaker meets softer ones
 	fall = 0.1, floor = 0.6, -- every fall in the same round takes this much off, down to this share
+}
+
+-- The speed run of a player who is far ahead, see Rules/Race
+Config.Race = {
+	ahead = 4, -- so many times as strong as the next round asks for: from here on nobody waits at a wall
+	flight = 0.24, -- a blow needs at most this many seconds to get there
+	enter = 0.2, -- enemies and bosses are there this fast
+	onward = 0.2, -- from the last wall of a level into the next level
+	show = 1.4, -- a boss that you have not beaten yet may show itself for this long
+	speed = 84, -- studs a second between two circles, a player walks 20
 }
 
 -- The walls of an area, by the circle they lead into; 5 is the way on to the next level. face = the way in, 0 is toward -z.
@@ -174,6 +182,7 @@ Config.Pay = {
 	born = 0.35, -- power comes faster after rebirths: (1 + rebirths) ^ this
 	far = 18, -- above this level a wave gives far / level of that share: the climb never ends, it only takes longer
 	deep = 200, -- above this level the climb slows down once more, see Economy.far. A day and a night of farming get here
+	last = 450, -- above this level it slows down for good. Who keeps their power through rebirths would be at the end of all numbers in two days
 	pace = 0.06, -- waves worth of pay a fighting player wins per second, for training and offline pay
 }
 

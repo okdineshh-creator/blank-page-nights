@@ -9,6 +9,7 @@ local Pay = require(script.Parent.Pay)
 local People = require(script.Parent.People)
 local Profiles = require(script.Parent.Profiles)
 local Runs = require(script.Parent.Runs)
+local Shop = require(script.Parent.Shop)
 
 type Person = People.Person
 
@@ -38,6 +39,9 @@ function Rebirth.go(person: Person)
 	local profile = person.profile
 	local run = person.run :: Runs.Run?
 	if not Economy.canRebirth(profile) then
+		return
+	elseif Shop.waiting(person.player, "keepPower") then -- or the power they have just paid to keep would be gone
+		Link.toast(person.player, "Your power is being saved, try again in a moment", "plain")
 		return
 	elseif run and run.phase ~= "gate" then
 		Link.toast(person.player, "Finish this fight first", "bad")

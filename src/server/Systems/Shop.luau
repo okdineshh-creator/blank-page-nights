@@ -27,7 +27,7 @@ local KEEP = 200 -- payments remembered for each player
 local RECHECK = { 0, 2, 4, 8, 15, 30 } -- seconds between questions while Roblox still books a new pass
 local studio = RunService:IsStudio()
 local free: { [Player]: boolean } = {} -- the rules of their country allow items that touch random rewards
-local asking: { [Player]: boolean } = {}
+local asking: { [Player]: { [string]: boolean } } = {} -- passes somebody has paid for while Roblox still books them
 local host: Person? = nil -- whose Power Party is on
 
 -- Can it be sold at all? Items without a number from Creator Hub only work in Studio.
@@ -144,12 +144,12 @@ local function owns(player: Player, item: Item): boolean
 end
 
 local function finished(player: Player, number: number, paid: boolean)
-	local item = byNumber("pass", number)
-	if not item or not paid or asking[player] then
+	local item, mine = byNumber("pass", number), asking[player] or {}
+	if not item or not paid or mine[item.id] then
 		return
 	end
-	asking[player] = true
-	for _, seconds in RECHECK do
+	asking[player], mine[item.id] = mine, true
+	for i, seconds in RECHECK do
 		task.wait(seconds)
 		local person = People.get(player)
 		if not person or Boosts.owns(person.profile, item.id) then
@@ -159,9 +159,16 @@ local function finished(player: Player, number: number, paid: boolean)
 			hand(person, item)
 			Profiles.soon(player)
 			break
+		elseif i == 1 then
+			Link.toast(player, `{item.name} is on its way`, "plain")
 		end
 	end
-	asking[player] = nil
+	mine[item.id] = false
+end
+
+-- Has this player paid for the pass while Roblox still books it?
+function Shop.waiting(player: Player, id: string): boolean
+	return asking[player] ~= nil and asking[player][id] == true
 end
 
 -- Passes bought on the website or on another day, and what this player's country allows.
