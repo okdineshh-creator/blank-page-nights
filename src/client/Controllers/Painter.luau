@@ -36,6 +36,7 @@ type Slot = {
 	key: string, thing: any, x: number, y: number, z: number, r: number, g: number, b: number, a: number, away: boolean, colors: any?,
 	extra: { any }?, -- the two ends of a ribbon
 	mat: string?, -- what it is made of: Paint.body corrects its colour. Neon inside a screen needs that not
+	pace: number?, -- how fast its particles fly, if not as usual
 }
 type Fields = {
 	low: boolean, home: Instance?, own: boolean, lists: { [string]: { Slot } }, used: { [string]: number },
@@ -299,6 +300,9 @@ local function hide(self: Layer, slot: Slot)
 	local pours = thing:FindFirstChildOfClass("ParticleEmitter")
 	if pours then
 		pours.Enabled = false -- what is in the air lives on where it is
+		if slot.pace then
+			slot.pace, pours.TimeScale = nil, 1
+		end
 	elseif thing:IsA("Beam") then
 		thing.Enabled = false
 	elseif thing:IsA("BasePart") then
@@ -708,6 +712,9 @@ function Layer.emit(self: Layer, kind: string, at: CFrame, size: Vector3, scale:
 	if not near(rate, slot.a) then
 		slot.a = rate
 		e.Rate = rate
+	end
+	if (slot.pace or 1) ~= Tempo.rate then -- while the first fight stands still, its sparks do too
+		slot.pace, e.TimeScale = Tempo.rate, Tempo.rate
 	end
 	sized(slot, size.X * self.scale, size.Y * self.scale, size.Z * self.scale)
 	local fresh = slot.away
