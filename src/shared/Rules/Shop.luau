@@ -55,7 +55,7 @@ function Shop.useful(profile: any, item: Item): boolean
 	if (item :: any).station then
 		return true -- one more for every level, Rules/Yard says for which
 	elseif (item :: any).heat then
-		return profile.forges > 0 and not Heat.free(profile) -- never while the last one still runs
+		return profile.forges > 0 and (profile.forgeFree or 0) >= 0 -- one more adds its time, but nothing comes after forever
 	elseif item.from and Levels.top(profile) < item.from then
 		return false -- nobody pays for something that would do nothing on their level
 	elseif item.limit and (profile.bought[item.id] or 0) >= item.limit then

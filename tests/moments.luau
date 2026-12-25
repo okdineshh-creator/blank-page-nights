@@ -71,6 +71,7 @@ local function smith(sim, name, id, loot)
 	sim:run(1)
 	person.profile.loot = loot or {}
 	person.profile.cleared = 3
+	person.profile.forgeFree = -1 -- the forge never cools down in here, see tests/heat
 	sim:run(6)
 	return player, person, person.profile
 end

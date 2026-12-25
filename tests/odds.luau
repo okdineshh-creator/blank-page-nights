@@ -42,21 +42,28 @@ end
 local function inside(name)
 	return player.PlayerGui:FindFirstChild(name, true)
 end
--- "12.5%" and everything that stands in the same row, for the leaf that is open
-local function leaf(out)
+-- "12.5%" and everything that stands in the same row, for the leaf that is open. Beside the forge the right side says what
+-- more luck would bring: "Gatewarden, New, 1,500%". Those rows go into ladder
+local function leaf(rows, ladder)
 	for _, side in { "First", "Second" } do
 		local box = inside(side)
 		local words = {}
 		for _, item in if box then box:GetChildren() else {} do
 			if item:IsA("TextLabel") then
-				if string.match(item.Text, "^[%d%.]+%%$") and #words >= 2 then
-					table.insert(out, { name = words[#words - 1], word = words[#words], share = tonumber(string.sub(item.Text, 1, -2)) })
+				local name, word = words[#words - 1], words[#words]
+				local share, each = string.match(item.Text, "^([%d%.]+)%%(.*)$")
+				if word == "New" or word == "Yours" then
+					table.insert(ladder, { name = name, luck = tonumber((string.gsub(item.Text, "[%%,]", ""))) or 0 })
+				elseif name and share and each == "" then
+					table.insert(rows, { name = name, word = word, share = tonumber(share) })
+				elseif name and share and each == " each" then -- "2 unknown devils, Devil, 0.005% each"
+					table.insert(rows, { name = "Unknown devil", word = word, share = tonumber(share) * tonumber(string.match(name, "^%d+")) })
 				end
 				table.insert(words, item.Text)
 			end
 		end
 	end
-	return out
+	return rows, ladder
 end
 -- opens the Details page of a place and reads all its leaves
 local function read(from)
@@ -64,7 +71,7 @@ local function read(from)
 	sim:run(0.2)
 	UI.open("chances", from)
 	sim:run(0.3)
-	local rows = leaf({})
+	local rows, ladder = leaf({}, {})
 	local of = nil
 	for _, item in player.PlayerGui:GetDescendants() do
 		of = of or (item:IsA("TextLabel") and string.match(item.Text, "^1 of (%d+)$"))
@@ -78,9 +85,9 @@ local function read(from)
 		end
 		Sim.signalOf(arrows[#arrows], "Activated"):Fire()
 		sim:run(0.2)
-		leaf(rows)
+		leaf(rows, ladder)
 	end
-	return rows
+	return rows, ladder
 end
 
 -- name -> percent. Two rows of the same name (a beast that comes with two ranks) stay apart by their word
@@ -134,8 +141,9 @@ local function forge(what, mix, charm, level)
 	for _, id in mix do
 		profile.loot[id] = 40
 	end
+	profile.forgeAt = 0 -- hot again, see tests/heat
 	fresh()
-	local rows = read("forge")
+	local rows, ladder = read("forge")
 	saw = {}
 	UI.close()
 	ask("Forge", mix, 1, charm or "none")
@@ -151,6 +159,16 @@ local function forge(what, mix, charm, level)
 	end
 	check(`{what}: one forge, one roll`, #saw == 1, #saw)
 	same(what, rows, real)
+	-- with exactly the luck the page names the beast it names comes, and with one percent less it does not
+	local wrong, each = nil, Mix.strength(1, mix, charm)
+	for i, step in ladder do
+		local there = Mix.sure(profile, mix, charm, step.luck / 100 / each)
+		local short = step.luck > 0 and Mix.sure(profile, mix, charm, (step.luck - 1) / 100 / each).rank == there.rank
+		if Content.beast[there.id].name ~= step.name or math.floor(there.from * 100 + 0.5) ~= step.luck or short or (i > 1 and step.luck >= ladder[i - 1].luck) then
+			wrong = `{step.name} for {step.luck}%, the server makes {there.id}`
+		end
+	end
+	check(`{what}: more luck brings what the page says`, wrong == nil and #ladder == (if charm == "ultra" then 2 else #Content.ranks), wrong or #ladder)
 	local devils = 0
 	for _, row in rows do
 		devils += if row.word == Content.devil.name or string.find(row.word, "From level") then row.share else 0
@@ -181,9 +199,33 @@ profile.ups["power.luck"] = 900
 check("the rite: 1 in 10", near(forge("five Devil Emblems", five("devilEmblem"), "lucky"), 10))
 profile.beasts.overlord = { star = 0, rank = "SS", level = 2, aspect = "bright" }
 check("the rite when one devil is already there: 1 in 10", near(forge("five Devil Emblems, one devil owned", five("devilEmblem"), "lucky"), 10))
+
+-- the item that keeps the forge hot makes some of 100 forges better, and never touches a devil
+local skip = Grind.Heat.skip
+local function better() -- the percent of S and of SS in the list of the last roll
+	local out = { S = 0, SS = 0 }
+	for _, one in saw[1] do
+		if not one.devil then
+			out[one.rank] = (out[one.rank] or 0) + one.units / Odds.Total * 100
+		end
+	end
+	return out
+end
+profile.ups["power.luck"], profile.kills, profile.bought.devilInk, profile.used.devilInk, profile.forgeFree = 0, 0, nil, nil, -1
+check("the Hot Forge: a devil stays 1 in 10,000", near(forge("scraps in the Hot Forge", five("scrap.2")), 0.01))
+check("and its text says how much S and SS it brings", better().S == skip.S and better().SS == skip.SS and string.find(Content.shopItem.hotForge.detail, `{skip.S}% S and {skip.SS}% SS`, 1, true) ~= nil, better().S)
+check("the Hot Forge on level 1: no devil", near(forge("scraps from level 1 in the Hot Forge", five("scrap")), 0))
+profile.ups["power.luck"] = 20
+check("where the emblems make an S already, only SS comes on top", near(forge("gems in the Hot Forge", five("gem.2")), 0.01) and better().SS == skip.SS and better().S > 98.9, better().SS)
+profile.ups["power.luck"] = 900
+check("and an SS stays an SS", near(forge("the best of all in the Hot Forge", five("gem.2")), 0.01) and better().S == 0 and near(better().SS, 99.99), better().SS)
+
 Harness.market.restricted = true
 Shop.join(person)
+profile.ups["power.luck"], profile.bought.devilInk = 0, 5
 check("where paid chances are forbidden: 1 in 10,000", near(forge("bought ink that does not count", five("horn.2")), 0.01))
+check("and the Hot Forge brings no S and no SS there", better().S == 0 and better().SS == 0)
+profile.forgeFree, profile.ups["power.luck"] = 0, 900
 
 -- ───────────── the stations ─────────────
 

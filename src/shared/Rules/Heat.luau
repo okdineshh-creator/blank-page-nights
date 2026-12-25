@@ -21,6 +21,12 @@ function Heat.free(profile: any, now: number?): boolean
 	return till < 0 or till > clock(now) or not Grind.Forge.sure
 end
 
+-- How many seconds this row rests: less for a new player's first rows. more = beasts that are not counted yet
+function Heat.rest(profile: any, more: number?): number
+	local beasts = (profile.forges or 0) - 1 + (more or 0) -- the sure first one does not count
+	return H.first[math.ceil(math.max(1, beasts) / H.row)] or H.rest
+end
+
 -- How many beasts can be forged now, and the seconds until the whole row is back.
 function Heat.left(profile: any, now: number?): (number, number)
 	if Heat.free(profile, now) then
@@ -30,17 +36,18 @@ function Heat.left(profile: any, now: number?): (number, number)
 	return if wait > 0 then math.max(0, H.row - profile.forgeRow) else H.row, wait
 end
 
--- So many beasts have just been forged.
+-- So many beasts are being forged. Comes before profile.forges counts them.
 function Heat.use(profile: any, n: number, now: number?)
 	if not Heat.free(profile, now) then
 		profile.forgeRow = H.row - Heat.left(profile, now) + n
-		profile.forgeAt = clock(now) + H.rest
+		profile.forgeAt = clock(now) + Heat.rest(profile, n)
 	end
 end
 
--- The item has been bought.
+-- The item has been bought. One more while it still runs adds its time.
 function Heat.buy(profile: any, now: number?)
-	profile.forgeFree = if H.skip.hours == math.huge then -1 else clock(now) + H.skip.hours * 3600
+	local till = profile.forgeFree or 0
+	profile.forgeFree = if till < 0 or H.skip.hours == math.huge then -1 else math.max(clock(now), till) + H.skip.hours * 3600
 	profile.forgeRow, profile.forgeAt = 0, 0
 end
 

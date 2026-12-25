@@ -34,6 +34,7 @@ local host: Person? = nil -- whose Power Party is on
 function Shop.sells(person: Person, item: Item): boolean
 	local real = item.productId > 0 or studio
 	return Flags.on("shop") and real and (not item.random or Shop.random(person.player))
+		and (not (item :: any).heat or Flags.on("forgeRest")) -- nobody pays for skipping a rest that is switched off
 end
 
 -- id -> true for everything this player can buy. The shop page leaves out the stations: those are sold where they stand.
