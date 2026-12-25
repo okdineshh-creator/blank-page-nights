@@ -594,7 +594,7 @@ for _, id in Ranks.devils do
 	local c, deep = look.color, look.deep
 	Set.BookPaints[look.paint] = {
 		stone = coat(COAL:Lerp(deep, 0.25)), stoneDark = coat(c:Lerp(COAL, 0.55), true), stoneTrim = coat(c:Lerp(COAL, 0.5)), cover = coat(COAL:Lerp(deep, 0.35)), ribbon = coat(c),
-		page = coat(Color3.fromHex("CDBFB0"):Lerp(c, 0.1)), pageShade = coat(Color3.fromHex("86766E"):Lerp(deep, 0.2)), pageEdge = coat(deep:Lerp(COAL, 0.2)),
+		page = coat(if look.ink then look.page:Lerp(COAL, 0.12) else Color3.fromHex("CDBFB0"):Lerp(c, 0.1)), pageShade = coat(if look.ink then look.old:Lerp(COAL, 0.3) else Color3.fromHex("86766E"):Lerp(deep, 0.2)), pageEdge = coat(deep:Lerp(COAL, 0.2)),
 		gold = coat(c:Lerp(COAL, 0.4)), goldDeep = coat(c:Lerp(COAL, 0.68)), ink = coat(deep:Lerp(COAL, 0.4)),
 	}
 	Set.BurnPaints[look.paint] = {

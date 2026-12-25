@@ -151,7 +151,8 @@ local function winner(pen: Pen, show: any, info: Info)
 	local tone = win.tone
 	Pieces.seal(pen, left + 14, top + 5, 29, { main = tone.main, deep = tone.deep, sign = C.white }, a)
 	Pieces.sign(pen, if win.devil then "devil" elseif win.element == "ink" then "inkMagic" else win.element, left + 14, top + 3.6, 16, C.white, tone.main, tone.light, a)
-	pen:text(left + 36, top + 4.5, win.what, { size = 18, color = tone.light:Lerp(C.white, 0.25), alpha = a, align = -1 })
+	local small = Pieces.fit(win.what, 18, room - (if win.isNew then 86 else 36)) -- the title of a devil can be long, and "New" stands behind it
+	pen:text(left + 36, top + 4.5, win.what, { size = small, color = tone.light:Lerp(C.white, 0.25), alpha = a, align = -1 })
 
 	-- name
 	local big = lerp(1.32, 1, Ease.outCubic(at(t, 0.08, 0.34)))
@@ -243,7 +244,7 @@ local function winner(pen: Pen, show: any, info: Info)
 	if s > 0 then
 		if win.isNew then
 			local pop = Ease.back(s)
-			sticker(pen, left + wide(win.what, 18) + 64, top + 4, "New", 16 * math.max(0.1, pop), C.goldPale, s, 5)
+			sticker(pen, left + wide(win.what, small) + 64, top + 4, "New", 16 * math.max(0.1, pop), C.goldPale, s, 5)
 		else
 			local low = top + 250 + lower
 			local words, from = "", left

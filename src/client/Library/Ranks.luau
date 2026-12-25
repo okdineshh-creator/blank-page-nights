@@ -33,7 +33,7 @@ Ranks.devil = { id = "devil", name = "Devil", color = if Content.devil then Cont
 
 -- The great devils. Each comes in colours of its own and under its own sign, and the whole library turns to them.
 -- sign: fire, feather (the moon and dark feathers), scale (serpents), blade (a fan of burning blades),
--- window (lit windows in the dark, and rooms inside of rooms).
+-- window (lit windows in the dark, and rooms inside of rooms). The signs of the ten in black and white are in Ten.luau.
 export type Look = {
 	id: string,
 	paint: string, -- the coat of the shelves
@@ -44,6 +44,12 @@ export type Look = {
 	haze: Color3, -- its light where it fills the whole hall: never so bright that the dark shape in front of it drowns
 	sign: string,
 	title: string,
+	mark: Color3, -- its eyes in the dark
+	crack: { Color3 }?, -- the cracks in the floor, dark to bright, if they are not simply made of its light
+	red: Color3?, -- the one colour some of the ten have, only for what their own sign draws with it
+	ink: boolean, -- one of the ten: nothing around it has a colour, except for that red
+	page: Color3, -- torn paper around it, new and old
+	old: Color3,
 }
 local DEVILS: { [string]: { string } } = {
 	overlord = { "FF3B1F", "FFD9A8", "FFA63D", "4A0A08", "fire", "Lord of Hellfire" },
@@ -52,6 +58,22 @@ local DEVILS: { [string]: { string } } = {
 	naberius = { "4A66FF", "CBD8FF", "869FFF", "0E1236", "window", "Keeps the smallest room" },
 	adramelech = { "FFAE2B", "FFF8E2", "FFE28A", "4A2A06", "blade", "The Sun Chancellor" },
 }
+-- The ten devils in black and white, by their ids. Red is allowed in the few places that the person named and nowhere else:
+-- eyes = it looks at you in red, cracks = the floor breaks red, red = something of its own is red (the second hand, the ember, the mouth)
+local TEN: { [string]: { sign: string, red: boolean?, eyes: boolean?, cracks: boolean? } } = {
+	deadweight = { sign = "weight", red = true, eyes = true, cracks = true },
+	halfpast = { sign = "clock", red = true },
+	strikethrough = { sign = "cut", red = true, eyes = true, cracks = true },
+	quillflock = { sign = "feather" },
+	bottomwell = { sign = "well" },
+	rimejaw = { sign = "ice" },
+	snuffwick = { sign = "wick", red = true },
+	blockquote = { sign = "cube" },
+	proofglare = { sign = "gaze", red = true, eyes = true },
+	lastword = { sign = "letter", red = true },
+}
+local PALE = { color = Theme.hex("BCBCC6"), hot = Theme.hex("FAFAFC"), flame = Theme.hex("E2E2E8"), deep = Theme.hex("1B1B21"), red = Theme.hex("F0182F") }
+local REDCRACK = { Theme.hex("40060C"), Theme.hex("B41224"), PALE.red, Theme.hex("F67482") }
 -- a devil that has no entry yet goes by its element
 local SIGNS: { [string]: string } = { fire = "fire", earth = "scale", water = "scale", storm = "blade", glass = "blade", frost = "feather", air = "feather", ink = "feather", sound = "blade", paper = "feather" }
 local FILL = 0.46 -- how bright the light of the hall may be, 0 to 1
@@ -67,11 +89,20 @@ function Ranks.look(id: string): Look
 	if looks[id] then
 		return looks[id]
 	end
-	local own, beast = DEVILS[id], Content.beast[id]
+	local own, ten, beast = DEVILS[id], TEN[id], Content.beast[id]
+	local page, old = Theme.Color.parchment, Theme.Color.oldPage
 	local look: Look
 	if own then
-		local color, deep = Theme.hex(own[1]), Theme.hex(own[4])
-		look = { id = id, paint = "devil" .. id, color = color, hot = Theme.hex(own[2]), flame = Theme.hex(own[3]), deep = deep, haze = hazeOf(color, deep), sign = own[5], title = own[6] }
+		local color, hot, deep = Theme.hex(own[1]), Theme.hex(own[2]), Theme.hex(own[4])
+		look = {
+			id = id, paint = "devil" .. id, color = color, hot = hot, flame = Theme.hex(own[3]), deep = deep, haze = hazeOf(color, deep), sign = own[5], title = own[6],
+			mark = color:Lerp(hot, 0.3), ink = false, page = page, old = old,
+		} :: Look
+	elseif ten then
+		look = {
+			id = id, paint = "devil" .. id, color = PALE.color, hot = PALE.hot, flame = PALE.flame, deep = PALE.deep, haze = hazeOf(PALE.color, PALE.deep), sign = ten.sign, title = "Devil",
+			mark = if ten.eyes then PALE.red else PALE.flame, crack = if ten.cracks then REDCRACK else nil, red = if ten.red then PALE.red else nil, ink = true, page = PALE.flame, old = PALE.color:Lerp(PALE.deep, 0.3),
+		} :: Look
 	else
 		local element = beast and beast.element or "fire"
 		local tone = Content.element[element] or Content.element.fire
@@ -79,7 +110,8 @@ function Ranks.look(id: string): Look
 		look = {
 			id = id, paint = "devil" .. id, color = tone.main, hot = tone.light:Lerp(Theme.Color.white, 0.5), flame = tone.light, deep = deep, haze = hazeOf(tone.main, deep),
 			sign = SIGNS[element] or "fire", title = `Devil of {string.lower(tone.name)}`,
-		}
+			mark = tone.main:Lerp(tone.light:Lerp(Theme.Color.white, 0.5), 0.3), ink = false, page = page, old = old,
+		} :: Look
 	end
 	if beast and type(beast.title) == "string" then
 		look.title = beast.title

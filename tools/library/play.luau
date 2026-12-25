@@ -5,6 +5,7 @@
 --          forge = first long usual quick (first = four bowls and nothing goes on by itself; opens = seconds of the two taps on the lid), lean = element, factor = 1.1, errors = { seconds off for each blow }, pump = seconds between two breaths, still = nobody taps,
 --          calls = { { 0.4, "lift", 2 }, { 0.7, "move", 0.5, 0.4 }, ... } starts with the open forge: what the screens do to its handle (Handle.luau) and when,
 --                  places as shares of the screen. { 6, "reveal" } lights the fire; without it that happens 0.25 s after { t, "strain", 1 },
+--          like = { "deadweight", "naberius", "Deadweight", "its title" } shows a devil that is not built yet in the body of another one,
 --          count = { before = 7, after = 6, most = 10 } the counter in the corner (the game shows none since beasts are forged),
 --          sounds = a file for everything that is heard: mix.py lays it under the film,
 --          studio = true draws it as Studio should show it (Canvas.luau works that out). Without it the picture is the plan that Studio has to match,
@@ -24,6 +25,15 @@ local plan = serde.decode("json", fs.readFile(args[1]))
 local sim = Sim.new("dist/library.rbxl", { quiet = false })
 local Kit = sim:need("ReplicatedStorage/Shared/Kit")
 local Content = sim:need("ReplicatedStorage/Shared/Content")
+if plan.like then -- a devil that has no body yet comes in that of another one
+	local id, other = plan.like[1], plan.like[2]
+	local row = table.clone(Content.beast[other])
+	row.id, row.name, row.title = id, plan.like[3] or id, plan.like[4] or row.title
+	Content.beast[id] = row
+	local body = roblox.Instance.new("ModuleScript")
+	body.Name, body.Parent = id, sim.game:GetService("ReplicatedStorage").Shared.Looks.Beasts
+	sim.modules[body] = { value = sim:need("ReplicatedStorage/Shared/Looks/Beasts/" .. other) }
+end
 local Library = "StarterPlayer/StarterPlayerScripts/Client/Library/"
 local Set = sim:need(Library .. "Set")
 local Show = sim:need(Library .. "Show")

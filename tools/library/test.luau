@@ -35,6 +35,15 @@ local function phone(options)
 	options = options or {}
 	local sim = Harness.server({ quiet = true, strict = false, flags = { touch = true }, viewport = options.viewport })
 	local game = sim.game
+	if options.open then -- a devil that is not built yet is open already, in the body of another one
+		local Content = sim:need("ReplicatedStorage/Shared/Content")
+		local row = table.clone(Content.beast.naberius)
+		row.id, row.name, row.title = options.open, "Not Built Yet", "Heavier than every page he has ever stood on"
+		Content.beast[row.id] = row
+		local body = roblox.Instance.new("ModuleScript")
+		body.Name, body.Parent = row.id, game:GetService("ReplicatedStorage").Shared.Looks.Beasts
+		sim.modules[body] = { value = sim:need("ReplicatedStorage/Shared/Looks/Beasts/naberius") }
+	end
 	local folder = game:GetService("ReplicatedStorage"):FindFirstChild(sim:need("ReplicatedStorage/Shared/Net").Folder)
 	local remotes = {}
 	for _, thing in folder:GetChildren() do
@@ -1003,6 +1012,66 @@ run("devil", function()
 	p.sim:run(1)
 	check("free after ten", not p.Library.busy())
 	p.same("after ten beasts", before)
+	errors(p)
+end)
+
+-- The ten devils in black and white. Their colours, and the show of one that has no grimoire and no body of its own yet
+run("ten devils", function()
+	local red = { deadweight = true, halfpast = true, strikethrough = true, quillflock = false, bottomwell = false, rimejaw = false, snuffwick = true, blockquote = false, proofglare = true, lastword = true }
+	local p = phone({ open = process.args[2] or "deadweight" })
+	local Ranks = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Ranks")
+	local function far(c)
+		return math.max(c.R, c.G, c.B) - math.min(c.R, c.G, c.B)
+	end
+	for id, may in red do
+		local look = Ranks.look(id)
+		local worst = 0
+		for _, name in { "color", "hot", "flame", "deep", "haze", "page", "old" } do
+			worst = math.max(worst, far(look[name]))
+		end
+		check(id .. ": black, grey and white", look.ink and worst < 0.05, worst)
+		check(id .. ": red only where the person wants it", (look.red ~= nil) == may and (may or far(look.mark) < 0.05 and look.crack == nil))
+	end
+	p.sim:run(3)
+	local before = p.look()
+	local box = watch(p)
+	local most, where = 0, ""
+	local Stage = p.sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Stage")
+	local real = Stage.frame
+	Stage.frame = function(self, show, ...)
+		real(self, show, ...)
+		if self.canvas.n > most and show.clock > 0.1 then
+			most, where = self.canvas.n, string.format("%s %.2f", show.phase, show.t)
+		end
+	end
+	for round, first in { true, false } do
+		local item = { kind = "beast", id = process.args[2] or "deadweight", rank = "DEVIL", devil = true, isNew = first, star = if first then 0 else 1 }
+		local result = Sim.copy(DEVIL)
+		result.first, result.items = first, { item }
+		p.reveal(result)
+		local seen, order, last = {}, {}, box.show
+		for _ = 1, 500 do
+			p.tap()
+			p.sim:run(0.1)
+			local phase = box.show ~= last and box.show.phase
+			if phase and not seen[phase] then
+				seen[phase] = true
+				table.insert(order, phase)
+			end
+			if p.words()["Continue"] then
+				break
+			end
+		end
+		check(`round {round}: without a grimoire it ends on its card`, string.find(table.concat(order, " "), "dread tear climb card", 1, true) and not seen.gift, table.concat(order, " "))
+		check(`round {round}: its name and its title`, p.words()["Not Built Yet"] and p.words()["Heavier than every page he has ever stood on"])
+		p.press("close")
+		p.sim:run(1.5)
+		check(`round {round}: free again`, not p.Library.busy())
+		p.same(`after round {round}`, before)
+	end
+	Stage.frame = real
+	print(string.format("  the scene of a devil in black and white: at most %d pieces (%s)", most, where))
+	check("light enough", most < 740, most)
 	errors(p)
 end)
 

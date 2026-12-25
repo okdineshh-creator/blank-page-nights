@@ -1670,6 +1670,7 @@ end
 local FIRES = { { -1.86, 52, 0.72 }, { -1.3, 46, 1.15 }, { -0.7, 52, 0.95 }, { 0.62, 52, 0.9 }, { 1.24, 46, 1.15 }, { 1.8, 52, 0.72 } } -- angle from the back, distance, size
 local MIST = { Theme.hex("FFF1D2"), Theme.hex("F3DDB4") }
 local HAZE = { Theme.hex("5A2416"), Theme.hex("2C1012") }
+local ASH = { Theme.hex("54545C"), Theme.hex("1C1C21") }
 
 local function clouds(self: Show, d: Draw, alpha: number)
 	local clock = self.clock
@@ -1696,6 +1697,7 @@ local function clouds(self: Show, d: Draw, alpha: number)
 		-- where a devil stands it burns low: the dark belongs to it
 		local tone = if self.win.order >= 4 then fireOf(self) else Blaze.fireTone
 		local far = if self.fallen then 0.45 else 1
+		local pale = self.fallen and self.win.look ~= nil and self.win.look.ink -- one of the ten: nothing here keeps a colour
 		for i, f in FIRES do
 			if not d.low or i % 3 ~= 0 then
 				local at3 = V3(sin(f[1]) * f[2], -23, cos(f[1]) * f[2])
@@ -1707,8 +1709,8 @@ local function clouds(self: Show, d: Draw, alpha: number)
 		shine(d, V3(-42, 16, 51), 38, tone.glow, 0.5 * alpha * (0.2 + 0.8 * far))
 		shine(d, V3(49, 2, 49), 34, tone.glow, 0.45 * alpha * (0.2 + 0.8 * far))
 		-- smoke lies on the lake of fire and climbs behind everything
-		d:emit("mist", CF(0, -17, 6), V3(100, 6, 90), 7, 2 * alpha, HAZE)
-		d:emit("embers", CF(0, -16, 0), V3(64, 8, 64), 2.2, 2.4 * alpha)
+		d:emit("mist", CF(0, -17, 6), V3(100, 6, 90), 7, 2 * alpha, if pale then ASH else HAZE)
+		d:emit("embers", CF(0, -16, 0), V3(64, 8, 64), 2.2, 2.4 * alpha, if pale then ASH else nil)
 		for i = if d.low then 3 else 1, if d.low then 4 else 5 do
 			local a = (i - 3) * 0.62 + 0.2 -- only behind the altar: in front one would hang before the camera
 			local top = V3(sin(a) * 33, 62, cos(a) * 33)
@@ -2458,7 +2460,7 @@ function Show.devil(self: Show, d: Draw, vessel: CFrame?)
 			if t < Devil.Crack + 0.12 then
 				d:emit("burst", CF(0, 16, z - 1), V3(2, 20, 1), 1.8, 1, Devil.tone(look).pour)
 			end
-			d:sparks(V3(0, 16, z - 1), t - Devil.Rip, { n = 24, seed = 43, color = PAGE, color2 = OLD, speed = 34, gravity = 14, drag = 1, size = 1.4, life = 1.4, kind = "box", mat = "smooth" })
+			d:sparks(V3(0, 16, z - 1), t - Devil.Rip, { n = 24, seed = 43, color = look.page, color2 = look.old, speed = 34, gravity = 14, drag = 1, size = 1.4, life = 1.4, kind = "box", mat = "smooth" })
 			d:light(V3(0, 14, z - 7), look.haze, 44, 2.6 * open)
 		end
 	end

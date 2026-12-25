@@ -285,11 +285,12 @@ function Overlay.box(self: Overlay, x: number, y: number, w: number, h: number, 
 		if not stroke then
 			local new = Instance.new("UIStroke")
 			new.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-			new.LineJoinMode = Enum.LineJoinMode.Miter
 			new.Parent = frame
 			item.stroke = new
 			stroke = new
 		end
+		-- a mitred line has square corners in Roblox, even around a circle
+		set(stroke :: UIStroke, last, "LineJoinMode", if style.round then Enum.LineJoinMode.Round else Enum.LineJoinMode.Miter)
 		set(stroke :: UIStroke, last, "Color", style.line)
 		set(stroke :: UIStroke, last, "Transparency", 1 - near(style.lineAlpha or 1))
 		set(stroke :: UIStroke, last, "Thickness", math.max(1, (style.width or 1) * k))

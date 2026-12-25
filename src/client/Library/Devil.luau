@@ -1,8 +1,8 @@
 --!strict
 -- What only a devil brings: eyes in the dark shelves, a tear in the air and the hands that open it, broken ground, the sun
 -- behind its back, what flies through the air around it, and the chains on its grimoire. Every great devil has a look of its
--- own (Ranks.look): hellfire, the moon and black feathers, serpents, a fan of burning blades, or windows at night.
--- Show.luau says when, this file says how it looks. No instances here.
+-- own (Ranks.look): hellfire, the moon and black feathers, serpents, a fan of burning blades, or windows at night. The ten in
+-- black and white have theirs in Ten.luau. Show.luau says when, this file says how it looks. No instances here.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Kit = require(Shared.Kit)
@@ -10,6 +10,7 @@ local Theme = require(Shared.Theme)
 local Bits = require(script.Parent.Bits)
 local Ranks = require(script.Parent.Ranks)
 local Set = require(script.Parent.Set)
+local Ten = require(script.Parent.Ten)
 
 local Ease, Blaze = Kit.Ease, Kit.Blaze
 type Draw = Kit.Draw
@@ -22,7 +23,6 @@ local at, lerp = Ease.at, Ease.lerp
 local along, glow, run = Kit.Draw.along, Bits.glow, Bits.run
 local WHITE = Theme.Color.white
 local BLACK, COAL, IRON = Theme.hex("07030A"), Theme.hex("1C1018"), Theme.hex("1A0D14")
-local PAGE, OLD = Theme.Color.parchment, Theme.Color.oldPage
 local BONE, GOLD = Theme.hex("D8CDBE"), Theme.hex("A8741E")
 
 local Devil = {}
@@ -54,7 +54,7 @@ function Devil.tone(look: Look): Fire
 			pour = { look.hot, look.flame, c, c:Lerp(BLACK, 0.5), deep:Lerp(BLACK, 0.5) },
 			core = { look.hot, look.flame, c, deep, BLACK },
 			glow = c,
-			vein = { deep, c, look.flame, look.hot },
+			vein = look.crack or { deep, c, look.flame, look.hot },
 		}
 	end
 	tones[look.id] = made
@@ -89,7 +89,7 @@ local function eye(d: Draw, cf: CFrame, w: number, lid: number, look: Look, side
 		d:ball(cf * ANG(0, 0, side * 0.3), V3(1.2, 0.26 * lid, 0.2) * w, look.hot, alpha)
 	else
 		local tilted = cf * ANG(0, 0, side * (if sign == "scale" then 0.5 else 0.36))
-		d:ball(tilted, V3(1, 0.54 * lid, 0.2) * w, look.color:Lerp(look.hot, 0.3), alpha)
+		d:ball(tilted, V3(1, 0.54 * lid, 0.2) * w, look.mark, alpha)
 		d:ball(tilted * CF(0, 0, -0.1 * w), V3(0.15, 0.48 * lid, 0.16) * w, BLACK, alpha, "smooth")
 	end
 end
@@ -126,10 +126,13 @@ function Devil.stare(d: Draw, root: CFrame, t: number, clock: number, look: Look
 	local x, y = lerp(0.95, 0, found) + sin(clock * 9) * 0.03, lerp(0.35, 0, found) * open
 	local mid = root * CF(0, 5.3, -3.05)
 	local color, hot, sign = look.color, look.hot, look.sign
+	local own = if look.ink then Ten.of(look).stare else nil
 	if sign ~= "window" then
 		d:ball(mid * CF(0, 0, 0.15), V3(6.1, 4.3 * open, 0.8), COAL, 1, "smooth")
 	end
-	if sign == "feather" then
+	if own then
+		own(d, mid, open, x, y, found, beat, clock, look)
+	elseif sign == "feather" then
 		d:ball(mid, V3(4.6, 4.5 * open, 0.9), color, 1)
 		d:ball(mid * CF(x * 0.7, y, -0.16), V3(3.7, 3.7 * open, 0.8), look.flame:Lerp(hot, 0.5), 1)
 		local wide = lerp(1.1, 1.9, found) + 0.5 * beat
@@ -233,9 +236,12 @@ end
 function Devil.tear(d: Draw, edge: Edge, wide: number, clock: number, look: Look, heat: number)
 	local color = look.color
 	local open = math.min(1, wide / 4)
-	local inside = BLACK:Lerp(color, 0.5 * heat)
+	local inside = BLACK:Lerp(color, (if look.ink then 0.2 else 0.5) * heat)
 	-- its light falls out into the dark
 	glow(d, V3(0, 21, edge.left[1].Z + 3), 25 + wide, color, (0.3 + 0.12 * heat) * open)
+	if look.ink and heat > 0.02 then -- grey would look like cardboard. Pale light stands in the hole instead
+		glow(d, V3(0, 17, edge.left[1].Z - 0.6), 6 + 1.6 * wide, look.color, 0.6 * heat * open)
+	end
 	for k = 1, edge.n do
 		local l0, l1, r0, r1 = edge.left[k], edge.left[k + 1], edge.right[k], edge.right[k + 1]
 		local mid, high = (l0 + l1 + r0 + r1) / 4, l1.Y - l0.Y
@@ -253,7 +259,7 @@ function Devil.tear(d: Draw, edge: Edge, wide: number, clock: number, look: Look
 				-- the air is a page: its torn edge curls towards you
 				local size = (1.6 + 2.6 * rand(k * 4.1 + side)) * open
 				local flap = CF((a + b) / 2 + V3(0, 0, -0.3)) * ANG(0, s * (0.9 + 0.25 * sin(clock * 3 + k)), (rand(k * 6.3 + side) - 0.5) * 0.5)
-				d:box(flap * CF(s * size * 0.5, 0, 0), V3(size, high * (0.75 + 0.4 * rand(k * 2.7)), 0.14), if k % 2 == 0 then PAGE else OLD, 1, "smooth")
+				d:box(flap * CF(s * size * 0.5, 0, 0), V3(size, high * (0.75 + 0.4 * rand(k * 2.7)), 0.14), if k % 2 == 0 then look.page else look.old, 1, "smooth")
 				d:box(flap * CF(s * 0.2, 0, -0.06), V3(0.7, high * 0.95, 0.16), BLACK, 1, "smooth")
 			end
 		end
@@ -272,8 +278,7 @@ function Devil.lurk(d: Draw, at3: Vector3, open: number, size: number, look: Loo
 end
 
 -- How each devil's hand is made: fingers, how thick, how long, the claw, and how far the knuckles stand out
-type Hand = { n: number, wide: number, long: number, claw: number, high: number, gap: number }
-local HANDS: { [string]: Hand } = {
+local HANDS: { [string]: Ten.Hand } = {
 	fire = { n = 4, wide = 1.6, long = 4, claw = 3.1, high = 2.4, gap = 2.15 },
 	feather = { n = 3, wide = 1.15, long = 4.4, claw = 4.4, high = 2.6, gap = 2.8 }, -- the talons of an owl
 	scale = { n = 4, wide = 1.35, long = 4.2, claw = 2.8, high = 2.1, gap = 2 },
@@ -285,8 +290,8 @@ function Devil.hands(d: Draw, edge: Edge, grip: number, clock: number, look: Loo
 		return
 	end
 	local sign = look.sign
-	local h = HANDS[sign] or HANDS.fire
-	local skin = if sign == "blade" then GOLD:Lerp(BLACK, 0.45) elseif sign == "feather" then BONE:Lerp(BLACK, 0.35) else COAL
+	local h = HANDS[sign] or (if look.ink then Ten.of(look).hand else nil) or HANDS.fire
+	local skin = if sign == "blade" then GOLD:Lerp(BLACK, 0.45) elseif sign == "feather" then (if look.ink then look.color else BONE):Lerp(BLACK, 0.35) else COAL
 	local mat = if sign == "blade" then "metal" else "smooth"
 	local function limb(a: Vector3, b: Vector3, w: number)
 		d:ball(along((a + b) / 2, b - a), V3(w, (b - a).Magnitude * 1.3, w), skin, 1, mat)
@@ -341,7 +346,12 @@ local function pane(d: Draw, cf: CFrame, w: number, h: number, look: Look, lit: 
 end
 
 -- What breaks through the page where it lands, high behind and nothing in front: feathers, plates of scale, blades or windows
-local function thorn(d: Draw, foot: Vector3, way: Vector3, long: number, look: Look, i: number)
+local function thorn(d: Draw, foot: Vector3, way: Vector3, long: number, look: Look, i: number, clock: number)
+	local own = if look.ink then Ten.of(look).thorn else nil
+	if own then
+		own(d, foot, way, long, look, i, clock)
+		return
+	end
 	local dir = way.Unit
 	local mid, turn = foot + dir * long * 0.42, along(Vector3.zero, dir)
 	turn = CF(mid) * turn.Rotation
@@ -391,7 +401,7 @@ function Devil.ground(d: Draw, s: number, clock: number, look: Look, calm: boole
 			local grow = Ease.back(at(s, 0.05 + 0.02 * i, 0.3 + 0.02 * i))
 			if grow > 0.02 then
 				local back = 0.5 + 0.5 * cos(a)
-				thorn(d, V3(sin(a) * 10.4, Set.BookTop - 0.3, cos(a) * 6.8), V3(sin(a) * 0.5, 1, cos(a) * 0.3 + 0.1), (2.4 + 3.6 * back + 1.6 * rand(i * 5.1)) * grow, look, i)
+				thorn(d, V3(sin(a) * 10.4, Set.BookTop - 0.3, cos(a) * 6.8), V3(sin(a) * 0.5, 1, cos(a) * 0.3 + 0.1), (2.4 + 3.6 * back + 1.6 * rand(i * 5.1)) * grow, look, i, clock)
 			end
 		end
 	end
@@ -402,7 +412,7 @@ function Devil.ground(d: Draw, s: number, clock: number, look: Look, calm: boole
 			d:ring(CF(0, Set.BookTop + 0.4 + k * 0.5, 0), 3 + (34 - k * 7) * Ease.outCubic(x), 2 * (1 - x) + 0.05, if k == 1 then look.hot else look.color, 1 - x)
 		end
 		d:sparks(mid, s, { n = 24, seed = 31, color = COAL, color2 = BLACK, speed = 34, spread = 0.8, gravity = 62, size = 1.3, life = 1.3, kind = "box", mat = "stone" })
-		d:sparks(mid, s, { n = 18, seed = 35, color = PAGE, color2 = OLD, speed = 27, spread = 0.8, gravity = 17, size = 1.4, life = 1.5, kind = "box", mat = "smooth" })
+		d:sparks(mid, s, { n = 18, seed = 35, color = look.page, color2 = look.old, speed = 27, spread = 0.8, gravity = 17, size = 1.4, life = 1.5, kind = "box", mat = "smooth" })
 	end
 end
 
@@ -590,11 +600,11 @@ function Devil.sun(d: Draw, c: Vector3, r: number, clock: number, x: number, loo
 		Bits.ray(d, rim(c, a, r * 0.8, 5), rim(c, a, r * (2.8 + 0.9 * rand(i * 5.9)) * x, 7), r * 0.3, r * 0.9, look.haze, (0.2 + 0.07 * sin(clock * 1.6 + i * 2.1)) * x)
 	end
 	local grow = Ease.back(math.min(1, x * 1.4))
-	;(SUN[look.sign] or SUN.fire)(d, c, r * grow, clock, x, look)
+	;(SUN[look.sign] or (if look.ink then Ten.of(look).sun else SUN.fire))(d, c, r * grow, clock, x, look)
 end
 
 -- ───────────────────────── in the air around it ─────────────────────────
-export type Place = { s: number, clock: number, y: number, r: number, top: number, calm: boolean } -- the same as in Arrive.luau
+export type Place = Ten.Place
 
 local function out(a: number, r: number, y: number): Vector3
 	return V3(sin(a) * r, y, cos(a) * r)
@@ -683,7 +693,12 @@ function Devil.air(d: Draw, o: Place, look: Look)
 	if o.s <= 0 then
 		return
 	end
-	(AIR[look.sign] or AIR.fire)(d, o, look)
+	local mine = AIR[look.sign]
+	if look.ink and not mine then
+		Ten.of(look).air(d, o, look) -- the flames around these are black
+		return
+	end
+	(mine or AIR.fire)(d, o, look)
 	local tone, on = Devil.tone(look), Ease.outCubic(at(o.s, 0, 0.3))
 	local n = if d.low then 5 else 11
 	for i = 1, n do
@@ -691,7 +706,12 @@ function Devil.air(d: Draw, o: Place, look: Look)
 		local k = floor(own)
 		local a = (i + 0.7 * rand(i + k * 1.7)) / n * 2 * pi
 		local back = 0.5 + 0.5 * cos(a)
-		Blaze.tongue(d, V3(sin(a) * o.r * 1.35, o.y, cos(a) * o.r * 0.95), V3(sin(a) * 0.15, 1, 0), (1.3 + 3.2 * back) * (0.7 + 0.6 * rand(i * 2.1 + k)) * on, own % 1, o.clock, i, tone, i % 2 == 0)
+		local foot, way, size = V3(sin(a) * o.r * 1.35, o.y, cos(a) * o.r * 0.95), V3(sin(a) * 0.15, 1, 0), (1.3 + 3.2 * back) * (0.7 + 0.6 * rand(i * 2.1 + k)) * on
+		if look.ink then
+			Ten.wisp(d, foot, way, size, own % 1, o.clock, i)
+		else
+			Blaze.tongue(d, foot, way, size, own % 1, o.clock, i, tone, i % 2 == 0)
+		end
 	end
 end
 
