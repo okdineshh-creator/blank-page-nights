@@ -27,14 +27,26 @@ local function swap(from, to)
 end
 swap('method("TweenService", "Create", function(_, instance, info, goals)', 'method("TweenService", "Create", function(_, i, f, g) return Sim.tween(i, f, g) end)\n\tlocal _ = (function(_, instance, info, goals)')
 swap('return if self:IsA("LayerCollector") then active.viewport else V2.new(100, 100)', "return Sim.areaOf(self)[2]")
-swap('valueOn("GuiBase2d", "AbsolutePosition", V2.new(0, 0))', 'valueOn("GuiBase2d", "AbsolutePosition", function(self) return Sim.areaOf(self)[1] end)')
+swap('valueOn("GuiBase2d", "AbsolutePosition", V2.new(0, 0))', 'valueOn("GuiBase2d", "AbsolutePosition", function(self) return Sim.areaOf(self)[1] - Sim.origin end)')
+-- the camera of a phone with a notch counts from the corner of the safe area, though it fills the whole glass
+swap("return V3.new(x, y, depth), depth > 0 and x >= 0", "return V3.new(x - Sim.origin.X, y, depth), depth > 0 and x >= 0")
 swap('eventOn("GuiButton", "Activated"', 'eventOn("ProximityPromptService", "PromptShown", "PromptTriggered")\n\tmethod("MarketplaceService", "GetProductInfoAsync", function(_, id) return { PriceInRobux = ({ 199, 249, 149, 399, 499, 49, 79, 249, 199, 299 })[id - 1000], IsForSale = true } end)\n\teventOn("GuiButton", "Activated"')
 swap('method("StarterGui", "SetCoreGuiEnabled", function() end)', 'method("StarterGui", "SetCoreGuiEnabled", function(_, kind, on) if kind.Name == "Chat" then Sim.noChat = not on end end)')
 local Sim = luau.load(source, { debugName = "sim", environment = setmetatable({ require = function(name)
 	return ({ ["@lune/fs"] = fs, ["@lune/luau"] = luau, ["@lune/roblox"] = roblox, ["@lune/serde"] = serde, ["@lune/stdio"] = require("@lune/stdio") })[name]
 end }, { __index = getfenv and getfenv() or _G }) })()
 
+-- Roblox counts AbsolutePosition and fingers from the corner of the area that is left below its top bar and beside a notch,
+-- so the corner of the glass is at -44, -58. Sim.like(true) does the same; tools that only draw pictures count from the glass
+Sim.origin = V2.new(0, 0)
 local size
+function Sim.like(roblox_)
+	Sim.origin = if roblox_ then V2.new(size.left, size.top) else V2.new(0, 0)
+end
+-- the part of the glass that the camera's numbers are about: without notch and home bar
+function Sim.safe()
+	return V2.new(size.w - size.left - size.right, size.h - size.bottom)
+end
 local function lerp(a, b, t)
 	local k = typeof(a)
 	if k == "number" then
@@ -171,7 +183,7 @@ function Sim.place(root)
 	for _, item in root:GetDescendants() do
 		if item:IsA("GuiObject") or item:IsA("ScreenGui") then
 			local area = Sim.areaOf(item)
-			item.AbsolutePosition, item.AbsoluteSize = area[1], area[2]
+			item.AbsolutePosition, item.AbsoluteSize = area[1] - Sim.origin, area[2]
 		end
 	end
 end
@@ -313,20 +325,21 @@ end
 -- ───────────── run ─────────────
 local sceneName, sizeName, outPath, film = process.args[1], process.args[2], process.args[3], process.args[4]
 size = assert(SIZES[sizeName], "sizes: phone small tablet desktop studio film")
+Sim.like(true)
 local scenes = luau.load(fs.readFile("tools/ui/scenes.luau"), { debugName = "scenes" })()
 local scene = assert(scenes[sceneName], "no such scene: " .. tostring(sceneName))
 
 local sim = Sim.new("dist/ui.rbxl", { flags = { touch = size.touch }, viewport = V2.new(size.w, size.h), step = 1 / 30, strict = false })
-sim.camera.ViewportSize = V2.new(size.w, size.h)
+sim.camera.ViewportSize = Sim.safe()
 local gui = sim.game:GetService("GuiService")
-gui.TopbarInset = roblox.Rect.new(size.left + 170, 0, size.w - size.right, size.top)
+gui.TopbarInset = roblox.Rect.new(170, 0, Sim.safe().X, size.top)
 local pads = sim.game:GetService("UserInputService")
 pads.TouchEnabled, pads.MouseEnabled, pads.KeyboardEnabled, pads.GamepadEnabled = size.touch, not size.touch, not size.touch, false
 -- sizes the simulator cannot know: a screen is as big as the safe part of this device
 sim.env.Instance = { new = function(class, parent)
 	local i = roblox.Instance.new(class)
 	if i:IsA("ScreenGui") then
-		i.AbsolutePosition, i.AbsoluteSize = V2.new(size.left, 0), V2.new(size.w - size.left - size.right, size.h - size.bottom)
+		i.AbsolutePosition, i.AbsoluteSize = V2.new(size.left, 0) - Sim.origin, Sim.safe()
 	elseif i:IsA("GuiObject") then
 		i.AbsolutePosition, i.AbsoluteSize = V2.new(0, 0), V2.new(100, 100)
 	end
@@ -364,6 +377,7 @@ end
 sim.env.script = nil
 local stage = {
 	sim = sim, size = size, need = need, player = player, roblox = roblox,
+	corner = Sim.origin, -- from the corner of the glass to where Roblox begins to count
 	shared = function(path)
 		return sim:need("ReplicatedStorage/Shared/" .. path)
 	end,
@@ -390,7 +404,7 @@ local stage = {
 		round.CornerRadius, round.Parent = roblox.UDim.new(0.5, 0), spot
 		local function show(place)
 			finger.Position = roblox.Vector3.new(place.X, place.Y, 0)
-			spot.Position = roblox.UDim2.fromOffset(place.X, place.Y)
+			spot.Position = roblox.UDim2.fromOffset(place.X + Sim.origin.X, place.Y + Sim.origin.Y)
 		end
 		show(from)
 		spot.Parent = layer
@@ -424,11 +438,12 @@ local stage = {
 }
 -- a layer that reaches under the notch starts at the edge of the screen
 local Fit = need("UI/Parts/Fit")
+Sim.place(player:FindFirstChild("PlayerGui")) -- the two empty layers that Fit measures with
 local plain = Fit.layer
 function Fit.layer(...)
 	local layer = plain(...)
 	local area = Sim.areaOf(layer)
-	layer.AbsolutePosition, layer.AbsoluteSize = area[1], area[2]
+	layer.AbsolutePosition, layer.AbsoluteSize = area[1] - Sim.origin, area[2]
 	return layer
 end
 

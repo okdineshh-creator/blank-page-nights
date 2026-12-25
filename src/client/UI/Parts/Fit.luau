@@ -19,11 +19,17 @@ local Fit = {
 }
 
 local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
-local probe = Instance.new("ScreenGui")
-probe.Name = "Probe"
-probe.ResetOnSpawn = false
-probe.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
-probe.Parent = playerGui
+-- two empty layers to measure with: the safe area, and the glass with the parts under a notch
+local function ruler(name: string, insets: Enum.ScreenInsets): ScreenGui
+	local gui = Instance.new("ScreenGui")
+	gui.Name = name
+	gui.ResetOnSpawn = false
+	gui.ScreenInsets = insets
+	gui.Parent = playerGui
+	return gui
+end
+local probe = ruler("Probe", Enum.ScreenInsets.DeviceSafeInsets)
+local glass = ruler("Glass", Enum.ScreenInsets.None)
 
 local function measure()
 	local size = probe.AbsoluteSize
@@ -79,10 +85,24 @@ end
 
 -- the whole screen in units, with the unsafe edges: width, height, left, right
 function Fit.whole(): (number, number, number, number)
-	local camera = workspace.CurrentCamera
-	local size = if camera then camera.ViewportSize else probe.AbsoluteSize
-	local left = probe.AbsolutePosition.X
+	local size = glass.AbsoluteSize
+	local left = probe.AbsolutePosition.X - glass.AbsolutePosition.X
 	return size.X / Fit.unit, size.Y / Fit.unit, left / Fit.unit, (size.X - left - probe.AbsoluteSize.X) / Fit.unit
+end
+
+-- where a place of the world is on a layer, in pixels from the layer's corner, and how far in front of the camera.
+-- The camera counts from the corner of the safe area, a full layer starts further left, under the notch
+function Fit.see(layer: ScreenGui, place: Vector3): (Vector2, number)
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return Vector2.zero, -1
+	end
+	local spot = camera:WorldToViewportPoint(place)
+	return Vector2.new(spot.X, spot.Y) + probe.AbsolutePosition - layer.AbsolutePosition, spot.Z
+end
+-- where a finger is on a layer. Roblox counts fingers from below its own top bar
+function Fit.touched(layer: ScreenGui, input: InputObject): Vector2
+	return Vector2.new(input.Position.X, input.Position.Y) - layer.AbsolutePosition
 end
 
 -- picks a value for this kind of screen

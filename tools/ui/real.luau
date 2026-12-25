@@ -3,6 +3,7 @@
 -- together, and only the world behind the screens is a plain backdrop. Used by start.luau and race.luau.
 --   local real = require("./real")("phone")       sizes: phone small tablet desktop studio film
 --   real.Harness        like tests/harness, but the screen has the size of that device and everything moves in small steps
+--   real.Sim            the machine: signalOf(thing, "InputBegan"), place(gui) works out where everything is
 --   real.load(path)     runs a file of tests/ with it
 --   real.each = fn      called after every small step
 --   real.shoot(path)    writes the screens of this moment down, for tools/ui/shoot.js and clash.js
@@ -29,6 +30,7 @@ return function(sizeName)
 	local screens = open(top .. "\nreturn { Sim = Sim, move = moveTweens, snapshot = snapshot, sizes = SIZES, use = function(s) size = s end }", "screens", {})
 	local size = assert(screens.sizes[sizeName], "sizes: phone small tablet desktop studio film")
 	screens.use(size)
+	screens.Sim.like(true) -- places are counted as Roblox does
 	-- both tools teach the machine the same few things; the second time is not an error here
 	local calm = setmetatable({ implementProperty = function(...)
 		pcall(roblox.implementProperty, ...)
@@ -39,7 +41,7 @@ return function(sizeName)
 	local Harness = open(fs.readFile("tests/harness.luau"), "harness", machine)
 	machine["./harness"] = Harness
 
-	local real = { Harness = Harness, sim = nil, player = nil, each = nil }
+	local real = { Harness = Harness, Sim = screens.Sim, sim = nil, player = nil, each = nil }
 	function real.load(path)
 		return open(fs.readFile(path), path, machine)
 	end
@@ -62,14 +64,14 @@ return function(sizeName)
 		options.viewport, options.flags = V2.new(size.w, size.h), { touch = size.touch }
 		local sim = server(options)
 		real.sim = sim
-		sim.camera.ViewportSize = options.viewport
-		sim.game:GetService("GuiService").TopbarInset = roblox.Rect.new(size.left + 170, 0, size.w - size.right, size.top)
+		sim.camera.ViewportSize = screens.Sim.safe()
+		sim.game:GetService("GuiService").TopbarInset = roblox.Rect.new(170, 0, screens.Sim.safe().X, size.top)
 		local pads = sim.game:GetService("UserInputService")
 		pads.TouchEnabled, pads.MouseEnabled, pads.KeyboardEnabled, pads.GamepadEnabled = size.touch, not size.touch, not size.touch, false
 		sim.env.Instance = { new = function(class, parent)
 			local i = roblox.Instance.new(class)
 			if i:IsA("ScreenGui") then
-				i.AbsolutePosition, i.AbsoluteSize = V2.new(size.left, 0), V2.new(size.w - size.left - size.right, size.h - size.bottom)
+				i.AbsolutePosition, i.AbsoluteSize = V2.new(size.left, 0) - screens.Sim.origin, screens.Sim.safe()
 			elseif i:IsA("GuiObject") then
 				i.AbsolutePosition, i.AbsoluteSize = V2.new(0, 0), V2.new(100, 100)
 			end
@@ -87,6 +89,7 @@ return function(sizeName)
 		if tester then
 			tester:Destroy()
 		end
+		screens.Sim.place(player.PlayerGui)
 		local run, steps = sim.run, 0
 		function sim:run(seconds)
 			for _ = 1, math.max(1, math.floor(seconds / STEP + 0.5)) do
