@@ -1,12 +1,12 @@
 #!/bin/bash
-# tools/view/film.sh build                     glues the world's viewer, cloud.add.js and film.add.js together (needs npm packages three and esbuild in $FILM_NPM)
+# tools/view/film.sh build                     glues the world's viewer, cloud.add.js and film.add.js together (npm fetches three and esbuild into tools/node_modules the first time)
 # tools/view/film.sh scene.json out.jpg        a contact sheet of a scene made by tools/lune/ingame.luau
 # tools/view/film.sh scene.json out.mp4        a film, made by three browsers at once
 cd "$(dirname "$0")/../.." || exit 1
 if [ "$1" = build ]; then
-  N="${FILM_NPM:-/home/claude/npmtmp}"
-  cat tools/world/view.src.js tools/view/cloud.add.js tools/view/film.add.js > "$N/film.src.js"
-  (cd "$N" && npx esbuild film.src.js --bundle --minify --format=iife --outfile="$OLDPWD/tools/view/film.js" 2>&1 | tail -2)
+  [ -d tools/node_modules/three ] || (cd tools && npm install --no-audit --no-fund --silent) || exit 1
+  cat tools/world/view.src.js tools/view/cloud.add.js tools/view/film.add.js > tools/node_modules/film.src.js
+  (cd tools && npx esbuild node_modules/film.src.js --bundle --minify --format=iife --outfile=view/film.js 2>&1 | tail -2)
   exit
 fi
 case "$2" in *.mp4) ;; *) exec node tools/view/shoot.js "$1" "$2";; esac

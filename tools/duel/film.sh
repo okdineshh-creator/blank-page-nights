@@ -1,14 +1,8 @@
 #!/bin/bash
-# tools/view/film.sh build                     glues the world's viewer and film.add.js together (needs npm packages three and esbuild in $FILM_NPM)
-# tools/view/film.sh scene.json out.jpg        a contact sheet of a scene made by tools/lune/ingame.luau
-# tools/view/film.sh scene.json out.mp4        a film, made by three browsers at once
+# tools/duel/film.sh scene.json out.jpg        a contact sheet of a scene on the finished map, made by tools/lune/loop.luau or part.luau
+# tools/duel/film.sh scene.json out.mp4        a film, made by three browsers at once
+# The page they draw with is stage.js. After a change of stage.add.js or of tools/world/view.src.js: tools/duel/build.sh
 cd "$(dirname "$0")/../.." || exit 1
-if [ "$1" = build ]; then
-  N="${FILM_NPM:-/home/claude/npmtmp}"
-  cat tools/world/view.src.js tools/view/film.add.js > "$N/film.src.js"
-  (cd "$N" && npx esbuild film.src.js --bundle --minify --format=iife --outfile="$OLDPWD/tools/view/film.js" 2>&1 | tail -2)
-  exit
-fi
 case "$2" in *.mp4) ;; *) exec node tools/duel/shoot.js "$1" "$2";; esac
 W="$(mktemp -d)"
 # the frames go into a file of their own, one line each, so that a browser never holds more than one of them

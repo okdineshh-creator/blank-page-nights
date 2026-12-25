@@ -217,6 +217,8 @@ def solved(home, path):
 
 
 if __name__ == "__main__":
+    if not MASTER.is_dir():
+        sys.exit("There is no shared master folder here, so there is nothing to fetch or to put back: work in the repository and save with git. See docs/SETUP.md")
     what, home = sys.argv[1], Path(sys.argv[2])
     if what == "get":
         get(home)

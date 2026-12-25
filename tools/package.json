@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "description": "Browser parts of the picture and film tools. tools/setup.sh and tools/view/film.sh build install them when they are needed",
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.63.0",
+    "three": "0.188.0"
+  }
+}

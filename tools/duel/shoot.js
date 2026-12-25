@@ -10,12 +10,20 @@ if (!pw) { console.error("Playwright was not found"); process.exit(1); }
   // long films keep their frames in a file of their own, one line each, and hand them over one at a time
   let lines = null;
   if (typeof scene.frames === "string") {
-    lines = fs.readFileSync(path.join(path.dirname(input), scene.frames), "utf8").split("\n").filter(Boolean);
+    // a long film is more than one text can hold, so the lines stay as they lie in the file until they are drawn
+    const all = fs.readFileSync(path.join(path.dirname(input), scene.frames));
+    lines = [];
+    for (let from = 0; from < all.length;) {
+      let to = all.indexOf(10, from);
+      if (to < 0) to = all.length;
+      if (to > from) lines.push(all.subarray(from, to));
+      from = to + 1;
+    }
     scene.frames = lines;
   }
   // several browsers can share one film: each loads and draws only its own frames
   if (process.env.TO) scene.frames = scene.frames.slice(Number(process.env.FROM || 0), Number(process.env.TO));
-  if (lines && scene.cells) { scene.frames = lines.map((l) => JSON.parse(l)); lines = null; }
+  if (lines && scene.cells) { scene.frames = lines.map((l) => JSON.parse(l.toString())); lines = null; }
   else if (lines) { lines = scene.frames; scene.frames = lines.map(() => null); }
   const browser = await pw.chromium.launch({ args: ["--use-angle=swiftshader", "--use-gl=angle", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--allow-file-access-from-files"] });
   try {
@@ -47,7 +55,7 @@ if (!pw) { console.error("Playwright was not found"); process.exit(1); }
           const url = window.shot("image/jpeg", 0.93);
           if (line) window.reel.frames[n] = null;
           return url;
-        }, [i, lines && lines[i]]);
+        }, [i, lines && lines[i].toString()]);
         if (!ff.stdin.write(Buffer.from(url.split(",")[1], "base64"))) await new Promise((r) => ff.stdin.once("drain", r));
       }
       ff.stdin.end();
