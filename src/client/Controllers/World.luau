@@ -1,7 +1,8 @@
 --!strict
 -- The world as this player sees it. Pages stay blank until waves are cleared, then colour runs out from where the last
 -- enemy fell. Also the colours of the terrain, the light of each area and the skyline. The rest is in Looks/Areas: Seals,
--- Motion (scenery), Folk (people) and Air (scraps, motes, mist). How the parts are named: src/world/init.luau.
+-- Motion (scenery), Folk (people), Air (scraps, motes, mist) and Sight (houses that stand before the camera). How the parts
+-- are named: src/world/init.luau.
 local MaterialService = game:GetService("MaterialService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,6 +20,7 @@ local Light = require(Areas.Light)
 local Motion = require(Areas.Motion)
 local Paint = require(Areas.Paint)
 local Seals = require(Areas.Seals)
+local Sight = require(Areas.Sight)
 local Run = require(script.Parent.RunView)
 local Sound = require(script.Parent.Sound)
 local Stage = require(script.Parent.Stage)
@@ -497,12 +499,14 @@ local function watch(root: Instance, id: (Instance) -> string)
 		dress(d, id(d))
 		if d:IsA("BasePart") then
 			Motion.add(d)
+			Sight.add(d)
 		end
 	end
 	root.DescendantAdded:Connect(add)
 	root.DescendantRemoving:Connect(function(d)
 		nightly[d] = nil
 		Motion.drop(d)
+		Sight.drop(d)
 	end)
 	for _, d in root:GetDescendants() do
 		add(d)
@@ -530,7 +534,7 @@ local function setWeak(on: boolean)
 			elseif d:IsA("BasePart") then
 				local group = groupOf(d)
 				if group and isSmall(d, group) then
-					d.LocalTransparencyModifier = if leftOut(d, group) then 1 else 0
+					d.LocalTransparencyModifier = if leftOut(d, group) then 1 else Sight.how(d)
 				end
 			end
 		end
@@ -605,6 +609,10 @@ function World.start()
 	for _, area in Content.areas do
 		shown[area.id] = Config.World.colour
 	end
+	Sight.rest = function(part: BasePart): number
+		local group = groupOf(part)
+		return if group and leftOut(part, group) then 1 else 0
+	end
 	watch(home, areaOf)
 	watch(far, areaOf)
 	goTo(HUB)
@@ -665,6 +673,9 @@ function World.start()
 			Motion.step(clock, tick * rate, eye, me, speed, weak)
 			Folk.step(clock, tick * rate, eye, me, speed)
 			if not inShow() then
+				if not Stage.busy() then
+					Sight.step(now, eye, me)
+				end
 				if speed > 9 and not weak then
 					Air.kick(me - Vector3.new(0, 2.7, 0), run.Unit * -1, clock)
 				end
