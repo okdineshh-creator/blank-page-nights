@@ -66,3 +66,9 @@ The previews do not draw signs of the world (BillboardGui). For those there are 
 - Repaired after that and not seen in Studio again: the sign hangs clear of the barrier, is small in a fight and leaves room for the cards; "Too strong" says how much power is needed; the four keys no longer lie on the health bar; words of the lessons higher; own name clear of the sign.
 - Never seen in Studio: the book pages, market, shop, grinding page and signs of the hill, boss bar with "Strike now", "You fell", 28 nights, a real phone or tablet, a controller, a real purchase.
 - The words of the screens exist only in English.
+
+## Open since 25 Dec, 09:40 IST
+- The band with a boss's name (RoundCard, `boss`) lies over the health panel and the buttons for 2.1 s on phones and low windows. Plan: a layer behind the HUD, its lower edge above the health panel of Deck, 104 instead of 128 units high when the window has less than 560 units, the words left of a phone's buttons, and `Guide.rest("boss", true)` while it stands there.
+- Pictures of the book pages, the market and the forge from the real Studio are still missing.
+- Studio's own picture tool leaves out every sign that is always on top (training stations, walk-up places, the closing ring), devforum thread 4736693. In the game they are there.
+- `previews/screens` shows all screens on three sheets.

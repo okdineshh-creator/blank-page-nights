@@ -10,7 +10,7 @@ into this repository or into the game. They lie on the person's Mac in `Desktop/
 |---|---|---|
 | 01 | Deadweight | finished, `open = true`, in the game since version 16 |
 | 02 | Halfpast | finished, `open = true`, on the master, comes with the next place file |
-| 03 | Strikethrough | designed and studied (section 5), files being written, keep `open = false` until tested |
+| 03 | Strikethrough | **on the shared folder, `open = false`.** Done: Kid and Adult with every clip, change, content row (blows of the ultimate at 6.9 and 8.0, at 2.0 only light, flash and shake), drawing helpers in `Looks/Ten/Strikethrough.luau`. Written but never drawn or tested: `Fx/Ten/strikethrough.luau` with fight, basic and special. **Missing:** in that file `.ultimate` (scene with camera and `foes`, pattern `Fx/Ten/halfpast.luau`; the clip already has its times), `.linger`, `.wild1` to `.wild3`; then pictures, `tests/ten`, `tools/beast.sh`, sound test, sheet; then take `unfinished` out of its row and set `open = true`. Corrects section 5: the Adult does carry the greatsword while walking, blade behind its back; the Kid's sword circles it all the time; left and right there are the viewer's. |
 | 04 to 10 | Quillflock, Bottomwell, Rimejaw, Snuffwick, Blockquote, Proofglare, Lastword | studied in words (section 5), no code yet. Their sounds are already in the game |
 
 Nothing of the ten has been seen in the real Roblox Studio yet, only in our own preview pictures and the simulator. Say so in reports and
