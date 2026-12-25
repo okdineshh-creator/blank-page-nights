@@ -1,7 +1,7 @@
 #!/bin/bash
 # What the game itself builds, part by part, from its own client code. The picture lands in out/ingame.jpg.
 #   tools/ingame.sh models knights/ringer beasts/puddle books/tideAtlas
-#   tools/ingame.sh fx water.skill1 '!dob.attack1'     effects through the game's own player. ! = by an enemy
+#   tools/ingame.sh fx water.skill1 '!dob.attack1'     effects through the game's own player. ! = by an enemy, @bossEnter = a shared moment
 #   tools/ingame.sh stage puddle.ultimate [film]       the ultimate through the player's camera, film = out/ingame.mp4
 #   tools/ingame.sh crowd film            everybody standing around in Chimewick: are they alive?
 #   tools/ingame.sh many          how long a frame takes with 24 knights

@@ -3,7 +3,8 @@
 -- and test cannot drift apart. This adds what a film needs: short pauses, marks where a finger touches, blows at the right
 -- moment, the big spell when the guide asks for it, and the first wave after the first barrier.
 -- o: sim, me, client (controllers), Sim, open and machine (to load the test), shot() = one picture's time goes by, dt,
---    left() = seconds of the film to come, button(name), spot(at, seconds) = a pale mark on the screen
+--    left() = seconds of the film to come, button(name), spot(at, seconds) = a pale mark on the screen,
+--    go() = from now on the pretend player of tests/bot plays
 local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
 local CFrame, Vector2, Vector3 = roblox.CFrame, roblox.Vector2, roblox.Vector3
@@ -115,8 +116,16 @@ return function(o)
 		local mine = { ["./harness"] = harness, ["../tools/lune/sim"] = fingers }
 		local ok, why = pcall(o.open, text, "first", setmetatable(mine, { __index = o.machine }))
 		assert(ok or why == over, why)
-		-- the first barrier is broken: into the ring, and on to the end of the film
+		-- the first barrier is broken: into the ring. Once the first wave has fallen, somebody else plays on to the end
+		local won = false
+		Run.on("clear", function()
+			won = true
+		end)
 		while o.left() > 0 do
+			if won and Run.phase == "gate" then
+				won = false
+				o.go()
+			end
 			local root = o.me.Character and o.me.Character:FindFirstChild("HumanoidRootPart")
 			if root and Run.phase == "fight" and Run.centre then
 				local here = root.CFrame.Position

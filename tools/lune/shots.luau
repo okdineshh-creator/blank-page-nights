@@ -228,6 +228,7 @@ return function(sim, me)
 	end
 
 	local scene = {
+		painted = true, -- the colours are as the game paints them, for Roblox's light
 		size = { 640, 520 }, shapes = {}, frames = {}, cells = {}, columns = 4, fps = 24, outline = true,
 		env = {
 			sky = { "#2a2547", "#7d6f9e", "#5b5075" }, ambient = "#e6e2ff", ground = "#a08fa8", ambientPower = 1.5,

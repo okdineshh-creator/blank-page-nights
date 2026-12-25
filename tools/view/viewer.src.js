@@ -64,10 +64,24 @@ const FRESNEL = {
   vertexShader: "varying vec3 vN; varying vec3 vV; void main(){ vec4 p = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix*p; }",
   fragmentShader: "uniform vec3 c; uniform float a; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0-abs(dot(normalize(vN),normalize(vV))),2.2); gl_FragColor = vec4(c*(0.6+f*1.6), (0.10+f*0.95)*a); }",
 };
+// A scene the game built itself (painted) has the colours of its parts, and those are corrected for Roblox: neon is darker,
+// because Roblox draws it brighter, and cloth, stone and metal are lighter, because they swallow light. See Looks/Areas/Paint.luau.
+// This turns them back into what a player sees
+const KEEPS = { cloth: 0.165, fabric: 0.165, stone: 0.6, slate: 0.6, metal: 0.6, steel: 0.6, wood: 0.78, sand: 0.74, leather: 0.77, limestone: 0.83, basalt: 0.36, rock: 0.36, rust: 0.25, granite: 0.195, marble: 0.6, snow: 0.72, glacier: 0.79, mud: 0.26, concrete: 0.66, lava: 0.09 };
+const lit = (v) => { const l = 13.286 * v ** 4 * Math.SQRT1_2; return (0.3 * l * l + 0.4 * l) / (0.3 * l * l + 0.38 * l + 0.12); };
+function seen(name, c) {
+  if (name === "neon") {
+    const s = c.getRGB({}, THREE.SRGBColorSpace);
+    return c.setRGB(lit(s.r), lit(s.g), lit(s.b), THREE.SRGBColorSpace);
+  }
+  return c.multiplyScalar(KEEPS[name] ?? 1);
+}
+let painted = false;
 function material(name, color, alpha) {
-  const key = name + color + alpha.toFixed(2);
+  const key = name + color + alpha.toFixed(2) + painted;
   if (matCache.has(key)) return matCache.get(key);
   const c = new THREE.Color(color);
+  if (painted) seen(name, c);
   let m;
   if (name === "neon" || name === "flat") {
     const v = c.clone();
@@ -180,6 +194,7 @@ function mood(f) {
 }
 
 window.load = (d) => {
+  painted = d.painted === true;
   data = d;
   setSize(d.size[0], d.size[1]);
   env(d.env || {});
@@ -222,6 +237,7 @@ function drawFx(list) {
   fx.clear();
   for (const f of Array.isArray(list) ? list : []) {
     let mesh;
+    if (f.k === "rib" || f.k === "par") continue; // ribbons and particles are only drawn in front of a world, see film.add.js
     if (f.k === "ring") { mesh = new THREE.Mesh(ringGeo(f.i, f.arc || 360), material("flat", f.c, f.a)); place(mesh, f.p, 0, f.r, 1, f.r); }
     else if (f.k === "light") { mesh = new THREE.PointLight(f.c, f.power * 7, f.r * 1.4, 1.4); mesh.position.set(f.p[0], f.p[1], f.p[2]); }
     else { mesh = new THREE.Mesh(GEO[f.k], material(f.m || "neon", f.c, f.a)); place(mesh, f.p, 0, ...f.s); mesh.castShadow = f.m !== "neon" && f.m !== "flat" && f.m !== "field" && f.a > 0.6; }

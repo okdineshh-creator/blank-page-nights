@@ -7,7 +7,8 @@
 -- play=home   from a wall with a full bag to the chest, then to the forge: mix=feather,gem,... goes into the ring, the fire is lit
 -- play=sell   from a wall with a full bag to the Sell stall, where the two weakest kinds of loot become ink
 -- play=fall   enemies that are too strong: the bag burns
--- play=first a new player from the first page to the first barrier, who does what tests/first does
+-- play=first a new player from the first page to the first barrier, who does what tests/first does. After the first wave a
+--             pretend player plays on from wall to wall and goes home when the bag is full
 -- play=battle from the foot of a wall through one round after the other, as long as the film lasts. Used by tools/battle.sh
 -- play=race   a player far ahead (times=500) walks up to the first wall and touches nothing any more: the speed run. The film
 --             shows one level, so choose seconds from the list of events it prints
@@ -15,7 +16,7 @@
 --   times=1 (the player's power, times what the step asks for) bond=0 (1 to 4: how far the bond with the beast is) bag=scrap:9,gem.7:2 (the number is the level it is from) charm=ultra open=forge forges=9 (beasts made before)
 --   book=tideAtlas booklevel=12 rank=4 (how fine the robe is) beast=emberhound element=water clan=saltHerons seed=4 look=0 (camera turn) back=21 up=9.5
 --   follow=cinderhound (this beast follows home when a boss falls, finished or not: step=4 or 8)
---   stills="2 5 8" (a sheet of these moments instead of a film) part=2/3 (only this share of a film, tools/battle.sh glues them)
+--   stills="2 5 8" (a sheet of these moments instead of a film) or stills=events (pictures after everything that happens) part=2/3 (only this share of a film, tools/battle.sh glues them)
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local process = require("@lune/process")
@@ -42,7 +43,7 @@ for _, arg in args do
 end
 local output = assert(args[1], "where to?")
 math.randomseed(tonumber(set.seed)) -- the same settings give the same film
-local W, H, FPS = 1280, 720, 24
+local W, H, FPS = 1280, 720, if set.stills == "events" then 12 else 24
 
 -- ───────────────────────── the machine ─────────────────────────
 
@@ -106,7 +107,18 @@ end }
 local bot
 if NEW then -- tests/first plays, nobody else
 	set.element, set.clan, set.rank, set.bond, set.level, set.step = "fire", "lanternMoths", "1", "0", "1", "1"
-	bot = { player = sim:join("Newcomer", 88), phase = "", foes = {}, step = function() end }
+	-- the pretend player only looks on until newcomer.luau lets it play (go)
+	local newcomer, ask = sim:join("Newcomer", 88), Bot.ask
+	Bot.ask = function() end
+	bot = Bot.new(setmetatable({ join = function()
+		return newcomer
+	end }, { __index = function(_, key)
+		local value = sim[key]
+		return if type(value) == "function" then function(_, ...)
+			return value(sim, ...)
+		end else value
+	end }), "Newcomer", 88, { kind = "hand", dodge = 0.9, seed = tonumber(set.seed) })
+	Bot.ask, bot.step = ask, function() end
 else
 	bot = Bot.new(sim, "Tester", 101, { kind = "hand", dodge = 0.9, element = set.element, clan = set.clan, seed = tonumber(set.seed) })
 end
@@ -416,12 +428,12 @@ if set.play == "battle" then
 			decide(self)
 		end
 	end
-elseif set.play ~= "loot" then
+elseif set.play ~= "loot" and not NEW then
 	function bot:decide() end
 end
 local think = bot.think
 function bot:think() -- once the film runs, nobody walks off to the next fight by themselves
-	if self.phase ~= "hub" or sim.now < began then
+	if NEW or self.phase ~= "hub" or sim.now < began then
 		think(self)
 	end
 end
@@ -667,13 +679,24 @@ local times = {}
 for t in string.gmatch(set.stills, "[%d%.]+") do
 	table.insert(times, tonumber(t))
 end
-local film = #times == 0
+local film = set.stills == ""
 scene.size, scene.fps, scene.columns = { W, H }, FPS, 2
 if film then
 	scene.cells = nil
 end
 began = sim.now + tonumber(set.lead)
-local length = if film then tonumber(set.seconds) else times[#times] + dt
+local length = if film or #times == 0 then tonumber(set.seconds) else times[#times] + dt
+if set.stills == "events" then
+	local AFTER = { enter = { 1 }, gate = { 1.5 }, round = { 0.8, 4 }, clear = { 0.8 }, follow = { 2, 4 }, over = { 1, 3 }, leave = { 1.5, 5 } }
+	for event, list in AFTER do
+		Run.on(event, function()
+			for _, seconds in list do
+				table.insert(times, filmed() + seconds)
+			end
+			table.sort(times)
+		end)
+	end
+end
 local next_, shots = 1, 0
 local share, all = string.match(set.part, "^(%d+)/(%d+)$")
 local first, last = math.floor(length * FPS * (share - 1) / all + 0.5), math.floor(length * FPS * share / all + 0.5)
@@ -689,7 +712,9 @@ local function shot()
 		end
 	elseif not film and next_ <= #times and filmed() >= times[next_] - 1e-3 then
 		see(string.format("%.1f", times[next_]))
-		next_ += 1
+		repeat
+			next_ += 1
+		until next_ > #times or times[next_] > filmed()
 	end
 end
 if NEW then
@@ -701,6 +726,9 @@ if NEW then
 	end)
 	require("./newcomer")({
 		sim = sim, me = me, client = client, Sim = screens.Sim, open = open, machine = machine, shot = shot, dt = dt, button = button,
+		go = function()
+			bot.step = nil
+		end,
 		left = function()
 			return length - filmed()
 		end,

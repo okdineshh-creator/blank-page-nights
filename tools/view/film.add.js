@@ -37,7 +37,7 @@ function material(name, color, alpha) {
   if (m) return m;
   const c = new THREE.Color(color);
   if (name === "neon" || name === "flat") {
-    if (name === "neon") c.multiplyScalar(1.45);
+    if (name === "neon") c.copy(neon("#" + c.getHexString())); // the game darkens what glows (Paint.glow), because Roblox draws it so much brighter
     m = new THREE.MeshBasicMaterial({ color: c, transparent: alpha < 0.999, opacity: alpha, depthWrite: alpha > 0.6, side: name === "flat" ? THREE.DoubleSide : THREE.FrontSide });
   } else if (name === "field") {
     m = new THREE.ShaderMaterial({ ...FRESNEL, uniforms: { c: { value: c }, a: { value: alpha } }, transparent: true, depthWrite: false, side: THREE.FrontSide });

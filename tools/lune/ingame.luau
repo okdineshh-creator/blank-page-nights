@@ -98,10 +98,12 @@ elseif mode == "fx" then
 		local enemy = string.sub(args[i], 1, 1) == "!"
 		local id = string.gsub(args[i], "^!", "")
 		local group = string.split(id, ".")[1]
-		local attack = Content.attack[id]
+		-- @bossEnter: one of the shared moments in Fx/Common instead of an attack
+		local shared = string.match(id, "^@(.+)")
+		local attack = if shared then { id = id, fx = shared, range = 14 } else Content.attack[id]
 		assert(attack, `no attack called {id}`)
 		local thing = Content.beast[group] or Content.boss[group] or Content.knight[group]
-		local element = if thing then thing.element or Content.area[thing.area].element else group
+		local element = if thing then thing.element or Content.area[thing.area].element elseif shared then "earth" else group
 		local far = math.min(attack.range or 26, if attack.radius and attack.radius > 9 then 20 else 30)
 		local rig = nil
 		if thing then
@@ -124,7 +126,7 @@ elseif mode == "fx" then
 		local hit = attack.warn or 0.35
 		local c = setmetatable({
 			attack = attack, color = Content.element[element], root = CFrame.new(), to = to, hit = hit, spots = spots, hits = { { t = hit, at = to, big = false } },
-			seed = 3, power = 1, mine = not enemy, enemy = enemy, low = false, calm = false, socket = socket, bone = socket, target = function()
+			seed = 3, power = 1, size = if shared then 1.7 else nil, mine = not enemy, enemy = enemy, low = false, calm = false, socket = socket, bone = socket, target = function()
 				return to
 			end,
 		}, { __index = function(_, key)
