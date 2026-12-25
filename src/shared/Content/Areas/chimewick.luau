@@ -62,7 +62,7 @@ return {
 			},
 			attacks = {
 				{ id = "crackbell.drop", name = "Bell Drop", shape = "burst", leap = true, radius = 10, damage = 0.24, warn = 1.35, cooldown = 0, stun = 0.4, clip = "attack1" },
-				{ id = "crackbell.toll", name = "Long Toll", shape = "ring", count = 3, gap = 1.1, range = 50, speed = 27, radius = 3.5, angle = 80, turn = 52, damage = 0.17, warn = 1.3, cooldown = 0, clip = "attack2" },
+				{ id = "crackbell.toll", name = "Long Toll", shape = "ring", count = 3, gap = 1.1, range = 50, speed = 27, radius = 3.5, angle = 80, turn = 42, damage = 0.17, warn = 1.3, cooldown = 0, clip = "attack2" },
 				{ id = "crackbell.note", name = "Broken Note", shape = "fan", range = 44, angle = 50, damage = 0.2, warn = 1.2, cooldown = 0, clip = "attack3" },
 				{ id = "crackbell.swing", name = "Rope Swing", shape = "sweep", range = 36, angle = 220, time = 1.1, radius = 4, damage = 0.22, warn = 1.35, cooldown = 0, clip = "attack4" },
 				{ id = "crackbell.bells", name = "Little Bells", shape = "burst", hunt = 6, gap = 0.55, radius = 5, damage = 0.1, warn = 1.1, cooldown = 0, clip = "attack5" },

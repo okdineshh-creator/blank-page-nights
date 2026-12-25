@@ -155,6 +155,10 @@ function Bot:on_warn(e)
 		})
 	end
 end
+-- The boss is out of breath: the moment for the ultimate.
+function Bot:on_open(e)
+	self.openTill = self.sim.now + e.time
+end
 function Bot:on_cool(e)
 	self.ready[e.slot] = self.sim.now + e.left
 end
@@ -374,7 +378,9 @@ function Bot:press()
 	for _, slot in { "ultimate", "special", "skill2", "skill1" } do
 		if now >= (self.ready[slot] or 0) + 0.35 and now >= (self.nextSkill or 0) then
 			local usable = slot == "ultimate" or (slot == "special" and view.beast ~= "") or (view.skills[slot] or 0) > 0
-			local save = slot == "ultimate" and self.round and self.round.kind == "wave"
+			local round = self.round
+			local boss = round and self.Content.boss[round.boss]
+			local save = slot == "ultimate" and round and (round.kind == "wave" or (boss and boss.rows and now > (self.openTill or 0)))
 			if usable and not save then
 				self:ask("Cast", slot)
 				self.nextSkill = now + 0.5

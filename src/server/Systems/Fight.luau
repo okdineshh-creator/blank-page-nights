@@ -65,6 +65,7 @@ type Blow = {
 	fighter: Fighter, attack: Attack, amount: number, source: string, target: Foe,
 	heavy: boolean, -- the third basic spell of a row: splashes and throws
 	ultimate: boolean, -- knocks a boss off balance
+	whole: number?, -- what all blows of an ultimate do together
 	hitAt: number, -- the moment of its first hit
 }
 type Active = {
@@ -96,7 +97,7 @@ Fight.__index = Fight
 export type Fight = typeof(setmetatable({} :: {
 	x: number, z: number, radius: number, now: number, rng: () -> number, emit: Emit,
 	fighters: { [number]: Fighter }, foes: { [number]: Foe }, actives: { Active }, flights: { Flight },
-	patches: { Patch }, strikes: { Struck }, hunts: { Hunt }, nextId: number, holdUntil: number, awaySince: number?, attackers: number, kind: string, foePower: number,
+	patches: { Patch }, strikes: { Struck }, hunts: { Hunt }, nextId: number, holdUntil: number, awaySince: number?, attackers: number, kind: string, foePower: number, asked: number,
 	pourAt: number, pourFew: number, pourMost: number, small: any, smallHp: number, -- the small ones that pour in: when, how many, which, how strong
 	whole: number, -- the health of everybody who has to fall in this round, when it began
 	fast: boolean, -- somebody races through, see Rules/Race: blows are quicker, and what one has left over hits the next enemy
@@ -113,7 +114,7 @@ function Fight.new(o: { x: number, z: number, radius: number, emit: Emit, rng: (
 	return setmetatable({
 		x = o.x, z = o.z, radius = o.radius, now = o.now, rng = o.rng, emit = o.emit,
 		fighters = {}, foes = {}, actives = {}, flights = {}, patches = {}, strikes = {}, hunts = {}, nextId = 0, holdUntil = 0, awaySince = nil :: number?,
-		attackers = o.attackers or F.attackers, kind = "none", foePower = 0, whole = 1,
+		attackers = o.attackers or F.attackers, kind = "none", foePower = 0, asked = 1, whole = 1,
 		fast = false,
 		pourAt = math.huge, pourFew = 0, pourMost = 0, small = Content.swarm.blot, smallHp = 1,
 		fell = nil :: ((Foe, boolean) -> ())?, struck = nil :: ((Foe, number, string) -> ())?,
@@ -496,9 +497,10 @@ function Fight.cast(self: Fight, id: number, slot: string, wanted: number?, alon
 	if slot == "special" then
 		seize(self, f, attack, target)
 	end
+	local amount = attack.damage * power * edge(f, now) * (if step then C.combo[step] else 1)
 	launch(self, {
 		fighter = f, attack = attack, source = source, target = target, heavy = step == 3, ultimate = slot == "ultimate", hitAt = now + lead,
-		amount = attack.damage * power * edge(f, now) * (if step then C.combo[step] else 1),
+		amount = amount, whole = if slot == "ultimate" then amount else nil,
 	}, lead, step, depth)
 	if slot ~= "basic" then
 		self.emit("cool", { slot = slot, left = f.ready[slot] - now, length = wait }, id)
@@ -663,7 +665,7 @@ function Fight.begin(self: Fight, info: { kind: string, level: number?, index: n
 	if self.fast then
 		fresh(self)
 	end
-	self.foePower = recommended * Config.Power.healthPerPower * F.enemyDamage
+	self.foePower, self.asked = recommended * Config.Power.healthPerPower * F.enemyDamage, max(1, recommended)
 	local W, level = F.swarm, info.level or 1
 	self.small = SMALL[Levels.get(level).area.id]
 	self.smallHp = max(1, math.floor(health * self.small.health))
@@ -815,13 +817,28 @@ local function sweep(self: Fight, blow: Blow, from: Foe, over: number, burn: boo
 	end
 end
 
+-- How many times a hit counts on a boss that fights in rows: more while it is out of breath. A whole ultimate takes a set share
+-- of its health at the recommended power, whoever the beast is, and half of that from a boss that still stands firm.
+local function weight(self: Fight, blow: Blow, foe: Foe): number
+	local bout = foe.bout
+	if not bout then
+		return 1
+	end
+	local open = Bosses.open(bout, self.now)
+	if not blow.ultimate then
+		return if open then B.openHits else 1
+	end
+	local most = foe.max * (if foe.captain then B.ultimate.captain else B.ultimate.mid) * blow.fighter.stats.power / self.asked
+	return min(if open then B.openUltimate else 1, most * (if open then 1 else 0.5) / max(1, blow.whole or 1))
+end
+
 function hitFoe(self: Fight, blow: Blow, foe: Foe, x: number, z: number, share: number?, burn: boolean?): number
 	if foe.hp <= 0 or self.foes[foe.id] ~= foe then
 		return 0
 	end
 	local now, f, attack = self.now, blow.fighter, blow.attack
 	local open = foe.bout ~= nil and Bosses.open(foe.bout, now)
-	local n = max(1, math.floor(blow.amount * (share or 1) * (if open then B.openHits else 1) * (0.94 + 0.12 * self.rng()) + 0.5))
+	local n = max(1, math.floor(blow.amount * (share or 1) * weight(self, blow, foe) * (0.94 + 0.12 * self.rng()) + 0.5))
 	local over = n - foe.hp
 	foe.hp = max(foe.keeps, foe.hp - n)
 	if foe.role == "swarm" and foe.hp <= 0 then
@@ -1034,7 +1051,24 @@ local function announce(self: Fight, foe: Foe, attack: Attack, tx: number, tz: n
 	return ends, pieces
 end
 
--- The next mark that follows the player. Every second one lies where they are running to, in the later phases of a boss.
+-- Where somebody who runs will be when the blow lands: further round the boss, nearer to it or further away, just as they go.
+local function ahead(self: Fight, foe: Foe, f: Fighter, time: number): (number, number)
+	local ox, oz = placeAt(f, self.now - B.look)
+	local moved = gap(f.x, f.z, ox, oz)
+	if moved < 1 then
+		return f.x, f.z
+	end
+	local on = min(1, B.run * B.look / moved) * time / B.look -- a dash counts as running
+	local far, way = gap(f.x, f.z, foe.x, foe.z), Shapes.faceTo(foe.x, foe.z, f.x, f.z)
+	local round = Shapes.turn(Shapes.faceTo(foe.x, foe.z, ox, oz), way) * on
+	local to = max(4, far + (far - gap(ox, oz, foe.x, foe.z)) * on)
+	local turn = math.rad(way + max(-150, min(150, round)))
+	local dx, dz = foe.x - math.sin(turn) * to - self.x, foe.z - math.cos(turn) * to - self.z
+	local inside = min(1, (self.radius - 2) / max(0.1, sqrt(dx * dx + dz * dz)))
+	return self.x + dx * inside, self.z + dz * inside
+end
+
+-- The next mark that follows the player.
 local function hunting(self: Fight)
 	local now = self.now
 	for i = #self.hunts, 1, -1 do
@@ -1042,15 +1076,11 @@ local function hunting(self: Fight)
 		if now < self.holdUntil then
 			h.at = max(h.at, self.holdUntil + 0.3)
 		elseif now >= h.at then
-			local f = prey(self, h.foe)
+			local f, bout = prey(self, h.foe), h.foe.bout
 			if f then
 				local x, z = f.x, f.z
-				if h.n % 2 == 0 and h.foe.phase > 1 then
-					local ox, oz = placeAt(f, now - 0.2)
-					local dx, dz = (x - ox) * 5 * h.warn, (z - oz) * 5 * h.warn
-					local far = sqrt(dx * dx + dz * dz)
-					local go = min(1, B.lead / max(far, 0.01))
-					x, z = x + dx * go, z + dz * go
+				if bout and Bosses.leads(bout, h.foe.phase) then
+					x, z = ahead(self, h.foe, f, h.warn)
 				end
 				announce(self, h.foe, h.attack, x, z, now + h.warn, h.n)
 			end
@@ -1065,10 +1095,13 @@ end
 -- move: the step in the row of a boss
 local function strike(self: Fight, foe: Foe, attack: Attack, f: Fighter, move: Bosses.Move?)
 	local now, bout = self.now, foe.bout
-	foe.face = Shapes.faceTo(foe.x, foe.z, f.x, f.z)
 	local warn = if bout and move then Bosses.warn(bout, foe.phase, move) else attack.warn or 1
 	local hitAt = now + warn
 	local tx, tz = f.x, f.z
+	if bout and Bosses.leads(bout, foe.phase) then
+		tx, tz = ahead(self, foe, f, warn)
+	end
+	foe.face = Shapes.faceTo(foe.x, foe.z, tx, tz)
 	local ends, pieces = announce(self, foe, attack, tx, tz, hitAt)
 	if attack.hunt then
 		local gap = attack.gap or 0.5

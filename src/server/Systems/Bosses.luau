@@ -16,6 +16,7 @@ export type Bout = {
 	row: Row?, step: number, last: Row?, phase: number,
 	since: number, -- how long it has been running after somebody who is out of reach
 	openAt: number, openTill: number, told: boolean, -- when it is out of breath, and whether phones know
+	aimed: number, -- marks so far
 }
 
 local B = Config.Boss
@@ -52,7 +53,7 @@ end
 
 function Bosses.new(id: string): Bout?
 	local boss = Content.boss[id]
-	return if boss and boss.rows then { rows = rowsOf(boss), row = nil, step = 0, last = nil, phase = 0, since = 0, openAt = 0, openTill = 0, told = true } else nil
+	return if boss and boss.rows then { rows = rowsOf(boss), row = nil, step = 0, last = nil, phase = 0, since = 0, openAt = 0, openTill = 0, told = true, aimed = 0 } else nil
 end
 
 -- A number of Config.Boss for this phase. The last phase of every boss takes the last one, however many it has.
@@ -99,6 +100,13 @@ end
 function Bosses.warn(bout: Bout, phase: number, move: Move): number
 	local warn = (move.attack.warn or 1) * by(B.tempo, bout, phase) * (if move.again then B.again else 1)
 	return math.max(B.least, warn)
+end
+
+-- Is the next mark for where a running player will be, and not for where they are now? Every second one is, and later two of
+-- three, so neither standing nor running in circles is safe.
+function Bosses.leads(bout: Bout, phase: number): boolean
+	bout.aimed += 1
+	return if phase > 1 then bout.aimed % 3 ~= 0 else bout.aimed % 2 == 0
 end
 
 -- An attack is on its way: it lands at hitAt and is over at ends. When does the boss move again, and when does it strike again?
