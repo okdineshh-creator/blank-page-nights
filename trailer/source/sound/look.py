@@ -4,7 +4,7 @@ from dsp import *
 from trailermix import whole_loudness, true_peak
 import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
 y=np.load(sys.argv[1]).astype(float); out=sys.argv[2]
-SEC=[("hook",0,132),("wheel",132,207),("spells",207,315),("forge",315,467),("silence",467,492),("burst",492,546),("ultimates",546,806),("lands",806,914),("bosses",914,1009),("run",1009,1055),("train",1055,1089),("rebirth",1089,1110),("nothing",1110,1116),("wings1",1116,1140),("clans",1140,1187),("payoff",1187,1236),("dead",1236,1260),("words",1260,1326),("eyes",1332,1422),("ten",1422,1444),("face",1452,1476),("wings",1476,1512),("fists",1512,1544),("press",1544,1591),("title",1596,1656),("moon",1656,1680),("logo",1680,1764)]
+SEC=[("hook",0,108),("wheel",108,159),("spells",159,231),("forge",231,359),("silence",359,384),("burst",384,396),("claws",396,408),("eyes2",408,420),("devil",420,462),("ultimates",462,590),("lands",590,662),("bosses",662,719),("train",719,753),("rebirth",753,775),("wings1",780,804),("clans",804,851),("payoff",851,900),("dead",900,912),("words",912,972),("eyes",972,1050),("ten",1050,1072),("face",1080,1104),("wings",1104,1140),("fists",1140,1172),("press",1172,1219),("title",1224,1284),("moon",1284,1308),("logo",1308,1392)]
 B=(20,60,150,400,1500,5000,18000)
 print("%-10s %6s %6s %6s | %s"%("part","LUFS","peak","phone"," ".join("%5d"%b for b in B[1:])))
 for n,a,b in SEC:
@@ -24,7 +24,7 @@ ax[1].imshow(20*np.log10(S+1e-4),origin="lower",aspect="auto",extent=[0,len(m)/S
 ax[1].set_yticks([np.searchsorted(g,v) for v in (60,150,400,1000,3000,10000)]); ax[1].set_yticklabels(["60","150","400","1k","3k","10k"])
 for c in json.load(open("/root/trailer/cues.json"))["cues"]:
     if c["kind"]=="blow":
-        n_=c["n"]; n_=n_ if n_<1118 else n_+66 if n_<1170 else n_+72
+        n_=c["n"]
         for a in ax: a.axvline(n_/30,color="#0f8",lw=.5,alpha=.6)
 for n_,a,b in SEC: ax[0].text(a/30,0.86,n_,fontsize=8)
-ax[1].set_xticks(range(0,60)); plt.tight_layout(); plt.savefig(out,dpi=70)
+ax[1].set_xticks(range(0,47)); plt.tight_layout(); plt.savefig(out,dpi=70)

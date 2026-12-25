@@ -4,7 +4,7 @@ sys.path.insert(0, "/root/snd"); os.chdir("/root/snd")
 from trailerkit import *
 y = np.load("out/trailer/master.npy").astype(float)
 c = json.load(open(sys.argv[1] if len(sys.argv) > 1 else "/root/trailer/cues.json"))
-old = c.get("frames", c.get("pictures", 1608)) == 1608 or max(q["n"] for q in c["cues"]) < 1650
+old = False
 new = (lambda n: n if n < 1118 else n + 66 if n < 1170 else n + 72) if old else (lambda n: n)
 hop = 220
 e = (y ** 2).sum(1); e = np.add.reduceat(e, np.arange(0, len(e), hop)); lv = 10 * np.log10(e / hop + 1e-7)

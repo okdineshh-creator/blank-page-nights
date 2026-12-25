@@ -203,7 +203,7 @@ def stutter(x, step, n, down=0.9):
 
 
 # real silence: first picture, last picture (nothing may sound), fade in seconds before it
-SILENT = [(467, 492, 0.012), (1110, 1116, 0.012), (1236, 1260, 0.012), (1444, 1448, 0.02), (1591, 1596, 0.008), (1764, 1776, 0.05)]
+SILENT = [(359, 384, 0.012), (775, 780, 0.012), (900, 912, 0.012), (1072, 1076, 0.02), (1219, 1224, 0.008), (1392, 1404, 0.05)]
 
 
 class Tape:
@@ -216,7 +216,8 @@ class Tape:
         self.r = np.random.default_rng(seed)
         self.rows, self.halls, self.kept, self.trim = {}, {}, {}, {}
         self.punch = []  # (picture, how hard): everything else steps back for a moment
-        self.shift = 0  # pictures by which a whole part lies later than it was written
+        self.edits = None  # [(from beat, to beat, new beat)]: the pieces of a part that are used, and where they lie in the film
+        self.warp = None  # [(beat, new beat)]: a part that is stretched instead
         self.blows = []  # great blows wait here: each one takes the floor away from the one before
 
     def row(self, name):
@@ -225,10 +226,34 @@ class Tape:
             self.halls[name] = np.zeros((self.long, 2), np.float32)
         return self.rows[name], self.halls[name]
 
+    def where(self, at):
+        """Picture in the score -> (picture in the film or None, how many pictures until this piece is cut)."""
+        if self.warp:
+            return float(np.interp(at / 12, [a for a, _ in self.warp], [b for _, b in self.warp])) * 12, 1e9
+        if self.edits is None:
+            return at, 1e9
+        for a, e, new in self.edits:
+            if a - 0.004 <= at / 12 < e - 0.004:
+                return at + (new - a) * 12, e * 12 - at
+        return None, 0
+
     def put(self, name, x, at, gain=1.0, pan=0.0, send=0.2):
-        """at = picture where the sound begins."""
+        """at = picture of the score where the sound begins. What runs up to something is laid by its end."""
+        if name == "rise":
+            long = len(x) / SR * FPS
+            end, _ = self.where(at + long - 0.6)
+            if end is None:
+                return
+            at = end + 0.6 - long
+        else:
+            at, _ = self.where(at)
+            if at is None:
+                return
+        self.lay(name, x, at, gain, pan, send)
+
+    def lay(self, name, x, at, gain=1.0, pan=0.0, send=0.2):
+        """at = picture of the film."""
         dry, wet = self.row(name)
-        at = at + self.shift
         i = int(round(at / FPS * SR))
         if x.ndim == 1:
             a = (pan + 1) * math.pi / 4
@@ -248,21 +273,33 @@ class Tape:
 
     def play(self, name, voice, at, length, n, v=0.8, gain=1.0, pan=0.0, send=0.3, loose=0.004, **more):
         """One note: at and length in pictures, n = number of the note."""
-        sec = round(length / FPS, 3)
+        new, room = self.where(at)
+        if new is None:
+            return
+        if self.warp:
+            length = self.where(at + length)[0] - new
+        length = min(length, room + 1.0)
+        sec = round(max(length, 1.5) / FPS, 3)
         v = float(np.clip(v, 0.1, 1))
         key = (voice.__name__, n, sec, round(v * 6), int(self.r.integers(0, 3)), tuple(more.items()))
         if key not in self.kept:
             self.kept[key] = voice(self.r, hertz(n), sec, round(v * 6) / 6, **more)
-        self.put(name, self.kept[key], at + self.r.normal(0, loose) * FPS, gain * (0.5 + 0.5 * v) * self.trim.get(voice.__name__, 1), pan, send)
+        self.lay(name, self.kept[key], new + self.r.normal(0, loose) * FPS, gain * (0.5 + 0.5 * v) * self.trim.get(voice.__name__, 1), pan, send)
 
     def hit(self, name, drum, at, v=0.8, gain=1.0, pan=0.0, send=0.2, loose=0.0015, **more):
+        new, _ = self.where(at)
+        if new is None:
+            return
         key = (drum.__name__, round(v * 5), int(self.r.integers(0, 4)), tuple(more.items()))
         if key not in self.kept:
             self.kept[key] = drum(self.r, max(0.2, round(v * 5) / 5), **more)
-        self.put(name, self.kept[key], at + self.r.normal(0, loose) * FPS, gain * v * float(self.r.uniform(0.94, 1.06)) * self.trim.get(drum.__name__, 1), pan, send)
+        self.lay(name, self.kept[key], new + self.r.normal(0, loose) * FPS, gain * v * float(self.r.uniform(0.94, 1.06)) * self.trim.get(drum.__name__, 1), pan, send)
 
-    def blow(self, x, at, gain, send):
-        self.blows.append((at, x, gain, send))
+    def blow(self, x, at, gain, send, hard):
+        at, _ = self.where(at)
+        if at is not None:
+            self.blows.append((at, x, gain, send))
+            self.punch.append((at, hard))
 
     def settle(self, name="hits", left=0.16, near_=2.5):
         """Lays the great blows down in time: from the next one on, only a rest of the last one is heard, so the depth never piles up."""
@@ -276,7 +313,7 @@ class Tape:
                     m = min(count(0.015), len(x) - i)
                     x[i : i + m] *= np.linspace(1, left, m)[:, None]
                     x[i + m :] *= left
-            self.put(name, x, at, gain, 0, send)
+            self.lay(name, x, at, gain, 0, send)
         self.blows = []
 
 

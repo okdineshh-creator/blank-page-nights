@@ -2,14 +2,14 @@
 and where the game's own sounds (ear/*.ear.json) fall on the film. python3 cutmap.py -> cutmap.json"""
 import json, os, re, sys, glob, subprocess
 T = os.path.dirname(os.path.abspath(__file__))
-src = open(T + "/tools/trailer.py").read()
-top = src[: src.index("# ================================================================= drawing one picture")]
+src = open(T + "/tools/trailer2.py").read()
+top = src[: min(src.index(m) for m in ("# ================================================================= the end card", "# ================================================================= drawing one picture") if m in src)]
 top = re.sub(r"^import sys; .*$", "", top, count=1, flags=re.M).replace("from cutlib import *", "").replace("from concurrent.futures import ProcessPoolExecutor", "")
 names = json.load(open(T + "/forge_names.json"))
 class G:  # the forge pictures that exist, as names
     @staticmethod
     def glob(p): return [f"{n:04d}.jpg" for n in names]
-env = {"glob": G, "os": os, "json": json, "F": "", "math": __import__("math")}
+env = {"ROOT": T + "/", "glob": G, "os": os, "json": json, "F": "", "math": __import__("math")}
 exec(compile(top[top.index('P=[]; C=[]'):], "cut", "exec"), env)
 P, C = env["P"], env["C"]
 segs = []

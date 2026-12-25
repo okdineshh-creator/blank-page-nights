@@ -1,6 +1,6 @@
-"""The trailer's own music, written on its cuts: 140 beats, 150 a minute, D minor. The tune is the game's: up a fifth, a step higher and back.
+"""The trailer's own music, written on its cuts: 117 beats, 150 a minute, D minor. The tune is the game's: up a fifth, a step higher and back.
 Beats are the film's beats (12 pictures each), so a note at 57.5 lies exactly under the sun that hits the ground at beat 57.5.
-Parts after the clans were written for a shorter cut: SHIFT says how many beats later they lie now."""
+The film was cut again after the music was written: CUTS says which beats of a part are used and where they lie now."""
 from trailerkit import *
 
 T = None  # the tape
@@ -58,14 +58,13 @@ def strike(at, v=1.0, size="full", deep=33.0, hush_=True):
     key = ("blast", size, round(deep), int(T.r.integers(0, 2)))
     if key not in T.kept:
         T.kept[key] = blast(T.r, 1.0, x, deep, 150 if size != "huge" else 175, {"small": 0.25, "half": 0.4, "full": 0.55, "huge": 0.7}[size])
-    T.blow(T.kept[key], at * B, v * {"small": 0.5, "half": 0.72, "full": 0.95, "huge": 1.15}[size], {"small": 0.12, "half": 0.18, "full": 0.25, "huge": 0.3}[size])
+    T.blow(T.kept[key], at * B, v * {"small": 0.5, "half": 0.72, "full": 0.95, "huge": 1.15}[size], {"small": 0.12, "half": 0.18, "full": 0.25, "huge": 0.3}[size], v * {"small": 0.35, "half": 0.6, "full": 0.85, "huge": 1.0}[size])
     if size != "small":
         T.hit("drums", row, at * B, 1.0, 0.8 * v, size=1.15)
         T.hit("drums", great, at * B, 1.0, 0.75 * v)
     if size in ("full", "huge"):
         T.hit("air", crash, at * B, 1.0, 0.55 * v, pan=0.3, send=0.35)
         T.hit("air", crash, at * B + 0.3, 0.8, 0.4 * v, pan=-0.35, send=0.35)
-    T.punch.append((at * B + T.shift, v * {"small": 0.35, "half": 0.6, "full": 0.85, "huge": 1.0}[size]))
 
 
 # ═════════════ 1. the hook: the world stands almost still ═════════════
@@ -105,31 +104,30 @@ def hook():
 
 # ═════════════ 2. choose your grimoire: a wheel that runs faster and faster ═════════════
 
-WHEEL = [136, 143, 149, 154, 159, 163, 167, 171, 174, 177, 180, 183, 186, 189]
+WHEEL = [112, 119, 125, 130, 135]
 
 
 def wheel():
-    scale = "D4 E4 F4 G4 A4 Bb4 C5 D5 E5 F5 G5 A5 Bb5 C#6".split()
-    for i, (p, n) in enumerate(zip(WHEEL, scale)):
-        u = i / 13
-        T.hit("wood", rims, p, 0.5 + 0.5 * u, 0.75, send=0.2)
-        T.hit("drums", row, p, 0.35 + 0.35 * u, 0.4, size=0.8)
-        T.play("strings", bow, p, 5, number(n), 0.6 + 0.4 * u, 0.62, send=0.25)
-        T.play("strings", bow, p, 5, number(n) - 12, 0.6 + 0.4 * u, 0.6, send=0.25)
-        T.play("brass", brass, p, 3, number(n) - 12, 0.4 + 0.4 * u, 0.3 + 0.25 * u, send=0.3)
-    saw_away(growl, 11.5, 16, "D5", 38, [0, 0, 0, 0], 0.5, (0.35, 0.85), 0.42, "low")
-    T.put("rise", riser(T.r, 3.7 * B / FPS, 200, 8500, True, -2.6), 12.3 * B, 0.6, send=0.15)
-    beat_row("drums", snare, 14.75, "oooooooooooo xxxxxXXX", 0.34, 0.0625, (0.4, 1.0), pan=0.1)
-    # this one is yours: one bright breath
-    strike(16, 0.6, "half", 40)
-    stack("choir", choir, 16, 1.7, "Bb", 65, 4, 0.8, 0.55, send=0.8)
-    stack("strings", strings, 16, 1.7, "Bb", 62, 4, 0.8, 0.5, attack=0.04, send=0.6)
-    tone("low", deep, 16, 1.6, "Bb1", 0.9, 0.8)
+    for i, (p, n) in enumerate(zip(WHEEL, "D4 F4 A4 C5 E5".split())):
+        u = i / 4
+        T.hit("wood", rims, p, 0.6 + 0.4 * u, 0.8, send=0.2)
+        T.hit("drums", row, p, 0.45 + 0.4 * u, 0.5, size=0.9)
+        for d, g in ((0, 0.62), (-12, 0.6)):
+            T.play("strings", bow, p, 5, number(n) + d, 0.65 + 0.35 * u, g, send=0.25)
+        T.play("brass", brass, p, 3, number(n) - 12, 0.45 + 0.4 * u, 0.34 + 0.2 * u, send=0.3)
+    beat_row("drums", snare, 10.5, "oooxxxxXXXXXXXXXX", 0.32, 0.0625, (0.4, 1.0), pan=0.1)
+    T.put("rise", riser(T.r, 2.2 * B / FPS, 200, 8500, True, -2.2), 9.38 * B, 0.6, send=0.15)
+    # this one is yours: one bright breath, then we fall into it
+    at = 139 / 12
+    strike(at, 0.62, "half", 40)
+    stack("choir", choir, at, 1.4, "Bb", 65, 4, 0.8, 0.55, send=0.8)
+    stack("strings", strings, at, 1.4, "Bb", 62, 4, 0.8, 0.5, attack=0.04, send=0.6)
+    tone("low", deep, at, 1.4, "Bb1", 0.9, 0.8)
     for i, n in enumerate("Bb3 D4 F4 C5 D5 F5 Bb5 C6 D6 F6".split()):
-        tone("bells", harp, 16 + i * 0.09, 1, n, 0.7, 0.5, pan=-0.5 + i * 0.1, send=0.6)
-    for i, n in enumerate("F6 D6 Bb6".split()):
-        tone("bells", celesta, 16.12 + i * 0.22, 1, n, 0.7, 0.34, pan=0.4 - i * 0.3, send=0.8)
-    beat_row("drums", row, 17.25, "oxX", 0.62, 0.25, (0.7, 1.0))
+        tone("bells", harp, at + i * 0.09, 1, n, 0.7, 0.5, pan=-0.5 + i * 0.1, send=0.6)
+    strike(13.25, 0.55, "small", 44)
+    beat_row("drums", row, 13.25, "oxX", 0.62, 0.25, (0.7, 1.0))
+    T.put("rise", riser(T.r, 0.8 * B / FPS, 300, 8000, True, -2.0), 13.2 * B, 0.5, send=0.15)
 
 
 # ═════════════ 3. six spells: a pulse of three ═════════════
@@ -308,6 +306,61 @@ def ultimates():
     stack("choir", shout, 65, 0.8, "Dm", 64, 4, 1.0, 0.5, send=0.5)
     strike(66.5, 0.9, "full", 34)
     full(66.5, 67.17, "C", "E5:.67", 1.0, "Xxx", choir_=0.7, brassy=0.6)
+
+
+# ═════════════ the devil out of the forge ═════════════
+
+
+def beast():
+    strike(32, 1.0, "huge", 27)
+    tone("horns", braam, 32, 0.95, "D1", 1.0, 1.0, send=0.45)
+    T.put("choir", cluster(T.r, 0.55, 74, 8, -14), 32 * B, 0.7, send=0.7)
+    # claws in the crack: iron and low strings, no tune, no light
+    for at, n, v in ((33, "Eb2", 0.85), (33.5, "D2", 0.95)):
+        strike(at, v, "half", 34)
+        for up in (0, 12, 13, 24):
+            tone("strings", bow, at, 0.42, number(n) + up, 1.0, 0.75, send=0.35)
+        tone("horns", braam, at, 0.42, n, 0.9, 0.6, send=0.3)
+    beat_row("drums", row, 33.5, ".xxX", 0.5, 0.125, (0.7, 1.0), size=1.25)
+    # two eyes: a heart, nothing else
+    for at, v in ((34.0, 0.9), (34.5, 1.0)):
+        T.hit("hits", heart, at * B, v, 1.1, send=0.3)
+    tone("strings", shiver, 34.0, 0.95, "Eb6", 0.6, 0.2, send=0.6)
+    tone("strings", shiver, 34.0, 0.95, "D6", 0.6, 0.2, send=0.6, pan=0.4)
+    T.put("rise", suck(T.r, 0.95 * B / FPS), 34.03 * B, 0.95, send=0.2)
+    # it breaks out
+    strike(35, 1.0, "huge", 29)
+    stack("choir", shout, 35, 0.8, "Dm", 66, 5, 1.0, 0.65, send=0.5)
+    full(35, 36, "Dm", "D5:.5 F5:.5", 1.0, "X.xxxX", (0, 1, 2, 3, 2, 1), 0.7, 0.62, 0.3)
+    strike(36, 1.0, "full", 31)
+    full(36, 36.5, "Bb", "Bb5:.5", 1.0, "X.", (0, 1, 2, 3), 0.7, 0.62, 0.3)
+    # it roars: the orchestra bends under it
+    strike(36.5, 1.0, "huge", 26)
+    tone("horns", braam, 36.5, 1.9, "D1", 1.0, 1.0, send=0.45)
+    tone("horns", braam, 36.5, 1.9, "Ab1", 1.0, 0.7, send=0.45)
+    T.put("choir", cluster(T.r, 1.9 * B / FPS, 62, 8, 6), 36.5 * B, 0.5, send=0.6)
+    for i in range(14):
+        T.hit("drums", row, (36.75 + i * 0.125) * B, 0.5 + 0.035 * i, 0.4, size=1.3)
+
+
+def giant():
+    """Rock stands up."""
+    for i, n in enumerate("A1 Bb1 C2 C#2".split()):
+        tone("horns", braam, 46 + i * 0.25, 0.25, n, 0.7 + 0.1 * i, 0.55, send=0.3)
+        tone("brass", brass, 46 + i * 0.25, 0.24, number(n) + 12, 0.7 + 0.1 * i, 0.55, send=0.3)
+        tone("strings", bow, 46 + i * 0.25, 0.24, number(n) + 24, 0.8, 0.6)
+    for i in range(16):
+        T.hit("drums", row, (46 + i / 16) * B, 0.3 + 0.045 * i, 0.34, size=1.3 - 0.02 * i)
+    T.put("rise", riser(T.r, 0.97 * B / FPS, 140, 8000, True, -1.6), 46 * B, 0.7, send=0.15)
+
+
+def dash():
+    """Wave, wall, on."""
+    for at, d, c, t in ((54, 1.0, "Bb", "D6:.75 C6:.25"), (55, 0.17, "A", "E6:.17")):
+        strike(at, 0.9, "full" if at == 54 else "half", 36)
+        full(at, at + d, c, t, 1.0, "X.xx", choir_=0.6, brassy=0.6, high_=0.3)
+    beat_row("wood", snare, 54, "xooxooxooxooxxxx", 0.26, 0.0625, (0.7, 1.0))
+    T.put("rise", riser(T.r, 1.25 * B / FPS, 160, 7000, True, -2.0), 55.2 * B, 0.7, send=0.15)
 
 
 # ═════════════ 6. six lands: the tune flies ═════════════
@@ -514,24 +567,27 @@ def payoff():
 
 # ═════════════ 10. the devil heard you ═════════════
 
-EYES = [105, 106.5, 107.5, 108.5, 109.25, 110, 110.5, 111, 111.5, 112]
+EYES = [81, 82.5, 83.5, 84.5, 85.25, 86, 86.5, 86.75, 87, 87.25]
 
 
-def devil():
+def words_():
     # nothing. then a floor that hums wrong and mouths without words
-    t = clock(5.5 * B / FPS + 0.6)
+    t = clock(4.8 * B / FPS + 0.3)
     a = curve([(0, 0), (0.7, 1, -1), (2.0, 0.9), (len(t) / SR, 0)], len(t) / SR)
     x = np.sin(TAU * 36.7 * t) * 0.7 + np.sin(TAU * 38.9 * t) * 0.6 + np.tanh(2 * np.sin(TAU * 73.4 * t) + np.sin(TAU * 77.8 * t)) * 0.16
-    T.put("low", x * a, 99 * B, 0.7, send=0.3)
-    T.put("ghosts", whispers(T.r, 2.25, 10, 10), 99 * B, 0.62, send=0.8)
-    T.put("ghosts", turned(whispers(T.r, 1.4, 14, 8).mean(1)), 101.6 * B, 0.4, pan=-0.6, send=1.0)
-    tone("strings", shiver, 100.5, 4.0, "D6", 0.35, 0.1, send=0.8)
-    tone("strings", shiver, 101.5, 3.0, "Eb6", 0.35, 0.1, send=0.8, pan=0.4)
-    for at, v in ((99.5, 0.8), (101.5, 0.85), (103.25, 0.95)):
+    T.put("low", x * a, 76 * B, 0.7, send=0.3)
+    T.put("ghosts", whispers(T.r, 2.25, 10, 10), 76 * B, 0.62, send=0.8)
+    T.put("ghosts", turned(whispers(T.r, 1.4, 14, 8).mean(1)), 78.6 * B, 0.4, pan=-0.6, send=1.0)
+    tone("strings", shiver, 77.3, 3.5, "D6", 0.35, 0.1, send=0.8)
+    tone("strings", shiver, 78.3, 2.5, "Eb6", 0.35, 0.1, send=0.8, pan=0.4)
+    for at, v in ((76.5, 0.8), (78.25, 0.85), (79.75, 0.95)):
         T.hit("hits", heart, at * B, v, 1.0, send=0.35)
+
+
+def eyes():
     # one eye after the other, always a half step higher
     for i, at in enumerate(EYES):
-        d = (EYES + [112.5])[i + 1] - at
+        d = (EYES + [87.5])[i + 1] - at
         n = 38 + i
         u = i / 9
         strike(at, 0.62 + 0.03 * i, "half" if i < 5 else "small", 34 + i)
@@ -542,16 +598,16 @@ def devil():
         T.play("strings", shiver, at * B, d * B, n + 37, 0.4 + 0.5 * u, 0.08 + 0.14 * u, send=0.6, pan=0.4)
         if i < 5:
             T.hit("hits", heart, (at + d * 0.5) * B, 0.6, 0.6)
-    T.put("rise", riser(T.r, 6.0 * B / FPS, 100, 9500, True, -3.0), 106.5 * B, 0.8, send=0.25)
+    T.put("rise", riser(T.r, 6.0 * B / FPS, 100, 9500, True, -3.0), 81.5 * B, 0.8, send=0.25)
     # all ten
-    strike(112.5, 1.0, "huge", 27)
-    tone("horns", braam, 112.5, 1.75, "D1", 1.0, 0.95, send=0.4)
-    tone("horns", braam, 112.5, 1.75, "Ab1", 1.0, 0.7, send=0.4)
-    T.put("choir", cluster(T.r, 1.8 * B / FPS, 74, 9, 5), 112.5 * B, 0.8, send=0.6)
-    T.put("choir", cluster(T.r, 1.8 * B / FPS, 57, 6, -3, "o"), 112.5 * B, 0.6, send=0.6)
+    strike(87.5, 1.0, "huge", 27)
+    tone("horns", braam, 87.5, 1.75, "D1", 1.0, 0.95, send=0.4)
+    tone("horns", braam, 87.5, 1.75, "Ab1", 1.0, 0.7, send=0.4)
+    T.put("choir", cluster(T.r, 1.8 * B / FPS, 74, 9, 5), 87.5 * B, 0.8, send=0.6)
+    T.put("choir", cluster(T.r, 1.8 * B / FPS, 57, 6, -3, "o"), 87.5 * B, 0.6, send=0.6)
     for n, g in (("D6", 0.3), ("Eb6", 0.3), ("A6", 0.2), ("Bb6", 0.2)):
-        tone("strings", shiver, 112.5, 1.82, n, 1.0, g, send=0.4)
-    beat_row("drums", row, 113, "x.x.x.", 0.6, 0.25, (0.7, 1.0), size=1.2)
+        tone("strings", shiver, 87.5, 1.82, n, 1.0, g, send=0.4)
+    beat_row("drums", row, 88, "x.x.x.", 0.6, 0.25, (0.7, 1.0), size=1.2)
 
 
 # ═════════════ 11. the fight before the castle ═════════════
@@ -668,18 +724,32 @@ def outro():
     T.hit("hits", heart, 146.0 * B, 1.0, 1.0)
 
 
-PARTS = [hook, wheel, spells, forge, ultimates, lands, bosses, run, train, rebirth, clans, payoff, devil, fight, title, outro]
-SHIFT = {"payoff": 5.5, "devil": 6, "fight": 6, "title": 6}  # beats
+PARTS = [hook, wheel, spells, forge, beast, ultimates, giant, lands, dash, bosses, train, rebirth, clans, payoff, words_, eyes, fight, title, outro]
+WARP = {"hook": [(0, 0), (7, 5), (11, 9), (12, 10)]}
+CUTS = {  # which beats of the score are used, and on which beat of the film they lie; parts that are missing here were written on the film's own beats
+    "spells": [(18, 19.5, 14), (19.5, 21, 15.5), (22.5, 24, 17), (25.5, 26.35, 18.5)],
+    "forge": [(26.35, 29.5, 19.35), (30.5, 35, 22.5), (36, 40.9, 27)],
+    "ultimates": [(48.5, 49.5, 38.5), (56, 57.49, 39.5), (57.5, 59, 41), (59, 59.33, 42.5), (52.69, 54.99, 42.69), (55, 56, 45), (60.5, 62, 47), (62, 62.68, 48.5)],
+    "lands": [(67.1, 68, 49.1), (68, 69.5, 50), (71, 72.5, 51.5), (74, 75, 53)],
+    "bosses": [(76.1, 77.5, 55.1), (77.5, 79, 56.5), (79, 80.5, 58), (80.5, 80.92, 59.5)],
+    "train": [(87.9, 90.74, 59.9)],
+    "rebirth": [(90.75, 95, 62.75)],
+    "clans": [(95, 99, 67)],
+    "payoff": [(93.5, 97.6, 71)],
+    "fight": [(115, 126.9, 90)],
+    "title": [(127, 134, 102)],
+    "outro": [(140, 148, 109)],
+}
 
 
-def compose(only=None, pictures=1776):
+def compose(only=None, pictures=1404):
     """Plays the parts onto a new tape."""
     global T
     T = Tape(pictures, 150)
     for i, part in enumerate(PARTS):
         if only is None or part.__name__ in only:
             T.r = np.random.default_rng(1500 + i)
-            T.shift = SHIFT.get(part.__name__, 0) * B
+            T.edits, T.warp = CUTS.get(part.__name__), WARP.get(part.__name__)
             part()
             T.settle()
     return T
