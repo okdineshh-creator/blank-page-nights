@@ -45,8 +45,8 @@ def played(project):
     """name -> the moments it is played at, in all effect files"""
     found = collections.defaultdict(set)
     for p in sorted(glob.glob(f"{project}/src/client/Fx/**/*.luau", recursive=True)):
-        for when, name in re.findall(r'\{\s*("?[\w. +*/()-]+"?)\s*,\s*"sound"\s*,\s*"([^"]+)"', open(p).read()):
-            found[name].add((os.path.basename(p)[:-5], when.strip('"')))
+        for when, name, before in re.findall(r'\{\s*("?[\w. +*/()-]+"?)\s*,\s*"sound"\s*,\s*"([^"]+)"(?:\s*,\s*after\s*=\s*(-))?', open(p).read()):
+            found[name].add((os.path.basename(p)[:-5], ("before the " if before else "") + when.strip('"')))  # the way up to a blow is not the blow
     return found
 
 

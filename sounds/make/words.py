@@ -256,6 +256,68 @@ LENT["slow.out"] = ("library.hush", {"pitch": 2.4, "volume": 0.8, "most": 1, "ga
 LENT["stroll.on"] = ("any.breath", {"pitch": 0.62, "volume": 1.2, "most": 1, "gap": 0.3, "weight": 2, "tune": True, "also": [{"at": 0.2, "name": "any.dark", "pitch": 0.6, "volume": 0.9}]})
 LENT["stroll.step"] = ("devil.step", {"pitch": 0.94, "volume": 0.6, "most": 2, "gap": 0.1})
 LENT["stroll.hum"] = ("seal.hum", {"pitch": 0.5, "volume": 1.0, "most": 1, "long": True, "tune": True})
+def _blow(name, source, pitch, volume, most, weight, layers=(), skip=0, **more):
+    """A blow built out of several recordings. layers: (sound, seconds later, pitch, loudness). skip: the run-up that is left out."""
+    LENT[name] = (source, ({"skip": skip} if skip else {}) | {"pitch": pitch, "volume": volume, "most": most, "weight": weight} | more
+                  | ({"also": [{"at": at, "name": n, "pitch": p, "volume": v} for n, at, p, v in layers]} if layers else {}))
+
+
+# The twelve bosses: each has blows of its own, with weight below 150 Hz. What sounds is measured with weigh.py.
+_blow("blow.slam", "any.slam", 1, 1, 4, 3)  # layers under other sounds have names of their own, so that a plain any.slam in the same moment is heard too
+_blow("blow.thud", "earth.thud", 1, 1, 5, 2)
+_blow("blow.stab", "any.stab", 1, 1, 5, 2, skip=0.07)
+_blow("blow.wind", "any.wind", 0.8, 1.2, 4, 2, skip=0.28)
+_blow("blow.wave", "water.wave", 0.8, 1, 3, 2, skip=0.5)
+# Dob, a drum: his sticks drum on him, and the great ones have the cymbal
+_blow("dob.tap", "any.boom", 1.3, 0.75, 5, 2)
+_blow("dob.stick", "any.stick", 0.8, 1.3, 5, 3, [("dob.tap", 0, 1, 1)])
+_blow("dob.boom", "any.boom", 0.95, 1.1, 3, 4, [("blow.thud", 0, 0.8, 0.7)])
+_blow("dob.boom.big", "any.boom.big", 0.85, 1.15, 2, 7, [("blow.slam", 0, 0.7, 0.8), ("any.cymbal", 0, 0.8, 0.6)])
+# Crackbell: a cracked bell, two notes that rub against each other
+_blow("crackbell.bell", "any.bell", 0.75, 1.15, 5, 4, [("blow.thud", 0, 1, 0.7)], tune=True)
+_blow("crackbell.bell.big", "any.bell.big", 0.667, 1.05, 2, 7, [("blow.slam", 0, 0.75, 1), ("any.bell", 0, 0.69, 0.7), ("any.clang", 0, 0.5, 0.6)], tune=True)
+_blow("crackbell.fall", "any.fall", 1.26, 1.2, 2, 2)  # its thump comes half a second later, on the blow
+_blow("crackbell.scream", "any.scream", 0.75, 1.3, 1, 6, [("sound.burst", 0, 0.9, 0.7)], skip=0.06)
+_blow("crackbell.swing", "any.swing", 0.6, 1.5, 2, 4, [("blow.wind", 0, 0.8, 1)], skip=0.2)
+# Edgewise: blades of paper. Grandmother Crease: the same paper, as big as a house
+_blow("edgewise.cut", "paper.cut", 0.8, 1.6, 5, 4, [("blow.stab", 0, 1.1, 0.85)], skip=0.03)
+_blow("edgewise.cut.big", "paper.burst", 0.8, 1, 2, 7, [("blow.slam", 0, 0.8, 0.8)])
+_blow("edgewise.page", "paper.skill2", 0.8, 1.2, 3, 4, [("blow.wind", 0, 1, 0.9)], skip=0.13)
+_blow("crease.unfold", "paper.skill2", 0.72, 1.5, 3, 5, [("blow.slam", 0, 0.85, 0.9), ("any.crumple", 0, 0.7, 1)], skip=0.13)
+_blow("crease.crumple", "any.crumple", 0.6, 1.8, 2, 6, [("blow.slam", 0, 0.8, 1), ("paper.burst", 0, 0.9, 0.8)], skip=0.09)
+_blow("crease.slam", "paper.burst", 0.8, 0.9, 3, 5, [("any.crash", 0, 0.75, 0.7)])
+_blow("crease.burst", "paper.burst", 1.2, 0.75, 5, 3, [("any.stomp", 0, 1, 0.9)])
+# Puff Cullet: bubbles of glass. Kilnjaw: the furnace itself
+_blow("puffCullet.burst", "glass.break", 0.8, 1.3, 5, 4, [("any.stomp", 0, 1, 1), ("any.bubble", 0, 0.6, 1.2)])
+_blow("puffCullet.breath", "any.breath", 0.7, 2, 2, 4, [("fire.skill1", 0, 0.9, 0.9), ("blow.wind", 0, 1.2, 0.8)], skip=0.19)
+_blow("puffCullet.land", "any.slam", 1.05, 0.95, 4, 4, [("any.bubble", 0, 0.7, 1.3)])
+_blow("puffCullet.pop", "glass.burst", 0.8, 1.05, 2, 6, [("glass.bubble", 0, 0.5, 1.6)])
+_blow("kilnjaw.spire", "glass.break", 0.7, 1.3, 5, 4, [("blow.thud", 0, 1.1, 0.8)])
+_blow("kilnjaw.roar", "any.roar", 0.8, 1.2, 1, 7, [("fire.burst", 0, 0.9, 0.9)], skip=0.14)
+_blow("kilnjaw.river", "fire.skill2", 0.85, 1.2, 2, 5, [("fire.boom", 0, 0.8, 0.9)], skip=0.098)
+# Chain Sal: a ship on a chain. The Tidewright: the anchor and the sea
+_blow("chainSal.swing", "any.swing", 0.55, 1.6, 2, 5, [("any.chain", 0, 0.7, 1.3), ("any.crash", 0, 0.65, 0.5)], skip=0.2)
+_blow("chainSal.hook", "any.chain", 0.9, 1.3, 3, 4, [("blow.stab", 0, 0.9, 1)])
+_blow("chainSal.drop", "any.crash", 0.7, 1.1, 4, 5, [("blow.slam", 0, 0.75, 0.9), ("water.splash", 0.05, 0.75, 1.2)])
+_blow("tidewright.tide", "water.burst", 0.8, 1.2, 1, 9, [("any.boom.big", 0, 0.8, 1), ("water.slam", 0.02, 0.7, 1), ("blow.wave", 0.15, 0.9, 1)])
+_blow("tidewright.rise", "water.charge", 1.17, 1.5, 3, 3, [("any.charge", 0, 1.2, 0.8)])  # highest after 0.8 s
+_blow("tidewright.stir", "water.skill2", 0.75, 1.5, 2, 4, [("porthole.whirl", 0, 0.8, 0.7)], skip=0.15)
+_blow("tidewright.wave", "water.slam", 0.8, 1, 3, 5, [("any.stomp", 0, 0.8, 0.8), ("blow.wave", 0, 1, 0.8)])
+_blow("tidewright.anchor", "any.clang", 0.55, 1.4, 2, 6, [("blow.slam", 0, 0.8, 1)])
+# Weathervane Rook: the gale. The Kite Duke: lightning that falls
+_blow("weathervaneRook.gust", "air.burst", 1.1, 0.85, 2, 5)
+_blow("kiteDuke.bolt", "storm.zap", 0.85, 1.5, 6, 3, [("any.stomp", 0, 1.1, 0.8)])
+_blow("kiteDuke.tighten", "any.tighten", 1, 1.1, 2, 2, skip=0.25)
+_blow("kiteDuke.fall", "any.fall", 1.1, 1.2, 1, 3, skip=0.3)
+_blow("kiteDuke.crash", "any.crash", 0.75, 1.15, 2, 6, [("blow.slam", 0, 0.7, 1), ("storm.thunder", 0.05, 1.15, 0.5)])
+# Rime the Skater: blades on ice. Lady Frostpane: windows of ice that burst, and a cold that ends in a blow
+_blow("rimeSkater.whoosh", "any.swing", 1.1, 1, 3, 2, [("frost.skate", 0, 1.35, 1.2)])
+_blow("rimeSkater.gust", "frost.spray", 0.85, 1.7, 3, 4, [("blow.wind", 0, 1.3, 1)], skip=0.03)
+_blow("rimeSkater.icicle", "frost.crack", 0.9, 1.3, 4, 4, [("any.stomp", 0, 1, 0.8)])
+_blow("rimeSkater.icebreak", "frost.slam", 0.85, 1.1, 2, 8, [("frost.shatter", 0, 1.15, 0.6)])
+_blow("ladyFrostpane.gust", "frost.spray", 0.75, 1.8, 3, 4, [("blow.wind", 0, 1.1, 1.1)], skip=0.03)
+_blow("ladyFrostpane.icebreak", "frost.shatter", 0.95, 1, 4, 8, [("blow.slam", 0, 0.85, 0.9)], gap=0.3)
+_blow("ladyFrostpane.deepfreeze", "frost.deep", 1.013, 1.15, 1, 8, [("frost.burst", 2.3, 0.85, 1), ("any.boom.big", 2.3, 0.8, 1)])
 for _who, (_pitch, _loud, _family) in BORROWED.items():
     for _word, _source in _family.items():
         LENT[f"{_who}.{_word}"] = (_source, {"like": True, "pitch": _pitch, "volume": _loud})

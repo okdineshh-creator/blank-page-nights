@@ -139,7 +139,7 @@ def main(project):
     part = {file: file.removeprefix("bpn-").replace("-", "") for file in rows}  # bpn-effects-1 is the table effects1
     tables = "\n".join(f"local {part[file]}: Rows = {{\n{chr(10).join(some)}\n}}" for file, some in rows.items())
     words = [f"\t\t{key(w)} = \"{name}\"," for name, line in WORDS.items() for w in line.split()]
-    slow = {name: skip for name, (_, skip, _, _) in late(project)[0].items()}
+    slow = {name: skip for name, (_, skip, _, _) in late(project)[0].items() if name not in LENT}  # a lent one says itself what it leaves out
     slow |= {name: slow[other] for name, (other, _) in LENT.items() if other in slow and name.split(".")[0] in BORROWED}
     skips = [f"\t\t{key(name)} = {{ {', '.join(f'{v:g}' for v in skip)} }}," for name, skip in sorted(slow.items())]
     known = set(cuts)

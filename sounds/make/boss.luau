@@ -41,7 +41,7 @@ Run.on("warn", function(e)
 end)
 Run.on("open", function() if on then table.insert(log, { sim.now, "[OPEN]" }) end end)
 Bot.play(sim, { bot }, 40, function() return person.run ~= nil end)
-Cheats.run(person, "level", tostring(math.max(level, 1) + 1))
+Cheats.run(person, "level", tostring(math.min(math.max(level, 1) + 1, 6)))
 person.profile.settings.tutorial, person.profile.forges, person.profile.tour = "done", 3, nil
 Cheats.run(person, "visit", tostring(level))
 person.profile.cleared = level - 1 -- on a level nobody has beaten yet a full bag does not send anybody home
