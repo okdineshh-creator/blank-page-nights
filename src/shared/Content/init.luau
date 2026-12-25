@@ -48,9 +48,12 @@ local Content = {
 
 -- The fight ground is the same shape everywhere so any area can be tested before it is decorated.
 -- Local coordinates: you arrive at z = 70 looking toward -z, the barrier stands at z = 15,
--- the first fight circle is behind it.
+-- the eight fight circles of a level lie behind it on one straight line, each behind a wall of its own.
 local AREA_GAP = 1500
-local RINGS = { { x = 0, z = -60 }, { x = -115, z = -60 }, { x = 115, z = -60 }, { x = 0, z = -175 } }
+local RINGS = {}
+for i = 1, 8 do
+	RINGS[i] = { x = 0, z = 55 - 115 * i }
+end
 
 local function note(attack: any)
 	assert(not Content.attack[attack.id], `two attacks share the id {attack.id}`)
@@ -197,6 +200,12 @@ function Content.spellsOf(bookId: string): Types.SpellSet
 		}
 	end
 	return Content.spells[book.element]
+end
+
+-- The colours of what a beast or a book attacks with: its element's, unless its row brings its own. A devil's book has the devil's
+function Content.magic(row: any): Types.Element
+	local own: any = row.withBeast and Content.beast[row.withBeast]
+	return row.color or own and own.color or Content.element[row.element]
 end
 
 return Content
