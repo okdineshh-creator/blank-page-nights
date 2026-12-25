@@ -230,7 +230,12 @@ local function beacon(d: any, to: Vector3, from: Vector3, now: number, alpha: nu
 	end
 	local size = math.clamp(apart(from, to) / 24, 1, 3.2)
 	local hop = math.abs(math.sin(now * 3)) * 0.8 * size
-	d:cone(CFrame.new(at + Vector3.new(0, 6 + 1.6 * size + hop, 0)) * CFrame.Angles(math.pi, 0, 0), 0.9 * size, 1.8 * size, C.gold, alpha)
+	local tip = at + Vector3.new(0, 6 + 1.6 * size + hop, 0)
+	-- right beside the camera it would fill the screen, so there it shrinks away
+	size *= math.clamp(((Workspace.CurrentCamera.CFrame.Position - tip).Magnitude - 10) / 8, 0, 1)
+	if size > 0.05 then
+		d:cone(CFrame.new(tip) * CFrame.Angles(math.pi, 0, 0), 0.9 * size, 1.8 * size, C.gold, alpha)
+	end
 end
 
 -- ───────────────────────── the first run ─────────────────────────

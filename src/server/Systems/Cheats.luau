@@ -158,8 +158,9 @@ local DO: { [string]: (Person, string) -> () } = {
 			table.clear(fighter.ready)
 		end
 	end,
-	-- ten of everything that enemies drop
+	-- ten of everything that enemies drop, and a hot forge for it
 	loot = function(person)
+		(person.profile :: any).forgeRow, (person.profile :: any).forgeAt = 0, 0
 		for _, item in Content.loot do
 			Loot.add((person.profile :: any).loot, Loot.at(item.id, Levels.top(person.profile)), 10)
 		end

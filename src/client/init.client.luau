@@ -1,6 +1,14 @@
 --!strict
 -- Starts everything on this player's side. A missing or broken part never stops the others.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- Now and then Roblox starts scripts a moment before everything has arrived, and one missing module would leave the player
+-- without a game. Its own loading picture still covers the screen until then, so this wait costs nobody anything.
+local from = os.clock()
+while not game:IsLoaded() and os.clock() - from < 10 do
+	task.wait()
+end
+
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local Try = require(Shared.Util.Try)

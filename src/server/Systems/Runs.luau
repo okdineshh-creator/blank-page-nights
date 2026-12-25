@@ -348,8 +348,10 @@ local function begin(run: Run, info: Info, now: number, again: boolean)
 	if run.race and info.kind ~= "wave" and info.level > run.person.profile.cleared then
 		run.fight:pause(run.person.player.UserId, Config.Race.show) -- the first time you see who it is
 	end
-	-- the last round of a level: the next level is loaded meanwhile, so that nobody waits for it
-	if info.index == info.count and not run.opening and info.level < Levels.cap(run.person.profile.rebirths) then
+	-- the last round of a level: the next level is loaded meanwhile, so that nobody waits for it. A race needs a second for a
+	-- round, so there it begins in the middle of the level too
+	local soon = info.index == info.count or (run.race and info.index == info.count // 2)
+	if soon and not run.opening and info.level < Levels.cap(run.person.profile.rebirths) then
 		World.ahead(run.person.player, Levels.get(info.level + 1).area, Config.Start.x, Config.Start.z)
 	end
 end

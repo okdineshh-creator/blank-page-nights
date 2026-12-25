@@ -387,7 +387,7 @@ local function hover(self: Two, dt: number, eye: CFrame)
 		self.hum -= dt
 		if self.hum <= 0 then
 			self.hum = 30
-			say("devil.aura", function(): Vector3
+			say(`{self.id}.aura`, function(): Vector3 -- a devil without a hum of its own gets the one they all share
 				return self.kidAt.Position
 			end, { seconds = 30 })
 		end
