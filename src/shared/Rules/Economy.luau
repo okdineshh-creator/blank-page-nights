@@ -11,9 +11,14 @@ Economy.pace = Config.Pay.pace -- waves worth of pay a fighting player wins per 
 
 -- ───────────────────────── power ─────────────────────────
 
--- Everything that makes power grow faster, for fights and training alike.
-function Economy.gain(profile: any, boosts: Boosts.Boosts): number
-	return (1 + boosts.gain) * boosts.timesGain * (1 + profile.rebirths) ^ Config.Pay.born
+-- Everything that makes power grow faster, for fights, training and gifts alike.
+function Economy.gain(boosts: Boosts.Boosts): number
+	return (1 + boosts.gain) * boosts.timesGain
+end
+
+-- After a rebirth fights and training bring the old power back in a fraction of the time. New power is won at the usual pace.
+function Economy.again(profile: any): number
+	return if profile.might < profile.back then Config.Pay.back * (1 + profile.rebirths) ^ Config.Pay.born else 1
 end
 
 -- How much of the usual pay is left on level n: less and less, but never nothing. The climb has no end, and numbers that
@@ -30,13 +35,13 @@ end
 
 -- The power a won round is worth. bonus = the run bonus, 0 to 1
 function Economy.roundPower(profile: any, boosts: Boosts.Boosts, info: Rounds.RoundInfo, bonus: number): number
-	return share(info.level) * info.recommended * Rounds.worth(info) * Economy.gain(profile, boosts) * (1 + bonus)
+	return share(info.level) * info.recommended * Rounds.worth(info) * Economy.gain(boosts) * Economy.again(profile) * (1 + bonus)
 end
 
 -- The power so many won waves would give in the best place for this player: never more than their own strength allows.
 function Economy.trained(profile: any, boosts: Boosts.Boosts, waves: number): number
 	local top = Levels.top(profile)
-	return share(top) * math.min(Power.steady(profile, boosts), Levels.get(top).base) * waves * Economy.gain(profile, boosts)
+	return share(top) * math.min(Power.steady(profile, boosts), Levels.get(top).base) * waves * Economy.gain(boosts)
 end
 
 -- Adds power to the save: the trained part grows by what is left after all multipliers. Returns what the player
@@ -111,8 +116,10 @@ end
 
 -- Only the power level starts over. Levels, beasts, books, loot and ink stay. With the pass Keep Your Power it stays too.
 function Economy.rebirth(profile: any)
+	local before = Power.steady(profile)
 	profile.rebirths += 1
 	if not Boosts.owns(profile, "keepPower") then
+		profile.back = math.max(profile.back, before / Power.times(profile))
 		profile.might = Config.Power.base * (if Boosts.perk(profile, "headStart") then Config.Rebirth.headStart else 1)
 	end
 end

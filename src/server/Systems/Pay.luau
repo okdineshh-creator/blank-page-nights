@@ -6,6 +6,7 @@ local Config = require(Shared.Config)
 local Content = require(Shared.Content)
 local Economy = require(Shared.Rules.Economy)
 local Levels = require(Shared.Rules.Levels)
+local Loot = require(Shared.Rules.Loot)
 local Rounds = require(Shared.Rules.Rounds)
 local Types = require(Shared.Types)
 local Blank = require(script.Parent.Blank)
@@ -112,6 +113,13 @@ export type Won = {
 	first: boolean, book: { [string]: any }?,
 }
 
+-- Books and torn pages are things for weeks. In a race hundreds of bosses fall in an hour, so those that are no match give
+-- less of them, like their loot. The first time one falls it always gives everything.
+local function torn(person: Person, info: Rounds.RoundInfo, pages: number): number?
+	local n = Pay.torn(person, pages, info.level)
+	return if n > 0 then n else nil
+end
+
 local function captain(person: Person, info: Rounds.RoundInfo, won: Won)
 	local profile = person.profile
 	local save = Pay.area(profile, Levels.get(info.level).area.id)
@@ -119,13 +127,14 @@ local function captain(person: Person, info: Rounds.RoundInfo, won: Won)
 	won.first = info.level > profile.cleared
 	profile.cleared = math.max(profile.cleared, info.level)
 	Pay.count(profile, "captains")
+	local share = if won.first then 1 else Loot.share(person.stats.power, info.recommended)
 	if info.level >= 2 then
-		won.torn = Pay.torn(person, Config.Vessel.fromCaptain, info.level)
+		won.torn = torn(person, info, Config.Vessel.fromCaptain * share)
 	end
 	local boss = Content.boss[info.boss or ""]
 	if boss and boss.book then
-		save.bookPity += 1
-		if save.bookPity >= Config.Altar.captainBookSure or Pay.rng() < Config.Altar.captainBook then
+		save.bookPity += share
+		if save.bookPity >= Config.Altar.captainBookSure or Pay.rng() < Config.Altar.captainBook * share then
 			save.bookPity = 0
 			won.book = Pay.book(profile, boss.book)
 		end
@@ -137,22 +146,24 @@ local function wild(person: Person, info: Rounds.RoundInfo, won: Won)
 	local before = profile.wild[id] or 0
 	profile.wild[id] = before + 1
 	won.first = before == 0
-	won.torn = Pay.torn(person, if won.first then Config.Vessel.fromWildFirst else Config.Vessel.fromWild, info.level)
+	won.torn = torn(person, info, if won.first then Config.Vessel.fromWildFirst else Config.Vessel.fromWild * Loot.share(person.stats.power, info.recommended))
 	Pay.count(profile, "wild")
 end
 
--- One won round. bonus = what the run adds, 0 to 1. Changes the save and returns what happened.
 -- Ink out of a burst small enemy: a small share of what the wave pays.
-function Pay.drop(person: Person, info: Rounds.RoundInfo): number
-	return Pay.ink(person.profile, math.max(1, Economy.roundInk(person.profile, person.boosts, info, 0) * Config.Fight.swarm.ink))
+function Pay.drop(person: Person, info: Rounds.RoundInfo, race: boolean): number
+	local share = Config.Fight.swarm.ink * (if race then Config.Race.pay else 1)
+	return Pay.ink(person.profile, math.max(1, Economy.roundInk(person.profile, person.boosts, info, 0) * share))
 end
 
-function Pay.round(person: Person, info: Rounds.RoundInfo, bonus: number, now: number): Won
+-- One won round. bonus = what the run adds, 0 to 1. Changes the save and returns what happened.
+function Pay.round(person: Person, info: Rounds.RoundInfo, bonus: number, now: number, race: boolean): Won
 	local profile, boosts = person.profile, person.boosts
 	local level = Levels.get(info.level)
 	local save = Pay.area(profile, level.area.id)
-	local power = Economy.roundPower(profile, boosts, info, bonus)
-	local ink = Pay.ink(profile, Economy.roundInk(profile, boosts, info, bonus))
+	local share = if race then Config.Race.pay else 1
+	local power = Economy.roundPower(profile, boosts, info, bonus) * share
+	local ink = Pay.ink(profile, Economy.roundInk(profile, boosts, info, bonus) * share)
 	local won: Won = {
 		ink = ink, power = math.floor(Economy.learn(profile, boosts, power) + 0.5), torn = nil,
 		colour = 0, first = false, book = nil,
