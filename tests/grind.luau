@@ -1,7 +1,7 @@
 --!nocheck
 -- The pace of loot and the forge, worked out instead of played: when a player gets the first beast, the first S, a free
--- Ultra Luck and the first SS. Chances and prices are the game's own (see looter.luau). Only two things are guessed:
--- how fast a player climbs (climb) and how long the walk to the next fight takes.
+-- Ultra Luck and the first SS. Chances and prices are the game's own (see looter.luau). Only three things come from outside:
+-- how fast a player climbs (CLIMB), how long the walk to the next fight takes, and when the first beast is made.
 -- Usage: tools/bin/lune run tests/grind [hours] [players]
 local Harness = require("./harness")
 local Looter = require("./looter")
@@ -9,6 +9,11 @@ local process = require("@lune/process")
 
 local HOURS, PLAYERS = tonumber(process.args[1]) or 30, tonumber(process.args[2]) or 40
 local WALK, HOME = 7, 45 -- seconds from one fight to the next, and in the lobby between two runs
+local START = 120 -- seconds for the grimoire, the first fight and the clan. Then comes the first beast, and after it the first wave
+
+-- hours of play -> the best open level: the column "level" of tests/weeks (by hand, without Robux). That test plays about as
+-- many rounds an hour as this one, its time on the hill included. When the climb changes, run it and copy the column.
+local CLIMB = { { 0, 1 }, { 0.32, 2 }, { 0.55, 3 }, { 1, 6 }, { 2, 17 }, { 4, 34 }, { 8, 74 }, { 16, 184 }, { 24, 272 }, { 30, 322 } }
 
 local sim = Harness.new({ quiet = true })
 local function shared(name)
@@ -19,8 +24,13 @@ for _, file in sim.game:GetService("ReplicatedStorage").Shared.Content.Tiers:Get
 end
 local Config, Content, Loot = shared("Config"), shared("Content"), shared("Rules/Loot")
 
-local function climb(hours) -- the best open level after so many hours of play
-	return math.floor(1 + 5 * hours ^ 0.62)
+local function climb(hours) -- straight lines between the rows of CLIMB, and the last one goes on
+	local i = 2
+	while i < #CLIMB and hours >= CLIMB[i][1] do
+		i += 1
+	end
+	local a, b = CLIMB[i - 1], CLIMB[i]
+	return math.floor(a[2] + (b[2] - a[2]) * (hours - a[1]) / (b[1] - a[1]))
 end
 
 local function inkOf(level, row)
@@ -39,6 +49,8 @@ end
 local when = {} -- what -> { hours, one for each player that got it }
 local sum = { pieces = 0, forges = 0, ultras = 0, trips = 0, away = 0 }
 local made, ups, tame = {}, {}, {}
+local PART = { 2, 8, 24 } -- hours: what the forge makes until then, and after that until the next one
+local parts = {} -- part -> rank -> how many
 local best = { hours = 0, forged = 0 } -- how often the strongest beast a player has is one from the forge
 
 for player = 1, PLAYERS do
@@ -46,14 +58,24 @@ for player = 1, PLAYERS do
 	p.beasts, p.bought, p.owned, p.ink, p.rebirths, p.cleared = {}, {}, {}, 0, 0, 0
 	p.loot = Loot.starter()
 	local looter = Looter.new(sim, p, random(player))
-	local seconds, left, round, bonus, had = 0, 0, 1, 0, {}
+	local seconds, left, round, bonus, had = START, START, 1, 0, {}
 	looter.said = function(what)
 		if not had[what] then
 			had[what] = true
 			when[what] = when[what] or {}
 			table.insert(when[what], seconds / 3600)
 		end
+		if Content.rank[what] or what == "devil" then
+			local part = 1
+			while PART[part] and seconds >= PART[part] * 3600 do
+				part += 1
+			end
+			parts[part] = parts[part] or { all = 0 }
+			parts[part][what], parts[part].all = (parts[part][what] or 0) + 1, parts[part].all + 1
+		end
 	end
+	looter.now = 1e6 + seconds
+	looter:home(0) -- the sure first beast
 	while seconds < HOURS * 3600 do
 		looter.now = 1e6 + seconds -- some things need a rest in between
 		local level = climb(seconds / 3600)
@@ -68,10 +90,10 @@ for player = 1, PLAYERS do
 			sum.away += seconds - left
 			looter:home(0.35)
 			p.ink *= 0.4 -- the rest goes into spells and books
-			-- a rebirth every six levels, and each brings an Ultra Luck
-			local rebirths = (level - 1) // 6
-			p.ultra += rebirths - p.rebirths
-			p.rebirths = rebirths
+			while p.rebirths < (level - 1) // 6 do -- one every six levels
+				p.rebirths += 1
+				looter:reborn()
+			end
 			local id, top = nil, 0
 			for beast, own in p.beasts do
 				local share = Loot.beastShare(beast, own)
@@ -89,7 +111,7 @@ for player = 1, PLAYERS do
 	end
 	sum.pieces += looter.pieces
 	sum.forges += p.forges
-	sum.ultras += looter.ultras + p.rebirths
+	sum.ultras += looter.ultras
 	for name, n in looter.made do
 		made[name] = (made[name] or 0) + n
 	end
@@ -122,6 +144,22 @@ for _, what in ORDER do
 	end
 end
 print("  forged: " .. table.concat(words, "  "))
+local function share(part, ranks) -- of all that is forged in this part, 0 to 1
+	local n = 0
+	for _, rank in ranks do
+		n += parts[part] and parts[part][rank] or 0
+	end
+	return n / math.max(1, parts[part] and parts[part].all or 0)
+end
+for part in parts do
+	words = {}
+	for _, what in ORDER do
+		if share(part, { what }) > 0 then
+			table.insert(words, string.format("%s %.0f%%", what, share(part, { what }) * 100))
+		end
+	end
+	print(string.format("    %s %s: %s", if part == 1 then "the first" else `after {PART[part - 1]}`, if PART[part] then `to {PART[part]} hours` else "hours", table.concat(words, "  ")))
+end
 local follows = 0
 words = {}
 for _, tier in Content.tiers do
@@ -176,10 +214,13 @@ if HOURS >= 30 then
 			print("  TOO FAR OFF: " .. words)
 		end
 	end
-	need(half.beast < 0.12, "the first full bag, and with it the first beast of one's own finds, within 7 minutes") -- the sure first one comes before the first wave
-	need(half.A > 0.5 and half.A < 3, "the first A within half an hour to 3 hours")
-	need(half.S > 1 and half.S < 5, "the first S within 1 to 5 hours")
-	need(half.SS > 1.5 and half.SS < 12, "the first SS within 1.5 to 12 hours")
+	need(half.beast < 0.1, "the first beast within 6 minutes")
+	need(half.E < 0.3 and half.D < 0.8 and half.C < 2 and half.B < 3, "every rank has its time: E in the first run or two, then D, C and B")
+	need(half.A > 1.5 and half.A < 4, "the first A within 1.5 to 4 hours")
+	need(half.S > 1 and half.S < 3, "the first S soon after the first rebirth")
+	need(half.SS > 3 and half.SS < 12, "the first SS within 3 to 12 hours")
+	need(share(2, { "S", "SS" }) < 0.55, "S and SS stay special in the first eight hours")
+	need(share(3, { "SS" }) < 0.45, "and SS for a whole day")
 	need((made.devil or 0) / sum.forges < 0.001, "a devil stays rarer than 1 in 1,000")
 	need(half.common < 1, "the first beast that follows within the first hour")
 	need(half.legendary > 2 and half.legendary < 15, "the first legendary one within 2 to 15 hours")

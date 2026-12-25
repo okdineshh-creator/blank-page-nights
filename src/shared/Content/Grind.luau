@@ -18,7 +18,7 @@ Grind.Drop = {
 	climb = { light = 0.18, caster = 0.2, heavy = 0.24, mid = 0.28, captain = 0.32, wild = 0.36 } :: { [string]: number },
 	-- the usual rank on a level runs from F on level 1 toward S and never quite gets there
 	top = 6.4, -- ranks above F it moves toward
-	slow = 0.9, -- each level leaves this much of the way still to go
+	slow = 0.975, -- each level leaves this much of the way still to go
 	bonus = 0.5, -- a full run bonus makes climbing this much more likely
 	luck = 0.1, -- and so does your luck, for every 100%
 	finds = 0.5, -- the boost for torn pages also brings this share of itself in loot
@@ -82,9 +82,10 @@ Grind.Beast = {
 	-- Devils are locked in the levels below this one. With emblems from there the chance is exactly 0, whatever luck, ink or
 	-- Robux anybody has, no boss there leaves a Devil Emblem, and Devil Ink is not sold before the player has got this far.
 	devilFrom = 2,
-	-- The sure forge (Forge.sure): the luck dial decides the rank, the best one whose number it has reached. 1 = 100%. Five
-	-- emblems of one rank make about a beast of that rank, your own luck lifts it higher, and Lucky Ink by one rank or two.
-	asks = { F = 0, E = 1.4, D = 2, C = 3, B = 4, A = 6, S = 15, SS = 50 } :: { [string]: number },
+	-- The sure forge (Forge.sure): the luck dial decides the rank, the best one whose number it has reached. 1 = 100%. Up to A,
+	-- five emblems of one rank make a beast of that rank, and your own luck lifts it higher. S and SS ask for both: the best
+	-- emblems and a lot of luck. Lucky Ink helps by one rank or two. tests/grind says after how many hours each rank comes.
+	asks = { F = 0, E = 1.15, D = 1.7, C = 2.2, B = 4, A = 6, S = 25, SS = 75 } :: { [string]: number },
 	born = {} :: { [string]: { [string]: number } }, -- rank -> who comes with it, and how they share its chance. Filled below
 	devils = {} :: { [string]: boolean }, -- everyone who counts as a devil. Filled below
 	books = Born.books, -- devil -> the grimoire it brings
@@ -93,7 +94,8 @@ Grind.Beast = {
 	-- grows toward `ssMost` with luck
 	ultra = { from = 15, ss = 25, ssMost = 42, pull = 0.5 },
 	lucky = 2, -- Lucky Ink multiplies luck by this, for one forge
-	-- points a forge adds to the Ultra Luck bar. A full bar (100) is one free Ultra Luck
+	-- points a forge adds to the Ultra Luck bar. A full bar (100) is one free Ultra Luck. Beasts beyond the usual row, see Heat,
+	-- add nothing: the item that keeps the forge hot does not sell free Ultra Luck
 	bar = { F = 5, E = 6, D = 7, C = 8, B = 10, A = 12, S = 14, SS = 16 } :: { [string]: number },
 	barWild = 4, -- and beating a wild beast adds this
 	barExtra = 5, -- so does a beast you already have with every star
@@ -137,7 +139,7 @@ Grind.First = {
 Grind.Luck = {
 	step = 0.05, -- each luck level bought with ink
 	kills = 100, -- luck from kills = square root of (kills / this) percent
-	rebirth = 1, -- Ultra Luck that every rebirth brings
+	rebirth = { first = 100, later = 25 }, -- points for the Ultra Luck bar: the first rebirth fills it, each later one a part of it
 }
 
 -- What one item from the Robux shop holds

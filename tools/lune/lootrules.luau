@@ -75,7 +75,7 @@ return function(w, need)
 		table.insert(soon, `{seconds // 60} minutes for the {if i == 1 then "first" else "next"} {H.row}`)
 	end
 	local new = if #soon > 0 then ` A new player waits less: {table.concat(soon, ", ")}.` else ""
-	w(`**{H.row} beasts in a row, then the forge rests.** All {H.row} come back {H.rest // 60} minutes after the last one, also while you are away.{new} The very first beast does not count, and grimoires, skills and stars need no heat. The Hot Forge from the Robux shop takes the rest away {if H.skip.hours == math.huge then "forever" else `for {H.skip.hours} hours`}. While it runs, {H.skip.S} of 100 forges come out as S and {H.skip.SS} as SS where the emblems alone bring less. It never makes a beast worse, and the chance of a devil stays the same.`)
+	w(`**{H.row} beasts in a row, then the forge rests.** All {H.row} come back {H.rest // 60} minutes after the last one, also while you are away.{new} The very first beast does not count, and grimoires, skills and stars need no heat. The Hot Forge from the Robux shop takes the rest away {if H.skip.hours == math.huge then "forever" else `for {H.skip.hours} hours`}. While it runs, {H.skip.S} of 100 forges come out as S and {H.skip.SS} as SS where the emblems alone bring less. It never makes a beast worse, and the chance of a devil stays the same. It brings no free Ultra Luck either: only {H.row} beasts between two rests fill that bar, as they do without it.`)
 	w("")
 	w(`**The very first beast is sure.** Right after the grimoire and the clan the chest holds {G.First.emblems} Paper Scraps, and the forge has only {G.First.emblems} sockets open, one scrap each. It takes four steps by hand: lay in, heat, strike, open. The beast belongs to your grimoire: {firsts()}. It always starts with rank {G.First.rank}, so nobody has a better start than anybody else.`)
 	w("")
@@ -134,7 +134,8 @@ return function(w, need)
 	end
 	w("")
 	w(`- **Ultra Luck** gives S for sure, and SS when the luck on the dial is {commas(whole(B.ultra.from * 100))}% or more.`)
-	w(`- You earn Ultra Luck by playing: every rebirth brings one, and every beast you forge fills a bar that gives one when it is full.`)
+	local reborn = G.Luck.rebirth
+	w(`- You earn Ultra Luck by playing: every beast you forge fills a bar that gives one when it is full. Your first rebirth fills {reborn.first}% of it, every later one {reborn.later}%.`)
 	w(`- **Lucky Ink** doubles your luck for one forge. Wild beasts leave one each time you beat them.`)
 	local lucky, ultra = Content.recipe["charm.lucky"], Content.recipe["charm.ultra"]
 	w(`- Ink buys both as well: a Lucky Ink for {lucky.waves} waves of ink on your best level, an Ultra Luck for {ultra.waves}. Each one costs a little more than the last.`)

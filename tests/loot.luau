@@ -1206,7 +1206,12 @@ sim:run(0.5)
 reveal = last(sim, player, "Reveal")
 check("ten at once work after that", profile.forges == 12 and #reveal.items == 10 and profile.loot.scrap == 270, profile.forges)
 check("doubles become stars", profile.beasts.emberhound.star == MOST, profile.beasts.emberhound.star)
-check("and then fill the Ultra Luck bar", profile.ultraBar > 11 * Grind.Beast.bar.F, profile.ultraBar)
+local bar = profile.ultraBar
+check("the forge is only this hot by an item: the first beast and one row fill the Ultra Luck bar, the other eight do not", bar == (Grind.First.emblems / Grind.Forge.sockets + Grind.Heat.row) * Grind.Beast.bar.F, bar)
+profile.barAt = 0 -- the rest of that row is over
+ask(sim, player, "Forge", "beast.F", 1, "none")
+sim:run(0.5)
+check("and a double with every star fills it more", profile.ultraBar == bar + Grind.Beast.bar.F + Grind.Beast.barExtra and last(sim, player, "Reveal").items[1].ultra == Grind.Beast.barExtra, profile.ultraBar)
 -- a better rank lifts a beast you have and keeps what it learned
 profile.beasts.tollwing = { star = MOST, rank = "F", aspect = "bright", train = 77 }
 profile.loot.shard = 20
@@ -1555,12 +1560,21 @@ end
 check("every bit of luck is explained", math.abs(shown - (view.luck - 1)) < 0.002, shown)
 Pay.rng = realRng
 
--- a rebirth brings an Ultra Luck, once
-local ultra = profile.ultra
-profile.rebirths += 1
+-- the first rebirth brings an Ultra Luck, every later one a part of it, and each of them only once
+local ultra, reborn = profile.ultra, profile.rebirths
+profile.rebirths, profile.ultraFrom, profile.ultraBar = 1, 0, 0
 sim.People.changed(person)
 sim.People.changed(person)
-check("every rebirth brings one Ultra Luck", profile.ultra == ultra + 1, profile.ultra)
+check("the first rebirth brings an Ultra Luck", profile.ultra == ultra + 1 and profile.ultraBar == 0, profile.ultra)
+profile.rebirths = 2
+sim.People.changed(person)
+sim.People.changed(person)
+check("every later one fills a part of the bar", profile.ultra == ultra + 1 and profile.ultraBar == Grind.Luck.rebirth.later, profile.ultraBar)
+profile.rebirths = 2 + math.ceil(200 / Grind.Luck.rebirth.later)
+sim.People.changed(person)
+check("and enough of them another Ultra Luck", profile.ultra == ultra + 3, profile.ultra)
+profile.rebirths, profile.ultraFrom, profile.ultraBar = reborn + 1, reborn + 1, 0
+sim.People.changed(person)
 
 -- a wild beast leaves Lucky Ink
 local lucky = profile.lucky

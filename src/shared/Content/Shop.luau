@@ -124,9 +124,9 @@ local list: { any } = {
 	{
 		id = "hotForge", kind = "product", group = "luck", price = 59, icon = "hourglass", random = true, heat = true,
 		name = "Hot Forge", line = `The forge stays hot {long}`,
-		detail = `Forge {long} without the rest after every {Heat.row} beasts. {if hours == math.huge then "" else "The time runs on while you are away, and one more adds to it. "}`
-			.. `{Heat.skip.S + Heat.skip.SS} of 100 then come out better: {Heat.skip.S}% S and {Heat.skip.SS}% SS. `
-			.. `{SAME} The forge shows every chance.`,
+		detail = `No rest after every {Heat.row} beasts, {long}. {if hours == math.huge then "" else "It runs on while you are away, one more adds to it. "}`
+			.. `{Heat.skip.S + Heat.skip.SS} of 100 come out better: {Heat.skip.S}% S and {Heat.skip.SS}% SS. `
+			.. `Free Ultra Luck comes no faster. {SAME} The forge shows every chance.`,
 	},
 	{
 		id = "luckyInk", kind = "product", group = "luck", price = 99, icon = "luck", random = true,

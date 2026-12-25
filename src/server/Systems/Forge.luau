@@ -10,6 +10,7 @@ local Grind = require(Shared.Content.Grind)
 local Heat = require(Shared.Rules.Heat)
 local Levels = require(Shared.Rules.Levels)
 local LootRules = require(Shared.Rules.Loot)
+local Luck = require(Shared.Rules.Luck)
 local Mix = require(Shared.Rules.Mix)
 local Rules = require(Shared.Rules.Forge)
 local Flags = require(script.Parent.Flags)
@@ -33,11 +34,12 @@ local last = 0
 -- Points for the Ultra Luck bar. A full bar is one Ultra Luck to keep.
 local function fill(person: Person, points: number)
 	local profile = person.profile :: any
-	profile.ultraBar += points
-	while profile.ultraBar >= FULL do
-		profile.ultraBar -= FULL
-		profile.ultra += 1
-		Link.toast(person.player, "The bar is full. You earned an Ultra Luck!", "good")
+	local bar = profile.ultraBar + points
+	local n = bar // FULL
+	profile.ultraBar = bar - n * FULL
+	if n > 0 then
+		profile.ultra += n
+		Link.toast(person.player, `The bar is full. You earned {if n == 1 then "an Ultra Luck" else `{n} Ultra Lucks`}!`, "good")
 	end
 end
 
@@ -48,7 +50,8 @@ end
 -- Gives a beast. One you already have rises to the better rank, or gets a star, or fills the Ultra Luck bar, and it
 -- keeps the better forge factor and the higher level.
 -- got: { id, rank, devil? }. Also for the beasts that follow a player home, see Tiers
-function Forge.give(person: Person, got: { id: string, rank: string, devil: boolean? }, factor: number, level: number): Item
+-- beyond: made beyond the row that fills the bar, see Heat.use
+function Forge.give(person: Person, got: { id: string, rank: string, devil: boolean? }, factor: number, level: number, beyond: boolean?): Item
 	local profile = person.profile :: any
 	local item: Item = { kind = "beast", id = got.id, rank = got.rank, devil = got.devil, isNew = false, star = 0 }
 	local own = profile.beasts[got.id]
@@ -67,7 +70,7 @@ function Forge.give(person: Person, got: { id: string, rank: string, devil: bool
 		own.rank = got.rank
 	elseif own.star < Config.Beast.maxStar then
 		own.star += 1
-	else
+	elseif not beyond then
 		item.ultra = Grind.Beast.barExtra
 		fill(person, Grind.Beast.barExtra)
 	end
@@ -114,9 +117,8 @@ local function beasts(person: Person, mix: Mix.Mix, times: number, charm: string
 	local first = profile.forges == 0
 	if charm and not Rules.spend(profile, charm, times, paid) then
 		return
-	elseif not first then
-		Heat.use(profile, times)
 	end
+	local counted = if first then times else Heat.use(profile, times) -- these fill the Ultra Luck bar
 	local loot = {}
 	for i, id in mix do -- in the order of the sockets
 		loot[i] = { id = id, n = Mix.pieces(profile, id) * times }
@@ -134,11 +136,11 @@ local function beasts(person: Person, mix: Mix.Mix, times: number, charm: string
 		local got = Mix.pick(Mix.odds(profile, mix, charm, luck, ink, nil, skip), Pay.rng())
 		profile.forges += 1
 		ids[n] = got.id
-		table.insert(items, Forge.give(person, got :: any, factor, level))
+		table.insert(items, Forge.give(person, got :: any, factor, level, n > counted))
 		if got.book then
 			table.insert(items, Pay.book(person.profile, got.book))
 		end
-		for _, id in mix do
+		for _, id in if n <= counted then mix else {} do
 			fill(person, Grind.Beast.bar[Content.lootItem[id].rank] / Grind.Forge.sockets)
 		end
 	end
@@ -246,14 +248,16 @@ local function enhance(person: Person, id: string)
 	Profiles.soon(person.player)
 end
 
--- Every rebirth brings an Ultra Luck.
+-- The first rebirth brings an Ultra Luck, every later one a part of it.
 local function reborn(person: Person)
 	local profile = person.profile :: any
-	local n = (profile.rebirths - profile.ultraFrom) * Grind.Luck.rebirth
-	if n > 0 then
+	local points = 0
+	for n = profile.ultraFrom + 1, profile.rebirths do
+		points += Luck.reborn(n)
+	end
+	if points > 0 then
 		profile.ultraFrom = profile.rebirths
-		profile.ultra += n
-		Link.toast(person.player, if n == 1 then "Your rebirth brought an Ultra Luck!" else `Your rebirths brought {n} Ultra Lucks!`, "good")
+		fill(person, points)
 		View.push(person)
 	end
 end
