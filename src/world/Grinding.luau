@@ -61,7 +61,8 @@ local function stairs(w: W, i: number, glow: string, lit: boolean)
 	-- what feet stand on is smooth
 	w:put(0, RISE / 2, -RUN / 2, 0, function()
 		w:mark("floor", 0, -0.42, 0, { LANE * 2, 1, math.sqrt(RISE * RISE + RUN * RUN) + 0.6 })
-		w:put(0, 0.75, -0.2, 0, function()
+		-- the words float just in front of the edges of the steps, so that no step cuts them in half
+		w:put(0, RISE / 4 * math.cos(math.rad(tilt)) + 0.2, -0.2, 0, function()
 			w:mark(string.format("Row%02d", i), 0, 0, 0, { 15, 8, 0.1 })
 		end, 90)
 	end, -tilt)
