@@ -1,5 +1,7 @@
 # The trailer of Blank Page Nights: state and how to go on
 
+> **Newest (25 Dec, 10:00 IST): the film is finished as cut 2, `blank-page-nights-trailer.mp4`, 46.8 s with sound. Read STATE.md first. Where this file says trailer.py, 1608 pictures or 53.6 s, it means the older first cut; the final list is `source/tools/trailer2.py`, the transitions `source/tools/trans.py`.**
+
 Last change: 25 Dec 2026, 09:23 IST, by the thread "Make the game trailer".
 
 ## What the person wants (their words)

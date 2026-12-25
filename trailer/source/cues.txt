@@ -1,166 +1,181 @@
-1608 pictures, 30 a second, 53.60 s, 12 pictures = 1 beat (150 a minute)
+1404 pictures, 30 a second, 46.80 s, 12 pictures = 1 beat (150 a minute)
 picture  second   beat   kind  what
     0    0.000    0.00  cut   hook, slow motion: the bell falls towards the player, the Duskwyrm spreads its wings
-   14    0.467    1.17  word  "Forge a Beast" is written, stays, fades
-  132    4.400   11.00  cut   four pictures of ink: white, black, red, black. The slow motion tears
-  136    4.533   11.33  cut   grimoire 1 of 15 (they go by faster and faster)
-  136    4.533   11.33  word  "Choose your grimoire"
-  143    4.767   11.92  cut   grimoire 2 of 15 (they go by faster and faster)
-  149    4.967   12.42  cut   grimoire 3 of 15 (they go by faster and faster)
-  154    5.133   12.83  cut   grimoire 4 of 15 (they go by faster and faster)
-  159    5.300   13.25  cut   grimoire 5 of 15 (they go by faster and faster)
-  163    5.433   13.58  cut   grimoire 6 of 15 (they go by faster and faster)
-  167    5.567   13.92  cut   grimoire 7 of 15 (they go by faster and faster)
-  171    5.700   14.25  cut   grimoire 8 of 15 (they go by faster and faster)
-  174    5.800   14.50  cut   grimoire 9 of 15 (they go by faster and faster)
-  177    5.900   14.75  cut   grimoire 10 of 15 (they go by faster and faster)
-  180    6.000   15.00  cut   grimoire 11 of 15 (they go by faster and faster)
-  183    6.100   15.25  cut   grimoire 12 of 15 (they go by faster and faster)
-  186    6.200   15.50  cut   grimoire 13 of 15 (they go by faster and faster)
-  189    6.300   15.75  cut   grimoire 14 of 15 (they go by faster and faster)
-  192    6.400   16.00  cut   the last grimoire stands still and opens: this one is yours
-  207    6.900   17.25  cut   spell: fire, the hand goes up
-  216    7.200   18.00  blow  spell: fire strikes
-  225    7.500   18.75  cut   spell: a whirlwind, the hand goes up
-  234    7.800   19.50  blow  spell: a whirlwind strikes
-  243    8.100   20.25  cut   spell: ice, the hand goes up
-  252    8.400   21.00  blow  spell: ice strikes
-  261    8.700   21.75  cut   spell: lightning, the hand goes up
-  270    9.000   22.50  blow  spell: lightning strikes
-  279    9.300   23.25  cut   spell: a bell of sound, the hand goes up
-  288    9.600   24.00  blow  spell: a bell of sound strikes
-  297    9.900   24.75  cut   spell: paper cranes, the hand goes up
-  306   10.200   25.50  blow  spell: paper cranes strikes
-  315   10.500   26.25  cut   forge: the emblem falls into the bowl
-  315   10.500   26.25  word  "Forge your beast"
-  318   10.600   26.50  blow  it sizzles
-  328   10.933   27.33  cut   forge: the next emblem
-  328   10.933   27.33  blow  it sizzles
-  336   11.200   28.00  blow  the last one
-  341   11.367   28.42  cut   forge: the bellows
-  346   11.533   28.83  blow  the bellows push
-  355   11.833   29.58  cut   forge: the hammer comes down
-  360   12.000   30.00  blow  hammer blow 1
-  367   12.233   30.58  cut   forge: the hammer again
-  372   12.400   31.00  blow  hammer blow 2
-  379   12.633   31.58  cut   forge: the last blow
-  384   12.800   32.00  blow  hammer blow 3, the great one
-  395   13.167   32.92  cut   forge: it groans, the letters climb from F upwards
-  417   13.900   34.75  blow  a groan
-  427   14.233   35.58  blow  steam
-  438   14.600   36.50  blow  a groan
-  443   14.767   36.92  cut   forge: the seams crack, light shoots out
-  455   15.167   37.92  blow  a crack
-  467   15.567   38.92  cut   forge: TOTAL SILENCE, everything stands still
-  492   16.400   41.00  cut   forge: it bursts, the Gatewarden stands in it
-  492   16.400   41.00  blow  THE BURST, the greatest blow of the first half
-  530   17.667   44.17  blow  the Gatewarden roars
-  546   18.200   45.50  cut   ultimate: Gatewarden (rank S, stone and iron)
-  546   18.200   45.50  word  "Unleash it"
-  552   18.400   46.00  blow  ink: its fists
-  562   18.733   46.83  cut   ultimate: Shardtail (glass)
-  570   19.000   47.50  blow  ink: glass
-  582   19.400   48.50  cut   ultimate: Drownlight (deep water)
-  582   19.400   48.50  blow  ink: the water falls
-  596   19.867   49.67  cut   ultimate: Veilstalker (shadow, claws)
-  600   20.000   50.00  blow  ink: claws
-  611   20.367   50.92  cut   ultimate: Hellmaw (fire)
-  618   20.600   51.50  blow  ink: the bite
-  624   20.800   52.00  cut   Hellmaw: the ground erupts
-  624   20.800   52.00  blow  eruption
-  632   21.067   52.67  cut   ultimate: Hollow Stag (winter), it comes
-  647   21.567   53.92  cut   Hollow Stag: a crown of ice grows
-  660   22.000   55.00  blow  ink: the ice breaks
-  672   22.400   56.00  cut   ultimate: Archfiend Drake (a sun of fire), it rises
-  686   22.867   57.17  cut   Archfiend Drake: the sun falls
-  690   23.000   57.50  blow  ink: the sun hits the ground
-  708   23.600   59.00  blow  ink: it stands in the fire
-  712   23.733   59.33  cut   ultimate: Colossus (rock and lava), it stands up
-  725   24.167   60.42  cut   Colossus: both fists
-  726   24.200   60.50  blow  ink: both fists
-  744   24.800   62.00  blow  ink: once more
-  752   25.067   62.67  cut   ultimate: Duskwyrm (night), the moon goes dark
-  775   25.833   64.58  cut   Duskwyrm: the night falls
-  780   26.000   65.00  blow  ink: the night falls
-  798   26.600   66.50  blow  ink: it closes
-  806   26.867   67.17  cut   land: the bell town at evening, low flight over the road
-  806   26.867   67.17  word  "Six lands"
-  816   27.200   68.00  blow  the wave of enemies is struck
-  822   27.400   68.50  blow  the barrier bursts, straight through it
-  824   27.467   68.67  cut   land: the paper forest, low flight over the road
-  834   27.800   69.50  blow  the wave of enemies is struck
-  840   28.000   70.00  blow  the barrier bursts, straight through it
-  842   28.067   70.17  cut   land: the red kiln valley, low flight over the road
-  852   28.400   71.00  blow  the wave of enemies is struck
-  858   28.600   71.50  blow  the barrier bursts, straight through it
-  860   28.667   71.67  cut   land: the white sea stairs, low flight over the road
-  870   29.000   72.50  blow  the wave of enemies is struck
-  876   29.200   73.00  blow  the barrier bursts, straight through it
-  878   29.267   73.17  cut   land: the land of kites, low flight over the road
-  888   29.600   74.00  blow  the wave of enemies is struck
-  894   29.800   74.50  blow  the barrier bursts, straight through it
-  896   29.867   74.67  cut   land: the mirror winter, snow, low flight over the road
-  906   30.200   75.50  blow  the wave of enemies is struck
-  912   30.400   76.00  blow  the barrier bursts, straight through it
-  914   30.467   76.17  cut   boss: Kilnjaw swings its hammer at us
-  914   30.467   76.17  word  "Twelve bosses"
-  930   31.000   77.50  blow  the hammer fills the picture
-  932   31.067   77.67  cut   boss: the king of the tide
-  948   31.600   79.00  blow  it strikes, water on both sides
-  953   31.767   79.42  cut   boss: the duke jumps from the gate
-  966   32.200   80.50  blow  he lands
-  969   32.300   80.75  cut   boss: the frost queen under northern lights
-  984   32.800   82.00  blow  ice rings
-  988   32.933   82.33  blow  a second ring
-  989   32.967   82.42  cut   boss: the folded one
- 1002   33.400   83.50  blow  it unfolds and strikes
- 1009   33.633   84.08  cut   speed run: wave, barrier, wave, barrier without stopping
- 1009   33.633   84.08  word  "Break every barrier"
- 1014   33.800   84.50  blow  a wave is struck
- 1023   34.100   85.25  blow  barrier bursts
- 1032   34.400   86.00  blow  a wave is struck
- 1041   34.700   86.75  blow  barrier bursts
- 1050   35.000   87.50  blow  the last wave and barrier
- 1055   35.167   87.92  cut   Power Level Grinding: spells against the bell, golden shards fly into the player
- 1055   35.167   87.92  blow  the bell is struck
- 1055   35.167   87.92  word  "Train harder"
- 1074   35.800   89.50  blow  the bell is struck, harder
- 1089   36.300   90.75  cut   aura walk in slow motion, hands in the pockets, footprints glow
- 1118   37.267   93.17  cut   back to the hook: the bell lands beside the player
- 1122   37.400   93.50  blow  the bell crashes down
- 1152   38.400   96.00  blow  the Duskwyrm bites, purple lightning
- 1164   38.800   97.00  blow  the last bite
- 1166   38.867   97.17  cut   four pictures of ink, then nothing
- 1170   39.000   97.50  cut   black, dead silence
- 1188   39.600   99.00  cut   black, words only
- 1188   39.600   99.00  word  "The devil heard you" (whisper, breath)
- 1254   41.800  104.50  cut   black
- 1260   42.000  105.00  cut   eye of deadweight opens (faster and faster)
- 1278   42.600  106.50  cut   eye of halfpast opens (faster and faster)
- 1290   43.000  107.50  cut   eye of strikethrough opens (faster and faster)
- 1302   43.400  108.50  cut   eye of quillflock opens (faster and faster)
- 1311   43.700  109.25  cut   eye of bottomwell opens (faster and faster)
- 1320   44.000  110.00  cut   eye of rimejaw opens (faster and faster)
- 1326   44.200  110.50  cut   eye of snuffwick opens (faster and faster)
- 1332   44.400  111.00  cut   eye of blockquote opens (faster and faster)
- 1338   44.600  111.50  cut   eye of proofglare opens (faster and faster)
- 1344   44.800  112.00  cut   eye of lastword opens (faster and faster)
- 1350   45.000  112.50  cut   all ten eyes at once, everybody looks at you
- 1372   45.733  114.33  cut   black, breath held
- 1380   46.000  115.00  cut   Deadweight: the face close, it grins, red light grows
- 1404   46.800  117.00  cut   Deadweight: the wings burst open in front of the castle
- 1404   46.800  117.00  blow  wings burst open
- 1437   47.900  119.75  cut   three pictures of ink
- 1440   48.000  120.00  cut   kid against adult: fist against fist
- 1440   48.000  120.00  blow  the fists meet
- 1458   48.600  121.50  blow  the shock runs through the castle
- 1472   49.067  122.67  cut   the fists press against each other, everything turns red
- 1472   49.067  122.67  word  "They are coming"
- 1517   50.567  126.42  cut   two pictures of ink, red and black
- 1519   50.633  126.58  cut   black, SILENCE before the largest blow
- 1524   50.800  127.00  cut   title: the castle at night, "Blank Page Nights" slams in, then "Forge a Beast" in gold
- 1524   50.800  127.00  blow  the largest blow, the title slams in
- 1524   50.800  127.00  word  title
- 1538   51.267  128.17  blow  "Forge a Beast" in gold
- 1584   52.800  132.00  blow  the moon blinks: it is an eye
- 1600   53.333  133.33  cut   black, silence (the film starts again from here)
+    0    0.000    0.00  zoom  hook: the view goes from 50 to 72 degrees (until 107, out)
+    8    0.267    0.67  word  "Forge a Beast" is written, stays, fades
+  108    3.600    9.00  cut   four pictures of ink: white, black, red, black. The slow motion tears
+  110    3.667    9.17  move  the picture is torn in two like paper (until 119, )
+  112    3.733    9.33  cut   choose your grimoire
+  112    3.733    9.33  cut   grimoire 1 of 6 (faster and faster)
+  112    3.733    9.33  word  "Choose your grimoire"
+  119    3.967    9.92  cut   grimoire 2 of 6 (faster and faster)
+  125    4.167   10.42  cut   grimoire 3 of 6 (faster and faster)
+  130    4.333   10.83  cut   grimoire 4 of 6 (faster and faster)
+  135    4.500   11.25  cut   grimoire 5 of 6 (faster and faster)
+  139    4.633   11.58  cut   the last grimoire stands still and opens: this one is yours
+  139    4.633   11.58  zoom  c_14: the view goes from 45 to 66 degrees (until 158, out)
+  153    5.100   12.75  move  the camera falls into the book (until 164, )
+  153    5.100   12.75  zoom  transition: the camera falls into the book (until 164, in)
+  159    5.300   13.25  cut   spell: fire, the hand goes up
+  165    5.500   13.75  zoom  s_fire2: the view goes from 58 to 72 degrees (until 176, out)
+  168    5.600   14.00  blow  spell: fire strikes
+  173    5.767   14.42  move  heat haze, a rising edge of fire eats the picture (until 181, )
+  177    5.900   14.75  cut   spell: a whirlwind, the hand goes up
+  177    5.900   14.75  zoom  s_air: the view goes from 60 to 75 degrees (until 194, out)
+  186    6.200   15.50  blow  spell: a whirlwind strikes
+  190    6.333   15.83  move  the whirlwind twists the picture and lets it go (until 199, )
+  195    6.500   16.25  cut   spell: lightning, the hand goes up
+  201    6.700   16.75  zoom  s_storm: the view goes from 58 to 72 degrees (until 212, out)
+  204    6.800   17.00  blow  spell: lightning strikes
+  210    7.000   17.50  move  lightning splits the picture in two (until 217, )
+  213    7.100   17.75  cut   spell: paper cranes, the hand goes up
+  219    7.300   18.25  zoom  s_paper: the view goes from 56 to 70 degrees (until 230, out)
+  222    7.400   18.50  blow  spell: paper cranes strikes
+  224    7.467   18.67  move  the picture is paper and burns away with a glowing edge (until 238, )
+  231    7.700   19.25  cut   forge: the emblem falls into the bowl
+  234    7.800   19.50  blow  it sizzles
+  237    7.900   19.75  word  "Forge your beast"
+  244    8.133   20.33  cut   forge: the next emblem
+  244    8.133   20.33  blow  it sizzles
+  252    8.400   21.00  blow  the last one
+  257    8.567   21.42  cut   forge: the bellows
+  262    8.733   21.83  blow  the bellows push
+  271    9.033   22.58  cut   forge: the hammer comes down
+  276    9.200   23.00  blow  hammer blow
+  283    9.433   23.58  cut   forge: the last blow
+  288    9.600   24.00  blow  the great hammer blow
+  299    9.967   24.92  cut   forge: it groans, the letters climb from F upwards
+  323   10.767   26.92  blow  steam
+  335   11.167   27.92  cut   forge: the seams crack, light shoots out
+  347   11.567   28.92  blow  a crack
+  359   11.967   29.92  cut   forge: TOTAL SILENCE, everything stands still
+  384   12.800   32.00  cut   THE BURST: white light, then all colour is gone
+  384   12.800   32.00  blow  THE BURST, the greatest blow of the first half
+  387   12.900   32.25  cut   devil (Deadweight): a crack of white light stands in the dark hall
+  387   12.900   32.25  blow  the crack tears open
+  396   13.200   33.00  cut   devil: claws reach through the crack and tear it apart
+  396   13.200   33.00  blow  claws
+  402   13.400   33.50  blow  they pull
+  408   13.600   34.00  cut   devil: two red eyes open in the dark
+  408   13.600   34.00  zoom  slowly towards the red eyes (until 419, in)
+  411   13.700   34.25  blow  the red eyes open
+  420   14.000   35.00  cut   devil: it breaks out
+  420   14.000   35.00  blow  it breaks out, stones fly
+  420   14.000   35.00  zoom  thrown back from it (until 430, out)
+  432   14.400   36.00  cut   devil: it stands in the hall, black wings, a red sun on its chest, it ROARS
+  432   14.400   36.00  blow  it lands, the wings open
+  438   14.600   36.50  blow  THE ROAR
+  461   15.367   38.42  move  the roar runs outwards as a shock wave and carries the next picture (until 471, )
+  462   15.400   38.50  cut   ultimate: Drownlight (deep water)
+  462   15.400   38.50  blow  ink: the water falls
+  466   15.533   38.83  word  "Unleash it"
+  472   15.733   39.33  move  the water runs down the lens (until 481, )
+  476   15.867   39.67  cut   ultimate: Archfiend Drake (a sun of fire), it rises
+  478   15.933   39.83  zoom  u_archdrake: the view goes from 80 to 92 degrees (until 484, out)
+  488   16.267   40.67  cut   Archfiend Drake: the sun falls
+  492   16.400   41.00  blow  ink: the sun hits the ground
+  507   16.900   42.25  move  frost grows over the fire (until 519, )
+  510   17.000   42.50  blow  ink: it stands in the fire
+  514   17.133   42.83  cut   ultimate: Hollow Stag (winter), it comes
+  527   17.567   43.92  cut   Hollow Stag: a crown of ice grows
+  540   18.000   45.00  blow  ink: the ice breaks
+  551   18.367   45.92  move  the ice bursts into shards that fly at us (until 562, )
+  552   18.400   46.00  cut   ultimate: Colossus (rock and lava), it stands up
+  563   18.767   46.92  cut   Colossus: both fists
+  564   18.800   47.00  blow  ink: both fists
+  582   19.400   48.50  blow  ink: once more
+  586   19.533   48.83  move  the blow throws the camera into the sky, it lands in the next world (until 595, )
+  590   19.667   49.17  cut   land: the paper forest, low flight over the road
+  590   19.667   49.17  zoom  f_paperwood: the view goes from 75 to 97 degrees (until 607, out)
+  590   19.667   49.17  word  "Six lands"
+  600   20.000   50.00  blow  the wave of enemies is struck
+  605   20.167   50.42  move  straight through the burst barrier into the next land (until 611, )
+  606   20.200   50.50  blow  the barrier bursts, straight through it
+  608   20.267   50.67  cut   land: the land of kites, low flight over the road
+  608   20.267   50.67  zoom  f_kiteReach: the view goes from 75 to 97 degrees (until 625, out)
+  618   20.600   51.50  blow  the wave of enemies is struck
+  622   20.733   51.83  move  the picture is a wall of mirrors, every mirror turns round and shows the mirror winter (until 632, )
+  624   20.800   52.00  blow  the barrier bursts, straight through it
+  626   20.867   52.17  cut   land: the mirror winter, snow, low flight over the road
+  626   20.867   52.17  zoom  f_mirrorwinter: the view goes from 75 to 97 degrees (until 643, out)
+  636   21.200   53.00  blow  the wave of enemies is struck
+  641   21.367   53.42  move  straight through the barrier into the run (until 647, )
+  642   21.400   53.50  blow  the barrier bursts, straight through it
+  644   21.467   53.67  cut   speed run: wave, barrier, wave
+  648   21.600   54.00  blow  a wave is struck
+  658   21.933   54.83  move  whip pan (until 666, )
+  660   22.000   55.00  blow  the barrier bursts
+  662   22.067   55.17  cut   boss: Kilnjaw swings its hammer at us
+  662   22.067   55.17  zoom  b_kilnjaw: the view goes from 54 to 68 degrees (until 679, out)
+  662   22.067   55.17  word  "Twelve bosses"
+  678   22.600   56.50  blow  the hammer fills the picture
+  678   22.600   56.50  move  through the hammer (until 684, )
+  678   22.600   56.50  zoom  transition: through the hammer (until 684, in)
+  680   22.667   56.67  cut   boss: the frost queen under northern lights
+  680   22.667   56.67  zoom  b_frost: the view goes from 53 to 66 degrees (until 700, out)
+  696   23.200   58.00  blow  ice rings
+  697   23.233   58.08  move  blades cut the picture into stripes (until 707, )
+  701   23.367   58.42  cut   boss: the duke jumps from the gate
+  714   23.800   59.50  blow  he lands
+  714   23.800   59.50  move  a page of the book is turned (until 726, )
+  719   23.967   59.92  cut   Power Level Grinding: spells against the bell, golden shards fly into the player
+  719   23.967   59.92  blow  the bell is struck
+  719   23.967   59.92  word  "Train harder"
+  738   24.600   61.50  blow  the bell is struck, harder
+  747   24.900   62.25  move  golden light swallows the picture (until 759, )
+  753   25.100   62.75  cut   rebirth under the bell on the hill, slow motion, light rises around the player
+  762   25.400   63.50  word  "Be reborn"
+  780   26.000   65.00  blow  REBIRTH: the light bursts
+  798   26.600   66.50  move  a cape sweeps past the lens (until 811, )
+  804   26.800   67.00  cut   four clans side by side with their beasts, slow heavy steps
+  808   26.933   67.33  word  "Bring your friends"
+  816   27.200   68.00  blow  a heavy step
+  828   27.600   69.00  blow  cut to the front: a step
+  840   28.000   70.00  blow  a heavy step
+  843   28.100   70.25  move  the camera rolls over (until 853, )
+  848   28.267   70.67  cut   back to the hook: the bell lands beside the player
+  852   28.400   71.00  blow  the bell crashes down
+  856   28.533   71.33  zoom  payoff: the view goes from 66 to 52 degrees (until 872, in)
+  882   29.400   73.50  blow  the Duskwyrm bites, purple lightning
+  894   29.800   74.50  blow  the last bite
+  896   29.867   74.67  cut   four pictures of ink, then nothing
+  900   30.000   75.00  cut   black, dead silence
+  912   30.400   76.00  cut   black, words only
+  912   30.400   76.00  word  "The devil heard you" (whisper, breath)
+  966   32.200   80.50  cut   black
+  972   32.400   81.00  cut   eye of deadweight opens (faster and faster)
+  990   33.000   82.50  cut   eye of halfpast opens (faster and faster)
+ 1002   33.400   83.50  cut   eye of strikethrough opens (faster and faster)
+ 1014   33.800   84.50  cut   eye of quillflock opens (faster and faster)
+ 1023   34.100   85.25  cut   eye of bottomwell opens (faster and faster)
+ 1032   34.400   86.00  cut   eye of rimejaw opens (faster and faster)
+ 1038   34.600   86.50  cut   eye of snuffwick opens (faster and faster)
+ 1041   34.700   86.75  cut   eye of blockquote opens (faster and faster)
+ 1044   34.800   87.00  cut   eye of proofglare opens (faster and faster)
+ 1047   34.900   87.25  cut   eye of lastword opens (faster and faster)
+ 1050   35.000   87.50  cut   all ten eyes at once, everybody looks at you
+ 1072   35.733   89.33  cut   black, breath held
+ 1080   36.000   90.00  cut   Deadweight: the face close, it grins, red light grows
+ 1104   36.800   92.00  cut   Deadweight: the wings burst open in front of the castle
+ 1104   36.800   92.00  blow  wings burst open
+ 1137   37.900   94.75  cut   three pictures of ink
+ 1140   38.000   95.00  cut   kid against adult: fist against fist
+ 1140   38.000   95.00  blow  the fists meet
+ 1158   38.600   96.50  blow  the shock runs through the castle
+ 1172   39.067   97.67  cut   the fists press against each other, everything turns red
+ 1172   39.067   97.67  word  "They are coming"
+ 1217   40.567  101.42  cut   two pictures of ink, red and black
+ 1219   40.633  101.58  cut   black, SILENCE before the largest blow
+ 1224   40.800  102.00  cut   title: the castle at night, "Blank Page Nights" slams in, then "Forge a Beast" in gold
+ 1224   40.800  102.00  blow  the largest blow, the title slams in
+ 1224   40.800  102.00  word  title
+ 1238   41.267  103.17  blow  "Forge a Beast" in gold
+ 1284   42.800  107.00  blow  the moon blinks: it is an eye
+ 1294   43.133  107.83  move  the camera flies through the eye of the moon, the logo already stands in it (until 1307, )
+ 1294   43.133  107.83  zoom  transition: the camera flies through the eye of the moon, the logo already stands in it (until 1307, in)
+ 1308   43.600  109.00  cut   end card: the logo of the game
+ 1308   43.600  109.00  blow  the logo lands
+ 1332   44.400  111.00  word  "Play now on Roblox"
+ 1344   44.800  112.00  word  "On any device"
+ 1356   45.200  113.00  blow  second accent, light runs over the logo
+ 1392   46.400  116.00  cut   black, silence (the film starts again from here)
