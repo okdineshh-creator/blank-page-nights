@@ -104,7 +104,7 @@ local function bossView(parent: Instance, width: number): any
 	local seal = Plate.gem(box, at(0, 19, 0, 42), 50, C.ink)
 	local face = Plate.gem(box, at(0, 19, 0, 42), 42, C.gold)
 	local sign = Make.box(box, at(0, 23, 0, 23), at(0, 19, 0, 42), { AnchorPoint = MIDDLE, Name = "Magic" })
-	return { box = box, name = name, power = power, word = word, bar = bar, sign = sign, seal = seal, face = face, flash = flash, marks = {} }
+	return { box = box, width = width, name = name, power = power, word = word, bar = bar, sign = sign, seal = seal, face = face, flash = flash, marks = {} }
 end
 
 local function dressBoss(v: any, name: string, element: any, phases: { number }, round: any)
@@ -123,9 +123,14 @@ local function dressBoss(v: any, name: string, element: any, phases: { number },
 		Plate.gem(mark, UDim2.fromScale(0.5, 0), 5, C.goldPale, { ZIndex = 7 })
 		table.insert(v.marks, mark)
 	end
-	v.power.Text = if round and round.recommended then `Power {Fmt.number(round.recommended)}` else ""
+	-- on a small phone the number stands alone, and a long name gets smaller
+	local small = v.width < 330
+	local need = if round and round.recommended then Fmt.number(round.recommended) else ""
+	v.power.Text = if need ~= "" and not small then "Power " .. need else need
 	v.word.Text = if round and round.recommended and Link.State then Power.word(Link.State.view.power, round.recommended) else ""
 	v.word.TextColor3 = (WORDS :: any)[v.word.Text] or C.fair
+	local room = v.width - 40 - 24 - 5.5 * #v.power.Text - 6.5 * #v.word.Text -- a letter takes about 0.3 of its height
+	v.name.TextSize = Fit.px(math.min(31, room / (0.29 * #name)))
 end
 
 function BossBar.build(clean: any, _: any): ScreenGui

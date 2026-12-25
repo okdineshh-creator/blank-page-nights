@@ -22,6 +22,7 @@ local Motion = require(Parts.Motion)
 local Piece = require(Parts.Piece)
 local Plate = require(Parts.Plate)
 local Ring = require(Parts.Ring)
+local Column = require(script.Parent.Column)
 local Guide = require(script.Parent.Guide)
 
 local C = Theme.Color
@@ -64,11 +65,11 @@ local function keep(n: number): string
 	return if n > 0 then `Keep {n} {if n == 1 then "piece" else "pieces"}` else "End the run"
 end
 
--- what a fall would cost: the best pieces in the bag and what all of them are worth
-local function risk(parent: Instance, view: any, y: number)
+-- what a fall would cost: the best pieces in the bag and what all of them are worth. false = it is not shown
+local function risk(parent: Instance, view: any, y: number): boolean
 	local heaps = Piece.heaps(view.bag or {})
 	if #heaps == 0 or Guide.bottom() > 100 then
-		return -- nothing to lose, or no room for it on a small phone in the tutorial
+		return false -- nothing to lose, or no room for it on a small phone in the tutorial
 	end
 	local row = Make.box(parent, at(0, 0, 0, 30), at(0.5, 0, 0, y), { AnchorPoint = Vector2.new(0.5, 0), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = C.ink, BackgroundTransparency = 0.12, Name = "Risk" })
 	Make.corner(row, 6)
@@ -80,6 +81,7 @@ local function risk(parent: Instance, view: any, y: number)
 	Make.list(worth, true, 4)
 	Icon.draw(worth, "ink", 17, Content.element.ink.glow, C.ink, C.white)
 	Make.word(worth, "number", 18, Fmt.number(Forge.worth(view, view.bag)), C.goldPale)
+	return true
 end
 
 local function boss(e: any): any
@@ -100,6 +102,7 @@ function Gate.build(clean: any, _: any): ScreenGui
 		local old = strip
 		strip, bagChanged = nil, nil
 		if old then
+			Column.leave(old)
 			Motion.to(old, "leave", { Position = old.Position - at(0, 0, 0, 170) }).Completed:Once(function()
 				old:Destroy()
 			end)
@@ -112,12 +115,10 @@ function Gate.build(clean: any, _: any): ScreenGui
 			return -- the cards of a new chapter come first
 		end
 		local first = e.back == nil
-		local w, h, middle = Fit.pick(178, 178, 230), Fit.pick(56, 60, 64), if first then 0 else Fit.pick(62, 68, 72) -- narrow enough to stay beside the chat
-		local function rest(): UDim2 -- under the marks, or under the line of the tutorial
-			return at(0.5, 0, 0, math.max(70, Guide.bottom() + 5))
-		end
-		local home = rest()
-		local box = Make.box(gui, at(0, 2 * w + middle + 20, 0, h + 40), home - at(0, 0, 0, 170), { AnchorPoint = Vector2.new(0.5, 0), Name = "Gate" })
+		-- narrow enough to stay beside the chat, and on a phone beside the ink you own
+		local w, h, middle = Fit.pick(150, 178, 230), Fit.pick(56, 60, 64), if first then 0 else Fit.pick(62, 68, 72)
+		local box = Make.box(gui, at(0, 2 * w + middle + 20, 0, h + 40), at(0.5, 0, 0, 0), { AnchorPoint = Vector2.new(0.5, 0), Name = "Gate" })
+		Column.join(box, h, Column.wall, true)
 		strip = box
 		local bar = Make.box(box, at(1, 0, 0, h), nil, { Name = "Buttons" })
 		local text = Fit.pick(24, 25, 27)
@@ -165,7 +166,7 @@ function Gate.build(clean: any, _: any): ScreenGui
 					old:Destroy()
 				end
 				kept.Text = keep(Loot.count(State.view.bag))
-				risk(box, State.view, h + 7)
+				Column.resize(box, if risk(box, State.view, h + 7) then h + 37 else h)
 			end
 			count()
 			bagChanged = count
@@ -173,15 +174,6 @@ function Gate.build(clean: any, _: any): ScreenGui
 				tick(math.max(0, e.back - Workspace:GetServerTimeNow()))
 			end)
 		end
-		Motion.to(box, "normal", { Position = home })
-		-- it makes room when the tutorial has something to say
-		Motion.each(box, function()
-			local now = rest()
-			if now ~= home and strip == box then
-				home = now
-				Motion.to(box, "normal", { Position = home })
-			end
-		end)
 	end
 
 	local function on(event: string, fn: (any) -> ())
@@ -223,7 +215,12 @@ function Gate.build(clean: any, _: any): ScreenGui
 		if offer then
 			hide()
 		elseif Run.gate and not Run.race and not strip then
-			show(Run.gate)
+			local e = Run.gate
+			task.delay(0.35, function() -- the cards go first
+				if Run.gate == e and not strip then
+					show(e)
+				end
+			end)
 		end
 	end))
 	if Run.gate and not Run.race then

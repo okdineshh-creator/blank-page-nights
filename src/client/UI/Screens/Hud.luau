@@ -54,16 +54,29 @@ local function purse(gui: Instance, clean: any): (boolean) -> ()
 	local box = Make.box(gui, at(0, 0, 0, 34), nil, { AnchorPoint = Vector2.new(1, 0), AutomaticSize = Enum.AutomaticSize.X, Name = "Purse" })
 	Make.corner(box, 7)
 	box.BackgroundColor3, box.BackgroundTransparency = C.ink, 0.1
-	Make.list(box, true, 6)
+	local list = Make.list(box, true, 14)
 	Make.pad(box, 10, 0, 12, 0)
-	local inkSign = Icon.draw(box, "ink", 20, E.ink.glow, C.ink, C.white)
-	local ink = Make.word(box, "number", 21, "0", C.white, {})
-	Make.box(box, at(0, 6, 0, 4))
-	Icon.draw(box, "page", 19, C.goldPale, C.ink)
-	local torn = Make.word(box, "number", 21, "0", C.white, {})
+	local function kind(order: number, icon: string, color: Color3): (Frame, TextLabel)
+		local row = Make.box(box, at(0, 0, 0, 22), nil, { AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = order })
+		Make.list(row, true, 6)
+		return Icon.draw(row, icon, 19, color, C.ink, C.white), Make.word(row, "number", 21, "0", C.white, {})
+	end
+	local inkSign, ink = kind(1, "ink", E.ink.glow)
+	local _, torn = kind(2, "page", C.goldPale)
 	Link.spots.ink, Link.spots.torn = inkSign, torn
 
 	local hub, turn, lastInk, lastTorn = false, 0, -1, -1
+	-- in a fight on a phone it is as high as the bag beside it, one number below the other, so it does not reach the
+	-- choice at a wall
+	local function shape()
+		local small = Fit.kind == "phone" and not hub
+		list.FillDirection = if small then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
+		list.Padding = UDim.new(0, px(if small then 1 else 14))
+		box.Size = at(0, 0, 0, if small then HIGH else 34)
+		for _, label in { ink, torn } do
+			label.TextSize = px(if small then 18 else 21)
+		end
+	end
 	local function show(on: boolean, now: boolean?)
 		local to = if hub then at(1, -72, 0, (Fit.top - 34) / 2 + 3) else at(1, if on then -71 else 220, 0, under())
 		if now then
@@ -113,6 +126,7 @@ local function purse(gui: Instance, clean: any): (boolean) -> ()
 	return function(inHub: boolean)
 		local first = turn == 0 and lastInk >= 0 and box.Position == UDim2.new()
 		hub = inHub
+		shape()
 		show(inHub, first)
 	end
 end

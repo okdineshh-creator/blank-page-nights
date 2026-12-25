@@ -168,7 +168,8 @@ local function home(gui: ScreenGui, e: any, api: any, close: () -> ())
 	local view = Link.State and Link.State.view
 	local n = Loot.count(bag)
 	local w, h = math.min(Fit.w - 24, 430), if n > 0 then 268 else 158
-	local box = Make.box(spot(gui, 0.54), at(0, w, 0, h), nil, { AnchorPoint = MIDDLE, Active = true, Name = "Home" })
+	local aside = math.min(0, Fit.w / 2 - w / 2 - 142) -- on a small phone it leaves room for the buttons of the town
+	local box = Make.box(spot(gui, 0.54), at(0, w, 0, h), at(0, aside, 0, 0), { AnchorPoint = MIDDLE, Active = true, Name = "Home" })
 	local page = Plate.page(box, UDim2.fromScale(1, 1), UDim2.new())
 	Make.stroke(page, C.ink, 3)
 	local ribbon = Plate.blade(box, 230, 44, at(0.5, 0, 0, 3), C.ink, { ZIndex = 4 }, C.easy)

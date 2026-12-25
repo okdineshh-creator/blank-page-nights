@@ -77,6 +77,12 @@ function Motion.pop(item: Instance, from: number?, feeling: string?)
 	s.Scale = if Motion.calm() then 1 else (from or 0.86)
 	Motion.to(s, feeling or "normal", { Scale = 1 })
 end
+-- shrinks to nothing and is gone
+function Motion.vanish(item: Instance, seconds: number?)
+	Motion.over(scaleOf(item), seconds or 0.2, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In).Completed:Once(function()
+		item:Destroy()
+	end)
+end
 -- arrives a moment later, for things that come one after another
 function Motion.arrive(item: GuiObject, wait: number)
 	if Motion.calm() then

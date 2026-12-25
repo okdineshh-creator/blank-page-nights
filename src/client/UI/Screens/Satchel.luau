@@ -14,6 +14,8 @@ local Motion = require(Parts.Motion)
 local Piece = require(Parts.Piece)
 local Plate = require(Parts.Plate)
 local Stamp = require(Parts.Stamp)
+local Column = require(script.Parent.Column)
+local Toast = require(script.Parent.Toast)
 
 local C = Theme.Color
 local at, px = Fit.at, Fit.px
@@ -23,6 +25,8 @@ local EMPTY = { main = C.goldDeep, deep = C.goldDeep:Lerp(C.ink, 0.45), sign = C
 local FULL = { main = C.danger, deep = C.danger:Lerp(C.ink, 0.5), sign = C.white }
 local GOOD = 5 -- from this rank on a find is announced (B)
 local FROM = UDim2.fromScale(0.5, 0.56) -- where the player stands on the screen
+local STAYS, MOST = 1.4, 2 -- seconds a good find is written down, and how many at once
+local AGAIN = 20 -- seconds before it says again that the bag is full. The bag itself is red all the time
 
 local Satchel = {}
 
@@ -40,21 +44,56 @@ function Satchel.full(view: any): boolean
 	return n >= room
 end
 
--- "Star Gem" on a ribbon in the colours of its rank, one above the other
+type Find = { id: string, many: number, left: number, box: Frame, label: TextLabel }
+local finds: { Find } = {}
+
+local function forget(find: Find)
+	local i = table.find(finds, find)
+	if i then
+		table.remove(finds, i)
+		Column.leave(find.box)
+		Motion.vanish(find.box)
+	end
+end
+
+-- "Star Gem" on a ribbon in the colours of its rank. The same thing again only counts up
 local function announce(gui: Instance, id: string)
 	local item = Content.lootItem[id]
 	local rank = Content.rank[item.rank]
-	local place = at(0.5, 0, 0.48, 6)
-	local w = 60 + #item.name * 11
-	local ribbon = Plate.blade(gui, w, 38, place, rank.color, { Name = "Find", ZIndex = 5 }, rank.deep)
-	Make.text(ribbon, "number", 23, item.name, C.white, { TextXAlignment = Enum.TextXAlignment.Center, Position = at(0, 12, 0, 0), ZIndex = 3 })
-	local seal = Piece.rank(ribbon, item.rank, 46, UDim2.fromScale(0, 0.5), { ZIndex = 4 })
+	local size, high = Fit.pick(20, 23, 23), Fit.pick(32, 38, 38)
+	local function wide(text: string): number
+		return Fit.pick(44 + #text * 7.4, 60 + #text * 11, 60 + #text * 11)
+	end
+	for _, find in finds do
+		if find.id == id and find.box.Parent then
+			find.many += 1
+			find.left = STAYS
+			find.label.Text = `{item.name} x{find.many}`
+			find.box.Size = at(0, wide(find.label.Text), 0, high)
+			Motion.beat(find.box, 1.15)
+			return
+		end
+	end
+	local ribbon = Plate.blade(gui, wide(item.name), high, at(0.5, 0, 0, 0), rank.color, { AnchorPoint = Vector2.new(0.5, 0), Name = "Find", ZIndex = 5 }, rank.deep)
+	local label = Make.text(ribbon, "number", size, item.name, C.white, { TextXAlignment = Enum.TextXAlignment.Center, Position = at(0, 12, 0, 0), ZIndex = 3 })
+	local seal = Piece.rank(ribbon, item.rank, high + 8, UDim2.fromScale(0, 0.5), { ZIndex = 4 })
+	local new: Find = { id = id, many = 1, left = STAYS, box = ribbon, label = label }
+	table.insert(finds, new)
+	Column.join(ribbon, high, Column.find)
 	Motion.pop(ribbon, 0.3, "normal")
 	Motion.beat(seal, 1.6)
 	Burst.sparks(ribbon, UDim2.fromScale(0, 0.5), rank.light, { count = 14, reach = 80, size = 11 })
 	Link.sound("ui.spell")
-	Motion.over(ribbon, 0.25, { Position = place - at(0, 0, 0, 70) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 1.3).Completed:Once(function()
-		ribbon:Destroy()
+	if #finds > MOST then
+		forget(finds[1])
+	end
+	Motion.each(ribbon, function(dt)
+		new.left -= dt
+		if new.left <= 0 then
+			forget(new)
+			return false
+		end
+		return true
 	end)
 end
 
@@ -137,11 +176,15 @@ function Satchel.build(gui: Instance, clean: any, top: number, high: number, ope
 				end
 			end
 		end))
+		local told = -AGAIN
 		clean:add(Run.on("bagFull", function()
-			if last >= 0 and stamp.button.Parent then
-				Motion.shake(stamp.button, px(5), 0.5)
-				Burst.rise(gui, UDim2.fromScale(0.5, 0.4), "Your bag is full", C.danger, 26)
-				Link.sound("ui.no")
+			if last < 0 or not stamp.button.Parent then
+				return
+			end
+			Motion.shake(stamp.button, px(5), 0.5)
+			if os.clock() - told >= AGAIN then
+				told = os.clock()
+				Toast.say("Your bag is full", "bad")
 			end
 		end))
 	end

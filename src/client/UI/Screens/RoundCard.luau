@@ -14,7 +14,7 @@ local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Plate = require(Parts.Plate)
-local Guide = require(script.Parent.Guide)
+local Column = require(script.Parent.Column)
 
 local C = Theme.Color
 local at, px = Fit.at, Fit.px
@@ -55,16 +55,24 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 		return gui
 	end
 	local current: Instance? = nil
-	-- one card at a time. seconds = how long it stays
-	local function stage(seconds: number): Frame
+	-- One card at a time. seconds = how long it stays, high = its height: then it has a row in the column in the middle.
+	-- Without one it fills the whole screen
+	local function stage(seconds: number, high: number?): Frame
 		if current then
 			current:Destroy()
 		end
-		local box = Make.box(gui, UDim2.fromScale(1, 1), nil, { Name = "Card" })
+		local box: Frame
+		if high then
+			box = Make.box(gui, at(0, 480, 0, high), at(0.5, 0, 0, 0), { AnchorPoint = Vector2.new(0.5, 0), Name = "Card" })
+			Column.join(box, high, Column.sign)
+		else
+			box = Make.box(gui, UDim2.fromScale(1, 1), nil, { Name = "Card" })
+		end
 		current = box
 		task.delay(seconds, function()
 			if box.Parent then
-				Motion.over(box, 0.2, { Position = UDim2.fromScale(-0.35, 0) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+				Column.leave(box)
+				Motion.over(box, 0.2, { Position = box.Position - UDim2.fromScale(0.35, 0) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 				for _, item in box:GetDescendants() do
 					if item:IsA("TextLabel") then
 						Motion.over(item, 0.16, { TextTransparency = 1 })
@@ -80,27 +88,28 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 		end)
 		return box
 	end
-	local function sweep(strip: Frame, words: { GuiObject })
+	-- far = how far the words come from the right
+	local function sweep(strip: Frame, words: { GuiObject }, far: number)
 		local full = strip.Size
 		strip.Size = UDim2.new(0, 0, full.Y.Scale, full.Y.Offset)
 		Motion.over(strip, 0.18, { Size = full }, Enum.EasingStyle.Quint)
 		for i, word in words do
 			local to = word.Position
-			word.Position = to + at(0, 170, 0, 0)
+			word.Position = to + at(0, far, 0, 0)
 			Motion.over(word, 0.32, { Position = to }, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0.05 * i)
 		end
 	end
 
 	local function wave(e: any)
-		local box = stage(1.35)
+		local box = stage(1.35, 86)
 		local area = Content.area[Run.area]
 		local element = Content.element[if area then area.element else "sound"]
 		-- short, so the health and buttons at the sides stay in sight
-		local strip = Plate.blade(box, Fit.pick(204, 236, 236), 78, UDim2.fromScale(0.5, 0.33), element.main, { Rotation = TURN })
+		local strip = Plate.blade(box, Fit.pick(204, 236, 236), 78, UDim2.fromScale(0.5, 0.5), element.main, { Rotation = TURN })
 		local title = Make.text(strip, "title", 52, `Wave {e.index}`, C.parchment, { Size = at(1, 0, 0, 50), Position = at(0, 0, 0, 3), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
 		local power = powerLine(strip, e, 19)
 		power.AnchorPoint, power.Position, power.ZIndex = Vector2.new(0.5, 0), at(0.5, 0, 0, 48), 3
-		sweep(strip, { title, power })
+		sweep(strip, { title, power }, 44)
 		Link.sound("ui.wave")
 	end
 	local function boss(e: any)
@@ -124,21 +133,24 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 		local title = Make.text(inside, "label", 20, content.title, element.light, { Size = at(1, 0, 0, 22), Position = at(0, 0, 0, 72), TextXAlignment = Enum.TextXAlignment.Center })
 		local power = powerLine(inside, e, 19)
 		power.AnchorPoint, power.Position = Vector2.new(0.5, 0), at(0.5, 0, 0, 95)
-		sweep(strip, { name, title, power })
+		sweep(strip, { name, title, power }, 170)
 		Link.sound(if content.kind == "captain" then "ui.captain" else "ui.boss")
 	end
 	-- a short line that needs no band
 	local function say(text: string, color: Color3, seconds: number, kind: string?, size: number?)
-		local box = stage(seconds)
-		local label = Make.text(box, kind or "title", size or 46, text, color, { Size = at(1, 0, 0, 60), Position = UDim2.fromScale(0, 0.3), TextXAlignment = Enum.TextXAlignment.Center })
+		local label = Make.text(stage(seconds, 60), kind or "title", size or 46, text, color, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
 		Make.outline(label, C.ink, 3)
 		Motion.pop(label, 1.35, "normal")
 	end
 
 	-- what the round paid: it counts up below the choice at the wall, then flies to where it is kept
+	local paid: Frame? = nil
 	local function pay(e: any)
-		local place = at(0.5, 0, 0, math.max(70, Guide.bottom() + 5) + Fit.pick(103, 107, 111))
-		local row = Make.box(gui, at(0, 360, 0, 36), place, { AnchorPoint = Vector2.new(0.5, 0), Name = "Pay" })
+		if paid then
+			paid:Destroy()
+		end
+		local row = Make.box(gui, at(0, 360, 0, 36), at(0.5, 0, 0, 0), { AnchorPoint = Vector2.new(0.5, 0), Name = "Pay" })
+		paid = row
 		Make.list(row, true, 8, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
 		local parts: { any } = {}
 		local function part(icon: string, amount: number, color: Color3, spot: string)
@@ -163,6 +175,7 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 			row:Destroy()
 			return
 		end
+		Column.join(row, 36, Column.pay)
 		Motion.pop(row, 0.6)
 		Link.sound("ui.pay")
 		task.delay(1.1, function()
@@ -177,9 +190,10 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 					end)
 				end
 			end
-			Motion.over(Make.new("UIScale", row), 0.2, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In).Completed:Once(function()
-				row:Destroy()
-			end)
+			if row.Parent then
+				Column.leave(row)
+				Motion.vanish(row)
+			end
 		end)
 	end
 
@@ -197,7 +211,11 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 		elseif e.race and (e.kind == "wave" or e.known) then
 			return -- a race shows only bosses it has not met yet, see Screens/Race for the clock
 		elseif e.kind == "wave" then
-			wave(e)
+			task.delay(0.16, function() -- the choice at the wall goes first
+				if Run.round == e and gui.Parent and gui.Enabled then
+					wave(e)
+				end
+			end)
 		else
 			boss(e)
 		end
@@ -236,7 +254,7 @@ function RoundCard.build(clean: any, _: any): ScreenGui
 	on("wild", function(e)
 		local beast = Content.beast[e.beast]
 		if beast and not Run.race then
-			say(if e.first then `You found {beast.name}` else `{beast.name} gave up`, Content.element[beast.element].light, 1.8)
+			say(`{beast.name} gave up`, Content.element[beast.element].light, 1.8)
 		end
 	end)
 	on("down", function(e)

@@ -22,6 +22,7 @@ local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
 local Plate = require(Parts.Plate)
 local Tier = require(Parts.Tier)
+local Column = require(script.Parent.Column)
 local Toast = require(script.Parent.Toast)
 
 local C = Theme.Color
@@ -64,7 +65,9 @@ local function ribbon(parent: Instance, position: UDim2, w: number, h: number, e
 	row.Visible = false
 	Motion.over(blade, 0.24, { Size = full }, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0.12)
 	task.delay(0.2, function()
-		row.Visible = true
+		if row.Parent and blade.Parent then -- the next card may already have taken its place
+			row.Visible = true
+		end
 	end)
 	return blade
 end
@@ -183,6 +186,7 @@ function Moment.build(clean: any, api: any): ScreenGui
 		if shown == box then
 			shown = nil
 		end
+		Column.leave(box)
 		-- it shrinks into the button that opens the level, or else into the clan sign
 		local wall = Link.spots.wall
 		local target = if wall and wall.Parent then wall else Link.spots.you
@@ -202,8 +206,9 @@ function Moment.build(clean: any, api: any): ScreenGui
 		end
 		-- on a phone it ends before the round buttons begin
 		local x = if Fit.kind == "phone" then math.min(Fit.w * 0.4, Fit.w - 434) else Fit.w / 2
-		local box = Make.box(gui, at(0, 300, 0, 92), UDim2.new(0, px(x), Fit.pick(0.57, 0.42, 0.42), 0), { AnchorPoint = MIDDLE, Name = name })
+		local box = Make.box(gui, at(0, 300, 0, 92), at(0, x, 0, 0), { AnchorPoint = Vector2.new(0.5, 0), Name = name })
 		shown = box
+		Column.join(box, 92, Column.moment)
 		ribbon(box, at(0, 176, 0.5, -19), 210, 36, C.gold, head, math.min(24, 430 / #head), C.white)
 		ribbon(box, at(0, 186, 0.5, 18), 230, 34, magic.main, line, math.min(21, 480 / #line), magic.light)
 		local badge = star(box, at(0, 46, 0.5, 0), 92, magic.main, number)

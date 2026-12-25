@@ -10,7 +10,7 @@ local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
 local Plate = require(Parts.Plate)
-local Guide = require(script.Parent.Guide)
+local Column = require(script.Parent.Column)
 
 local C = Theme.Color
 local at = Fit.at
@@ -37,6 +37,7 @@ function Race.build(clean: any, _: any): ScreenGui
 		local old = strip
 		strip, waves = nil, nil
 		if old then
+			Column.leave(old)
 			Motion.to(old, "leave", { Position = old.Position - at(0, 0, 0, 170) }).Completed:Once(function()
 				old:Destroy()
 			end)
@@ -44,13 +45,12 @@ function Race.build(clean: any, _: any): ScreenGui
 	end
 	local function show()
 		local w, h = Fit.pick(214, 220, 244), Fit.pick(42, 44, 48)
-		local place = at(0.5, 0, 0, math.max(70, Guide.bottom() + 5)) -- where the choice at a wall stands otherwise
-		local box = Make.box(gui, at(0, w, 0, h), place - at(0, 0, 0, 170), { AnchorPoint = Vector2.new(0.5, 0), Name = "Race" })
+		local box = Make.box(gui, at(0, w, 0, h), at(0.5, 0, 0, 0), { AnchorPoint = Vector2.new(0.5, 0), Name = "Race" })
+		Column.join(box, h, Column.wall, true) -- where the choice at a wall stands otherwise
 		strip = box
 		local plate = Plate.ink(box, at(0, w, 0, h), nil, { inset = 3, gem = 6, alpha = 0.9 })
 		local time = Make.text(plate, "number", h * 0.62, "", C.goldPale, { Size = at(0.52, 0, 1, 0), Position = at(0, 0, 0, 0), TextXAlignment = CENTER, ZIndex = 3 })
 		waves = Make.text(plate, "number", h * 0.44, "", C.white, { Size = at(0.48, -8, 1, 0), Position = at(0.52, 0, 0, 0), TextXAlignment = CENTER, ZIndex = 3 })
-		Motion.to(box, "normal", { Position = place })
 		Motion.each(box, function()
 			local race = Run.race
 			if race and strip == box then

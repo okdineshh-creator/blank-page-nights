@@ -7,6 +7,7 @@ local Fit = require(Parts.Fit)
 local Link = require(Parts.Link)
 local Make = require(Parts.Make)
 local Motion = require(Parts.Motion)
+local Column = require(script.Parent.Column)
 
 local C = Theme.Color
 local at, px = Fit.at, Fit.px
@@ -21,20 +22,13 @@ local waiting: { { text: string, tone: string? } } = {} -- they come after the c
 local bands: { Frame } = {}
 local gui: ScreenGui? = nil
 
-local function place()
-	for i, t in shown do
-		Motion.to(t.box, "quick", { Position = at(0.5, 0, 0, 84 + (#shown - i) * 40) })
-	end
-end
 local function remove(entry: any)
 	local i = table.find(shown, entry)
 	if i then
 		table.remove(shown, i)
+		Column.leave(entry.box)
 		Motion.to(entry.box, "leave", { Position = entry.box.Position - at(0, 0, 0, 26) })
-		Motion.to(entry.box:FindFirstChild("Pop") or Make.new("UIScale", entry.box, { Name = "Pop" }), "leave", { Scale = 0 }).Completed:Once(function()
-			entry.box:Destroy()
-		end)
-		place()
+		Motion.vanish(entry.box)
 	end
 end
 
@@ -56,7 +50,7 @@ function Toast.say(text: string, tone: string?)
 	end
 	local edge = (EDGE :: any)[tone or "plain"] or C.oldPage
 	local high = 32
-	local box = Make.box(gui, at(0, 0, 0, high), at(0.5, 0, 0, 60), { AnchorPoint = Vector2.new(0.5, 0), AutomaticSize = Enum.AutomaticSize.X, Name = "Toast" })
+	local box = Make.box(gui, at(0, 0, 0, high), at(0.5, 0, 0, 0), { AnchorPoint = Vector2.new(0.5, 0), AutomaticSize = Enum.AutomaticSize.X, Name = "Toast" })
 	for i, paint in { edge, C.ink } do
 		local h = px(high) - (i - 1) * 2 * px(1.8)
 		local side = math.round(h / 1.4142)
@@ -69,8 +63,8 @@ function Toast.say(text: string, tone: string?)
 	Make.pad(label, 10, 0, 10, 0)
 	local entry = { text = text, tone = tone, box = box, gui = gui :: ScreenGui }
 	table.insert(shown, entry)
+	Column.join(box, high, Column.toast)
 	Motion.pop(box, 0.5)
-	place()
 	Link.sound(if tone == "good" then "ui.good" elseif tone == "bad" then "ui.no" else "ui.note")
 	if #shown > MOST then
 		remove(shown[1])
@@ -82,6 +76,7 @@ end
 local function hold()
 	for _, t in shown do
 		table.insert(waiting, { text = t.text, tone = t.tone })
+		Column.leave(t.box)
 		t.box:Destroy()
 	end
 	table.clear(shown)
