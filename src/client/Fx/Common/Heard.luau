@@ -20,8 +20,8 @@ local REST = 2.4 -- seconds after a wave before the music calms down. The next w
 local QUICK, RUNNING = 8, 8 -- whoever wins a fight in under 8 seconds runs from wall to wall: the battle music goes on for 8
 local CALL = { 24, 50 } -- seconds between two calls of your beast while nobody fights
 local TICKS = 5 -- the clock is heard for the last seconds before beaten enemies come back
-local FIRE = { every = 11, near = 90 } -- the forge crackles while you are this near
-local SEAL = { near = 120, every = 9 } -- studs, seconds
+local FIRE = { every = 3, near = 90 } -- the forge crackles while you are this near, looked at every so many seconds
+local SEAL = { every = 1.5, near = 120 }
 
 local Heard = {}
 local me = Players.LocalPlayer
@@ -391,7 +391,7 @@ end
 local function forge()
 	local fire: Instance? = nil
 	while true do
-		task.wait(3)
+		task.wait(FIRE.every)
 		local body = me.Character
 		local root = body and body:FindFirstChild("HumanoidRootPart")
 		if Run.area or not (root and root:IsA("BasePart")) then
@@ -402,8 +402,8 @@ local function forge()
 			fire = world and world:FindFirstChild("forgeFire", true)
 		end
 		local at = if fire and fire:IsA("Attachment") then fire.WorldPosition elseif fire and fire:IsA("BasePart") then fire.CFrame.Position else nil
-		if at and (at - root.CFrame.Position).Magnitude < FIRE.near and Sound.play("fire.crackle", { at = at, seconds = FIRE.every, volume = 0.7 }) then
-			task.wait(FIRE.every - 4)
+		if at and (at - root.CFrame.Position).Magnitude < FIRE.near then
+			Sound.play("fire.crackle", { at = at, seconds = FIRE.every + 2, volume = 0.7 }) -- asked for again in time, so it goes on
 		end
 	end
 end
@@ -411,7 +411,7 @@ end
 -- The great seal that stands in your way hums, the louder the closer you are.
 local function seal()
 	while true do
-		task.wait(1.5)
+		task.wait(SEAL.every)
 		local gate, first = Run.gate, Content.openAreas[1]
 		local at: Vector3? = nil
 		if gate and gate.x then
@@ -420,8 +420,8 @@ local function seal()
 			at = Vector3.new(first.origin.x + first.barrier.x, 9, first.barrier.z)
 		end
 		local camera = Workspace.CurrentCamera
-		if at and camera and (camera.CFrame.Position - at).Magnitude < SEAL.near and Sound.play("seal.hum", { at = at, seconds = SEAL.every }) then
-			task.wait(SEAL.every - 1.4)
+		if at and camera and (camera.CFrame.Position - at).Magnitude < SEAL.near then
+			Sound.play("seal.hum", { at = at, seconds = SEAL.every + 2 })
 		end
 	end
 end

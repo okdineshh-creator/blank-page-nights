@@ -13,9 +13,9 @@ type Options = {
 	at: any?, -- Vector3, or a function that returns where it is now. Nothing = not in the world, always as loud
 	pitch: number?, volume: number?,
 	step: number?, heavy: boolean?, -- combo step: the second is higher, the heavy one deep with a thump under it
-	seconds: number?, -- only for sounds made to go on, like fire.crackle: this long, then they fade out
+	seconds: number?, -- only for sounds made to go on, like fire.crackle: this long, then they fade out. Asked for again before that, they simply go on
 }
-type Voice = { sound: Sound, spot: Attachment, id: string, name: string, free: number, weight: number, at: any?, long: number?, pitch: number, loud: number, high: number, held: number }
+type Voice = { sound: Sound, spot: Attachment, id: string, name: string, free: number, weight: number, at: any?, long: number?, born: number, pitch: number, loud: number, high: number, held: number }
 type Deck = { name: string, layers: { [string]: Sound }, loud: { [string]: number }, mood: string, on: boolean, going: boolean }
 type Air = { name: string, sound: Sound, loud: number }
 type Kept = { sound: Sound, there: boolean, lost: boolean, since: number }
@@ -28,6 +28,7 @@ local CLIMB = { 1, 9 / 8, 5 / 4, 4 / 3, 3 / 2, 5 / 3, 15 / 8, 2 } -- repeats tha
 local TOO_SLOW = { spawn = true, poof = true, ["boss.fall"] = true, ["boss.land"] = true, ["foe.rally"] = true } -- not heard in a speed run
 local CLIMB_GAP = 0.6 -- seconds without a repeat before the scale starts again
 local FADE = 0.9 -- seconds for one music to become another, and for a long sound to end
+local RISE = 0.3 -- and for a quiet long one, like a hum or a fire, to be there
 local FAR = 220 -- studs. Nothing is heard from further away
 local NEAR = 34 -- full loudness up to here
 local AIR = 0.75 -- how loud the background life of a place is
@@ -154,7 +155,7 @@ local function newVoice(): Voice
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
 	sound.SoundGroup = effects
 	sound.Parent = spot
-	local voice: Voice = { sound = sound, spot = spot, id = "", name = "", free = 0, weight = 0, at = nil, long = nil, pitch = 1, loud = 1, high = 1, held = 0 }
+	local voice: Voice = { sound = sound, spot = spot, id = "", name = "", free = 0, weight = 0, at = nil, long = nil, born = 0, pitch = 1, loud = 1, high = 1, held = 0 }
 	table.insert(voices, voice)
 	return voice
 end
@@ -211,6 +212,25 @@ end
 
 local function placeOf(at: any): Vector3?
 	return if type(at) == "function" then (at :: any)() elseif typeof(at) == "Vector3" then at elseif typeof(at) == "CFrame" then at.Position else nil
+end
+
+-- A hum or a fire that is asked for again while it can still be heard in the same place goes on. It has no second
+-- beginning, so whoever wants it for longer than a few seconds just asks again when the seconds are over.
+local function goesOn(name: string, id: string, place: Vector3?, o: Options, seconds: number): boolean
+	local now = os.clock()
+	for _, v in voices do
+		if v.name == name and v.long and v.free > now and (not place or (v.spot.WorldPosition - place).Magnitude < 12) then
+			if v.id == id then
+				v.free, v.at = math.max(v.free, now + seconds), if type(o.at) == "function" then o.at else nil
+				if place then
+					v.spot.WorldPosition = place
+				end
+				return true
+			end
+			v.name, v.free = "", math.min(v.free, now + FADE) -- a stand-in: the right file is here now and takes over
+		end
+	end
+	return false
 end
 
 -- One of the takes, but not the same one twice in a row.
@@ -324,6 +344,11 @@ local function start(name: string, options: Options?): boolean
 	if now < breathTill and (entry.weight or 1) <= 1 then -- nothing small may break the silence before a great blow
 		return false
 	end
+	local soft = (entry.weight or 1) <= 1 -- a quiet long one: it comes softly and leaves softly, after its seconds
+	local seconds = if entry.long and o.seconds then o.seconds + (if soft then FADE else 0) else nil
+	if seconds and goesOn(name, id, place, o, seconds) then
+		return true
+	end
 	local heavy = o.heavy or o.step == 3
 	local voice = pickVoice(name, id, entry.most or 4, entry.weight or 1)
 	if not voice then
@@ -345,13 +370,14 @@ local function start(name: string, options: Options?): boolean
 	sound.Volume = LOUD * what.volume * (entry.volume or 1) * (o.volume or 1) * (if heavy then 1.25 elseif o.step == 2 then 1.1 else 1)
 	sound.Parent = if place then voice.spot else SoundService
 	voice.name, voice.weight, voice.at = name, entry.weight or 1, if type(o.at) == "function" then o.at else nil
-	voice.free = now + (if entry.long and o.seconds then o.seconds else (cut[2] - from) / pitch + 0.03)
+	voice.free = now + (seconds or (cut[2] - from) / pitch + 0.03)
 	voice.long, voice.held = nil, 0
 	if entry.long then
 		local level = levels[name]
 		voice.long, voice.pitch = sound.Volume, pitch
 		voice.loud, voice.high = if level then level.volume else 1, if level then level.pitch else 1
-		sound.Volume, sound.PlaybackSpeed = sound.Volume * voice.loud, pitch * voice.high
+		voice.born = if soft then now else now - RISE
+		sound.Volume, sound.PlaybackSpeed = if voice.born == now then 0 else sound.Volume * voice.loud, pitch * voice.high
 	end
 	if place then
 		voice.spot.WorldPosition = place
@@ -606,7 +632,7 @@ local function every(dt: number)
 			local near = 1 - math.exp(-dt * 12)
 			v.loud += ((if level then level.volume else 1) - v.loud) * near
 			v.high += ((if level then level.pitch else 1) - v.high) * near
-			v.sound.Volume = v.long * v.loud * math.clamp((v.free - now) / FADE, 0, 1) * math.clamp((now - v.held) / 0.4, 0, 1)
+			v.sound.Volume = v.long * v.loud * math.clamp((now - v.born) / RISE, 0, 1) * math.clamp((v.free - now) / FADE, 0, 1) * math.clamp((now - v.held) / 0.4, 0, 1)
 			v.sound.PlaybackSpeed = v.pitch * v.high
 			if v.free <= now then
 				v.sound:Stop()

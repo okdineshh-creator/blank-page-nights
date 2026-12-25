@@ -443,7 +443,7 @@ local effects4: Rows = {
 	["porthole.tide"] = { file = "bpn-effects-4", cuts = { { 25.6, 28.22 } }, most = 1, weight = 5, spare = "water.wave" },
 	["hit.burn"] = { file = "bpn-effects-4", cuts = { { 28.34, 28.78 }, { 28.9, 29.34 }, { 29.46, 29.9 } }, most = 2, gap = 0.08, spare = "any.snuff" },
 	["world.dolour"] = { file = "bpn-effects-4", cuts = { { 30.02, 38.54 } }, most = 1, weight = 2, reach = 5, spare = "any.bell.big" },
-	["seal.hum"] = { file = "bpn-effects-4", cuts = { { 38.76, 42.76 } }, most = 1, long = true },
+	["seal.hum"] = { file = "bpn-effects-4", cuts = { { 38.774, 42.7195 } }, most = 1, long = true },
 	["any.tighten"] = { file = "bpn-effects-4", cuts = { { 43, 43.97 }, { 44.09, 45.06 } }, most = 2, weight = 2, spare = "any.twang" },
 	["any.stab"] = { file = "bpn-effects-4", cuts = { { 45.18, 45.82 }, { 45.94, 46.58 }, { 46.7, 47.34 }, { 47.46, 48.1 } }, most = 5, weight = 3, spare = "any.stick" },
 	["storm.rain"] = { file = "bpn-effects-4", cuts = { { 48.22, 51.64 } }, most = 1, weight = 6, spare = "water.wave" },
@@ -540,7 +540,7 @@ local effects4: Rows = {
 	["devil.turn"] = { file = "bpn-effects-4", cuts = { { 336.91, 338.53 } }, most = 1, weight = 8 },
 	["devil.risen"] = { file = "bpn-effects-4", cuts = { { 338.65, 342.87 } }, most = 1, weight = 10 },
 	["devil.back"] = { file = "bpn-effects-4", cuts = { { 342.99, 345.21 } }, most = 1, weight = 4 },
-	["devil.aura"] = { file = "bpn-effects-4", cuts = { { 345.43, 349.43 } }, most = 1, long = true },
+	["devil.aura"] = { file = "bpn-effects-4", cuts = { { 345.4427, 349.3524 } }, most = 1, long = true },
 	["overlord.kid"] = { file = "bpn-effects-4", cuts = { { 349.67, 351.09 }, { 351.21, 352.63 } }, most = 1, gap = 2 },
 	["beelzebub.kid"] = { file = "bpn-effects-4", cuts = { { 352.75, 354.17 }, { 354.29, 355.71 } }, most = 1, gap = 2 },
 	["naberius.kid"] = { file = "bpn-effects-4", cuts = { { 355.83, 357.25 }, { 357.37, 358.79 } }, most = 1, gap = 2 },
@@ -554,7 +554,7 @@ local effects4: Rows = {
 	["gargoyle.kid"] = { file = "bpn-effects-4", cuts = { { 380.47, 381.89 }, { 382.01, 383.43 } }, most = 1, gap = 2 },
 	["blot.chirp"] = { file = "bpn-effects-4", cuts = { { 377.39, 378.81 }, { 378.93, 380.35 } }, pitch = 1.6, volume = 1.1, most = 1, gap = 1.2 }, -- pieces of imp.kid
 	["blot.jump"] = { file = "bpn-effects-4", cuts = { { 287.73, 288.25 }, { 288.37, 288.89 }, { 289.01, 289.53 } }, pitch = 1.4, volume = 0.5, most = 2, gap = 0.099 }, -- pieces of imp.dart
-	["ground.sound"] = { file = "bpn-effects-4", cuts = { { 38.76, 42.76 } }, pitch = 0.75, volume = 1.1, most = 1, long = true }, -- pieces of seal.hum
+	["ground.sound"] = { file = "bpn-effects-4", cuts = { { 38.774, 42.7195 } }, pitch = 0.75, volume = 1.1, most = 1, long = true }, -- pieces of seal.hum
 	["cinderhound.gallop"] = { file = "bpn-effects-4", cuts = { { 250.89, 253.01 } }, most = 1, weight = 3, pitch = 1.26, volume = 0.9 }, -- pieces of andras.gallop
 	["cinderhound.howl"] = { file = "bpn-effects-4", cuts = { { 247.85, 250.77 } }, most = 1, weight = 5, pitch = 1.26, volume = 0.9 }, -- pieces of andras.howl
 	["ashimp.cry"] = { file = "bpn-effects-4", cuts = { { 280.94, 281.91 }, { 282.03, 283 }, { 283.12, 284.09 } }, most = 2, gap = 0.2, pitch = 1.14, volume = 0.9 }, -- pieces of imp.cry
@@ -607,7 +607,8 @@ local effects4: Rows = {
 	["old.deadweight.hole"] = { file = "bpn-effects-4", cuts = { { 9.92, 12.14 } }, most = 1, weight = 4, spare = "water.wave", pitch = 0.55 }, -- pieces of porthole.whirl
 	["old.deadweight.orb"] = { file = "bpn-effects-4", cuts = { { 176.59, 179.41 } }, most = 1, weight = 6, pitch = 0.8, volume = 0.8 }, -- pieces of lilith.night
 	["old.deadweight.laugh"] = { file = "bpn-effects-4", cuts = { { 299.43, 301.65 } }, most = 1, weight = 5, pitch = 0.8 }, -- pieces of gargoyle.wake
-	["deadweight.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.deadweight.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.deadweight.aura"] = { file = "bpn-effects-4", cuts = { { 345.4427, 349.3524 } }, most = 1, long = true, pitch = 0.7 }, -- pieces of devil.aura
 	["old.halfpast.kid"] = { file = "bpn-effects-4", cuts = { { 358.91, 360.33 }, { 360.45, 361.87 } }, most = 1, gap = 2, pitch = 1.15 }, -- pieces of adramelech.kid
 	["old.halfpast.cry"] = { file = "bpn-effects-4", cuts = { { 134.81, 136.63 }, { 136.75, 138.57 } }, most = 1, weight = 4, pitch = 1.2 }, -- pieces of adramelech.cry
 	["old.halfpast.growl"] = { file = "bpn-effects-4", cuts = { { 142.13, 143.35 }, { 143.47, 144.69 } }, most = 1, gap = 0.6, pitch = 1.1 }, -- pieces of adramelech.growl
@@ -616,7 +617,8 @@ local effects4: Rows = {
 	["old.halfpast.freeze"] = { file = "bpn-effects-4", cuts = { { 76.29, 77.61 }, { 77.73, 79.05 }, { 79.17, 80.49 } }, most = 4, weight = 4, spare = "glass.break", pitch = 0.9 }, -- pieces of frost.pane
 	["old.halfpast.stick"] = { file = "bpn-effects-4", cuts = { { 45.18, 45.82 }, { 45.94, 46.58 }, { 46.7, 47.34 }, { 47.46, 48.1 } }, most = 5, weight = 3, spare = "any.stick", pitch = 0.85 }, -- pieces of any.stab
 	["old.halfpast.break"] = { file = "bpn-effects-4", cuts = { { 80.61, 83.63 } }, most = 1, weight = 8, spare = "glass.burst", pitch = 0.8 }, -- pieces of frost.shatter
-	["halfpast.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.halfpast.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.halfpast.aura"] = { file = "bpn-effects-4", cuts = { { 345.4427, 349.3524 } }, most = 1, long = true, pitch = 1.3 }, -- pieces of devil.aura
 	["old.strikethrough.kid"] = { file = "bpn-effects-4", cuts = { { 371.23, 372.65 }, { 372.77, 374.19 } }, most = 1, gap = 2 }, -- pieces of andras.kid
 	["old.strikethrough.cry"] = { file = "bpn-effects-4", cuts = { { 238.35, 240.07 }, { 240.19, 241.91 } }, most = 1, weight = 3, pitch = 0.95 }, -- pieces of andras.cry
 	["old.strikethrough.growl"] = { file = "bpn-effects-4", cuts = { { 245.17, 246.39 }, { 246.51, 247.73 } }, most = 1, gap = 0.6, pitch = 0.92 }, -- pieces of andras.growl
@@ -624,7 +626,8 @@ local effects4: Rows = {
 	["old.strikethrough.slash"] = { file = "bpn-effects-4", cuts = { { 253.13, 254.1 }, { 254.22, 255.19 }, { 255.31, 256.28 } }, most = 3, weight = 4, pitch = 0.8 }, -- pieces of andras.blade
 	["old.strikethrough.swords"] = { file = "bpn-effects-4", cuts = { { 256.4, 258.22 } }, most = 1, weight = 5, pitch = 0.9 }, -- pieces of andras.blades
 	["old.strikethrough.cuts"] = { file = "bpn-effects-4", cuts = { { 256.4, 258.22 } }, most = 1, weight = 5, pitch = 1.15 }, -- pieces of andras.blades
-	["strikethrough.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.strikethrough.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.strikethrough.aura"] = { file = "bpn-effects-4", cuts = { { 345.4427, 349.3524 } }, most = 1, long = true, pitch = 1.5 }, -- pieces of devil.aura
 	["old.quillflock.kid"] = { file = "bpn-effects-4", cuts = { { 361.99, 363.41 }, { 363.53, 364.95 } }, most = 1, gap = 2, pitch = 1.15 }, -- pieces of lilith.kid
 	["old.quillflock.cry"] = { file = "bpn-effects-4", cuts = { { 158.73, 160.75 }, { 160.87, 162.89 } }, most = 1, weight = 3, pitch = 1.2 }, -- pieces of lilith.cry
 	["old.quillflock.growl"] = { file = "bpn-effects-4", cuts = { { 166.15, 167.37 }, { 167.49, 168.71 } }, most = 1, gap = 0.6, pitch = 1.15 }, -- pieces of lilith.growl
@@ -635,34 +638,39 @@ local effects4: Rows = {
 	["old.quillflock.swarm"] = { file = "bpn-effects-4", cuts = { { 103.57, 106.79 } }, most = 2, weight = 4, pitch = 0.8, volume = 0.9 }, -- pieces of beelzebub.swarm
 	["old.quillflock.wings"] = { file = "bpn-effects-4", cuts = { { 179.53, 180.95 }, { 181.07, 182.49 } }, most = 2, weight = 3, pitch = 0.9 }, -- pieces of lilith.wings
 	["old.quillflock.moon"] = { file = "bpn-effects-4", cuts = { { 176.59, 179.41 } }, most = 1, weight = 6, pitch = 0.85 }, -- pieces of lilith.night
-	["quillflock.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.quillflock.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.quillflock.aura"] = { file = "bpn-effects-4", cuts = { { 345.4427, 349.3524 } }, most = 1, long = true, pitch = 1.2 }, -- pieces of devil.aura
 	["old.bottomwell.kid"] = { file = "bpn-effects-4", cuts = { { 365.07, 366.49 }, { 366.61, 368.03 } }, most = 1, gap = 2, pitch = 0.95 }, -- pieces of astaroth.kid
 	["old.bottomwell.cry"] = { file = "bpn-effects-4", cuts = { { 184.69, 186.31 }, { 186.43, 188.05 } }, most = 1, weight = 3, pitch = 0.9 }, -- pieces of astaroth.cry
 	["old.bottomwell.growl"] = { file = "bpn-effects-4", cuts = { { 191.31, 192.53 }, { 192.65, 193.87 } }, most = 1, gap = 0.6, pitch = 0.8 }, -- pieces of astaroth.growl
 	["old.bottomwell.roar"] = { file = "bpn-effects-4", cuts = { { 188.17, 191.19 } }, most = 1, weight = 8, pitch = 0.78 }, -- pieces of astaroth.roar
 	["old.bottomwell.coil"] = { file = "bpn-effects-4", cuts = { { 203.57, 205.29 }, { 205.41, 207.13 } }, most = 2, weight = 2, pitch = 0.9 }, -- pieces of astaroth.coil
 	["old.bottomwell.ring"] = { file = "bpn-effects-4", cuts = { { 12.26, 13.03 }, { 13.15, 13.92 } }, most = 2, weight = 2, spare = "any.breath", pitch = 0.7 }, -- pieces of porthole.pull
-	["bottomwell.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.bottomwell.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.bottomwell.aura"] = { file = "bpn-effects-4", cuts = { { 345.4427, 349.3524 } }, most = 1, long = true, pitch = 0.6 }, -- pieces of devil.aura
 	["old.rimejaw.kid"] = { file = "bpn-effects-4", cuts = { { 355.83, 357.25 }, { 357.37, 358.79 } }, most = 1, gap = 2, pitch = 0.95 }, -- pieces of naberius.kid
 	["old.rimejaw.cry"] = { file = "bpn-effects-4", cuts = { { 118.31, 119.63 }, { 119.75, 121.07 } }, most = 1, weight = 3, pitch = 0.85 }, -- pieces of naberius.cry
 	["old.rimejaw.growl"] = { file = "bpn-effects-4", cuts = { { 124.33, 125.55 }, { 125.67, 126.89 } }, most = 1, gap = 0.6, pitch = 0.85 }, -- pieces of naberius.growl
 	["old.rimejaw.roar"] = { file = "bpn-effects-4", cuts = { { 121.19, 124.21 } }, most = 1, weight = 8, pitch = 0.84 }, -- pieces of naberius.roar
 	["old.rimejaw.hammer"] = { file = "bpn-effects-4", cuts = { { 72.61, 74.33 }, { 74.45, 76.17 } }, most = 2, weight = 6, spare = "earth.burst", pitch = 0.85 }, -- pieces of frost.slam
 	["old.rimejaw.shatter"] = { file = "bpn-effects-4", cuts = { { 80.61, 83.63 } }, most = 1, weight = 8, spare = "glass.burst", pitch = 0.8 }, -- pieces of frost.shatter
-	["rimejaw.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.rimejaw.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.rimejaw.aura"] = { file = "bpn-effects-4", cuts = { { 345.4427, 349.3524 } }, most = 1, long = true, pitch = 1.1 }, -- pieces of devil.aura
 	["old.snuffwick.kid"] = { file = "bpn-effects-4", cuts = { { 352.75, 354.17 }, { 354.29, 355.71 } }, most = 1, gap = 2, pitch = 1.15 }, -- pieces of beelzebub.kid
 	["old.snuffwick.cry"] = { file = "bpn-effects-4", cuts = { { 93.87, 95.59 }, { 95.71, 97.43 } }, most = 1, weight = 4, pitch = 1.2 }, -- pieces of beelzebub.cry
 	["old.snuffwick.growl"] = { file = "bpn-effects-4", cuts = { { 100.89, 102.11 }, { 102.23, 103.45 } }, most = 1, gap = 0.6, pitch = 1.1 }, -- pieces of beelzebub.growl
 	["old.snuffwick.roar"] = { file = "bpn-effects-4", cuts = { { 97.55, 100.77 } }, most = 1, weight = 9, pitch = 1.1 }, -- pieces of beelzebub.roar
 	["old.snuffwick.vortex"] = { file = "bpn-effects-4", cuts = { { 155.39, 158.61 } }, most = 1, weight = 9, pitch = 0.8 }, -- pieces of adramelech.flare
-	["snuffwick.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.snuffwick.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.snuffwick.aura"] = { file = "bpn-effects-4", cuts = { { 345.4427, 349.3524 } }, most = 1, long = true, pitch = 0.85 }, -- pieces of devil.aura
 	["old.blockquote.kid"] = { file = "bpn-effects-4", cuts = { { 374.31, 375.73 }, { 375.85, 377.27 } }, most = 1, gap = 2, pitch = 1.1 }, -- pieces of mammon.kid
 	["old.blockquote.cry"] = { file = "bpn-effects-4", cuts = { { 258.34, 260.26 }, { 260.38, 262.3 } }, most = 1, weight = 4, pitch = 1.1 }, -- pieces of mammon.cry
 	["old.blockquote.growl"] = { file = "bpn-effects-4", cuts = { { 265.56, 266.78 }, { 266.9, 268.12 } }, most = 1, gap = 0.6, pitch = 1.1 }, -- pieces of mammon.growl
 	["old.blockquote.roar"] = { file = "bpn-effects-4", cuts = { { 262.42, 265.44 } }, most = 1, weight = 8, pitch = 1.06 }, -- pieces of mammon.roar
 	["old.blockquote.cube"] = { file = "bpn-effects-4", cuts = { { 55.03, 55.65 }, { 55.77, 56.39 } }, most = 2, weight = 2, spare = "any.clang", pitch = 1.2, volume = 0.8 }, -- pieces of any.lock
 	["old.blockquote.frame"] = { file = "bpn-effects-4", cuts = { { 43, 43.97 }, { 44.09, 45.06 } }, most = 2, weight = 2, spare = "any.twang", pitch = 0.9 }, -- pieces of any.tighten
-	["blockquote.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.blockquote.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.blockquote.aura"] = { file = "bpn-effects-4", cuts = { { 345.4427, 349.3524 } }, most = 1, long = true }, -- pieces of devil.aura
 	["old.proofglare.kid"] = { file = "bpn-effects-4", cuts = { { 368.15, 369.57 }, { 369.69, 371.11 } }, most = 1, gap = 2, pitch = 1.05 }, -- pieces of naamah.kid
 	["old.proofglare.cry"] = { file = "bpn-effects-4", cuts = { { 210.19, 212.51 }, { 212.63, 214.95 } }, most = 1, weight = 3, pitch = 1.05 }, -- pieces of naamah.cry
 	["old.proofglare.growl"] = { file = "bpn-effects-4", cuts = { { 218.11, 219.43 }, { 219.55, 220.87 } }, most = 1, gap = 0.6 }, -- pieces of naamah.growl
@@ -671,13 +679,15 @@ local effects4: Rows = {
 	["old.proofglare.bind"] = { file = "bpn-effects-4", cuts = { { 43, 43.97 }, { 44.09, 45.06 } }, most = 2, weight = 2, spare = "any.twang", pitch = 0.7 }, -- pieces of any.tighten
 	["old.proofglare.sky"] = { file = "bpn-effects-4", cuts = { { 229.43, 232.75 } }, most = 1, weight = 5, pitch = 0.9 }, -- pieces of naamah.wail
 	["old.proofglare.burst"] = { file = "bpn-effects-4", cuts = { { 232.87, 235.49 }, { 235.61, 238.23 } }, most = 2, weight = 6, pitch = 0.8 }, -- pieces of naamah.chord
-	["proofglare.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.proofglare.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.proofglare.aura"] = { file = "bpn-effects-4", cuts = { { 345.4427, 349.3524 } }, most = 1, long = true, pitch = 1.6 }, -- pieces of devil.aura
 	["old.lastword.kid"] = { file = "bpn-effects-4", cuts = { { 377.39, 378.81 }, { 378.93, 380.35 } }, most = 1, gap = 2, pitch = 0.8 }, -- pieces of imp.kid
 	["old.lastword.cry"] = { file = "bpn-effects-4", cuts = { { 280.94, 281.91 }, { 282.03, 283 }, { 283.12, 284.09 } }, most = 2, gap = 0.2, pitch = 0.7 }, -- pieces of imp.cry
 	["old.lastword.growl"] = { file = "bpn-effects-4", cuts = { { 285.85, 286.67 }, { 286.79, 287.61 } }, most = 1, gap = 0.5, pitch = 0.65 }, -- pieces of imp.growl
 	["old.lastword.roar"] = { file = "bpn-effects-4", cuts = { { 284.21, 285.73 } }, most = 1, weight = 4, pitch = 0.55, volume = 1.05 }, -- pieces of imp.roar
 	["old.lastword.sew"] = { file = "bpn-effects-4", cuts = { { 43, 43.97 }, { 44.09, 45.06 } }, most = 2, weight = 2, spare = "any.twang", pitch = 1.3, volume = 0.9 }, -- pieces of any.tighten
-	["lastword.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.lastword.step"] = { file = "bpn-effects-4", cuts = { { 321.99, 322.61 }, { 322.73, 323.35 }, { 323.47, 324.09 }, { 324.21, 324.83 } }, most = 3, gap = 0.05 }, -- pieces of devil.step
+	["old.lastword.aura"] = { file = "bpn-effects-4", cuts = { { 345.4427, 349.3524 } }, most = 1, long = true, pitch = 1.35 }, -- pieces of devil.aura
 }
 local effects5: Rows = {
 	launch = { file = "bpn-effects-5", cuts = { { 2.68, 3.4 }, { 3.52, 4.24 }, { 4.36, 5.08 } }, most = 2, weight = 2, spare = "old.launch" },
@@ -908,7 +918,7 @@ local effects6: Rows = {
 	["forge.break"] = { file = "bpn-effects-6", cuts = { { 229.075, 231.195 } }, most = 1, weight = 9, spare = "library.burst" },
 	["forge.sizzle"] = { file = "bpn-effects-6", cuts = { { 231.315, 232.985 }, { 233.105, 234.775 }, { 234.895, 236.565 } }, most = 5, gap = 0.04, weight = 3, spare = "library.pour" },
 	["forge.simmer"] = { file = "bpn-effects-6", cuts = { { 236.785, 240.785 } }, most = 1, weight = 2, long = true, spare = "fire.crackle" },
-	["forge.boil"] = { file = "bpn-effects-6", cuts = { { 241.125, 245.125 } }, most = 1, weight = 3, long = true, spare = "fire.crackle" },
+	["forge.boil"] = { file = "bpn-effects-6", cuts = { { 241.4472, 245.05 } }, most = 1, weight = 3, long = true, spare = "fire.crackle" },
 	["forge.strain"] = { file = "bpn-effects-6", cuts = { { 245.465, 249.465 } }, most = 1, weight = 4, long = true, spare = "seal.hum" },
 	["forge.groan"] = { file = "bpn-effects-6", cuts = { { 249.705, 251.075 }, { 251.195, 252.565 }, { 252.685, 254.055 }, { 254.175, 255.545 } }, most = 2, gap = 0.12, weight = 3, spare = "gate.rise" },
 	["forge.steam"] = { file = "bpn-effects-6", cuts = { { 255.665, 256.635 }, { 256.755, 257.725 }, { 257.845, 258.815 }, { 258.935, 259.905 } }, most = 3, gap = 0.06, weight = 2, spare = "library.pour" },
@@ -928,7 +938,7 @@ local effects6: Rows = {
 	["reborn.scene"] = { file = "bpn-effects-6", cuts = { { 293.875, 299.095 } }, most = 2, weight = 10, tune = true, spare = "ui.reborn" },
 	["reborn.quill"] = { file = "bpn-effects-6", cuts = { { 299.215, 299.985 }, { 300.105, 300.875 } }, most = 4, gap = 0.05, weight = 6, climb = true, spare = "emblem.set" },
 	["ground.earth"] = { file = "bpn-effects-6", cuts = { { 245.465, 249.465 } }, pitch = 0.78, volume = 0.9, most = 1, weight = 3, long = true, spare = "seal.hum" }, -- pieces of forge.strain
-	["ground.ink"] = { file = "bpn-effects-6", cuts = { { 241.125, 245.125 } }, pitch = 0.72, volume = 0.7, most = 1, weight = 3, long = true, spare = "water.trickle" }, -- pieces of forge.boil
+	["ground.ink"] = { file = "bpn-effects-6", cuts = { { 241.4472, 245.05 } }, pitch = 0.72, volume = 0.7, most = 1, weight = 3, long = true, spare = "water.trickle" }, -- pieces of forge.boil
 	["race.wave"] = { file = "bpn-effects-6", cuts = { { 184.91, 185.755 }, { 186, 186.845 } }, most = 3, gap = 0.05, weight = 6, tune = true, volume = 2.6 }, -- pieces of emblem.link
 	["cinderhound.step"] = { file = "bpn-effects-6", cuts = { { 37.077, 37.437 }, { 37.557, 37.917 }, { 38.037, 38.397 } }, most = 3, pitch = 1.26, volume = 0.9 }, -- pieces of cairnhorn.step
 	["bonecrawler.ram"] = { file = "bpn-effects-6", cuts = { { 40.357, 41.877 }, { 41.997, 43.517 } }, most = 1, weight = 6, volume = 0.95 }, -- pieces of cairnhorn.ram
@@ -1104,6 +1114,26 @@ local effects7: Rows = {
 	["lastword.letters"] = { file = "bpn-effects-7", cuts = { { 347.59, 350.41 } }, most = 1, weight = 5, spare = "old.lastword.letters" },
 	["lastword.stamp"] = { file = "bpn-effects-7", cuts = { { 350.53, 353.45 } }, most = 1, weight = 10, spare = "old.lastword.stamp" },
 	["lastword.sew"] = { file = "bpn-effects-7", cuts = { { 353.57, 355.09 } }, most = 1, weight = 3, spare = "old.lastword.sew" },
+	["deadweight.aura"] = { file = "bpn-effects-7", cuts = { { 355.31, 359.31 } }, most = 1, long = true, spare = "old.deadweight.aura" },
+	["halfpast.aura"] = { file = "bpn-effects-7", cuts = { { 359.65, 363.65 } }, most = 1, long = true, spare = "old.halfpast.aura" },
+	["strikethrough.aura"] = { file = "bpn-effects-7", cuts = { { 363.99, 367.99 } }, most = 1, long = true, spare = "old.strikethrough.aura" },
+	["quillflock.aura"] = { file = "bpn-effects-7", cuts = { { 368.33, 372.33 } }, most = 1, long = true, spare = "old.quillflock.aura" },
+	["bottomwell.aura"] = { file = "bpn-effects-7", cuts = { { 372.67, 376.67 } }, most = 1, long = true, spare = "old.bottomwell.aura" },
+	["rimejaw.aura"] = { file = "bpn-effects-7", cuts = { { 377.01, 381.01 } }, most = 1, long = true, spare = "old.rimejaw.aura" },
+	["snuffwick.aura"] = { file = "bpn-effects-7", cuts = { { 381.35, 385.35 } }, most = 1, long = true, spare = "old.snuffwick.aura" },
+	["blockquote.aura"] = { file = "bpn-effects-7", cuts = { { 385.69, 389.69 } }, most = 1, long = true, spare = "old.blockquote.aura" },
+	["proofglare.aura"] = { file = "bpn-effects-7", cuts = { { 390.03, 394.03 } }, most = 1, long = true, spare = "old.proofglare.aura" },
+	["lastword.aura"] = { file = "bpn-effects-7", cuts = { { 394.37, 398.37 } }, most = 1, long = true, spare = "old.lastword.aura" },
+	["deadweight.step"] = { file = "bpn-effects-7", cuts = { { 398.61, 399.05 }, { 399.17, 399.61 } }, most = 2, gap = 0.08, spare = "old.deadweight.step" },
+	["halfpast.step"] = { file = "bpn-effects-7", cuts = { { 399.73, 400.17 }, { 400.29, 400.73 } }, most = 2, gap = 0.08, spare = "old.halfpast.step" },
+	["strikethrough.step"] = { file = "bpn-effects-7", cuts = { { 400.85, 401.29 }, { 401.41, 401.85 } }, most = 2, gap = 0.08, spare = "old.strikethrough.step" },
+	["quillflock.step"] = { file = "bpn-effects-7", cuts = { { 401.97, 402.41 }, { 402.53, 402.97 } }, most = 2, gap = 0.08, spare = "old.quillflock.step" },
+	["bottomwell.step"] = { file = "bpn-effects-7", cuts = { { 403.09, 403.53 }, { 403.65, 404.09 } }, most = 2, gap = 0.08, spare = "old.bottomwell.step" },
+	["rimejaw.step"] = { file = "bpn-effects-7", cuts = { { 404.21, 404.65 }, { 404.77, 405.21 } }, most = 2, gap = 0.08, spare = "old.rimejaw.step" },
+	["snuffwick.step"] = { file = "bpn-effects-7", cuts = { { 405.33, 405.77 }, { 405.89, 406.33 } }, most = 2, gap = 0.08, spare = "old.snuffwick.step" },
+	["blockquote.step"] = { file = "bpn-effects-7", cuts = { { 406.45, 406.89 }, { 407.01, 407.45 } }, most = 2, gap = 0.08, spare = "old.blockquote.step" },
+	["proofglare.step"] = { file = "bpn-effects-7", cuts = { { 407.57, 408.01 }, { 408.13, 408.57 } }, most = 2, gap = 0.08, spare = "old.proofglare.step" },
+	["lastword.step"] = { file = "bpn-effects-7", cuts = { { 408.69, 409.13 }, { 409.25, 409.69 } }, most = 2, gap = 0.08, spare = "old.lastword.step" },
 }
 
 local list: Rows = {}
@@ -1718,7 +1748,7 @@ return {
 	-- The life in the background of each place: birds, wind, water, far bells. From and to in "bpn-places".
 	air = {
 		city = { 0.9, 26.9 },
-		chimewick = { 28.3, 54.3 },
+		chimewick = { 28.5035, 53.5276 },
 		paperwood = { 55.7, 81.7 },
 		kilnDeep = { 83.1, 109.1 },
 		saltstair = { 110.5, 136.5 },
