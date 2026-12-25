@@ -1,7 +1,7 @@
 --!strict
 -- Infernal Colossus, a Legendary beast that follows players home after boss fights. See init.luau beside this file.
 return {
-	open = false,
+	open = true,
 	id = "colossus", name = "Infernal Colossus", title = "The chains were never enough", element = "earth", tier = "legendary", area = "kilnDeep",
 	about = "Every step shakes the ground. Nobody has seen it run yet",
 	basic = { id = "colossus.basic", name = "Iron Fist", shape = "bolt", speed = 70, damage = 0.85, cooldown = 1.6 },

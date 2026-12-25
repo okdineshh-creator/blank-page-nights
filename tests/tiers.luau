@@ -169,7 +169,7 @@ local function falls(person, captain, level, phase, soon) -- soon = right after 
 	person.profile.followAt = if soon then person.profile.followAt else 0
 	for _, fn in hooks do
 		turn = 0
-		fn(person, { kind = "boss", content = "crackbell", role = "boss", boss = true, captain = captain, x = 4, z = -60, last = true }, { level = level, bonus = 0, phase = phase or "fight" })
+		fn(person, { kind = "boss", content = "crackbell", role = "boss", boss = true, captain = captain, x = 4, z = -60, last = true }, { level = level, recommended = 1000, bonus = 0, phase = phase or "fight" })
 	end
 end
 
