@@ -51,7 +51,7 @@ local function text(parent: Instance, font: Font, size: number, y: number, color
 	return label
 end
 
--- Words to the right of the ring. Below it is the player's own head, and above it the sign of the station.
+-- Words to the right of the ring, in its upper half. Below are the player's own head and name, and above it the sign of the station.
 local function beside(parent: Instance, font: Font, size: number, y: number, color: Color3): TextLabel
 	local label = text(parent, font, size, y, color)
 	label.AnchorPoint, label.Position, label.Size = Vector2.new(0, 0.5), UDim2.fromScale(0.95, y), UDim2.fromOffset(220, size + 4)
@@ -72,7 +72,7 @@ function YardMark.show(at: Vector3, press: () -> ())
 	local fixed, goal = circle(gui, CORE, 3, C.gold)
 	local ring, line = circle(gui, 1, 4, C.goldPale)
 	local word = text(gui, F.title, 34, 0.16, C.goldPale)
-	local times, hint = beside(gui, F.title, 34, 0.42, C.goldPale), beside(gui, F.label, 20, 0.6, C.white)
+	local times, hint = beside(gui, F.title, 34, 0.42, C.goldPale), beside(gui, F.label, 20, 0.2, C.white)
 	shown = {
 		gui = gui, spot = spot, ring = ring, line = line, goal = goal, goalScale = make("UIScale", fixed, { Scale = 1 }),
 		word = word, wordScale = make("UIScale", word, { Scale = 1 }), times = times, hint = hint,

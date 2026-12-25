@@ -252,6 +252,9 @@ local function follow(foe: Foe, t: number)
 			foe.act = nil
 		end
 	end
+	if Fx and Fx.foe ~= nil then -- an effect may lift, pull or tilt what you see of an enemy
+		at = (Fx.foe :: any)(at, foe)
+	end
 	foe.rig:move(at)
 end
 

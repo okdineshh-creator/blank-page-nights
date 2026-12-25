@@ -421,6 +421,18 @@ local function alive(self: Fight): number
 	return sum
 end
 
+-- What this player has already sent off no longer lands.
+local function recall(self: Fight, f: Fighter)
+	for _, list in { self.actives, self.flights, self.patches } :: { { any } } do
+		for i = #list, 1, -1 do
+			local blow = list[i].blow
+			if blow and blow.fighter == f then
+				table.remove(list, i)
+			end
+		end
+	end
+end
+
 -- One press of a button. Returns true if something was cast. alone = nobody pressed, book or beast did it by themselves
 function Fight.cast(self: Fight, id: number, slot: string, wanted: number?, alone: boolean?): boolean
 	local f = self.fighters[id]
@@ -457,7 +469,16 @@ function Fight.cast(self: Fight, id: number, slot: string, wanted: number?, alon
 	local lead = attack.warn or C.windup
 	if slot == "ultimate" then
 		-- auto-farm keeps the long scene for captains, a race for rounds that outlive its first blow
-		local deep = Depth.of(attack.id, (f.auto and not target.captain) or (self.fast and alive(self) < f.stats.power * R.outlive))
+		local short = (f.auto and not target.captain) or (self.fast and alive(self) < f.stats.power * R.outlive)
+		local beast = if source == "beast" and f.stats.beast then Content.beast[f.stats.beast] else nil
+		if beast and (beast :: any).depth then
+			-- a scene of its own length: whoever presses the button sees all of it, everywhere, and everybody stands until its blow
+			short = alone == true
+			if not short then
+				recall(self, f)
+			end
+		end
+		local deep = Depth.of(attack.id, short)
 		depth, lead = deep, deep.hit
 		if deep.camera then
 			f.sceneHits, f.sceneUntil = now + deep.hit, now + deep.hold

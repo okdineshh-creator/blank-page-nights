@@ -172,9 +172,10 @@ end
 
 function Pose.info(player: Player): any
 	local b = bodies[player]
-	local pet = b and b.pets[1]
+	local pet, second = b and b.pets[1], b and b.pets[2]
 	return {
 		beast = if pet then pet.id else nil, rig = if pet then pet.rig else nil, bookRig = if b then b.book else nil,
+		second = if second then second.id else nil, secondRig = if second then second.rig else nil,
 		book = word(player, "Book"), tier = tierOf(level(player, "BookLevel")),
 		star = level(player, "BeastStar"), bond = level(player, "Bond"), aspect = word(player, "Aspect"),
 	}

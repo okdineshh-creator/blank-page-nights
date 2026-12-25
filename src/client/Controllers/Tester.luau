@@ -16,7 +16,7 @@ local World = require(script.Parent.World)
 local Tester = {}
 
 local C, F = Theme.Color, Theme.Font
-local WIDE, ROW, GAP = 208, 32, 6
+local WIDE, ROW, GAP = 208, 30, 5
 
 local function make(class: string, parent: Instance, props: { [string]: any }): any
 	local item: any = Instance.new(class :: any)
@@ -100,6 +100,14 @@ local CHOICES: { Choice } = {
 	{ text = "To the grinding", fn = function()
 		Actions.ask("Travel", "grind")
 	end },
+	-- what costs Robux there: the four stations of the newest level, with every press one level more, and the item that keeps
+	-- the power through a rebirth
+	{ text = "Robux stations", fn = function()
+		for _, id in { "station10", "station20", "station30", "station59" } do
+			Actions.cheat("own", id)
+		end
+	end },
+	{ text = "Keep Your Power", fn = cheat("own", "keepPower") },
 	-- each press shows the next size of the wall blocks, and after the last one plain stone
 	{ text = "Wall blocks", fn = function(b)
 		local try: (() -> number)? = (World :: any).tryBlocks

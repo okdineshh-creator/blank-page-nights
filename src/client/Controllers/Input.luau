@@ -1,7 +1,6 @@
 --!strict
 -- Buttons, keys and pads, all turned into the same few presses. Hold basic to keep casting; aim is automatic,
 -- and tapping an enemy makes it the target until it falls.
-local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -116,11 +115,13 @@ local function basic(now: number)
 	Actions.cast("basic", target())
 end
 
+-- The enemy nearest to the finger. Fingers and WorldToScreenPoint count from the same corner on every screen, also beside a
+-- notch, so nothing may be added here.
 local function pick(at: Vector2)
 	local camera = Workspace.CurrentCamera
 	local best, bestFar = nil :: number?, TAP
 	for id, foe in Run.enemies do
-		local p, seen = camera:WorldToViewportPoint(foe.pos + Vector3.new(0, if foe.boss then 7 else 3, 0))
+		local p, seen = camera:WorldToScreenPoint(foe.pos + Vector3.new(0, if foe.boss then 7 else 3, 0))
 		local far = (Vector2.new(p.X, p.Y) - at).Magnitude
 		if seen and far < bestFar then
 			best, bestFar = id, far
@@ -151,7 +152,7 @@ function Input.start()
 		if slot and not used then
 			Input.press(slot)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 and not used then
-			pick(Vector2.new(input.Position.X, input.Position.Y) + GuiService:GetGuiInset())
+			pick(Vector2.new(input.Position.X, input.Position.Y))
 			Input.press("basic")
 		end
 	end)
@@ -165,7 +166,7 @@ function Input.start()
 	end)
 	UserInputService.TouchTap:Connect(function(places, used)
 		if not used and places[1] then
-			pick(places[1] + GuiService:GetGuiInset())
+			pick(places[1])
 		end
 	end)
 	UserInputService.WindowFocusReleased:Connect(function()

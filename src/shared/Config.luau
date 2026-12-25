@@ -4,7 +4,7 @@
 
 local Config = {}
 
-Config.Version = "0.13.0"
+Config.Version = "0.15.0"
 Config.StoreName = "BlankPageNights_v1"
 Config.MaxPlayers = 20 -- also set in Studio: Game Settings > Places > Max players
 
@@ -25,7 +25,7 @@ Config.Flags = {
 }
 
 Config.World = {
-	colour = 30, -- percent of a level that has its colour before the first win. Winning brings back the rest
+	colour = 80, -- percent of a level that has its colour before the first win: the dark evening look from the start. Winning brings back the rest
 }
 
 Config.Power = {
