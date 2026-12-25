@@ -82,17 +82,21 @@ Grind.Beast = {
 	-- Devils are locked in the levels below this one. With emblems from there the chance is exactly 0, whatever luck, ink or
 	-- Robux anybody has, no boss there leaves a Devil Emblem, and Devil Ink is not sold before the player has got this far.
 	devilFrom = 2,
+	-- The sure forge (Forge.sure): the luck dial decides the rank, the best one whose number it has reached. 1 = 100%. Five
+	-- emblems of one rank make about a beast of that rank, your own luck lifts it higher, and Lucky Ink by one rank or two.
+	asks = { F = 0, E = 1.4, D = 2, C = 3, B = 4, A = 6, S = 15, SS = 50 } :: { [string]: number },
 	born = {} :: { [string]: { [string]: number } }, -- rank -> who comes with it, and how they share its chance. Filled below
 	devils = {} :: { [string]: boolean }, -- everyone who counts as a devil. Filled below
 	books = Born.books, -- devil -> the grimoire it brings
 	devil = { beast = "overlord", rank = "SS", book = "cinderbound" }, -- the devil that samples show, and the loot they all ask for
-	-- Ultra Luck: always S or SS. The share of SS grows with luck
-	ultra = { ss = 25, ssMost = 42, pull = 0.5 },
+	-- Ultra Luck: always S or SS. In the sure forge it is S, and SS from this luck on the dial. By chance, SS has `ss` percent and
+	-- grows toward `ssMost` with luck
+	ultra = { from = 15, ss = 25, ssMost = 42, pull = 0.5 },
 	lucky = 2, -- Lucky Ink multiplies luck by this, for one forge
 	-- points a forge adds to the Ultra Luck bar. A full bar (100) is one free Ultra Luck
-	bar = { F = 0.5, E = 0.7, D = 0.9, C = 1.2, B = 1.5, A = 1.8, S = 2.1, SS = 2.5 } :: { [string]: number },
+	bar = { F = 5, E = 6, D = 7, C = 8, B = 10, A = 12, S = 14, SS = 16 } :: { [string]: number },
 	barWild = 4, -- and beating a wild beast adds this
-	barExtra = 1, -- so does a beast you already have with every star
+	barExtra = 5, -- so does a beast you already have with every star
 	-- share of your power a beast adds. Nobody messes with a devil: fresh from the forge it wins fights that would ask for years of training
 	power = { F = 0.25, E = 0.3, D = 0.36, C = 0.43, B = 0.52, A = 0.63, S = 0.8, SS = 1, devil = 25 } :: { [string]: number },
 	starPieces = 12, -- a star for a beast costs this many pieces of its rank, times the star it reaches
@@ -101,6 +105,7 @@ Grind.Beast = {
 
 -- ───────────────────────── the five emblems ─────────────────────────
 Grind.Forge = {
+	sure = false, -- the same emblems and the same luck always make the same beast. false: every rank by chance, see Beast.odds
 	sockets = 5, -- emblems for one beast, in a ring. A trophy is an emblem alone
 	lean = 4, -- with all five of one element, beasts of that element come this many times as often on top, within their rank
 	trophy = 2, -- a trophy calls so many times as loud
@@ -109,6 +114,13 @@ Grind.Forge = {
 	wait = 300, -- seconds the server waits for that
 	level = 0.05, -- emblems only work together with others from their own level, and every level makes the beast this much stronger
 }
+
+-- The forge stays hot for so many beasts in a row, then it has to cool down for so many seconds, also while the player is
+-- away. A row that was not used up is whole again after the same rest. The very first beast does not count, and grimoires,
+-- skills and stars need no heat at all.
+-- skip: the item from the Robux shop that keeps it hot for so many hours, math.huge = forever. While it runs, so many of 100
+-- forges come out as S and as SS, whatever the emblems are. It never makes a beast worse and never moves a devil.
+Grind.Heat = { row = 3, rest = 2400, skip = { hours = 24, S = 4, SS = 1 } :: { [string]: number } }
 
 -- The very first beast, right after the grimoire and the clan. Everybody has the four plain emblems for it, and it is sure:
 -- the beast of your grimoire's element, no roll and no devil. All start with the same rank, so every later forge can only

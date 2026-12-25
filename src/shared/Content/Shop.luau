@@ -11,7 +11,7 @@ local Grind = require(script.Parent.Grind)
 local Ids = require(script.Parent.ShopIds)
 
 -- The chances in these texts come from Content/Grind, so a changed number never leaves a wrong promise behind.
-local B = Grind.Beast
+local B, Heat = Grind.Beast, Grind.Heat
 local ULTRA = `SS has {B.ultra.ss}% to {B.ultra.ssMost}%, higher the more luck you have, and the rest is S.`
 local SAME = `It does not change the chance of a devil: {Chance(B.devilChance / 100)}, and 0% with emblems from level 1.`
 local before, after, forges = B.devilChance / 100, B.devilChance / 100 * B.devilInk.times, B.devilInk.forges
@@ -117,6 +117,13 @@ local list: { any } = {
 		detail = `The chance of a devil is {Chance(before)}. With this ink it is {Chance(after)}. All {forges} forges together: about {any(after)}%, so most people get none. `
 			.. `With five Devil Emblems and {B.rite.luck * 100}% luck it is {Chance(rite)}. `
 			.. "Devils are locked in level 1: 0%, and no ink is used up. The forge always shows the exact chance.",
+	},
+	{
+		id = "hotForge", kind = "product", group = "luck", price = 59, icon = "hourglass", random = true, heat = true,
+		name = "Hot Forge", line = `No waiting at the forge for {Heat.skip.hours} hours`,
+		detail = `Forge without the {Heat.rest // 60} minutes of rest after every {Heat.row}. The {Heat.skip.hours} hours also run while you are away. `
+			.. `{Heat.skip.S + Heat.skip.SS} of 100 forges then come out better than your emblems: {Heat.skip.S}% S and {Heat.skip.SS}% SS. `
+			.. `{SAME} The forge shows all exact chances.`,
 	},
 	{
 		id = "luckyInk", kind = "product", group = "luck", price = 99, icon = "luck", random = true,

@@ -44,6 +44,7 @@ function Loot.fresh(): { [string]: any }
 		ups = {}, -- power-up -> level
 		kills = 0,
 		forges = 0, -- beasts forged so far
+		forgeRow = 0, forgeAt = 0, forgeFree = 0, -- the heat of the forge, see Rules/Heat
 		follows = 0, -- beasts that followed home from a boss so far
 		followAt = 0, devilAt = 0, -- the server's clock when the last one did, and when a boss last left a Devil Emblem
 		lucky = 0, ultra = 0, -- Lucky Ink and Ultra Luck won by playing
@@ -103,9 +104,10 @@ end
 function Loot.repair(profile: any)
 	profile.bag, profile.loot = clean(profile.bag, item), clean(profile.loot, item)
 	profile.ups = clean(profile.ups, recipe)
-	for _, key in { "kills", "forges", "follows", "followAt", "devilAt", "lucky", "ultra", "ultraFrom" } do
+	for _, key in { "kills", "forges", "forgeRow", "forgeAt", "follows", "followAt", "devilAt", "lucky", "ultra", "ultraFrom" } do
 		profile[key] = whole(profile[key], 1e12)
 	end
+	profile.forgeFree = if profile.forgeFree == -1 then -1 else whole(profile.forgeFree, 1e12)
 	local bar = profile.ultraBar
 	profile.ultraBar = if type(bar) == "number" and bar == bar then math.clamp(bar, 0, 100) else 0
 	profile.used = clean(profile.used, Grind.Bought)

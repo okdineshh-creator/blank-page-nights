@@ -25,6 +25,7 @@ return {
 	ultraLuck = 0,
 	ultraLuck5 = 0,
 	devilInk = 0,
+	hotForge = 0,
 	station10 = 0,
 	station20 = 0,
 	station30 = 0,

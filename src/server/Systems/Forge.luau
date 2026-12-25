@@ -1,12 +1,13 @@
 --!strict
--- The forge on the server: beasts by chance from five emblems (the very first one for sure, from four), grimoires and
--- power-ups for sure, stars for beasts, and the luck that players earn. The chances come from Rules/Mix, the same list
--- the player has just seen. The beast is decided when the emblems go in; working the forge by hand comes after that and
--- only makes it stronger.
+-- The forge on the server: beasts from five emblems (the very first one from four), three in a row and then it has to cool
+-- down, grimoires and power-ups, stars for beasts, and the luck that players earn. What comes out follows from Rules/Mix,
+-- the same list the player has just seen. The beast is decided when the emblems go in; working the forge by hand comes
+-- after that and only makes it stronger.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Content = require(Shared.Content)
 local Grind = require(Shared.Content.Grind)
+local Heat = require(Shared.Rules.Heat)
 local Levels = require(Shared.Rules.Levels)
 local LootRules = require(Shared.Rules.Loot)
 local Mix = require(Shared.Rules.Mix)
@@ -113,6 +114,8 @@ local function beasts(person: Person, mix: Mix.Mix, times: number, charm: string
 	local first = profile.forges == 0
 	if charm and not Rules.spend(profile, charm, times, paid) then
 		return
+	elseif not first then
+		Heat.use(profile, times)
 	end
 	local loot = {}
 	for i, id in mix do -- in the order of the sockets
@@ -124,10 +127,11 @@ local function beasts(person: Person, mix: Mix.Mix, times: number, charm: string
 	local luck, factor, lean = Rules.luck(profile, person.boosts), Mix.factor(mix), Mix.toward(mix, profile)
 	local level = Mix.level(mix) or Levels.top(profile) -- five Devil Emblems work on your best level
 	local inked = not first and Mix.devilOpen(profile, mix) -- Devil Ink is never used up where no devil can come
+	local skip = paid and Heat.free(profile)
 	local items: { Item }, ids: { string } = {}, {}
 	for n = 1, times do
 		local ink = inked and Rules.spend(profile, "devil", 1, paid) -- Devil Ink from the shop, while there is some
-		local got = Mix.pick(Mix.odds(profile, mix, charm, luck, ink), Pay.rng())
+		local got = Mix.pick(Mix.odds(profile, mix, charm, luck, ink, nil, skip), Pay.rng())
 		profile.forges += 1
 		ids[n] = got.id
 		table.insert(items, Forge.give(person, got :: any, factor, level))
@@ -138,13 +142,14 @@ local function beasts(person: Person, mix: Mix.Mix, times: number, charm: string
 			fill(person, Grind.Beast.bar[Content.lootItem[id].rank] / Grind.Forge.sockets)
 		end
 	end
+	local more = math.min(times, Mix.most(profile, mix, charm, paid)) -- as many as that once more, if the forge stays hot
 	last += 1
 	works[person] = { id = last, till = os.clock() + Grind.Forge.wait, factor = factor, beasts = ids }
 	Link.send(person.player, "Reveal", {
 		source = "forge", luck = charm or "none", sure = if charm == "ultra" then "S" elseif first then Grind.First.rank else nil,
 		loot = loot, lean = lean, factor = factor, level = level, work = { id = last, most = Grind.Forge.work },
 		items = items, aspect = items[1].aspect, first = if first then true else nil,
-		again = if Mix.can(profile, mix, times, charm, paid) then { recipe = mix, count = times, charm = charm } else nil,
+		again = if more > 0 and Mix.can(profile, mix, more, charm, paid) then { recipe = mix, count = more, charm = charm } else nil,
 	})
 	news(person, items)
 end
@@ -187,6 +192,7 @@ end
 -- word: "none", "lucky" or "ultra"
 local function make(person: Person, what: any, times: number, word: string?)
 	local profile = person.profile :: any
+	profile.forgeAt = if Flags.on("forgeRest") then profile.forgeAt else 0 -- the live switch: no more waiting
 	local recipe: any = if type(what) == "string" then Content.recipe[what] else nil
 	local mix: Mix.Mix? = if type(what) == "table" then what elseif recipe and recipe.kind == "beast" then Mix.same(recipe.rank, profile) else nil
 	local charm = if word == "none" then nil else word
@@ -283,6 +289,10 @@ function Forge.start()
 		for _, charm in { "lucky", "ultra", "devil" } do
 			out[charm] = Rules.charms(profile, charm, paid)
 		end
+		if not Flags.on("forgeRest") then
+			out.forgeAt = 0
+		end
+		out.forgeLeft = math.min(Grind.Heat.row, (Heat.left(out)))
 	end)
 end
 
