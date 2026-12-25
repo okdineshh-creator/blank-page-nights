@@ -1,7 +1,7 @@
 --!strict
 -- Veilstalker, a Rare beast that follows players home after boss fights. See init.luau beside this file.
 return {
-	open = false,
+	open = true,
 	id = "veilstalker", name = "Veilstalker", title = "Stands where the mist ends", element = "ink", tier = "rare", area = "mirrorwinter",
 	about = "First you see the antlers. Then you see nothing at all",
 	basic = { id = "veilstalker.basic", name = "Out of the Mist", shape = "bolt", speed = 90, damage = 0.75, cooldown = 1.5 },
