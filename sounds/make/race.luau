@@ -58,6 +58,7 @@ profile.bag[sim:need(SHARED .. "Rules/Loot").piece(1, 1)] = 200 -- far more than
 People.changed(person, true)
 sim:run(9) -- the scene of a rebirth has to be over
 
+local FIRST = sim:need("ReplicatedStorage/Shared/Content").openAreas[1]
 local log, pages = {}, 0
 local UI = sim:need("StarterPlayer/StarterPlayerScripts/Client/UI")
 table.insert(sim.taps, function(who, message, list)
@@ -67,7 +68,7 @@ table.insert(sim.taps, function(who, message, list)
 		end
 	end
 end)
-player.Character:FindFirstChild("HumanoidRootPart").CFrame = roblox.CFrame.new(0, 3, Config.Walls[1].z + 9)
+player.Character:FindFirstChild("HumanoidRootPart").CFrame = roblox.CFrame.new(FIRST.origin.x + FIRST.barrier.x, 3, FIRST.barrier.z + 9)
 local start, tired = sim.now, false
 while sim.now - start < 1800 do
 	sim:run(0.1)

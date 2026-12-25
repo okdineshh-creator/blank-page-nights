@@ -18,7 +18,8 @@ local function count()
 		if d.ClassName == "Sound" and d.Parent.Name == "Voice" and d.SoundId ~= "" then files[d.SoundId] = (files[d.SoundId] or 0) + 1 end
 	end
 end
-for _, who in { "deadweight", "halfpast", "strikethrough", "quillflock", "bottomwell", "rimejaw", "snuffwick", "blockquote", "proofglare", "lastword" } do
+local ALL = "deadweight,halfpast,strikethrough,quillflock,bottomwell,rimejaw,snuffwick,blockquote,proofglare,lastword"
+for _, who in string.split(require("@lune/process").args[2] or ALL, ",") do -- all at once take two minutes, so name some
 	local line = {}
 	for _, where in { Sounds.list, Sounds.words } do
 		for name in where do

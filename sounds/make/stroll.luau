@@ -38,21 +38,29 @@ local function state(what)
 	print(string.format("%-28s", what), "music speed", string.format("%.3f", calm.PlaybackSpeed), "bass", string.format("%.1f", low.LowGain), "hall", hall.Enabled, "hum", hum())
 end
 state("before")
-local t0, nextStep, asked = sim.now, 0.3, -1
-Sound.play("stroll.on", { at = place })
+-- the real walk: Controllers/Stroll, with the player walking
+local Stroll = get("Stroll")
+local root = bot.player.Character:FindFirstChild("HumanoidRootPart")
+local human = bot.player.Character:FindFirstChildOfClass("Humanoid")
+pcall(function() human.Health = 100 human.Sit = false human.WalkSpeed = 16 end)
+local t0 = sim.now
+print("may walk", Stroll.can())
+Stroll.toggle()
+print("walks", Stroll.is(bot.player))
 while sim.now - t0 < 6 do
 	local t = sim.now - t0
-	Sound.slow(0.85)
-	Sound.level("stroll.hum", math.min(1, t / 4))
-	if t - asked > 0.5 then asked = t; Sound.play("stroll.hum", { at = place, seconds = 1 }) end
-	if t > nextStep then nextStep += 0.62; Sound.play("stroll.step", { at = place }); Heard.step(place) end
+	root.CFrame = root.CFrame + roblox.Vector3.new(0, 0, -7 / 60)
+	pcall(function() root.AssemblyLinearVelocity = roblox.Vector3.new(0, 0, -7) end)
+	pcall(function() human.MoveDirection = roblox.Vector3.new(0, 0, -1) end)
+	sim.camera.CFrame = roblox.CFrame.new(root.CFrame.Position + roblox.Vector3.new(0, 6, 14))
 	sim:run(1 / 60)
 	if math.abs(t - 1) < 0.009 or math.abs(t - 5) < 0.009 then state(string.format("walking for %.0f s", t)) end
 end
+Stroll.toggle()
 sim:run(0.2) state("0.2 s after")
 sim:run(1.5) state("1.7 s after")
 sim:run(1.5) state("3.2 s after")
-Heard.step(place)
+print("walks", Stroll.is(bot.player))
 local text = {}
 for name, n in counts do table.insert(text, name .. " " .. n) end
 table.sort(text)

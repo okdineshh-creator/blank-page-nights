@@ -211,12 +211,41 @@ LENT["aura.bass"] = ("any.boom.big", {"pitch": 0.913, "volume": 0.85, "most": 2,
 LENT["aura.tap"] = ("any.boom", {"pitch": 0.99, "volume": 0.72, "most": 2, "gap": 0.1, "weight": 2, "tune": True})
 LENT["aura.hum"] = ("seal.hum", {"pitch": 0.5, "volume": 2.1, "most": 1, "long": True, "tune": True})
 LENT["aura.step"] = ("library.hush", {"pitch": 1.92, "volume": 0.8, "most": 2, "weight": 3, "tune": True, "also": [
-    {"at": 0.52, "name": "any.boom.big", "pitch": 0.913, "volume": 0.9}, {"at": 0.52, "name": "library.down", "pitch": 1, "volume": 0.6}]})
+    {"at": 0.52, "name": "any.boom.big", "pitch": 0.913, "volume": 0.7}, {"at": 0.52, "name": "library.down", "pitch": 1, "volume": 0.6}]})
 LENT["aura.full"] = ("library.hush", {"volume": 1.0, "most": 1, "weight": 6, "tune": True, "also": [
-    {"at": 1, "name": "any.boom.big", "pitch": 0.913, "volume": 1.1}, {"at": 1, "name": "library.down", "pitch": 0.75, "volume": 0.9}, {"at": 1.02, "name": "any.bell.big", "volume": 0.6}]})
+    {"at": 1, "name": "any.boom.big", "pitch": 0.913, "volume": 0.9}, {"at": 1, "name": "library.down", "pitch": 0.75, "volume": 0.9}, {"at": 1.02, "name": "any.bell.big", "volume": 0.6}]})
 # A boss: the wind that rises until the blow (Heard.luau fits its length), and the moment when it is out of breath.
 LENT["boss.rise"] = ("library.hush", {"volume": 0.75, "most": 2, "gap": 0.2, "weight": 3, "tune": True})
+# It changes phase: something in it breaks, and a second later it roars at the whole place.
+LENT["boss.break"] = ("devil.doom", {"pitch": 1.3, "volume": 0.75, "most": 1, "gap": 0.5, "weight": 7})
+LENT["boss.rage"] = ("overlord.wave", {"pitch": 0.8, "volume": 0.95, "most": 1, "gap": 0.5, "weight": 8, "also": [{"at": 0, "name": "any.boom.big", "pitch": 0.8, "volume": 0.9}]})
+# The wind of a ring or an arm that goes past you.
+LENT["boss.pass"] = ("any.wind", {"pitch": 0.85, "volume": 1.3, "most": 3, "gap": 0.2, "weight": 4})
 LENT["boss.open"] = ("any.bell.big", {"pitch": 1.5, "volume": 0.8, "most": 1, "gap": 0.5, "weight": 4, "tune": True, "also": [{"at": 0.12, "name": "any.heave", "pitch": 0.7, "volume": 1.4}]})
+# A barrier that is about to burst.
+LENT["barrier.strain"] = ("any.tighten", {"pitch": 1, "volume": 1.1, "most": 1, "gap": 0.4, "weight": 2})
+# How each of the ten devils changes from small to great, out of its own sounds. The change plays them 1.28 times as fast:
+# (own sound, how long it runs up to its peak), what shuts at 1.0, the shell bursts at 1.25, what it bursts with.
+CHANGES = {
+    "deadweight": (("pull", 2.03), ("shut", 0.9), ("burst", 1.12)),
+    "halfpast": (("dial", 2.53), ("tock", 0.8), ("strike", 1)),
+    "strikethrough": (("cuts", 1.83), ("draw", 1.3), ("strike", 1)),
+    "quillflock": (("swarm", 2.18), ("wings", 1), ("burst", 1)),
+    "bottomwell": (("rise", 1.2), ("puddle", 0.8), ("burst", 1)),
+    "rimejaw": (("ice", 1.45), ("crunch", 0.85), ("shatter", 1)),
+    "snuffwick": (("dark", 1.53), ("out", 0.8), ("burst", 1)),
+    "blockquote": (("tiles", 1.85), ("cube", 0.8), ("burst", 1)),
+    "proofglare": (("bind", 1.48), ("shut", 1), ("burst", 1.05)),
+    "lastword": (("letters", 2.53), ("word", 0.8), ("stamp", 1)),
+}
+for _id, (_up, _shut, _out) in CHANGES.items():
+    LENT[f"{_id}.transform"] = (f"{_id}.{_up[0]}", {"pitch": round(_up[1] / 1.25 / 1.28, 3), "volume": 1, "most": 1, "weight": 8, "tune": True, "spare": "devil.turn",
+                                                    "also": [{"at": 1, "name": f"{_id}.{_shut[0]}", "pitch": round(_shut[1] / 1.28, 3), "volume": 0.8}]})
+    LENT[f"{_id}.risen"] = (f"{_id}.{_out[0]}", {"pitch": _out[1], "volume": 0.9, "most": 1, "weight": 10, "tune": True, "spare": "devil.risen",
+                                                 "also": [{"at": 0.03, "name": "devil.risen", "volume": 0.55}]})
+# The second blow of Deadweight's crush is the greater one.
+LENT["deadweight.crush.big"] = ("deadweight.crush", {"pitch": 0.84, "volume": 1.15, "most": 1, "weight": 9, "spare": "old.deadweight.crush",
+                                                     "also": [{"at": 0.02, "name": "deadweight.shut", "pitch": 0.75, "volume": 0.9}]})
 # Slow motion while somebody learns something (Sound.lesson): the world sinks away, and later rushes on again.
 LENT["slow.in"] = ("any.dark", {"pitch": 0.8, "volume": 1.6, "most": 1, "gap": 0.5, "weight": 3, "also": [{"at": 0, "name": "library.down", "pitch": 1.3, "volume": 0.35}]})
 LENT["slow.out"] = ("library.hush", {"pitch": 2.4, "volume": 0.8, "most": 1, "gap": 0.5, "weight": 3})

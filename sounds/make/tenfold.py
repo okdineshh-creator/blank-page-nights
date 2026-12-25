@@ -88,11 +88,11 @@ def _(r, i):
     return room(mix(s, (boom(r, s, 210, 22, 0.3, 5, 3600), 1.2), (sink(r, 1.5, 260, 20, gone(1.5)), 0.9), *rocks, (slap(r, 0.4, 420, 0.05, 0.5), 1.2), (snap(r, 0.6, 700, 2.2), 0.7, 0.02), (gravel(r, 1.8, 120, 0.06, 0.8) * gone(1.8), 0.6, 0.12)), 1.6, 0.27, 0.3)
 
 
-@sound("deadweight.hole", 5.2, -14, 1, most=1, weight=7)
+@sound("deadweight.hole", 4.7, -13.4, 1, most=1, weight=7)
 def _(r, i):
-    """A hole in the world, as large as a room. It turns, it hums, and it is hungry."""
-    s = 5.2
-    a = curve([(0, 0), (0.5, 0.45), (5.0, 1, -1), (s, 0.4)], s)
+    """A hole in the world, as large as a room. It turns, it hums, and it is hungry, until a hand closes around it at 4.32."""
+    s = 4.7
+    a = curve([(0, 0), (0.4, 0.42), (4.26, 1, -1), (4.33, 0), (s, 0)], s)
     turn = 0.6 + 0.4 * np.sin(TAU * np.cumsum(curve([(0, 0.8), (s, 5.5, -1)], s)) / SR)
     hum = sine(np.full(count(s), 36.7)) + sine(np.full(count(s), 38.2)) + 0.6 * low(saw(np.full(count(s), 73.4)), 330) + 0.5 * low(saw(np.full(count(s), 103.8)), 420)
     return room(mix(s, (hum * a, 0.8), (gale(r, s, 260, 0.9, 1.9, 1.6) * a * turn, 1.4), (choir(r, s, ["D2", "Ab2", "D3", "Eb3"], "ou", 2.2, 1.4) * a, 0.8), (gravel(r, s, curve([(0, 4), (s, 120, -1)], s), 0.1, 0.9) * a, 0.6), (band(white(r, s), curve([(0, 300), (s, 2400, -1)], s, log=True), 2.2) * a * turn, 0.5)), 2.0, 0.3, 0.3)
@@ -137,10 +137,10 @@ def _(r, i):
 
 @sound("deadweight.burst", 3.8, -10, 1, most=1, weight=10)
 def _(r, i):
-    """Everything it has swallowed comes back out."""
+    """Everything it has swallowed comes back out, and a third of a second later the street it stood on follows."""
     s = 3.8
     rocks = many(r, np.sort(0.02 + 1.6 * r.uniform(0, 1, 16) ** 2), lambda k: stone(r, 0.5, r.uniform(0.8, 4), 1), 0.7)
-    return room(mix(s, (boom(r, s, 230, 24, 0.4, 5, 6200), 1.3), (thunder(r, 3.4, 0.9), 0.8), *rocks, (whoosh(r, 1.2, 300, 3200, 260, 0.08, 0.8, 0.3, 1), 0.9), (horns(r, 2.8, ["D2", "A2", "D3"], 0.03, 1.1), 0.7), (choir(r, 3.4, ["D3", "Ab3", "D4"], "ao", 0.05, 1.2), 0.5), (gravel(r, 3.2, 120, 0.06, 0.6) * gone(3.2), 0.6, 0.1)), 2.4, 0.3, 0.35)
+    return room(mix(s, (boom(r, s, 230, 24, 0.4, 5, 6200), 1.3), (boom(r, 2.6, 180, 21, 0.3, 5, 3000), 1.0, 0.35), (slap(r, 0.4, 380, 0.05, 0.5), 1.0, 0.35), (thunder(r, 3.4, 0.9), 0.8), *rocks, (whoosh(r, 1.2, 300, 3200, 260, 0.08, 0.8, 0.3, 1), 0.9), (horns(r, 2.8, ["D2", "A2", "D3"], 0.03, 1.1), 0.7), (choir(r, 3.4, ["D3", "Ab3", "D4"], "ao", 0.05, 1.2), 0.5), (gravel(r, 3.2, 120, 0.06, 0.6) * gone(3.2), 0.6, 0.1)), 2.4, 0.3, 0.35)
 
 
 # ═════════════ Halfpast: time ═════════════

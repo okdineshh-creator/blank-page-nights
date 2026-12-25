@@ -32,8 +32,7 @@ def main(path, first=4, bars=20, *starts):
         step = step_at(bar)
         root, then = (ROOTS[(first + bar + k) % len(ROOTS)] for k in (0, 1))
         for i, (beat, hard) in enumerate(LINES[step - 1]):
-            if not (i == 0 and bar in starts):
-                rows.append((bar * BAR + beat * BEAT, "aura.bass" if hard >= HARD else "aura.tap", LOUD[step - 1] * hard, 2 ** (root / 12)))
+            rows.append((bar * BAR + beat * BEAT, "aura.bass" if hard >= HARD else "aura.tap", LOUD[step - 1] * hard, 2 ** (root / 12)))
         for g in range(int(BAR * 40)):
             t = g / 40
             beat = t / BEAT

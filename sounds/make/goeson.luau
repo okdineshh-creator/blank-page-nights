@@ -20,7 +20,9 @@ local function heard(cut)
 	end
 	return loud, n
 end
+local only = require("@lune/process").args[1]
 local function try(title, name, period, seconds, at, total)
+	if only and only ~= string.match(title, "%S+$") then return end
 	Sound.stop(name)
 	sim:run(1.2)
 	local cut = Sounds.list[name].cuts[1][1]

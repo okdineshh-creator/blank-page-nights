@@ -4,10 +4,14 @@ import json
 import re
 import sys
 
+from words import LENT
+
 done = json.load(open("uploaded.json"))
-for line in open(sys.argv[1]):
+rows = open(sys.argv[1]).read()
+borrowed = {name for name in LENT if f'["old.{name}"]' not in rows}  # these have no recording of their own
+for line in rows.splitlines():
     m = re.match(r'\s*(?:\["([\w.]+)"\]|(\w+)) = \{ file = "(bpn-effects-\d+)", cuts = \{ (.*?) \} \}?', line)
-    if m and m[3] in sys.argv[2:] and not (m[1] or m[2]).startswith("old."):
+    if m and m[3] in sys.argv[2:] and not (m[1] or m[2]).startswith("old.") and (m[1] or m[2]) not in borrowed:
         cuts = [[float(a), float(b)] for a, b in re.findall(r"\{ ([\d.]+), ([\d.]+) \}", line)]
         done["effects"].setdefault(m[3], {})[m[1] or m[2]] = cuts
 for new in ("music5.json", "music67.json"):

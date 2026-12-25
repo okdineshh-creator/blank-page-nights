@@ -12,7 +12,7 @@ x = np.frombuffer(raw, "<i2").astype(float) / 32768
 bad, n, most = [], 0, 0
 for line in open(f"{sys.argv[1]}/src/shared/Content/Sounds.luau"):
     m = re.match(r'\s*(?:\["([\w.]+)"\]|(\w+)) = \{ file = "' + file + r'", cuts = \{ (.*?) \} \}?', line)
-    if not m:
+    if not m or "-- pieces of" in line:  # those are borrowed
         continue
     name = m[1] or m[2]
     for i, (a, b) in enumerate(re.findall(r"\{ ([\d.]+), ([\d.]+) \}", line)):
