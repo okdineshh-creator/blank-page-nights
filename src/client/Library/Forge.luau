@@ -64,10 +64,11 @@ export type Press = {
 	climb: number, -- from here on it only goes up, until
 	still: number, -- everything stops, and
 	over: number, -- it bursts
-	jets: { { at: number, turn: number, size: number, sound: string } }, -- steam, bolts and groans, faster and faster
+	jets: { { at: number, turn: number, size: number, sound: string? } }, -- steam, bolts and groans, faster and faster
 	snap: { number }, -- the two chains that hold the lid
 	wait: number?, -- in the first forge: from here on the player breaks them. Until then nothing goes on
 	next: number, -- and the next jet of steam meanwhile
+	count: number?, -- how many there have been
 }
 export type Work = {
 	kind: Kind,
@@ -697,7 +698,11 @@ function Forge.update(self: any): string?
 			if #p.jets > 6 then
 				table.remove(p.jets, 1)
 			end
-			table.insert(p.jets, { at = t, turn = t * 3.1, size = 0.7 + 0.3 * #p.snap, sound = if floor(t * 3) % 2 == 0 then "forge.groan" else "forge.steam" })
+			-- after a while only one in six is heard: perhaps nobody is there
+			local n = (p.count or 0) + 1
+			p.count = n
+			local alone = t - (p.snap[#p.snap] or 0) > 6 and n % 6 ~= 0
+			table.insert(p.jets, { at = t, turn = t * 3.1, size = 0.7 + 0.3 * #p.snap, sound = if alone then nil elseif floor(t * 3) % 2 == 0 then "forge.groan" else "forge.steam" })
 			p.next = t + (if #p.snap > 0 then 0.4 else 0.75)
 		end
 		for g, time in p.ranks do
@@ -711,7 +716,7 @@ function Forge.update(self: any): string?
 			end
 		end
 		for _, jet in p.jets do
-			if passed(self, jet.at) then
+			if jet.sound and passed(self, jet.at) then
 				hand:cue("sound", jet.sound, 0.94 + 0.06 * jet.size)
 			end
 		end

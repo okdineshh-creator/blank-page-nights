@@ -32,8 +32,8 @@ type Actor = {
 -- In Roblox welded parts follow their block at once. A machine without welds, like the one that films the whole loop, sets
 -- this on Workspace, and they are carried one by one
 local CARRY = Workspace:GetAttribute("CarryWelds") == true
--- Tuning for the real engine in one place. Change these after the first look in Studio, not the show.
-local TUNE = { sun = 1.15, ambient = 1, bloom = 0.7, bloomSize = 26, bloomFrom = 1.35 }
+-- The light is worked out in Canvas.lighting. Change it there after the first look in Studio, not in the show.
+local SPREAD = 26 -- how far bright things glow
 
 local ORIGIN = Vector3.new(0, 3000, 0)
 local HIDE = Canvas.Away
@@ -499,8 +499,7 @@ local function takeLight(self: Stage)
 	grade.Parent = Lighting
 	local glow = Instance.new("BloomEffect")
 	glow.Name = "LibraryGlow"
-	glow.Size = TUNE.bloomSize
-	glow.Threshold = TUNE.bloomFrom
+	glow.Size = SPREAD
 	glow.Parent = Lighting
 	self.grade, self.glow = grade, glow
 	table.insert(self.undo, function()
@@ -511,11 +510,10 @@ local function takeLight(self: Stage)
 end
 
 local function light(self: Stage, mood: Show.Mood, contrast: number, saturation: number)
-	Lighting.Ambient = mood.ambient
-	Lighting.OutdoorAmbient = mood.ambient
-	Lighting.Brightness = mood.sunPower * TUNE.sun
-	Lighting.ColorShift_Top = Color3.new():Lerp(mood.sun, 0.3)
-	Lighting.FogColor, Lighting.FogEnd = mood.back, mood.far
+	local l = Canvas.lighting(mood)
+	Lighting.Ambient, Lighting.OutdoorAmbient = l.ambient, l.ambient
+	Lighting.Brightness, Lighting.ColorShift_Top = l.brightness, l.top
+	Lighting.FogColor, Lighting.FogEnd = l.fog, mood.far
 	local grade, glow = self.grade, self.glow
 	if grade then
 		grade.Contrast = contrast
@@ -523,10 +521,10 @@ local function light(self: Stage, mood: Show.Mood, contrast: number, saturation:
 		grade.TintColor = mood.tint
 	end
 	if glow then
-		glow.Intensity = mood.bloom * TUNE.bloom
+		glow.Intensity, glow.Threshold = l.bloom, l.from
 	end
 	for _, wall in self.walls do
-		wall.Color = Canvas.shine(mood.back)
+		wall.Color = l.wall
 	end
 end
 

@@ -6,13 +6,32 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 
 // Roblox lamps shine at full strength out to about 70% of their range and only then fall to nothing.
 // The strength is matched to a picture of the game in Studio.
 const LAMP = Number(new URLSearchParams(location.search).get("lamp") || 2.5);
+// A scene with studio = true is drawn with the light Studio makes (the formulas of tools/world/view.src.js) and holds the
+// colours the game really paints. Without it the picture is the plan
+let STUDIO = false;
+const raw = (c) => { const n = parseInt(c.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
+const one = (v) => [v, v, v];
+const KEEPS = {
+  slate: one(0.7), cobble: [0.682, 0.609, 0.527], rock: one(0.357), brick: [0.631, 0.609, 0.609], planks: [0.682, 0.661, 0.622], shingle: [0.495, 0.498, 0.446], clay: one(0.357),
+  grass: [0.411, 0.411, 0.381], leaf: [0.222, 0.208, 0.195], ground: one(0.198), mud: one(0.258), sand: one(0.737), plaster: one(0.737), limestone: [0.838, 0.832, 0.804], granite: one(0.195),
+  marble: one(0.6), basalt: one(0.359), metal: one(0.6), rust: [0.381, 0.216, 0.14], fabric: [0.169, 0.165, 0.16], pavement: [0.305, 0.305, 0.314], lava: one(0.09), wood: one(0.785),
+  concrete: one(0.661), pebble: one(0.661), snow: one(0.725), glacier: [0.772, 0.799, 0.799], leather: one(0.767), foil: one(0.6), sandstone: [0.455, 0.44, 0.431],
+  blocks: [0.631, 0.609, 0.609], darkblocks: [0.631, 0.609, 0.609], // the pictures of the brick, drawn larger
+};
+const NAMES = { stone: "slate", cloth: "fabric", weave: "fabric", hide: "leather", steel: "metal", bark: "wood" };
+function paintOf(color, mat) {
+  if (!STUDIO) { const c = new THREE.Color(color); if (mat === "neon") c.multiplyScalar(1.55); return c; }
+  const v = raw(color), k = KEEPS[NAMES[mat] || mat] || [1, 1, 1];
+  return new THREE.Color().setRGB(...(mat === "neon" ? v.map((x) => 13.286 * x ** 4) : v.map((x, i) => x * x * k[i])));
+}
 THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replace(
   /float getDistanceAttenuation\([^)]*\) \{[\s\S]*?\n\}/,
-  "float getDistanceAttenuation( const in float lightDistance, const in float cutoffDistance, const in float decayExponent ) {\n\treturn clamp( cutoffDistance * cutoffDistance / max( lightDistance * lightDistance, 0.01 ) - 1.0, 0.0, 1.0 );\n}",
+  "float getDistanceAttenuation( const in float lightDistance, const in float cutoffDistance, const in float decayExponent ) {\n\tif ( decayExponent > 3.0 ) { float x = clamp( lightDistance, .71 * cutoffDistance, cutoffDistance ) - .71 * cutoffDistance, t = x / max( .29 * cutoffDistance, .0001 ); return ( 2. * t * t * t - 3. * t * t + 1. ) * 110. / ( 110. + x * x ); }\n\treturn clamp( cutoffDistance * cutoffDistance / max( lightDistance * lightDistance, 0.01 ) - 1.0, 0.0, 1.0 );\n}",
 );
 
 const canvas = document.createElement("canvas");
@@ -137,10 +156,9 @@ const mats = new Map();
 function material(name, color, alpha) {
   const key = name + color + alpha.toFixed(2);
   if (mats.has(key)) return mats.get(key);
-  const c = new THREE.Color(color), see = alpha < 0.999;
+  const c = paintOf(color, name), see = alpha < 0.999;
   let m;
   if (name === "neon" || name === "flat") {
-    if (name === "neon") c.multiplyScalar(1.55);
     m = new THREE.MeshBasicMaterial({ color: c, transparent: see, opacity: alpha, depthWrite: alpha > 0.6, side: name === "flat" ? THREE.DoubleSide : THREE.FrontSide });
   } else if (name === "field") {
     m = new THREE.ShaderMaterial({ ...FRESNEL, uniforms: { c: { value: c }, a: { value: alpha } }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
@@ -219,7 +237,7 @@ function pour(list) {
   camera.matrixWorld.extractBasis(R, U, F);
   const quads = []; // [depth, 12 numbers of corners, tile, uv v0 v1, colours of the two ends, how]
   const c = new THREE.Color();
-  const lin = (r, g, b) => { c.setRGB(r, g, b, THREE.SRGBColorSpace); return [c.r, c.g, c.b]; };
+  const lin = (r, g, b) => { if (STUDIO) return [r * r, g * g, b * b]; c.setRGB(r, g, b, THREE.SRGBColorSpace); return [c.r, c.g, c.b]; };
   for (const x of list) {
     const tile = TILES.indexOf(x.t);
     if (x.k === "par") {
@@ -272,7 +290,7 @@ function pour(list) {
   cloudGeo.setAttribute("how", new THREE.BufferAttribute(how, 3));
   cloudGeo.setIndex(new THREE.BufferAttribute(idx, 1));
   cloud.visible = n > 0;
-  cloudMat.uniforms.light.value.copy(hemi.color).multiplyScalar(hemi.intensity * 0.32).add(sun.color.clone().multiplyScalar(sun.intensity * 0.16));
+  cloudMat.uniforms.light.value.copy(hemi.color).multiplyScalar(hemi.intensity * 0.32).add(sun.color.clone().multiplyScalar(sun.intensity * 0.16)); // Studio: all of the ambient light and half of the sun
   cloudMat.uniforms.fogc.value.copy(scene.fog.color); cloudMat.uniforms.fogd.value.set(scene.fog.near, scene.fog.far);
 }
 scene.add(cloud);
@@ -284,6 +302,42 @@ const GRADE = {
   fragmentShader: `uniform sampler2D tDiffuse; uniform float contrast; uniform float sat; uniform vec3 tint; uniform vec4 flash; varying vec2 vUv;
     void main(){ vec3 c=clamp(texture2D(tDiffuse,vUv).rgb,0.0,1.0); c=mix(vec3(dot(c,vec3(0.299,0.587,0.114))),c,1.0+sat); c=(c-0.5)*(1.0+contrast)+0.5; c*=tint; gl_FragColor=vec4(mix(c,flash.rgb,flash.a),1.0); }`,
 };
+
+// what is brighter than the threshold is spread over four sizes and added, then one curve makes the picture out of the light
+const QUAD = "varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }";
+const NINE = "const vec2 T[9]=vec2[9](vec2(0.),vec2(.7,.7),vec2(-.7,.7),vec2(.7,-.7),vec2(-.7,-.7),vec2(1.,0.),vec2(-1.,0.),vec2(0.,1.),vec2(0.,-1.));";
+class Glow extends Pass {
+  constructor(w, h) {
+    super();
+    this.rt = [1, 2, 3, 4].map((n) => new THREE.WebGLRenderTarget(Math.max(1, w >> n), Math.max(1, h >> n), { type: THREE.HalfFloatType }));
+    const make = (code, extra) => new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null }, px: { value: new THREE.Vector2() }, ...extra }, vertexShader: QUAD, fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 px; varying vec2 vUv; ${NINE} ${code}` }));
+    this.take = make("uniform float power,limit; void main(){ vec3 c=vec3(0.); for(int i=0;i<9;i++) c+=min(texture2D(tDiffuse,vUv+T[i]*px).rgb,4.); c/=9.; float m=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*max(m-limit,0.)/(m+.001)*power,1.); }", { power: { value: 0 }, limit: { value: 1 } });
+    this.down = make("void main(){ vec3 c=vec3(0.); for(int i=0;i<9;i++) c+=texture2D(tDiffuse,vUv+T[i]*px).rgb; gl_FragColor=vec4(c/9.,1.); }");
+    this.up = make("uniform float part; void main(){ vec3 c=vec3(0.); for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) c+=texture2D(tDiffuse,vUv+vec2(x,y)*2.*px).rgb*(x==0?2.:1.)*(y==0?2.:1.); gl_FragColor=vec4(c/16.*part,1.); }", { part: { value: 1 } });
+    Object.assign(this.up.material, { blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true });
+    this.steps = Math.min(3 + Math.max(-1, Math.log2(Math.sqrt((w * h) / 2073600)) + Math.log2(26 / 7)), 5.999);
+  }
+  draw(r, quad, from, to, clear) {
+    quad.material.uniforms.tDiffuse.value = from; quad.material.uniforms.px.value.set(1 / to.width, 1 / to.height);
+    r.setRenderTarget(to); const auto = r.autoClear; r.autoClear = clear; quad.render(r); r.autoClear = auto;
+  }
+  render(r, write, read) {
+    const { rt } = this, n = Math.min(4, Math.floor(this.steps));
+    this.draw(r, this.take, read.texture, rt[0], true);
+    for (let i = 1; i < n; i++) this.draw(r, this.down, rt[i - 1].texture, rt[i], true);
+    for (let i = n - 2; i >= 0; i--) { this.up.material.uniforms.part.value = i === n - 2 ? Math.min(1, this.steps - n) : 1; this.draw(r, this.up, rt[i + 1].texture, rt[i], false); }
+    finish.uniforms.tGlow.value = rt[0].texture;
+    this.needsSwap = false;
+  }
+}
+const FINISH = {
+  uniforms: { tDiffuse: { value: null }, tGlow: { value: null }, contrast: { value: 0 }, sat: { value: 0 }, tint: { value: new THREE.Vector3(1, 1, 1) }, flash: { value: new THREE.Vector4(0, 0, 0, 0) } },
+  vertexShader: QUAD,
+  fragmentShader: `uniform sampler2D tDiffuse,tGlow; uniform float contrast,sat; uniform vec3 tint; uniform vec4 flash; varying vec2 vUv;
+    void main(){ vec3 c=min(texture2D(tDiffuse,vUv).rgb,4.)+texture2D(tGlow,vUv).rgb; vec3 y=c*(.3*c+.4)/(c*(.3*c+.38)+.12);
+      y=(y-.5)*(1.+contrast)+.5; float l=dot(y,vec3(.34,.55,.11)); y=clamp((l+(y-l)*(1.+sat))*tint,0.,1.); gl_FragColor=vec4(mix(y,flash.rgb,flash.a),1.); }`,
+};
+let finish;
 
 const M = new THREE.Matrix4(), S = new THREE.Matrix4();
 const matrix = (c, o) => M.set(c[o + 3], c[o + 4], c[o + 5], c[o], c[o + 6], c[o + 7], c[o + 8], c[o + 1], c[o + 9], c[o + 10], c[o + 11], c[o + 2], 0, 0, 0, 1);
@@ -304,9 +358,9 @@ function coat(shapes, look, casts) {
   });
   for (const list of lots.values()) {
     const [s0, , m0] = list[0], a = s0.a ?? 1, mat = pattern(material(m0 === "field" ? "smooth" : m0, "#ffffff", a).clone(), m0);
-    if (m0 === "neon") mat.color.setRGB(1.55, 1.55, 1.55); else mat.color.set("#ffffff");
+    mat.color.setRGB(1, 1, 1);
     const mesh = new THREE.InstancedMesh(GEO[s0.k], mat, list.length);
-    list.forEach(([s, color], i) => { place(tmp, s.p, 0, ...s.s); mesh.setMatrixAt(i, tmp.matrix); mesh.setColorAt(i, new THREE.Color(color)); });
+    list.forEach(([s, color], i) => { place(tmp, s.p, 0, ...s.s); mesh.setMatrixAt(i, tmp.matrix); mesh.setColorAt(i, paintOf(color, m0)); });
     mesh.castShadow = casts && m0 !== "neon" && a > 0.5;
     mesh.receiveShadow = m0 !== "neon";
     mesh.frustumCulled = false;
@@ -319,6 +373,7 @@ function coat(shapes, look, casts) {
 
 window.load = async (d) => {
   data = d;
+  STUDIO = d.studio === true;
   const [w, hh] = d.size;
   page.width = w; page.height = hh;
   renderer.setPixelRatio(1);
@@ -326,10 +381,16 @@ window.load = async (d) => {
   camera.aspect = w / hh;
   composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w, hh, { type: THREE.HalfFloatType, samples: 4 }));
   composer.addPass(new RenderPass(scene, camera));
-  bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, hh / 2), 0.5, 0.5, 1.0);
-  composer.addPass(bloom);
-  composer.addPass(new OutputPass());
-  grade = new ShaderPass(GRADE);
+  if (STUDIO) {
+    bloom = new Glow(w, hh);
+    composer.addPass(bloom);
+    grade = finish = new ShaderPass(FINISH);
+  } else {
+    bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, hh / 2), 0.5, 0.5, 1.0);
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+    grade = new ShaderPass(GRADE);
+  }
   composer.addPass(grade);
   sets = d.groups.map((g, i) => {
     const coats = { "": coat(g.shapes, g.shapes.map((s) => [s.c, s.m || "smooth"]), i >= d.rings) };
@@ -364,7 +425,8 @@ function drawFx(items) {
   }
   // always the same number of lights, or every change would rebuild the shaders
   for (let i = 0; i < 8; i++) {
-    const f = lights[i], l = new THREE.PointLight(f ? f.c : "#000", f ? f.power * LAMP * Math.PI : 0, f ? f.r : 1);
+    const f = lights[i], l = new THREE.PointLight(f ? f.c : "#000", f ? f.power * (STUDIO ? 1.06 : LAMP) * Math.PI : 0, f ? f.r : 1, STUDIO ? 4 : 2);
+    if (f && STUDIO) l.color.setRGB(...raw(f.c).map((v) => v * v));
     if (f) l.position.set(...f.p);
     fx.add(l);
   }
@@ -436,8 +498,16 @@ window.draw = (index) => {
   scene.fog.color.copy(back); scene.fog.near = e.near || 1e5; scene.fog.far = e.far || 1e5;
   hemi.color.set(e.ambient); hemi.groundColor.set(e.ambient).multiplyScalar(0.8); hemi.intensity = 3;
   sun.color.set(e.sun); sun.intensity = e.sunPower * 1.1;
-  bloom.strength = e.bloom;
-  u.contrast.value = e.contrast; u.sat.value = e.saturation; u.tint.value.set(e.tint).convertLinearToSRGB();
+  if (STUDIO) {
+    // Brightness, ColorShift_Top, Ambient, FogColor and the wall behind it all, as the game sets them
+    const g = e.studio, top = raw(g.top).map((v) => v * v), mean = (top[0] + top[1] + top[2]) / 3, base = 0.75 * 0.75;
+    sun.color.setRGB(...top.map((v) => Math.max(0, 0.9 * g.brightness * (base + (v - mean) * base * Math.sqrt(3))))); sun.intensity = Math.PI;
+    hemi.color.setRGB(...raw(g.ambient).map((v) => v * v)); hemi.groundColor.copy(hemi.color); hemi.intensity = Math.PI;
+    back.copy(paintOf(g.wall, "neon")); scene.fog.color.setRGB(...raw(g.fog).map((v) => v * v));
+    bloom.take.material.uniforms.power.value = g.bloom; bloom.take.material.uniforms.limit.value = g.from;
+    u.tint.value.set(...raw(e.tint));
+  } else { bloom.strength = e.bloom; u.tint.value.set(e.tint).convertLinearToSRGB(); }
+  u.contrast.value = e.contrast; u.sat.value = e.saturation;
   const f = list(frame.flash);
   if (f.length) { const c = new THREE.Color(f[0]).convertLinearToSRGB(); u.flash.value.set(c.r, c.g, c.b, f[1]); } else u.flash.value.set(0, 0, 0, 0);
   const c = frame.cam;

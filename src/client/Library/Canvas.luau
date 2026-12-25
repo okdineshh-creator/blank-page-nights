@@ -42,9 +42,6 @@ type Lamp = { light: PointLight, spot: Attachment, on: boolean, power: number }
 -- nothing, so a few of them side by side turn paper pure white. Powers in the show are written for a soft lamp
 -- seen from ten studs. They are brought down here, and all lamps together never pass a limit.
 local LAMP, MOST = 0.085, 0.9
--- Seen in Studio (25 Dec): a neon part is at least a third brighter on screen than its colour, so gold turned into flat
--- yellow. Everything made of neon is painted that much darker and comes out as it was meant
-local SHINE = 0.72
 
 local Canvas = {}
 Canvas.__index = Canvas
@@ -238,7 +235,7 @@ function Canvas.finish(self: Canvas)
 	local level = Canvas.level(self.power)
 	for i, lamp in self.lamps do
 		if i <= self.lamp_ then
-			lamp.light.Brightness = lamp.power * level
+			lamp.light.Brightness = lamp.power * level * Canvas.Lamp
 		elseif lamp.on then
 			lamp.on = false
 			lamp.light.Enabled = false
@@ -253,17 +250,74 @@ function Canvas.finish(self: Canvas)
 	end
 end
 
--- in whole steps, so that a part gives back exactly the colour it was given
-local function steps(color: Color3, k: number): Color3
-	return Color3.fromRGB(math.round(color.R * 255 * k), math.round(color.G * 255 * k), math.round(color.B * 255 * k))
+-- ───────────────────────── the light of Studio ─────────────────────────
+-- The films of the show are the plan. Studio makes a picture out of light in its own way (measured, see Looks/Areas/Light.luau
+-- and Paint.luau): a curve presses dark things to black, neon burns out, materials swallow light, and the sun is white at every
+-- hour. Here all of that is turned round, so that the game looks like its films. To see it without Studio: a plan for
+-- tools/library/play.luau with studio = true.
+local EXPOSED = 2 ^ -0.125 -- Paint.glow counts on half a stop less light than this scene has
+local SOFT = 0.6 -- the light of the films to this power is the light that gives the same picture in Studio
+-- how much light makes a colour that is seen this bright
+local function light(want: number): number
+	return 13.286 * (Paint.glow(Color3.new(want, want, want)).R * EXPOSED) ^ 4
 end
+local GLOW: { [number]: number }, LIFT: { [number]: number } = {}, {} -- for every step of a colour: painted on neon, and on anything else
+for i = 0, 255 do
+	GLOW[i] = math.round(255 * (light(math.min(1, i / 255 * 1.05)) / 13.286) ^ 0.25)
+	LIFT[i] = math.min(1, math.sqrt(light(i / 255 * 0.73) / 0.66))
+end
+local function step(n: number): number
+	return math.clamp(math.round(n * 255), 0, 255)
+end
+
 function Canvas.shine(color: Color3): Color3
-	return steps(color, SHINE)
+	return Color3.fromRGB(GLOW[step(color.R)], GLOW[step(color.G)], GLOW[step(color.B)])
 end
--- What a part is painted so that it looks like the colour in the plan. Stone, wood, cloth and iron swallow light in Studio
--- (measured), so they are painted brighter, by the same rule as every creature, robe and book in the game
+
+-- What a part is painted so that it looks like the colour in the plan. What stone, wood, cloth and iron swallow is given back
+-- by the same rule as for every creature, robe and book in the game
 function Canvas.paint(color: Color3, mat: string): Color3
-	return if mat == "neon" then Canvas.shine(color) else steps(Paint.body(color, mat), 1)
+	if mat == "neon" then
+		return Canvas.shine(color)
+	end
+	local c = Paint.body(Color3.new(LIFT[step(color.R)], LIFT[step(color.G)], LIFT[step(color.B)]), mat)
+	return Color3.fromRGB(step(c.R), step(c.G), step(c.B)) -- in whole steps, so that a part gives back exactly the colour it was given
+end
+
+-- lamps: how much stronger they are than in the films, and a colour that is not washed out
+Canvas.Lamp = 3.2
+function Canvas.tint(color: Color3): Color3
+	return Color3.new(color.R ^ 0.66, color.G ^ 0.66, color.B ^ 0.66)
+end
+
+-- one of the three colours: the light in the shade, and what the sun adds
+local function channel(ambient: number, sun: number, power: number): (number, number)
+	local shade = 0.86 * ambient ^ 2.2
+	return 1.2 * shade ^ SOFT, 1.54 * ((shade + 0.245 * power * sun ^ 2.2) ^ SOFT - shade ^ SOFT)
+end
+local function root(n: number): number
+	return math.min(1, math.sqrt(math.max(n, 0)))
+end
+export type Lit = { ambient: Color3, brightness: number, top: Color3, fog: Color3, wall: Color3, bloom: number, from: number }
+-- what Lighting is told for a mood of the show
+function Canvas.lighting(mood: any): Lit
+	local a, s, back = mood.ambient, mood.sun, mood.back
+	local shadeR, sunR = channel(a.R, s.R, mood.sunPower)
+	local shadeG, sunG = channel(a.G, s.G, mood.sunPower)
+	local shadeB, sunB = channel(a.B, s.B, mood.sunPower)
+	-- the sun itself is white. Only the difference between the three parts of ColorShift_Top gives it a colour
+	local mean, least = math.max((sunR + sunG + sunB) / 3, 0.001), math.min(sunR, sunG, sunB)
+	local part = mean * math.sqrt(3)
+	return {
+		ambient = Color3.new(root(shadeR), root(shadeG), root(shadeB)),
+		brightness = mean / 0.50625,
+		top = Color3.new(root((sunR - least) / part), root((sunG - least) / part), root((sunB - least) / part)),
+		-- the haze, and the wall far behind everything, are seen in the same colour
+		fog = Color3.new(root(light(back.R)), root(light(back.G)), root(light(back.B))),
+		wall = Color3.new((light(back.R) / 13.286) ^ 0.25, (light(back.G) / 13.286) ^ 0.25, (light(back.B) / 13.286) ^ 0.25),
+		bloom = math.min(1, mood.bloom * 1.3),
+		from = 0.95,
+	}
 end
 
 local function put(self: Canvas, kind: string, mat: string, cf: CFrame, size: Vector3, color: Color3, alpha: number)
@@ -677,7 +731,7 @@ function Canvas.light(self: Canvas, at: Vector3, color: Color3, range: number, p
 		lamp.light.Enabled = true
 	end
 	lamp.spot.Position = at
-	lamp.light.Color = color
+	lamp.light.Color = Canvas.tint(color)
 	lamp.light.Range = math.min(range, 60)
 	lamp.power = Canvas.soften(color, power)
 	self.power += lamp.power

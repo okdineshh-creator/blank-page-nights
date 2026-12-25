@@ -48,7 +48,7 @@ export type Result = {
 }
 
 local STEP = "LibraryShow"
-local PATIENCE = 20 -- seconds the finished card waits before it closes by itself
+local PATIENCE = 20 -- seconds a finished card waits before the page turns by itself, or the scene closes after the last one
 local CLOSE, OPEN = 0.26, 0.32 -- seconds the strokes of ink need to cover the screen and to leave it
 local KEYS = {
 	Enum.KeyCode.Space, Enum.KeyCode.E, Enum.KeyCode.Return, Enum.KeyCode.F, Enum.KeyCode.ButtonA, Enum.KeyCode.ButtonR2,
@@ -500,10 +500,12 @@ local function perform(result: Result, set: Stage.Stage, pen: Overlay.Overlay, b
 				end
 			end
 		elseif now:done() then
-			ended += dt
-			if ended > PATIENCE then
+			ended += math.min(dt, 0.1) -- a phone that was in a pocket has not seen the card yet
+			if ended > PATIENCE and not now:next() then
 				break
 			end
+		else
+			ended = 0 -- every page has its own time
 		end
 	end
 end

@@ -69,12 +69,14 @@ local function phone(options)
 	air.Density = 0.4
 	air.Parent = lighting
 	local p = { sim = sim, me = me, remotes = remotes, lighting = lighting, bloom = bloom, air = air }
-	if options.detail then -- 1 weak phone, 2 phone, 3 computer
-		local Stage = sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Stage")
-		local new = Stage.new
-		Stage.new = function()
-			return new(options.detail == 1, options.detail)
+	local Stage = sim:need("StarterPlayer/StarterPlayerScripts/Client/Library/Stage")
+	local new = Stage.new
+	Stage.new = function(low, detail)
+		if options.detail then -- 1 weak phone, 2 phone, 3 computer
+			low, detail = options.detail == 1, options.detail
 		end
+		p.stage, p.stages = new(low, detail), (p.stages or 0) + 1
+		return p.stage
 	end
 	p.get = Harness.client(sim, me)
 	p.Library = sim:need("StarterPlayer/StarterPlayerScripts/Client/Library")
@@ -1075,6 +1077,363 @@ run("check", function()
 		check(name .. ": free again", not p.Library.busy())
 	end
 	p.same("after the check", before)
+	errors(p)
+end)
+
+-- ───────────────────────── endurance: any kind of show, disturbed at any moment ─────────────────────────
+local function lessonOf()
+	local result = forged("F", "drownlight")
+	result.first, result.sure, result.loot = true, "F", {}
+	for i = 1, 4 do
+		result.loot[i] = { id = "scrap", n = 1 }
+	end
+	return result
+end
+local KINDS = {
+	function() return forged("F", "emberhound") end,
+	lessonOf,
+	function() return ALLY end,
+	function() return forged("SS", "hivecrown") end,
+	function() return { source = "altar", items = { { kind = "book", id = "matchbook", isNew = true, star = 0 } } } end,
+	function() return DEVIL end,
+	function()
+		local result = forged("B")
+		for i = 2, 10 do
+			result.items[i] = { kind = "beast", id = "drownlight", rank = "B", isNew = false, star = 1 }
+		end
+		return result
+	end,
+}
+-- presses on until everything is away. Returns how many cards there were, or nil
+local function away(p)
+	for n = 1, 5 do
+		p.press("close")
+		p.sim:run(1.5)
+		if not p.Library.busy() then
+			return n
+		end
+	end
+	return nil
+end
+-- what has been made for the show, and everything in the game that could be forgotten
+local function catch(p)
+	return function()
+		local steps = 0
+		for _ in p.sim.renderSteps do
+			steps += 1
+		end
+		local game = p.sim.game
+		return {
+			set = if p.stage then #p.stage.folder:GetDescendants() else 0, world = #game:GetService("Workspace"):GetDescendants(), steps = steps,
+			light = #game:GetService("Lighting"):GetDescendants(), screen = #p.me.PlayerGui:GetDescendants(), stages = p.stages or 0,
+		}
+	end
+end
+
+for part = 1, 4 do
+	run("anytime" .. part, function()
+		-- Skip at a moment that nobody planned, with and without taps before it
+		local p = phone()
+		p.sim:run(3)
+		p.Actions.ask = function() end
+		local before, box = p.look(), watch(p)
+		math.randomseed(part * 7919)
+		local met = {}
+		for n = 1, 14 do
+			local kind = (n + part * 2) % #KINDS + 1
+			box.show = nil
+			p.reveal(KINDS[kind]())
+			local at, busy = 0.05 + math.random() * (if kind == 6 then 24 else 13), math.random() < 0.6
+			local t = 0
+			while t < at and not (box.show and box.show:done()) do
+				if busy and math.random() < 0.25 then
+					p.tap()
+				end
+				p.sim:run(0.1)
+				t += 0.1
+			end
+			local phase = if box.show then box.show.phase else "nothing"
+			met[phase] = (met[phase] or 0) + 1
+			local what = string.format("show %d (kind %d) at %.1f s in %s", n, kind, t, phase)
+			p.press("skip")
+			p.sim:run(math.random() * 0.5)
+			p.press("skip") -- twice, as impatient people do
+			local over = 0
+			while over < 6 and not (box.show and box.show:done()) do
+				p.sim:run(0.1)
+				over += 0.1
+			end
+			check(what .. ": at its card", over < 6, over)
+			p.sim:run(0.8)
+			check(what .. ": away again", away(p) ~= nil)
+		end
+		local list = {}
+		for phase, times in met do
+			table.insert(list, `{phase} {times}`)
+		end
+		table.sort(list)
+		print("  skipped in: " .. table.concat(list, ", "))
+		p.same("after all of them", before)
+		errors(p)
+	end)
+end
+
+run("leaving", function()
+	-- the player goes away in the middle: closes the open forge with things in the air, or everything is stopped at once
+	local p = phone()
+	p.sim:run(3)
+	p.Actions.ask = function() end
+	local before, box = p.look(), watch(p)
+	math.randomseed(4711)
+	for n = 1, 10 do
+		local ready = 0
+		local forge = p.Library.forge(function()
+			ready += 1
+		end)
+		check(`forge {n} opens`, forge ~= nil)
+		if n % 3 == 0 then
+			forge:first("fire")
+		end
+		forge:shelf({ { id = "gem", n = 4 }, { id = "scrap", n = 6 } })
+		local at = math.random() * 3
+		local i = 1
+		for _ = 1, math.floor(at / 0.15) do
+			p.sim:run(0.15)
+			if i <= 5 then
+				if n % 2 == 0 then
+					forge:lay(i, if i % 2 == 0 then "gem" else "scrap")
+				else
+					forge:lift(math.random(1, 2))
+					forge:move(forge:spot(i))
+					if math.random() < 0.5 then
+						forge:drop(i)
+					end
+				end
+				i += 1
+			end
+		end
+		if n % 4 == 0 then
+			forge:strain(1)
+			p.sim:run(0.3)
+		end
+		if n % 5 == 0 then
+			p.Library.stop()
+		else
+			forge:close()
+		end
+		if n % 2 == 0 then
+			p.sim:run(math.random() * 0.4) -- the next one before this one is quite away
+		else
+			p.sim:run(1.6)
+			check(`forge {n} is away`, not p.Library.holds() and not p.Library.busy())
+		end
+	end
+	p.sim:run(2)
+	p.same("after the open forges", before)
+	for n = 1, 8 do
+		p.reveal(KINDS[n % #KINDS + 1]())
+		p.reveal(KINDS[(n + 2) % #KINDS + 1]()) -- another one is waiting behind it
+		local t = math.random() * 12
+		for _ = 1, math.floor(t / 0.2) do
+			p.sim:run(0.2)
+			if n % 2 == 0 then
+				p.tap()
+			end
+		end
+		p.Library.stop()
+		p.sim:run(0.3)
+		check(`stopped at {string.format("%.1f", t)} s`, not p.Library.busy() and not p.Library.holds())
+	end
+	p.sim:run(2)
+	p.same("after stopping", before)
+	p.reveal(forged("E"))
+	check("and the next one still works", wait(p, "Continue", true, 40) < 40)
+	check("to its end", away(p) ~= nil)
+	errors(p)
+end)
+
+run("pocket", function()
+	-- the phone goes into a pocket again and again: no frame for a minute and a half, and then it goes on
+	local p = phone()
+	p.sim:run(3)
+	p.Actions.ask = function() end
+	local before, box = p.look(), watch(p)
+	for n, kind in KINDS do
+		box.show = nil
+		p.reveal(kind())
+		p.sim:run(1)
+		local jumped, was = nil, 0
+		for _ = 1, 60 do
+			if box.show and box.show:done() then
+				break
+			end
+			p.tap()
+			p.sim:run(0.7)
+			was = if box.show then box.show.clock else 0
+			local phase = if box.show then box.show.phase else "?"
+			p.sim:run(90, 90)
+			if box.show and box.show.clock - was > 0.12 then
+				jumped = `{phase}, {box.show.clock - was} s`
+			end
+		end
+		check(`show {n}: goes on where it was`, jumped == nil, jumped)
+		local function button()
+			for _, word in { "Continue", "See its grimoire", "See all 10" } do
+				if p.words()[word] then
+					return word
+				end
+			end
+			return nil
+		end
+		p.sim:run(0.5)
+		local word = button()
+		check(`show {n}: its card is there`, word ~= nil)
+		p.sim:run(90, 90)
+		p.sim:run(0.5)
+		check(`show {n}: and still there after the pocket`, p.Library.busy() and button() == word, button())
+		if word ~= "Continue" then
+			-- nobody presses: the page turns by itself, and the last one gets its whole time as well
+			p.sim:run(21)
+			check(`show {n}: the page turned by itself`, p.Library.busy() and button() ~= word, button())
+			for _ = 1, 100 do
+				if button() == "Continue" then
+					break
+				end
+				p.sim:run(0.1)
+			end
+			p.sim:run(15)
+			check(`show {n}: the last page waits as long`, p.Library.busy() and button() == "Continue", button())
+			p.sim:run(9)
+			check(`show {n}: and then it is over`, not p.Library.busy())
+		else
+			check(`show {n}: away`, away(p) ~= nil)
+		end
+	end
+	local forge = p.Library.forge(function() end)
+	forge:shelf({ { id = "gem", n = 9 } })
+	p.sim:run(1.5)
+	forge:lift(1)
+	forge:move(forge:spot(2))
+	p.sim:run(90, 90)
+	p.sim:run(0.3)
+	check("the open forge is still there", forge:alive() and p.Library.holds())
+	forge:drop(1)
+	p.sim:run(0.5)
+	forge:close()
+	p.sim:run(2)
+	p.same("after the pocket", before)
+	errors(p)
+end)
+
+run("row", function()
+	-- one forge after the other, with the open one before each and without: nothing may pile up
+	local p = phone()
+	local now = catch(p)
+	p.sim:run(3)
+	p.Actions.ask = function() end
+	local before = p.look()
+	local first
+	for n = 1, 12 do
+		local forge
+		if n % 2 == 0 then
+			forge = p.Library.forge(function() end)
+			forge:shelf({ { id = "gem", n = 9 }, { id = "scrap", n = 9 } })
+			p.sim:run(0.8)
+			for i = 1, 5 do
+				forge:lay(i, "gem")
+			end
+			p.sim:run(0.8)
+			forge:strain(1)
+			p.sim:run(0.3)
+		end
+		p.reveal(forged(if n % 4 == 0 then "SS" else "F", if n % 4 == 0 then "hivecrown" else "emberhound"))
+		check(`forge {n} reaches its card`, wait(p, "Continue", true, 40) < 40)
+		p.press("close")
+		p.sim:run(1.2)
+		if forge then
+			forge:close()
+			p.sim:run(1.2)
+		end
+		check(`forge {n} is away`, not p.Library.busy() and not p.Library.holds())
+		local count = now()
+		if n == 4 then
+			first = count -- by now each kind was here once
+		elseif n > 4 then
+			for what, number in count do
+				check(`forge {n}: no more {what} than after the fourth`, number <= first[what] * 1.02 + 2, `{first[what]} became {number}`)
+			end
+		end
+		if n == 1 or n == 4 or n == 12 then
+			print(`  after {n}: {count.stages} set of {count.set} things, {count.world} in the world, {count.light} in Lighting, {count.screen} on the screen, {count.steps} steps a frame`)
+		end
+	end
+	p.same("after twelve in a row", before)
+	errors(p)
+end)
+
+run("asleep", function()
+	-- the first forge with somebody who puts the phone away at every step
+	local p = phone()
+	local now = catch(p)
+	p.sim:run(3)
+	p.Actions.ask = function() end
+	local before, box = p.look(), watch(p)
+	local Sound, heard = p.get("Sound"), 0
+	local play = Sound.play
+	Sound.play = function(...)
+		heard += 1
+		return play(...)
+	end
+	local forge = p.Library.forge(function() end)
+	forge:first("earth")
+	forge:shelf({ { id = "scrap", n = 4 } })
+	p.sim:run(45)
+	check("the open forge is still there", forge:alive() and p.Library.holds())
+	for i = 1, 4 do
+		forge:lay(i, "scrap")
+		p.sim:run(0.5)
+	end
+	p.sim:run(20)
+	forge:strain(1)
+	p.sim:run(0.5)
+	p.reveal(lessonOf())
+	p.sim:run(3)
+	local steps = { strike = 3, press = 2 }
+	for _, phase in { "strike", "press" } do
+		for _ = 1, 200 do
+			if box.show.phase == phase then
+				break
+			end
+			p.sim:run(0.05)
+		end
+		for n = 1, steps[phase] do
+			p.sim:run(2)
+			local count, sounds = now(), heard
+			p.sim:run(40)
+			local later = now()
+			check(`{phase} {n}: still waiting after 40 s`, box.show.phase == phase, box.show.phase)
+			check(`{phase} {n}: says what to do`, p.words()[if phase == "strike" then "Strike it" else "Tap to open"])
+			check(`{phase} {n}: nothing piles up`, later.set <= count.set * 1.02 + 3 and later.screen <= count.screen + 2, `{count.set} became {later.set}, {count.screen} became {later.screen}`)
+			check(`{phase} {n}: no noise without end`, heard - sounds < 40, heard - sounds)
+			-- back again, and just tapping: a tap long before the rings meet does not count, one of the next ones does
+			local tries = 0
+			while tries < 25 and (if phase == "strike" then #box.show.work.struck < n else #box.show.work.press.snap < n) do
+				p.tap()
+				p.sim:run(0.13)
+				tries += 1
+			end
+			check(`{phase} {n}: tapping gets on`, tries < 25, tries)
+			p.sim:run(0.5)
+		end
+	end
+	check("then it goes on", wait(p, "Continue", false, 12) < 12 and p.words()["Rank F"])
+	p.sim:run(15)
+	check("the card waits, too", p.words()["Continue"])
+	p.sim:run(15)
+	check("but not for ever", not p.Library.busy())
+	forge:close()
+	p.sim:run(2)
+	p.same("after all that waiting", before)
 	errors(p)
 end)
 

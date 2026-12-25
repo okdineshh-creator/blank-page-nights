@@ -7,6 +7,7 @@
 --                  places as shares of the screen. { 6, "reveal" } lights the fire; without it that happens 0.25 s after { t, "strain", 1 },
 --          count = { before = 7, after = 6, most = 10 } the counter in the corner (the game shows none since beasts are forged),
 --          sounds = a file for everything that is heard: mix.py lays it under the film,
+--          studio = true draws it as Studio should show it (Canvas.luau works that out). Without it the picture is the plan that Studio has to match,
 --          from, to, wipe = strokes of ink at both ends, hold = seconds on the last card, listAt = when the page turns: a devil's grimoire, then the list (film; fps must divide 60) or shots = { { at = seconds, label } } (stills) }
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -41,6 +42,10 @@ end
 local function hex(c)
 	return "#" .. c:ToHex()
 end
+-- plan.studio: what Studio should make of it. The colours are the ones the game really paints
+local function painted(c, mat)
+	return hex(if plan.studio then Canvas.paint(c, mat) else c)
+end
 local function round(n)
 	return math.floor(n * 1000 + 0.5) / 1000
 end
@@ -59,13 +64,13 @@ function Recorder.new(low)
 	return setmetatable({ list = {}, low = low == true, lamps = {}, power = 0 }, Recorder)
 end
 function Recorder:shape(k, cf, size, color, alpha, mat)
-	table.insert(self.list, { k = k, p = cfList(cf), s = { round(size.X), round(size.Y), round(size.Z) }, c = hex(color), a = round(alpha), m = mat })
+	table.insert(self.list, { k = k, p = cfList(cf), s = { round(size.X), round(size.Y), round(size.Z) }, c = painted(color, mat), a = round(alpha), m = mat })
 end
 function Recorder:post(cf, width, height, color, alpha, mat)
-	table.insert(self.list, { k = "cyl", p = cfList(cf), s = { round(width), round(height), round(width) }, c = hex(color), a = round(alpha), m = mat })
+	table.insert(self.list, { k = "cyl", p = cfList(cf), s = { round(width), round(height), round(width) }, c = painted(color, mat), a = round(alpha), m = mat })
 end
 function Recorder:cone(cf, radius, height, color, alpha)
-	table.insert(self.list, { k = "cone", p = cfList(cf), s = { round(radius), round(height), round(radius) }, c = hex(color), a = round(alpha), m = "neon" })
+	table.insert(self.list, { k = "cone", p = cfList(cf), s = { round(radius), round(height), round(radius) }, c = hex(color), a = round(alpha), m = if plan.studio then "flat" else "neon" })
 end
 function Recorder:ring(cf, radius, inner, color, alpha, arc)
 	table.insert(self.list, { k = "ring", p = cfList(cf), r = round(radius), i = round(inner), c = hex(color), a = round(alpha), arc = math.floor(arc) })
@@ -78,7 +83,7 @@ function Recorder:sheet(cf, width, height, colors, alpha, from, to)
 		local x = f * (#colors - 1)
 		local k = math.min(math.floor(x), math.max(#colors - 2, 0))
 		local color = colors[k + 1]:Lerp(colors[k + 2] or colors[k + 1], x - k)
-		self:shape("box", cf * CFrame.new(0, height * (f - 0.5), 0), Vector3.new(width, height * (to - from) / n, 0.1), color, alpha, "neon")
+		self:shape("box", cf * CFrame.new(0, height * (f - 0.5), 0), Vector3.new(width, height * (to - from) / n, 0.1), color, alpha, if plan.studio then "flat" else "neon")
 	end
 end
 local function stops(colors)
@@ -199,7 +204,7 @@ end
 function Recorder:light(at, color, range, power)
 	if #self.lamps < 8 then
 		power = Canvas.soften(color, power)
-		local lamp = { k = "light", p = { round(at.X), round(at.Y), round(at.Z) }, c = hex(color), r = math.min(range, 60), power = power }
+		local lamp = { k = "light", p = { round(at.X), round(at.Y), round(at.Z) }, c = hex(if plan.studio then Canvas.tint(color) else color), r = math.min(range, 60), power = power }
 		table.insert(self.lamps, lamp)
 		table.insert(self.list, lamp)
 		self.power += power
@@ -209,7 +214,7 @@ end
 function Recorder:finish()
 	local level = Canvas.level(self.power)
 	for _, lamp in self.lamps do
-		lamp.power = round(lamp.power * level)
+		lamp.power = round(lamp.power * level * (if plan.studio then Canvas.Lamp else 1))
 	end
 end
 
@@ -228,10 +233,11 @@ local function rigid(sheet, coats)
 	for _, s in sheet.shapes do
 		if s.d <= detail then
 			local color = sheet.colors[s.color] or Color3.fromHex(s.color)
-			table.insert(shapes, { k = s.kind, s = { s.size.X, s.size.Y, s.size.Z }, p = cfList(world[s.bone] * s.offset), c = hex(color), m = s.mat, a = s.a })
+			table.insert(shapes, { k = s.kind, s = { s.size.X, s.size.Y, s.size.Z }, p = cfList(world[s.bone] * s.offset), c = painted(color, s.mat), m = s.mat, a = s.a })
 			for name, coat in coats or {} do
 				local p = coat[s.color]
-				table.insert(themes[name], { if p then hex(p.color) else hex(color), if p and p.neon then "neon" else s.mat })
+				local mat = if p and p.neon then "neon" else s.mat
+				table.insert(themes[name], { painted(if p then p.color else color, mat), mat })
 			end
 		end
 	end
@@ -273,7 +279,7 @@ local function mover(sheet, scale)
 	for i, s in sheet.shapes do
 		if s.d <= detail then
 			local color = sheet.colors[s.color] or Color3.fromHex(s.color)
-			table.insert(scene.shapes, { k = s.kind, s = { s.size.X * k, s.size.Y * k, s.size.Z * k }, c = hex(color), m = s.mat, a = s.a, o = if s.line then 1 else 0 })
+			table.insert(scene.shapes, { k = s.kind, s = { s.size.X * k, s.size.Y * k, s.size.Z * k }, c = painted(color, s.mat), m = s.mat, a = s.a, o = if s.line then 1 else 0 })
 			table.insert(m.map, i)
 		end
 	end
@@ -526,7 +532,7 @@ local function capture()
 			if who.colour < 1 and s.mat ~= "neon" then
 				local full = sheet.colors[s.color] or Color3.fromHex(s.color)
 				local blank = who.shade or sheet.blank[s.color] or Kit.Sheet.drain(full)
-				table.insert(frame.col, { who.first + n - 1, hex(blank:Lerp(full, who.colour)) })
+				table.insert(frame.col, { who.first + n - 1, painted(blank:Lerp(full, who.colour), s.mat) })
 			end
 		end
 		if who.power > 0 then
@@ -547,6 +553,11 @@ local function capture()
 	local m = show.mood
 	local contrast, saturation = show:picture()
 	frame.env = { ambient = hex(m.ambient), sun = hex(m.sun), sunPower = round(m.sunPower), back = hex(m.back), near = Show.Near, far = round(m.far), bloom = round(m.bloom), contrast = round(contrast), saturation = round(saturation), tint = hex(m.tint) }
+	if plan.studio then
+		scene.studio = true
+		local l = Canvas.lighting(m)
+		frame.env.studio = { ambient = hex(l.ambient), brightness = l.brightness, top = hex(l.top), fog = hex(l.fog), wall = hex(l.wall), bloom = l.bloom, from = l.from }
+	end
 	local p = pen()
 	if show.phase ~= "lay" then
 		Card.draw(p, show, card)
