@@ -21,20 +21,32 @@ done
 for path in trailer/source/{out,shots,npm}/ tools/lune/director.luau; do
   grep -qxF "$path" .git/info/exclude 2>/dev/null || echo "$path" >> .git/info/exclude
 done
+python3 -c "import cv2" 2>/dev/null || python3 -m pip install -q opencv-python-headless 2>/dev/null || python3 -m pip install -q --break-system-packages opencv-python-headless # the cutting tools need it
 mkdir -p trailer/source/{shots/eyes,npm,out/final/log,out/final/lock,out/saved} dist out/world
 cp trailer/source/tools/director.luau tools/lune/
 [ ! -f trailer/source/bpn17/director.luau ] || cp trailer/source/bpn17/director.luau tools/lune/ # the newer one, it can do all the older one can
 [ -f trailer/source/out/queue.txt ] || cp trailer/source/queue.txt trailer/source/out/
 
-echo "building the game and its six lands"
+echo "building the game and its lands by day, evening and night"
 rojo build default.project.json -o dist/game.rbxl >/dev/null
 lune run tools/world/bake dist/game.rbxl | tail -1
-for land in chimewick paperwood kilnDeep saltstair kiteReach mirrorwinter; do
-  lune run tools/world/look $land out/world/$land.json 100 4 sunset 20 0.1 >/dev/null
-done
+look() { # chimewick, chimewick_evening, chimewick_night: the same land in another light
+  light=sunset
+  case $1 in *_night) light=night ;; *_evening) light=evening ;; esac
+  lune run tools/world/look "${1%_*}" "out/world/$1.json" 100 4 $light 20 0.1 >/dev/null
+}
+export -f look
+{
+  printf '%s\n' chimewick paperwood kilnDeep saltstair kiteReach mirrorwinter
+  grep -rhoE '"world": *"[A-Za-z_]+"' trailer/source/specs | cut -d'"' -f4 | grep -v '^hill' # the training hill (shots train, aura) comes with the pictures
+} | sort -u | xargs -P "$(nproc)" -I{} bash -c 'look {}'
+
+echo "drawing the words"
+node /home/claude/trailer/tools/words.cjs trailer/source/words/list.json | tail -1
 
 if [ -n "$PICTURES" ]; then
   for shot in "$PICTURES"/*.tar; do tar xf "$shot" -C trailer/source/out/final; done
+  [ ! -d "$PICTURES/../words" ] || cp -r "$PICTURES/../words/." trailer/source/words/ # the title is not in list.json
   echo "$(ls trailer/source/out/final | grep -vcx 'log\|lock') shots unpacked"
 fi
 echo "ready. Try it: cd /home/claude/trailer && tools/run.sh hook && tools/peek.sh hook 0,40,80 (the sheet is out/hook.jpg)"

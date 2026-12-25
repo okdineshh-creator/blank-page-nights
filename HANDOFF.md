@@ -8,8 +8,8 @@ A Roblox game, up to 20 players on a server. The Unwriter has wiped the colour o
 ## 2. Where it stands
 - **Version 16.5** is the newest place file: `play/BlankPageNights-v16.5.rbxl`. What is new in it, and in the versions before: `play/LOAD-INTO-STUDIO.md`. All 36 tests pass. In the real Studio the version before it ran from the start to the first boss without a red or yellow line, the rest is in `handoff/OPEN.md`.
 - The code here can be newer than that file. The version it will become stands in `Config.Version`.
-- **Being published.** The first account began at 09:37 IST on 25 December, the owner wants it live. Ask them for the link before you publish anything, the steps are in `play/PUBLISH-STEPS.md`.
-- The trailer is written as one list of 165 cuts, its last pictures and its sound are being finished (`trailer/STATE.md`). The ten devils are at number three, nine of their ten books are done.
+- **On Roblox, still private,** since 25 December, 09:49 IST: https://www.roblox.com/games/94205355160193 . The owner wants it live. Publish new versions over this game, never as a second one. What is left to do: `handoff/OPEN.md`, section 1.
+- The trailer is finished, 46.8 seconds with sound, and waits for the owner's opinion (`trailer/STATE.md`). The ten devils are at number three, nine of their ten books are done.
 
 ## 3. The first hour
 ```bash
@@ -56,7 +56,7 @@ Then read, in this order: `handoff/WISHES.md` (what the owner wants, newest wins
 Sixteen sessions built this side by side, each with its own files. Good parts to give to separate sessions now:
 1. **Publish:** test in Studio, private publish, check the real game (`handoff/OPEN.md`, section 1).
 2. **Fight code:** faults first, new versions, tests. It is the only one that raises the version number.
-3. **Trailer:** the missing shots, cut, sound.
+3. **Trailer:** what the owner wants changed, and a second film for the Roblox page.
 4. **Devils:** 03 to 10, one after the other.
 5. **Beasts, first update:** the 14 new ones. Not before launch.
 
@@ -65,7 +65,7 @@ Each session works on its own branch, in its own files, in small commits with a 
 ## 7. What is not in Git
 | What | Where |
 |---|---|
-| Films (`.mp4`), finished pictures of the trailer | in `Blank-Page-Nights-handoff.zip`, which the owner adds to the project as a file. Without it: `docs/SETUP.md`, chapter 5, draws them again, and `bash handoff/extra/trailer-setup.sh` prepares the trailer's tools |
+| Films (`.mp4`), finished pictures of the trailer | films in `Blank-Page-Nights-handoff.zip`, pictures in `Blank-Page-Nights-trailer-parts.zip`, which the owner adds to the project as files. Without them: `docs/SETUP.md`, chapter 5, draws them again, and `bash handoff/extra/trailer-setup.sh` prepares the trailer's tools |
 | The owner's 30 devil videos | on the owner's Mac, Desktop, folder "All animations (DEVIL)" |
 | The owner's two pictures "All ten kids" and "All ten adults", and the clip for the trailer teaser | with the owner. Ask for them when you build devil 03 or the teaser |
 | Older place files, sounds packed as zip | not needed |
