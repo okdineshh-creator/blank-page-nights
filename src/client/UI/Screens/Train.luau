@@ -1,6 +1,7 @@
 --!strict
--- Power Level Grinding. Right page: the stations of one level, four free ones, three for a little Robux and the golden one,
--- each with its number as large as it gets. Left page: the chosen one, what it earns and finds, and one button.
+-- Power Level Grinding. Right page: the stations of one level, four free ones above, below them three for a little Robux and
+-- the golden one, each with its number as large as it gets. Left page: the chosen one, the power it earns, what it finds, and
+-- one button.
 -- Numbers come from Rules/Yard, the words on the signs from Parts/Posts.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
@@ -49,11 +50,11 @@ end
 
 -- ───────────── left page: the chosen station ─────────────
 -- whoever fights for you there runs against the number again and again
-local function scene(panel: Frame, inner: any, view: any, row: Posts.Row, tall: number)
-	local magic, size, now = Posts.look(row).magic, tall * 0.9, Posts.using(view, row)
+local function scene(panel: Frame, inner: any, view: any, row: Posts.Row, wide: number, tall: number)
+	local magic, size, now = Posts.look(row).magic, math.min(tall * 0.9, wide * 0.52), Posts.using(view, row)
 	local words = Posts.times(row)
-	local big = math.min(tall * 0.5, tall * 2.1 / #words)
-	local number = Page.loud(panel, "number", big, words, if now then C.goldPale else C.white, { Size = at(0.62, 0, 0, tall * 0.5), Position = UDim2.fromScale(0.68, 0.38), AnchorPoint = MIDDLE, TextXAlignment = CENTER, ZIndex = 3, Name = "Times" })
+	local big = math.min(tall * 0.5, wide * 0.94 / #words)
+	local number = Page.loud(panel, "number", big, words, if now then C.goldPale else C.white, { Size = at(0.62, 0, 0, tall * 0.5), Position = UDim2.fromScale(0.7, 0.38), AnchorPoint = MIDDLE, TextXAlignment = CENTER, ZIndex = 3, Name = "Times" })
 	Motion.pop(number, 1.2)
 	local fighter = Make.box(panel, at(0, size, 0, size), UDim2.fromScale(0.24, 0.42), { AnchorPoint = MIDDLE, Name = "Fighter", ZIndex = 2 })
 	local beast = Content.beast[view.beast]
@@ -95,8 +96,13 @@ local function earns(page: Frame, view: any, api: any, row: Posts.Row, y: number
 		local box = Plate.panel(parent, if i == 3 then UDim2.fromScale(1, 1) else at(0, each, 0, h), if i == 3 then UDim2.new() else at(0, Page.pad + (i - 1) * (each + gap), 0, y), fill, 1.6)
 		box.Name = word
 		Page.loud(box, "label", math.min(small, each / #word / 0.44), word, C.parchment, { Size = at(1, 0, 0, small + 1), Position = at(0, 7, 0.5, -small - (if roomy then 9 else 6)) })
-		local letters = math.min(big, each / #text / 0.5)
-		return Page.loud(box, "number", letters, text, color, { Size = at(1, 0, 0, big), Position = at(0, 7, 0.5, -5) })
+		-- the burning stone stands before every number that is power
+		local stone = if i < 3 then big * 0.86 else 0
+		local letters = math.min(big, (each - stone - 12) / #text / 0.5)
+		if i < 3 then
+			Icon.draw(box, "power", stone, C.gold, C.ink).Position = at(0, 4, 0.5, -5 + (big - stone) / 2)
+		end
+		return Page.loud(box, "number", letters, text, color, { Size = at(1, 0, 0, big), Position = at(0, 7 + stone, 0.5, -5) })
 	end
 	cell(1, "Every minute", "+" .. Fmt.number(rate), C.goldPale, magic.deep, page)
 	local sum = if here then now.earned or 0 else rate * 60
@@ -111,7 +117,7 @@ local function earns(page: Frame, view: any, api: any, row: Posts.Row, y: number
 	end, nil, "ui.page")
 	b.Name = "Details"
 	local found = if here and now.found then now.found.n else 0
-	cell(3, if found > 0 then "Emblems found" else "Finds mostly", if found > 0 then tostring(found) else `Rank {rank.name}`, if found > 0 then C.white else rank.color, C.ink, b)
+	cell(3, if found > 0 then "Emblems" else "Finds mostly", if found > 0 then tostring(found) else `Rank {rank.name}`, if found > 0 then C.white else rank.color, C.ink, b)
 	local info = Icon.draw(b, "info", if roomy then 22 else 15, C.goldPale, C.ink)
 	info.AnchorPoint, info.Position, info.ZIndex = Vector2.new(1, 0), at(1, -6, 0, 6), 5
 end
@@ -148,7 +154,7 @@ local function left(page: Frame, spread: any, inner: any, api: any, row: Posts.R
 	local tall = h - buttonH - infoH - trainH - 3 * gap
 	local place = if row.kind == "rebirth" then `Rebirth {row.rebirth}` else `Level {row.level}`
 	local panel = Page.picture(page, roomy, w, tall, look.magic, Posts.name(row), if row.price then `{place}, yours forever` else place)
-	scene(panel, inner, view, row, tall)
+	scene(panel, inner, view, row, w, tall)
 	warmth(panel, view, row, roomy)
 	local y = pad + tall + gap
 	earns(page, view, api, row, y, w, infoH, roomy)
@@ -235,9 +241,15 @@ function Train.build(spread: any, clean: any, api: any, detail: any?)
 	local list = groups(State.view)
 	local open, chosen = 1, list[1].rows[1]
 	local wanted = if type(detail) == "string" then detail elseif State.view.training then State.view.training.target else nil
+	local here = false -- does it stand there now?
+	for _, group in list do
+		for _, row in group.rows do
+			here = here or row.id == wanted
+		end
+	end
 	for i, group in list do
 		for _, row in group.rows do
-			if row.id == wanted or (wanted == nil and row.open and row.times >= chosen.times) then
+			if row.id == wanted or (not here and row.open and row.times >= chosen.times) then
 				open, chosen = i, row
 			end
 		end
@@ -267,7 +279,7 @@ function Train.build(spread: any, clean: any, api: any, detail: any?)
 		end)
 		local gap = if roomy then 9 else 6
 		local from = top + size + gap
-		local across = if #group.rows > 4 then 4 else 2
+		local across = if #group.rows > 4 then 4 else math.min(2, #group.rows)
 		local rows = math.ceil(#group.rows / across)
 		local cw, ch = (w - gap * (across - 1)) / across, (h + pad - from - gap * (rows - 1)) / rows
 		for i, row in group.rows do

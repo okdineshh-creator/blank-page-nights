@@ -41,12 +41,19 @@ function Posts.times(row: Row): string
 	return Fmt.number(row.times) .. "x"
 end
 
--- which six levels the player looks at, nil = the newest ones
+-- which levels the player looks at, nil = the newest ones
 local function round(): any
 	return Players.LocalPlayer:GetAttribute("Courts")
 end
+-- every station the player has reached
 function Posts.all(view: any): { Row }
-	return Yard.stations(view, round())
+	local list: { Row } = {}
+	for _, row in Yard.stations(view, round()) do
+		if Yard.seen(view, row) then
+			table.insert(list, row)
+		end
+	end
+	return list
 end
 function Posts.get(view: any, id: string): Row?
 	return Yard.get(view, id)
@@ -62,6 +69,18 @@ end
 -- can it be bought now? Its level has to be open, and Roblox has to know the item
 function Posts.sells(view: any, row: Row): boolean
 	return row.item ~= nil and not row.owned and row.level <= Levels.top(view) and view.sale ~= nil and view.sale[row.item] == true
+end
+
+-- the word on the sign over a station: free, its price, yours, what it waits for, or what it earns you now
+function Posts.tag(view: any, row: Row): (string, Color3)
+	if Posts.using(view, row) then
+		return Posts.state(view, row)
+	elseif row.open then
+		return if row.price then "Yours" elseif row.kind == "rebirth" then `Rebirth {row.rebirth}` else "Free", if row.price then C.gold else C.easy
+	elseif row.price then
+		return if Posts.sells(view, row) then Price.word(row.price) else `{row.price} Robux`, C.white
+	end
+	return row.need, C.oldPage
 end
 
 -- the short word below the number, and its colour: what it earns now, what it costs, or what it waits for. "" = go in

@@ -48,26 +48,35 @@ Scenes.powerSign = { play = function(stage)
 	return { bare = true }
 end }
 
--- the sign over a barrier where it hangs in the world: from the start of a level, and from the middle of the first fight
-local function wallSign(camera, picture, wall, power)
+-- the sign on a barrier where it hangs in the world, with everything else that is on the screen then. The camera stands where
+-- the real game has it, behind the player and looking 22 degrees down: at the start of a level, in front of the first barrier,
+-- in the middle of the first fight and at its end
+local function wallSign(name, z, under, wall, power, tilt)
 	return { play = function(stage)
-		local Fit, Make, Walls = stage.need("UI/Parts/Fit"), stage.need("UI/Parts/Make"), stage.need("UI/Screens/Walls")
+		local Fit, Make, Walls, Guide = stage.need("UI/Parts/Fit"), stage.need("UI/Parts/Make"), stage.need("UI/Screens/Walls"), stage.need("UI/Screens/Guide")
 		local V3, UDim2 = stage.roblox.Vector3, stage.roblox.UDim2
-		stage.State.play("early")
+		Scenes[under].play(stage)
+		stage.run(1.2)
 		local gui = Fit.layer("Signs", 1, true)
-		local cam = stage.roblox.CFrame.lookAt(V3.new(table.unpack(camera[1])), V3.new(table.unpack(camera[2])))
+		local down = math.rad(tilt or 21.7)
+		local eye = stage.roblox.CFrame.lookAt(V3.new(0, 12.3, z), V3.new(0, 12.3 - math.sin(down), z - math.cos(down)))
+		local high = stage.size.h / Fit.unit
+		local roof = math.max(if under == "town" or under == "guideWalk" then 8 else 68, Guide.bottom() + 4)
+		local place, size, words = Walls.hang(wall, eye, 70, high, roof)
+		local p = eye:PointToObjectSpace(place)
 		local zoom = stage.size.h / 2 / math.tan(math.rad(35))
-		local far = math.sqrt((wall.x - camera[1][1]) ^ 2 + (wall.z - camera[1][3]) ^ 2)
-		local p = cam:PointToObjectSpace(V3.new(wall.x, Walls.high(wall, far), wall.z))
 		local box = Make.box(gui, Fit.at(0, 380, 0, 140), UDim2.fromOffset(stage.size.w / 2 + p.X / -p.Z * zoom, stage.size.h / 2 - p.Y / -p.Z * zoom), { AnchorPoint = stage.roblox.Vector2.new(0.5, 1) })
-		Make.new("UIScale", box, { Scale = Walls.size(far) })
-		Walls.draw(box, wall, power)
-		return { settle = 0.6, world = { element = "sound", colour = 0.8, backdrop = `out/world/chimewick-evening-{picture}.jpg` } }
+		Make.new("UIScale", box, { Scale = size })
+		Walls.words(Walls.draw(box, wall, power), words)
+		local screen = if stage.size.h < 420 then "phone" elseif stage.size.h < 500 then "studio" else "desk"
+		return { settle = 0.6, world = { element = "sound", colour = 0.8, backdrop = `out/world/real-{screen}-{name}.jpg` } }
 	end }
 end
-Scenes.wallFirst = wallSign({ { 0, 11.5, 96 }, { 0, 12, 40 } }, "arrive", { x = 0, z = 15, height = 34, recommended = 1250 }, 1000)
-Scenes.wallNext = wallSign({ { 0, 14, -8 }, { 6, 17, -90 } }, "fight", { x = 0, z = -117.5, height = 15, recommended = 2700 }, 3900)
-Scenes.wallBoss = wallSign({ { 0, 14, -8 }, { 6, 17, -90 } }, "fight", { x = 0, z = -117.5, height = 15, recommended = 18400, boss = "any" }, 3900)
+local FIRST, NEXT = { x = 0, z = 15, height = 34, recommended = 1250 }, { x = 0, z = -117.5, height = 15, recommended = 2700 }
+Scenes.wallFirst = wallSign("start", 58.5, "town", FIRST, 1000)
+Scenes.wallNear = wallSign("near", 40.5, "town", FIRST, 1000)
+Scenes.wallNext = wallSign("next", -43.5, "wave", NEXT, 3900)
+Scenes.wallBoss = wallSign("close", -85, "wave", { x = 0, z = -117.5, height = 15, recommended = 18400, boss = "any" }, 3900)
 
 -- the pieces of loot and the signs of the loop, large
 Scenes.loot = { play = function(stage)
@@ -200,7 +209,7 @@ end }
 -- later: a beast trains while its owner looks around
 Scenes.townMid = { play = function(stage)
 	stage.State.play("mid")
-	stage.State.set({ training = { target = "L1S3", beast = "drownlight", since = 1.8e9, rate = 2640, earned = 48210, heat = 5, found = { n = 7, id = "gear" } } })
+	stage.State.set({ training = { target = "L9S1", beast = "drownlight", since = 1.8e9, rate = 2640, earned = 48210, heat = 5, found = { n = 7, id = "gear" } } })
 	stage.UI.start()
 	return { settle = 1, world = { element = "sound", colour = 0.8 } }
 end }
@@ -406,6 +415,7 @@ end
 local BROUGHT = { { id = "scrap", n = 6 }, { id = "shard", n = 11 }, { id = "gear", n = 7 }, { id = "bone", n = 3 }, { id = "feather", n = 1 }, { id = "glassFang", n = 1 } }
 Scenes.fell = over("mid", { how = "fell", level = 9, index = 5, recommended = 91000, power = 1240, ink = 8600, seconds = 412, things = BROUGHT }, 2.4)
 Scenes.fellNew = over("early", { how = "fell", level = 1, index = 2, recommended = 2700, power = 14, ink = 40, seconds = 60, things = {} }, 1.4)
+Scenes.fellBoss = over("mid", { how = "fell", level = 9, index = 4, boss = "mid", recommended = 5200, power = 14, ink = 40, seconds = 60, things = BROUGHT }, 2.4) -- strong enough, but never dodged
 Scenes.homeSafe = over("mid", { how = "home", level = 9, index = 5, power = 1240, ink = 8600, seconds = 412, things = BROUGHT }, 1.6, 0.6)
 Scenes.homeEmpty = over("early", { how = "home", level = 1, index = 2, power = 14, ink = 40, seconds = 60, things = {} }, 1.6, 0.6)
 -- the tutorial
@@ -801,19 +811,20 @@ local function grind(detail, patch)
 		return { settle = 0.7, world = { element = "sound", colour = 0.8 } }
 	end }
 end
-Scenes.trainOn = grind(nil, { training = { target = "L1S3", beast = "drownlight", since = 1.8e9, rate = 2640, earned = 48210, heat = 5, found = { n = 7, id = "gear" } } })
+Scenes.trainOn = grind(nil, { training = { target = "L5S3", beast = "drownlight", since = 1.8e9, rate = 2640, earned = 48210, heat = 5, found = { n = 7, id = "gear" } } })
 Scenes.chancesStation = { play = function(stage)
 	stage.State.play("mid")
 	stage.State.set({ rebirths = 0 })
 	stage.UI.start()
 	stage.run(0.3)
-	stage.UI.open("chances", "station:L2P")
+	stage.UI.open("chances", "station:L5P")
 	stage.run(1)
 	return { settle = 0.7, world = { element = "sound", colour = 0.8 } }
 end }
-Scenes.trainBuy = grind("L2P")
-Scenes.trainShut = grind("L5S1", { level = 3 })
-Scenes.trainRebirth = grind("R2")
+Scenes.trainBuy = grind("L5P")
+Scenes.trainShut = grind("L4S4", { level = 4 })
+Scenes.trainRebirth = grind("R2", { rebirths = 2 })
+Scenes.trainNew = page("train", "early")
 Scenes.book = page("book", "mid")
 Scenes.bookEarly = page("book", "early", nil, "blankBook")
 Scenes.bookLate = page("book", "late", nil, "matchbook")
@@ -960,45 +971,52 @@ Scenes.places = { play = function(stage)
 	return { world = "town", settle = 0.6 }
 end }
 
--- the same signs where they really stand, over the first steps of the grinding hill. The picture behind comes from
--- tools/world/look and shoot.js with the camera below
-local function hill(camera, name)
+-- the same signs where they really stand, over the first steps of the grinding hill. The camera stands behind the player as in
+-- the game: in front of the hill, and on its first step. The stations themselves are built by Controllers/Stands, not here
+local function hill(name, x, z, h)
 	return { play = function(stage)
 		local Fit, Make = stage.need("UI/Parts/Fit"), stage.need("UI/Parts/Make")
 		local Places, Posts = stage.need("UI/Screens/Places"), stage.need("UI/Parts/Posts")
 		local V3, UDim2 = stage.roblox.Vector3, stage.roblox.UDim2
-		stage.State.play("mid")
-		stage.State.set({ rebirths = 0, waves = 40, training = { target = "L1S4", rate = 2640, earned = 48210, heat = 5 } })
+		stage.State.play("early")
+		stage.State.set({ waves = 40 })
+		stage.UI.start()
+		stage.run(1.2)
 		local gui = Fit.layer("Signs", 1, true)
-		local cam = stage.roblox.CFrame.lookAt(V3.new(table.unpack(camera[1])), V3.new(table.unpack(camera[2])))
+		local down = math.rad(21.7)
+		local cam = stage.roblox.CFrame.lookAt(V3.new(x, h, z), V3.new(x + math.cos(down), h - math.sin(down), z))
 		local zoom = stage.size.h / 2 / math.tan(math.rad(35))
-		local row = { 16, 30, 44, 58, -58, -44, -30, -16 } -- as in src/world/Grinding
+		local rows = { { 46, 18, -18, -46 }, { 57, 32, -32, -57 } } -- as in src/world/Grinding
 		local signs, posts = {}, {}
-		for i = 1, 16 do
-			local post = Posts.at(stage.State.view, string.format("Station%02d", i))
-			local step = (i - 1) // 8
-			local p = cam:PointToObjectSpace(V3.new(121 + step * 22, 15 + step * 7, 84 - row[(i - 1) % 8 + 1]))
-			if post and p.Z < -8 and -p.Z < 120 then
-				local one = {
-					x = stage.size.w / 2 + p.X / -p.Z * zoom, y = stage.size.h / 2 - p.Y / -p.Z * zoom, far = p.Magnitude,
-					word = Posts.times(post), big = Places.letters(post, step > 0),
-				}
+		for i = 1, 8 do
+			local post, step = Posts.at(stage.State.view, string.format("Station%02d", i)), (i - 1) // 4
+			local function see(at)
+				local p = cam:PointToObjectSpace(at)
+				return V3.new(stage.size.w / 2 + p.X / -p.Z * zoom, stage.size.h / 2 - p.Y / -p.Z * zoom, -p.Z)
+			end
+			local spot = V3.new(121 + step * 22, (step + 1) * 7, 84 - rows[step + 1][(i - 1) % 4 + 1])
+			local far = (spot - cam.Position).Magnitude
+			local lift = Places.hang(spot, V3.new(8, if post.price then 15 else 12, 0), true, Places.near(far), see)
+			local p = see(spot + lift)
+			if p.Z > 4 then
+				local one = { x = p.X, y = p.Y, far = far, word = Posts.times(post), big = Places.letters(post) }
 				table.insert(signs, one)
-				posts[one] = { post = post, quiet = step > 0 }
+				posts[one] = post
 			end
 		end
 		for one, how in Places.arrange(signs, stage.roblox.Vector2.new(0, 0)) do
 			if how ~= "none" then
 				local box = Make.box(gui, Fit.at(0, 230, 0, 124), UDim2.fromOffset(one.x, one.y), { AnchorPoint = stage.roblox.Vector2.new(0.5, 0.5), ZIndex = 200 - math.floor(one.far) })
-				Make.new("UIScale", box, { Scale = math.clamp(24 / one.far, 0.3, 1) })
-				Places.station(box, stage.State.view, posts[one].post, posts[one].quiet)
+				Make.new("UIScale", box, { Scale = Places.near(one.far) })
+				Places.station(box, stage.State.view, posts[one])
 			end
 		end
-		return { settle = 0.6, world = { element = "sound", colour = 0.8, backdrop = `out/world/hill-{name}.jpg` } }
+		local screen = if stage.size.h < 420 then "phone" else "desk"
+		return { settle = 0.6, world = { element = "sound", colour = 0.8, backdrop = `out/world/real-{screen}-{name}.jpg` } }
 	end }
 end
-Scenes.hillRow = hill({ { 99, 22, 82 }, { 128, 11, 86 } }, "row")
-Scenes.hillSide = hill({ { 104, 17, 74 }, { 126, 12, 100 } }, "side")
+Scenes.hillRow = hill("hillFront", 80, 84, 12.3)
+Scenes.hillSide = hill("hillStep", 104, 72, 19.3)
 
 -- the signs of the town from where a new player arrives, and from the middle to both sides
 local PLACES = {
@@ -1136,7 +1154,7 @@ Scenes.filmSkills = filmed("skills", "mid", 2.8, { { 1.1, function(stage)
 	stage.State.set({ skills = { basic = 6, skill1 = 4, skill2 = 1, burst = 3 }, ink = 48010 })
 end } })
 Scenes.filmTrain = filmed("train", "mid", 3, {}, function(stage)
-	stage.State.set({ training = { target = "L1S3", beast = "drownlight", since = 1.8e9, rate = 2640, earned = 48210, heat = 5, found = { n = 7, id = "gear" } } })
+	stage.State.set({ training = { target = "L9S1", beast = "drownlight", since = 1.8e9, rate = 2640, earned = 48210, heat = 5, found = { n = 7, id = "gear" } } })
 end)
 Scenes.filmGate = { play = function(stage)
 	local out = Scenes.gate.play(stage)

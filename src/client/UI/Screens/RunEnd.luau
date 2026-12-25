@@ -156,12 +156,21 @@ local function fell(gui: ScreenGui, e: any, api: any, close: () -> ())
 	local ways = Make.box(box, at(1, 0, 0, low - top), at(0, 0, 0, top), { Name = "Ways" })
 	local each = (w - 24) / 3
 	local n = if view then Loot.count(view.loot) else 0
-	way(ways, 1, each, low - top, "train", E.earth, "Train", "Gain power on the hill", go(function()
+	-- strong enough for this boss and still beaten: then it was the marks on the ground, and that comes before all training
+	local marks = e.boss ~= nil and view ~= nil and view.power >= (e.recommended or 0) * 0.9
+	if marks then
+		way(ways, 1, each, low - top, "dodge", E.air, "Dodge", "Leave the red marks", go(function()
+			api.fight(e.level)
+		end))
+	end
+	way(ways, if marks then 2 else 1, each, low - top, "train", E.earth, "Train", "Gain power on the hill", go(function()
 		api.visit("grind")
 	end))
-	way(ways, 2, each, low - top, "sell", E.paper, "Sell", if n > 0 then `{pieces(n)} in your chest` else "Loot buys skills", go(function()
-		api.open("loot")
-	end))
+	if not marks then
+		way(ways, 2, each, low - top, "sell", E.paper, "Sell", if n > 0 then `{pieces(n)} in your chest` else "Loot buys skills", go(function()
+			api.open("loot")
+		end))
+	end
 	way(ways, 3, each, low - top, "forge", E.fire, "Forge", if view and Ready.of(view).forge then "Ready for a beast" else "A stronger beast", go(function()
 		api.open("forge")
 	end))

@@ -146,7 +146,8 @@ end
 
 -- "< Level 2 >": the name of what lies open, with an arrow to the one before and the one after. step(-1 or 1)
 function Page.turner(parent: Instance, words: string, x: number, y: number, width: number, size: number, color: Color3, back: boolean, on: boolean, step: (number) -> ())
-	for i, side in { "left", "right" } do
+	local sides: { string } = if back or on then { "left", "right" } else {} -- a single leaf needs no arrows
+	for i, side in sides do
 		local b = Button.color(parent, "", at(0, size, 0, size), at(0, if i == 1 then x else x + width - size, 0, y), color, function()
 			step(if i == 1 then -1 else 1)
 		end, { sound = "ui.page" })
