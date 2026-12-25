@@ -30,8 +30,13 @@ There is **no XP and no character level** any more. Until the screens are change
 5. **Fall: the run is over. The bag is lost, and so are the place in the level and the run bonus.** Power, beasts, books, ink and opened levels stay. Three seconds later you stand in the lobby.
 6. **Run bonus:** every new wave in a run adds 4% power gain, ink and loot luck, up to 100%. It is gone when the run ends. That is the reason to push on instead of going home after every wave.
 
-## Enemies follow the player
-`Rules/Adapt.times(recommended, power, book, falls)` multiplies the strength of a round. Far ahead of the asked power the enemies get a little tougher (never as much as the player is ahead, a beast counts less than the book, so devils stay far ahead), and every fall in the same round makes it easier until it is won. The asked power on the wall does not change.
+## Enemies have a fixed strength
+`Rules/Adapt.times(recommended, power, falls)` multiplies the strength of a round. It never makes a round harder: whoever grows feels it. Somebody weaker than asked meets softer enemies, and every fall in the same round makes it easier until it is won. The asked power on the wall does not change.
+
+## The speed run
+Whoever has at least `Config.Race.ahead` (4) times the power the next round asks for does not stop at walls any more (`Rules/Race`, `Runs.races`): book and beast burst the wall with one blow, the player dashes into the next circle, the enemies stand there already, and what a blow has left over goes on to the next enemy. It goes on from level to level, the bag comes along, a full bag stops nobody and no card or page opens. A small clock shows the seconds and the waves. The events `gate` and `round` carry `race = { from, waves, x, z }` as long as it lasts, `raced { waves, seconds, level }` ends it. It ends by itself where a round is a fight again. Whoever does not want it turns "Speed run" off in the settings. Going home in a race keeps the bag.
+
+**With a devil out** a round is always fought with at least that much power (`strength` in `Systems/Runs`), so every open level is won like that. The number everybody sees does not change.
 
 Whoever walks back out through the first gate before any fight is simply in the lobby again.
 

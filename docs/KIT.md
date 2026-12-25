@@ -88,8 +88,9 @@ Studio shows neon about half again as bright as its colour, so light colours tur
 | `tools/ingame.sh robe all 1,6,10 front,back,run,dash,cast` | The robe: clans, ranks, views. `fine=1` is what others look like from afar |
 | `tools/ingame.sh cape saltHerons 6 film` | The cape on the test course: stand, walk, run, turn round, dash, stop, jump, spin. `close` = near the camera, numbers instead of `film` = stills at these seconds, `on=1,-11,280` = on the finished map |
 | `tools/battle.sh bond=4 rank=7 seconds=37` | A whole fight on the finished map with the screens and the game's own sounds. Without sound files it stays silent |
+| `tools/battle.sh play=first seconds=58.5` | The first minute of a new player: grimoire, first fight, clan, forge, first barrier, first wave. It does what `tests/first.luau` does, so change the steps there (`tools/lune/newcomer.luau` only adds the fingers) |
 | `tools/ingame.sh party 4,6,8,10 film` | Four players, one of each clan, on the finished square. First `lune run tools/world/look chimewick out/world/evening.json 100 0 sunset` |
 | `tools/ingame.sh many` | How long a frame takes with 24 knights |
 | `tools/fight.sh stills="2 5 9 12"` | **The real game**: server, phone and screens with a test player. Without `stills` it makes a film |
 
-A film of the real game takes about seven minutes for 20 seconds, stills about one minute. `KEEP=1` uses the last build again. The settings are at the top of `tools/lune/fight.luau`.
+A film of the real game takes about seven minutes for 20 seconds, stills about one minute. `tools/battle.sh` records with three machines at once: 5 minutes for a film of one minute, then about 25 minutes for drawing it. The same settings and `seed` give the same film, so a moment can be looked at first with `stills=`. `KEEP=1` uses the last build again. The settings are at the top of `tools/lune/fight.luau`.
