@@ -62,12 +62,13 @@ local function wallSign(name, z, under, wall, power, tilt)
 		local eye = stage.roblox.CFrame.lookAt(V3.new(0, 12.3, z), V3.new(0, 12.3 - math.sin(down), z - math.cos(down)))
 		local high = stage.size.h / Fit.unit
 		local roof = math.max(if under == "town" or under == "guideWalk" then 8 else 68, Guide.bottom() + 4)
-		local place, size, words = Walls.hang(wall, eye, 70, high, roof)
+		local place, size, words, fits = Walls.hang(wall, eye, 70, high, roof, under == "wave")
 		local p = eye:PointToObjectSpace(place)
 		local zoom = stage.size.h / 2 / math.tan(math.rad(35))
 		local box = Make.box(gui, Fit.at(0, 380, 0, 140), UDim2.fromOffset(stage.size.w / 2 + p.X / -p.Z * zoom, stage.size.h / 2 - p.Y / -p.Z * zoom), { AnchorPoint = stage.roblox.Vector2.new(0.5, 1) })
 		Make.new("UIScale", box, { Scale = size })
 		Walls.words(Walls.draw(box, wall, power), words)
+		box.Visible = fits
 		local screen = if stage.size.h < 420 then "phone" elseif stage.size.h < 500 then "studio" else "desk"
 		return { settle = 0.6, world = { element = "sound", colour = 0.8, backdrop = `out/world/real-{screen}-{name}.jpg` } }
 	end }
@@ -986,7 +987,7 @@ local function hill(name, x, z, h)
 		local down = math.rad(21.7)
 		local cam = stage.roblox.CFrame.lookAt(V3.new(x, h, z), V3.new(x + math.cos(down), h - math.sin(down), z))
 		local zoom = stage.size.h / 2 / math.tan(math.rad(35))
-		local rows = { { 46, 18, -18, -46 }, { 57, 32, -32, -57 } } -- as in src/world/Grinding
+		local rows = { { 18, -18, 46, -46 }, { 57, 32, -32, -57 } } -- as in src/world/Grinding
 		local signs, posts = {}, {}
 		for i = 1, 8 do
 			local post, step = Posts.at(stage.State.view, string.format("Station%02d", i)), (i - 1) // 4

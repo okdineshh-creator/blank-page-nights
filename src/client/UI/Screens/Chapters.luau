@@ -19,6 +19,7 @@ local Page = require(Parts.Page)
 local Plate = require(Parts.Plate)
 local Ring = require(Parts.Ring)
 local Stamp = require(Parts.Stamp)
+local Column = require(script.Parent.Column)
 
 local C = Theme.Color
 local at, px = Fit.at, Fit.px
@@ -32,6 +33,7 @@ local COLOR: { [string]: any } = {
 }
 local KEY = Enum.KeyCode.T -- makes the beast grow
 local PAGE_KEY, PEN_KEY = Enum.KeyCode.X, Enum.KeyCode.C
+local LOW = 100 -- a note that is less high than this has no room for its picture
 local DRAW = 6 -- seconds to begin a line before the pen is put away
 local FIRST = { [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3 } -- the keys that pick a note
 
@@ -50,6 +52,13 @@ local function card(parent: Instance, id: string, x: number, w: number, h: numbe
 	b.Name = id
 	local panel = Plate.panel(b, UDim2.fromScale(1, 1), UDim2.new(), paint.deep)
 	panel.ClipsDescendants = true
+	if h < LOW then -- a low row that ends above the round buttons: the sign, and the words beside it
+		Page.sign(panel, note.icon, 23, paint.main, at(0, 9, 0.5, -11.5)).ZIndex = 3
+		Page.loud(panel, "title", 19, note.name, C.white, { Size = at(1, -43, 0, 20), Position = at(0, 40, 0, 2), ZIndex = 3 })
+		Page.loud(panel, "label", 14.5, note.text, C.goldPale, { Size = at(1, -43, 0, 16), Position = at(0, 40, 0, 23), ZIndex = 3 })
+		Motion.arrive(b, wait)
+		return b
+	end
 	Motion.turn(Plate.rays(panel, UDim2.fromScale(1.5, 1.5), UDim2.fromScale(-0.25, -0.42), paint.main, 0.45, 7), 40)
 	local shade = Make.box(panel, UDim2.fromScale(1, 0.62), UDim2.fromScale(0, 0.38), { BackgroundColor3 = C.ink, ZIndex = 2 })
 	Make.fade(shade, 90, { 0, 0, 0.45, 0.85, 1, 0.95 })
@@ -65,15 +74,18 @@ end
 
 local function notes(gui: ScreenGui, view: any): Frame
 	local offer, til = view.chapters.offer, view.chapters.til
-	local w, h, gap = Fit.pick(158, 190, 190), Fit.pick(150, 200, 200), 14
+	local low = Fit.h < 560 -- phones and low windows have no room for whole cards
+	local w, h, gap = if low then 142 else 190, if low then 44 else 200, if low then 7 else 14
+	local under, big = if low then 28 else 42, if low then 26 else 34 -- where the cards begin, how high the words above them are
 	local wide = 3 * w + 2 * gap
-	local box = Make.box(gui, at(0, wide, 0, h + 42), at(0.5, 0, 0, Fit.pick(88, 120, 130)), { AnchorPoint = TOP, Name = "Notes" })
-	local head = Make.box(box, at(0, 190, 0, 34), at(0.5, 0, 0, 0), { AnchorPoint = TOP })
-	Plate.blade(head, 150, 32, UDim2.fromScale(0.5, 0.5), C.gold)
-	Page.loud(head, "title", 24, "Pick a note", C.goldPale, { TextXAlignment = CENTER, Position = at(0, -10, 0, 0), ZIndex = 4 })
-	local clock = Make.box(head, at(0, 24, 0, 24), at(1, -30, 0.5, 0), { AnchorPoint = MIDDLE, ZIndex = 4 })
-	local ring = Ring.new(clock, px(24), 4, C.gold)
-	local cards = Make.box(box, at(1, 0, 0, h), at(0, 0, 0, 42))
+	local box = Make.box(gui, at(0, wide, 0, h + under), at(0.5, 0, 0, 0), { AnchorPoint = TOP, Name = "Notes" })
+	Column.join(box, h + under, Column.wall)
+	local head = Make.box(box, at(0, 190, 0, big), at(0.5, 0, 0, 0), { AnchorPoint = TOP })
+	Plate.blade(head, 150, big - 2, UDim2.fromScale(0.5, 0.5), C.gold)
+	Page.loud(head, "title", big * 0.7, "Pick a note", C.goldPale, { TextXAlignment = CENTER, Position = at(0, -10, 0, 0), ZIndex = 4 })
+	local clock = Make.box(head, at(0, big * 0.7, 0, big * 0.7), at(1, -30, 0.5, 0), { AnchorPoint = MIDDLE, ZIndex = 4 })
+	local ring = Ring.new(clock, px(big * 0.7), big * 0.12, C.gold)
+	local cards = Make.box(box, at(1, 0, 0, h), at(0, 0, 0, under))
 	local buttons: { TextButton } = {}
 	local picked = false
 	local function pick(i: number)
@@ -85,7 +97,6 @@ local function notes(gui: ScreenGui, view: any): Frame
 		for n, b in buttons do
 			if n == i then
 				Motion.beat(b, 1.12)
-				Motion.over(b, 0.35, { Position = b.Position - at(0, 0, 0, 30) }, Enum.EasingStyle.Back, Enum.EasingDirection.In, 0.18)
 			else
 				Motion.to(b, "leave", { Position = b.Position + at(0, 0, 0, 260) })
 			end
@@ -320,13 +331,12 @@ end
 
 -- The name of what two books did together, where it happened.
 local function shout(gui: ScreenGui, e: any)
-	local camera = Workspace.CurrentCamera
 	local root = Link.Run.centre
-	if not camera or not root then
+	if not root then
 		return
 	end
-	local spot, seen = camera:WorldToViewportPoint(Vector3.new(e.x, root.Y + 11, e.z))
-	if not seen then
+	local spot, far = Fit.see(gui, Vector3.new(e.x, root.Y + 11, e.z))
+	if far <= 0 then
 		return
 	end
 	local book = Content.book[e.book]
@@ -384,7 +394,10 @@ function Chapters.build(clean: any, _: any): ScreenGui
 			local old = cards
 			cards = if til > 0 then notes(gui, view) else nil
 			if old then
-				task.delay(0.6, old.Destroy, old)
+				Column.leave(old)
+				task.delay(0.15, function()
+					Motion.vanish(old)
+				end)
 			end
 		end
 	end

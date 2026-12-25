@@ -1,11 +1,15 @@
 --!nocheck
 -- A very strong player races through the waves of the real game, level after level. Says when a page opens by itself, when
--- something hides the fight screen, and when two cards or two rows of pay lie over each other. Now and then the screens are
--- written down, for tools/ui/clash.js and shoot.js.
+-- something hides the fight screen, when two cards or two rows of pay lie over each other, and when a card lies over the sign
+-- of the next barrier. Now and then the screens are written down, for tools/ui/clash.js and shoot.js.
 --   tools/bin/lune run tools/ui/race -- phone 40 out/ui/race times=200 level=1 rebirths=0 auto=no every=1 rush=on
 --   times = the power of the player, times what the last wave of the level asks for. tell=yes prints everything that happens
 --   rush=off: the player has switched the speed run off, so there is a card for every wave and a choice at every barrier
 local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+
+-- Roblox's own camera does not run here. This one stands where that one does: behind the player, looking down
+local BEHIND, DOWN = roblox.Vector3.new(0, 9.4, 16.5), roblox.CFrame.Angles(math.rad(-21.7), 0, 0)
 
 local set, plain = { times = "200", level = "1", rebirths = "0", auto = "no", every = "1", tell = "no", rush = "on" }, {}
 for _, arg in process.args do
@@ -40,7 +44,8 @@ People.changed(person, true)
 
 local get = real.Harness.client(sim, bot.player)
 local Run, UI, Library = get("RunView"), sim:need(CLIENT .. "UI"), sim:need(CLIENT .. "Library")
-local Menu = sim:need(CLIENT .. "UI/Screens/Menu")
+local Menu, Walls, Column = sim:need(CLIENT .. "UI/Screens/Menu"), sim:need(CLIENT .. "UI/Screens/Walls"), sim:need(CLIENT .. "UI/Screens/Column")
+local Fit = sim:need(CLIENT .. "UI/Parts/Fit")
 
 -- it only wants to go on: no loot, no shopping, no waiting at a barrier
 function bot:piece()
@@ -96,8 +101,10 @@ function UI.toast(text, tone)
 end
 
 local screens, shots, last = bot.player.PlayerGui, 0, sim.now
--- what the sign over the next barrier says, and where it hangs
-local sign = ""
+-- what the sign over the next barrier says, where it hangs, how long a card has been lying over it, and how many pictures of
+-- a fight and between two fights show it
+local sign, covered = "", 0
+local seen = { fight = { 0, 0 }, gate = { 0, 0 } }
 local function barrier()
 	local board, words = screens:FindFirstChild("WallSign"), {}
 	for _, item in if board and board.Enabled then board:GetDescendants() else {} do
@@ -111,6 +118,15 @@ local function barrier()
 		sign = now
 		tell("sign: " .. now)
 	end
+	local rows, row = Column.bottom() * Fit.unit, seen[Run.phase]
+	covered = if rows > 0 and Walls.covers(Fit.w * Fit.unit / 2, rows, 200 * Fit.unit, rows) then covered + 1 / 30 else 0
+	if covered > 0.4 then
+		problem(`a card lies over the sign of the barrier in {Run.phase} {Run.index}`)
+	end
+	if row and not Run.race then
+		row[1] += if #words > 0 then 1 else 0
+		row[2] += 1
+	end
 end
 local function count(layer, name): number
 	local n, gui = 0, screens:FindFirstChild(layer)
@@ -122,6 +138,10 @@ local function count(layer, name): number
 	return n
 end
 real.each = function()
+	local body = bot.player.Character and bot.player.Character:FindFirstChild("HumanoidRootPart")
+	if body and sim.camera.CameraType.Name ~= "Scriptable" then
+		sim.camera.CFrame = roblox.CFrame.new(body.CFrame.Position + BEHIND) * DOWN
+	end
 	barrier()
 	if Run.area == nil then
 		return
@@ -161,3 +181,6 @@ for _ in levels do
 	n += 1
 end
 print(`race: {waves} waves in {n} levels in {seconds} seconds, {shots} pictures, {if problems == 0 then "nothing in the way" else problems .. " problems"}`)
+for phase, row in seen do
+	print(`the sign of the next barrier is there in {math.floor(row[1] / math.max(1, row[2]) * 100)} % of the time in "{phase}"`)
+end

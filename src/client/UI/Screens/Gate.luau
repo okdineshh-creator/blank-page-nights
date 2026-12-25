@@ -101,7 +101,8 @@ local function ahead(bar: Instance, view: any, e: any, size: UDim2, place: UDim2
 	local boss = e.boss or e.beast
 	if e.weak then
 		Make.word(top, "number", text, "Too strong", C.hard)
-		Make.word(low, "label", text * 0.7, "Go home and train", C.parchment)
+		Might.row(low, text * 0.74, e.recommended or 0, C.hard)
+		Make.word(low, "label", text * 0.7, "needed", C.parchment, { LayoutOrder = 2 })
 	else
 		if boss then
 			Icon.draw(top, "crown", text * 0.9, C.danger, C.ink)

@@ -316,7 +316,7 @@ function Guide.build(clean: any, api: any): ScreenGui
 			end)
 			return
 		end
-		if kind.walk and not api.isOpen() then
+		if kind.walk and not fighting and not api.isOpen() then -- in a run the player has long been walking
 			table.insert(shown, steps(gui))
 		end
 		local spot = kind.spot

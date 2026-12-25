@@ -1,8 +1,9 @@
 --!strict
 -- The sign on the next barrier: the burning stone and the power that the wave behind it asks for, in green, gold or red
--- beside your own. It hangs in the world, always in the free room of the screen: below the strip at the top and above where
--- the barrier stands. From far away only the stone and the number are left. When the barrier begins to burst, the sign is
--- gone and the barrier after it gets its own.
+-- beside your own. It hangs in the world, always in the free room of the screen: below the strip and the cards at the top and
+-- above where the barrier stands. From far away, and while a wave is fought, only the stone and the number are left. Where
+-- there is no room it draws back, and comes again when there is. When the barrier begins to burst, the sign is gone and the
+-- barrier after it gets its own.
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -16,6 +17,7 @@ local Might = require(Parts.Might)
 local Motion = require(Parts.Motion)
 local Page = require(Parts.Page)
 local Plate = require(Parts.Plate)
+local Column = require(script.Parent.Column)
 local Guide = require(script.Parent.Guide)
 
 local C = Theme.Color
@@ -28,11 +30,14 @@ local FULL = 60 -- studs up to where it has its full size
 local FAR, TOWN = 420, 150 -- studs, beyond that there is none. In the town it is about the first barrier, seen from its door
 local STRIP, EDGE = 68, 8 -- how far down the strip of a run reaches, and the free edge without one
 local HEAD = 0.37 -- the part of the screen above the player's own name
+local CALM, ABOVE = 0.7, 0.3 -- in a fight it is never larger than this, and stays above the numbers that fly off the enemies
 local READ = 0.58 -- smaller than this, the words could not be read on a phone and stay away
 local LEAST = 0.42 -- it never gets smaller than this
 local BROAD = 300 -- how wide the number with its word is
+local CLEAR = 4 -- studs: the rings and drops of a barrier reach out of its glass up to 1.4
+local SOFT, REST = 9, 0.7 -- how fast it glides, and how long there has to be room before it comes back
 
-export type Wall = { x: number, z: number, height: number, recommended: number, boss: string?, next: boolean? }
+export type Wall = { x: number, z: number, face: number?, height: number, recommended: number, boss: string?, next: boolean? }
 
 local Walls = {}
 
@@ -79,9 +84,22 @@ function Walls.words(sign: Frame, on: boolean)
 	end
 end
 
--- where it hangs, how large it is, and if there is room for the words. eye = the camera, view = its angle, high = the screen
--- from top to bottom and roof = how much of that is taken at the top, both in units
-function Walls.hang(wall: Wall, eye: CFrame, view: number, high: number, roof: number): (Vector3, number, boolean)
+-- how far the sign has to hang in front of the barrier, along the ground towards the eye. It is as flat as the screen, so one
+-- of its corners always comes closer to the barrier than its middle. wide, tall = its size in studs
+local function before(wall: Wall, eye: CFrame, out: Vector3, wide: number, tall: number): number
+	local turn = math.rad(wall.face or 0)
+	local front = Vector3.new(math.sin(turn), 0, math.cos(turn))
+	if front:Dot(out) < 0 then
+		front = -front -- the side of the barrier that is looked at
+	end
+	local corner = wide / 2 * math.abs(eye.RightVector:Dot(front)) + tall * math.max(0, -eye.UpVector:Dot(front))
+	return (CLEAR + corner) / math.max(0.25, front:Dot(out))
+end
+
+-- where it hangs, how large it is, if there is room for the words, and for the sign at all. eye = the camera, view = its
+-- angle, high = the screen from top to bottom and roof = how much of that is taken at the top, both in units.
+-- calm = a wave is being fought
+function Walls.hang(wall: Wall, eye: CFrame, view: number, high: number, roof: number, calm: boolean?): (Vector3, number, boolean, boolean)
 	local up = eye:VectorToObjectSpace(Vector3.yAxis)
 	local half = math.tan(math.rad(view / 2))
 	local base = Vector3.new(wall.x, 0, wall.z)
@@ -89,23 +107,22 @@ function Walls.hang(wall: Wall, eye: CFrame, view: number, high: number, roof: n
 	local far = math.max(1, -foot.Z)
 	-- the row of the screen where the barrier stands on the ground
 	local ground = high / 2 * (1 - foot.Y / far / half)
-	local room = math.min(ground, high * HEAD) - roof
-	local size = math.min(1, FULL / far)
-	local words = size >= READ and room >= HIGH * READ
+	local room = math.min(ground, high * (if calm then ABOVE else HEAD)) - roof
+	local most = if calm then CALM else 1
+	local size = math.min(most, FULL / far)
+	local words = not calm and size >= READ and room >= HIGH * READ
 	local tall = if words then HIGH else LINE
-	size = math.clamp(math.min(size, room / tall), LEAST, 1)
-	-- A sign is as flat as the screen. The camera looks down, so its upper edge leans towards the barrier: it hangs so far in
-	-- front that the barrier never cuts through it
+	size = math.clamp(math.min(size, room / tall), LEAST, most)
 	local near = Vector3.new(eye.Position.X - wall.x, 0, eye.Position.Z - wall.z)
 	if near.Magnitude > 1 then
-		local lean = tall * size / high * 2 * half * far * math.max(0, up.Z)
-		base += near.Unit * math.min(lean + 1.5, near.Magnitude * 0.4)
+		local stud = 2 * half * far / high -- how many studs one unit of the screen covers over there
+		base += near.Unit * math.min(before(wall, eye, near.Unit, BROAD * size * stud, tall * size * stud), near.Magnitude * 0.7)
 		foot = eye:PointToObjectSpace(base)
 	end
 	-- the height at which its lower edge is just far enough below the roof
 	local slope = (1 - 2 * (roof + tall * size) / high) * half
 	local lift = -(foot.Y + slope * foot.Z) / math.max(0.1, up.Y + slope * up.Z)
-	return base + Vector3.new(0, math.clamp(lift, 1, math.max(1, wall.height * 0.86)), 0), size, words
+	return base + Vector3.new(0, math.clamp(lift, 1, math.max(1, wall.height * 0.86)), 0), size, words, room >= LINE * LEAST
 end
 
 function Walls.build(clean: any, _: any): ScreenGui
@@ -161,26 +178,33 @@ function Walls.build(clean: any, _: any): ScreenGui
 	end
 	clean:add(State.on("*", look))
 	look()
-	clean:add(Motion.each(gui, function()
+	-- how far down everything above it reaches, how large the sign is and how much of it is there: all three glide
+	local roof, large, grown = EDGE, 1, 0
+	local free = REST -- seconds that there has been room for it
+	clean:add(Motion.each(gui, function(dt: number)
 		local camera, now = Workspace.CurrentCamera, wall
-		board.Enabled = gui.Enabled and now ~= nil
 		spread = nil
-		if not now or not camera then
+		if not gui.Enabled or not now or not camera then
+			board.Enabled, grown = false, 0
 			return
 		end
-		local eye = camera.CFrame
-		local roof = math.max(if Run.area then STRIP else EDGE, Guide.bottom() + 4)
-		local place, size, words = Walls.hang(now, eye, camera.FieldOfView, camera.ViewportSize.Y / Fit.unit, roof)
+		local soft = 1 - math.exp(-SOFT * dt)
+		roof += (math.max(if Run.area then STRIP else EDGE, Guide.bottom() + 4, Column.bottom() + 6) - roof) * soft
+		local place, size, words, fits = Walls.hang(now, camera.CFrame, camera.FieldOfView, camera.ViewportSize.Y / Fit.unit, roof, Run.phase == "fight")
+		free = if fits then free + dt else 0
+		large += (size - large) * soft
+		grown += ((if free > REST then 1 else 0) - grown) * soft
 		spot.CFrame = CFrame.new(place)
-		if math.abs(size - scale.Scale) > 0.01 then
-			scale.Scale = size
+		board.Enabled = grown > 0.04
+		if math.abs(large * grown - scale.Scale) > 0.005 then
+			scale.Scale = large * grown
 		end
 		if sign then
 			Walls.words(sign, words)
 		end
 		local p = camera:WorldToViewportPoint(place)
 		if board.Enabled and p.Z > 0 and p.Z < board.MaxDistance then
-			spread = { x = p.X, y = p.Y, wide = px(BROAD) * size, high = px(if words then HIGH else LINE) * size }
+			spread = { x = p.X, y = p.Y, wide = px(BROAD) * scale.Scale, high = px(if words then HIGH else LINE) * scale.Scale }
 		end
 	end))
 	return gui

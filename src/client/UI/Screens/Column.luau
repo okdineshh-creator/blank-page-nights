@@ -87,6 +87,17 @@ function Column.leave(box: GuiObject)
 	end
 end
 
+-- how far down the rows reach right now, 0 without one
+function Column.bottom(): number
+	local low = 0
+	for _, row in rows do
+		if row.box.Parent and row.box.Visible then
+			low = math.max(low, row.y + row.high)
+		end
+	end
+	return low
+end
+
 -- its height has changed
 function Column.resize(box: GuiObject, high: number)
 	for _, row in rows do
