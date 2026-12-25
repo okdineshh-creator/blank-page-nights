@@ -93,6 +93,7 @@ local function bossView(parent: Instance, width: number): any
 	local name = outlined(box, "title", 31, "", C.white, { Size = at(1, -110, 0, 31), Position = at(0, 40, 0, -2) })
 	local right = Make.box(box, at(0, 200, 0, 24), at(1, -10, 0, 6), { AnchorPoint = Vector2.new(1, 0), Name = "Power" })
 	Make.list(right, true, 6, { HorizontalAlignment = Enum.HorizontalAlignment.Right })
+	Icon.draw(right, "power", 21, C.gold, C.ink).LayoutOrder = -1
 	local power = Make.word(right, "number", 18, "", C.parchment)
 	Make.outline(power, C.ink, 1.8)
 	local word = Make.word(right, "number", 21, "", C.fair)
@@ -123,14 +124,43 @@ local function dressBoss(v: any, name: string, element: any, phases: { number },
 		Plate.gem(mark, UDim2.fromScale(0.5, 0), 5, C.goldPale, { ZIndex = 7 })
 		table.insert(v.marks, mark)
 	end
-	-- on a small phone the number stands alone, and a long name gets smaller
-	local small = v.width < 330
-	local need = if round and round.recommended then Fmt.number(round.recommended) else ""
-	v.power.Text = if need ~= "" and not small then "Power " .. need else need
+	v.power.Text = if round and round.recommended then Fmt.number(round.recommended) else ""
+	v.power.Parent.Visible = v.power.Text ~= ""
 	v.word.Text = if round and round.recommended and Link.State then Power.word(Link.State.view.power, round.recommended) else ""
 	v.word.TextColor3 = (WORDS :: any)[v.word.Text] or C.fair
-	local room = v.width - 40 - 24 - 5.5 * #v.power.Text - 6.5 * #v.word.Text -- a letter takes about 0.3 of its height
+	-- a long name gets smaller. A letter takes about 0.3 of its height
+	local room = v.width - 40 - 24 - 27 - 5.5 * #v.power.Text - 6.5 * #v.word.Text
 	v.name.TextSize = Fit.px(math.min(31, room / (0.29 * #name)))
+end
+
+-- The boss is out of breath: every blow counts more for a moment. The bar burns gold, one line says so, and the bar below
+-- that line shows how long it lasts
+local function breathless(v: any, seconds: number)
+	local old = v.box:FindFirstChild("Breathless")
+	if old then
+		old:Destroy()
+	end
+	local all = Make.box(v.box, UDim2.fromScale(1, 1), nil, { ZIndex = 0, Name = "Breathless" })
+	local edge = Make.box(all, at(0, v.width - 18, 0, 23), at(0, 18, 0, 31), { Name = "Edge" })
+	Make.corner(edge, 6)
+	local fire = Make.stroke(edge, C.gold, 3.4)
+	Motion.sway(fire, 0.16, { Thickness = Fit.px(6.5), Color = C.goldPale })
+	local line = Make.box(all, at(0, 170, 0, 34), at(0.5, 0, 0, 80), { AnchorPoint = MIDDLE, Name = "Line" })
+	Plate.blade(line, 146, 34, UDim2.fromScale(0.5, 0.5), C.ink, nil, C.gold)
+	Make.text(line, "number", 24, "Strike now", C.ink, { TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 })
+	local time = Make.box(all, at(0, 146, 0, 5), at(0.5, 0, 0, 103), { AnchorPoint = MIDDLE, BackgroundColor3 = C.goldPale, Name = "Time" })
+	Make.stroke(time, C.ink, 2)
+	Motion.pop(line, 1.7, "quick")
+	Motion.over(time, seconds, { Size = at(0, 0, 0, 5) }, Enum.EasingStyle.Linear)
+	Burst.sparks(all, at(0.5, 0, 0, 42), C.goldPale, { count = 16, reach = v.width * 0.4, size = 11 })
+	task.delay(seconds, function()
+		if all.Parent then
+			fire:Destroy()
+			time:Destroy()
+			Motion.vanish(line, 0.18)
+			task.delay(0.2, all.Destroy, all)
+		end
+	end)
 end
 
 function BossBar.build(clean: any, _: any): ScreenGui
@@ -150,7 +180,7 @@ function BossBar.build(clean: any, _: any): ScreenGui
 			return
 		end
 		mode = next
-		wave.box.Visible, boss.box.Visible = mode == "wave", mode == "boss" or mode == "barrier"
+		wave.box.Visible, boss.box.Visible = mode == "wave", mode == "boss"
 		local shown = if mode == "wave" then wave.box else boss.box
 		shown.Position = at(0, 0, 0, -90)
 		Motion.to(shown, "normal", { Position = UDim2.new() })
@@ -236,6 +266,11 @@ function BossBar.build(clean: any, _: any): ScreenGui
 		hurt({ id = e.id, foe = e.foe, hp = 0 })
 		task.defer(count)
 	end)
+	on("open", function(e)
+		if mode == "boss" and e.foe and (e.foe.boss or e.foe == Run.boss) then
+			breathless(boss, e.time or 2)
+		end
+	end)
 	on("phase", function(e)
 		local mark = boss.marks[(e.n or 2) - 1]
 		if mark then
@@ -243,18 +278,6 @@ function BossBar.build(clean: any, _: any): ScreenGui
 			task.delay(0.6, mark.Destroy, mark)
 		end
 		Motion.beat(boss.box, 1.08)
-	end)
-	on("barrier", function(e)
-		local area = Content.area[Run.area]
-		if not area or e.crack == 3 then
-			show("none")
-			return
-		end
-		if mode ~= "barrier" then
-			dressBoss(boss, "The wall", Content.element[area.element], { 0.66, 0.33 }, nil)
-			show("barrier")
-		end
-		boss.bar:set(e.hp / math.max(1, e.max))
 	end)
 	on("leave", function()
 		show("none")

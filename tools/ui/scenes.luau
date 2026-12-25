@@ -36,7 +36,7 @@ Scenes.powerSign = { play = function(stage)
 	local grounds = { C.ink, C.parchment, stage.roblox.Color3.fromHex("7A6A78"), stage.roblox.Color3.fromHex("D8772E") }
 	for i, ground in grounds do
 		local back = Make.box(gui, stage.roblox.UDim2.fromScale(1, 0.25), stage.roblox.UDim2.fromScale(0, (i - 1) / 4), { BackgroundColor3 = ground })
-		for n, name in { "power", "you", "fire", "storm", "crown", "damage" } do
+		for n, name in { "power", "you", "big", "burst", "crown", "damage" } do
 			local x = 16 + (n - 1) * 210
 			for _, size in { 80, 36, 24, 18, 14 } do
 				local icon = Icon.draw(back, name, size, C.gold, C.ink)
@@ -47,6 +47,27 @@ Scenes.powerSign = { play = function(stage)
 	end
 	return { bare = true }
 end }
+
+-- the sign over a barrier where it hangs in the world: from the start of a level, and from the middle of the first fight
+local function wallSign(camera, picture, wall, power)
+	return { play = function(stage)
+		local Fit, Make, Walls = stage.need("UI/Parts/Fit"), stage.need("UI/Parts/Make"), stage.need("UI/Screens/Walls")
+		local V3, UDim2 = stage.roblox.Vector3, stage.roblox.UDim2
+		stage.State.play("early")
+		local gui = Fit.layer("Signs", 1, true)
+		local cam = stage.roblox.CFrame.lookAt(V3.new(table.unpack(camera[1])), V3.new(table.unpack(camera[2])))
+		local zoom = stage.size.h / 2 / math.tan(math.rad(35))
+		local far = math.sqrt((wall.x - camera[1][1]) ^ 2 + (wall.z - camera[1][3]) ^ 2)
+		local p = cam:PointToObjectSpace(V3.new(wall.x, Walls.high(wall, far), wall.z))
+		local box = Make.box(gui, Fit.at(0, 380, 0, 140), UDim2.fromOffset(stage.size.w / 2 + p.X / -p.Z * zoom, stage.size.h / 2 - p.Y / -p.Z * zoom), { AnchorPoint = stage.roblox.Vector2.new(0.5, 1) })
+		Make.new("UIScale", box, { Scale = Walls.size(far) })
+		Walls.draw(box, wall, power)
+		return { settle = 0.6, world = { element = "sound", colour = 0.8, backdrop = `out/world/chimewick-evening-{picture}.jpg` } }
+	end }
+end
+Scenes.wallFirst = wallSign({ { 0, 11.5, 96 }, { 0, 12, 40 } }, "arrive", { x = 0, z = 15, height = 34, recommended = 1250 }, 1000)
+Scenes.wallNext = wallSign({ { 0, 14, -8 }, { 6, 17, -90 } }, "fight", { x = 0, z = -117.5, height = 15, recommended = 2700 }, 3900)
+Scenes.wallBoss = wallSign({ { 0, 14, -8 }, { 6, 17, -90 } }, "fight", { x = 0, z = -117.5, height = 15, recommended = 18400, boss = "any" }, 3900)
 
 -- the pieces of loot and the signs of the loop, large
 Scenes.loot = { play = function(stage)
@@ -162,6 +183,14 @@ Scenes.boss = { play = function(stage)
 	Run.fire("hit", { id = 1, n = 4100, hp = 57300, big = true, attack = "drownlight.special", foe = Run.boss })
 	return { settle = 0.22, world = { element = "glass", colour = 0.64, foes = drawn } }
 end }
+-- the boss is out of breath
+Scenes.bossOpen = { play = function(stage)
+	local out = Scenes.boss.play(stage)
+	stage.run(0.6)
+	stage.Run.fire("open", { id = 1, time = 2, foe = stage.Run.boss })
+	out.settle = 0.5
+	return out
+end }
 -- just standing in the town
 Scenes.town = { play = function(stage)
 	stage.State.play("early")
@@ -186,6 +215,54 @@ Scenes.first = { play = function(stage)
 	stage.run(0.6)
 	return { settle = 0.6, world = { element = "sound", colour = 0.45, foes = drawn } }
 end }
+-- the very first fight: its slow motion lessons one after the other up to `step`, and the word at its end
+local LESSONS = { { "attack", "basic" }, { "dash", "dodge" }, { "ultimate", "ultimate" } }
+local function slow(step, over)
+	return { play = function(stage)
+		local drawn, Run = fight(stage, "chimewick", "early", { index = 1, count = 9, kind = "wave", recommended = 0, opening = true }, {
+			{ content = "ringer", x = -16, z = -8, max = 260 }, { content = "ringer", x = 8, z = -20, max = 260 },
+		})
+		stage.State.set({ opening = true, waves = 0, clan = "", beast = "", skills = { basic = 1, skill1 = 0, skill2 = 0, burst = 1 }, bag = {} })
+		Run.me.hp = Run.me.max
+		stage.UI.start()
+		Run.fire("enter", { opening = true })
+		stage.run(1.4)
+		for _, lesson in LESSONS do
+			stage.place()
+			Run.lesson = { step = lesson[1], slot = lesson[2], seconds = 7 }
+			Run.fire("lesson", Run.lesson)
+			stage.run(0.6)
+			stage.place() -- with keys the row has made room for the new button
+			if lesson[1] == step then
+				break
+			end
+			stage.run(0.5)
+			Run.lesson = nil
+			Run.fire("lesson", {})
+			stage.run(1)
+		end
+		if over then
+			stage.run(1.6)
+			Run.lesson = nil
+			Run.fire(if step then "lesson" else "opened", {})
+		end
+		return { settle = over or 1.7, world = { element = "sound", colour = 0.45, foes = drawn } }
+	end }
+end
+Scenes.lessonAttack = slow("attack")
+Scenes.lessonDodge = slow("dash")
+Scenes.lessonUltimate = slow("ultimate")
+Scenes.lessonDone = slow("dash", 0.14)
+Scenes.firstWin = slow(nil, 1.3)
+-- the Aura Walk is on: in the town, and between two waves
+local function walking(scene)
+	return { play = function(stage)
+		local out = Scenes[scene].play(stage)
+		stage.run(0.6)
+		stage.need("Controllers/Stroll").toggle()
+		return { settle = 0.9, world = out.world }
+	end }
+end
 local function during(settle, more)
 	return { play = function(stage)
 		local out = Scenes.wave.play(stage)
@@ -253,25 +330,27 @@ local function wall(player, area, level, e, more)
 		return { settle = 0.7, world = { element = "sound", colour = 0.6, foes = drawn } }
 	end }
 end
-Scenes.gate = wall("early", "chimewick", 1, { id = 1, level = 1, index = 5, count = 9, kind = "wave", recommended = 170, back = 18.6, bonus = 0.16 })
-Scenes.gateBoss = wall("mid", "kilnDeep", 9, { id = 1, level = 9, index = 6, count = 9, kind = "captain", boss = "kilnjaw", recommended = 91000, back = 5.6, bonus = 0.2 })
+Scenes.gate = wall("early", "chimewick", 1, { id = 1, level = 1, index = 5, count = 9, kind = "wave", recommended = 170, open = true, back = 18.6, bonus = 0.16 })
+Scenes.auraRun, Scenes.auraTown = walking("gate"), walking("town")
+Scenes.gateBoss = wall("mid", "kilnDeep", 9, { id = 1, level = 9, index = 6, count = 9, kind = "captain", boss = "kilnjaw", recommended = 91000, open = true, back = 5.6, bonus = 0.2 })
+Scenes.gateWeak = wall("early", "chimewick", 1, { id = 1, level = 1, index = 2, count = 9, kind = "wave", recommended = 2700, weak = true, open = true, back = 18.6, bonus = 0.04 })
 Scenes.gateFirst = wall("early", "chimewick", 1, { id = 1, level = 1, index = 1, count = 9, kind = "wave", recommended = 60, bonus = 0 })
-Scenes.gateNext = wall("mid", "kilnDeep", 9, { id = 1, level = 10, index = 1, count = 9, kind = "wave", next = true, recommended = 130000, back = 22, bonus = 0.36 })
+Scenes.gateNext = wall("mid", "kilnDeep", 9, { id = 1, level = 10, index = 1, count = 9, kind = "wave", next = true, recommended = 130000, open = true, back = 22, bonus = 0.36 })
 Scenes.gateShut = wall("mid", "kilnDeep", 12, { id = 1, level = 13, index = 9, count = 9, kind = "wave", shut = "Rebirth to open Level 13", recommended = 91000, back = 22, bonus = 0.36 })
 -- the wave pays while the choice comes in
-Scenes.gatePay = wall("early", "chimewick", 1, { id = 1, level = 1, index = 5, count = 9, kind = "wave", recommended = 170, back = 23.6, bonus = 0.16 }, function(stage)
+Scenes.gatePay = wall("early", "chimewick", 1, { id = 1, level = 1, index = 5, count = 9, kind = "wave", recommended = 170, open = true, back = 23.6, bonus = 0.16 }, function(stage)
 	stage.Run.fire("clear", { ink = 48, power = 7, torn = 0 })
 	stage.run(1)
 end)
 -- picking things up after a wave
-Scenes.take = wall("mid", "kilnDeep", 9, { id = 1, level = 9, index = 5, count = 9, kind = "wave", recommended = 91000, back = 14, bonus = 0.2 }, function(stage)
+Scenes.take = wall("mid", "kilnDeep", 9, { id = 1, level = 9, index = 5, count = 9, kind = "wave", recommended = 91000, open = true, back = 14, bonus = 0.2 }, function(stage)
 	stage.place()
 	stage.State.set({ bag = { scrap = 8, shard = 12, gear = 8, bone = 3, feather = 2, glassFang = 1 } })
 	stage.Run.fire("take", { list = { { item = "scrap", n = 2 }, { item = "shard", n = 1 }, { item = "gear", n = 1 }, { item = "feather", n = 1 } }, count = 34, room = 55 })
 	stage.run(-0.3)
 end)
 -- a full bag wears a plus, and a tap on it leads to more room
-Scenes.bagFull = wall("mid", "kilnDeep", 9, { id = 1, level = 9, index = 5, count = 9, kind = "wave", recommended = 91000, back = 14, bonus = 0.2 }, function(stage)
+Scenes.bagFull = wall("mid", "kilnDeep", 9, { id = 1, level = 9, index = 5, count = 9, kind = "wave", recommended = 91000, open = true, back = 14, bonus = 0.2 }, function(stage)
 	stage.State.set({ bag = { scrap = 30, shard = 22, gear = 18 } })
 	stage.run(0.6)
 end)
@@ -325,8 +404,8 @@ local function over(player, e, settle, seconds)
 	end }
 end
 local BROUGHT = { { id = "scrap", n = 6 }, { id = "shard", n = 11 }, { id = "gear", n = 7 }, { id = "bone", n = 3 }, { id = "feather", n = 1 }, { id = "glassFang", n = 1 } }
-Scenes.fell = over("mid", { how = "fell", level = 9, index = 5, power = 1240, ink = 8600, seconds = 412, things = BROUGHT }, 2.4)
-Scenes.fellNew = over("early", { how = "fell", level = 1, index = 2, power = 14, ink = 40, seconds = 60, things = {} }, 1.4)
+Scenes.fell = over("mid", { how = "fell", level = 9, index = 5, recommended = 91000, power = 1240, ink = 8600, seconds = 412, things = BROUGHT }, 2.4)
+Scenes.fellNew = over("early", { how = "fell", level = 1, index = 2, recommended = 2700, power = 14, ink = 40, seconds = 60, things = {} }, 1.4)
 Scenes.homeSafe = over("mid", { how = "home", level = 9, index = 5, power = 1240, ink = 8600, seconds = 412, things = BROUGHT }, 1.6, 0.6)
 Scenes.homeEmpty = over("early", { how = "home", level = 1, index = 2, power = 14, ink = 40, seconds = 60, things = {} }, 1.6, 0.6)
 -- the tutorial
@@ -462,8 +541,21 @@ Scenes.forgeNew = page("forge", "early")
 -- the very first forging: a new player with four scraps of paper
 local function newcomer(stage)
 	stage.State.set({ forges = 0, loot = { scrap = 4 }, beasts = {}, beast = "", ups = {}, lucky = 0, ultra = 0 })
-	stage.run(1)
+	stage.run(3.4) -- the line before it is over
 end
+-- the line before it, in the dark
+local function hello(settle)
+	return { play = function(stage)
+		stage.State.play("early")
+		stage.State.set({ forges = 0, loot = { scrap = 4 }, beasts = {}, beast = "" })
+		stage.UI.start()
+		stage.run(0.3)
+		stage.UI.open("forge")
+		return { settle = settle, world = { element = "sound", colour = 0.8 } }
+	end }
+end
+Scenes.forgeHello = hello(1.6)
+Scenes.forgeHelloEnd = hello(2.7)
 Scenes.forgeFirst = page("forge", "early", newcomer)
 Scenes.forgeFirstFull = page("forge", "early", function(stage)
 	newcomer(stage)

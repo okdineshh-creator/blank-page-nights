@@ -187,9 +187,8 @@ function Moment.build(clean: any, api: any): ScreenGui
 			shown = nil
 		end
 		Column.leave(box)
-		-- it shrinks into the button that opens the level, or else into the clan sign
-		local wall = Link.spots.wall
-		local target = if wall and wall.Parent then wall else Link.spots.you
+		-- it shrinks into the clan sign
+		local target = Link.spots.you
 		local to = if target and target.Parent then Burst.placeOf(gui, target) else UDim2.fromScale(0.5, 1)
 		Motion.over(box, 0.3, { Position = to }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		Motion.over(Make.new("UIScale", box), 0.3, { Scale = 0.1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In).Completed:Once(function()

@@ -31,6 +31,9 @@ local GAP = 14
 
 local Fight = {}
 
+-- the first fight shows only the attack. The other buttons appear when their lesson comes
+local taught: { [string]: boolean } = { basic = true }
+
 type Well = {
 	slot: string, button: TextButton, holder: Frame, round: Stamp.Round, ring: Ring.Ring, veil: Frame, seconds: TextLabel, sign: Frame?, signBox: Frame,
 	lock: TextLabel, key: string, shown: boolean, locked: boolean, cooling: boolean, color: Color3, star: { Frame }, size: number,
@@ -146,6 +149,7 @@ local function auto(w: Well, setting: string, who: string, api: any)
 	local stone = Plate.gem(b, CENTER, 27, C.gold, { ZIndex = 2 })
 	local sign: Frame? = nil
 	return function()
+		b.Visible = not Link.first
 		local on = Link.setting(setting, "on") == "on"
 		stone.BackgroundColor3 = if on then C.gold else C.night
 		if sign then
@@ -252,7 +256,7 @@ function Fight.build(clean: any, api: any): ScreenGui
 			local w = wells[slot]
 			local fresh = dress(w, view)
 			-- only the next one to earn is shown
-			local show = view.book ~= "" and not (w.locked and waiting) or slot == "dodge"
+			local show = (view.book ~= "" and not (w.locked and waiting) or slot == "dodge") and (taught[slot] or not Link.first)
 			waiting = waiting or w.locked
 			if show ~= w.shown then
 				w.shown, changed = show, true
@@ -334,6 +338,22 @@ function Fight.build(clean: any, api: any): ScreenGui
 		end))
 		clean:add(Run.on("leave", function()
 			place()
+		end))
+		clean:add(Run.on("lesson", function(e: any)
+			if e.slot and not taught[e.slot] then
+				taught[e.slot] = true
+				update()
+				earned(wells[e.slot])
+			end
+		end))
+		-- the boss is out of breath: the best moment for the ultimate, so its button calls for it
+		clean:add(Run.on("open", function(e: any)
+			local w, stop = wells.ultimate, os.clock() + (e.time or 2)
+			while os.clock() < stop - 0.2 and w.button.Parent and w.shown and not w.cooling and not w.locked do
+				Motion.beat(w.holder, 1.2)
+				Burst.ring(w.button, CENTER, C.goldPale, w.size, w.size * 2.1, 0.4)
+				task.wait(0.4)
+			end
 		end))
 		-- the button kicks with every cast, also when a key or the auto switch did it
 		clean:add(Run.on("cast", function(e: any)

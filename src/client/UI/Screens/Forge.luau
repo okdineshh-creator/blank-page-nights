@@ -455,6 +455,9 @@ function Forge.open(api: any)
 	if not forge then
 		return -- a reveal is still running
 	end
+	if (Link.State.view.forges or 0) == 0 then
+		First.hello(Link.State.view.book)
+	end
 	place3D = forge
 	local mine = build(api, forge)
 	over = mine

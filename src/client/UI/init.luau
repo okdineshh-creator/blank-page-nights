@@ -21,7 +21,7 @@ local Toast = require(script.Screens.Toast)
 
 local UI = {}
 
-local ALWAYS = { "Places", "Tags", "Bars", "Deck", "Hud", "Fight", "BossBar", "Gate", "Race", "RoundCard", "Moment", "RunEnd", "Chapters", "Daily", "Company" }
+local ALWAYS = { "Places", "Walls", "Tags", "Bars", "Deck", "Hud", "Fight", "BossBar", "Gate", "Lesson", "Race", "RoundCard", "Moment", "RunEnd", "Walk", "Chapters", "Daily", "Company" }
 local clean = Clean.new()
 local layers: { ScreenGui } = {}
 local covered: { [string]: boolean } = {} -- who is hiding the health bars and buttons right now

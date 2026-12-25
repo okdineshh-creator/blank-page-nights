@@ -356,7 +356,7 @@ sim.game:GetService("Players").LocalPlayer = player
 -- made-up State, Actions, RunView and the rest, in place of the real ones
 local client = sim.game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts"):FindFirstChild("Client")
 local controllers = client:FindFirstChild("Controllers")
-for _, name in { "State", "Actions", "RunView", "Input", "Sound", "Screen", "Rigs" } do
+for _, name in { "State", "Actions", "RunView", "Input", "Sound", "Screen", "Rigs", "Stroll" } do
 	local old = controllers:FindFirstChild(name)
 	if old then
 		old:Destroy()

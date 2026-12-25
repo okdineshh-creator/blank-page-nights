@@ -58,6 +58,17 @@ function Link.thumbs(): boolean
 	return if Input and Input.device then Input.device == "touch" else touch
 end
 
+-- true in the very first fight, until the player is back in the town. Only what it teaches is on the screen then
+Link.first = false
+if Link.Run then
+	Link.Run.on("enter", function(e: any)
+		Link.first = e.opening == true
+	end)
+	Link.Run.on("leave", function()
+		Link.first = false
+	end)
+end
+
 -- buttons other screens want to point at or fly things to: spots.ink = the purse. Set again after every rebuild
 Link.spots = {} :: { [string]: GuiObject }
 

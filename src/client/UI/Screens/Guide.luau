@@ -24,10 +24,10 @@ local MID = Enum.TextXAlignment.Center
 type Step = { text: string, icon: string, spot: string?, press: string?, walk: boolean? }
 local STEPS: { [string]: Step } = {
 	walk = { text = "Follow the gold line", icon = "map", walk = true },
-	barrier = { text = "Break the wall", icon = "wall", spot = "wall", press = "Tap" },
+	barrier = { text = "Walk to the barrier", icon = "wall", walk = true },
 	wave = { text = "Clear the wave", icon = "bolt", spot = "basic", press = "Hold" },
 	dodge = { text = "Dodge out of the red mark", icon = "dodge", spot = "dodge", press = "Tap" },
-	burst = { text = "Use your big spell", icon = "burst", spot = "ultimate", press = "Tap" },
+	burst = { text = "Use your big spell", icon = "big", spot = "ultimate", press = "Tap" },
 	loot = { text = "Walk over the loot", icon = "bag" },
 	choice = { text = "Go on, or take your loot home", icon = "wall" },
 	home = { text = "Your bag is full. Go home", icon = "leave", spot = "home", press = "Tap" },
@@ -46,17 +46,28 @@ local OURS = 130 -- our own buttons at the top right during a run
 
 type Now = { id: string, info: any }
 local now: Now? = nil
+local resting = false -- a page over the whole screen speaks now
 local redraw: ((fresh: boolean) -> ())? = nil
 local low = 0
 
 -- true while a step is shown, so the goal of the town can wait
 function Guide.on(): boolean
-	return now ~= nil and now.id ~= "done"
+	return now ~= nil and now.id ~= "done" and not resting
 end
 
 -- how far down the line reaches, 0 without one
 function Guide.bottom(): number
 	return low
+end
+
+-- the line steps aside while a page over the whole screen is open, and comes back after it
+function Guide.rest(on: boolean)
+	if resting ~= on then
+		resting = on
+		if redraw then
+			redraw(not on)
+		end
+	end
 end
 
 -- shows a step, or ends the tutorial when id is left out
@@ -149,7 +160,7 @@ local function point(gui: Instance, target: GuiObject, way: Vector2, words: stri
 	return box
 end
 local function pointAt(gui: Instance, spot: string, target: GuiObject, step: Step): Frame
-	if spot == "home" or spot == "wall" then
+	if spot == "home" then
 		return point(gui, target, Vector2.new(0, 1), nil) -- from below, the line stands above it
 	elseif not Link.thumbs() then
 		-- a row of buttons: the key stands in the line at the top, the drops fall from above
@@ -160,6 +171,14 @@ local function pointAt(gui: Instance, spot: string, target: GuiObject, step: Ste
 		return point(gui, target, Vector2.new(-1, 0), order(step)) -- the bag sits above it
 	end
 	return point(gui, target, Vector2.new(0, -1), order(step))
+end
+
+-- the same drops for a lesson, see Screens/Lesson. press = what to do with the button on a phone
+function Guide.point(gui: Instance, spot: string, press: string)
+	local target = targetOf(spot)
+	if target then
+		pointAt(gui, spot, target, { text = "", icon = "", spot = spot, press = press })
+	end
 end
 
 -- how to walk: a ghost of the thumbstick on phones, the four keys on a keyboard
@@ -259,7 +278,7 @@ function Guide.build(clean: any, api: any): ScreenGui
 			item:Destroy()
 		end
 		table.clear(shown)
-		local step = now
+		local step = if resting then nil else now
 		if not step then
 			low = 0
 			Guide.changed:fire()

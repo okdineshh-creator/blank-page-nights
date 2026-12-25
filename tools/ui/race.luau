@@ -4,7 +4,7 @@
 -- written down, for tools/ui/clash.js and shoot.js.
 --   tools/bin/lune run tools/ui/race -- phone 40 out/ui/race times=200 level=1 rebirths=0 auto=no every=1 rush=on
 --   times = the power of the player, times what the last wave of the level asks for. tell=yes prints everything that happens
---   rush=off: the player has switched the speed run off, so there is a sign for every wave and a choice at every wall
+--   rush=off: the player has switched the speed run off, so there is a card for every wave and a choice at every barrier
 local process = require("@lune/process")
 
 local set, plain = { times = "200", level = "1", rebirths = "0", auto = "no", every = "1", tell = "no", rush = "on" }, {}
@@ -42,7 +42,7 @@ local get = real.Harness.client(sim, bot.player)
 local Run, UI, Library = get("RunView"), sim:need(CLIENT .. "UI"), sim:need(CLIENT .. "Library")
 local Menu = sim:need(CLIENT .. "UI/Screens/Menu")
 
--- it only wants to go on: no loot, no shopping, no waiting at a wall
+-- it only wants to go on: no loot, no shopping, no waiting at a barrier
 function bot:piece()
 	return nil
 end
@@ -50,8 +50,10 @@ function bot:shop()
 	return false
 end
 function bot:decide()
-	if self.gate then
-		self:ask(if self.gate.shut then "Leave" else "BreakWall")
+	if self.gate and self.gate.shut then
+		self:ask("Leave")
+	elseif self.gate then
+		self.goes = true -- through the gap of the barrier
 	end
 end
 
@@ -94,6 +96,22 @@ function UI.toast(text, tone)
 end
 
 local screens, shots, last = bot.player.PlayerGui, 0, sim.now
+-- what the sign over the next barrier says, and where it hangs
+local sign = ""
+local function barrier()
+	local board, words = screens:FindFirstChild("WallSign"), {}
+	for _, item in if board and board.Enabled then board:GetDescendants() else {} do
+		if item:IsA("TextLabel") and item.Text ~= "" then
+			table.insert(words, item.Text)
+		end
+	end
+	local place = if board then board.Adornee.CFrame.Position else nil
+	local now = if #words > 0 then `{table.concat(words, " ")} at {math.floor(place.X + 0.5)}, {math.floor(place.Z + 0.5)}` else "nothing"
+	if now ~= sign then
+		sign = now
+		tell("sign: " .. now)
+	end
+end
 local function count(layer, name): number
 	local n, gui = 0, screens:FindFirstChild(layer)
 	for _, item in if gui then gui:GetChildren() else {} do
@@ -104,6 +122,7 @@ local function count(layer, name): number
 	return n
 end
 real.each = function()
+	barrier()
 	if Run.area == nil then
 		return
 	end

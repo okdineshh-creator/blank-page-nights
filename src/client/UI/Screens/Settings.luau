@@ -26,7 +26,7 @@ local ON_OFF: { Choice } = { { value = "on", word = "On" }, { value = "off", wor
 local SWITCHES = {
 	{ id = "bookAuto", word = "Book fights alone", line = "Off: you cast every spell", start = "on", list = ON_OFF },
 	{ id = "beastAuto", word = "Beast fights alone", line = "Off: it waits for you", start = "on", list = ON_OFF },
-	{ id = "race", word = "Speed run", line = "Off: every wall waits for you", start = "on", list = ON_OFF },
+	{ id = "race", word = "Speed run", line = "Off: you walk on by yourself", start = "on", list = ON_OFF },
 	{ id = "robe", word = "Robe and cape", line = "Shown over your own clothes", start = "on", list = ON_OFF },
 	{ id = "guide", word = "Guide line", line = "The gold line to your next goal", start = "on", list = ON_OFF },
 	{ id = "effects", word = "Effects", line = "Light runs better on old phones", start = "auto", list = { { value = "auto", word = "Auto" }, { value = "light", word = "Light" }, { value = "full", word = "Full" } } },
@@ -40,7 +40,7 @@ local VOLUMES = { { id = "music", word = "Music" }, { id = "sound", word = "Soun
 
 local KEYS = {
 	{ slot = "basic", word = "Attack" }, { slot = "skill1", word = "First spell" }, { slot = "skill2", word = "Second spell" }, { slot = "special", word = "Beast" },
-	{ slot = "ultimate", word = "Ultimate" }, { slot = "dodge", word = "Dodge" }, { slot = "wall", word = "Break the wall" }, { slot = "book", word = "This book" },
+	{ slot = "ultimate", word = "Ultimate" }, { slot = "dodge", word = "Dodge" }, { slot = "stroll", word = "Aura Walk" }, { slot = "book", word = "This book" },
 }
 
 local function put(name: string, value: string)

@@ -19,7 +19,7 @@ local Keys = {}
 Keys.frame = nil :: Frame? -- the gold frame around the chosen button
 
 local BOOK = { [Enum.KeyCode.M] = true, [Enum.KeyCode.DPadDown] = true } -- opens the book and closes it
-local OWN: { [string]: { [string]: string } } = { keys = { book = "M" }, pad = { book = "Down" } }
+local OWN: { [string]: { [string]: string } } = { keys = { book = "M", stroll = "V" }, pad = { book = "Down", stroll = "Up" } }
 local ABOVE = Enum.ContextActionPriority.High.Value + 1
 
 local function device(): string
