@@ -58,7 +58,7 @@ Your first beast is yours within minutes. How strong it gets is up to you.
 
 Fight by hand or let your team battle on auto. You even earn while you are offline.
 
-Up to 20 players share a server, so bring your friends and climb the leaderboards together.
+Up to 10 players share a server, so bring your friends and climb the leaderboards together.
 ---
 
 The first paragraph is what phones show before somebody taps "more". It has 132 characters, Roblox advises at most 160. The whole text has 926 characters, Roblox speaks of 1,000.
