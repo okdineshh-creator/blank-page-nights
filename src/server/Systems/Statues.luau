@@ -9,7 +9,7 @@ local Content = require(Shared.Content)
 local Paint = require(Shared.Looks.Areas.Paint)
 
 local TALL = 6.6 -- every statue is this high from its soles to the top of its head, whatever the avatar's own size
-local AGAIN = 300 -- seconds until an avatar that did not come is asked for again
+local AGAIN = 200 -- seconds until an avatar that did not come may be asked for again: it is with the next list
 local METAL = { Color3.fromHex("D9A441"), Color3.fromHex("AEB6C2"), Color3.fromHex("A5673A") }
 local PAGES = Color3.fromHex("EFE6D0")
 

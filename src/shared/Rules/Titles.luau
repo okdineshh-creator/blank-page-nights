@@ -53,10 +53,10 @@ function Titles.read(code: number): (string, string)
 	return Economy.rank(rebirths), words[code % 100] or plain
 end
 
--- A score as players read it: "12 h 30 min", "48.2K", or Robux with Roblox's own sign for them.
+-- A score as players read it: "12 h 30 min", "48.2K", or every Robux with Roblox's own sign for them.
 function Titles.score(kind: string, value: number): string
-	if kind == "robux" then
-		return utf8.char(0xE002) .. Fmt.number(value)
+	if kind == "donated" then
+		return utf8.char(0xE002) .. (if value < 1e6 then Fmt.whole(value) else Fmt.number(value))
 	elseif kind ~= "time" then
 		return Fmt.number(value)
 	end

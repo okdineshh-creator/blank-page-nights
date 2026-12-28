@@ -1,6 +1,7 @@
 --!nocheck
--- The three leaderboards on the test machine: time played, power and Robux spent, with hundreds of players in the store,
--- twenty on the server, a store that breaks, and the statues of the first three.
+-- The three leaderboards on the test machine: power, Robux donated and time played, with hundreds of players in the store,
+-- twenty on the server, a store that breaks, the clock that turns the lists every five minutes in every server at the same
+-- moment, and the statues of the first three.
 -- Usage: tools/bin/lune run tests/boards
 local roblox = require("@lune/roblox")
 local Harness = require("./harness")
@@ -89,6 +90,7 @@ end
 local function start(sim, name, id)
 	local player = sim:join(name, id)
 	run(sim, 2)
+	ask(sim, player, "Ready") -- the phone has loaded and asks for everything
 	local person = sim.People.get(player)
 	if person.profile.book == "" then
 		ask(sim, player, "ChooseElement", "fire")
@@ -106,14 +108,25 @@ local function saved(id)
 	end
 	return nil
 end
-local function heard(sim, player) -- the newest lists this player was sent
-	local newest
+local function heard(sim, player) -- the newest lists on this player's phone: every message only brings what is new
+	local newest = {}
 	for _, sent in sim.post or {} do
 		if sent.name == "Boards" and (sent.player == player or sent.player == nil) then
-			newest = sent[1]
+			for name, value in sent[1] do
+				newest[name] = value
+			end
 		end
 	end
 	return newest
+end
+local function listen(sim) -- writes down what the server sends
+	sim.post = {}
+	local Link = sim.need_("Link")
+	local send = Link.send
+	Link.send = function(player, name, ...)
+		table.insert(sim.post, { player = player, name = name, ... })
+		return send(player, name, ...)
+	end
 end
 
 -- ───────────── one number for score and achievement ─────────────
@@ -130,7 +143,7 @@ end
 check("power survives the store, however big", good)
 check("more power always sorts higher", sorted)
 check("a better title never beats a better score", Boards.encode("time", 100, 99999) < Boards.encode("time", 101, 0))
-local time, spent = Boards.decode("time", Boards.encode("time", 86400 * 365, 5)), Boards.decode("robux", Boards.encode("robux", 1250000, 21))
+local time, spent = Boards.decode("time", Boards.encode("time", 86400 * 365, 5)), Boards.decode("donated", Boards.encode("donated", 1250000, 21))
 check("a year of playing and a million Robux fit", time.value == 86400 * 365 and time.feat == 5 and spent.value == 1250000 and spent.feat == 21)
 check("times read well", Titles.score("time", 45) == "0 min" and Titles.score("time", 45720) == "12 h 42 min" and Titles.score("time", 3600 * 536) == "536 h", Titles.score("time", 45720))
 local clean = true
@@ -147,7 +160,7 @@ check("no achievement gives a devil away", clean)
 local function key(kind)
 	return "ordered:" .. Config.StoreName .. "_top_" .. kind
 end
-for i, kind in { "time", "power", "robux" } do
+for i, kind in { "time", "power", "donated" } do
 	stores[key(kind)] = {}
 	for n = 1, 640 do
 		local value = if kind == "power" then 1e12 / n else 1000000 - n * 1000 + i
@@ -156,17 +169,11 @@ for i, kind in { "time", "power", "robux" } do
 end
 
 local live = server("live")
-live.post = {}
-local Link = live.need_("Link")
-local plainSend = Link.send
-Link.send = function(player, name, ...)
-	table.insert(live.post, { player = player, name = name, ... })
-	return plainSend(player, name, ...)
-end
+listen(live)
 local amy, a = start(live, "Amy", 1)
 run(live, 35)
 local lists = heard(live, amy)
-check("the lists arrive", lists ~= nil and #lists.time == 50 and #lists.power == 50 and #lists.robux == 50, lists and #lists.time)
+check("the lists arrive", lists.time ~= nil and #lists.time == 50 and #lists.power == 50 and #lists.donated == 50, lists.time and #lists.time)
 check("best first", lists.power[1].id == 1001 and lists.power[1].rank == 1 and lists.power[2].id == 1002 and lists.time[3].id == 1003)
 check("with names", lists.power[1].name == "Player 1001" and lists.power[12].name == "Player 1012", lists.power[1].name)
 check("an account that is gone has a plain name", lists.power[13].name == "Someone", lists.power[13].name)
@@ -222,9 +229,11 @@ live:leave(amy)
 run(live, 5)
 amy, a = start(live, "Amy", 1)
 check("and not again on the next visit", a.profile.stats.spent == 179 + pass.price and saved(1).stats.spent == 179 + pass.price, a.profile.stats.spent)
-run(live, 31)
-local robux = heard(live, amy).mine.robux
-check("you see your own number", robux.value == 179 + pass.price, robux.value)
+run(live, 1)
+local before = heard(live, amy).mine.time.value
+run(live, 61)
+check("you see your own number go up in between", heard(live, amy).mine.time.value > before + 30, heard(live, amy).mine.time.value - before)
+check("what the shop sells is no donation", heard(live, amy).mine.donated.value == 0 and a.profile.stats.donated == nil, heard(live, amy).mine.donated.value)
 
 -- ───────────── the statues ─────────────
 local hall = live.game:GetService("Workspace").World.chimewick
@@ -288,14 +297,25 @@ end)())
 local before = Avatar.asked
 run(live, 95)
 check("the same people are not built again", Avatar.asked == before and #statues() == 9, Avatar.asked - before)
+local function untilTurn(sim) -- just before the next full five minutes
+	run(sim, math.floor(Config.Boards.every - sim.now % Config.Boards.every) - 2)
+end
+run(live, 10)
+untilTurn(live)
+run(live, 40)
 a.profile.might, a.profile.powerBest = 9e15, 9e15
 Avatar.fail = true
-run(live, 65)
+run(live, 200)
+check("a list stays as it is for five minutes", heard(live, amy).power[1].id == 1001)
+check("your own power is always the newest", heard(live, amy).mine.power.value == 9e15, heard(live, amy).mine.power.value)
+untilTurn(live)
+check("until the last second", heard(live, amy).power[1].id == 1001)
+run(live, 8)
 check("a new best player", heard(live, amy).power[1].id == 1 and heard(live, amy).mine.power.rank == 1)
 check("whose avatar does not come: the old statue stays", #statues() == 9)
 Avatar.fail = false
-run(live, 330)
-check("and is asked for again later", #statues() == 9 and Avatar.asked > before + 1)
+run(live, 300)
+check("and is asked for again with the next list", #statues() == 9 and Avatar.asked > before + 1)
 
 -- ───────────── twenty players, and Roblox's limits ─────────────
 for n = 2, 20 do
@@ -319,7 +339,7 @@ for minute = from, clock - 60, 5 do
 	end
 	worst.list, worst.write = math.max(worst.list, seen.list), math.max(worst.write, seen.write)
 end
-check("reading stays far below the limit, even for one player alone", worst.list <= 5 + 2 * 20 and worst.list <= 15, worst.list)
+check("reading stays below the limit, even for one player alone", worst.list > 0 and worst.list <= 5 + 2 * 1, worst.list)
 check("writing stays below the limit", worst.write <= 30 + 5 * 20 and worst.write > 0, worst.write)
 check("a place among the best 500 is known", heard(live, amy).mine.time.beyond >= 400, heard(live, amy).mine.time.beyond)
 
@@ -338,6 +358,33 @@ local function errors(sim)
 	end
 end
 errors(live)
+
+-- ───────────── two servers, one clock ─────────────
+local east, west = server("east"), server("west")
+listen(east)
+listen(west)
+local function both(seconds)
+	for _ = 1, math.ceil(seconds) do
+		run(east, 1)
+		run(west, 1)
+	end
+end
+local ann, annPerson = start(east, "Ann", 71)
+local ben = start(west, "Ben", 72)
+both(100)
+annPerson.profile.might, annPerson.profile.powerBest = 5e16, 5e16
+both(Config.Boards.every - math.max(east.now, west.now) % Config.Boards.every - 2)
+check("nobody sees a new score before the lists turn", heard(east, ann).power[1].id == 1 and heard(west, ben).power[1].id == 1)
+both(9)
+local first, second = heard(east, ann).power, heard(west, ben).power
+check("then it is on top in every server at the same moment", first[1].id == 71 and second[1].id == 71 and second[1].value == 5e16, `{first[1].id} {second[1].id}`)
+local same = #first == #second
+for i, row in first do
+	same = same and second[i] ~= nil and second[i].id == row.id
+end
+check("and everybody sees the same list", same)
+errors(east)
+errors(west)
 
 -- ───────────── what the phone draws ─────────────
 local phone = server("phone")
@@ -358,8 +405,9 @@ end
 local time = labels("Leaders time")
 check("the board in the hall shows names, titles, deeds and times", string.find(time, "Player 1001") ~= nil and string.find(time, "277 h") ~= nil and string.find(time, "Beat ") ~= nil, time)
 check("and always yourself", string.find(time, "You") ~= nil and string.find(time, "min") ~= nil)
-check("support is shown in Robux", string.find(labels("Leaders robux"), utf8.char(0xE002) .. "999K", 1, true) ~= nil, labels("Leaders robux"))
-check("a name on every plinth", labels("Plinth power 1") == "Player 1" and labels("Plinth power 2") == "Player 1001", labels("Plinth power 1"))
+check("donations are shown in Robux, every single one", string.find(labels("Leaders donated"), utf8.char(0xE002) .. "999,003", 1, true) ~= nil, labels("Leaders donated"))
+check("a name on every plinth", labels("Plinth power 1") == "Player 71" and labels("Plinth power 2") == "Player 1", `{labels("Plinth power 1")}, {labels("Plinth power 2")}`)
+check("and the time until the next list", string.match(time, "New list in %d:%d%d") ~= nil, time)
 errors(phone)
 check("no errors", bad == 0, bad)
 done()

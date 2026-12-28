@@ -1,11 +1,14 @@
 --!strict
--- The three leaderboards: time played, highest power and Robux spent. Everything is counted here on the server.
--- Reads and writes slowly to stay inside Roblox's limits, and always mixes in the people who are here right now.
+-- The three leaderboards: highest power, Robux donated and time played. Everything is counted here on the server.
+-- The lists change every five minutes, on the full five minutes of Roblox's clock and so in every server together. In
+-- between only your own score goes on, and a donation is on its board at once.
 local DataStoreService = game:GetService("DataStoreService")
 local UserService = game:GetService("UserService")
+local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Titles = require(Shared.Rules.Titles)
+local Turns = require(Shared.Rules.Turns)
 local Access = require(script.Parent.Access)
 local Flags = require(script.Parent.Flags)
 local Link = require(script.Parent.Link)
@@ -18,32 +21,32 @@ type Score = { value: number, feat: number }
 export type Row = { rank: number, id: number, name: string, value: number, feat: number } -- feat: Rules/Titles puts it into words
 export type Mine = { rank: number?, value: number, beyond: number } -- rank = nil: not among the best `beyond`
 
-local KINDS = { "time", "power", "robux" }
+local KINDS = { "power", "donated", "time" }
 local PAGE = 100 -- the most Roblox gives at once
-local DEEP = 5 -- every so many readings also the pages after the first one, to know the place of the best 500
 local ASK = 100 -- names in one request
 local LOG = 1e8 -- power is kept as a logarithm with eight digits after the point
 local TOP = 9e10 - 1 -- score and achievement together must stay below 2^53, or the last digits get lost
 
 local Boards = {}
-local rows: { [string]: { Row } } = { time = {}, power = {}, robux = {} }
-local stored: { [string]: { [number]: Score } } = { time = {}, power = {}, robux = {} }
-local ranks: { [string]: { [number]: number } } = { time = {}, power = {}, robux = {} } -- user id -> place, further than the list on screen
-local known: { [string]: number } = { time = 0, power = 0, robux = 0 } -- how many places we have read
+local rows: { [string]: { Row } } = { power = {}, donated = {}, time = {} }
+local stored: { [string]: { [number]: Score } } = { power = {}, donated = {}, time = {} }
+local ranks: { [string]: { [number]: number } } = { power = {}, donated = {}, time = {} } -- user id -> place, further than the list on screen
+local known: { [string]: number } = { power = 0, donated = 0, time = 0 } -- how many places we have read
 local names: { [number]: string } = {}
 local written: { [string]: number } = {}
 local counted: { [Player]: number } = {} -- until when a player's time is in the save
 
 -- ───────────────────────── scores ─────────────────────────
 
+-- May this save stand on this board? Test buttons and free items spoil power and time, but every donation was paid for.
 -- Legacy test marks remain on disk. The verified owner still ranks on real power.
-local function tested(person: Person): boolean
-	return not Access.owner(person.player) and (person.profile.stats.tested or 0) > 0
+local function counts(person: Person, kind: string): boolean
+	return kind == "donated" or Access.owner(person.player) or (person.profile.stats.tested or 0) == 0
 end
 
 local function valueOf(person: Person, kind: string): number
 	local p = person.profile
-	return if kind == "time" then p.stats.played or 0 elseif kind == "power" then math.max(p.powerBest, person.steady) else p.stats.spent or 0
+	return if kind == "time" then p.stats.played or 0 elseif kind == "power" then math.max(p.powerBest, person.steady) else p.stats.donated or 0
 end
 
 -- Score and achievement in one whole number. The score stands in front, so Roblox sorts by it.
@@ -63,6 +66,7 @@ end
 local EXACT, BLOCK = 2 ^ 52, 2 ^ 42
 local index: { [number]: number } = {}
 local INDEX = "power18"
+local STORES = { INDEX, "power", "donated", "time" }
 
 function Boards.powerKey(value: number): number
 	if value ~= value or value <= 0 or value == math.huge then return 0 end
@@ -110,7 +114,7 @@ local function sort(kind: string)
 		end
 	end
 	for player, person in People.all() do
-		if tested(person) then
+		if not counts(person, kind) then
 			continue
 		end
 		local value, old = valueOf(person, kind), best[player.UserId]
@@ -123,7 +127,7 @@ local function sort(kind: string)
 	local list: { Row } = {}
 	for id, score in best do
 		if score.value >= 1 then
-			table.insert(list, { rank = 0, id = id, name = "", value = score.value, feat = score.feat })
+			table.insert(list, { rank = 0, id = id, name = names[id] or "Someone", value = score.value, feat = score.feat })
 		end
 	end
 	table.sort(list, function(a: Row, b: Row)
@@ -171,8 +175,8 @@ local function learn()
 	end
 end
 
--- The three lists, and where this player stands in each of them.
-local function send(player: Player)
+-- Where this player stands on each board, and with the lists if they are new to this phone.
+local function send(player: Player, lists: boolean)
 	local person = People.get(player)
 	local mine: { [string]: Mine } = {}
 	for _, kind in KINDS do
@@ -182,41 +186,47 @@ local function send(player: Player)
 			value = if person then valueOf(person, kind) else 0, beyond = math.max(known[kind], #rows[kind]),
 		}
 	end
-	Link.send(player, "Boards", { time = rows.time, power = rows.power, robux = rows.robux, mine = mine })
+	local out: { [string]: any } = if lists then table.clone(rows) else {}
+	out.mine = mine
+	Link.send(player, "Boards", out)
 end
 
--- Works out the three lists again and tells everybody, or just one player.
-function Boards.show(player: Player?)
-	if player then
-		-- The first board request can arrive before the periodic reader has run.
-		for _, kind in KINDS do sort(kind) end
-		for _, kind in KINDS do
-			for _, row in rows[kind] do row.name = names[row.id] or "Someone" end
-		end
-		send(player)
-		return
-	end
-	for _, person in People.all() do
-		Boards.clock(person)
-	end
-	for _, kind in KINDS do
+-- Works out these lists again and tells everybody.
+local function renew(kinds: { string })
+	for _, kind in kinds do
 		sort(kind)
 	end
 	learn()
+	for player in table.clone(People.all()) do
+		send(player, true)
+	end
+	for _, kind in kinds do
+		Statues.set(kind, rows[kind])
+	end
+end
+
+-- For somebody who has just come. Everybody sees the same lists until the next turn, but while there is still room on
+-- them a newcomer is on them at once.
+function Boards.show(player: Player)
+	if #rows.power < Config.Boards.rows then
+		task.spawn(renew, KINDS)
+	else
+		send(player, true)
+	end
+end
+
+-- The ten strongest carry a title of their own.
+local function crown()
 	local top: { [number]: boolean } = {}
 	for i = 1, math.min(10, #rows.power) do
 		top[rows.power[i].id] = true
 	end
-	for other, person in table.clone(People.all()) do
-		local isTop = top[other.UserId] == true
+	for player, person in table.clone(People.all()) do
+		local isTop = top[player.UserId] == true
 		if person.topRank ~= isTop then
 			person.topRank = isTop
 			People.changed(person)
 		end
-		send(other)
-	end
-	for _, kind in KINDS do
-		Statues.set(kind, rows[kind])
 	end
 end
 
@@ -254,48 +264,103 @@ local function read(kind: string, count: number)
 	known[which] = math.max(known[which], n)
 end
 
-local function write(person: Person)
-	if Profiles.mode == "memory" or tested(person) or person.profile.book == "" then
+local function writeOne(person: Person, kind: string)
+	if Profiles.mode == "memory" or not counts(person, kind) or (person.profile.book == "" and kind ~= "donated") then
 		return
 	end
-	local id, feat = person.player.UserId, Titles.code(person.profile)
-	for _, kind in KINDS do
-		local value = valueOf(person, kind)
-		if kind == "power" then
-			local encoded, name = Boards.powerKey(value), INDEX .. id
-			if encoded > 0 and written[name] ~= encoded then
-				local ok, saved = pcall(function()
-					return store(INDEX):UpdateAsync(tostring(id), function(old: number?)
-						return math.max(old or 0, encoded)
-					end)
+	local id, value = person.player.UserId, valueOf(person, kind)
+	if kind == "power" then
+		local encoded, name = Boards.powerKey(value), INDEX .. id
+		if encoded > 0 and written[name] ~= encoded then
+			local ok, saved = pcall(function()
+				return store(INDEX):UpdateAsync(tostring(id), function(old: number?)
+					return math.max(old or 0, encoded)
 				end)
-				if ok and type(saved) == "number" then
-					index[id], written[name] = Boards.powerValue(saved), encoded
-				end
-			end
-		end
-		local kept, key = Boards.encode(kind, value, feat), kind .. id
-		if value >= 1 and written[key] ~= kept then
-			local ok = pcall(function()
-				store(kind):SetAsync(tostring(id), kept)
 			end)
-			if ok then
-				written[key] = kept
+			if ok and type(saved) == "number" then
+				index[id], written[name] = Boards.powerValue(saved), encoded
 			end
 		end
+	end
+	local kept, key = Boards.encode(kind, value, Titles.code(person.profile)), kind .. id
+	if value >= 1 and written[key] ~= kept then
+		local ok = pcall(function()
+			store(kind):SetAsync(tostring(id), kept)
+		end)
+		if ok then
+			written[key] = kept
+		end
+	end
+end
+
+local function write(person: Person)
+	for _, kind in KINDS do
+		writeOne(person, kind)
 	end
 end
 
 -- Somebody leaves. Their last scores stay on the boards, and the save does not wait for the store.
 function Boards.write(person: Person)
 	Boards.clock(person)
-	if tested(person) then
-		return
-	end
 	for _, kind in KINDS do
-		stored[kind][person.player.UserId] = { value = valueOf(person, kind), feat = Titles.code(person.profile) }
+		if counts(person, kind) then
+			stored[kind][person.player.UserId] = { value = valueOf(person, kind), feat = Titles.code(person.profile) }
+		end
 	end
 	task.spawn(write, person)
+end
+
+-- Robux that somebody gave for nothing in return, confirmed by Roblox. This server shows it at once, the others with
+-- their next list.
+function Boards.donated(person: Person, robux: number)
+	local stats = person.profile.stats
+	stats.donated = (stats.donated or 0) + robux
+	if Flags.on("boards") then
+		task.spawn(writeOne, person, "donated")
+		task.spawn(renew, { "donated" })
+	end
+end
+
+-- ───────────────────────── the clock ─────────────────────────
+
+local function now(): number
+	return Workspace:GetServerTimeNow()
+end
+
+local function waitUntil(moment: number)
+	task.wait(math.max(0, moment - now()))
+end
+
+-- Shortly before the lists turn everybody's scores go to the store, one player after the other.
+local function writeAll()
+	for player in counted do
+		if not People.get(player) then
+			counted[player] = nil
+		end
+	end
+	local people = table.clone(People.all())
+	local n = 0
+	for _ in people do
+		n += 1
+	end
+	for _, person in people do
+		Boards.clock(person)
+		task.spawn(write, person)
+		task.wait(Config.Boards.early / 2 / n)
+	end
+end
+
+local function turn()
+	if Profiles.mode ~= "memory" then
+		for _, name in STORES do
+			read(name, 1)
+		end
+	end
+	for _, person in People.all() do
+		Boards.clock(person)
+	end
+	renew(KINDS)
+	crown()
 end
 
 function Boards.start()
@@ -306,34 +371,35 @@ function Boards.start()
 		end
 	end)
 	task.spawn(function()
+		if Flags.on("boards") then
+			turn()
+		end
 		local round = 0
 		while true do
+			local at = Turns.next(now())
+			waitUntil(at - Config.Boards.early)
 			if Flags.on("boards") then
-				if Profiles.mode ~= "memory" and round % Config.Boards.readEvery == 0 then
-					local nth = round // Config.Boards.readEvery
-					read(INDEX, if nth % DEEP == 2 then Config.Boards.pages else 1)
-					for _, kind in KINDS do
-						read(kind, if nth % DEEP == (if kind == "power" then 3 else 1) then Config.Boards.pages else 1)
-					end
-				end
-				Boards.show()
+				writeAll()
 			end
-			round += Config.Boards.showEvery
-			task.wait(Config.Boards.showEvery)
+			waitUntil(at)
+			if Flags.on("boards") then
+				turn()
+			end
+			-- half way to the next turn the best 500 of one board, so that people far down know their place too
+			waitUntil(at + Config.Boards.every / 2)
+			if Flags.on("boards") and Profiles.mode ~= "memory" then
+				read(STORES[round % #STORES + 1], Config.Boards.pages)
+			end
+			round += 1
 		end
 	end)
 	task.spawn(function()
 		while true do
-			task.wait(Config.Boards.writeEvery)
-			for player in counted do
-				if not People.get(player) then
-					counted[player] = nil
-				end
-			end
+			task.wait(Config.Boards.mine)
 			if Flags.on("boards") then
-				for _, person in table.clone(People.all()) do
-					write(person)
-					task.wait(0.5)
+				for player, person in table.clone(People.all()) do
+					Boards.clock(person)
+					send(player, false)
 				end
 			end
 		end

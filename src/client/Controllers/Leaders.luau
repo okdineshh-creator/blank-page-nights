@@ -1,13 +1,14 @@
 --!strict
--- The three tall boards in the Hall of Names: most time played, most power, most Robux spent. The best eight with face,
--- name, achievement and score, your own place at the bottom, and a name on every plinth. The server sends everything;
--- this only draws it.
+-- The three tall boards in the Hall of Names: highest power, most Robux donated, most time played. The best eight with face,
+-- name, achievement and score, at the bottom your own place and when the next list comes, and a name on every plinth. The
+-- server sends everything; this only draws it.
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared.Content)
 local Theme = require(Shared.Theme)
 local Titles = require(Shared.Rules.Titles)
+local Turns = require(Shared.Rules.Turns)
 local State = require(script.Parent.State)
 
 type Row = { rank: number, id: number, name: string, value: number, feat: number }
@@ -17,7 +18,7 @@ type Board = { gui: SurfaceGui, lines: { Line }, you: Line }
 local Leaders = {}
 
 local C, F = Theme.Color, Theme.Font
-local KINDS = { "time", "power", "robux" }
+local KINDS = { "power", "donated", "time" }
 local ROWS, FIRST = 8, 3
 local STUD = 40 -- pixels on one stud
 Leaders.size = Vector2.new(608, 768) -- 15.2 x 19.2 studs
@@ -132,7 +133,7 @@ function Leaders.fill(board: { lines: { Line }, you: Line }, kind: string, rows:
 	you.name.Text, you.face.Image = "You", `rbxthumb://type=AvatarHeadShot&id={id}&w=150&h=150`
 	you.value.Text = Titles.score(kind, if mine then mine.value elseif own then own.value else 0)
 	you.rank.Text = if mine then place(mine.rank) elseif own and own.rank then place(own.rank) elseif own and own.beyond >= 100 then `{own.beyond}+` else "–"
-	you.feat.Text = if mine then "Everybody can see your name here" elseif kind == "robux" then "Every purchase counts" elseif kind == "time" then "Every minute counts" else "Win waves and train to climb"
+	you.feat.Text = Turns.words(Workspace:GetServerTimeNow())
 end
 
 local function board(kind: string, part: BasePart): Board
@@ -209,9 +210,16 @@ function Leaders.start()
 		end
 	end)
 	task.spawn(function()
+		local second = 0
 		while true do
-			look()
-			task.wait(4)
+			if second % 4 == 0 then
+				look()
+			end
+			for _, one in boards do
+				one.you.feat.Text = Turns.words(Workspace:GetServerTimeNow())
+			end
+			second += 1
+			task.wait(1)
 		end
 	end)
 end

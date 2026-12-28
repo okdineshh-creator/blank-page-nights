@@ -1,11 +1,13 @@
 --!strict
--- The best players. Left page: the top three, and the choice between time played, power and support.
--- Right page: everybody after them with face, name and achievement, and always your own place.
+-- The best players. Left page: the top three, when the next list comes, and the choice between power, donators and time
+-- played. Right page: everybody after them with face, name and achievement, and always your own place.
 local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Titles = require(Shared:WaitForChild("Rules"):WaitForChild("Titles"))
+local Turns = require(Shared:WaitForChild("Rules"):WaitForChild("Turns"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
@@ -30,9 +32,9 @@ local Boards = {}
 
 type Row = { rank: number, id: number, name: string, value: number, feat: number } -- feat = title and deed, see Rules/Titles
 local KINDS = {
-	{ id = "time", word = "Time", icon = "hourglass", title = "Most time played", color = Content.element.water.main },
-	{ id = "power", word = "Power", icon = "power", title = "Strongest", color = Content.element.fire.main },
-	{ id = "robux", word = "Support", icon = "crown", title = "Top supporters", color = Content.element.storm.main },
+	{ id = "power", word = "Power", icon = "power", title = "Strongest", none = "The first names come soon", color = Content.element.fire.main },
+	{ id = "donated", word = "Donators", icon = "health", title = "Top donators", none = "Nobody has donated yet", color = Content.element.storm.main },
+	{ id = "time", word = "Time", icon = "hourglass", title = "Most time played", none = "The first names come soon", color = Content.element.water.main },
 }
 local kind = KINDS[1] -- stays chosen until you leave the game
 
@@ -60,6 +62,19 @@ local function best(page: Frame, spread: any, rows: { Row }, pick: (any) -> ())
 	Burst.motes(panel, C.goldPale, 7)
 	local letters, aside = if roomy then 50 else 31, if roomy then 0 else 20 -- on phones Roblox's chat button covers the corner
 	Page.loud(panel, "title", letters, kind.title, C.white, { Size = at(1, 0, 0, letters), Position = at(0, aside, 0, if roomy then 14 else 6), TextXAlignment = CENTER, ZIndex = 4 })
+	-- when the next list comes. On phones the first one's face fills the middle, so it stands in the corner there
+	local small = if roomy then 22 else 15
+	local turn = Page.loud(panel, "label", small, Turns.words(Workspace:GetServerTimeNow()), C.goldPale, {
+		Size = at(1, if roomy then 0 else -9, 0, small), Position = at(0, 0, 0, letters + (if roomy then 18 else 12)), TextXAlignment = if roomy then CENTER else RIGHT, ZIndex = 4, Name = "Turn",
+	})
+	local waited = 0
+	Motion.each(turn, function(dt)
+		waited += dt
+		if waited >= 1 then
+			waited -= 1
+			turn.Text = Turns.words(Workspace:GetServerTimeNow())
+		end
+	end)
 	for place = 3, 1, -1 do
 		local spot = PLACES[place]
 		local row = rows[place]
@@ -88,7 +103,7 @@ local function best(page: Frame, spread: any, rows: { Row }, pick: (any) -> ())
 		end
 	end
 	if #rows == 0 then
-		Page.loud(panel, "label", if roomy then 24 else 17, "The first names come in a minute", C.parchment, { Size = at(1, 0, 0, 24), Position = at(0, 0, 0.32, 0), TextXAlignment = CENTER, ZIndex = 4 })
+		Page.loud(panel, "label", if roomy then 24 else 17, kind.none, C.parchment, { Size = at(1, 0, 0, 24), Position = at(0, 0, 0.32, 0), TextXAlignment = CENTER, ZIndex = 4 })
 	end
 
 	-- which board
@@ -125,12 +140,14 @@ local function line(page: Frame, roomy: boolean, row: Row, x: number, y: number,
 	Make.text(box, "number", size, Titles.score(kind.id, row.value), dark, { Size = at(0, room, 1, 0), Position = at(1, -room - 7, 0, 0), TextXAlignment = RIGHT })
 end
 
-local function others(page: Frame, spread: any, rows: { Row }, top: number, from: number, turn: (number) -> ())
+local function others(page: Frame, spread: any, api: any, rows: { Row }, top: number, from: number, turn: (number) -> ())
 	local pad, roomy = Page.pad, spread.roomy
 	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
 	local footH = if roomy then 58 else 44
 	local rowH = if roomy then 58 else 36
-	local count = math.floor((h + pad - top - footH - 8) / rowH)
+	local give = kind.id == "donated" and Link.State.view.donate ~= nil
+	local giveH = if not give then 0 elseif roomy then 68 else 50 -- the way to donate, above your own place
+	local count = math.floor((h + pad - top - footH - giveH - 8) / rowH)
 	local id = Players.LocalPlayer.UserId
 	for i = 0, count - 1 do
 		local row = rows[from + i]
@@ -139,7 +156,7 @@ local function others(page: Frame, spread: any, rows: { Row }, top: number, from
 		end
 	end
 	if #rows <= 3 then
-		Make.text(page, "body", if roomy then 23 else 17, "There is still room on this list. Play, win and your name comes here.", Page.quiet, { Size = at(0, w, 0, 60), Position = at(0, pad, 0, top + 6), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+		Make.text(page, "body", if roomy then 23 else 17, if give then "There is still room on this list. Every donation counts." else "There is still room on this list. Play, win and your name comes here.", Page.quiet, { Size = at(0, w, 0, 60), Position = at(0, pad, 0, top + 6), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
 	end
 
 	-- your own place, between the two ways to turn: in the list, or what the server counted further down
@@ -154,6 +171,11 @@ local function others(page: Frame, spread: any, rows: { Row }, top: number, from
 		end
 	end
 	local y = h + pad - footH
+	if give then
+		Button.gold(page, "Donate", at(0, w, 0, giveH - 8), at(0, pad, 0, y - giveH), function()
+			api.open("donate")
+		end, { icon = "health", text = if roomy then 27 else 21, sound = "ui.page" })
+	end
 	local plate = Plate.ink(page, at(0, w, 0, footH), at(0, pad, 0, y), { alpha = 1, inset = 3, gem = 6 })
 	local size = if roomy then 24 else 17
 	Make.text(plate, "number", size, if place then `You are number {place}` else "Not on the list yet", C.textOnInk, { Size = at(1, 0, 0, size), Position = at(0, 0, 0.5, -size * 0.98), TextXAlignment = CENTER })
@@ -172,31 +194,49 @@ local function others(page: Frame, spread: any, rows: { Row }, top: number, from
 	end
 end
 
-function Boards.build(spread: any, clean: any, api: any)
+-- want = the board to begin with, or the one that was open last
+function Boards.build(spread: any, clean: any, api: any, want: any)
 	local State = Link.State
 	if not State or not State.view then
 		return
 	end
-	local inner = Clean.new()
+	for _, choice in KINDS do
+		if choice.id == want then
+			kind = choice
+		end
+	end
+	local left, right = Clean.new(), Clean.new()
 	clean:add(function()
-		inner:clean()
+		left:clean()
+		right:clean()
 	end)
 	local top = Page.tabs(spread.right, Page.moreTabs, "boards", spread.w - 2 * Page.pad, spread.color, api.open)
-	local from = 4
+	local from, shown = 4, nil :: any
+	local function rest()
+		right:clean()
+		others(right:add(Make.box(spread.right, UDim2.fromScale(1, 1), nil, { Name = "Others" })), spread, api, State.boards[kind.id] or {}, top, from, function(goal)
+			from = goal
+			rest()
+		end)
+	end
 	local function draw()
-		inner:clean()
-		local rows: { Row } = State.boards[kind.id] or {}
-		best(inner:add(Make.box(spread.left, UDim2.fromScale(1, 1), nil, { Name = "Best" })), spread, rows, function(choice)
+		left:clean()
+		shown = State.boards[kind.id]
+		best(left:add(Make.box(spread.left, UDim2.fromScale(1, 1), nil, { Name = "Best" })), spread, shown or {}, function(choice)
 			kind, from = choice, 4
 			draw()
 		end)
-		others(inner:add(Make.box(spread.right, UDim2.fromScale(1, 1), nil, { Name = "Others" })), spread, rows, top, from, function(goal)
-			from = goal
-			draw()
-		end)
+		rest()
 	end
 	draw()
-	clean:add(State.on("boards", draw))
+	clean:add(State.on("boards", function()
+		-- between two lists only your own score changes
+		if State.boards[kind.id] == shown then
+			rest()
+		else
+			draw()
+		end
+	end))
 end
 
 return Boards

@@ -8,7 +8,7 @@ type Listener = (view: any, old: any) -> ()
 
 local State = {}
 State.view = nil :: any -- Types.View once loaded
-State.boards = { time = {}, power = {}, robux = {}, mine = {} } :: { [string]: any } -- mine[kind] = { rank?, value, beyond }
+State.boards = { power = {}, donated = {}, time = {}, mine = {} } :: { [string]: any } -- mine[kind] = { rank?, value, beyond }
 
 local listeners: { [string]: { Listener } } = {}
 
@@ -77,8 +77,10 @@ function State.start()
 	local boards = folder:WaitForChild("Boards") :: RemoteEvent
 	local ready = folder:WaitForChild("Ready") :: RemoteEvent
 	state.OnClientEvent:Connect(State.take)
-	boards.OnClientEvent:Connect(function(rows)
-		State.boards = rows
+	boards.OnClientEvent:Connect(function(new)
+		for name, rows in new do
+			State.boards[name] = rows
+		end
 		tell("boards", nil)
 	end)
 	ready:FireServer()

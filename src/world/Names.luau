@@ -1,8 +1,8 @@
 --!strict
--- The Hall of Names in Vigil Hold: three tall boards for the players who gave the most time, have the most power and support
--- the game the most. The first three of each board stand below it on their plinths. The hooded stone figures belong to
--- nobody; the server takes one away as soon as a player has earned its place (server/Systems/Statues).
--- The words on the boards and the plinths are drawn on the marks by client/Controllers/Leaders. Front toward -z.
+-- The Hall of Names in Vigil Hold: three tall boards for the players who have the most power, donated the most and gave the
+-- most time. The first three of each board stand below it on their plinths. The hooded stone figures belong to nobody; the
+-- server takes one away as soon as a player has earned its place (server/Systems/Statues). In front stands a jar for
+-- donations. The words on the boards and the plinths are drawn on the marks by client/Controllers/Leaders. Front toward -z.
 local Kit = require(script.Parent.Kit)
 local Stone = require(script.Parent.Stone)
 type W = Kit.Kit
@@ -11,10 +11,19 @@ local Names = {}
 
 local BAY = 17.6 -- from the middle of one board to the next
 local FOOT, BOARD = 1.5, 23.4 -- how high the terrace is, and the middle of the boards
--- seen from the square: time on the left, power in the middle, support on the right. The first two numbers of a place are
+-- seen from the square: power on the left, donators in the middle, time on the right. The first two numbers of a place are
 -- where its plinth stands, the third is how high it is
-local BAYS = { { kind = "time", name = "Time Played", x = BAY, gem = "wayFrost" }, { kind = "power", name = "Power", x = 0, gem = "rune" }, { kind = "robux", name = "Supporters", x = -BAY, gem = "wayPaper" } }
+local BAYS = { { kind = "power", name = "Power", x = BAY, gem = "rune" }, { kind = "donated", name = "Top Donators", x = 0, gem = "heart" }, { kind = "time", name = "Time Played", x = -BAY, gem = "wayFrost" } }
 local PLACES = { { 0, -5.6, 3.2 }, { 5.3, -4.8, 2.2 }, { -5.3, -4.8, 1.5 } }
+
+-- a flat heart made of a square on its corner, s studs on each side, and two discs
+local function heart(w: W, s: number, thick: number, color: string)
+	local k = s * 0.354
+	w:box(s, s, thick, 0, -k / 2, 0, color, { r = { 0, 0, 45 } })
+	for side = -1, 1, 2 do
+		w:cyl(s, thick, side * k, k / 2, 0, color, { r = { 90, 0, 0 } })
+	end
+end
 
 -- ───────────── what each board counts, as a sign of gold on the gable ─────────────
 local SIGN: { [string]: (W) -> () } = {
@@ -33,13 +42,8 @@ local SIGN: { [string]: (W) -> () } = {
 		w:box(1.5, 2.4, 0.7, 0, -0.9, 0, "goldBright")
 		w:box(0.3, 2.2, 0.8, 0, 0.6, 0, "hole", { shade = false })
 	end,
-	-- a crown
-	robux = function(w)
-		w:box(3.6, 1, 0.7, 0, -1.2, 0, "goldBright")
-		for k = -1, 1 do
-			w:box(1.15, 1.15, 0.7, k * 1.25, if k == 0 then 0.35 else -0.1, 0, "goldBright", { r = { 0, 0, 45 } })
-			w:box(0.5, 0.5, 0.8, k * 1.25, if k == 0 then 1.7 else 1.2, 0, "goldBright", { r = { 0, 0, 45 } })
-		end
+	donated = function(w)
+		heart(w, 2.3, 0.7, "goldBright")
 	end,
 }
 
@@ -126,7 +130,35 @@ local function bay(w: W, b: any)
 	end)
 end
 
+-- ───────────── the jar for donations ─────────────
+-- a glass jar of gold coins on a round stone, with a heart that beats above it. The kind of motion gets a fixed phase, so
+-- that no stone behind it in the plan moves
+local function jar(w: W)
+	w:post(5, 0.6, 0, -0.1, 0, "trimStone", { solid = true })
+	w:post(3.6, 2.2, 0, 0.5, 0, "stone", { solid = true })
+	w:post(4.2, 0.4, 0, 2.7, 0, "trimStone")
+	w:post(2.8, 1.7, 0, 3.1, 0, "jarGold")
+	w:post(3.2, 3.2, 0, 3.1, 0, "jarGlass", { a = 0.16, shade = false })
+	w:post(3.5, 0.3, 0, 3.1, 0, "gold")
+	w:post(3.5, 0.3, 0, 6.2, 0, "gold")
+	w:fine(function()
+		for k = 0, 4 do
+			local a = k * 1.26
+			w:cyl(0.95, 0.2, math.cos(a) * 0.75, 4.85 + k % 2 * 0.12, math.sin(a) * 0.75, "jarGold", { r = { 18 * math.sin(a), 0, -18 * math.cos(a) } })
+		end
+	end)
+	w:put(0, 8.1, 0, 0, function()
+		w:moving("beat", 0.35, 1.6, function()
+			heart(w, 1.5, 0.6, "heart")
+		end, 0, 0)
+	end)
+	w:box(3.6, 1.2, 0.3, 0, 1.6, -1.95, "timber")
+	w:sign(3.3, 1, 0, 1.6, -2.14, "Donate", "goldText", "title")
+	w:mark("donate", 0, 3, -2.5, { 5, 6, 4 })
+end
+
 function Names.hall(w: W)
+	w:palette({ heart = "FF5FA8 light neon", jarGold = "E2A93A light", jarGlass = "CFE6EE light glass" })
 	-- a terrace with two steps
 	w:on(60, 1.2, 21, 0, -0.5, 0.6, "base", { solid = true })
 	w:on(57, 0.9, 18.4, 0, 0.6, 1.2, "trimStone", { solid = true })
@@ -160,6 +192,9 @@ function Names.hall(w: W)
 	end)
 	w:light(0, 14, -13, "lamp", 40, 0.9)
 	w:mark("leaders", 0, 5, -10, { 40, 8, 6 })
+	w:put(-BAY / 2, 0, -14, 0, function()
+		jar(w)
+	end)
 end
 
 return Names

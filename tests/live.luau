@@ -130,7 +130,8 @@ do
 		end
 		return send(player, name, value, ...)
 	end
-	Boards.show()
+	Boards.show(mine.player)
+	mine.sim:run(0.1)
 	local listed = false
 	for _, row in if sent then sent.power else {} do
 		listed = listed or row.id == 101

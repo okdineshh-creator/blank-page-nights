@@ -33,18 +33,18 @@ setup(a,1e12+1)
 setup(b,1e12)
 P.get(a).profile.stats.tested=1
 local sent
-local function watch(s)
-	table.insert(s.taps,function(p,name,data) if name=="Boards" then sent=data end end)
+local function watch(s,who) -- the last lists on this player's phone
+	table.insert(s.taps,function(p,name,data) if name=="Boards" and p==who then sent=data end end)
 end
-watch(sim)
+watch(sim,a)
 B.show(a)
 check("marked owner appears immediately in true order",sent and sent.power[1].id==101 and sent.power[2].id==102 and sent.mine.power.rank==1)
 B.write(P.get(a))
 B.write(P.get(b))
 sim:run(2)
 local later,board,people=start("power2")
-watch(later)
 local viewer=later:join("C",103)
+watch(later,viewer)
 later:run(2)
 board.show(viewer)
 check("new server keeps adjacent trillion scores distinct",sent and #sent.power>=2 and sent.power[1].id==101 and sent.power[1].value==1e12+1 and sent.power[2].value==1e12)

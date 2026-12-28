@@ -20,6 +20,7 @@ Config.Flags = {
 	joinRuns = false, -- turn on after a test with two real players
 	autoRejoin = false, -- idle players on auto-farm would move to a fresh server before Roblox's 20 minutes are over. Off: offline pay does it
 	colourSplit = true,
+	donate = true, -- the button to give Robux for nothing in return
 	blocks = false, -- stone blocks on the walls, until Roblox has repaired its pictures. Off: plain stone
 	selfTest = true, -- only ever runs in Studio
 }
@@ -354,7 +355,24 @@ Config.Ranks = {
 }
 Config.TopRank = "First Quill" -- the ten strongest players
 
-Config.Boards = { showEvery = 30, readEvery = 120, writeEvery = 180, rows = 50, pages = 5 } -- seconds, and a page is 100 players: we know the rank of the best 500
+-- Donations, see Rules/Donate. The products are found by their names in Creator Hub: "Donation 50" costs 50 Robux.
+Config.Donate = {
+	amounts = { 5, 10, 20, 30, 50, 80, 100 }, -- the buttons, in Robux
+	least = 5, most = 10000, -- what can be typed
+	near = 100, -- so far it looks for another amount if the typed one does not work
+	windows = 4, -- up to so many payments for one wish
+	pause = 1.5, -- seconds between two of Roblox's payment windows
+	look = 300, -- seconds until the game looks for new products again
+	full = 0.8, -- whoever paid at least this share of the price is counted with all of it
+}
+
+-- The leaderboards. Every server turns its lists at the same moment, on the full five minutes of Roblox's clock.
+Config.Boards = {
+	every = 300, -- seconds from one list to the next
+	early = 25, -- so many seconds before that everybody's scores are written down
+	mine = 30, -- how often you hear your own newest score in between
+	rows = 50, pages = 5, -- a page is 100 players: we know the place of the best 500
+}
 Config.Save = { every = 90, lockStale = 240 }
 
 -- Milestones the test bot checks, in minutes of active play. Fails if off by more than the margin.

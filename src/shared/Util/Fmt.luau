@@ -28,6 +28,15 @@ function Fmt.number(n: number): string
 	return (string.gsub(text, "%.0$", "")) .. SUFFIX[tier]
 end
 
+-- 1250000 -> "1,250,000". Every digit, for Robux somebody really paid
+function Fmt.whole(n: number): string
+	local text, more = string.format("%.0f", n), 1
+	while more > 0 do
+		text, more = string.gsub(text, "^(%d+)(%d%d%d)", "%1,%2")
+	end
+	return text
+end
+
 function Fmt.time(seconds: number): string
 	seconds = math.max(0, math.floor(seconds))
 	if seconds < 60 then
