@@ -9,8 +9,9 @@ local V2, V3 = roblox.Vector2, roblox.Vector3
 local Harness = {}
 
 -- Roblox's shop, as far as the game needs it. owned["101 555"] = that player has that pass, prompts = windows opened,
--- restricted = their country forbids paid random items, receipt = what the game set as ProcessReceipt
-Harness.market = { owned = {}, prompts = {}, restricted = false, receipt = nil, asked = 0 }
+-- restricted = their country forbids paid random items, receipt = what the game set as ProcessReceipt,
+-- products = the developer products in Creator Hub as { ProductId, Name, PriceInRobux }, or nil while Roblox does not answer
+Harness.market = { owned = {}, prompts = {}, restricted = false, receipt = nil, asked = 0, products = {} }
 
 Harness.teleports = {} -- players the game has sent to another server
 Harness.log = {} -- what the Output window of Studio would show
@@ -59,7 +60,28 @@ local function install()
 		return market.owned[`{userId} {number}`] == true
 	end)
 	roblox.implementMethod("MarketplaceService", "GetProductInfoAsync", function(_, number)
+		for _, product in market.products or {} do
+			if product.ProductId == number then
+				return product
+			end
+		end
 		return { PriceInRobux = number, Name = "Item" }
+	end)
+	roblox.implementMethod("MarketplaceService", "GetDeveloperProductsAsync", function()
+		assert(market.products, "HTTP 500 (pretend)")
+		local all, page, size = market.products, 1, 50
+		local pages
+		pages = {
+			IsFinished = #all <= size,
+			GetCurrentPage = function()
+				return table.move(all, (page - 1) * size + 1, math.min(page * size, #all), 1, {})
+			end,
+			AdvanceToNextPageAsync = function()
+				page += 1
+				pages.IsFinished = page * size >= #all
+			end,
+		}
+		return pages
 	end)
 	roblox.implementMethod("PolicyService", "GetPolicyInfoForPlayerAsync", function()
 		return { ArePaidRandomItemsRestricted = market.restricted }

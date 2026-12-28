@@ -180,7 +180,9 @@ local DO: { [string]: (Person, string) -> () } = {
 	end,
 	-- a new save: the first choices, the tutorial, everything from the start
 	fresh = function(person)
-		become(person, Blank.new(os.time()))
+		local save = Blank.new(os.time())
+		save.stats.donated = person.profile.stats.donated -- real Robux: no new start takes them off the board
+		become(person, save)
 	end,
 	-- the check of the TEST tab puts the player's own save aside and brings it back at the end
 	keep = function(person)
