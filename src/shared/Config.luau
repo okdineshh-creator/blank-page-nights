@@ -4,7 +4,7 @@
 
 local Config = {}
 
-Config.Version = "0.18.0"
+Config.Version = "0.18.2"
 Config.StoreName = "BlankPageNights_v1"
 Config.MaxPlayers = 10 -- target only. Creator Hub enforces the start place's Maximum Visitor Count.
 

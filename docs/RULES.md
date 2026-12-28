@@ -1,6 +1,6 @@
 # Blank Page Nights: the rules
 
-*Version 0.18.0. This page comes from the game data. The target is 10 players per server. Roblox enforces the limit set in Creator Hub.*
+*Version 0.18.2. This page comes from the game data. The target is 10 players per server. Roblox enforces the limit set in Creator Hub.*
 
 ## The game in one minute
 1. The Unwriter wiped the colour out of the world. You are an ink knight with one blank book.

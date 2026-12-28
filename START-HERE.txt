@@ -58,4 +58,4 @@ THREE THINGS ONLY YOU CAN DO
 IMPORTANT
 - Only one AI at a time. While GPT works on the game, nobody else should.
 - Keep the zip. It is your way back if something breaks.
-- The game file to try in Studio is play/BlankPageNights-v16.5.2.rbxl
+- The game file to try in Studio is play/BlankPageNights-v18.2.rbxl

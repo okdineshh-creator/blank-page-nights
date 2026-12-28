@@ -1,12 +1,12 @@
 # Load the newest version into Studio
 
-The newest local build is [BlankPageNights-v17.1.rbxl](BlankPageNights-v17.1.rbxl). See [what to try](LOAD-v17.1.md). The live version recorded in the handoff is 0.16.5.2. No live settings or files were changed.
+The newest file is [BlankPageNights-v18.2.rbxl](BlankPageNights-v18.2.rbxl). It is the version that is live since 28 December.
 
 ## Is it the right file?
-Before pressing Play, check that the bottom card reads **Blank Page Nights, version 0.17.1**.
+Before pressing Play, check that the bottom card reads **Blank Page Nights, version 0.18.2**.
 
 ## Open and play
-1. Locate `BlankPageNights-v17.1.rbxl` in this folder.
+1. Locate `BlankPageNights-v18.2.rbxl` in this folder.
 2. In Roblox Studio choose **File > Open from File...** and pick it. It opens as its own place.
 3. Press **Play** (F5).
 4. Pick a grimoire. The first fight teaches attack, dodge and ultimate in slow motion, and you always win it. Then pick a clan, follow the gold arrows to the forge, make your first beast, and walk up to the first barrier: it opens by itself.

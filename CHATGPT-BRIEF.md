@@ -20,12 +20,13 @@ A Roblox game, 10 players on a server (ordered by the owner, the older number 20
 
 ## 2. Where it stands
 - **The game is live** since 25 December, 13:17 IST, for players from 16 on: https://www.roblox.com/games/94205355160193 . Facts, traps and every step of publishing: `docs/LIVE.md`. New versions go over this game, never into a second one.
-- **Live version 0.16.5.2** = `play/BlankPageNights-v16.5.2.rbxl`. In the real Studio it was played from the start to the first boss (16.4).
-- **All 36 tests and the type check pass on the code in this folder** (27 December).
-- **The code here is newer than the live game:** it holds finished repairs that become version 16.6 (`docs/LIVE.md`).
+- **Live version 0.18.2** since 28 December, 23:56 IST = `play/BlankPageNights-v18.2.rbxl`, built from exactly this code.
+- **New in it:** three beasts that drop after bosses and slower first lessons (ChatGPT, 17.0 and 17.1), the gifting menu for the owner (`UI/Screens/Gifts`, `Systems/Gifts`, `Rules/Gifts`), the donate button and three leaderboards with new lists every five minutes (`docs/DONATIONS.md`).
+- **The type check and all tests pass on it** (28 December). `hours` and one step of `phone` hang on chance and fail now and then: run them once more.
+- **Players see the donate button only when the donation items exist** in the Creator Hub. They did not on 29 December, 00:00 IST (`handoff/OPEN.md`, part 1).
 - **Nobody has yet checked in the live game** that saving works, or played it on a phone. That is the first thing to find out.
 - The ten devils of the owner are at number three, nine of their ten books are done. The trailer is finished in its third cut, the owner has not said what they think of it.
-- The owner told the last AI to stop on 25 December, and then asked for this package. So nothing is half published, and nobody else works on the game while you do.
+- ChatGPT worked on the game on 27 and 28 December, everything it finished is in this code. Since the evening of 28 December Claude works on it again.
 
 ## 4. Rules that always hold
 1. **Original only.** Nothing from a show, another game or another creator: no names, characters, art, story or sound.
@@ -61,7 +62,7 @@ A Roblox game, 10 players on a server (ordered by the owner, the older number 20
 # Part 2. The live game
 
 
-*State: 25 December 2026, 14:09 IST. Nobody has changed the live game since.*
+*State: 29 December 2026, 00:00 IST.*
 
 ## Facts
 | What | Value |
@@ -69,17 +70,18 @@ A Roblox game, 10 players on a server (ordered by the owner, the older number 20
 | Name | Blank Page Nights: Forge a Beast |
 | Page | https://www.roblox.com/games/94205355160193 |
 | Place id / universe id | `94205355160193` / `10794362522` |
-| Live version | **0.16.5.2**, place version 5, the same scripts as `play/BlankPageNights-v16.5.2.rbxl`. In the edit view its card still reads 0.16.5, that is normal |
+| Live version | **0.18.2**, place version 7, published 28 Dec, 23:56 IST, the file `play/BlankPageNights-v18.2.rbxl`. Before it: ChatGPT's 0.17.1, place version 6, 27 Dec, 05:02 IST |
 | Who can play | players from 16 on with a checked age, since 25 Dec, 13:17 IST. Opening it to all ages has conditions: `docs/LAUNCH_CHECKS.md`, section 5 |
 | Content rating | Mild. Shown as PG in Australia |
 | Page pictures | icon and thumbnail 1 uploaded, they were in Roblox's review. Thumbnails 2 to 5 are not uploaded |
-| Players per server | **was 50 when last read. The owner ordered 10. Not set yet** |
+| Players per server | **still 50 on 28 Dec. The owner ordered 10** |
 | Data Sharing (Roblox may train its AI with the game) | probably still on. The owner should have it off |
 | Shop | 26 items are written, none exists on Roblox yet, so players see none of them |
-| Developers | the owner's account and one friend: `src/shared/Developer.luau`, by user id. They get the TEST tab and all Robux items for free in the live game. A save that used it is kept off the leaderboards until "Start over" |
+| Donations | 37 items are written and approved, none exists on Roblox yet, so players see no donate button: `docs/DONATIONS.md` |
+| Developer | only the owner's account, the server decides it in `src/server/Systems/Access.luau`. They get the TEST tab, the GIFT tab and all Robux items for free in the live game, and they rank with their real power |
 
-## The code here is newer than the live game
-`src/` = the live version 0.16.5.2 **plus** finished repairs that were never built into a file: readable words on the training hill, the robe collar on slim avatars, the books of Deadweight and Halfpast. Together they become **16.6**. So a file you build from here changes more than your own change: raise `Config.Version`, run all tests, build with `tests/ship.sh`, and tell the owner everything that is new (`handoff/extra/drafts/LOAD-v16.6.md`).
+## The code here is the live version
+`src/` = 0.18.2, nothing more. As soon as you change something, raise `Config.Version`, run all tests, build with `tests/ship.sh`, and tell the owner everything that is new.
 
 ## Way A: a whole new version (always works, the owner can do it alone)
 1. `docs/SHIPPING.md`, steps 1 to 6. The new file lies in `play/`.
@@ -118,25 +120,22 @@ The other AI worked with these Studio tools: `list_roblox_studios`, `open_place`
 # Part 3. What is open
 
 
-*State: 27 December 2026. The game is live on version 0.16.5.2. Whoever finishes something here deletes its line.*
+*State: 29 December 2026, 00:00 IST. The game is live on version 0.18.2. Whoever finishes something here deletes its line.*
 
 ## 1. First: make the live game safe (small, important)
 | # | What | Who | State |
 |---|---|---|---|
-| 1 | **Players per server = 10.** It was 50 when last read | the owner's screen, clicks in `docs/LIVE.md` | ordered on 25 Dec, not done |
+| 1 | **Players per server = 10.** It was 50 when last read | the owner's screen, clicks in `docs/LIVE.md` | ordered on 25 Dec, still 50 on 28 Dec. Studio has no field for it any more, only the Creator Hub |
 | 2 | **Data Sharing off** (Roblox may train its AI with the game), in the Experience Settings or the Creator Hub | the owner's screen | not done |
 | 3 | **Does saving work in the live game?** Join, pick a book, play to the first forge, leave, wait a minute, join again: everything must still be there. No error about DataStore in the live log | the owner or their friend plays, two minutes | never checked |
-| 4 | Do the owner and the friend see the TEST tab at the left edge? They must have left and joined again after 25 Dec, 13:52 IST | the owner looks | never confirmed |
+| 4 | **37 donation items** in the Creator Hub, names and prices in `docs/DONATIONS.md`. The owner said yes on 28 Dec. Without them nobody sees the donate button. No new version is needed | needs the owner's sign-in at Roblox | not made yet |
 | 5 | Play it once on a real phone: buttons, words, speed | the owner | never done |
+| 6 | A real donation of 5 Robux: does Roblox's window open, does the name stand on the donators board? | a player, or the owner | possible once the items exist |
+| 7 | A gift to a player who is offline: does it wait for them? | the owner | tested only on the pretend machine |
 
-## 2. Then: version 16.6 (your first own release)
-Everything for it is already in `src/`, nothing is built.
-1. `bash tools/check.sh` and all tests. They all passed on 27 December. If `phone` ever fails at the lesson step `choice`, look into `src/client/Controllers/Guide.luau`, function `atWall`: it was missed once.
-2. Raise `Config.Version` to 0.16.6, build with `bash tests/ship.sh v16.6`, play the finished file with `bash tests/shipcheck.sh first live race bosses phone`.
-3. The page for the owner is written: `handoff/extra/drafts/LOAD-v16.6.md`. The owner tries the file in Studio.
-4. With their yes it goes live, way A in `docs/LIVE.md`.
+## 2. Builds that wait
 
-What it repairs: words on the stairs of the training hill cut by the steps, words in front of the stations turned by a quarter, the collar over a slim avatar's face, two devils without their books.
+None. 16.6, 17.0, 17.1 and 18.0 are all inside the live 0.18.2. The history of the ChatGPT builds is in [LOCAL.md](LOCAL.md). Small flaw: when the owner opens GIFT before choosing a grimoire, the page lies over the choice (only the owner, only on a new save).
 
 ## 3. The game page
 - Thumbnails 2 to 5, the promotional text and the alt texts are ready in `game-page/ready-to-upload`, `0-steps.md` has the clicks. Icon and thumbnail 1 are uploaded.
@@ -152,7 +151,7 @@ What it repairs: words on the stairs of the training hill cut by the steps, word
 - 14 more beasts, two for each rank F to S, approved. Give the two of one rank different elements, and think of a way to hold luck down on purpose, or good players can never forge the low ones again.
 - Areas 7 and 8 (Sleeping Giant, The Last Page) stand sealed in the world. Only names and bosses are decided.
 - Lost Chapters for rebirth 35 and 40 are drafts.
-- A wiped land as dark grey stone at dusk instead of white paper, so that the colour comes back wave by wave (`handoff/notes/world.md`).
+- Check the 0.17.1 dusk stone in Roblox on a phone as the waves restore the scenery.
 - Three older devils were drawn as books only: Astaroth, Lilith, Adramelech.
 
 ## 6. Known faults and limits
@@ -249,6 +248,7 @@ Shorter and older: `docs/SPEC_FROM_OWNER.md`. What replaced what: `docs/DECISION
 - 00:23 "Power level resets when the player uses rebirth. Every 5 to 6 rebirths, unlock a new mechanic with an even bigger power level multiplier ... Each rebirth is tied to 6 levels." 03:20 "Add a Robux option for $59 that skips all rebirth resets". Confirmed: 59 Robux.
 - 00:17 No hard limit on power: "I want to literally max out my power level."
 - 03:20 Shops to walk up to: selling, enhancing, skills (bag, luck, strength, dropping). Three big boards with face, name and achievement: longest time played, power level, Robux spent.
+- 28 Dec 21:53 (newest for the boards) "Add a donate button that sits comfortably on the screen, and also add it to the leaderboard ... The first one is for maximum power level, showing who has the highest, and it should refresh every 5 minutes ... The donate options should be 5, 10, 20, 30, 50, 80, 100 and custom ... Add a leaderboard for top donators, showing each player's name and how many Robux they've donated." Only two of the three boards were named, the third is time played (our reading, told them). 23:12: donations are only support.
 - 03:37 The owner sent Roblox's eight signals for recommending a game: many who see it also play it, they do not leave at once, they come back, how long they play, play with friends, real sessions, spend on several days, Robux spent. The daily gifts, the friend bonus and the short way into the first fight are built for that.
 
 ## 10. World, light, UI, sound
@@ -301,7 +301,7 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/client/Controllers/Halos.luau: The looks of the 28 nights, worn by players and seen by everybody: drifting pages, ink ribbons, star dust and a crown of dawn light. The server says who 
 - src/client/Controllers/Input.luau: Buttons, keys and pads, all turned into the same few presses. Hold basic to keep casting; aim is automatic, and tapping an enemy makes it the target unti
 - src/client/Controllers/Joints.luau: The joints of a player's body, whatever Roblox builds them from: since May 2026 new avatars hang together with AnimationConstraints, the older ones and 
-- src/client/Controllers/Leaders.luau: The three tall boards in the Hall of Names: most time played, most power, most Robux spent. The best eight with face, name, achievement and score, your
+- src/client/Controllers/Leaders.luau: The three tall boards in the Hall of Names: highest power, most Robux donated, most time played. The best eight with face, name, achievement and score,
 - src/client/Controllers/Marks.luau: What the bond with a beast does to its player, for everybody to see: burning ink, armour, horns, wings. The look is in Looks/Robes/bond.luau. It is worn 
 - src/client/Controllers/Painter.luau: Puts on screen what Kit.Draw asks for: plain parts that are used again and again, never made and destroyed. Everything that draws gets a layer of its o
 - src/client/Controllers/Pen.luau: Drawing for The Pen. Where the finger or the mouse goes, wet ink stays on the ground until the line is handed over. The buttons for it are in UI/Screens/Ch
@@ -326,6 +326,7 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/client/Controllers/World.luau: The world as this player sees it. Pages stay blank until waves are cleared, then colour runs out from where the last enemy fell. Also the colours of the 
 - src/client/Controllers/Yard.luau: Power Level Grinding on a phone: every trainer's beasts run to their station and strike its target, for all to see, and your own training is played: stand
 - src/client/Controllers/YardMark.luau: The ring of Power Level Grinding: it closes around your target, and a strike at the moment it meets the stone counts. This file draws the ring and hea
+- src/client/Fx/Beasts/Breakers.luau: Rivetclaw closes two shears, Squallfin conducts a storm, Frostmaul cracks a lake. Friendly and wild attacks share their footprint. Their warning and imp
 - src/client/Fx/Beasts/Grimfx.luau: What the attacks of the fierce beasts (rank F to SS) share: ways to hunt, teeth that close, ground that breaks, stones that stand up. 
 - src/client/Fx/Beasts/Steps.luau: Small sums every beast shares for getting around: where it stands, which way it looks, how far the enemy is. 
 - src/client/Fx/Beasts/Tierfx.luau: Two pieces the small tier beasts share: a long cut, and the place in front of something where it is seen best. 
@@ -340,6 +341,7 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/client/Fx/Beasts/drownlight.luau: Drownlight's attacks: Deep Bite, Undertow and What the Lamp Was For, and the three it uses as a wild beast. The light is always warm and small. Everyt
 - src/client/Fx/Beasts/duskwyrm.luau: Duskwyrm's attacks: Dusk Breath, Falling Night and The First Night, and the three it uses as a wild beast. It never burns anything. Where it breathes, t
 - src/client/Fx/Beasts/emberhound.luau: Ember Hound's attacks: Cinder Bite, Three Barks and Gatefall, and the three it uses as a wild beast. It was a gate's watchdog. The gate burned down, t
+- src/client/Fx/Beasts/frostmaul.luau: Colour, gait and contact sounds for frostmaul. Breakers synchronizes the marks and impacts with the attack clock. 
 - src/client/Fx/Beasts/gatewarden.luau: Gatewarden's attacks: Stone Verdict, Portcullis and Nobody Passes, and the three it uses as a wild beast. Everything here opens or shuts. Whatever was
 - src/client/Fx/Beasts/gloombat.luau: Gloom Bat's attacks: Wing Rake, Blackout and Nightfall, and the three it uses as a wild beast. It never flies to anybody. It falls apart here and comes 
 - src/client/Fx/Beasts/hellmaw.luau: Hellmaw Serpent, Rare: its attacks in the fight and its ultimate. Everything it does ends in a mouth: it bites with fire, it drinks the fire of a whole y
@@ -348,8 +350,10 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/client/Fx/Beasts/naberius.luau: Naberius: every attack is a window. He reaches through one, tips a row of them over, drops through the floor and out of the sky, lets it rain through se
 - src/client/Fx/Beasts/overlord.luau: Infernal Overlord's attacks: Black Claw, Furnace, Falling Crown, Wings of Ash, Crown of Cinders and Burn the Page, the three it uses as a wild beast, an
 - src/client/Fx/Beasts/puddle.luau: Puddle's attacks: Spout, Bubble Trap and The Whole Sea, and the three she uses as a wild beast. 
+- src/client/Fx/Beasts/rivetclaw.luau: Colour, gait and contact sounds for rivetclaw. Breakers synchronizes the marks and impacts with the attack clock. 
 - src/client/Fx/Beasts/shardtail.luau: Shardtail's attacks: Glass Sting, Shard Storm and The Last Window, and the three it uses as a wild beast. Whatever it does, there is glass in the air f
 - src/client/Fx/Beasts/smokestack.luau: Smokestack's attacks: Cinder, Coal Lob and Open the Door, and the three it uses as a wild beast. It fights like a crab: dead still, then a sudden dash
+- src/client/Fx/Beasts/squallfin.luau: Colour, gait and contact sounds for squallfin. Breakers synchronizes the marks and impacts with the attack clock. 
 - src/client/Fx/Beasts/tollwing.luau: Tollwing's attacks: Toll, Three Strokes and Midnight, and the three it uses as a wild beast. It never bites. It rings, and what is in front of the bell 
 - src/client/Fx/Beasts/veilstalker.luau: Veilstalker, Rare: its attacks in the fight and its ultimate. It never runs at anybody. The mist closes, and when it opens again the blow is already 
 - src/client/Fx/Bond.luau: The scene when the bond between a player and their devil reaches its next stage, 1 to 4. Controllers/Pose calls it for everybody nearby. The pictures and sounds ar
@@ -373,6 +377,7 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/client/Fx/Common/Feel.luau: Turns what happens in a fight into what you see, hear and feel: hits, numbers, throws, falls, the finishing blow, rewards flying in, barriers, bosses droppi
 - src/client/Fx/Common/Heard.luau: What you hear besides the magic itself: the music and life of each place, footsteps, the pages of the book, and the voices of knights, bosses and beasts. C
 - src/client/Fx/Common/Impacts.luau: What a hit looks like for each kind of magic. Every kind has its own shape, so you can tell it without colour: fire flares, water splashes, air slices, e
+- src/client/Fx/Common/LastSeal.luau: A captain's seal breaks apart over the body. A smaller enemy sheds only three scraps. The cue track follows the same clock as the drawing. No camera or 
 - src/client/Fx/Common/Shapes.luau: Shapes every effect can reuse: stars, blades, crystals, smoke, cranes, tuning forks, cracks, blots, magic circles in our own writing and colour-split copi
 - src/client/Fx/Common/Soft.luau: Soft smoke, dust, flames, mist and embers: real Roblox particles, made of pictures every Roblox client already has. Parts draw the hard and clear shapes of 
 - src/client/Fx/Common/blot.luau: The little ink creatures that pour in with a wave: out of a puddle, the jump at you, and how they burst. They come by the dozen, so all of it is made of few
@@ -466,6 +471,7 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/client/UI/Parts/Chapter.luau: How a Lost Chapter looks on every screen: its sign, its magic, and the page where you use it. 
 - src/client/UI/Parts/Drag.luau: Picks things up with a finger or the mouse and carries them. A touch that stays where it is counts as a tap, and so does a press with a controller, so nothin
 - src/client/UI/Parts/Fit.luau: How big the screen is and how big things should be on it. Every size in the UI is written in units: one unit is one pixel on a 375 high phone, and grows on ta
+- src/client/UI/Parts/Frontispiece.luau: The cover opens while the client gets its first saved view. Draw it with the same ink as the menu. No assets to fetch, no invented progress number an
 - src/client/UI/Parts/Icon.luau: Small ink drawings made only from frames: signs for menus, kinds of magic and shapes of attacks. Every drawing sits on a 24 x 24 grid. Icon.draw(parent, "boo
 - src/client/UI/Parts/Keys.luau: Everything for players without a touch screen: the little signs that name a key, the key that opens the book, and a gold frame that walks from button to butt
 - src/client/UI/Parts/Link.luau: The only door from the screens to the rest of the game. Finds the controllers by name; when one is not there the screens still open and simply show nothing f
@@ -491,7 +497,7 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/client/UI/Screens/Altar.luau: The altar: ink for books. The chances and the "sure by" counters stand right beside the buttons. 
 - src/client/UI/Screens/Bars.luau: Things that float over enemies: small health bars, and a sound word on big hits. Fx draws the damage numbers. All pieces are made once and used again. Noth
 - src/client/UI/Screens/Beasts.luau: Your beasts. Left page: one beast with its rank, what it adds, the four steps of your bond, how far it is trained, its two big attacks and the loot for t
-- src/client/UI/Screens/Boards.luau: The best players. Left page: the top three, and the choice between time played, power and support. Right page: everybody after them with face, name and a
+- src/client/UI/Screens/Boards.luau: The best players. Left page: the top three, when the next list comes, and the choice between power, donators and time played. Right page: everybody after
 - src/client/UI/Screens/BossBar.luau: Top centre. In a wave: how far you are in this level and how many are left. Between waves: the level and what comes next. With a boss: name, health and 
 - src/client/UI/Screens/Chances.luau: Every single thing that can come out of the altar, the vessel or the forge, or turn up at a station, each with its own chance. Opened with their Details
 - src/client/UI/Screens/Chapters.luau: What the Lost Chapters add to the fight screen: three notes to pick from after a boss, the ring around the beast button that fills until the beast can 
@@ -501,6 +507,7 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/client/UI/Screens/Company.luau: Playing together: the faces of friends in this server at the left edge, and one empty place that opens Roblox's own invite window. Shown in the town, an
 - src/client/UI/Screens/Daily.luau: The 28 nights: a sky in which every day lights one more star. A week is seven stars, and the seventh brings a look to wear. Opens by itself once a day in 
 - src/client/UI/Screens/Deck.luau: You, at the bottom: clan sign, level, power, health and the way to the next level. It sits on top of the fight buttons when there is a keyboard, and left o
+- src/client/UI/Screens/Donate.luau: The donation page. Left page: the amounts, one tap each. Right page: an amount of your own and what you have given so far. Roblox's own window asks befor
 - src/client/UI/Screens/Enhance.luau: Enhance. Left page: the beast at your side, right page: your grimoire. Each one large, with what it is worth now, what the next step makes of it, and on
 - src/client/UI/Screens/Fight.luau: The fight buttons. Every one has its own strong colour, sinks when pressed and answers every cast. Under the right thumb on phones (Theme.Buttons), in a r
 - src/client/UI/Screens/Forge.luau: The forge. It is a real place: the Endless Library builds the stone, the fire, the camera and every emblem in 3D. This is what the player does there: carr
@@ -514,11 +521,12 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/client/UI/Screens/ForgeRest.luau: The fire of the forge. It lasts for a few beasts in a row, one small flame for each, and then the forge rests. Until it is hot again the gold button i
 - src/client/UI/Screens/ForgeShelf.luau: The stone ledge in front of the forge. The pieces on it are solid, the forge shows them; this writes the numbers on them and feels the fingers: how m
 - src/client/UI/Screens/Gate.luau: Between two waves: go home with the loot, or walk on through the barrier that has just burst. In the middle the seconds until the last enemies come back, b
+- src/client/UI/Screens/Gifts.luau: The gifting menu. Only the owner of the game has it, and the server asks again for every gift (Systems/Gifts). Left page: who gets it, somebody in this se
 - src/client/UI/Screens/Grimoire.luau: Your grimoire. Left page: the book itself, its level and the way to the next one. Right page: its four spells, and every book there is. Tap one to look
 - src/client/UI/Screens/Guide.luau: The tutorial on screen: one short line at the top, how far you are, a pointer at the button to use, and Skip. The steps themselves and the gold line on th
 - src/client/UI/Screens/Home.luau: The first page of the book. Left: you, your power and what you hold. Right: the lobby as a manga page. The big panel is the next fight, the six below it ar
-- src/client/UI/Screens/Hud.luau: The top right corner. In the town: your book, what you own, and below it one tap to everything there: fight, forge, grind, sell, enhance, skills. In a run: 
-- src/client/UI/Screens/Lesson.luau: The three lessons of the very first fight: attack, dodge, ultimate. The world runs at a quarter of its speed and steps back behind a shade, one word in t
+- src/client/UI/Screens/Hud.luau: The top right corner. In the town: your book, what you own, and below it one tap to everything there: fight, forge, grind, sell, enhance, skills, donate. In
+- src/client/UI/Screens/Lesson.luau: The three lessons of the very first fight: attack, dodge, ultimate. The world runs in slow motion and steps back behind a shade, one word in the middle s
 - src/client/UI/Screens/Map.luau: The map. Right page: six levels at a time as a road through an ink drawing, with the rebirth at its end. Left page: the level you tapped, the power it asks 
 - src/client/UI/Screens/Menu.luau: Opens the book at the right page and keeps track of where the player is. The forge is no page but a place of its own. 
 - src/client/UI/Screens/Moment.luau: "You got stronger." A star with a ribbon for every new level, and the words over the scene of a rebirth: blank pages close around the player in the world
@@ -544,20 +552,23 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/client/UI/Screens/Welcome.luau: Welcome back: what your squad earned while you were away, and the button that takes it. 
 - src/client/UI/init.luau: The screens. Other scripts only use the functions in this table; everything else in this folder is private. UI.start()  UI.open(page, detail)  UI.close()  UI.visit
 - src/client/init.client.luau: Starts everything on this player's side. A missing or broken part never stops the others. Now and then Roblox starts scripts a moment before everything has arr
+- src/server/Systems/Access.luau: This decision stays on the server. Local unpublished files have no CreatorId. Only that case uses the verified user creator of place 94205355160193. 
 - src/server/Systems/Blank.luau: What a brand new save looks like, and how an old or odd one is put right. Never trusts what the store returns. 
-- src/server/Systems/Boards.luau: The three leaderboards: time played, highest power and Robux spent. Everything is counted here on the server. Reads and writes slowly to stay inside Roblox'
+- src/server/Systems/Boards.luau: The three leaderboards: highest power, Robux donated and time played. Everything is counted here on the server. The lists change every five minutes, on the 
 - src/server/Systems/Bond.luau: The bond with the beast at your side: it grows with every round you win together and with training. At a new stage the phone hears "bond" and shows the change
 - src/server/Systems/Books.luau: Grimoires: the free first one, the altar, wearing one, and book levels. 
 - src/server/Systems/Bosses.luau: How a boss fights: not one attack after a long wait, but rows of them, which it knows by heart. The rows of every phase stand with the boss in Content/Areas
 - src/server/Systems/Chapters.luau: The Lost Chapters on the server: the second grimoire, the notes after a boss, the giant beast, Red Ink, the open page and the pen. Which of them a player 
-- src/server/Systems/Cheats.luau: Shortcuts for testing: for everybody in Studio, in the live game only for the owner of the game (Shared/Developer). The TEST tab on the left edge of the scr
+- src/server/Systems/Cheats.luau: Shortcuts for testing: only for the verified owner, even in Studio. The TEST tab on the left edge of the screen has the useful ones (Controllers/Tester). Al
 - src/server/Systems/Codes.luau: Gift codes. This list never leaves the server. A gift is worth a number of waves in the best area, so it is never too small later and never too big early. 
 - src/server/Systems/Daily.luau: The 28 nights on the server: one gift a day by the server's own clock, and the look a player wears. A night is marked as taken before anything is handed out,
+- src/server/Systems/Donations.luau: Donations. Finds the donation products of this game, opens Roblox's payment windows and counts what Roblox confirms. Nobody gets anything for it in the g
 - src/server/Systems/Fight.luau: The fighting in one run, as plain numbers: no parts and no remotes, so a test can play an hour in seconds. Runs.luau feeds in places and rounds; everything t
 - src/server/Systems/Flags.luau: Off switches. Starts from Config.Flags and reads a live record every minute, so a broken part can be turned off without publishing again. In Studio's command
 - src/server/Systems/Forge.luau: The forge on the server: beasts from five emblems (the very first one from four), three in a row and then it has to cool down, grimoires and power-ups, stars
 - src/server/Systems/Forms.luau: Which body a devil wears: the Kid in peace, the Adult from the first blow until the run is over, also in the pauses at a wall. The phones only read it (attri
 - src/server/Systems/Friends.luau: Playing with friends: who is here together. Every friend in the same server brings a little more ink, power and loot, see Config.Friends. Roblox does not a
+- src/server/Systems/Gifts.luau: The receiver never learns who sent it: no message, save or list names the sender (wish of 28 Dec). Gifts from the owner of the game (Rules/Gifts says what th
 - src/server/Systems/Guard.luau: Checks what a phone sends: right types, sane ranges, not too often. The rules come straight from Net.Requests. check() returns the cleaned arguments, or nil 
 - src/server/Systems/Lessons.luau: The very first fight of the game, right after the choice of a grimoire. It is always won. Three times the world slows down until the player has pressed one
 - src/server/Systems/Library.luau: The Endless Library: vessels, beasts and ally knights. 
@@ -602,7 +613,7 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/shared/Content/Ranks.luau: The eight ranks, from worst to best. Loot and beasts share them, so a player learns one ladder. Not to be confused with Config.Ranks, the titles a player get
 - src/shared/Content/Recipes.luau: Everything the forge can make, in the order the screens show it. beast  five emblems of one rank. What comes is in Rules/Mix, where the five may also diffe
 - src/shared/Content/Shop.luau: Everything sold for Robux. A pass is bought once and kept forever, a product can be bought again and again. random = true: it touches chances (rolls, luck, or
-- src/shared/Content/ShopIds.luau: The number Roblox gives each shop item. Make the items in Creator Hub under Monetization, then type the numbers here. 0 means there is no such item yet: th
+- src/shared/Content/ShopIds.luau: The number Roblox gives each shop item. Make the items in Creator Hub under Monetization, then type the numbers here. 0 means there is no such item yet: un
 - src/shared/Content/Sounds.luau: Every sound and song by name. All of them are our own, made in code by sounds/*.py, which also writes this file: change the recipes there, not the numbers h
 - src/shared/Content/Spells.luau: Four spells per kind of magic: basic, skill1, skill2, and burst (the ultimate when you have no beast). Damage: 1 = one second of normal damage. Basic about 
 - src/shared/Content/Swarm.luau: Small creatures that pour in while a wave is fought, another kind in every place. They are no part of the wave: they give no kill and no loot, and they are g
@@ -614,12 +625,15 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/shared/Content/Tiers/bonecrawler.luau: Bone Crawler, an Uncommon beast that follows players home after boss fights. See init.luau beside this file. 
 - src/shared/Content/Tiers/cinderhound.luau: Cinder Hound, a Common beast that follows players home after boss fights. See init.luau beside this file. 
 - src/shared/Content/Tiers/colossus.luau: Infernal Colossus, a Legendary beast that follows players home after boss fights. See init.luau beside this file. 
+- src/shared/Content/Tiers/frostmaul.luau: Frostmaul, a Rare beast that follows players home after boss fights. See init.luau beside this file. Each blow has a companion version and a telegr
 - src/shared/Content/Tiers/gloombat.luau: Gloom Bat, an Uncommon beast that follows players home after boss fights. See init.luau beside this file. 
 - src/shared/Content/Tiers/hellmaw.luau: Hellmaw Serpent, a Rare beast that follows players home after boss fights. See init.luau beside this file. 
 - src/shared/Content/Tiers/init.luau: The beasts that follow a player home after a boss fight, in four tiers. They never come out of the forge, and no luck, charm or shop item changes their 
+- src/shared/Content/Tiers/rivetclaw.luau: Rivetclaw, a Common beast that follows players home after boss fights. See init.luau beside this file. Each blow has a companion version and a tele
+- src/shared/Content/Tiers/squallfin.luau: Squallfin, an Uncommon beast that follows players home after boss fights. See init.luau beside this file. Each blow has a companion version and a t
 - src/shared/Content/Tiers/veilstalker.luau: Veilstalker, a Rare beast that follows players home after boss fights. See init.luau beside this file. 
 - src/shared/Content/init.luau: Everything the game contains, by id. Reads its children; never edit this file to add content. Content.area.chimewick, Content.areas (in order), Content.knight
-- src/shared/Developer.luau: Who may use the TEST tab and gets the Robux items for free: everybody in Studio, and in the live game only the account that owns the game and the friends it has 
+- src/shared/Developer.luau: A UI hint set by the server. Changing it on a device cannot unlock any action. Purchases and test tools separately verify the sender in Server.Systems.Access. 
 - src/shared/Kit/After.luau: What an ultimate leaves behind. The ground stays marked for a while, deeper beasts leave it burning, and the later blows of an epic or better one hit again. Ever
 - src/shared/Kit/Aura.luau: Ready-made aura pieces to mix. Each returns a function for s:aura(...). A look can also draw its own. c.bone(name) is a bone's place in the world, c.root the grou
 - src/shared/Kit/Avatar.luau: The body of a player as a set of bones, so that a robe can be drawn for any avatar: its limbs lead, the cloth follows. Every bone is the middle of one limb. In 
@@ -647,7 +661,7 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/shared/Looks/Areas/Letters.luau: The ink script: the one invented writing of this world, for seals, stones, books and spells. It is made of drops, flat brush strokes and bowls and has 
 - src/shared/Looks/Areas/Light.luau: The light of the world: day, evening, sunset, night, and the plain light of a blank page. An area picks one and says what it changes: { base = "day", air
 - src/shared/Looks/Areas/Motion.luau: Everything in the scenery that moves: trees in the wind, banners, bells, boats, birds and clouds, and things that answer the player, such as planks that
-- src/shared/Looks/Areas/Paint.luau: What a part looks like while its page is wiped: clean manga white with ink lines. Used by the game and by the pictures. slot -> { darkest paper, lightest
+- src/shared/Looks/Areas/Paint.luau: What a part looks like while its page is wiped: cool stone with ink lines and warm windows. Keep the path brighter than nearby rocks, even before the fir
 - src/shared/Looks/Areas/Seals.luau: The great seals: walls of magic between the player and the next fight. Every area has nine: 1 in the great gate, 2 to 8 between the duel rings, 9 at the 
 - src/shared/Looks/Areas/Sight.luau: Houses step aside for the camera: one that stands between it and the player vanishes until the view is free again. Only in the square, where people walk 
 - src/shared/Looks/Areas/Ways.luau: The shortest free way through the square, for the gold arrows: around the shops and between the towers of the grinding hill. The world builder writes down
@@ -673,6 +687,7 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/shared/Looks/Beasts/drownlight.luau: Drownlight, rank B: ships followed a lamp into the deep water, and none came back to say who carried it. Habit: it lets the lamp swing in front of 
 - src/shared/Looks/Beasts/duskwyrm.luau: Duskwyrm, rank SS: it wrote the first evening. It has been angry about every morning since. Habit: it carries the night between its horns. When it lo
 - src/shared/Looks/Beasts/emberhound.luau: Ember Hound, rank F: the gate it guarded burnt down three hundred years ago. It is still on its chain, and the fire is still in its ribs. Habit: it
+- src/shared/Looks/Beasts/frostmaul.luau: Frostmaul, an old glacier ape. Its knuckles are ice axes with layers of trapped blue light. Its hood of ice splits into two ridges over the brow and
 - src/shared/Looks/Beasts/gatewarden.luau: Gatewarden, rank S: it stood at the wall for a thousand years and counted everyone who went through. Then it got up. Habit: it knocks. The ring in 
 - src/shared/Looks/Beasts/gloombat.luau: Gloom Bat, uncommon: it is cut out of the dark between two street lamps and never quite sewn together. Every time it moves too fast it falls apart in
 - src/shared/Looks/Beasts/halfpast.luau: Halfpast, the Adult: a gentleman with six arms, a striped waistcoat, a monocle that is a clock and wings of clock hands in front of a great dial. Tim
@@ -682,8 +697,10 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/shared/Looks/Beasts/naberius.luau: Naberius, the Adult: the landlord of the empty room. He is what stands outside the window at night. A black robe with thin white edges, tall ringed h
 - src/shared/Looks/Beasts/overlord.luau: Infernal Overlord, the Adult. It burnt the first library and was crowned for it; the crown broke, the fire did not go out. A black block of a body wi
 - src/shared/Looks/Beasts/puddle.luau: Puddle: a baby whale who carries her own piece of the sea. A wobbling ball of water with sand, coral and fish in it, and a folded paper boat sailing on
+- src/shared/Looks/Beasts/rivetclaw.luau: Rivetclaw drags a broken ship's boiler along the seabed. Its copper claws are shears. The whistle on its back vents as the jaws snap. 
 - src/shared/Looks/Beasts/shardtail.luau: Shardtail, rank C: it hatched behind the great window of the hall and broke it to get out. It has worn the pieces ever since. Habit: it holds its st
 - src/shared/Looks/Beasts/smokestack.luau: Smokestack: a hermit crab that lives in a brick furnace. It has never found out who else lives in there. Habit: it knocks on its own door, and some
+- src/shared/Looks/Beasts/squallfin.luau: Squallfin flies on a pair of sailcloth fins split like the tips of a quill. Three kite knots carry the charge from its streaming tail back to its pr
 - src/shared/Looks/Beasts/strikethrough.luau: Strikethrough, the Adult: a swordsman who has bound his own eyes. A red line lies across the blindfold and runs on beside his face like a spear,
 - src/shared/Looks/Beasts/tollwing.luau: Tollwing, rank E: when the bell towers fell, something was asleep in the biggest bell. It never took the bell off. The bell is its ribs now, and the 
 - src/shared/Looks/Beasts/veilstalker.luau: Veilstalker, Rare: a tall, thin hunter. The mist is its veil. It hangs from the antlers over its face, and only two things lift it: its own two fi
@@ -790,7 +807,9 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/shared/Net.luau: Every message between phones and the server. The server creates the remotes from this list, checks every argument against it and limits how often each may be sent. UI 
 - src/shared/Requests/Chapters.luau: What a phone may ask of the Lost Chapters, the ways to play that rebirths open. Same words as in Net: see Shared/Net. 
 - src/shared/Requests/Daily.luau: What a phone may ask of the 28 nights. Same words as in Net: see Shared/Net. 
+- src/shared/Requests/Donations.luau: What a phone may ask about donations. Same words as in Net: see Shared/Net. 
 - src/shared/Requests/Forge.luau: What a phone may ask at the forge. Same words as in Net. 
+- src/shared/Requests/Gifts.luau: What the owner's phone may ask of the gifting menu. The server checks again who sends it: Systems/Gifts. 
 - src/shared/Requests/Loot.luau: What a phone may ask about loot. Same words as in Net. 
 - src/shared/Requests/Stroll.luau: What a phone may ask about the aura walk. Same words as in Net: see Shared/Net. 
 - src/shared/Requests/Yard.luau: What a phone may ask of Power Level Grinding. Same words as in Net: see Shared/Net. 
@@ -800,9 +819,11 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/shared/Rules/Chapters.luau: The Lost Chapters: every fifth rebirth opens one. Each brings a new way to play and multiplies all power for good, by more than the one before. The list nev
 - src/shared/Rules/Combo.luau: Basic spells come in rows of three: two quick ones, then a heavy one and a short breath. The phone uses this to time its presses, the server to check them. 
 - src/shared/Rules/Daily.luau: The 28 nights: one gift a day. A missed day loses nothing, the next gift simply waits. Pure sums that the server pays with and the screen shows, so the card an
+- src/shared/Rules/Donate.luau: Donations: Robux a player gives without getting anything for it. Roblox only sells things at a fixed price, so every amount is a product of its own, named "Do
 - src/shared/Rules/Economy.luau: Pay, prices, book levels, time away and rebirth. Pure sums, no Roblox calls, so the screens show what the server does. 
 - src/shared/Rules/Farm.luau: What auto-farm dares to do: which rounds it takes on, and which level pays it best. 
 - src/shared/Rules/Forge.luau: The forge: what everything costs, and what loot sells for. Beasts are made from five emblems, see Rules/Mix; a recipe of kind "beast" is the short word for fiv
+- src/shared/Rules/Gifts.luau: What the owner of the game can give to a player: titles and capes made for one person, beasts with a name of their own, stations of a chosen level, and everyth
 - src/shared/Rules/Goals.luau: Where the gold line in the lobby leads: the next useful place. No tasks and no texts, the player decides. go: "bind" "clan" (first choices), "rebirth", "forge"
 - src/shared/Rules/Heat.luau: The heat of the forge: enough for a few beasts in a row, then it has to cool down (Grind.Heat). It works with the server's clock, which is the same on every ser
 - src/shared/Rules/Levels.luau: Levels: 1, 2, 3 and on without end. The open areas come one after another; after the last one they start again as a stronger version, called a tier. Every reb
@@ -810,7 +831,7 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/shared/Rules/Luck.luau: Luck: where it comes from, and the charms that add to it. The devil's chance never asks this file for anything but the Devil Ink that was bought, see Rules/Mix.
 - src/shared/Rules/Mix.luau: The emblems in the forge. A mix is what lies in its five sockets, for example { "shard", "shard", "gear", "bone", "gem" }, and an empty socket is nil. The emblem
 - src/shared/Rules/Odds.luau: Altar and vessel chances. The numbers here are the numbers on screen and the numbers rolled. Tables are kept in whole thousandths of a percent, so they always a
-- src/shared/Rules/Parts.luau: Rules that live in their own files and plug into the core by name: loot, the forge, the training yard, the lost chapters, the bond, the daily rewards. Each may
+- src/shared/Rules/Parts.luau: Rules that live in their own files and plug into the core by name: loot, the forge, the training yard, the lost chapters, the bond, the daily rewards, gifts. E
 - src/shared/Rules/Path.luau: Where the circles and barriers of a level are, and the way through them. A level is one straight line: the start, then a circle for every round, each behind its
 - src/shared/Rules/Power.luau: The power level: the one number players chase. Damage and health come straight from it. power = might x book x book level x rebirths x boosts x skills x beast,
 - src/shared/Rules/Race.luau: The speed run. Somebody far stronger than the next round asks for never waits: the last enemy falls, book and beast burst the wall with one blow, the player das
@@ -820,6 +841,7 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/shared/Rules/Skills.luau: The four spells of a player and their ranks, bought with ink in the lobby. The first spell and the big one are there from the start, the two skills are learne
 - src/shared/Rules/Tiers.luau: Which beast follows a player home when a boss falls: the exact chances and the roll. Nothing about the player comes in here, so no luck, no charm and nothing f
 - src/shared/Rules/Titles.luau: What a player can be proud of, as one small whole number: how often they were reborn and their greatest deed. The leaderboards keep it in the same number as t
+- src/shared/Rules/Turns.luau: When the leaderboards change: every five minutes, on the full five minutes of Roblox's clock and so in all servers at the same moment. now = what Workspace:Get
 - src/shared/Rules/Yard.luau: Power Level Grinding: its stations, what opens them, what they pay, and how a beast grows by training. Pure sums. The server pays with them and the phone shows 
 - src/shared/Theme.luau: Colours, fonts, sizes and timings for everything on screen. See docs/STYLE.md. Use these names. Never type a colour, font or tween time anywhere else. 
 - src/shared/Types.luau: Shapes of everything shared between threads, server and client. Content files (areas, knights, bosses, beasts, books, spells) must match these. docs/INTERFACES.md ex
@@ -837,7 +859,7 @@ Opening the game to everybody. Spending Robux. Deleting or overwriting the owner
 - src/world/Lands/mirrorwinter.luau: The land of Mirrorwinter: a high valley of black rock and snow. The arrival court is a pool of clear ice with a deep blue hollow under it, and behind the
 - src/world/Lands/paperwood.luau: The land of Paperwood: a bowl in an old forest. Its cliffs lie in thin pale layers, like the edge of a shut book, with moss on every shelf, and in the north
 - src/world/Lands/saltstair.luau: The land of Saltstair Harbor: stone quays in a drowned town. The sea stands between the courts and the streets, cliffs of salt climb behind them in steps, a
-- src/world/Names.luau: The Hall of Names in Vigil Hold: three tall boards for the players who gave the most time, have the most power and support the game the most. The first three of each 
+- src/world/Names.luau: The Hall of Names in Vigil Hold: three tall boards for the players who have the most power, donated the most and gave the most time. The first three of each board sta
 - src/world/Pattern.luau: Patterns of light that lie on stone: the net that moving water throws, and the spots of sun under a tree. All numbers go from 0 to 1 across a square, so the game an
 - src/world/Plan.luau: Decides when each object of an area gets its colour back: a number from 0 to 100, compared with the area's colour percent. Near the first fight circle comes first, far
 - src/world/Realm.luau: What every area has in the same place: the eight duel rings of the old wardens on one straight line, the ruined gate with the great seal, the seals between the rings,

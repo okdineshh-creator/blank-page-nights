@@ -1,18 +1,19 @@
 # Blank Page Nights: everything you need to go on
 
-*Brought up to date on 27 December 2026 for an AI that has this folder and nothing else. Live version: 0.16.5.2. If a page here and the code disagree, the code is right.*
+*Brought up to date on 29 December 2026 for an AI that has this folder and nothing else. Live version: 0.18.2. If a page here and the code disagree, the code is right.*
 
 ## 1. The game in ten lines
 A Roblox game, 10 players on a server (ordered by the owner, the older number 20 in some pages is out of date). The Unwriter has wiped the colour out of the world, and you are an ink knight with one blank book. You choose fire, water, air or earth and get one free grimoire, win a first fight in slow motion, choose a clan and forge your first beast. Then you walk along a straight line of eight arenas: three waves, a boss, three waves, the main boss, and the last barrier leads into the next level. You attack only with your grimoire and your beast. They fight by themselves, your own taps go first, and only somebody who dodges beats a boss. Loot is sold or forged into beasts ranked F to SS. Power grows at the stations of Power Level Grinding. Every six levels a rebirth. At launch: 6 lands, 12 bosses, 4 clans, 16 books. Above everything stand the devils, 1 in 10,000, and they are a secret. Everything is original: names, creatures, music, text.
 
 ## 2. Where it stands
 - **The game is live** since 25 December, 13:17 IST, for players from 16 on: https://www.roblox.com/games/94205355160193 . Facts, traps and every step of publishing: `docs/LIVE.md`. New versions go over this game, never into a second one.
-- **Live version 0.16.5.2** = `play/BlankPageNights-v16.5.2.rbxl`. In the real Studio it was played from the start to the first boss (16.4).
-- **All 36 tests and the type check pass on the code in this folder** (27 December).
-- **The code here is newer than the live game:** it holds finished repairs that become version 16.6 (`docs/LIVE.md`).
+- **Live version 0.18.2** since 28 December, 23:56 IST = `play/BlankPageNights-v18.2.rbxl`, built from exactly this code.
+- **New in it:** three beasts that drop after bosses and slower first lessons (ChatGPT, 17.0 and 17.1), the gifting menu for the owner (`UI/Screens/Gifts`, `Systems/Gifts`, `Rules/Gifts`), the donate button and three leaderboards with new lists every five minutes (`docs/DONATIONS.md`).
+- **The type check and all tests pass on it** (28 December). `hours` and one step of `phone` hang on chance and fail now and then: run them once more.
+- **Players see the donate button only when the donation items exist** in the Creator Hub. They did not on 29 December, 00:00 IST (`handoff/OPEN.md`, part 1).
 - **Nobody has yet checked in the live game** that saving works, or played it on a phone. That is the first thing to find out.
 - The ten devils of the owner are at number three, nine of their ten books are done. The trailer is finished in its third cut, the owner has not said what they think of it.
-- The owner told the last AI to stop on 25 December, and then asked for this package. So nothing is half published, and nobody else works on the game while you do.
+- ChatGPT worked on the game on 27 and 28 December, everything it finished is in this code. Since the evening of 28 December Claude works on it again.
 
 ## 3. The first hour
 ```bash

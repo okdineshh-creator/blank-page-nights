@@ -1,6 +1,6 @@
 # The live game: facts, and how a change gets there
 
-*State: 25 December 2026, 14:09 IST. Nobody has changed the live game since.*
+*State: 29 December 2026, 00:00 IST.*
 
 ## Facts
 | What | Value |
@@ -8,17 +8,18 @@
 | Name | Blank Page Nights: Forge a Beast |
 | Page | https://www.roblox.com/games/94205355160193 |
 | Place id / universe id | `94205355160193` / `10794362522` |
-| Live version | **0.16.5.2**, place version 5, the same scripts as `play/BlankPageNights-v16.5.2.rbxl`. In the edit view its card still reads 0.16.5, that is normal |
+| Live version | **0.18.2**, place version 7, published 28 Dec, 23:56 IST, the file `play/BlankPageNights-v18.2.rbxl`. Before it: ChatGPT's 0.17.1, place version 6, 27 Dec, 05:02 IST |
 | Who can play | players from 16 on with a checked age, since 25 Dec, 13:17 IST. Opening it to all ages has conditions: `docs/LAUNCH_CHECKS.md`, section 5 |
 | Content rating | Mild. Shown as PG in Australia |
 | Page pictures | icon and thumbnail 1 uploaded, they were in Roblox's review. Thumbnails 2 to 5 are not uploaded |
-| Players per server | **was 50 when last read. The owner ordered 10. Not set yet** |
+| Players per server | **still 50 on 28 Dec. The owner ordered 10** |
 | Data Sharing (Roblox may train its AI with the game) | probably still on. The owner should have it off |
 | Shop | 26 items are written, none exists on Roblox yet, so players see none of them |
-| Developers | the owner's account and one friend: `src/shared/Developer.luau`, by user id. They get the TEST tab and all Robux items for free in the live game. A save that used it is kept off the leaderboards until "Start over" |
+| Donations | 37 items are written and approved, none exists on Roblox yet, so players see no donate button: `docs/DONATIONS.md` |
+| Developer | only the owner's account, the server decides it in `src/server/Systems/Access.luau`. They get the TEST tab, the GIFT tab and all Robux items for free in the live game, and they rank with their real power |
 
-## The code here is newer than the live game
-`src/` = the live version 0.16.5.2 **plus** finished repairs that were never built into a file: readable words on the training hill, the robe collar on slim avatars, the books of Deadweight and Halfpast. Together they become **16.6**. So a file you build from here changes more than your own change: raise `Config.Version`, run all tests, build with `tests/ship.sh`, and tell the owner everything that is new (`handoff/extra/drafts/LOAD-v16.6.md`).
+## The code here is the live version
+`src/` = 0.18.2, nothing more. As soon as you change something, raise `Config.Version`, run all tests, build with `tests/ship.sh`, and tell the owner everything that is new.
 
 ## Way A: a whole new version (always works, the owner can do it alone)
 1. `docs/SHIPPING.md`, steps 1 to 6. The new file lies in `play/`.

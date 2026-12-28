@@ -1,19 +1,21 @@
 # What is open
 
-*State: 27 December 2026. The game is live on version 0.16.5.2. Whoever finishes something here deletes its line.*
+*State: 29 December 2026, 00:00 IST. The game is live on version 0.18.2. Whoever finishes something here deletes its line.*
 
 ## 1. First: make the live game safe (small, important)
 | # | What | Who | State |
 |---|---|---|---|
-| 1 | **Players per server = 10.** It was 50 when last read | the owner's screen, clicks in `docs/LIVE.md` | ordered on 25 Dec, not done |
+| 1 | **Players per server = 10.** It was 50 when last read | the owner's screen, clicks in `docs/LIVE.md` | ordered on 25 Dec, still 50 on 28 Dec. Studio has no field for it any more, only the Creator Hub |
 | 2 | **Data Sharing off** (Roblox may train its AI with the game), in the Experience Settings or the Creator Hub | the owner's screen | not done |
 | 3 | **Does saving work in the live game?** Join, pick a book, play to the first forge, leave, wait a minute, join again: everything must still be there. No error about DataStore in the live log | the owner or their friend plays, two minutes | never checked |
-| 4 | Do the owner and the friend see the TEST tab at the left edge? They must have left and joined again after 25 Dec, 13:52 IST | the owner looks | never confirmed |
+| 4 | **37 donation items** in the Creator Hub, names and prices in `docs/DONATIONS.md`. The owner said yes on 28 Dec. Without them nobody sees the donate button. No new version is needed | needs the owner's sign-in at Roblox | not made yet |
 | 5 | Play it once on a real phone: buttons, words, speed | the owner | never done |
+| 6 | A real donation of 5 Robux: does Roblox's window open, does the name stand on the donators board? | a player, or the owner | possible once the items exist |
+| 7 | A gift to a player who is offline: does it wait for them? | the owner | tested only on the pretend machine |
 
-## 2. Local builds awaiting owner playtest
+## 2. Builds that wait
 
-The 0.16.6 fixes are built and included in [0.17.1](../play/LOAD-v17.1.md). The owner has requested automated tests only. The local history and the checks that passed are in [LOCAL.md](LOCAL.md). The latest local build has not been published. The five live checks above remain open.
+None. 16.6, 17.0, 17.1 and 18.0 are all inside the live 0.18.2. The history of the ChatGPT builds is in [LOCAL.md](LOCAL.md). Small flaw: when the owner opens GIFT before choosing a grimoire, the page lies over the choice (only the owner, only on a new save).
 
 ## 3. The game page
 - Thumbnails 2 to 5, the promotional text and the alt texts are ready in `game-page/ready-to-upload`, `0-steps.md` has the clicks. Icon and thumbnail 1 are uploaded.
