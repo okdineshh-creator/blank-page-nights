@@ -35,9 +35,10 @@ local PAGES: { [string]: { file: string, tab: string } } = {
 	beasts = { file = "Beasts", tab = "team" }, train = { file = "Train", tab = "team" }, allies = { file = "Allies", tab = "team" },
 	shop = { file = "Shop", tab = "shop" },
 	settings = { file = "Settings", tab = "more" }, boards = { file = "Boards", tab = "more" }, collection = { file = "Collection", tab = "more" },
+	donate = { file = "Donate", tab = "more" },
 }
 local FIRST = { home = "home", map = "map", loot = "loot", book = "book", team = "beasts", shop = "shop", more = "boards" }
-local ORDER = { "home", "rebirth", "map", "loot", "enhance", "power", "forge", "pages", "book", "skills", "altar", "library", "chances", "beasts", "train", "allies", "shop", "boards", "collection", "settings" }
+local ORDER = { "home", "rebirth", "map", "loot", "enhance", "power", "forge", "pages", "book", "skills", "altar", "library", "chances", "beasts", "train", "allies", "shop", "boards", "donate", "collection", "settings" }
 
 local spread: Spread.Spread? = nil
 local letGo: { () -> () } = {} -- gives the controller back when the book closes

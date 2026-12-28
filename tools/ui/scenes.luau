@@ -225,6 +225,12 @@ Scenes.townMid = { play = function(stage)
 	stage.UI.start()
 	return { settle = 1, world = { element = "sound", colour = 0.8 } }
 end }
+-- the town with the button to donate
+Scenes.townDonate = { play = function(stage)
+	local out = Scenes.townMid.play(stage)
+	stage.State.set({ donate = { 100, 50, 5 } })
+	return out
+end }
 -- the first minute of the first fight: one spell, the big one and the dodge, and little health left
 Scenes.first = { play = function(stage)
 	local drawn, Run = fight(stage, "chimewick", "early", { index = 1, count = 9, kind = "wave", loop = 1, recommended = 60, word = "Wave 1" }, {
@@ -909,17 +915,53 @@ Scenes.welcome = { play = function(stage)
 		more.run(1.6)
 	end).play(stage)
 end }
-local function boards(player, more)
-	return page("boards", player, function(stage)
-		stage.State.boards = stage.State.boardsOf()
-		stage.State.fire("boards")
-		stage.run(0.8)
-		if more then
-			more(stage)
-		end
-	end)
+-- every amount there is a donation product for, biggest first, as the server sends them
+local GIVE = { 10000, 9000, 8000, 7000, 6000, 5000, 4000, 3000, 2000, 1000, 900, 800, 700, 600, 500, 400, 300, 200, 100, 90, 80, 70, 60, 50, 40, 30, 20, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5 }
+local function boards(kind, rows)
+	return { play = function(stage)
+		stage.State.boards = if rows then rows else stage.State.boardsOf()
+		return page("boards", "mid", nil, kind).play(stage)
+	end }
 end
-Scenes.boards = boards("mid")
+Scenes.boards = boards("power")
+Scenes.boardsDonated = { play = function(stage)
+	stage.State.players.giver = function()
+		local p = stage.State.players.mid()
+		p.donate = GIVE
+		return p
+	end
+	stage.State.boards = stage.State.boardsOf()
+	return page("boards", "giver", nil, "donated").play(stage)
+end }
+Scenes.boardsTime = boards("time")
+-- the donation page: every amount, a number of your own, one that does not work with the seven amounts alone, and before
+-- there are products, for the owner and for everybody else
+local function donate(have, given, wish)
+	return { play = function(stage)
+		stage.State.players.giver = function()
+			local p = stage.State.players.mid()
+			p.donate, p.stats = have, { donated = given }
+			return p
+		end
+		stage.State.boards = stage.State.boardsOf()
+		return page("donate", "giver", function()
+			if wish then
+				for _, box in stage.player:FindFirstChild("PlayerGui"):GetDescendants() do
+					if box:IsA("TextBox") then
+						box.Text = wish
+						box:GetPropertyChangedSignal("Text"):Fire()
+					end
+				end
+				stage.run(0.4)
+			end
+		end).play(stage)
+	end }
+end
+Scenes.donate = donate(GIVE, 130)
+Scenes.donateOwn = donate(GIVE, 0, "137")
+Scenes.donateSeven = donate({ 100, 80, 50, 30, 20, 10, 5 }, 1250, "137")
+Scenes.donateOwner = donate({}, 0)
+Scenes.donateNone = donate(nil, 0)
 Scenes.boardsNew = page("boards", "early")
 Scenes.collection = page("collection", "mid")
 Scenes.settings = page("settings", "mid")
@@ -1193,8 +1235,8 @@ local function hall(rows)
 		local Make, Fit = stage.need("UI/Parts/Make"), stage.need("UI/Parts/Fit")
 		local UDim2 = stage.roblox.UDim2
 		local back = Make.box(Fit.layer("Sheet", 1, true), UDim2.fromScale(1, 1), nil, { BackgroundColor3 = stage.roblox.Color3.fromHex("120E15") })
-		local boards = if rows then stage.State.boardsOf() else { time = { { rank = 1, id = 9, name = "PaperTiger04", value = 3900, feat = 1 } }, power = { { rank = 1, id = 9, name = "PaperTiger04", value = 6600, feat = 1 } }, robux = {}, mine = {} }
-		for i, kind in { "time", "power", "robux" } do
+		local boards = if rows then stage.State.boardsOf() else { time = { { rank = 1, id = 9, name = "PaperTiger04", value = 3900, feat = 1 } }, power = { { rank = 1, id = 9, name = "PaperTiger04", value = 6600, feat = 1 } }, donated = {}, mine = {} }
+		for i, kind in { "power", "donated", "time" } do
 			local place = Make.box(back, UDim2.fromOffset(608, 768), UDim2.fromOffset(24 + (i - 1) * 632, 150))
 			Leaders.fill(Leaders.draw(place), kind, boards[kind], boards.mine[kind], if rows then 1 else 9)
 			-- the pictures cannot fit words into a box by themselves

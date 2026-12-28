@@ -30,7 +30,7 @@ local AGAIN: { [string]: boolean } = { altar = true, library = true, pages = tru
 local back: string? = nil -- the page to open again after a show
 local started = false
 
--- names: home map book altar library beasts allies rebirth shop boards collection settings welcome
+-- names: home map book altar library beasts allies rebirth shop boards donate collection settings welcome
 function UI.open(name: string, detail: any?)
 	Menu.open(UI, name, detail)
 end

@@ -1,6 +1,7 @@
 --!strict
 -- The top right corner. In the town: your book, what you own, and below it one tap to everything there: fight, forge, grind,
--- sell, enhance, skills. In a run: the bag, go home, auto and the book, and the purse stays away until something lands in it.
+-- sell, enhance, skills, donate. In a run: the bag, go home, auto and the book, and the purse stays away until something
+-- lands in it.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
@@ -10,6 +11,7 @@ local Loot = require(Rules:WaitForChild("Loot"))
 local Power = require(Rules:WaitForChild("Power"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Parts = script.Parent.Parent.Parts
+local Button = require(Parts.Button)
 local Fit = require(Parts.Fit)
 local Icon = require(Parts.Icon)
 local Keys = require(Parts.Keys)
@@ -253,6 +255,27 @@ local function town(gui: Instance, clean: any, api: any): (boolean) -> ()
 	end
 end
 
+-- The way to donate, below the gift of the day. It never asks for a look by itself, and it only is there when Roblox has
+-- something to pay with and the first lesson is over.
+local function donate(gui: Instance, clean: any, api: any): (boolean) -> ()
+	local State, hub = Link.State, false
+	local stamp = Stamp.square(gui, 58, HIGH, at(1, -198, 0, under() + HIGH + 9), "health", "Donate", Button.paint(E.glass.main), function()
+		api.visit("donate")
+	end)
+	stamp.button.Name, stamp.button.Visible = "TownDonate", false
+	table.insert(Places.keep, stamp.button)
+	local function update(view: any)
+		stamp.button.Visible = hub and view ~= nil and view.donate ~= nil and view.book ~= "" and view.settings.tutorial ~= "new"
+	end
+	if State then
+		clean:add(State.on("*", update))
+	end
+	return function(on: boolean)
+		hub = on
+		update(State and State.view)
+	end
+end
+
 -- ───────────── the corner ─────────────
 local function corner(gui: Instance, clean: any, api: any): (boolean) -> ()
 	local row = Make.box(gui, at(0, 260, 0, HIGH), at(1, -6, 0, math.max(4, (Fit.top - HIGH) / 2)), { AnchorPoint = Vector2.new(1, 0), Name = "Buttons" })
@@ -353,7 +376,7 @@ end
 function Hud.build(clean: any, api: any): ScreenGui
 	local gui = clean:add(Fit.layer("Hud", Theme.Layer.hud))
 	table.clear(Places.keep)
-	local own, buttons, todo = purse(gui, clean), corner(gui, clean, api), town(gui, clean, api)
+	local own, buttons, todo, give = purse(gui, clean), corner(gui, clean, api), town(gui, clean, api), donate(gui, clean, api)
 	boosts(gui, clean)
 	local Run = Link.Run
 	local function place()
@@ -361,6 +384,7 @@ function Hud.build(clean: any, api: any): ScreenGui
 		own(hub)
 		buttons(hub)
 		todo(hub)
+		give(hub)
 	end
 	if Run then
 		for _, event in { "enter", "leave" } do

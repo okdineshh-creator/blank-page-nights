@@ -21,7 +21,7 @@ if not Economy.trained then
 	end
 end
 
-local State = { view = nil, boards = { time = {}, power = {}, robux = {} } }
+local State = { view = nil, boards = { power = {}, donated = {}, time = {} } }
 local listeners, waiting = {}, {}
 
 function State.on(key, fn)
@@ -181,6 +181,6 @@ State.boardsOf = function()
 		end
 		return out
 	end
-	return { time = rows(1.93e6, 0.78, 3), power = rows(4.2e9, 0.71, -1), robux = rows(18450, 0.62, 6), mine = { time = { rank = 212, value = 45720 }, power = { rank = 48, value = 52400 }, robux = { beyond = 500, value = 99 } } }
+	return { time = rows(1.93e6, 0.78, 3), power = rows(4.2e9, 0.71, -1), donated = rows(18450, 0.62, 6), mine = { time = { rank = 212, value = 45720 }, power = { rank = 48, value = 52400 }, donated = { beyond = 500, value = 130 } } }
 end
 return State

@@ -34,6 +34,7 @@ local PROMPT: { [string]: { string } } = {
 	rebirth = { "Rebirth Bell", "Be reborn", "rebirth" },
 	rebirthHill = { "Rebirth Bell", "Be reborn", "rebirth" },
 	leaders = { "Hall of Names", "Look", "boards" },
+	donate = { "Donate", "Support the game", "donate" },
 	seller = { "Sell", "Sell loot", "sell" },
 	enhance = { "Enhance", "Make it stronger", "enhance" },
 	power = { "Skills", "Buy skills", "power" },
