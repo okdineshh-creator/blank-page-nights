@@ -59,6 +59,16 @@ function Plate.page(parent: Instance, size: UDim2, position: UDim2, side: string
 	local gap = px(9)
 	local rule = Make.box(page, UDim2.new(1, -2 * gap, 1, -2 * gap), UDim2.fromOffset(gap, gap), { Name = "Rule" })
 	Make.stroke(rule, C.goldDeep, 1, 0.45)
+	-- Short gilded ends and two ink pinholes on the outer edge, clear of the writing area.
+	local x, dir = if fold then 1 else 0, if fold then -1 else 1
+	for _, y in { 0, 1 } do
+		local inward = if y == 0 then 1 else -1
+		Make.box(rule, UDim2.fromOffset(px(28),px(1)), UDim2.new(x,dir*px(14),y,0), {AnchorPoint=MIDDLE,BackgroundColor3=C.goldDeep})
+		Make.box(rule, UDim2.fromOffset(px(1),px(24)), UDim2.new(x,0,y,inward*px(12)), {AnchorPoint=MIDDLE,BackgroundColor3=C.goldDeep})
+		Plate.gem(rule, UDim2.fromScale(x,y),9,C.goldDeep)
+		Plate.gem(rule, UDim2.fromScale(x,y),4,C.goldPale)
+		Plate.gem(rule, UDim2.new(x,0,y,inward*px(17)),4,C.goldDeep)
+	end
 	return page
 end
 

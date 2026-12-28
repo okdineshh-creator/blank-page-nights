@@ -222,14 +222,15 @@ end
 -- ───────────────────────── what comes out ─────────────────────────
 
 -- The rank these numbers have to make, worked out here a second time. dial: 1 = 100%
-local function wished(Content, dial, charm)
+local function wished(Content, dial, charm, level)
 	local B, percent = Content.grind.Beast, math.floor(dial * 100 + 0.5)
 	if charm == "ultra" then
 		return if percent >= B.ultra.from * 100 then "SS" else "S"
 	end
 	local best
+	local asks = if level and level >= 2 then B.advanced else B.asks
 	for _, rank in Content.ranks do
-		best = if percent >= math.floor(B.asks[rank.id] * 100 + 0.5) then rank.id else best
+		best = if percent >= math.floor(asks[rank.id] * 100 + 0.5) then rank.id else best
 	end
 	return best
 end
@@ -243,7 +244,7 @@ local function chances(Content, Mix)
 				for i, luck in { 1, 1.4, 2, 5, 20, 300, 1e6 } do
 					local ink = i % 2 == 0 -- every second time with Devil Ink from the shop
 					local dial = luck * B.quality[recipe.rank] * (if charm == "lucky" then B.lucky else 1)
-					local rank, same = wished(Content, dial, charm), nil
+					local rank, same = wished(Content, dial, charm, level), nil
 					for _, start in { { forges = 0, beasts = {} }, { forges = 9, beasts = {} }, { forges = 900, beasts = { overlord = {} } } } do
 						local list = Mix.odds(start, Mix.same(recipe.rank, start, level), if charm == "none" then nil else charm, luck, ink)
 						local sum, devil, sure = 0, 0, {}
@@ -360,8 +361,15 @@ local function emblems(Content, Mix)
 						end
 						-- the same five in another order, on another level, for somebody else: the same beast
 						local one = Mix.sure(start, mix, word, luck)
-						local turned = Mix.sure(strong, { ids[e], ids[c], ids[a], ids[d], ids[b] }, word, luck)
-						if one.id ~= turned.id or one.rank ~= turned.rank or one.rank ~= wished(Content, one.luck, word) then
+						local turned = Mix.sure(strong, { Loot.at(ids[e],6), Loot.at(ids[c],6), Loot.at(ids[a],6), Loot.at(ids[d],6), Loot.at(ids[b],6) }, word, luck)
+						local base = Mix.sure(start, {ids[a],ids[b],ids[c],ids[d],ids[e]}, word, luck)
+						local reverse = Mix.sure(strong, {ids[e],ids[c],ids[a],ids[d],ids[b]}, word, luck)
+						if base.id ~= reverse.id or base.rank ~= reverse.rank or base.rank ~= wished(Content,base.luck,word,1) then
+							check("level one still has the same results regardless of order",false,table.concat(mix," "))
+						end
+						local level = if Mix.devils(mix) == 5 then 1 else 2
+						local asks = if level == 2 then B.advanced else B.asks
+						if one.id ~= turned.id or one.rank ~= turned.rank or one.rank ~= wished(Content, one.luck, word, level) then
 							check("the order of the sockets never matters", false, `{table.concat(mix, " ")}: {one.id} {one.rank}, {turned.id} {turned.rank}`)
 						end
 						if one.luck < one.from - 0.005 or (one.to and one.luck >= one.to) then
@@ -369,7 +377,7 @@ local function emblems(Content, Mix)
 						end
 						-- who can ever come with these five, for lucks that players really have and without Robux
 						for i, rank in Content.ranks do
-							local from, to = B.asks[rank.id], if Content.ranks[i + 1] then B.asks[Content.ranks[i + 1].id] else math.huge
+							local from, to = asks[rank.id], if Content.ranks[i + 1] then asks[Content.ranks[i + 1].id] else math.huge
 							local own = math.max(1, (from + 0.001) / Mix.quality(mix))
 							if missing[rank.id] and own * Mix.quality(mix) < to - 0.01 then
 								local got = Mix.sure(start, mix, nil, own)
@@ -949,7 +957,27 @@ do
 		end
 		return table.concat(out, ", ")
 	end
-	check("the level changes no chance", words({ "gem.2", "gem.2", "horn.2", "scrap.2", "scrap.2" }) == words({ "gem.8", "gem.8", "horn.8", "scrap.8", "scrap.8" }))
+	-- The level two roster can be forged with earned luck alone. Compare the dial to a real roll on the odds list.
+	local player = {forges = 1, beasts = {}, loot = {}, cleared = 1, luck = 1.3, ups = {}, rebirths = 0}
+	for input, expected in {E = "C", D = "B", C = "A", A = "S"} do
+		local five = Mix.same(input,player,2)
+		player.loot = Mix.needs(player,five)
+		local sure = Mix.sure(player,five)
+		local list = Mix.odds(player,five)
+		local rolled = Mix.pick(list,0.5)
+		local total = 0
+		for _, row in list do total += row.units end
+		check(`five level 2 {input} emblems reach {expected} with 130% player luck`,
+			Mix.can(player,five) == true and sure.rank == expected and rolled.rank == sure.rank and rolled.id == sure.id and total == 100000, sure.rank)
+	end
+	local high = Mix.same("A",player,2)
+	player.loot = Mix.needs(player,high)
+	player.loot["scrap.3"] = 40
+	check("quick fill selects the stronger complete level",Mix.level(Mix.best(player)) == 2)
+	check("an empty shelf previews the right thresholds", Mix.asks({},nil,2).S == Mix.asks(high).S and Mix.asks(high).SS == Grind.Beast.asks.SS)
+	check("trophies alone and level one never borrow the second shelf", Mix.asks(table.create(5,"devilEmblem"),nil,2).S == Grind.Beast.asks.S and Mix.asks(Mix.same("A"),nil,2).S == Grind.Beast.asks.S)
+	check("levels two through six use the same rank thresholds", words({ "gem.2", "gem.2", "horn.2", "scrap.2", "scrap.2" }) == words({ "gem.6", "gem.6", "horn.6", "scrap.6", "scrap.6" }))
+	check("the original S threshold returns after the first six lands", Mix.asks(Mix.same("A",player,7)).S == Grind.Beast.asks.S and Mix.sure(player,Mix.same("A",player,7)).rank == "A")
 
 	-- the beast
 	local plain = Loot.beastShare("emberhound", { rank = "C", star = 0, factor = 1.2 })

@@ -43,8 +43,12 @@ sim:run(1.5)
 
 -- what was drawn, and what found no room
 local plays, lost, order, latest, since = {}, {}, {}, "-", 0
-local play = Fx.play
+local play, scenes = Fx.play, 0
 Fx.play = function(id, c, scene)
+	-- Stage passes its actual timeline here even when a smaller ultimate leaves the camera with the player.
+	if id == ID .. ".ultimate" and scene and not c.short then
+		scenes += 1
+	end
 	plays[id] = (plays[id] or 0) + 1
 	if string.find(id, `^{ID}%.`) then
 		latest, since = id, sim.now
@@ -139,7 +143,7 @@ go(SECONDS, function()
 		end
 	end
 end)
-local scenes = 0
+local cameraTakes = 0
 for _ = 1, 2 do
 	local fight = person.run and person.run.fight
 	local one = fight and next(fight.fighters)
@@ -152,9 +156,10 @@ for _ = 1, 2 do
 	go(math.max(9, Depth.of(`{ID}.ultimate`).hold + 2), function() -- some scenes are longer than others
 		busy = busy or Stage.busy()
 	end)
-	scenes += if busy then 1 else 0
+	cameraTakes += if busy then 1 else 0
 end
 check("the ultimate plays its scene", scenes > 0, scenes)
+check("the camera matches the ultimate's depth", (cameraTakes > 0) == Depth.of(ID .. ".ultimate").camera, cameraTakes)
 
 local info = Content.beast[ID]
 local want = {}

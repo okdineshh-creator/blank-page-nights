@@ -13,6 +13,14 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local Try = require(Shared.Util.Try)
 
+local uiRoot = script:FindFirstChild("UI")
+local cover = Try.load(if uiRoot then uiRoot:FindFirstChild("Parts") else nil, "Frontispiece")
+local finishCover: (() -> ())? = nil
+if cover then
+	local ok, finish = pcall(cover.show)
+	if ok then finishCover = finish else warn("[Blank Page Nights] Cover failed", finish) end
+end
+
 local Controllers = script:WaitForChild("Controllers")
 local Camera = require(Controllers.Camera)
 local Guide = require(Controllers.Guide)
@@ -81,4 +89,8 @@ end);
 	end
 end)
 
+if finishCover then
+	local finish: () -> () = finishCover
+	State.ready(function() finish() end)
+end
 State.start() -- last, so everybody hears the first view

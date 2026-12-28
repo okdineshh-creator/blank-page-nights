@@ -390,16 +390,20 @@ return function(s: Kit.Builder)
 			local down = foot.Y - floor < 0.3
 			if down and not prints.down[i] then
 				prints.at = prints.at % (if d.low then 4 else 10) + 1
-				prints[prints.at] = { t, Spot.keep(d, Vector3.new(foot.X, floor, foot.Z)), c.root.Rotation }
+				prints[prints.at] = {
+					time = t,
+					position = Spot.keep(d, Vector3.new(foot.X, floor, foot.Z)),
+					rotation = c.root.Rotation,
+				}
 			end
 			prints.down[i] = down
 		end
 		for i = 1, if d.low then 4 else 10 do
 			local one = prints[i]
-			local old = if one then t - one[1] else 9
+			local old = if one then t - one.time else 9
 			if old >= 0 and old < 2.6 then
 				local fade = 1 - Ease.at(old, 1.4, 2.6)
-				local cf = CFrame.new(Spot.draw(d, one[2])) * one[3]
+				local cf = CFrame.new(Spot.draw(d, one.position)) * one.rotation
 				d:ball(cf, Vector3.new(0.72, 0.03, 0.92), SCORCH, 0.75 * fade * c.power, "sand")
 				if old < 1.1 then
 					d:ball(cf * CFrame.new(0, 0.02, 0), Vector3.new(0.36, 0.03, 0.5), EMBER, 0.8 * (1 - old / 1.1) * c.power)

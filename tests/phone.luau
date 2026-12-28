@@ -6,7 +6,7 @@ local process = require("@lune/process")
 
 local minutes = tonumber(process.args[1]) or 8
 local check, done = Harness.checks("phone")
-local sim = Harness.server()
+local sim = Harness.server({ owner = 101 })
 local player = sim:join("Tester", 101)
 sim:run(0.5)
 local get = Harness.client(sim, player)

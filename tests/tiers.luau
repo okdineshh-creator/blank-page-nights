@@ -15,7 +15,8 @@ local function game(open, options)
 	options = options or {}
 	options.quiet = true
 	local sim = Harness.new(options)
-	for _, id in if open then ALL else {} do
+	for _, row in if open then sim.game:GetService("ReplicatedStorage").Shared.Content.Tiers:GetChildren() else {} do
+		local id = row.Name
 		sim:need(ROWS .. id).open = table.find(open, id) ~= nil
 	end
 	return sim
@@ -128,13 +129,21 @@ do
 	local find = now.game:GetService("ReplicatedStorage").Shared.Looks.Beasts
 	local fx = now.game:GetService("StarterPlayer").StarterPlayerScripts:FindFirstChild("Beasts", true)
 	local ready, missing = 0, ""
-	for _, id in ALL do
-		if now:need(ROWS .. id).open then
+	local weights, total = shares(now)
+	local counts, sums = {}, {}
+	for _, row in now.game:GetService("ReplicatedStorage").Shared.Content.Tiers:GetChildren() do
+		local id = row.Name
+		local data = now:need(ROWS .. id)
+		if data.open then
+			counts[data.tier] = (counts[data.tier] or 0) + 1
+			sums[data.tier] = (sums[data.tier] or 0) + (weights[id] or 0)
 			ready += 1
 			missing ..= if find:FindFirstChild(id) and fx and fx:FindFirstChild(id) then "" else id .. " "
 		end
 	end
-	check(`{ready} of 8 are finished, each with look and effects`, missing == "", missing)
+	check(`{ready} finished, each with look and effects`, ready == listed(now) and missing == "", missing)
+	check("three of each lower tier plus two legendary", counts.common == 3 and counts.uncommon == 3 and counts.rare == 3 and counts.legendary == 2)
+	check("actual roster keeps the exact promised odds", total == 100000 and sums.common == 60000 and sums.uncommon == 25000 and sums.rare == 11000 and sums.legendary == 4000)
 end
 
 -- ───────────── on the server ─────────────

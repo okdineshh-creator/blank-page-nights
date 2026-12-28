@@ -215,7 +215,7 @@ check("no second beast pass once it is free", not Rules.useful(p, item.secondBea
 Rules.give(p, item.starter)
 check("one starter pack", not Rules.useful(p, item.starter) and p.timers.power == 1800)
 
--- before the numbers exist: hidden in the live game, free in Studio
+-- before the numbers exist: hidden for non-owners in both live and Studio
 local bare = server({ numbered = false, jobId = "server-2" })
 local eve, e = start(bare, "Eve", 5)
 check("no number, not for sale", next(bare:need("ServerScriptService/Server/Systems/Shop").sale(e)) == nil)
@@ -226,7 +226,7 @@ local studio = server({ numbered = false, studio = true, jobId = "server-3" })
 local fay, f = start(studio, "Fay", 6)
 ask(studio, fay, "Buy", "levels10")
 studio:run(1)
-check("Studio gives it for a test", f.profile.might > 1500, f.profile.might)
+check("Studio does not give a non-owner unconfigured products", f.profile.might == 1000, f.profile.might)
 for _, sim in { live, bare, studio } do
 	for _, why in sim.errors do
 		local text = tostring(why)

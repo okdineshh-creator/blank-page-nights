@@ -79,7 +79,7 @@ New in versions 11 and 12: **Power Level Grinding** on the hill east of the lobb
 Open **View > Output**. About 3 seconds after Play there is a line `[Blank Page Nights] version 0.16.6`, then one line per part. `OK` means the part works, `LOOK Shop 0 of 26 items` is expected for now. Red text is a real problem, but the check page above collects it for you.
 
 ## Test saving, sounds and shop
-Saving, sounds and the shop need a published place, and it can stay private. [PUBLISH-STEPS.md](../../../play/PUBLISH-STEPS.md) has every click in the right order: **step 3** makes the private game, **step 6** puts a newer file over it (**File > Publish As**, then **Overwrite**, so that you never end up with two games). Only step 10 opens it to players, and that is your decision alone.
+Saving, sounds and the shop need a published place, and it can stay private. [PUBLISH-STEPS.md](/mnt/project-files/blank-page-nights-play/PUBLISH-STEPS.md) has every click in the right order: **step 3** makes the private game, **step 6** puts a newer file over it (**File > Publish As**, then **Overwrite**, so that you never end up with two games). Only step 10 opens it to players, and that is your decision alone.
 
 ## Known gaps
 - Four devils are in the game: the Infernal Overlord, Naberius, and Deadweight and Halfpast, the first two of your own ten. The other eight come one by one.

@@ -103,7 +103,8 @@ function Spread.open(tabs: { Tab }, first: string, onTab: (string) -> (), onClos
 	local top = 46
 	local high = math.min(58, (h + 2 * COVER - top - 6) / #tabs)
 	for i, tab in tabs do
-		local b = Button.bare(column, at(1, 0, 0, high - 3), at(0, 0, 0, top + (i - 1) * high), function()
+		-- Leave the visual gap inside the tab so the entire row takes a touch.
+		local b = Button.bare(column, at(1, 0, 0, high), at(0, 0, 0, top + (i - 1) * high), function()
 			onTab(tab.id)
 		end, nil, "ui.page")
 		b.Name = tab.word
@@ -111,13 +112,13 @@ function Spread.open(tabs: { Tab }, first: string, onTab: (string) -> (), onClos
 		local function look(selected: boolean): Frame
 			local plate = if selected then tab.color else tab.color:Lerp(C.ink, 0.5)
 			local sign = if selected then Make.over(plate) else C.parchment
-			local f = Make.box(b, UDim2.new(1, if selected then 0 else -px(6), 1, 0), nil, { BackgroundColor3 = plate, Name = if selected then "On" else "Off", Visible = false })
+			local f = Make.box(b, UDim2.new(1, if selected then 0 else -px(6), 1, -px(2)), nil, { BackgroundColor3 = plate, Name = if selected then "On" else "Off", Visible = false })
 			Make.corner(f, 5)
 			Make.stroke(f, C.ink, 2.2)
 			Make.round(Make.box(f, at(1, -16, 0, 2), at(0, 11, 0, 2.6), { BackgroundColor3 = C.white, BackgroundTransparency = if selected then 0.45 else 0.75, Name = "Shine" }))
-			local icon = Icon.draw(f, tab.icon, math.min(23, high * 0.48), sign, plate)
+			local icon = Icon.draw(f, tab.icon, math.min(23, high * 0.41), sign, plate)
 			icon.AnchorPoint, icon.Position = Vector2.new(0.5, 0), at(0.5, 4, 0, math.max(3, high * 0.1))
-			Make.text(f, "number", math.min(17, high * 0.38), tab.word, sign, { Size = at(1, -8, 0, 17), Position = at(0, 8, 1, -19), TextXAlignment = Enum.TextXAlignment.Center })
+			Make.text(f, "number", math.min(17, high * 0.35), tab.word, sign, { Size = at(1, -8, 0, 17), Position = at(0, 8, 1, -18), TextXAlignment = Enum.TextXAlignment.Center })
 			return f
 		end
 		local gem = Plate.gem(b, at(1, -7, 0, 5), 12, C.gold, { ZIndex = 5, Visible = false })

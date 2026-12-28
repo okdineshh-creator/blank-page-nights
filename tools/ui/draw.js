@@ -278,7 +278,7 @@ function draw(n, parent, px, py) {
   const box = clip ? el("div", { position: "absolute", inset: "0", overflow: "hidden", borderRadius: group ? r + "px" : "0" }, e) : e;
   for (const s of strokes) if (!textStroke.includes(s)) strokeBox(e, n, s, r);
   if (n.c === "ImageLabel" || n.c === "ImageButton" || n.c === "ViewportFrame") {
-    const name = n.a && n.a.Preview, link = get(n, "Image", ""), src = pictures[name] || (name && pictures[name.replace(/_\d+$/, "")]) || pictures[link] || (link.startsWith("rbxthumb://type=Avatar") ? pictures.player : null);
+    const name = (n.a && n.a.Preview) || (n.c === "ViewportFrame" && n.n), link = get(n, "Image", ""), src = pictures[name] || (name && pictures[name.replace(/_\d+$/, "")]) || pictures[link] || (link.startsWith("rbxthumb://type=Avatar") ? pictures.player : null);
     const a = 1 - get(n, "ImageTransparency", 0);
     if (src && a > 0) { const im = el("img", { position: "absolute", inset: "0", width: "100%", height: "100%", objectFit: get(n, "ScaleType", "Stretch") === "Crop" ? "cover" : "contain", opacity: a, borderRadius: r + "px" }, box); im.src = src; const t = get(n, "ImageColor3", [1, 1, 1]); if (t[0] + t[1] + t[2] < 0.6) im.style.filter = "brightness(0)"; }
   }

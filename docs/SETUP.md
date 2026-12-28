@@ -17,9 +17,20 @@ export PATH="$PWD/tools/bin:$PATH"        # in every new shell, for the commands
 | [StyLua](https://github.com/JohnnyMorganz/StyLua), [Selene](https://github.com/Kampfkarren/selene) | 2.7.0, 0.33.0 | formatting and lint, only when you want them |
 | ffmpeg, Python 3 with numpy and Pillow, Node 18 or newer, Chromium through [Playwright](https://playwright.dev) | | pictures, films and sounds. The game and its tests do without |
 
-The first five lie in `tools/bin` as Linux programs (x86_64). In a Claude cloud container the rest is there already, so nothing has to be fetched. A barer machine needs github.com, registry.npmjs.org and cdn.playwright.dev. On a Mac the script fetches the Mac programs and keeps them out of git. Nobody has tried that yet, and there you also need `brew install bash ffmpeg node coreutils`, because the scripts use a newer bash than the one Apple ships: start them as `bash tools/test.sh`.
+The first five ship as Linux programs (x86_64). Setup on Apple silicon downloads the Mac programs into `tools/bin` and keeps the Linux versions in Git. Downloads use github.com, registry.npmjs.org and cdn.playwright.dev.
+
+On an Apple silicon Mac, run these before setup. The path line also goes at the start of each new terminal session in the game folder. It selects Homebrew Bash and the GNU tools used by the picture scripts.
+
+```bash
+brew install bash ffmpeg node coreutils
+export PATH="$PWD/tools/bin:/opt/homebrew/opt/coreutils/libexec/gnubin:/opt/homebrew/bin:$PATH"
+```
+
+Use `TEST_JOBS=4 bash tools/test.sh` to leave room for other work. The suite also runs in Apple's Bash 3.2 in batches.
 
 Is this copy healthy? `tools/check.sh` has to end with `check passed`, and `tools/test.sh` with `all passed`.
+
+*27 Dec: a test that plays the published game (`IsStudio = false`) and uses the test shortcuts (`Cheats.run`) has to start its server with `owner = <the player's id>`, because in the live game only the owner may use them.*
 
 ## 2. Every day
 
@@ -66,6 +77,7 @@ done()
 
 - It knows no physics, no real light and no real speed. What only Studio or a phone can show: pictures a second, how light and materials look, touch, and red lines from Roblox's own services.
 - A test reads `dist/game.rbxl`. Forget to build, and you test the game of yesterday. `tools/test.sh` and `tools/beast.sh` build by themselves.
+- `bash tools/test.sh "rejoin returning"` checks the first forge across two servers and book grants on old saves. Both tests use simulated data. A live save still needs an in-game visit.
 - `os.clock()` inside the game is the pretend clock. To measure how long something takes, time it from the test file.
 - `tests/live` proves that everything made for testing is gone outside Studio. A new shortcut has to be added there.
 

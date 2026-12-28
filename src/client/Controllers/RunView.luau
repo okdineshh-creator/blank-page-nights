@@ -33,6 +33,7 @@ export type Foe = {
 	hp: number, max: number, boss: boolean, rig: any, state: number,
 	size: number?, -- so many times as big as usual
 	track: { Sample }, hang: { at: number, time: number, height: number }?, color: Types.Element,
+	flinchAt: number?, -- next light hit allowed to restart a reaction
 	act: Pose.Act?, -- a wild beast's own move during an attack
 	fires: { () -> () }?, -- puts out the ground it set on fire
 	marks: { { till: number, stop: () -> () } }?, -- what it has marked on the ground and has not landed yet
@@ -234,7 +235,10 @@ local function removeFoe(foe: Foe, fell: boolean)
 	local rig = foe.rig
 	if fell then
 		rig:colour(1)
-		rig:play("fall")
+		-- Fit the final pose before the body dissolves. A long fall used to vanish halfway through.
+		local fall = rig.sheet and rig.sheet.clips.fall
+		local speed = if fall then math.max(1, fall.length / (GONE - 0.14)) else 1
+		rig:play("fall", { speed = speed, fade = 0.05 })
 		task.delay(GONE, function()
 			rig:Destroy()
 		end)
@@ -706,8 +710,13 @@ local function answer(foe: Foe, e: any, away: Vector3)
 		foe.hang = { at = Tempo.clock(), time = blow.time, height = blow.height }
 	else
 		rig:shove(away, blow.knock)
-		if e.big and not foe.boss and foe.state ~= Net.State.windup then
-			rig:play("hurt")
+		-- Preserve the tell for a pending attack. Light hits get a short flinch between swings.
+		if not foe.boss and foe.hp > 0 and foe.state ~= Net.State.windup and not foe.act then
+			local now = Tempo.clock()
+			if e.big or now >= (foe.flinchAt or 0) then
+				foe.flinchAt = now + 0.34
+				rig:play("hurt", { speed = if e.big then 1 else 1.6, fade = 0.04 })
+			end
 		end
 	end
 end

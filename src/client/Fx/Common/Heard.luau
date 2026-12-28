@@ -16,6 +16,7 @@ local Run = require(Controllers.RunView)
 local Screen = require(Controllers.Screen)
 local Sound = require(Controllers.Sound)
 local Stroll = require(Controllers.Stroll)
+local Tempo = require(Controllers.Tempo)
 
 local HUB = "city"
 local GROUND = { chimewick = "stone", paperwood = "leaf", kilnDeep = "stone", saltstair = "wood", kiteReach = "grass", mirrorwinter = "snow" } :: { [string]: string }
@@ -314,11 +315,26 @@ local function onWarn(e: any)
 	end
 end
 
+-- Give an armour break priority over a normal hit. A crowd gets one accent per beat.
+local nextAccent = { light = 0, heavy = 0, broken = 0 }
+local function accent(e: any, foe: any)
+	if Run.race or foe.hp <= 0 then return end
+	local key = if e.stagger then "broken" elseif foe.boss or e.big then "heavy" else "light"
+	local now = Tempo.clock()
+	if now < nextAccent[key] then return end
+	nextAccent[key] = now + (if e.stagger then 0.63 elseif foe.boss then 0.27 else 0.16)
+	local name = if e.stagger then "earth.crack" elseif foe.boss then "any.clang" elseif e.big then "earth.thud" else "any.tap"
+	Sound.play(name, { at = foe.pos, pitch = if e.stagger then 0.82 elseif foe.boss then 0.91 else 1.12,
+		volume = if e.stagger then 0.81 elseif foe.boss then 0.46 else 0.33 })
+end
+
 local function onHit(e: any)
 	local foe = e.foe
 	if e.burn then
 		return
-	elseif foe and foe.kind == "knight" then
+	end
+	if foe then accent(e, foe) end
+	if foe and foe.kind == "knight" then
 		say(foe, "hurt", 0.3, 0.35, 0.7)
 	elseif foe and e.stagger then
 		say(foe, if foe.kind == "boss" then "voice" else "cry", 1, 2, 0.9)

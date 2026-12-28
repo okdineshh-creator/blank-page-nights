@@ -63,7 +63,7 @@ end
 
 w("# Blank Page Nights: the rules")
 w("")
-w(`*Version {Config.Version}, 25 Dec 2026: one straight line to every level, barriers that burst by themselves, a bag you can lose, training, forging, rebirth every six levels. Written straight from the game's data. Numbers may still move while a test bot plays the game. Every name, knight, boss, beast and book here is our own.*`)
+w(`*Version {Config.Version}. This page comes from the game data. The target is {Config.MaxPlayers} players per server. Roblox enforces the limit set in Creator Hub.*`)
 head(2, "The game in one minute")
 w("1. The Unwriter wiped the colour out of the world. You are an ink knight with one blank book.")
 w(`2. Pick fire, water, air or earth and press your hand on the page. You get **one free grimoire**, uncommon {percent(Config.Starter.uncommon)} of the time and otherwise common.`)

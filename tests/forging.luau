@@ -5,7 +5,7 @@ local Harness = require("./harness")
 local roblox = require("@lune/roblox")
 local Sim = require("../tools/lune/sim")
 local Enum = roblox.Enum
-local sim = Harness.server({ strict = false })
+local sim = Harness.server({ owner = 77, strict = false })
 local bad, good = 0, 0
 local function check(what, ok, more)
 	good, bad = good + (if ok then 1 else 0), bad + (if ok then 0 else 1)

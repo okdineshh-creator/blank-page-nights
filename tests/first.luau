@@ -16,6 +16,11 @@ local player = sim:join("Newcomer", 88)
 local get = Harness.client(sim, player)
 local State, Actions, Run = get("State"), get("Actions"), get("RunView")
 local Input, Tempo = get("Input"), get("Tempo")
+local Paint = sim:need("ReplicatedStorage/Shared/Looks/Areas/Paint")
+local world = sim:need("ReplicatedStorage/Shared/Config").World
+check("old progress still restores the town in order", Paint.restored(80, world) == 30 and Paint.restored(90, world) == 65 and Paint.restored(100, world) == 100)
+local path, rock = Paint.blank("path", roblox.Color3.new()), Paint.blank("rock", roblox.Color3.new(1, 1, 1))
+check("even the darkest path is brighter than the lightest rock", path.R > rock.R and path.G > rock.G and path.B > rock.B)
 local waiting = nil -- what the player is about to do
 local UI = sim:need("StarterPlayer/StarterPlayerScripts/Client/UI")
 local Library = sim:need("StarterPlayer/StarterPlayerScripts/Client/Library")
@@ -130,10 +135,15 @@ Run.on("lesson", function(e)
 		table.insert(lessons, e.step)
 		mark("lesson: " .. e.step)
 		local slot, at = e.slot, clock + TEACH
+		Input.press("skill1")
+		Input.release("skill1")
+		Actions.cast("skill1") -- bypass the local guard too
 		waiting = function()
 			if clock >= at then
 				waiting = nil
 				player.Character:FindFirstChildOfClass("Humanoid").MoveDirection = V3.zero
+				local l = People.get(player).run.lessons
+				check(`{e.step} waits for the right button`, Run.lesson and Run.lesson.slot == slot and l.step == e.step and l.rate < 1)
 				Input.press(slot)
 				Input.release(slot)
 			end
@@ -162,7 +172,7 @@ check("attack, dash and ultimate, one after the other", table.concat(lessons, " 
 check("the world was slow meanwhile and runs as usual again", slowest < 0.3 and Tempo.rate == 1 and Tempo.lag() == 0, `{slowest} {Tempo.rate} {Tempo.lag()}`)
 check("the player was never close to falling", least >= 0.3, string.format("%.2f", least))
 check("the dash was a perfect one", marks["a perfect dodge"] ~= nil)
-check("longer than before, but no more than a minute", clock - marks["the first fight begins"] > 20 and clock - marks["the first fight begins"] < 60, clock - marks["the first fight begins"])
+check("longer than before, but no more than a minute", clock - marks["the first fight begins"] > 31 and clock - marks["the first fight begins"] < 60, clock - marks["the first fight begins"])
 steps(3, "after the opening fight")
 local clan = sim:need("ReplicatedStorage/Shared/Content").clans[1].name
 choose(clan)
@@ -185,7 +195,11 @@ sim:spawn(function()
 	UI.visit("forge")
 end)
 pass(READ)
-for _ = 1, 4 do
+for i = 1, 4 do
+	local label = player.PlayerGui:FindFirstChild("Steps", true)
+	local counter = label and label:FindFirstChild("Step")
+	check(`forge shows {i - 1} of 4`, counter and string.find(counter.Text, `{i - 1}/4`, 1, true) ~= nil, counter and counter.Text)
+	check("no heat while a bowl is empty", button("Gold") == nil)
 	local emblem = button("Paper Scrap")
 	check("an emblem lies on the ledge", emblem ~= nil)
 	if emblem then
@@ -194,6 +208,9 @@ for _ = 1, 4 do
 	pass(TAP)
 end
 pass(1)
+local filled = player.PlayerGui:FindFirstChild("Steps", true)
+local ready = filled and filled:FindFirstChild("Step")
+check("heat appears only after the fourth scrap", ready and ready.Text:find("4/4", 1, true) and button("Gold") ~= nil)
 press(button("Gold"), "InputBegan") -- hold to light the fire
 pass(1.4)
 press(button("Gold"), "InputEnded")

@@ -4,12 +4,12 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local PolicyService = game:GetService("PolicyService")
-local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Boosts = require(Shared.Rules.Boosts)
 local Config = require(Shared.Config)
 local Content = require(Shared.Content)
+local Access = require(script.Parent.Access)
 local Rules = require(Shared.Rules.Shop)
 local Types = require(Shared.Types)
 local Boards = require(script.Parent.Boards)
@@ -25,16 +25,31 @@ local Shop = {}
 
 local KEEP = 200 -- payments remembered for each player
 local RECHECK = { 0, 2, 4, 8, 15, 30 } -- seconds between questions while Roblox still books a new pass
-local studio = RunService:IsStudio()
 local free: { [Player]: boolean } = {} -- the rules of their country allow items that touch random rewards
 local asking: { [Player]: { [string]: boolean } } = {} -- passes somebody has paid for while Roblox still books them
 local host: Person? = nil -- whose Power Party is on
 
--- Can it be sold at all? Items without a number from Creator Hub only work in Studio.
+-- A missing, malformed or ambiguous catalog number must never sell or fulfill an item.
+local function validId(n: any): boolean
+	return type(n) == "number" and n > 0 and n < 2 ^ 53 and math.floor(n) == n
+end
+
+local function byNumber(kind: string, number: number): Item?
+	if not validId(number) then return nil end
+	local found: Item? = nil
+	for _, item in Content.shop do
+		if item.productId == number then
+			if found or item.kind ~= kind then return nil end
+			found = item
+		end
+	end
+	return found
+end
+
 function Shop.sells(person: Person, item: Item): boolean
-	local real = item.productId > 0 or studio
-	return Flags.on("shop") and real and (not item.random or Shop.random(person.player))
-		and (not (item :: any).heat or Flags.on("forgeRest")) -- nobody pays for skipping a rest that is switched off
+	if not Flags.on("shop") or ((item :: any).heat and not Flags.on("forgeRest")) then return false end
+	if Access.owner(person.player) then return true end
+	return byNumber(item.kind, item.productId) == item and (not item.random or Shop.random(person.player))
 end
 
 -- id -> true for everything this player can buy. The shop page leaves out the stations: those are sold where they stand.
@@ -63,8 +78,9 @@ function Shop.buy(person: Person, id: string)
 	local item = Content.shopItem[id]
 	if not item or not Shop.sells(person, item) or not Rules.useful(person.profile, item) then
 		Link.toast(person.player, "Not for sale right now", "bad")
-	elseif item.productId == 0 then
-		hand(person, item) -- Studio only, nothing is charged
+	elseif Access.owner(person.player) then
+		hand(person, item)
+		Profiles.soon(person.player)
 	elseif item.kind == "pass" then
 		MarketplaceService:PromptGamePassPurchase(person.player, item.productId)
 	else
@@ -73,15 +89,6 @@ function Shop.buy(person: Person, id: string)
 end
 
 -- ───────────────────────── products ─────────────────────────
-
-local function byNumber(kind: string, number: number): Item?
-	for _, item in Content.shop do
-		if item.kind == kind and item.productId == number and number > 0 then
-			return item
-		end
-	end
-	return nil
-end
 
 -- A payment can arrive before the save has loaded, for example one made on the website.
 local function waitFor(userId: number): Person?
@@ -116,6 +123,8 @@ end
 -- together with the goods, so they are either both kept or both lost, and nothing is given twice.
 function Shop.receipt(info: { [string]: any }): Enum.ProductPurchaseDecision
 	local later = Enum.ProductPurchaseDecision.NotProcessedYet
+	if not validId(info.PlayerId) or type(info.PurchaseId) ~= "string" or not info.PurchaseId:find("%S")
+		or not validId(info.CurrencySpent) then return later end
 	local item = byNumber("product", info.ProductId)
 	if not item then
 		warn(`[Blank Page Nights] somebody paid for product {info.ProductId}, which is not in Content/ShopIds`)
@@ -146,7 +155,7 @@ end
 
 local function finished(player: Player, number: number, paid: boolean)
 	local item, mine = byNumber("pass", number), asking[player] or {}
-	if not item or not paid or mine[item.id] then
+	if not item or paid ~= true or mine[item.id] then
 		return
 	end
 	asking[player], mine[item.id] = mine, true
@@ -155,7 +164,7 @@ local function finished(player: Player, number: number, paid: boolean)
 		local person = People.get(player)
 		if not person or Boosts.owns(person.profile, item.id) then
 			break
-		elseif owns(player, item) and People.get(player) == person then
+		elseif owns(player, item) and People.get(player) == person and not Boosts.owns(person.profile, item.id) then
 			Boards.paid(person, item.price)
 			hand(person, item)
 			Profiles.soon(player)
@@ -178,12 +187,12 @@ function Shop.join(person: Person)
 	local ok, policy = pcall(function()
 		return PolicyService:GetPolicyInfoForPlayerAsync(player)
 	end)
-	free[player] = if ok then policy.ArePaidRandomItemsRestricted == false else studio
+	if People.get(player) ~= person then return end
+	free[player] = ok and type(policy) == "table" and policy.ArePaidRandomItemsRestricted == false
 	for _, item in Content.shop do
-		if item.kind == "pass" and item.productId > 0 and not Boosts.owns(person.profile, item.id) and owns(player, item) then
-			if People.get(player) ~= person then
-				return
-			end
+		if item.kind == "pass" and byNumber("pass", item.productId) == item and not Boosts.owns(person.profile, item.id) and owns(player, item) then
+			if People.get(player) ~= person then return end
+			if Boosts.owns(person.profile, item.id) then continue end
 			Boards.paid(person, item.price)
 			hand(person, item)
 		end

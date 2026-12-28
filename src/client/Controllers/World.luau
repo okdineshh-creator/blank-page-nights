@@ -134,7 +134,7 @@ local function dress(d: Instance, id: string)
 		return
 	end
 	if at > 0 or nightly[d] then
-		paint(d, if at <= (shown[id] or 0) then 1 else 0)
+		paint(d, if at <= Paint.restored(shown[id] or 0, Config.World) then 1 else 0)
 	end
 	if d:IsA("BasePart") and leftOut(d, group) then
 		d.LocalTransparencyModifier = 1
@@ -184,11 +184,12 @@ function World.colour(id: string, percent: number, from: Vector3?)
 			Folk.show(shown[id])
 		end
 	end)
+	local low, high = Paint.restored(before, Config.World), Paint.restored(percent, Config.World)
 	local now = os.clock()
 	for _, root in rootsOf(id) do
 		for _, group in root:GetDescendants() do
 			local at: any = if group:IsA("Model") then group:GetAttribute("At") else nil
-			if at and at > before and at <= percent then
+			if at and at > low and at <= high then
 				local far = ((group :: Model):GetPivot().Position - from).Magnitude
 				local soak: Soak = { from = now + START + math.min(far / WAVE, 5), parts = group:GetDescendants(), rest = {}, mix = 0 }
 				if far < HOP and group.Parent and group.Parent.Name ~= "Move" and root.Parent == home then

@@ -1,0 +1,933 @@
+{
+"fps": 30,
+"frames": 1458,
+"beat": 12,
+"cues": [
+{
+"n": 0,
+"t": 0.0,
+"beat": 0.0,
+"kind": "cut",
+"what": "hook, slow motion: the bell falls towards the player, the Duskwyrm spreads its wings"
+},
+{
+"n": 0,
+"t": 0.0,
+"beat": 0.0,
+"kind": "zoom",
+"what": "hook: the view goes from 50 to 72 degrees",
+"end": 107,
+"way": "out"
+},
+{
+"n": 8,
+"t": 0.267,
+"beat": 0.667,
+"kind": "word",
+"what": "\"Forge a Beast\" is written, stays, fades"
+},
+{
+"n": 108,
+"t": 3.6,
+"beat": 9.0,
+"kind": "cut",
+"what": "four pictures of ink: white, black, red, black. The slow motion tears"
+},
+{
+"n": 112,
+"t": 3.733,
+"beat": 9.333,
+"kind": "cut",
+"what": "black, a breath"
+},
+{
+"n": 120,
+"t": 4.0,
+"beat": 10.0,
+"kind": "cut",
+"what": "slow motion: grimoire 1 of 4 turns in the light, the camera glides around it"
+},
+{
+"n": 128,
+"t": 4.267,
+"beat": 10.667,
+"kind": "word",
+"what": "\"Choose your grimoire\""
+},
+{
+"n": 144,
+"t": 4.8,
+"beat": 12.0,
+"kind": "cut",
+"what": "slow motion: grimoire 2 of 4 turns in the light, the camera glides around it"
+},
+{
+"n": 168,
+"t": 5.6,
+"beat": 14.0,
+"kind": "cut",
+"what": "slow motion: grimoire 3 of 4 turns in the light, the camera glides around it"
+},
+{
+"n": 192,
+"t": 6.4,
+"beat": 16.0,
+"kind": "cut",
+"what": "slow motion: grimoire 4 of 4 turns in the light, the camera glides around it"
+},
+{
+"n": 258,
+"t": 8.6,
+"beat": 21.5,
+"kind": "move",
+"what": "the camera falls into the book",
+"end": 269,
+"cut": 264
+},
+{
+"n": 258,
+"t": 8.6,
+"beat": 21.5,
+"kind": "zoom",
+"what": "transition: the camera falls into the book",
+"end": 269,
+"way": "in"
+},
+{
+"n": 264,
+"t": 8.8,
+"beat": 22.0,
+"kind": "cut",
+"what": "spell, slow motion: fire, the hand goes up"
+},
+{
+"n": 270,
+"t": 9.0,
+"beat": 22.5,
+"kind": "word",
+"what": "\"Cast your magic\""
+},
+{
+"n": 279,
+"t": 9.3,
+"beat": 23.25,
+"kind": "zoom",
+"what": "z_fire: the view goes from 58 to 73 degrees",
+"end": 311,
+"way": "out"
+},
+{
+"n": 288,
+"t": 9.6,
+"beat": 24.0,
+"kind": "blow",
+"what": "spell: fire strikes"
+},
+{
+"n": 312,
+"t": 10.4,
+"beat": 26.0,
+"kind": "cut",
+"what": "spell, slow motion: lightning"
+},
+{
+"n": 327,
+"t": 10.9,
+"beat": 27.25,
+"kind": "zoom",
+"what": "z_storm: the view goes from 58 to 74 degrees",
+"end": 362,
+"way": "out"
+},
+{
+"n": 336,
+"t": 11.2,
+"beat": 28.0,
+"kind": "blow",
+"what": "spell: lightning strikes"
+},
+{
+"n": 356,
+"t": 11.867,
+"beat": 29.667,
+"kind": "move",
+"what": "the picture is paper and burns away with a glowing edge",
+"end": 370,
+"cut": 363
+},
+{
+"n": 363,
+"t": 12.1,
+"beat": 30.25,
+"kind": "cut",
+"what": "forge: the emblem falls into the bowl"
+},
+{
+"n": 366,
+"t": 12.2,
+"beat": 30.5,
+"kind": "blow",
+"what": "it sizzles"
+},
+{
+"n": 369,
+"t": 12.3,
+"beat": 30.75,
+"kind": "word",
+"what": "\"Forge your beast\""
+},
+{
+"n": 376,
+"t": 12.533,
+"beat": 31.333,
+"kind": "cut",
+"what": "forge: the next emblem"
+},
+{
+"n": 376,
+"t": 12.533,
+"beat": 31.333,
+"kind": "blow",
+"what": "it sizzles"
+},
+{
+"n": 384,
+"t": 12.8,
+"beat": 32.0,
+"kind": "blow",
+"what": "the last one"
+},
+{
+"n": 389,
+"t": 12.967,
+"beat": 32.417,
+"kind": "cut",
+"what": "forge: the bellows"
+},
+{
+"n": 394,
+"t": 13.133,
+"beat": 32.833,
+"kind": "blow",
+"what": "the bellows push"
+},
+{
+"n": 403,
+"t": 13.433,
+"beat": 33.583,
+"kind": "cut",
+"what": "forge: the hammer comes down"
+},
+{
+"n": 408,
+"t": 13.6,
+"beat": 34.0,
+"kind": "blow",
+"what": "hammer blow"
+},
+{
+"n": 415,
+"t": 13.833,
+"beat": 34.583,
+"kind": "cut",
+"what": "forge: the last blow"
+},
+{
+"n": 420,
+"t": 14.0,
+"beat": 35.0,
+"kind": "blow",
+"what": "the great hammer blow"
+},
+{
+"n": 431,
+"t": 14.367,
+"beat": 35.917,
+"kind": "cut",
+"what": "forge: it groans, the letters climb from F upwards"
+},
+{
+"n": 455,
+"t": 15.167,
+"beat": 37.917,
+"kind": "blow",
+"what": "steam"
+},
+{
+"n": 467,
+"t": 15.567,
+"beat": 38.917,
+"kind": "cut",
+"what": "forge: the seams crack, light shoots out"
+},
+{
+"n": 479,
+"t": 15.967,
+"beat": 39.917,
+"kind": "blow",
+"what": "a crack"
+},
+{
+"n": 491,
+"t": 16.367,
+"beat": 40.917,
+"kind": "cut",
+"what": "forge: TOTAL SILENCE, everything stands still"
+},
+{
+"n": 516,
+"t": 17.2,
+"beat": 43.0,
+"kind": "cut",
+"what": "THE BURST: white light, then all colour is gone"
+},
+{
+"n": 516,
+"t": 17.2,
+"beat": 43.0,
+"kind": "blow",
+"what": "THE BURST, the greatest blow of the first half"
+},
+{
+"n": 519,
+"t": 17.3,
+"beat": 43.25,
+"kind": "cut",
+"what": "devil (Deadweight): a crack of white light stands in the dark hall"
+},
+{
+"n": 519,
+"t": 17.3,
+"beat": 43.25,
+"kind": "blow",
+"what": "the crack tears open"
+},
+{
+"n": 528,
+"t": 17.6,
+"beat": 44.0,
+"kind": "cut",
+"what": "devil: claws reach through the crack and tear it apart"
+},
+{
+"n": 528,
+"t": 17.6,
+"beat": 44.0,
+"kind": "blow",
+"what": "claws"
+},
+{
+"n": 534,
+"t": 17.8,
+"beat": 44.5,
+"kind": "blow",
+"what": "they pull"
+},
+{
+"n": 540,
+"t": 18.0,
+"beat": 45.0,
+"kind": "cut",
+"what": "devil: two red eyes open in the dark"
+},
+{
+"n": 540,
+"t": 18.0,
+"beat": 45.0,
+"kind": "zoom",
+"what": "slowly towards the red eyes",
+"end": 551,
+"way": "in"
+},
+{
+"n": 543,
+"t": 18.1,
+"beat": 45.25,
+"kind": "blow",
+"what": "the red eyes open"
+},
+{
+"n": 552,
+"t": 18.4,
+"beat": 46.0,
+"kind": "cut",
+"what": "devil: it breaks out"
+},
+{
+"n": 552,
+"t": 18.4,
+"beat": 46.0,
+"kind": "blow",
+"what": "it breaks out, stones fly"
+},
+{
+"n": 552,
+"t": 18.4,
+"beat": 46.0,
+"kind": "zoom",
+"what": "thrown back from it",
+"end": 562,
+"way": "out"
+},
+{
+"n": 564,
+"t": 18.8,
+"beat": 47.0,
+"kind": "cut",
+"what": "devil: it stands in the hall, black wings, a red sun on its chest, it ROARS"
+},
+{
+"n": 564,
+"t": 18.8,
+"beat": 47.0,
+"kind": "blow",
+"what": "it lands, the wings open"
+},
+{
+"n": 570,
+"t": 19.0,
+"beat": 47.5,
+"kind": "blow",
+"what": "THE ROAR"
+},
+{
+"n": 594,
+"t": 19.8,
+"beat": 49.5,
+"kind": "cut",
+"what": "ultimate: Archfiend Drake (a sun of fire), it rises"
+},
+{
+"n": 600,
+"t": 20.0,
+"beat": 50.0,
+"kind": "word",
+"what": "\"Unleash it\""
+},
+{
+"n": 608,
+"t": 20.267,
+"beat": 50.667,
+"kind": "cut",
+"what": "Archfiend Drake: the sun falls"
+},
+{
+"n": 612,
+"t": 20.4,
+"beat": 51.0,
+"kind": "blow",
+"what": "ink: the sun hits the ground"
+},
+{
+"n": 630,
+"t": 21.0,
+"beat": 52.5,
+"kind": "blow",
+"what": "ink: it stands in the fire"
+},
+{
+"n": 634,
+"t": 21.133,
+"beat": 52.833,
+"kind": "cut",
+"what": "ultimate: Hollow Stag (winter), it comes"
+},
+{
+"n": 647,
+"t": 21.567,
+"beat": 53.917,
+"kind": "cut",
+"what": "Hollow Stag: a crown of ice grows"
+},
+{
+"n": 660,
+"t": 22.0,
+"beat": 55.0,
+"kind": "blow",
+"what": "ink: the ice breaks"
+},
+{
+"n": 674,
+"t": 22.467,
+"beat": 56.167,
+"kind": "cut",
+"what": "ultimate: Colossus (rock and lava), it stands up"
+},
+{
+"n": 689,
+"t": 22.967,
+"beat": 57.417,
+"kind": "cut",
+"what": "Colossus: both fists"
+},
+{
+"n": 690,
+"t": 23.0,
+"beat": 57.5,
+"kind": "blow",
+"what": "ink: both fists"
+},
+{
+"n": 707,
+"t": 23.567,
+"beat": 58.917,
+"kind": "move",
+"what": "a slow dip to black",
+"end": 720,
+"cut": 714
+},
+{
+"n": 708,
+"t": 23.6,
+"beat": 59.0,
+"kind": "blow",
+"what": "ink: once more"
+},
+{
+"n": 714,
+"t": 23.8,
+"beat": 59.5,
+"kind": "cut",
+"what": "land: the paper forest, slow motion, low flight over the road"
+},
+{
+"n": 714,
+"t": 23.8,
+"beat": 59.5,
+"kind": "zoom",
+"what": "z_paperwood: the view goes from 77 to 96 degrees",
+"end": 749,
+"way": "out"
+},
+{
+"n": 720,
+"t": 24.0,
+"beat": 60.0,
+"kind": "word",
+"what": "\"Six lands\""
+},
+{
+"n": 732,
+"t": 24.4,
+"beat": 61.0,
+"kind": "blow",
+"what": "the wave of enemies is struck"
+},
+{
+"n": 747,
+"t": 24.9,
+"beat": 62.25,
+"kind": "blow",
+"what": "the barrier bursts"
+},
+{
+"n": 750,
+"t": 25.0,
+"beat": 62.5,
+"kind": "cut",
+"what": "land: the salt stair, slow motion, low flight over the road"
+},
+{
+"n": 750,
+"t": 25.0,
+"beat": 62.5,
+"kind": "zoom",
+"what": "z_saltstair: the view goes from 77 to 96 degrees",
+"end": 785,
+"way": "out"
+},
+{
+"n": 768,
+"t": 25.6,
+"beat": 64.0,
+"kind": "blow",
+"what": "the wave of enemies is struck"
+},
+{
+"n": 783,
+"t": 26.1,
+"beat": 65.25,
+"kind": "blow",
+"what": "the barrier bursts"
+},
+{
+"n": 786,
+"t": 26.2,
+"beat": 65.5,
+"kind": "cut",
+"what": "land: the mirror winter, snow, slow motion, low flight over the road"
+},
+{
+"n": 786,
+"t": 26.2,
+"beat": 65.5,
+"kind": "zoom",
+"what": "z_mirrorwinter: the view goes from 77 to 96 degrees",
+"end": 821,
+"way": "out"
+},
+{
+"n": 804,
+"t": 26.8,
+"beat": 67.0,
+"kind": "blow",
+"what": "the wave of enemies is struck"
+},
+{
+"n": 819,
+"t": 27.3,
+"beat": 68.25,
+"kind": "blow",
+"what": "the barrier bursts"
+},
+{
+"n": 822,
+"t": 27.4,
+"beat": 68.5,
+"kind": "cut",
+"what": "boss: Kilnjaw swings its hammer at us, slow motion"
+},
+{
+"n": 822,
+"t": 27.4,
+"beat": 68.5,
+"kind": "zoom",
+"what": "z_kilnjaw: the view goes from 54 to 69 degrees",
+"end": 857,
+"way": "out"
+},
+{
+"n": 826,
+"t": 27.533,
+"beat": 68.833,
+"kind": "word",
+"what": "\"Twelve bosses\""
+},
+{
+"n": 852,
+"t": 28.4,
+"beat": 71.0,
+"kind": "blow",
+"what": "the hammer fills the picture"
+},
+{
+"n": 858,
+"t": 28.6,
+"beat": 71.5,
+"kind": "cut",
+"what": "boss: the frost queen under northern lights, slow motion"
+},
+{
+"n": 888,
+"t": 29.6,
+"beat": 74.0,
+"kind": "blow",
+"what": "ice rings"
+},
+{
+"n": 894,
+"t": 29.8,
+"beat": 74.5,
+"kind": "cut",
+"what": "black"
+},
+{
+"n": 899,
+"t": 29.967,
+"beat": 74.917,
+"kind": "move",
+"what": "a slow dip to black",
+"end": 904,
+"cut": 899
+},
+{
+"n": 899,
+"t": 29.967,
+"beat": 74.917,
+"kind": "cut",
+"what": "Power Level Grinding: spells against the bell, golden shards fly into the player"
+},
+{
+"n": 899,
+"t": 29.967,
+"beat": 74.917,
+"kind": "blow",
+"what": "the bell is struck"
+},
+{
+"n": 899,
+"t": 29.967,
+"beat": 74.917,
+"kind": "word",
+"what": "\"Train harder\""
+},
+{
+"n": 918,
+"t": 30.6,
+"beat": 76.5,
+"kind": "blow",
+"what": "the bell is struck, harder"
+},
+{
+"n": 933,
+"t": 31.1,
+"beat": 77.75,
+"kind": "cut",
+"what": "rebirth under the bell on the hill, slow motion, light rises around the player"
+},
+{
+"n": 942,
+"t": 31.4,
+"beat": 78.5,
+"kind": "word",
+"what": "\"Be reborn\""
+},
+{
+"n": 960,
+"t": 32.0,
+"beat": 80.0,
+"kind": "blow",
+"what": "REBIRTH: the light bursts"
+},
+{
+"n": 984,
+"t": 32.8,
+"beat": 82.0,
+"kind": "cut",
+"what": "four clans side by side with their beasts, slow heavy steps"
+},
+{
+"n": 988,
+"t": 32.933,
+"beat": 82.333,
+"kind": "word",
+"what": "\"Bring your friends\""
+},
+{
+"n": 996,
+"t": 33.2,
+"beat": 83.0,
+"kind": "blow",
+"what": "a heavy step"
+},
+{
+"n": 1008,
+"t": 33.6,
+"beat": 84.0,
+"kind": "blow",
+"what": "cut to the front: a step"
+},
+{
+"n": 1020,
+"t": 34.0,
+"beat": 85.0,
+"kind": "blow",
+"what": "a heavy step"
+},
+{
+"n": 1028,
+"t": 34.267,
+"beat": 85.667,
+"kind": "cut",
+"what": "back to the hook: the bell lands beside the player"
+},
+{
+"n": 1032,
+"t": 34.4,
+"beat": 86.0,
+"kind": "blow",
+"what": "the bell crashes down"
+},
+{
+"n": 1036,
+"t": 34.533,
+"beat": 86.333,
+"kind": "zoom",
+"what": "payoff: the view goes from 66 to 52 degrees",
+"end": 1052,
+"way": "in"
+},
+{
+"n": 1062,
+"t": 35.4,
+"beat": 88.5,
+"kind": "blow",
+"what": "the Duskwyrm bites, purple lightning"
+},
+{
+"n": 1074,
+"t": 35.8,
+"beat": 89.5,
+"kind": "blow",
+"what": "the last bite"
+},
+{
+"n": 1076,
+"t": 35.867,
+"beat": 89.667,
+"kind": "cut",
+"what": "four pictures of ink, then nothing"
+},
+{
+"n": 1080,
+"t": 36.0,
+"beat": 90.0,
+"kind": "cut",
+"what": "black, dead silence"
+},
+{
+"n": 1092,
+"t": 36.4,
+"beat": 91.0,
+"kind": "cut",
+"what": "black, words only"
+},
+{
+"n": 1092,
+"t": 36.4,
+"beat": 91.0,
+"kind": "word",
+"what": "\"The devil heard you\" (whisper, breath)"
+},
+{
+"n": 1146,
+"t": 38.2,
+"beat": 95.5,
+"kind": "cut",
+"what": "black"
+},
+{
+"n": 1152,
+"t": 38.4,
+"beat": 96.0,
+"kind": "cut",
+"what": "eye of deadweight opens (faster and faster)"
+},
+{
+"n": 1170,
+"t": 39.0,
+"beat": 97.5,
+"kind": "cut",
+"what": "eye of halfpast opens (faster and faster)"
+},
+{
+"n": 1182,
+"t": 39.4,
+"beat": 98.5,
+"kind": "cut",
+"what": "eye of bottomwell opens (faster and faster)"
+},
+{
+"n": 1191,
+"t": 39.7,
+"beat": 99.25,
+"kind": "cut",
+"what": "eye of rimejaw opens (faster and faster)"
+},
+{
+"n": 1200,
+"t": 40.0,
+"beat": 100.0,
+"kind": "cut",
+"what": "all ten eyes at once, everybody looks at you"
+},
+{
+"n": 1222,
+"t": 40.733,
+"beat": 101.833,
+"kind": "cut",
+"what": "black, breath held"
+},
+{
+"n": 1230,
+"t": 41.0,
+"beat": 102.5,
+"kind": "cut",
+"what": "Deadweight: the face close, it grins, red light grows"
+},
+{
+"n": 1254,
+"t": 41.8,
+"beat": 104.5,
+"kind": "cut",
+"what": "Deadweight: the wings burst open in front of the castle"
+},
+{
+"n": 1254,
+"t": 41.8,
+"beat": 104.5,
+"kind": "blow",
+"what": "wings burst open"
+},
+{
+"n": 1287,
+"t": 42.9,
+"beat": 107.25,
+"kind": "cut",
+"what": "three pictures of ink"
+},
+{
+"n": 1290,
+"t": 43.0,
+"beat": 107.5,
+"kind": "cut",
+"what": "two fists press against each other, everything turns red"
+},
+{
+"n": 1290,
+"t": 43.0,
+"beat": 107.5,
+"kind": "word",
+"what": "\"They are coming\""
+},
+{
+"n": 1335,
+"t": 44.5,
+"beat": 111.25,
+"kind": "cut",
+"what": "two pictures of ink, red and black"
+},
+{
+"n": 1337,
+"t": 44.567,
+"beat": 111.417,
+"kind": "cut",
+"what": "black, SILENCE before the largest blow"
+},
+{
+"n": 1344,
+"t": 44.8,
+"beat": 112.0,
+"kind": "cut",
+"what": "end card: the logo of the game"
+},
+{
+"n": 1356,
+"t": 45.2,
+"beat": 113.0,
+"kind": "blow",
+"what": "the logo lands"
+},
+{
+"n": 1380,
+"t": 46.0,
+"beat": 115.0,
+"kind": "word",
+"what": "\"Play now on Roblox, on any device\""
+},
+{
+"n": 1380,
+"t": 46.0,
+"beat": 115.0,
+"kind": "blow",
+"what": "second accent, light runs over the logo"
+},
+{
+"n": 1452,
+"t": 48.4,
+"beat": 121.0,
+"kind": "cut",
+"what": "black, silence (the film starts again from here)"
+}
+]
+}

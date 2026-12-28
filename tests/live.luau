@@ -1,5 +1,5 @@
 --!nocheck
--- The live game next to Studio: everything that is only for testing has to be gone outside Studio.
+-- Outside Studio only the owner may use the TEST tab.
 -- Each check runs in Studio first, so a shortcut that got another name cannot slip through unseen.
 -- Usage: tools/bin/lune run tests/live
 local Harness = require("./harness")
@@ -8,12 +8,12 @@ local roblox = require("@lune/roblox")
 local Key = roblox.Enum.KeyCode
 local check, done = Harness.checks("live")
 
-local function game(studio)
-	local sim = Harness.server({ quiet = true, strict = false, flags = { IsStudio = studio } })
+local function game(studio, owner, userId)
+	local sim = Harness.server({ quiet = true, strict = false, owner = owner, flags = { IsStudio = studio } })
 	local shelf, name = sim.game:GetService("MaterialService"), sim:need("ReplicatedStorage/Shared/Looks/Areas/Paint").BLOCKS.names.blocks
 	local block = shelf:FindFirstChild(name) or roblox.Instance.new("MaterialVariant") -- tools/world/bake.luau puts it into the place file
 	block.Name, block.Parent = name, shelf
-	local player = sim:join("Tester", 101)
+	local player = sim:join("Tester", userId or 101)
 	sim:run(0.5)
 	local get = Harness.client(sim, player)
 	local person = sim:need("ServerScriptService/Server/Systems/People").get(player)
@@ -51,7 +51,7 @@ local function plays(g, key)
 	return started
 end
 
-local studio, live = game(true), nil
+local studio, live = game(true, 101), nil
 check("Studio has the test remote", net(studio):FindFirstChild("Cheat") ~= nil)
 check("Studio has the TEST tab", studio.player.PlayerGui:FindFirstChild("Tester") ~= nil)
 check("K plays a sample summon in Studio", plays(studio, Key.K))
@@ -63,8 +63,7 @@ check("a shortcut works in Studio", studio.person.profile.ink > ink)
 check("Studio shows items without a number", studio.person.player ~= nil and next(studio.sim:need("ServerScriptService/Server/Systems/Shop").sale(studio.person) or {}) ~= nil)
 
 live = game(false)
-check("the live game has no test remote", net(live):FindFirstChild("Cheat") == nil)
-check("the live game has no TEST tab", live.player.PlayerGui:FindFirstChild("Tester") == nil)
+check("other players have no TEST tab", live.player.PlayerGui:FindFirstChild("Tester") == nil)
 for _, key in { Key.K, Key.J } do
 	check(`{key.Name} does nothing in the live game`, not plays(live, key))
 end
@@ -88,6 +87,63 @@ for _ in live.person.profile.beasts do
 	now += 1
 end
 check("no beast comes from a shortcut", now == beasts)
+check("and nobody is marked as a tester", not live.person.profile.stats.tested)
+
+-- The previous exception has no access to commands, zero-ID goods or the TEST tab.
+do
+	local g = game(false, 101, 9494327869)
+	local shop = g.sim:need("ServerScriptService/Server/Systems/Shop")
+	local prompts = #Harness.market.prompts
+	check("former exception has no test UI", not g.player.PlayerGui:FindFirstChild("Tester"))
+	check("unconfigured catalog hidden", next(shop.sale(g.person)) == nil)
+	g.Actions.cheat("own", "vip")
+	shop.buy(g.person, "vip")
+	g.sim:run(0.5)
+	check("no free grant or prompt for missing IDs", not g.person.profile.owned.vip and #Harness.market.prompts == prompts)
+end
+
+-- the owner of the game in the live game
+do
+	local mine = game(false, 101)
+	local gui = mine.player.PlayerGui:FindFirstChild("Tester")
+	check("the owner has the TEST tab", gui ~= nil)
+	local texts = {}
+	for _, item in if gui then gui:GetDescendants() else {} do
+		if item.ClassName == "TextButton" then
+			texts[item.Text] = item
+		end
+	end
+	check("without the parts that only work in Studio", texts["Power x10"] ~= nil and not texts["Check the whole game (4 min)"] and not texts["Wall blocks"] and not texts["Light A"])
+	local Boards = mine.sim:need("ServerScriptService/Server/Systems/Boards")
+	local ink = mine.person.profile.ink
+	mine.Actions.cheat("ink", "1e6")
+	mine.sim:run(0.5)
+	check("the owner's shortcuts work", mine.person.profile.ink > ink)
+	check("a save with help is marked", mine.person.profile.stats.tested == 1)
+	mine.person.profile.powerBest = 1e15
+	local sent
+	local Server = mine.sim:need("ServerScriptService/Server/Systems/Link")
+	local send = Server.send
+	Server.send = function(player, name, value, ...)
+		if name == "Boards" then
+			sent = value
+		end
+		return send(player, name, value, ...)
+	end
+	Boards.show()
+	local listed = false
+	for _, row in if sent then sent.power else {} do
+		listed = listed or row.id == 101
+	end
+	check("the owner remains on the power board", sent ~= nil and listed)
+	local again = texts["Start over"]
+	Sim.signalOf(again, "Activated"):Fire()
+	mine.sim:run(0.3)
+	check("one press does not erase the save", mine.person.profile.book ~= "")
+	Sim.signalOf(again, "Activated"):Fire()
+	mine.sim:run(0.5)
+	check("the second press starts over", mine.person.profile.book == "")
+end
 local hidden = true
 for _, item in live.Content.shop do
 	if item.productId == 0 and (live.sim:need("ServerScriptService/Server/Systems/Shop").sale(live.person) or {})[item.id] then

@@ -1,5 +1,5 @@
 --!strict
--- The three lessons of the very first fight: attack, dodge, ultimate. The world runs at a quarter of its speed and steps
+-- The three lessons of the very first fight: attack, dodge, ultimate. The world runs in slow motion and steps
 -- back behind a shade, one word in the middle says what to do, and gold drops fall towards the button. The ring around it
 -- runs down: when it is empty, the game does it for you. The fight says when: Run.lesson and the event "lesson".
 -- After the last blow stands "You won".
@@ -26,11 +26,11 @@ local SHADE = 0.42 -- how dark the world gets
 local REST = 0.5 -- how dark the other buttons get
 local BLOW = 0.35 -- seconds the last blow is seen alone before the word comes
 local SLOTS = { "basic", "skill1", "skill2", "special", "ultimate", "dodge" }
--- why = a line of its own on phones, with = what follows behind the key: "Press Space to get out of the red mark"
+-- why = a line of its own on phones, with = what follows behind the key: "Press Space to dash out of red"
 local STEPS: { [string]: { word: string, why: string, with: string } } = {
-	attack = { word = "Attack", why = "Hit the enemy in front of you", with = "to hit the enemy" },
-	dash = { word = "Dodge", why = "Get out of the red mark", with = "to get out of the red mark" },
-	ultimate = { word = "Ultimate", why = "Your strongest magic", with = "for your strongest magic" },
+	attack = { word = "Attack", why = "Your book aims for you", with = "and hold to keep attacking" },
+	dash = { word = "Dodge", why = "Dash out of the red zone", with = "to get out of the red mark" },
+	ultimate = { word = "Ultimate", why = "Hit the whole group", with = "to hit the whole group" },
 }
 
 local Lesson = {}
@@ -58,7 +58,7 @@ local function order(parent: Instance, slot: string, step: { why: string, with: 
 	local key, large = Keys.name(slot), size * 1.25
 	if key == "" then
 		Page.loud(parent, "label", size, step.why, C.parchment, { Size = at(1, 0, 0, size * 1.2), Position = at(0, 0, 0, y), TextXAlignment = CENTER, ZIndex = 2 })
-		Page.loud(parent, "number", large, "Tap the gold ring", C.goldPale, { Size = at(1, 0, 0, large * 1.2), Position = at(0, 0, 0, y + size * 1.6), TextXAlignment = CENTER, ZIndex = 2 })
+		Page.loud(parent, "number", large, if slot == "basic" then "Hold the gold ring" else "Tap the gold ring", C.goldPale, { Size = at(1, 0, 0, large * 1.2), Position = at(0, 0, 0, y + size * 1.6), TextXAlignment = CENTER, ZIndex = 2 })
 		return
 	end
 	local row = Make.box(parent, at(1, 0, 0, large * 1.5), at(0, 0, 0, y), { Name = "Order", ZIndex = 2 })
@@ -105,7 +105,7 @@ local function aim(box: Frame, gui: Instance, now: Now, target: GuiObject)
 		ring:paint(if left < 0.3 then C.danger else C.gold)
 		return left > 0
 	end)
-	Guide.point(box, now.slot, "Tap")
+	Guide.point(box, now.slot, if now.slot == "basic" then "Hold" else "Tap")
 end
 
 -- one large word with a diamond on both sides that fly apart
@@ -126,6 +126,17 @@ local function draw(gui: ScreenGui, now: Now): Frame
 	local box = Make.box(gui, UDim2.fromScale(1, 1), nil, { Name = "Lesson" })
 	local target = Link.spots[now.slot]
 	quiet(box, gui, now.slot)
+	local sequence = { "attack", "dash", "ultimate" }
+	local index = table.find(sequence, now.step) or 1
+	local h = bars()
+	for i, name in sequence do
+		local color = if i < index then C.gold elseif i == index then C.white else C.textQuiet
+		local x = (i - 2) * h * 3.5
+		Plate.gem(box, at(0.5, x - h * 1.4, 0, h / 2), h * 0.22, color)
+		Page.loud(box, "label", h * 0.5, STEPS[name].word, color, {
+			Size = at(0, h * 2.7, 0, h), Position = at(0.5, x - h * 1.1, 0, 0), TextXAlignment = CENTER, Name = "LessonStep",
+		})
+	end
 	if target and target.Parent then
 		aim(box, gui, now, target)
 	end
@@ -171,7 +182,7 @@ local function win(gui: ScreenGui): Frame
 	Make.glow(box, at(0, size * 8, 0, size * 3.4), middle, C.ink, 0.75, { Name = "Dark" })
 	local words = Make.box(box, at(1, 0, 0, size + small * 1.6), middle, { AnchorPoint = MIDDLE, ZIndex = 3, Name = "Words" })
 	Motion.pop(title(words, size, "You won", C.goldPale), 2.6, "quick")
-	Page.loud(words, "label", small, "Every clan saw it", C.white, { Size = at(1, 0, 0, small * 1.2), Position = at(0, 0, 0, size + small * 0.3), TextXAlignment = CENTER, ZIndex = 2 })
+	Page.loud(words, "label", small, "Next, choose your clan", C.white, { Size = at(1, 0, 0, small * 1.2), Position = at(0, 0, 0, size + small * 0.3), TextXAlignment = CENTER, ZIndex = 2 })
 	Burst.ring(box, middle, C.white, size, size * 6, 0.6, 2)
 	Burst.ring(box, middle, magic.light, size, size * 4, 0.8, 2)
 	Burst.sparks(box, middle, C.goldPale, { count = 34, reach = size * 4, size = 17, seconds = 1, z = 2 })

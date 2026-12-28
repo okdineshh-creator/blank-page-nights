@@ -2,6 +2,7 @@
 -- Small sums every beast shares for getting around: where it stands, which way it looks, how far the enemy is.
 local Kit = require(game:GetService("ReplicatedStorage").Shared.Kit)
 local Ease = Kit.Ease
+local Tempo = require(script.Parent.Parent.Parent:WaitForChild("Controllers").Tempo)
 
 local Steps = {}
 
@@ -29,7 +30,7 @@ end
 -- Where a giant fights: behind the enemy or at its flanks as this player sees it, never in front, where it would hide the
 -- fight. turn: degrees from straight behind. It follows the enemy and the camera slowly, so it walks there and never jumps.
 function Steps.beyond(c: any, turn: number, far: number): Vector3
-	local now, to = os.clock(), c.target()
+	local now, to = Tempo.clock(), c.target()
 	local gone: number = now - (c.beyondAt or -9)
 	c.beyondAt = now
 	local camera = workspace.CurrentCamera

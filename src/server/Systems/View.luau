@@ -6,6 +6,7 @@ local Config = require(Shared.Config)
 local Economy = require(Shared.Rules.Economy)
 local Goals = require(Shared.Rules.Goals)
 local Levels = require(Shared.Rules.Levels)
+local Access = require(script.Parent.Access)
 local Flags = require(script.Parent.Flags)
 local Link = require(script.Parent.Link)
 local People = require(script.Parent.People)
@@ -77,6 +78,7 @@ function View.build(person: Person): { [string]: any }
 	out.boosts = person.boosts
 	out.friends = person.friends
 	out.sale = Shop.sale(person)
+	out.noCharge = Access.owner(person.player)
 	for _, fn in extras do
 		fn(person, out)
 	end

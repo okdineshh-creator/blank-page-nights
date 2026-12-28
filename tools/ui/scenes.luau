@@ -3,6 +3,17 @@
 -- lune run tools/ui/stage <name> <phone|small|tablet|desktop> out.json
 local Scenes = {}
 
+Scenes.cover = { play = function(stage)
+	local finish = stage.need("UI/Parts/Frontispiece").show()
+	stage.run(0.58)
+	finish()
+	return { settle = 0.17, bare = true }
+end }
+Scenes.loading = { play = function(stage)
+	stage.need("UI/Parts/Frontispiece").show()
+	return { settle = 0.63, bare = true, film = 1.45 }
+end }
+
 -- every drawing on one sheet
 Scenes.icons = { play = function(stage)
 	local Icon = stage.need("UI/Parts/Icon")

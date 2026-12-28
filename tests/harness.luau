@@ -137,6 +137,9 @@ function Harness.new(options)
 	install()
 	sim.game.JobId = options.jobId or "server-1"
 	sim.game.PlaceId = 1
+	sim.game.GameId = 1
+	sim.game.CreatorId = options.owner or 0
+	sim.game.CreatorType = roblox.Enum.CreatorType.User
 	local stats = sim.game:GetService("Stats")
 	stats.SceneDrawcallCount, stats.SceneTriangleCount = 700, 300000
 	if options.storeLag then

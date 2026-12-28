@@ -2,6 +2,8 @@
 
 What has to be true before the game goes public. Checked on 25 Dec 2026 against the pages linked below.
 
+**Since 16.5.1 one exception, ordered by the owner:** the accounts in `src/shared/Developer.luau` (the owner and one friend) have the TEST tab and free Robux items in the live game. For everybody else the table below is still true, and `tests/live` checks both.
+
 ## 1. Nothing for testing works in the live game
 
 | Shortcut | Where | Why it cannot work outside Studio |
@@ -35,7 +37,7 @@ All clicks from the first private publish to the opening, in the right order: `P
 In Creator Hub, except the avatar type:
 
 - Name, pictures, description and genre: `game-page/ready-to-upload/0-steps.md`. Every file next to it has the name of the field it belongs in.
-- 20 players in a server.
+- 10 players in a server (ordered 25 Dec, it was 20 before).
 - Avatar type R15, in Studio: tab **Avatar** (or the menu **File**), **Avatar Settings**, the three dots at the top, **R15 Only**, then publish. If it is forgotten nothing breaks, because robe and cape fit the old kind of body too, but poses look stiffer on it.
 - Phones, tablets, computers and consoles are on.
 - The whole questionnaire about content is filled in. Fights against monsters without blood, repeated. Paid random items: yes.

@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local Net = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Net)
 
 local Systems = script.Systems
+local Access = require(Systems.Access)
 local Boards = require(Systems.Boards)
 local Books = require(Systems.Books)
 local Cheats = require(Systems.Cheats)
@@ -98,9 +99,7 @@ on("SetSetting", function(person, name, value)
 		View.push(person)
 	end
 end)
-if RunService:IsStudio() then
-	on("Cheat", Cheats.run)
-end
+on("Cheat", Cheats.run) -- answers only the owner of the game, see Systems/Access
 
 -- ───────────────────────── people ─────────────────────────
 
@@ -125,6 +124,7 @@ Profiles.beforeSave(function(player)
 end)
 
 local function join(player: Player)
+	player:SetAttribute("TestTools", Access.owner(player))
 	local profile, why = Profiles.load(player)
 	if not profile then
 		if why ~= "left" then

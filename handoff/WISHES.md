@@ -4,6 +4,13 @@
 
 Shorter and older: `docs/SPEC_FROM_OWNER.md`. What replaced what: `docs/DECISIONS.md`, table "Overruled since". Numbers: `docs/RULES.md`.
 
+## 0. Newest, wins over everything below (25 and 26 December 2026)
+- 25 Dec 13:06 "publish the game". Done, live since 13:17.
+- 13:09 "maximum 10 players in a server and make many servers like that". Ordered, not set yet. It replaces the older 20.
+- 13:29 to 13:48 developer options for the owner's own account in the live game, "also i can use robux things for free and also give same options to my friend". Done in 16.5.2.
+- 14:09 "stop". Nobody touched the game or the owner's Mac after that.
+- 27 Dec 00:17 "anything that is required to start and continue this game development from gpt 6.3 cus he has no ideas". This package.
+
 ## 1. The feeling of the whole game
 - 21:57 "extremely polished ui and ux clean and simple words ui, everything is dynamic, every knight and beast has its own animation, aura and looks ... make this game be this good that people literally create macros to farm this game, maximum 20 players per server ... every beast, grimoire should be handcrafted with excellence and no space for complaints".
 - 22:02 "Make the world progressively better on every level. The dashboard should feel premium, so players sense they're putting their time into something good."

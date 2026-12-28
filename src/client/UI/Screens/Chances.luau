@@ -71,10 +71,10 @@ local function vessel(view: any): List
 end
 
 -- The sure forge: every rank with the luck it takes, and the beast that these emblems would call there. The best first
-local function steps(view: any, mix: { [number]: string }, charm: string?): { Step }
-	local B, out = Grind.Beast, {} :: { Step }
-	local asks: { [string]: number } = if charm == "ultra" then { S = 0, SS = B.ultra.from } else B.asks
-	local lying = if next(mix) then mix else Mix.same("F")
+local function steps(view: any, mix: { [number]: string }, charm: string?, level: number): { Step }
+	local out = {} :: { Step }
+	local asks: { [string]: number } = Mix.asks(mix, charm, level)
+	local lying = if next(mix) then mix else Mix.same("F", nil, level)
 	local each, now = Mix.strength(1, lying, charm), if next(mix) then Mix.sure(view, mix, charm).rank else ""
 	for i = #Content.ranks, 1, -1 do
 		local rank = Content.ranks[i].id
@@ -121,7 +121,7 @@ local function forge(view: any): List
 	end
 	local sure = Grind.Forge.sure and (view.forges or 0) > 0
 	return {
-		title = if sure then "This forge" else "Every beast", rows = rows, steps = if sure then steps(view, mix, charm) else nil,
+		title = if sure then "This forge" else "Every beast", rows = rows, steps = if sure then steps(view, mix, charm, level) else nil,
 		line = `{table.concat(with, ", ")}, luck {Dials.whole(Mix.strength(view.luck or 1, mix, charm))}`,
 	}
 end

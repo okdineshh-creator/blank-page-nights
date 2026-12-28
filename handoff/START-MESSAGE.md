@@ -1,16 +1,18 @@
-# The message that starts the work on another account
+# The message that starts the work
 
-Paste this into the new project (or into one cloud session with this repository):
+For an AI that can work with files (Codex). The owner pastes it as the first message, with this folder open:
 
 ```
-Go on with my Roblox game Blank Page Nights. Everything is in the connected GitHub repository. It was built on my other account, and you know nothing else about it.
+You are taking over my Roblox game Blank Page Nights. It is finished and live, and another AI built it. You know nothing about it yet. Everything you need is in this folder.
 
-Read HANDOFF.md first, then handoff/WISHES.md and handoff/OPEN.md. Run "bash tools/setup.sh" and "bash tools/check.sh", then tell me in a few lines whether the game builds here and what you start with. Films and the pictures for the Roblox page are in the file I added, Blank-Page-Nights-handoff.zip.
+Read AGENTS.md first, then HANDOFF.md, handoff/WISHES.md and handoff/OPEN.md. Do not change anything before you have read them.
+
+Then get the tools running (bash tools/setup.sh, bash tools/check.sh, bash tools/test.sh "first live") and tell me in a few plain lines: does the game build here, what is live now, and what do you do first.
 
 How I want it:
-- Keep going by yourself. Ask me only about things that change my goal, cost Robux, delete something or open the game to players.
-- Start with what stands at the top of handoff/OPEN.md, my ten devils go on beside it.
-- If this is a project, every part gets its own thread, at most two at the same time. This is a Pro plan, so waste no usage.
-- After every big change: a few plain lines, a picture or a film, and which file I should open.
-- Save to GitHub all the time, in small steps. When the tests pass, bring your work into the default branch yourself, you do not have to ask me for that.
+- I am not a programmer. Short, simple sentences and exact clicks, one step at a time.
+- Keep going by yourself. Ask me only when something goes live, costs Robux, deletes something or changes my goal.
+- Start at the top of handoff/OPEN.md.
+- After every big change: a few lines, and which file I should open to try it.
+- Never publish without my yes, always over the same game, and never touch my other game.
 ```

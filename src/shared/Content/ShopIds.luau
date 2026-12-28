@@ -1,6 +1,6 @@
 --!strict
 -- The number Roblox gives each shop item. Make the items in Creator Hub under Monetization, then type the numbers here.
--- 0 means there is no such item yet: the live game hides it, and in Studio it can be tried for free.
+-- 0 means there is no such item yet: unavailable to buyers. Only the verified owner may test it.
 return {
 	-- passes
 	doubleInk = 0,

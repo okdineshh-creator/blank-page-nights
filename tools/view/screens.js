@@ -20,7 +20,7 @@ if (!pw) { console.error("Playwright was not found"); process.exit(1); }
     const dir = path.join(ui, "pictures"), pics = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /\.(png|jpg|svg)$/.test(f)) : [];
     await page.evaluate((list) => { document.documentElement.style.background = document.body.style.background = "transparent"; for (const f of list) window.pictures[f.replace(/\.\w+$/, "")] = "pictures/" + f; }, pics);
     const shot = async (line) => {
-      await page.evaluate(([size, l]) => { window.show({ size, frames: [JSON.parse(l)] }, 0); }, [scene.size, line]);
+      await page.evaluate(([size, l]) => { window.show({ size, frames: [JSON.parse(l)] }, 0); return Promise.all([...document.images].map((im) => im.decode().catch(() => {}))); }, [scene.size, line]);
       return page.screenshot({ type: "png", omitBackground: true });
     };
     if (/\.mp4$/.test(output)) {

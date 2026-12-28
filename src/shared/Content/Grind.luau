@@ -86,6 +86,10 @@ Grind.Beast = {
 	-- five emblems of one rank make a beast of that rank, and your own luck lifts it higher. S and SS ask for both: the best
 	-- emblems and a lot of luck. Lucky Ink helps by one rank or two. tests/grind says after how many hours each rank comes.
 	asks = { F = 0, E = 1.15, D = 1.7, C = 2.2, B = 4, A = 6, S = 25, SS = 75 } :: { [string]: number },
+	-- Emblems from the first six lands after the starter have a lower S threshold. SS and Ultra stay put.
+	advancedFrom = 2,
+	later = { F = 0, E = 1.15, D = 1.7, C = 1.85, B = 2.7, A = 3.9, S = 25, SS = 75 } :: { [string]: number },
+	advanced = { F = 0, E = 1.15, D = 1.7, C = 1.85, B = 2.7, A = 3.9, S = 8, SS = 75 } :: { [string]: number },
 	born = {} :: { [string]: { [string]: number } }, -- rank -> who comes with it, and how they share its chance. Filled below
 	devils = {} :: { [string]: boolean }, -- everyone who counts as a devil. Filled below
 	books = Born.books, -- devil -> the grimoire it brings

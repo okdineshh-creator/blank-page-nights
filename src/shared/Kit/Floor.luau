@@ -80,9 +80,9 @@ end
 -- x: 0 when it appears, 1 when it lands. after: seconds since it landed, below 0 before
 local function mark(d: Draw, p: Piece, now: number, x: number, after: number, first: boolean)
 	local pop = Ease.back(math.min(1, x * 6))
-	local last = Ease.at(x, 0.84, 1)
+	local last = Ease.at(x, 0.64, 1)
 	local gone = if after > 0 then 1 - after / GONE else 1
-	local color = if after > 0 then WHITE elseif last > 0 and math.floor(now * 22) % 2 == 0 then HOT else DANGER
+	local color = if after > 0 then WHITE else DANGER:Lerp(HOT, last)
 	local base, core, edge = 0.26 * gone, (0.3 + 0.25 * last) * gone, 0.95 * gone
 	if not first then
 		base, core, edge = base * 0.6, core * 0.6, edge * 0.55

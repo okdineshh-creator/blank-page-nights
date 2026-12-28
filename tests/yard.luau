@@ -10,7 +10,7 @@ local roblox = require("@lune/roblox")
 
 local check, done = Harness.checks("yard")
 local stores = {}
-local sim = Harness.server({ stores = stores })
+local sim = Harness.server({ owner = 101, stores = stores })
 local V3, CF, new = sim.env.Vector3, sim.env.CFrame, sim.env.Instance.new
 local Content, Yard, Rules = sim:need("ReplicatedStorage/Shared/Content"), sim:need("ReplicatedStorage/Shared/Rules/Yard"), sim:need("ReplicatedStorage/Shared/Rules/Chapters")
 local People = sim:need("ServerScriptService/Server/Systems/People")

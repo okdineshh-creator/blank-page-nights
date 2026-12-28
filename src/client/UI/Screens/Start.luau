@@ -1,9 +1,10 @@
 --!strict
 -- The first minute: pick a kind of magic, watch the free book arrive (the Library shows that), then choose a clan.
-local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Config = require(Shared:WaitForChild("Config"))
+local Developer = require(Shared:WaitForChild("Developer"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Parts = script.Parent.Parent.Parts
 local Fit = require(Parts.Fit)
@@ -48,7 +49,7 @@ local function magics(): { Choice.Item }
 	for _, id in Config.Starter.elements do
 		local e = Content.element[id]
 		table.insert(items, {
-			id = id, name = e.name, line = (FEELS :: any)[id] or "", take = `Choose {e.name}`, color = e.deep, ray = e.main, light = e.light,
+			id = id, name = e.name, preview = Content.book[starterOf(id)].name, line = (FEELS :: any)[id] or "", take = `Choose {e.name}`, color = e.deep, ray = e.main, light = e.light,
 			art = function(box: Frame, size: number)
 				local sign = Icon.draw(box, Icon.ofElement(id), size * 1.08, e.main, e.deep, e.light)
 				sign.AnchorPoint, sign.Position = MIDDLE, UDim2.fromScale(0.5, 0.5)
@@ -66,7 +67,7 @@ local function clans(): { Choice.Item }
 	local items = {}
 	for _, clan in Content.clans do
 		table.insert(items, {
-			id = clan.id, name = clan.name, line = clan.line, take = "Join", color = clan.cloak, ray = clan.trim:Lerp(clan.cloak, 0.45), light = clan.trim,
+			id = clan.id, name = clan.name, preview = "Clan bonuses", line = clan.line, take = "Join", color = clan.cloak, ray = clan.trim:Lerp(clan.cloak, 0.45), light = clan.trim,
 			art = function(box: Frame, size: number)
 				local sign = Icon.draw(box, clan.emblem, size, clan.trim, clan.cloak, C.pageWhite)
 				sign.AnchorPoint, sign.Position = MIDDLE, UDim2.fromScale(0.5, 0.5)
@@ -141,8 +142,8 @@ function Start.build(clean: any, hide: (boolean) -> (), wait: number?)
 				elseif shown == "clan" and not needClan then
 					task.wait(0.7)
 					away()
-				elseif not needBook and view.clan ~= "" and not RunService:IsStudio() then
-					return -- in Studio the TEST tab can start everything over
+				elseif not needBook and view.clan ~= "" and not Developer.is(Players.LocalPlayer) then
+					return -- the TEST tab can start everything over
 				end
 			end
 			task.wait(0.2)

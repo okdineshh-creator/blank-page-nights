@@ -6,7 +6,15 @@ import os
 import subprocess
 
 import numpy as np
-from numba import njit
+try:
+    from numba import njit
+except ModuleNotFoundError as exc:
+    if exc.name != "numba":
+        raise
+
+    def njit(*, cache):
+        """A local preview can run the same filters in Python without the compiler."""
+        return lambda function: function
 from scipy.signal import fftconvolve, resample_poly, sosfilt
 
 SR = 44100

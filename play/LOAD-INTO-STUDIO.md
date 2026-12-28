@@ -1,12 +1,12 @@
 # Load the newest version into Studio
 
-The newest file is `BlankPageNights-v16.5.rbxl`, in this folder. It is a complete place, so there is nothing to copy or paste. It does not touch the older game.
+The newest local build is [BlankPageNights-v17.1.rbxl](BlankPageNights-v17.1.rbxl). See [what to try](LOAD-v17.1.md). The live version recorded in the handoff is 0.16.5.2. No live settings or files were changed.
 
 ## Is it the right file?
-As soon as Studio has opened it, **before you press Play**, you see the lobby as in `v16-what-you-see-first.jpg`. At the bottom a card says **Blank Page Nights, version 0.16.5**. If you see anything else, another file is open. While you play, the version stands small in the bottom left corner.
+Before pressing Play, check that the bottom card reads **Blank Page Nights, version 0.17.1**.
 
 ## Open and play
-1. Save `BlankPageNights-v16.5.rbxl` on your computer (Mac or Windows).
+1. Locate `BlankPageNights-v17.1.rbxl` in this folder.
 2. In Roblox Studio choose **File > Open from File...** and pick it. It opens as its own place.
 3. Press **Play** (F5).
 4. Pick a grimoire. The first fight teaches attack, dodge and ultimate in slow motion, and you always win it. Then pick a clan, follow the gold arrows to the forge, make your first beast, and walk up to the first barrier: it opens by itself.
@@ -73,7 +73,7 @@ New in versions 11 and 12: **Power Level Grinding** on the hill east of the lobb
 Open **View > Output**. About 3 seconds after Play there is a line `[Blank Page Nights] version 0.16.5`, then one line per part. `OK` means the part works, `LOOK Shop 0 of 26 items` is expected for now. Red text is a real problem, but the check page above collects it for you.
 
 ## Test saving, sounds and shop
-Saving, sounds and the shop need a published place, and it can stay private. [PUBLISH-STEPS.md](PUBLISH-STEPS.md) has every click in the right order: **step 3** makes the private game, **step 6** puts a newer file over it (**File > Publish As**, then **Overwrite**, so that you never end up with two games). Only step 10 opens it to players, and that is your decision alone.
+Saving, sounds and the shop need a published place, and it can stay private. [PUBLISH-STEPS.md](/mnt/project-files/blank-page-nights-play/PUBLISH-STEPS.md) has every click in the right order: **step 3** makes the private game, **step 6** puts a newer file over it (**File > Publish As**, then **Overwrite**, so that you never end up with two games). Only step 10 opens it to players, and that is your decision alone.
 
 ## Known gaps
 - Three devils are in the game: the Infernal Overlord, Naberius and Deadweight, the first of your own ten. The other nine come one by one.

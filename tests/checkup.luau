@@ -4,7 +4,7 @@
 local Harness = require("./harness")
 local roblox = require("@lune/roblox")
 local check, done = Harness.checks("checkup")
-local sim = Harness.server({ quiet = true, strict = false, opening = true })
+local sim = Harness.server({ owner = 101, quiet = true, strict = false, opening = true })
 local player = sim:join("Tester", 101)
 sim:run(0.5)
 Harness.client(sim, player)

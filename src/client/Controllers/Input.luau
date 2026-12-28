@@ -72,7 +72,7 @@ local function target(): number?
 	return id
 end
 
-local function dodge()
+local function dodge(lesson: boolean)
 	local cool = Run.cool.dodge
 	if cool and cool.ready > os.clock() then
 		return
@@ -83,7 +83,7 @@ local function dodge()
 	local human = character and character:FindFirstChildOfClass("Humanoid")
 	if root and human and Run.phase ~= "down" then
 		local way = human.MoveDirection
-		dashDir = if way.Magnitude > 0.1 then way.Unit else root.CFrame.LookVector * -1
+		dashDir = if way.Magnitude > 0.1 then way.Unit elseif lesson then root.CFrame.RightVector else root.CFrame.LookVector * -1
 		dashUntil = os.clock() + 0.24
 		Run.cool.dodge = { ready = os.clock() + Config.Cast.dodge, length = Config.Cast.dodge }
 		Actions.dodge()
@@ -99,10 +99,14 @@ local function basic(now: number)
 end
 
 function Input.press(slot: string)
+	local lesson = Run.lesson
+	if lesson and lesson.slot ~= slot then
+		return
+	end
 	held[slot] = true
 	Run.learned(slot)
 	if slot == "dodge" then
-		dodge()
+		dodge(lesson ~= nil)
 	elseif slot == "basic" then
 		if fighting() and os.clock() >= nextBasic then
 			basic(os.clock())
@@ -177,6 +181,11 @@ function Input.start()
 	Run.on("lesson", function(e)
 		if e.step then
 			table.clear(held) -- a button that is still held down is no answer
+			if e.slot == "basic" then
+				nextBasic = 0
+			elseif e.slot == "dodge" then
+				Run.cool.dodge = nil
+			end
 			local lesson = Run.lesson
 			task.delay(e.seconds, function()
 				if lesson and Run.lesson == lesson then -- nobody has pressed: the game shows it

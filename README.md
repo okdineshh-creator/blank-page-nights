@@ -2,7 +2,8 @@
 
 A Roblox game about a world whose colour was wiped away, and the ink knights who write it back: grimoires, beasts from the forge, twelve bosses, one straight road through six lands.
 
-- **Go on with the work:** [HANDOFF.md](HANDOFF.md)
+- **An AI starts here:** [AGENTS.md](AGENTS.md), then [HANDOFF.md](HANDOFF.md)
+- **The live game and how to publish:** [docs/LIVE.md](docs/LIVE.md)
 - **What the owner wants:** [handoff/WISHES.md](handoff/WISHES.md)
 - **What is open:** [handoff/OPEN.md](handoff/OPEN.md)
 - **Play the newest version in Studio:** [play/LOAD-INTO-STUDIO.md](play/LOAD-INTO-STUDIO.md)
@@ -16,4 +17,4 @@ A Roblox game about a world whose colour was wiped away, and the ink knights who
 | `docs`, `handoff` | rules, design, decisions, and what a new session has to know |
 | `sounds` | the music and effects, and the recipes they are made from |
 | `game-page`, `trailer` | pictures and texts for Roblox, the trailer's plans and tools |
-| `pictures`, `previews`, `world-look` | how everything looks |
+| `pictures`, `world-look` | how everything looks |

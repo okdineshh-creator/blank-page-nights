@@ -1,6 +1,6 @@
 # Blank Page Nights: the rules
 
-*Version 0.16.4, 25 Dec 2026: one straight line to every level, barriers that burst by themselves, a bag you can lose, training, forging, rebirth every six levels. Written straight from the game's data. Numbers may still move while a test bot plays the game. Every name, knight, boss, beast and book here is our own.*
+*Version 0.17.1. This page comes from the game data. The target is 10 players per server. Roblox enforces the limit set in Creator Hub.*
 
 ## The game in one minute
 1. The Unwriter wiped the colour out of the world. You are an ink knight with one blank book.
@@ -67,9 +67,11 @@ At the forge you pick the level, and only emblems of that level go in. Every lev
 
 | Rank | F | E | D | C | B | A | S | SS |
 |---|---|---|---|---|---|---|---|---|
-| Luck on the dial it asks for | 0% | 115% | 170% | 220% | 400% | 600% | 2,500% | 7,500% |
+| Level 1 luck | 0% | 115% | 170% | 220% | 400% | 600% | 2,500% | 7,500% |
+| Levels 2–6 | 0% | 115% | 170% | 185% | 270% | 390% | 800% | 7,500% |
+| Level 7 onward | 0% | 115% | 170% | 185% | 270% | 390% | 2,500% | 7,500% |
 
-So this is what five emblems of one kind bring, the better your own luck gets:
+Five matching level 1 emblems give the ranks below as your luck rises.
 
 | Five emblems, and your own luck is | 100% | 150% | 200% | 300% | 500% | 1,000% | 2,000% |
 |---|---|---|---|---|---|---|---|
@@ -125,16 +127,16 @@ Devils are a rank of their own, above SS. Nobody messes with them.
 - Nobody pays for nothing: Devil Ink is not sold before a player has reached level 2, and a forge with emblems from level 1 never uses one up. Five Devil Emblems belong to no level, so for them the highest level a player has reached counts.
 - In countries that forbid paid random items it is hidden, and everybody there keeps the normal chance.
 - A devil adds 25 times your own power straight from the forge, a beast of rank SS once. It needs no upgrade: even at the last stage of its bond an SS beast adds 2 times.
-- So far: Naberius with the grimoire Black Window, Deadweight, Halfpast, Infernal Overlord with the grimoire Cinderbound. You never get one twice until you have them all.
+- So far: Naberius with the grimoire Black Window, Deadweight with the grimoire Paperweight, Halfpast with the grimoire Overdue, Infernal Overlord with the grimoire Cinderbound. You never get one twice until you have them all.
 
 ### Beasts that follow you home
 When a boss falls, a beast can follow you home. In the middle of a level that happens in 6% of fights, after the last boss in 14%. The first last boss you ever beat always brings one. After one has come, the next needs at least 10 minutes. Who it is:
 
 | Tier | Chance | Beasts | Fights with this share of your power |
 |---|---|---|---|
-| Common | 60% | **Ash Imp** 30%, **Cinder Hound** 30% | 28% |
-| Uncommon | 25% | **Bone Crawler** 12.5%, **Gloom Bat** 12.5% | 40% |
-| Rare | 11% | **Hellmaw Serpent** 5.5%, **Veilstalker** 5.5% | 58% |
+| Common | 60% | **Ash Imp** 20%, **Cinder Hound** 20%, **Rivetclaw** 20% | 28% |
+| Uncommon | 25% | **Bone Crawler** 8.333%, **Gloom Bat** 8.334%, **Squallfin** 8.333% | 40% |
+| Rare | 11% | **Frostmaul** 3.667%, **Hellmaw Serpent** 3.666%, **Veilstalker** 3.667% | 58% |
 | Legendary | 4% | **Crimson Archfiend Drake** 2%, **Infernal Colossus** 2% | 80% |
 
 - Luck, inks, clans, passes and Robux change none of these chances, and none of these beasts is a devil. The server decides, and the beast is saved at once.
@@ -216,6 +218,8 @@ Your luck starts at 1. It grows with the Luck skill (5% each), with every enemy 
 | **Cinderbound** | Mythic | Fire | Everything it burned is still inside |
 | **Black Window** | Mythic | Frost | Do not lean out of it |
 | **Hollow Hive** | Mythic | Earth | Every word in it has wings |
+| **Paperweight** | Mythic | Earth | The floor gave up first |
+| **Overdue** | Mythic | Sound | Due back yesterday. Every day |
 
 Rarity multiplies your power: common 1, uncommon 1.2, rare 1.6, epic 2.3, legendary 3.5, mythic 6. Ink raises the book level, and that level belongs to you, so a new book is never weaker. The cover changes at book level 5, 10, 15, 20.
 
@@ -254,8 +258,11 @@ One beast walks at your side and fights by itself. Its special and its ultimate 
 | **Hivecrown** | Mythic | Earth | You heard one fly and thought nothing of it. It was counting you | Two Stings | Only One Fly |
 | **Ash Imp** | Common | Fire | Small, scrappy and never sorry. It bites the hand that feeds it, then asks for more | Spark Handful | The Whole Box |
 | **Cinder Hound** | Common | Fire | You can always see where it has been. Where it is now is harder | Burning Trail | Dead Heat |
+| **Rivetclaw** | Common | Earth | Count the whistles. On the third one, pull your fingers back | Shear Line | Boiler Jump |
 | **Bone Crawler** | Uncommon | Earth | Its skull cracked on the first day. Nothing has got through since | Rib Cage | The Old Bones |
 | **Gloom Bat** | Uncommon | Ink | Its wings are torn and the dark shows through. That is how it hides | Blackout | Nightfall |
+| **Squallfin** | Uncommon | Storm | Each brass ring remembers a storm. Three ring out when it dives | Three Peals | Eye of the Gale |
+| **Frostmaul** | Rare | Frost | The river froze where it knelt to drink. It still carries the ice | Rift Chisel | Break the Lake |
 | **Hellmaw Serpent** | Rare | Fire | Its jaw opens wider than the door. What goes in stays warm for a week | Swallowed Fire | The Open Jaw |
 | **Veilstalker** | Rare | Ink | First you see the antlers. Then you see nothing at all | One Long Step | No Way Back |
 | **Crimson Archfiend Drake** | Legendary | Fire | It burned the sky once and kept the colour | Shed Flame | The Red Sky |

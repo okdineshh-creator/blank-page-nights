@@ -3,7 +3,6 @@
 -- hands good ones to whoever called Link.on(name, fn(player, ...)).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 local Net = require(ReplicatedStorage:WaitForChild("Shared").Net)
 local Guard = require(script.Parent.Guard)
 
@@ -20,9 +19,6 @@ function Link.start()
 	local folder = Instance.new("Folder")
 	folder.Name = Net.Folder
 	for name, spec in Net.Requests :: { [string]: any } do
-		if name == "Cheat" and not RunService:IsStudio() then
-			continue
-		end
 		local guard = Guard.new(spec)
 		guards[name] = guard
 		local remote = Instance.new("RemoteEvent")

@@ -8,7 +8,7 @@ local roblox = require("@lune/roblox")
 local check, done = Harness.checks("devil")
 local LEVEL, DEVIL = tonumber(process.args[1]) or 2, process.args[2] or "overlord"
 
-local sim = Harness.server({ quiet = true, strict = false, flags = { IsStudio = false } })
+local sim = Harness.server({ quiet = true, strict = false, owner = 101, flags = { IsStudio = false } }) -- the owner, so that the shortcuts answer
 local player = sim:join("Tester", 101)
 sim:run(0.5)
 local SHARED, SERVER = "ReplicatedStorage/Shared/", "ServerScriptService/Server/Systems/"

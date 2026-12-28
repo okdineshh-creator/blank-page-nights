@@ -18,7 +18,7 @@ local State = require(script.Parent.State)
 
 local C = Theme.Color
 local HUB = Content.areas[1]
-local STEPS = { "forge", "walk", "barrier", "wave", "dodge", "burst", "loot", "choice", "train", "mark", "done" }
+local STEPS = { "forge", "walk", "barrier", "cross", "wave", "dodge", "burst", "loot", "choice", "train", "mark", "done" }
 
 local FLAME = Color3.fromHex("FFA61F") -- the arrows are deeper than the gold of the screens, because the paving is pale
 local GAP = 3.6 -- studs between two arrows
@@ -294,7 +294,7 @@ local function atWall(view: any): string?
 	if Goals.beastFirst(view) then
 		return "forge"
 	elseif waves == 0 then
-		return if Run.gate and Run.gate.open then "wave" else "barrier" -- it has burst: what waits behind it comes next
+		return if Run.gate and Run.gate.open then "cross" else "barrier" -- it has burst: what waits behind it comes next
 	elseif not did.loot and Drops and Drops.count() > 0 then
 		did.loot = true
 		return "loot"

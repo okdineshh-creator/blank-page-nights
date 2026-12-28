@@ -6,6 +6,7 @@ local UserService = game:GetService("UserService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Titles = require(Shared.Rules.Titles)
+local Access = require(script.Parent.Access)
 local Flags = require(script.Parent.Flags)
 local Link = require(script.Parent.Link)
 local People = require(script.Parent.People)
@@ -35,9 +36,14 @@ local counted: { [Player]: number } = {} -- until when a player's time is in the
 
 -- ───────────────────────── scores ─────────────────────────
 
+-- Legacy test marks remain on disk. The verified owner still ranks on real power.
+local function tested(person: Person): boolean
+	return not Access.owner(person.player) and (person.profile.stats.tested or 0) > 0
+end
+
 local function valueOf(person: Person, kind: string): number
 	local p = person.profile
-	return if kind == "time" then p.stats.played or 0 elseif kind == "power" then p.powerBest else p.stats.spent or 0
+	return if kind == "time" then p.stats.played or 0 elseif kind == "power" then math.max(p.powerBest, person.steady) else p.stats.spent or 0
 end
 
 -- Score and achievement in one whole number. The score stands in front, so Roblox sorts by it.
@@ -49,6 +55,35 @@ end
 function Boards.decode(kind: string, kept: number): Score
 	local score = kept // Titles.most
 	return { value = if kind == "power" and score > 0 then math.floor(10 ^ (score / LOG) + 0.5) else score, feat = kept % Titles.most }
+end
+
+-- A separate ordered index keeps original titles and old offline entries readable.
+-- Exact whole units through 2^52, then 42 fractional bits per binary exponent.
+-- The largest possible key stays below 2^53, including power at the game cap.
+local EXACT, BLOCK = 2 ^ 52, 2 ^ 42
+local index: { [number]: number } = {}
+local INDEX = "power18"
+
+function Boards.powerKey(value: number): number
+	if value ~= value or value <= 0 or value == math.huge then return 0 end
+	if value < EXACT then return math.floor(value) end
+	local m, e = math.frexp(value)
+	return EXACT + (e - 53) * BLOCK + math.floor((m * 2 - 1) * BLOCK)
+end
+
+function Boards.powerValue(key: number): number
+	if key < EXACT then return math.max(0, key) end
+	local tail = key - EXACT
+	return math.ldexp(1 + tail % BLOCK / BLOCK, 52 + tail // BLOCK)
+end
+
+local function precise(id: number, value: number): number
+	local saved = index[id]
+	-- Do not let a rounded legacy row outrank the precise value of the same score.
+	if saved and (saved >= value or Boards.encode("power", saved, 0) == Boards.encode("power", value, 0)) then
+		return saved
+	end
+	return value
 end
 
 -- Puts the time since the last look into the save. The clock is the server's own.
@@ -68,9 +103,21 @@ end
 
 local function sort(kind: string)
 	local best = table.clone(stored[kind])
+	if kind == "power" then
+		for id, v in index do
+			local old = best[id]
+			best[id] = if old then { value = precise(id, old.value), feat = old.feat } else { value = v, feat = 0 }
+		end
+	end
 	for player, person in People.all() do
+		if tested(person) then
+			continue
+		end
 		local value, old = valueOf(person, kind), best[player.UserId]
 		names[player.UserId] = player.DisplayName
+		if old and kind == "power" and not index[player.UserId] and Boards.encode(kind, old.value, 0) == Boards.encode(kind, value, 0) then
+			old = nil
+		end
 		best[player.UserId] = { value = if old then math.max(old.value, value) else value, feat = Titles.code(person.profile) }
 	end
 	local list: { Row } = {}
@@ -141,6 +188,11 @@ end
 -- Works out the three lists again and tells everybody, or just one player.
 function Boards.show(player: Player?)
 	if player then
+		-- The first board request can arrive before the periodic reader has run.
+		for _, kind in KINDS do sort(kind) end
+		for _, kind in KINDS do
+			for _, row in rows[kind] do row.name = names[row.id] or "Someone" end
+		end
 		send(player)
 		return
 	end
@@ -182,8 +234,13 @@ local function read(kind: string, count: number)
 		for i = 1, count do
 			for _, entry in pages:GetCurrentPage() do
 				local id = tonumber(entry.key)
-				if id then
-					stored[kind][id] = Boards.decode(kind, entry.value)
+				if id and type(entry.value) == "number" and entry.value >= 0 and entry.value < 2 ^ 53 then
+					if kind == INDEX then
+						local value = Boards.powerValue(entry.value)
+						if value < math.huge then index[id] = math.max(index[id] or 0, value) end
+					else
+						stored[kind][id] = Boards.decode(kind, entry.value)
+					end
 					n += 1
 				end
 			end
@@ -193,16 +250,30 @@ local function read(kind: string, count: number)
 			pages:AdvanceToNextPageAsync()
 		end
 	end)
-	known[kind] = math.max(known[kind], n)
+	local which = if kind == INDEX then "power" else kind
+	known[which] = math.max(known[which], n)
 end
 
 local function write(person: Person)
-	if Profiles.mode == "memory" or person.profile.book == "" then
+	if Profiles.mode == "memory" or tested(person) or person.profile.book == "" then
 		return
 	end
 	local id, feat = person.player.UserId, Titles.code(person.profile)
 	for _, kind in KINDS do
 		local value = valueOf(person, kind)
+		if kind == "power" then
+			local encoded, name = Boards.powerKey(value), INDEX .. id
+			if encoded > 0 and written[name] ~= encoded then
+				local ok, saved = pcall(function()
+					return store(INDEX):UpdateAsync(tostring(id), function(old: number?)
+						return math.max(old or 0, encoded)
+					end)
+				end)
+				if ok and type(saved) == "number" then
+					index[id], written[name] = Boards.powerValue(saved), encoded
+				end
+			end
+		end
 		local kept, key = Boards.encode(kind, value, feat), kind .. id
 		if value >= 1 and written[key] ~= kept then
 			local ok = pcall(function()
@@ -218,6 +289,9 @@ end
 -- Somebody leaves. Their last scores stay on the boards, and the save does not wait for the store.
 function Boards.write(person: Person)
 	Boards.clock(person)
+	if tested(person) then
+		return
+	end
 	for _, kind in KINDS do
 		stored[kind][person.player.UserId] = { value = valueOf(person, kind), feat = Titles.code(person.profile) }
 	end
@@ -237,8 +311,9 @@ function Boards.start()
 			if Flags.on("boards") then
 				if Profiles.mode ~= "memory" and round % Config.Boards.readEvery == 0 then
 					local nth = round // Config.Boards.readEvery
+					read(INDEX, if nth % DEEP == 2 then Config.Boards.pages else 1)
 					for _, kind in KINDS do
-						read(kind, if nth % DEEP == 1 then Config.Boards.pages else 1)
+						read(kind, if nth % DEEP == (if kind == "power" then 3 else 1) then Config.Boards.pages else 1)
 					end
 				end
 				Boards.show()

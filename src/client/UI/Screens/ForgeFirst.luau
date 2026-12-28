@@ -21,7 +21,7 @@ local C = Theme.Color
 local at = Fit.at
 local MIDDLE, CENTRE = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 local CENTER = Enum.TextXAlignment.Center
-local STEPS = { "Drag your emblems in", "Hold to heat it" }
+local STEPS = { "Tap or drag scraps", "All scraps in" }
 local ALL = 4 -- steps of the first forging, together with the two of the show
 local HELLO = 2.4 -- seconds the line before the first forging stays
 local PAPER = 375 -- the show counts the height of the screen like this. Its line: Library/Card, function lesson
@@ -81,12 +81,12 @@ function First.hello(book: string)
 end
 
 -- the line of the step, and a diamond for each of them. k = units of one unit of the show
-local function steps(holder: Frame, k: number): (step: number, loud: boolean) -> ()
+local function steps(holder: Frame, k: number): (now: Now, loud: boolean) -> ()
 	local function spot(i: number): UDim2
 		return at(0.5, (i - (ALL + 1) / 2) * 30 * k, 0, 80 * k)
 	end
 	Make.glow(holder, at(0, 400 * k, 0, 124 * k), at(0.5, 0, 0, 52 * k), C.ink, 0.7, { ZIndex = 0, Name = "Dark" })
-	local words = Page.loud(holder, "title", 40 * k, "", C.parchment, { Size = at(1, 0, 0, 44 * k), Position = at(0, 0, 0, 20 * k), TextXAlignment = CENTER, Name = "Step" })
+	local words = Page.loud(holder, "title", 36 * k, "", C.parchment, { Size = at(1, 0, 0, 44 * k), Position = at(0, 0, 0, 20 * k), TextXAlignment = CENTER, Name = "Step" })
 	local gems: { { gem: Frame, grow: UIScale } } = {}
 	for i = 1, ALL do
 		Plate.gem(holder, spot(i), 18 * k, C.ink)
@@ -94,12 +94,13 @@ local function steps(holder: Frame, k: number): (step: number, loud: boolean) ->
 		gems[i] = { gem = gem, grow = Make.new("UIScale", gem, { Name = "Pop" }) }
 	end
 	local before, beat = 0, nil :: Tween?
-	return function(step, loud)
+	return function(now, loud)
+		local step = if now.count == now.of then 2 else 1
+		words.Text = if step == 1 then `{STEPS[1]}   {now.count}/{now.of}` else `{STEPS[2]}   {now.count}/{now.of}`
 		if step == before then
 			return
 		end
 		before = step
-		words.Text = STEPS[step]
 		if beat then
 			beat:Cancel()
 		end
@@ -161,7 +162,7 @@ function First.new(layer: Instance, place: Dials.Place): First
 	end)
 	return {
 		show = function(now, loud)
-			say(if now.count == now.of then 2 else 1, loud)
+			say(now, loud)
 			show(now, loud)
 		end,
 		slide = function(on)

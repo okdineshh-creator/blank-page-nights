@@ -87,9 +87,20 @@ return function(w, need)
 	for _, rank in ranks do
 		table.insert(asks, `{commas(whole(B.asks[rank] * 100))}%`)
 	end
-	w("| Luck on the dial it asks for | " .. table.concat(asks, " | ") .. " |")
+	w("| Level 1 luck | " .. table.concat(asks, " | ") .. " |")
+	local advanced = {}
+	for _, rank in ranks do
+		table.insert(advanced, `{commas(whole(B.advanced[rank] * 100))}%`)
+	end
+	local last = need("Rules/Levels").cap(0)
+	w(`| Levels {B.advancedFrom}–{last} | ` .. table.concat(advanced, " | ") .. " |")
+	local later = {}
+	for _, rank in ranks do
+		table.insert(later, `{commas(whole(B.later[rank] * 100))}%`)
+	end
+	w(`| Level {last + 1} onward | ` .. table.concat(later, " | ") .. " |")
 	w("")
-	w("So this is what five emblems of one kind bring, the better your own luck gets:")
+	w("Five matching level 1 emblems give the ranks below as your luck rises.")
 	w("")
 	local lucks = { 1, 1.5, 2, 3, 5, 10, 20 }
 	local head = {}

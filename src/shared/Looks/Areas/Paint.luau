@@ -1,25 +1,35 @@
 --!strict
--- What a part looks like while its page is wiped: clean manga white with ink lines. Used by the game and by the pictures.
+-- What a part looks like while its page is wiped: cool stone with ink lines and warm windows.
+-- Keep the path brighter than nearby rocks, even before the first wave.
 local Paint = {}
 
 local INK = Color3.fromHex("14121A")
--- slot -> { darkest paper, lightest paper }. A part keeps a hint of its own brightness so shapes stay readable
+-- The two ends of each range keep neighbouring blocks distinct.
 local PAPER: { [string]: { Color3 } } = {
-	ground = { Color3.fromHex("EFE8D8"), Color3.fromHex("FBF8F0") },
-	path = { Color3.fromHex("F6F0E2"), Color3.fromHex("FFFFFF") },
-	wall = { Color3.fromHex("F4EEDF"), Color3.fromHex("FFFFFF") },
-	roof = { Color3.fromHex("E9E1CF"), Color3.fromHex("F8F3E8") },
-	leaf = { Color3.fromHex("EDE6D6"), Color3.fromHex("FBF8F0") },
-	cloth = { Color3.fromHex("F1EADB"), Color3.fromHex("FFFFFF") },
-	rock = { Color3.fromHex("E4DCCB"), Color3.fromHex("F6F0E2") },
-	light = { Color3.fromHex("FBF8F0"), Color3.fromHex("FFFFFF") },
-	pane = { Color3.fromHex("DAD6DC"), Color3.fromHex("ECE9EE") },
-	sky2 = { Color3.fromHex("F1EADB"), Color3.fromHex("FBF8F0") },
+	ground = { Color3.fromHex("434961"), Color3.fromHex("747D92") },
+	path = { Color3.fromHex("87879A"), Color3.fromHex("C9BEAD") },
+	wall = { Color3.fromHex("42445D"), Color3.fromHex("81859D") },
+	roof = { Color3.fromHex("27283F"), Color3.fromHex("555675") },
+	leaf = { Color3.fromHex("273447"), Color3.fromHex("556C77") },
+	cloth = { Color3.fromHex("553957"), Color3.fromHex("946784") },
+	rock = { Color3.fromHex("303447"), Color3.fromHex("636B81") },
+	light = { Color3.fromHex("D8874C"), Color3.fromHex("FFDB91") },
+	pane = { Color3.fromHex("84534A"), Color3.fromHex("E3A668") },
+	sky2 = { Color3.fromHex("575475"), Color3.fromHex("B99299") },
 }
 -- lines stay ink. wood and water are drawn as ink too
 local LINES = { trim = true, wood = true, water = true }
 
 Paint.INK = INK
+
+-- Only the surface colours change. Saved progress, light and returning villagers keep their original scale.
+function Paint.restored(percent: number, world: { colour: number, painted: number }): number
+	if percent <= world.colour then
+		return world.painted * math.clamp(percent / world.colour, 0, 1)
+	end
+	local share = math.clamp((percent - world.colour) / (100 - world.colour), 0, 1)
+	return world.painted + (100 - world.painted) * share
+end
 
 -- Neon is far brighter on screen than its colour: its light is thirteen times the fourth power of the colour, and then goes
 -- through Studio's tone curve. This is that way turned round, so that what glows is seen in the colour it is given.

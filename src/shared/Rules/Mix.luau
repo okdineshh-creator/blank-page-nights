@@ -81,41 +81,6 @@ function Mix.needs(profile: any, mix: Mix): Loot.List
 	return out
 end
 
--- The best emblems of one level that the chest can pay for, for people in a hurry. Trophies stay: the great books want
--- them. Fewer than there are sockets when there is not enough loot. Without a level: the highest one that has enough, or
--- the one that comes closest.
-function Mix.best(profile: any, level: number?): Mix
-	if not level then
-		local each, open = Mix.pieces(profile, "scrap"), Mix.sockets(profile)
-		local emblems: { [number]: number } = {} -- level -> how many could be pressed there
-		for id, n in profile.loot do
-			local row = Content.lootItem[id]
-			if not row.trophy then
-				emblems[row.level] = (emblems[row.level] or 0) + n // each
-			end
-		end
-		local best, most = 1, 0
-		for from, n in emblems do
-			local fit = math.min(n, open)
-			if fit > most or (fit == most and from > best) then
-				best, most = from, fit
-			end
-		end
-		return Mix.best(profile, best)
-	end
-	local out: Mix = {}
-	local n, open = 0, Mix.sockets(profile)
-	for order = #Ranks.list, 1, -1 do
-		local id = Loot.piece(order, level)
-		local each = Mix.pieces(profile, id)
-		for _ = 1, math.min(open - n, (profile.loot[id] or 0) // each) do
-			n += 1
-			out[n] = id
-		end
-	end
-	return out
-end
-
 -- ───────────────────────── luck and rank ─────────────────────────
 
 -- The luck an emblem brings: the share of 100% that five scraps make together.
@@ -152,10 +117,18 @@ local function ranked(strength: number, charm: string?): { Share }
 	return out
 end
 
+-- Use the actual ingredients. An empty preview may use the selected shelf. A mixed-level set or
+-- a set made only of trophies cannot borrow the lower thresholds from a shelf.
+function Mix.asks(mix: Mix, charm: string?, shelf: number?): { [string]: number }
+	if charm == "ultra" then return { S = 0, SS = B.ultra.from } end
+	local level = if next(mix) then Mix.level(mix) else shelf
+	if not level or level < B.advancedFrom then return B.asks end
+	return if level <= Levels.cap(0) then B.advanced else B.later
+end
+
 -- The sure forge: the rank the luck dial has reached, the luck where this rank begins, and where the next one does (nil = there
 -- is none). It counts in the whole percents that the dial shows, so nobody misses a rank by a digit that cannot be seen.
-local function reached(strength: number, charm: string?): (string, number, number?)
-	local asks = if charm == "ultra" then { S = 0, SS = B.ultra.from } else B.asks
+local function reached(strength: number, asks: { [string]: number }): (string, number, number?)
 	local rank, from, to = "", 0, nil :: number?
 	for _, one in Ranks.list do
 		local ask = asks[one.id]
@@ -167,6 +140,48 @@ local function reached(strength: number, charm: string?): (string, number, numbe
 		end
 	end
 	return rank, from, to
+end
+
+-- The best emblems of one level that the chest can pay for, for people in a hurry. Trophies stay: the great books want
+-- them. Fewer than there are sockets when there is not enough loot. Without a level: prefer a complete set,
+-- then its base power including the level bonus. Resolve ties by level, independent of inventory order.
+function Mix.best(profile: any, level: number?): Mix
+	if not level then
+		local each, open = Mix.pieces(profile, "scrap"), Mix.sockets(profile)
+		local emblems: { [number]: number } = {} -- level -> how many could be pressed there
+		for id, n in profile.loot do
+			local row = Content.lootItem[id]
+			if not row.trophy then
+				emblems[row.level] = (emblems[row.level] or 0) + n // each
+			end
+		end
+		local best, most, power = 1, 0, 0
+		for from, n in emblems do
+			local fit = math.min(n, open)
+			if fit < most then continue end
+			local score = 0
+			if fit == open and profile.forges ~= 0 and F.sure then
+				local mix = Mix.best(profile, from)
+				local rank = reached(Mix.strength(profile.luck or 1, mix), Mix.asks(mix))
+				score = B.power[rank] * Loot.levelTimes(from)
+			end
+			if fit > most or score > power or (score == power and from > best) then
+				best, most, power = from, fit, score
+			end
+		end
+		return Mix.best(profile, best)
+	end
+	local out: Mix = {}
+	local n, open = 0, Mix.sockets(profile)
+	for order = #Ranks.list, 1, -1 do
+		local id = Loot.piece(order, level)
+		local each = Mix.pieces(profile, id)
+		for _ = 1, math.min(open - n, (profile.loot[id] or 0) // each) do
+			n += 1
+			out[n] = id
+		end
+	end
+	return out
 end
 
 -- How many Devil Emblems lie in the sockets.
@@ -318,7 +333,7 @@ function Mix.sure(profile: any, mix: Mix, charm: string?, luck: number?, skip: b
 		return { rank = First.rank, id = Mix.first(profile), luck = 0, from = 0, bonus = 0 }
 	end
 	local strength = Mix.strength(luck or profile.luck or 1, mix, charm)
-	local rank, from, to = reached(strength, charm)
+	local rank, from, to = reached(strength, Mix.asks(mix, charm))
 	local bonus = 0
 	if if skip == nil then profile.paidLuck == true and Heat.free(profile) else skip then
 		for _, one in MORE do

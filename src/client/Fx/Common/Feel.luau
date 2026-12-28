@@ -14,6 +14,7 @@ local Run = require(Controllers.RunView)
 local Screen = require(Controllers.Screen)
 local Sound = require(Controllers.Sound)
 local State = require(Controllers.State)
+local Tempo = require(Controllers.Tempo)
 local Heard = require(script.Parent.Heard)
 
 local CROWD = 5 -- this many hits at once are drawn in full, the next ones small, after twice as many only the number
@@ -111,7 +112,7 @@ local lastBig = 0
 
 -- How many hits landed in the last fifth of a second.
 local function crowded(): number
-	local now = os.clock()
+	local now = Tempo.clock()
 	if now - crowdFrom > 0.2 then
 		crowd, crowdFrom = 0, now
 	end
@@ -143,7 +144,7 @@ local function count(e: any, color: Color3)
 	if not string.find(e.attack, "%.burst$") and not string.find(e.attack, "%.ultimate$") then
 		return
 	end
-	local now = os.clock()
+	local now = Tempo.clock()
 	if whole.attack ~= e.attack or now - whole.from > 4 then
 		whole.attack, whole.from, whole.foes, whole.sum = e.attack, now, 0, 0
 	end
@@ -171,7 +172,7 @@ local function onHit(e: any)
 	end, e.n, { big = not e.burn and (e.big or heavy or power >= 3), color = color.light })
 	if e.burn then -- they stand on burning ground: it licks at them, but it is no blow
 		if crowded() <= CROWD then
-			play("singe", foe.pos, color, { size = if foe.boss then 1.7 else 1, seed = foe.id + math.floor(os.clock() * 10) })
+			play("singe", foe.pos, color, { size = if foe.boss then 1.7 else 1, seed = foe.id + math.floor(Tempo.clock() * 10) })
 		end
 		return
 	end
@@ -180,7 +181,7 @@ local function onHit(e: any)
 	end
 
 	local n = crowded()
-	local now = os.clock()
+	local now = Tempo.clock()
 	if n <= CROWD * 2 then
 		local strong = power >= 4 and now - lastBig > 0.4
 		if strong then
@@ -218,7 +219,15 @@ local function onDie(e: any)
 		end
 		play("finish", at, if caster then Pose.color(caster, "book") else color, { size = if boss then 1.9 else 1.15 })
 	end
-	play("fall", at, color, { size = if boss then 2.4 else 1, lite = crowded() > CROWD })
+	local busy = crowded() > CROWD
+	if not Run.race then
+		if boss and foe then
+			play("brokenSeal", at, color, { tall = foe.rig.height or 11 })
+		elseif e.last or (not busy and not Screen.low()) then
+			play("looseLeaves", at, color)
+		end
+	end
+	play("fall", at, color, { size = if boss then 2.4 else 1, lite = busy })
 	task.delay(1.12, play, "poof", at, color, { size = if boss then 2.6 else 1 })
 end
 

@@ -11,7 +11,7 @@ local check, done = Harness.checks("race")
 local LONG = process.args[1] ~= nil
 local LEVEL, MOST = tonumber(process.args[1]) or 9, tonumber(process.args[2]) or 99
 
-local sim = Harness.server({ quiet = true, strict = false, flags = { IsStudio = false } })
+local sim = Harness.server({ quiet = true, strict = false, owner = 101, flags = { IsStudio = false } }) -- the owner, so that the shortcuts answer
 local player = sim:join("Tester", 101)
 sim:run(0.5)
 local SHARED, SERVER = "ReplicatedStorage/Shared/", "ServerScriptService/Server/Systems/"

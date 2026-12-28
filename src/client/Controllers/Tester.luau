@@ -1,12 +1,13 @@
 --!strict
 -- A tab with shortcuts for trying things out in Studio: jump to a level, look at every beast and grimoire, start over.
 -- The version stands in the corner below it, so a screenshot says which file it is from.
--- It does not exist in the live game, and neither do the things it asks the server for (Systems/Cheats).
+-- In the live game only the people in Shared/Developer have it, and the server asks again for every press (Systems/Cheats).
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Content = require(Shared.Content)
+local Developer = require(Shared.Developer)
 local Theme = require(Shared.Theme)
 local Actions = require(script.Parent.Actions)
 local Checkup = require(script.Parent.Checkup)
@@ -50,12 +51,26 @@ local function after(list: { any }, id: string): any
 	return list[1]
 end
 
-type Choice = { text: string, fn: (TextButton) -> () }
+type Choice = { text: string, studio: boolean?, fn: (TextButton) -> () } -- studio: not in the live game
 
 local function cheat(name: string, value: string?): (TextButton) -> ()
 	return function()
 		Actions.cheat(name, value)
 	end
+end
+
+-- In the live game this throws away a real save, so it takes a second press there.
+local sure = 0
+local function startOver(b: TextButton)
+	if RunService:IsStudio() or os.clock() < sure then
+		sure, b.Text = 0, "Start over"
+		Actions.cheat("fresh")
+		return
+	end
+	sure, b.Text = os.clock() + 3, "Erase save?"
+	task.delay(3, function()
+		b.Text = "Start over"
+	end)
 end
 
 local devils: { any } = {}
@@ -66,7 +81,7 @@ for _, beast in Content.beasts do
 end
 
 local CHOICES: { Choice } = {
-	{ text = "Start over", fn = cheat("fresh") },
+	{ text = "Start over", fn = startOver },
 	{ text = "Win this wave", fn = cheat("win") },
 	{ text = "Speed run", fn = cheat("race") },
 	{ text = "Power x10", fn = cheat("stronger", "10") },
@@ -109,7 +124,7 @@ local CHOICES: { Choice } = {
 	end },
 	{ text = "Keep Your Power", fn = cheat("own", "keepPower") },
 	-- each press shows the next size of the wall blocks, and after the last one plain stone
-	{ text = "Wall blocks", fn = function(b)
+	{ text = "Wall blocks", studio = true, fn = function(b)
 		local try: (() -> number)? = (World :: any).tryBlocks
 		local studs = if try then try() else 0
 		b.Text = if studs > 0 then `Wall blocks: {studs}` else "Wall blocks: none"
@@ -119,11 +134,27 @@ local LEVELS = { 1, 2, 3, 4, 5, 6, 7, 12 }
 local LIGHTS = { "Light A", "Light B", "Light C" } -- three evenings to choose from
 
 function Tester.start()
-	if not RunService:IsStudio() then
+	local player = Players.LocalPlayer
+	if player:GetAttribute("TestTools") == nil then
+		local connection: RBXScriptConnection?
+		connection = player:GetAttributeChangedSignal("TestTools"):Connect(function()
+			if connection then connection:Disconnect() end
+			Tester.start()
+		end)
 		return
 	end
+	if not Developer.is(player) then
+		return
+	end
+	local studio = RunService:IsStudio()
+	local choices: { Choice } = {}
+	for _, choice in CHOICES do
+		if studio or not choice.studio then
+			table.insert(choices, choice)
+		end
+	end
 	local gui: ScreenGui = make("ScreenGui", Players.LocalPlayer:WaitForChild("PlayerGui"), { Name = "Tester", ResetOnSpawn = false, DisplayOrder = 90 })
-	local rows = 2 + math.ceil(#CHOICES / 2) + math.ceil(#LEVELS / 4)
+	local rows = (if studio then 2 else 0) + math.ceil(#choices / 2) + math.ceil(#LEVELS / 4)
 	local high = 34 + rows * (ROW + GAP) + 26
 	local panel: Frame = make("Frame", gui, {
 		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 34, 0.5, 0), Size = UDim2.fromOffset(WIDE + 16, high), BackgroundColor3 = C.ink, BackgroundTransparency = 0.08,
@@ -136,22 +167,25 @@ function Tester.start()
 			TextXAlignment = Enum.TextXAlignment.Left,
 		})
 	end
-	words("Only in Studio. Players never see it.", 8)
-	button(panel, "Check the whole game (4 min)", 8, 34, WIDE, function()
-		panel.Visible = false
-		Checkup.run()
-	end)
-	local first = 34 + ROW + GAP
+	words(if studio then "Only in Studio. Players never see it." else "Only developers have this tab.", 8)
+	local first = 34
+	if studio then
+		button(panel, "Check the whole game (4 min)", 8, first, WIDE, function()
+			panel.Visible = false
+			Checkup.run()
+		end)
+		first += ROW + GAP
+	end
 	local half = (WIDE - GAP) / 2
-	for i, choice in CHOICES do
+	for i, choice in choices do
 		local b: TextButton
 		b = button(panel, choice.text, 8 + (i - 1) % 2 * (half + GAP), first + (i - 1) // 2 * (ROW + GAP), half, function()
 			choice.fn(b)
 		end)
 	end
-	local top = first + math.ceil(#CHOICES / 2) * (ROW + GAP)
+	local top = first + math.ceil(#choices / 2) * (ROW + GAP)
 	local third = (WIDE - 2 * GAP) / 3
-	for i, text in LIGHTS do
+	for i, text in if studio then LIGHTS else {} do
 		button(panel, text, 8 + (i - 1) * (third + GAP), top, third, function()
 			local try: ((number) -> ())? = (World :: any).tryLight
 			if try then
@@ -159,7 +193,9 @@ function Tester.start()
 			end
 		end)
 	end
-	top += ROW + GAP
+	if studio then
+		top += ROW + GAP
+	end
 	words("Go to level", top)
 	local quarter = (WIDE - 3 * GAP) / 4
 	for i, n in LEVELS do

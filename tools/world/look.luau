@@ -19,6 +19,8 @@ local start, length, rate = tonumber(process.args[6] or "20"), tonumber(process.
 local Kit = load("src/world/Kit")
 local Plan = load("src/world/Plan")
 local Paint = load("src/shared/Looks/Areas/Paint")
+local world = load("src/shared/Config").World
+local restored = Paint.restored(percent, world)
 local Motion = load("src/shared/Looks/Areas/Motion")
 local Folk = load("src/shared/Looks/Areas/Folk")
 local look = load("src/shared/Looks/Areas/" .. id)
@@ -54,7 +56,7 @@ local function plain(v)
 end
 
 local function painted(thing, slot, color, mat)
-	local done = at[thing] <= percent
+	local done = at[thing] <= restored
 	return if slot == "pane" and mood.dark and done then Paint.LIT else Paint.of(slot, color, mat, done)
 end
 
@@ -148,7 +150,7 @@ local phone = process.env.PHONE == "1"
 local shapes, count = {}, { all = 0, fine = 0, clear = 0, neon = 0, moving = 0, ovals = 0, far = 0 }
 local most = {}
 for _, s in w.shapes do
-	local done = at[s.thing] <= percent
+	local done = at[s.thing] <= restored
 	local mat = if s.slot == "pane" and mood.dark and done then "neon" elseif s.mat == "neon" and not done and s.slot ~= "keep" then "smooth" else s.mat
 	local row = { KIND[s.kind], mat, if w.movers[s.mover] and w.movers[s.mover].kind == "wake" then 0.6 else s.a, hex(painted(s.thing, s.slot, s.color, s.mat)), if s.shade then 1 else 0, r3(s.size.X), r3(s.size.Y), r3(s.size.Z) }
 	table.move(round4(placeOf(s, start, me)), 1, 12, 9, row)
@@ -216,7 +218,7 @@ end
 
 local lights = {}
 for _, l in w.lights do
-	if at[l.thing] <= percent then
+	if at[l.thing] <= restored then
 		local power, range = Paint.lamp(l.power, l.range)
 		table.insert(lights, { p = { r3(l.at.X), r3(l.at.Y), r3(l.at.Z) }, c = hex(l.color), r = range, power = power })
 	end
@@ -244,7 +246,7 @@ end
 local Pattern = load("src/world/Pattern")
 local nets = {}
 for i, n in w.nets do
-	if at[n.thing] <= percent and not (phone and n.fine) then
+	if at[n.thing] <= restored and not (phone and n.fine) then
 		local strokes = {}
 		for _, s in if n.kind == "water" then Pattern.water(i, 6) else Pattern.leaves(i, 18) do
 			table.insert(strokes, { r3(s.x), r3(s.y), r3(s.long), r3(s.wide), r3(s.turn), r3(s.a * n.a) })
@@ -267,7 +269,7 @@ if fs.isFile("src/world/Lands/" .. id .. ".luau") then
 		for name, text in list do
 			local color, kind = string.match(text, "^(%x+) (%w+)$")
 			local whole = Color3.fromHex(color)
-			table.insert(pal, { string.lower(name), hex(if slot == "page" then Paint.blank(kind, whole):Lerp(whole, percent / 100) else whole) })
+			table.insert(pal, { string.lower(name), hex(if slot == "page" then Paint.blank(kind, whole):Lerp(whole, math.min(1, percent / world.colour)) else whole) })
 			place[name] = #pal - 1
 		end
 	end

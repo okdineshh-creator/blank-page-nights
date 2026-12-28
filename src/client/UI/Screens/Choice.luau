@@ -21,7 +21,7 @@ local TURN = 6
 local Choice = {}
 
 export type Item = {
-	id: string, name: string, line: string, take: string, -- take = words on the gold button
+	id: string, name: string, line: string, take: string, preview: string?, -- take = words on the gold button
 	color: Color3, ray: Color3, light: Color3,
 	art: (box: Frame, size: number) -> (), -- draws the picture in the middle, size in units
 	more: (box: Frame) -> (), -- what shows once the strip is open, 40 units high
@@ -76,11 +76,15 @@ function Choice.open(title: string, items: { Item }, onTake: (string) -> (), wai
 			s.words.Position, s.words.Size = words.Position, words.Size
 		end
 	end
+	local heading: TextLabel?
 	local function show(i: number)
 		if taken then
 			return
 		end
 		open = if open == i then nil else i
+		if heading then
+			heading.Text = if open then items[i].preview or title else title
+		end
 		Link.sound("ui.page")
 		for k, s in strips do
 			local mine, quiet = open == k, open ~= nil and open ~= k
@@ -100,7 +104,11 @@ function Choice.open(title: string, items: { Item }, onTake: (string) -> (), wai
 		Make.smooth(strip)
 		Make.stroke(strip, C.ink, 3)
 		local up = 2 * px(H / 2 - top - picture / 2) -- the rays meet behind the picture
-		Plate.rays(strip, UDim2.new(1, 0, 1, up), UDim2.fromOffset(0, -up), item.ray, 0.42, 8)
+		Plate.rays(strip, UDim2.new(1, 0, 1, up), UDim2.fromOffset(0, -up), item.ray, 0.27, 7)
+		for _, edge in { 0, 1 } do
+			local x = if edge == 0 then 5 else -5
+			Make.box(strip, at(0,1,1,0), at(edge,x,0,0), { BackgroundColor3 = item.light, BackgroundTransparency = 0.42 })
+		end
 		local foot = Make.box(strip, UDim2.fromScale(1, 0.5), UDim2.fromScale(0, 0.5), { BackgroundColor3 = C.ink })
 		Make.fade(foot, 90, { 0, 0, 0.75, 0.82, 1, 0.9 })
 		local shade = Make.box(strip, UDim2.fromScale(1, 1), nil, { BackgroundColor3 = C.ink, BackgroundTransparency = 1, ZIndex = 3 })
@@ -109,7 +117,14 @@ function Choice.open(title: string, items: { Item }, onTake: (string) -> (), wai
 		local art = Make.box(words, at(0, picture, 0, picture), at(0.5, 0, 0, top + picture / 2), { AnchorPoint = MIDDLE, Name = "Art" })
 		local scale = Make.new("UIScale", art, { Scale = 1 })
 		item.art(art, picture)
-		Motion.sway(art, 1.5 + i * 0.13, { Position = at(0.5, 0, 0, top + picture / 2 - 5) })
+		-- A small printer's ornament below each illustration, repeated on the loading cover.
+		local width = if roomy then 120 else 72
+		local rule = Plate.rule(words, at(0.5,0,0,top + picture - (if roomy then 0 else 6)), width, item.light, 0.85)
+		rule.AnchorPoint = MIDDLE
+		for _, side in {-1,1} do
+			Plate.gem(rule, at(0.5,side * 11,0.5,0),4,item.light)
+		end
+		if Motion.idle() then Motion.sway(art, 1.5 + i * 0.13, { Position = at(0.5, 0, 0, top + picture / 2 - 5) }) end
 
 		local nameY = if roomy then top + picture + H * 0.04 - 4 else top + picture - 3
 		local caption = Make.box(words, at(0, 400, 0, size + 38), at(0.5, 0, 0, nameY), { AnchorPoint = Vector2.new(0.5, 0), Name = "Title" })
@@ -167,7 +182,7 @@ function Choice.open(title: string, items: { Item }, onTake: (string) -> (), wai
 	end
 
 	local head = Plate.blade(front, if roomy then 330 else 214, if roomy then 58 else 38, at(0.5, 0, 0, if roomy then 58 else 26), C.gold, { ZIndex = 5 })
-	Make.text(head, "title", if roomy then 42 else 29, title, C.parchment, { TextXAlignment = CENTER, ZIndex = 3 })
+	heading = Make.text(head, "title", if roomy then 42 else 29, title, C.parchment, { TextXAlignment = CENTER, ZIndex = 3 })
 	Motion.pop(head, 0.6, "normal")
 	Link.sound("ui.slash")
 	Keys.walk(front)

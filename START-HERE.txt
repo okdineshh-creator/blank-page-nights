@@ -1,0 +1,61 @@
+BLANK PAGE NIGHTS: GO ON WITH GPT
+=================================
+
+This folder is the whole game: all code, the newest game file, every plan,
+all your wishes, and what is still to do.
+
+WAY 1, THE GOOD ONE: Codex in the ChatGPT app on your Mac
+(GPT can open the folder, change the game and test it by itself.)
+
+1. Unpack the zip. Put the folder "Blank-Page-Nights-for-GPT" somewhere safe,
+   for example into Documents. Do not rename anything inside.
+2. Install the ChatGPT desktop app from chatgpt.com and sign in.
+3. In the app choose "Codex", not the normal chat.
+4. Open the folder "Blank-Page-Nights-for-GPT" there.
+5. Pick GPT-6.3 as the model. (News pages say it is in Plus, Pro and the
+   business plans.)
+6. Paste the message below and send it.
+
+If Codex wants to install tools (Homebrew, bash, node, ffmpeg), that is normal:
+the game's tests need them.
+
+So that GPT can also see and test the game in Roblox Studio:
+Studio > Assistant > the three dots > Manage MCP Servers >
+turn on "Enable Studio as MCP server", then Quick connect > Codex CLI.
+
+---------------- copy from here ----------------
+You are taking over my Roblox game Blank Page Nights. It is finished and live, and another AI built it. You know nothing about it yet. Everything you need is in this folder.
+
+Read AGENTS.md first, then HANDOFF.md, handoff/WISHES.md and handoff/OPEN.md. Do not change anything before you have read them.
+
+Then get the tools running (bash tools/setup.sh, bash tools/check.sh, bash tools/test.sh "first live") and tell me in a few plain lines: does the game build here, what is live now, and what do you do first.
+
+How I want it:
+- I am not a programmer. Short, simple sentences and exact clicks, one step at a time.
+- Keep going by yourself. Ask me only when something goes live, costs Robux, deletes something or changes my goal.
+- Start at the top of handoff/OPEN.md.
+- After every big change: a few lines, and which file I should open to try it.
+- Never publish without my yes, always over the same game, and never touch my other game.
+---------------- to here -----------------------
+
+
+WAY 2, ONLY A NORMAL CHAT WITH GPT
+(Slower: GPT cannot open the folder, you copy the scripts by hand.)
+
+1. Open a new chat and attach the one file CHATGPT-BRIEF.md.
+2. Send this: "Read the whole file. You are taking over this game. Tell me the
+   first thing to do and guide me click by click."
+
+
+THREE THINGS ONLY YOU CAN DO
+1. Set 10 players per server. It was still 50 when we last looked:
+   create.roblox.com > Creations > the game > Configurations > Places >
+   the start place > Access > Maximum Visitor Count = 10 > Save Changes.
+2. Say yes before anything goes live, costs Robux or gets deleted.
+3. Play the live game for two minutes, leave, and come back: is your progress
+   still there? Nobody has checked that yet. Tell GPT the answer.
+
+IMPORTANT
+- Only one AI at a time. While GPT works on the game, nobody else should.
+- Keep the zip. It is your way back if something breaks.
+- The game file to try in Studio is play/BlankPageNights-v16.5.2.rbxl

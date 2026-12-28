@@ -1,12 +1,14 @@
 --!strict
--- Shortcuts for testing in Studio only. The remote does not exist in the live game.
+-- Shortcuts for testing: only for the verified owner, even in Studio.
 -- The TEST tab on the left edge of the screen has the useful ones (Controllers/Tester). All of them work from the
 -- client command bar too: Actions.cheat("level", "7").
 local LogService = game:GetService("LogService")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Content = require(Shared.Content)
+local Access = require(script.Parent.Access)
 local Levels = require(Shared.Rules.Levels)
 local Loot = require(Shared.Rules.Loot)
 local Power = require(Shared.Rules.Power)
@@ -215,9 +217,16 @@ local DO: { [string]: (Person, string) -> () } = {
 local Cheats = {}
 
 function Cheats.run(person: Person, name: string, value: string?)
-	local fn = DO[string.lower(name)]
+	if not Access.owner(person.player) then
+		return
+	end
+	local id = string.lower(name)
+	local fn = DO[id]
 	if fn then
 		fn(person, value or "")
+		if not RunService:IsStudio() and id ~= "fresh" then
+			person.profile.stats.tested = 1 -- retained for older saves and diagnostics
+		end
 		People.changed(person, true)
 	end
 end

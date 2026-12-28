@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Theme = require(Shared.Theme)
+local Yard = require(Shared.Rules.Yard)
 
 type Shown = {
 	gui: BillboardGui, spot: Part, ring: Frame, line: UIStroke, goal: UIStroke, goalScale: UIScale,
@@ -115,7 +116,13 @@ function YardMark.move(left: number, times: number, hint: boolean)
 	one.line.Thickness = 3 + 3 * (1 - x)
 	one.line.Transparency = if left > CLOSE then 1 else x * 0.6
 	one.times.Text = if times > 1 then string.format("x%.4g", times) else ""
-	one.hint.Text = if not hint then "" elseif UserInputService.TouchEnabled then "Tap when it closes" else "Click when it closes"
+	local pad = UserInputService:GetLastInputType() == Enum.UserInputType.Gamepad1
+	local action = if pad then "R2" elseif UserInputService.TouchEnabled then "Tap" else "Press F"
+	local hit = left <= Yard.heat.good
+	one.hint.Text = if hit then action .. " now!" elseif hint then action .. " as rings meet" else ""
+	one.hint.TextColor3 = if hit then C.goldPale else C.white
+	one.goal.Color = if hit then C.goldPale else C.gold
+	one.goal.Thickness = if hit then 5 else 3
 	local since = os.clock() - said
 	one.word.TextTransparency = math.clamp((since - 0.45) / 0.25, 0, 1)
 	local edge = one.word:FindFirstChildOfClass("UIStroke")

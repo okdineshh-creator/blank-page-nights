@@ -1,3 +1,7 @@
+# Cut 3 (25 Dec, current)
+Film: blank-page-nights-trailer-v3.mp4 (48.6 s). Logo: logo/. Cut list: source/tools/trailer3.py. Sound: source/sound/cut3/mix3.py.
+Waiting for the person's opinion. Nothing uploaded. Everything below is about cut 2.
+
 # Trailer, state on 25 Dec 2026, 10:00 IST
 
 **Finished and posted: `blank-page-nights-trailer.mp4`** (cut 2, 1404 pictures = 46.8 s, 30 a second, 1920x1080, with sound). Picture alone: `trailer-2-silent.mp4`. Sound alone: `sound/trailer-sound-46s.wav`, made by the thread "Build sound and hit effects" from `source/cues.json`. `trailer-silent.mp4` is the old first cut, `trailer-2-with-sound.mp4` an earlier copy with a title that stands still. Waiting for the person's opinion. Nobody has listened to the sound yet, it was only measured.

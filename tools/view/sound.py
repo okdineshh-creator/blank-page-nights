@@ -5,8 +5,11 @@
 tools/lune/loop.luau writes the .sounds file next to every film: the first line says when the film begins and how long
 it is, then comes one line for each start of a sound (file, piece of it, speed, loudness, side) and one for each change of
 a sound that goes on. The pieces are cut from sounds/upload.
+For local effects without those files, record with effects=recipes and add --recipes to the command above.
+Generated takes stay in out/effect-preview. Use a fresh cache after changing the sound recipes.
 """
 import json
+import os
 import re
 import subprocess
 import sys
@@ -36,6 +39,49 @@ def piece(name, start, end):
         slope = np.linspace(0, 1, n, dtype=np.float32)[:, None]
         cut[-n:] *= slope[::-1]
     return cut
+
+
+def local_effects():
+    """Use only the original effect recipes from this checkout. Never fetch or repack an uploaded file."""
+    make = FILES.parent / "make"
+    sys.path.insert(0, str(make))
+    import render
+    from dsp import SR
+
+    assert SR == RATE
+    catalog = json.loads((make / "uploaded.json").read_text())["effects"]
+    cache = Path("out/effect-preview").resolve()
+    cache.mkdir(parents=True, exist_ok=True)
+    cuts = {}
+    for file, entries in catalog.items():
+        for name, takes in entries.items():
+            for i, (begin, end) in enumerate(takes):
+                cuts.setdefault(file, []).append((begin, end, name, i))
+
+    def synth(file, start, end):
+        if file not in cuts:
+            return np.zeros((1, 2), np.float32)
+        length = max(1, round((end - start) * RATE))
+        for begin, stop, name, index in cuts.get(file, []):
+            if start < begin - 0.002 or end > stop + 0.002:
+                continue
+            here = Path.cwd()
+            try:
+                os.chdir(cache)
+                take = cache / "out" / "takes" / f"{name}.{index}.npy"
+                if not take.exists():
+                    if name not in render.names() or render.one((name, index))[2] is None:
+                        break
+                offset = max(0, round((start - begin) * RATE))
+                mono = np.load(take)[offset:offset + length]
+            finally:
+                os.chdir(here)
+            opened[file] = True
+            return np.repeat(mono[:, None], 2, axis=1)
+        print(f"Skipped unmapped region {file} {start:.3f}", file=sys.stderr)
+        return np.zeros((length, 2), np.float32)
+
+    return synth
 
 
 def faster(sound, speed):
@@ -111,5 +157,8 @@ def main(source, target):
     subprocess.run(["ffmpeg", "-y", "-v", "error", *given, "-af", tame, "-ar", "48000", target], input=raw, check=True)
     print(f"{target}: {length:.1f} s, {sum('file' in r for r in rows)} sounds from {len(opened)} files")
 
+
+if "--recipes" in sys.argv[3:]:
+    piece = local_effects()
 
 main(sys.argv[1], sys.argv[2])

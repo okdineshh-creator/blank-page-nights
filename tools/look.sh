@@ -23,7 +23,7 @@ case "$WHAT" in
   *) CLIP="$WHAT"; NAME="$2-$WHAT";;
 esac
 TIER="${4:-0}"; [ "$TIER" != 0 ] && NAME="$NAME-t$TIER"
-SCENE="$(mktemp --suffix .json)"
-lune run tools/lune/look -- "$1" "$2" "$CLIP" "$SCENE" "$TIER" || { rm -f "$SCENE"; exit 1; }
+SCENE="$(mktemp "${TMPDIR:-/tmp}/bpn-look.XXXXXXXX")" || exit 1
+trap 'rm -f "$SCENE"' EXIT
+lune run tools/lune/look -- "$1" "$2" "$CLIP" "$SCENE" "$TIER" || exit 1
 node tools/view/shoot.js "$SCENE" "out/$NAME.$EXT"
-rm -f "$SCENE"

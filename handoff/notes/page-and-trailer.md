@@ -2,13 +2,15 @@
 
 *State: 25 Dec 2026, 09:00 IST.*
 
-## Game page: approved by the owner, not uploaded yet
+**27 Dec:** the game is live, icon and thumbnail 1 are uploaded, thumbnails 2 to 5 and the promotional text are not. The trailer is finished in its third cut. The description says 10 players.
+
+## Game page: approved by the owner
 - Approved on 25 Dec, 06:43 IST: picture 1 "The call" as main thumbnail, all five thumbnails, the Ember Hound icon, the title **"Blank Page Nights: Forge a Beast"**.
 - To upload: folder `game-page/ready-to-upload`, every file is named after Roblox's field, `0-steps.md` has the clicks. Use it at the **first private publish**, that window asks for all of it. The second File > Publish leads to the button that opens the game to players.
 - Added by us, told to the owner: Promotional Text "⚔️ Monster RPG" (optional field), genre RPG / Action RPG (can only be changed once in 30 days).
 - Everything else in `game-page`: originals with long names, `page-text.md` (reasons, other titles, alt texts), overview pictures, `studio/` (tools).
 - The pictures were made from version 13. Tiny things changed on the beasts since. Left as approved on purpose, do not render again without a reason. After bigger model changes compare again.
-- Facts in the description (926 characters): 6 lands, 12 bosses, 16 books and 10 elements without devils, 4 clans, ranks F to SS, 20 players, bond doubles strength, some beasts follow home, rebirth keeps beasts, offline pay.
+- Facts in the description (926 characters): 6 lands, 12 bosses, 16 books and 10 elements without devils, 4 clans, ranks F to SS, 10 players, bond doubles strength, some beasts follow home, rebirth keeps beasts, offline pay.
 
 **Roblox's rules** (read 25 Dec 2026)
 - Icon square, at least 512 x 512. Thumbnails 16:9, 1920 x 1080, under 3 MB, up to 10; 2 to 5 active on Home are tested per player; the bottom edge is covered by the player count (create.roblox.com/docs/production/publishing/thumbnails).

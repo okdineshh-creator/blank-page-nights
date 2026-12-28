@@ -1,15 +1,18 @@
 # Blank Page Nights: everything you need to go on
 
-*Written on 25 December 2026 for a Claude that has this repository and nothing else. State: version 16.5. If a page here and the code disagree, the code is right.*
+*Brought up to date on 27 December 2026 for an AI that has this folder and nothing else. Live version: 0.16.5.2. If a page here and the code disagree, the code is right.*
 
 ## 1. The game in ten lines
-A Roblox game, up to 20 players on a server. The Unwriter has wiped the colour out of the world, and you are an ink knight with one blank book. You choose fire, water, air or earth and get one free grimoire, win a first fight in slow motion, choose a clan and forge your first beast. Then you walk along a straight line of eight arenas: three waves, a boss, three waves, the main boss, and the last barrier leads into the next level. You attack only with your grimoire and your beast. They fight by themselves, your own taps go first, and only somebody who dodges beats a boss. Loot is sold or forged into beasts ranked F to SS. Power grows at the stations of Power Level Grinding. Every six levels a rebirth. At launch: 6 lands, 12 bosses, 4 clans, 16 books. Above everything stand the devils, 1 in 10,000, and they are a secret. Everything is original: names, creatures, music, text.
+A Roblox game, 10 players on a server (ordered by the owner, the older number 20 in some pages is out of date). The Unwriter has wiped the colour out of the world, and you are an ink knight with one blank book. You choose fire, water, air or earth and get one free grimoire, win a first fight in slow motion, choose a clan and forge your first beast. Then you walk along a straight line of eight arenas: three waves, a boss, three waves, the main boss, and the last barrier leads into the next level. You attack only with your grimoire and your beast. They fight by themselves, your own taps go first, and only somebody who dodges beats a boss. Loot is sold or forged into beasts ranked F to SS. Power grows at the stations of Power Level Grinding. Every six levels a rebirth. At launch: 6 lands, 12 bosses, 4 clans, 16 books. Above everything stand the devils, 1 in 10,000, and they are a secret. Everything is original: names, creatures, music, text.
 
 ## 2. Where it stands
-- **Version 16.5** is the newest place file: `play/BlankPageNights-v16.5.rbxl`. What is new in it, and in the versions before: `play/LOAD-INTO-STUDIO.md`. All 36 tests pass. In the real Studio the version before it ran from the start to the first boss without a red or yellow line, the rest is in `handoff/OPEN.md`.
-- The code here can be newer than that file. The version it will become stands in `Config.Version`.
-- **On Roblox, still private,** since 25 December, 09:49 IST: https://www.roblox.com/games/94205355160193 . The owner wants it live. Publish new versions over this game, never as a second one. What is left to do: `handoff/OPEN.md`, section 1.
-- The trailer is finished, 46.8 seconds with sound, and waits for the owner's opinion (`trailer/STATE.md`). The ten devils are at number three, nine of their ten books are done.
+- **The game is live** since 25 December, 13:17 IST, for players from 16 on: https://www.roblox.com/games/94205355160193 . Facts, traps and every step of publishing: `docs/LIVE.md`. New versions go over this game, never into a second one.
+- **Live version 0.16.5.2** = `play/BlankPageNights-v16.5.2.rbxl`. In the real Studio it was played from the start to the first boss (16.4).
+- **All 36 tests and the type check pass on the code in this folder** (27 December).
+- **The code here is newer than the live game:** it holds finished repairs that become version 16.6 (`docs/LIVE.md`).
+- **Nobody has yet checked in the live game** that saving works, or played it on a phone. That is the first thing to find out.
+- The ten devils of the owner are at number three, nine of their ten books are done. The trailer is finished in its third cut, the owner has not said what they think of it.
+- The owner told the last AI to stop on 25 December, and then asked for this package. So nothing is half published, and nobody else works on the game while you do.
 
 ## 3. The first hour
 ```bash
@@ -17,8 +20,10 @@ bash tools/setup.sh                       # programs, one minute
 export PATH="$PWD/tools/bin:$PATH"
 bash tools/check.sh                       # has to end with "check passed"
 bash tools/test.sh "first live"           # two tests; all 36 take 8 to 15 minutes
-tools/look.sh knight ringer               # a first picture in out/
+tools/look.sh knight ringer               # a first picture in out/ (needs node and Playwright)
 ```
+On a Mac first `brew install bash coreutils ffmpeg node`. The setup was tried on Linux, **not yet on a Mac**: if a script stumbles there, repair the script. If you work in a cloud container on Linux it runs as it is. `pictures/` shows how everything looks.
+
 Then read, in this order: `handoff/WISHES.md` (what the owner wants, newest wins), `handoff/OPEN.md` (what to do), `docs/RUN.md` (how a run works), and the page of your part from section 5.
 
 ## 4. Rules that always hold
@@ -34,7 +39,7 @@ Then read, in this order: `handoff/WISHES.md` (what the owner wants, newest wins
 | Part | Read | Code |
 |---|---|---|
 | Commands, machine, traps | `docs/SETUP.md` | `tools/` |
-| Making and publishing a version | `docs/SHIPPING.md`, `docs/LAUNCH_CHECKS.md`, `play/PUBLISH-STEPS.md` | `tests/ship.sh`, `play/` |
+| Making and publishing a version | **`docs/LIVE.md`**, `docs/SHIPPING.md`, `docs/LAUNCH_CHECKS.md` | `tests/ship.sh`, `play/` |
 | Fights, runs, saves, shop | `docs/RUN.md`, `docs/CORE.md`, `handoff/notes/fights-and-runs.md` | `src/server`, `src/shared/Rules`, `src/client/Controllers` |
 | All numbers | `docs/RULES.md` | `src/shared/Config.luau`, `src/shared/Content` |
 | Bosses, knights | `handoff/notes/foes.md` | `Looks/Bosses`, `Looks/Knights`, `Content/Areas` |
@@ -52,26 +57,19 @@ Then read, in this order: `handoff/WISHES.md` (what the owner wants, newest wins
 
 `bash tools/files.sh <folder>` prints what every file is for. `docs/OWNERSHIP.md` shows which files belong together. `docs/DECISIONS.md`, `docs/council` and `docs/old` are history.
 
-## 6. Sharing out the work
-Sixteen sessions built this side by side, each with its own files. Good parts to give to separate sessions now:
-1. **Publish:** test in Studio, private publish, check the real game (`handoff/OPEN.md`, section 1).
-2. **Fight code:** faults first, new versions, tests. It is the only one that raises the version number.
-3. **Trailer:** what the owner wants changed, and a second film for the Roblox page.
-4. **Devils:** 03 to 10, one after the other.
-5. **Beasts, first update:** the 14 new ones. Not before launch.
+## 6. One at a time
+Only one AI changes the game at a time. Two that work on copies overwrite each other, and the live game has only one place. If the owner goes back to the first AI, give it your folder first. In the owner's private GitHub repository `blank-page-nights` (branch `claude/project-thread-kddkcj`) lies an **older** state, from before 16.5.1. This folder is the newest. If you save there, put this folder's state on a new branch first and compare, never the other way round.
 
-Each session works on its own branch, in its own files, in small commits with a clear message, and brings them into the default branch when the tests pass. If the first account still works while you do, stay out of its parts: ask the owner which ones are yours. Its saver stops as soon as it sees a commit that is not its own, so nothing of yours is overwritten.
-
-## 7. What is not in Git
+## 7. What is not in this folder
 | What | Where |
 |---|---|
-| Films (`.mp4`), finished pictures of the trailer | films in `Blank-Page-Nights-handoff.zip`, pictures in `Blank-Page-Nights-trailer-parts.zip`, which the owner adds to the project as files. Without them: `docs/SETUP.md`, chapter 5, draws them again, and `bash handoff/extra/trailer-setup.sh` prepares the trailer's tools |
+| Films (`.mp4`), finished pictures of the trailer | the owner has them: the films in `Blank-Page-Nights-handoff.zip`, the pictures in `Blank-Page-Nights-trailer-parts.zip`, the newest film as `blank-page-nights-trailer-v3.mp4`. You need them only for work on the trailer. Without them: `docs/SETUP.md`, chapter 5, draws them again, and `bash handoff/extra/trailer-setup.sh` prepares the trailer's tools |
 | The owner's 30 devil videos | on the owner's Mac, Desktop, folder "All animations (DEVIL)" |
 | The owner's two pictures "All ten kids" and "All ten adults", and the clip for the trailer teaser | with the owner. Ask for them when you build devil 03 or the teaser |
 | Older place files, sounds packed as zip | not needed |
 
 ## 8. Testing on the owner's computer
-Real light, speed, touch and saving can only be seen in Roblox Studio on the owner's Mac. Ask them to connect the computer, and test only when they say it is free. Say when you need the mouse, and say when you are done. In a test nothing is saved to Roblox, published or uploaded. How to do it, what to look at and what was seen so far: `handoff/notes/studio-tests.md`. If you cannot reach the computer, send the file with the steps from `play/LOAD-INTO-STUDIO.md` and ask for one screenshot of **TEST > Check the whole game**.
+Real light, speed, touch and saving can only be seen in Roblox Studio on the owner's Mac. How you connect to it: `docs/LIVE.md`, last section. Test only when they say it is free. Say when you need the mouse, and say when you are done. In a test nothing is published or uploaded. How to do it, what to look at and what was seen so far: `handoff/notes/studio-tests.md`. If you cannot reach the computer, send the file with the steps from `play/LOAD-INTO-STUDIO.md` and ask for one screenshot of **TEST > Check the whole game**.
 
 ## 9. If you meet an old path
 Some pages come from a time when all sessions shared one folder:
@@ -80,7 +78,10 @@ Some pages come from a time when all sessions shared one folder:
 |---|---|
 | `/mnt/project-files/blank-page-nights/` | the top of this repository |
 | `/mnt/project-files/blank-page-nights-play/` | `play/` |
-| `/mnt/project-files/previews/`, `grimoires/`, `library/`, `world-pictures/`, `ui-previews/` | `pictures/`, `pictures/books/`, `pictures/library/`, `pictures/world/`, `pictures/screens/` |
-| `/mnt/project-files/trailer/`, `game-page/`, `world-look/` | the folders with the same names here |
+| `/mnt/project-files/previews/`, `grimoires/`, `library/`, `world-pictures/`, `ui-previews/` | older pictures, only the best 14 are here, in `pictures/` |
+| `/mnt/project-files/trailer/`, `game-page/`, `world-look/` | the folders with the same names here, without their big files |
 | `tools/get.sh`, `tools/put.sh`, "the master" | git: pull, commit, push |
 | "the person" | the owner |
+| "a Claude", "the first account", "thread" | the AI sessions that built this before you |
+| `CLAUDE.md` | `AGENTS.md` |
+| "up to 20 players" | 10, since 25 December |

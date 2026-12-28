@@ -224,7 +224,8 @@ Harness.market.restricted = true
 Shop.join(person)
 profile.ups["power.luck"], profile.bought.devilInk = 0, 5
 check("where paid chances are forbidden: 1 in 10,000", near(forge("bought ink that does not count", five("horn.2")), 0.01))
-check("and the Hot Forge brings no S and no SS there", better().S == 0 and better().SS == 0)
+check("five level two Storm Horns earn S without a paid boost", near(better().S, 99.99) and better().SS == 0)
+check("the restricted Hot Forge adds no S or SS to scrap", near(forge("restricted scrap", five("scrap.2")), 0.01) and better().S == 0 and better().SS == 0)
 profile.forgeFree, profile.ups["power.luck"] = 0, 900
 
 -- ───────────── the stations ─────────────

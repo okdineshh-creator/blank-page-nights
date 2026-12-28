@@ -4,9 +4,9 @@
 
 local Config = {}
 
-Config.Version = "0.16.5"
+Config.Version = "0.18.0"
 Config.StoreName = "BlankPageNights_v1"
-Config.MaxPlayers = 20 -- also set in Studio: Game Settings > Places > Max players
+Config.MaxPlayers = 10 -- target only. Creator Hub enforces the start place's Maximum Visitor Count.
 
 -- Off switches. The server also reads these from a live record, so a broken part can be
 -- turned off without publishing again.
@@ -16,7 +16,7 @@ Config.Flags = {
 	vessel = true,
 	boards = true,
 	codes = true,
-	opening = true, -- the start of a new player: ten seconds of fighting, then the first beast before the first barrier
+	opening = true, -- the start of a new player: a protected practice fight, then the first beast before the first barrier
 	joinRuns = false, -- turn on after a test with two real players
 	autoRejoin = false, -- idle players on auto-farm would move to a fresh server before Roblox's 20 minutes are over. Off: offline pay does it
 	colourSplit = true,
@@ -25,7 +25,8 @@ Config.Flags = {
 }
 
 Config.World = {
-	colour = 80, -- percent of a level that has its colour before the first win: the dark evening look from the start. Winning brings back the rest
+	colour = 80, -- saved starting value, also used by progress tracking
+	painted = 30, -- percent of scenery in full colour before the first win
 }
 
 Config.Power = {
@@ -152,14 +153,14 @@ Config.Boss = {
 -- player has pressed one button: attack, dash, ultimate. See Systems/Lessons. Health counts in seconds of the player's own magic.
 Config.Opening = {
 	-- the first two show attack and dash. rest: seconds before they strike, most: after this long the dash waits for the next ones
-	first = { knights = { ringer = 2 } :: { [string]: number }, health = 6.5, far = 13 :: number?, attackers = 1, rest = 2, most = 12 },
+	first = { knights = { ringer = 2 } :: { [string]: number }, health = 7.8, far = 13 :: number?, attackers = 1, rest = 2.6, most = 12 },
 	-- the next ones are for the ultimate, which comes after `rest` seconds of fighting and sweeps them all away
-	crowd = { knights = { ringer = 4, belfryGuard = 1 } :: { [string]: number }, health = 26, far = nil :: number?, attackers = 2, rest = 6, most = 0 },
+	crowd = { knights = { ringer = 4, belfryGuard = 1 } :: { [string]: number }, health = 26, far = nil :: number?, attackers = 2, rest = 8.5, most = 0 },
 	power = 800, -- how hard they hit: each blow costs a new player about a twelfth
 	from = 24, -- studs from the middle of the circle where the player stands
-	meet = 2, breath = 0.9, -- seconds before the first lesson, and between the two groups
-	slow = 0.2, patience = 7, -- how fast the world runs while it waits for a button, and after how long the game presses it
-	notice = 0.5, still = 0.12, close = 3, -- the dash is shown so long before a blow lands this close, and here the blow stands still
+	meet = 2.6, breath = 1.35, -- seconds before the first lesson, and between the two groups
+	slow = 0.13, patience = 7.5, -- how fast the world runs while it waits for a button, and after how long the game presses it
+	notice = 0.7, still = 0.15, close = 3, -- the dash is shown so long before a blow lands this close, and here the blow stands still
 	alone = 1, -- after the first spell the grimoire goes on by itself
 	charge = 45, -- the ultimate is ready when its lesson comes, not before this
 	spare = 0.35, least = 0.35, -- enemies that are still needed keep this share of their health, and so does the player, always

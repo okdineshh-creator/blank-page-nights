@@ -171,7 +171,7 @@ local function one(page: Frame, spread: any, clean: any, item: any)
 		if not words.Parent then
 			return
 		end
-		words.Text = `Buy for {Price.word(robux)}`
+		words.Text = if view.noCharge then "Claim free" else `Buy for {Price.word(robux)}`
 		-- a pack says what its missing parts cost one by one, as long as Roblox shows this player our own prices
 		if apart then
 			apart:Destroy()

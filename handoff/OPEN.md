@@ -1,46 +1,52 @@
 # What is open
 
-*State: 25 December 2026, 10:00 IST. Newest place file: version 16.5. At 09:36 the first account had 6% of its usage left and stopped its side work: unfinished pieces are in `handoff/extra/drafts`. Whoever finishes something here deletes its line in the same commit.*
+*State: 27 December 2026. The game is live on version 0.16.5.2. Whoever finishes something here deletes its line.*
 
-## 1. Bring the game out
-The owner said "Yes to publishing" on 25 December, 08:31 IST, and at 09:36: "publish the game live with suitable thumbnail, logo, and things like that. First publish it and make it ready to play." Version 16.5 is on the owner's Roblox account since 09:49, still private: https://www.roblox.com/games/94205355160193 . **Every new version is published over this game, never as a second one.** The first account goes on with the steps below, so ask the owner how far it got. The way: test in Studio, publish privately, check the real game, **tell the owner before it opens to everybody**. Every click is in `play/PUBLISH-STEPS.md`, facts and sources in `docs/LAUNCH_CHECKS.md`.
+## 1. First: make the live game safe (small, important)
+| # | What | Who | State |
+|---|---|---|---|
+| 1 | **Players per server = 10.** It was 50 when last read | the owner's screen, clicks in `docs/LIVE.md` | ordered on 25 Dec, not done |
+| 2 | **Data Sharing off** (Roblox may train its AI with the game), in the Experience Settings or the Creator Hub | the owner's screen | not done |
+| 3 | **Does saving work in the live game?** Join, pick a book, play to the first forge, leave, wait a minute, join again: everything must still be there. No error about DataStore in the live log | the owner or their friend plays, two minutes | never checked |
+| 4 | Do the owner and the friend see the TEST tab at the left edge? They must have left and joined again after 25 Dec, 13:52 IST | the owner looks | never confirmed |
+| 5 | Play it once on a real phone: buttons, words, speed | the owner | never done |
 
-| Step | State |
-|---|---|
-| Sounds on the owner's Roblox account | done, eleven files, in the game since 16.4. Step 2 of PUBLISH-STEPS is finished |
-| Test the newest version in Studio (`handoff/notes/studio-tests.md`) | 16.4: start to first boss are good, 44 to 60 pictures a second, all sounds heard, no red or yellow line; standing still and blind circling lose against the boss, leaving the red marks in time wins after a minute; the training hill runs at 47 to 60. Still to do: the aura after 5 minutes, casting arms, Aura Walk, **Check the whole game**, level 2, small screens, a short look at 16.5 |
-| First private publish with pictures and texts from `game-page/ready-to-upload` (step 3 of PUBLISH-STEPS: R15 Only, publish as a new game, private) | published private with its title, 09:49 IST. Icon, thumbnail, genre and description were being filled in at 09:55. Roblox's switch "Data Sharing" (it may train its AI with the game) is on by default: off, unless the owner wants it |
-| 26 shop items in the Creator Hub (`play/CREATOR-HUB-ITEMS.md`), then their numbers into `src/shared/Content/ShopIds.luau`, then a new version | only the owner can make them, and only after the first private publish. An item with number 0 stays hidden |
-| Check the private game: walls, saving, leaving in a fight, no TEST tab, K, J and L do nothing | not done |
-| Open it | the owner's button. On the first day only players from 16 on with a checked age, and trusted friends |
-| Afterwards: free private servers on, watch the first players | not done |
+## 2. Local builds awaiting owner playtest
 
-## 2. The trailer
-Finished: `blank-page-nights-trailer.mp4`, 46.8 seconds with sound, posted at 09:56 IST with all notes of the owner in it. It lies in `Blank-Page-Nights-handoff.zip` under `3 films/trailer`. The owner has not said yet what they think of it, and the sound was measured, not listened to. The film is one list, `trailer/source/tools/trailer2.py`, with its transitions in `trans.py`; how to change it stands in `trailer/STATE.md`. That needs its pictures: `Blank-Page-Nights-trailer-parts.zip`, from the owner. Open: a second film for the Roblox page without devils, recorded in the real game.
+The 0.16.6 fixes are built and included in [0.17.1](../play/LOAD-v17.1.md). The owner has requested automated tests only. The local history and the checks that passed are in [LOCAL.md](LOCAL.md). The latest local build has not been published. The five live checks above remain open.
 
-## 3. The owner's ten devils
-01 Deadweight and 02 Halfpast are finished. 03 Strikethrough: both models, the change, the numbers and half of its effects are in the code, switched off; what is missing stands in its row in `docs/TEN.md`. 04 to 10 are described second by second in `docs/TEN.md`, and their sounds are ready. One at a time, four lines of report after each. Nine of their ten books are finished, the tenth (Unspoken, for Lastword) is built but not tested: `handoff/extra/drafts`, design in `handoff/notes/devil-books.md`.
+## 3. The game page
+- Thumbnails 2 to 5, the promotional text and the alt texts are ready in `game-page/ready-to-upload`, `0-steps.md` has the clicks. Icon and thumbnail 1 are uploaded.
+- Avatar type **R15 Only** (Studio, Avatar Settings, then publish). If it is forgotten nothing breaks, poses look stiffer on the old body.
+- Free private servers: Creator Hub, Audience, Advanced Settings.
+- 26 shop items: only the owner makes them (`play/CREATOR-HUB-ITEMS.md` has every name, text and price). Their numbers go into `src/shared/Content/ShopIds.luau`, then a new version. An item with number 0 stays hidden.
+- All ages instead of 16+: conditions in `docs/LAUNCH_CHECKS.md`, section 5.
 
-## 4. First update after launch
+## 4. The owner's ten devils
+01 Deadweight and 02 Halfpast are finished. 03 Strikethrough: both models, the change, the numbers and half of its effects are in the code, switched off; what is missing stands in its row in `docs/TEN.md`. 04 to 10 are described second by second in `docs/TEN.md`, and their sounds are ready. One at a time, at most four lines of report after each. No redesign: ask before you improvise. Nine of their ten books are finished, the tenth (Unspoken, for Lastword) is built but not tested: `handoff/extra/drafts`, design in `handoff/notes/devil-books.md`.
+
+## 5. First content update
 - 14 more beasts, two for each rank F to S, approved. Give the two of one rank different elements, and think of a way to hold luck down on purpose, or good players can never forge the low ones again.
-- Areas 7 and 8 (Sleeping Giant, The Last Page) stand sealed in the world. Only names and bosses are decided. The Sleeping Giant was offered to the owner as the land after the first rebirth.
+- Areas 7 and 8 (Sleeping Giant, The Last Page) stand sealed in the world. Only names and bosses are decided.
 - Lost Chapters for rebirth 35 and 40 are drafts.
-- A wiped land as dark grey stone at dusk instead of white paper, so that the colour comes back wave by wave (`handoff/notes/world.md`).
+- Check the 0.17.1 dusk stone in Roblox on a phone as the waves restore the scenery.
 - Three older devils were drawn as books only: Astaroth, Lilith, Adramelech.
 
-## 5. Known faults and limits
-- Mended in the code, but not in 16.5, so **version 16.6 is the next file to make**: words on the stairs of the training hill cut by the steps, words in front of the stations turned by a quarter, the collar over a slim avatar's face, two devils without their books. The page for the owner is written: `handoff/extra/drafts/LOAD-v16.6.md`.
+## 6. Known faults and limits
 - The town draws 700 to 1,000 objects in Studio, the goal for weak phones is 500.
 - One pause of 1.2 seconds in the first fight was seen once in Studio (16.4). Cause unknown.
 - Walls show plain stone in the published game on purpose, because Roblox's wall pictures failed there: `handoff/notes/published-vs-studio.md`.
 
-## 6. Never seen in the real Studio or on a phone
-Bosses with the new rows of attacks, Aura Walk in motion, book pages, market, shop, boss bar, "You fell", the 28 nights, leaderboards with real players, two players on one server, a real purchase, saving over two servers, a real phone or tablet, a controller. The first Studio test of a new session should start there.
+## 7. Never seen in the real Studio or on a phone
+Bosses with the new rows of attacks, Aura Walk in motion, book pages, market, shop, boss bar, "You fell", the 28 nights, leaderboards with real players, a real purchase, a real phone or tablet, a controller. A Studio test should start there: `handoff/notes/studio-tests.md`, and **TEST > Check the whole game**.
 
-## 7. Finished, but switched off
+## 8. Finished, but switched off
 - Up to four players in one run (`Config.Flags.joinRuns`): no screen yet, no test with real players.
 - Farming past Roblox's 20 idle minutes (`autoRejoin`): it works around a limit of Roblox, so it stays off. Pay for the time away takes its place.
 - Wall pictures: `Flags.set("blocks", true)` once Roblox has repaired them.
 
-## 8. Questions to the owner without an answer
-In `handoff/WISHES.md`, section 14.
+## 9. The trailer
+Third cut finished, 48.6 seconds, `blank-page-nights-trailer-v3.mp4`, with the owner. They have not said what they think of it. Nothing was uploaded. Open: a second film for the Roblox page, without devils, recorded in the real game, because Roblox takes only real gameplay there.
+
+## 10. Questions to the owner without an answer
+In `handoff/WISHES.md`, section 14. Do not ask them all at once.

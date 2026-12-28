@@ -66,8 +66,8 @@ function Forge.now(): ({ [number]: string }, string?, number)
 end
 
 -- Without a roll: the rank this luck reaches, the luck every rank asks for, who comes, and what that is for this player
-local function certain(view: any, sure: Mix.Sure, ranks: { [string]: number }): Dials.Sure
-	local B, mine = Grind.Beast, view.beasts[sure.id]
+local function certain(view: any, sure: Mix.Sure, lying: { [number]: string }, ranks: { [string]: number }): Dials.Sure
+	local mine = view.beasts[sure.id]
 	local met = if not mine then "Same mix, same beast" elseif mine.star < Config.Beast.maxStar then "One more star" else "You have every star"
 	if sure.bonus > 0 then
 		local more = {}
@@ -79,7 +79,7 @@ local function certain(view: any, sure: Mix.Sure, ranks: { [string]: number }): 
 		met = `Hot Forge: {table.concat(more, ", ")}`
 	end
 	return {
-		rank = sure.rank, asks = if charm == "ultra" then { S = 0, SS = B.ultra.from } else B.asks,
+		rank = sure.rank, asks = Mix.asks(lying, charm, level),
 		name = if mine then Content.beast[sure.id].name else "New beast", met = met,
 	}
 end
@@ -108,7 +108,7 @@ local function numbers(view: any, lying: { [number]: string }): Dials.Now
 		own = own, emblems = Mix.quality(lying), ink = Mix.strength(1, FULL, charm) / Mix.strength(1, FULL), luck = luck, rite = rite, locked = not open,
 		ranks = ranks, lean = Mix.lean(lying), toward = toward, share = share,
 		beast = if next(lying) then first.id else nil, units = first.units, factor = Mix.factor(lying), pairs = pairs,
-		sure = if Grind.Forge.sure then certain(view, Mix.sure(view, lying, charm), ranks) else nil,
+		sure = if Grind.Forge.sure then certain(view, Mix.sure(view, lying, charm), lying, ranks) else nil,
 	}
 end
 
@@ -337,7 +337,7 @@ local function build(api: any, forge: any): Over
 		if first then
 			-- every emblem by hand, and then the ledge is empty and has room for the button
 			if n == bowls then
-				local b = buttons:add(Button.hold(corner, "Hold", at(0, 210 * s, 0, 62 * s), at(0, w / 2 - 105 * s, 0, h - 10 - 62 * s), HOLD, commit, { step = step, hum = "", loose = "forge.let", text = 34 * s }))
+				local b = buttons:add(Button.hold(corner, "Hold to heat", at(0, 210 * s, 0, 62 * s), at(0, w / 2 - 105 * s, 0, h - 10 - 62 * s), HOLD, commit, { step = step, hum = "", loose = "forge.let", text = 28 * s }))
 				b.Name = "Gold"
 				Motion.pop(b, 0.5, "big")
 			end

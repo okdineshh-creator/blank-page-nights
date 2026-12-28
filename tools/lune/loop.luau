@@ -12,6 +12,7 @@
 -- play=battle from the foot of a wall through one round after the other, as long as the film lasts. Used by tools/battle.sh
 -- play=race   a player far ahead (times=500) walks up to the first wall and touches nothing any more: the speed run. The film
 --             shows one level, so choose seconds from the list of events it prints
+-- effects=recipes records effect cues for tools/view/sound.py --recipes without needing the uploaded audio files.
 -- Settings: level=1 step=1 seconds=20 lead=0 (seconds the story runs before the film starts)
 --   times=1 (the player's power, times what the step asks for) bond=0 (1 to 4: how far the bond with the beast is) bag=scrap:9,gem.7:2 (the number is the level it is from) charm=ultra open=forge forges=9 (beasts made before)
 --   book=tideAtlas booklevel=12 rank=4 (how fine the robe is) beast=emberhound element=water clan=saltHerons seed=4 look=0 (camera turn) back=21 up=9.5
@@ -28,7 +29,7 @@ local CFrame, Vector2, Vector3 = roblox.CFrame, roblox.Vector2, roblox.Vector3
 local set = {
 	play = "loot", level = "1", step = "1", seconds = "20", lead = "0", times = "1", bag = "", charm = "", open = "forge",
 	book = "tideAtlas", booklevel = "12", rank = "4", beast = "emberhound", element = "water", clan = "saltHerons",
-	mix = "feather,feather,gem,feather,frostTear", forges = "9", seed = "4", ultimate = "999", look = "0", back = "21", up = "9.5", stills = "", bond = "0", part = "1/1", follow = "",
+	mix = "feather,feather,gem,feather,frostTear", forges = "9", seed = "4", ultimate = "999", look = "0", back = "21", up = "9.5", stills = "", bond = "0", part = "1/1", follow = "", effects = "files",
 }
 local args = { table.unpack(process.args) }
 if args[1] == "--" then
@@ -162,7 +163,8 @@ end
 sim.game:GetService("Workspace"):SetAttribute("CarryWelds", true) -- the library's scenes move their pieces by hand here
 local files = sim:need(SHARED .. "Content/Sounds").files
 for name in files do -- as if they had been uploaded
-	files[name] = if fs.isFile(`sounds/upload/{name}.ogg`) then "rbxassetid://" .. name else ""
+	local present = if set.effects == "recipes" then name:match("^bpn%-effects%-") ~= nil else fs.isFile(`sounds/upload/{name}.ogg`)
+	files[name] = if present then "rbxassetid://" .. name else ""
 end
 local client = Harness.client(sim, me)
 local Rigs, Stage, Run = client("Rigs"), client("Stage"), client("RunView")

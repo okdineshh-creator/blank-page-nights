@@ -85,7 +85,7 @@ end
 
 function Lessons.cast(l: Lessons, slot: string, target: number?, now: number)
 	local fight, step = l.fight, l.step
-	if (step and slot ~= SLOT.ultimate and step ~= "attack") or (step == "attack" and slot == SLOT.ultimate) or (step == "dash") then
+	if step and (step == "dash" or slot ~= (SLOT :: any)[step]) then
 		return -- something else is being shown
 	elseif not step and l.stage == "meet" then
 		return -- they are still on their way

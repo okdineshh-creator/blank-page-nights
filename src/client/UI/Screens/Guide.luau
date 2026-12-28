@@ -23,9 +23,10 @@ local MID = Enum.TextXAlignment.Center
 -- text = the line at the top, spot = the button it points at, press = what to do with it, icon = the sign in front
 type Step = { text: string, icon: string, spot: string?, press: string?, walk: boolean? }
 local STEPS: { [string]: Step } = {
-	walk = { text = "Follow the gold line", icon = "map", walk = true },
+	walk = { text = "Follow gold to Wave 1", icon = "map", walk = true },
 	barrier = { text = "Walk to the barrier", icon = "wall", walk = true },
-	wave = { text = "Clear the wave", icon = "bolt", spot = "basic", press = "Hold" },
+	cross = { text = "Walk through the gap", icon = "wall", walk = true },
+	wave = { text = "Beat the wave", icon = "bolt", spot = "basic", press = "Hold" },
 	dodge = { text = "Dodge out of the red mark", icon = "dodge", spot = "dodge", press = "Tap" },
 	burst = { text = "Use your big spell", icon = "big", spot = "ultimate", press = "Tap" },
 	loot = { text = "Walk over the loot", icon = "bag" },

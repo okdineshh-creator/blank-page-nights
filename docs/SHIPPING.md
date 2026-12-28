@@ -12,7 +12,7 @@ Everything needed is in the repository. No shared folder, no account and no inte
 4. The game as it is after publishing, with the map arriving late. Not beside step 3, because both use the same file:
    `rojo build default.project.json -o dist/game.rbxl && lune run tools/world/bake dist/game.rbxl && lune run tools/world/late`
 5. `bash tests/ship.sh v17` makes the place file with the finished map inside. In a plain clone it lands in `play/`.
-6. `bash tests/shipcheck.sh first live race bosses phone` plays tests in that finished file itself.
+6. `bash tests/shipcheck.sh first live race bosses phone` runs on a copy of the finished file. Check that it ends with `all passed`. Logs stay in the printed folder under `out/`. To test an exact file, use `PLACE_FILE=play/BlankPageNights-v16.6.rbxl bash tests/shipcheck.sh rejoin returning`. Use a new version name for each build, since shipping preserves existing files.
 7. Open the file in Roblox Studio. The card at the bottom must show the new version. Press Play, then **TEST > Check the whole game**, about 5 minutes. Red or yellow lines in Output are real problems.
 8. Publish: `PUBLISH-STEPS.md` in the play folder has every click. A newer file goes over the same game with **File > Publish As > Overwrite**. Plain Publish would make a second game. Opening the game to players is the owner's decision.
 

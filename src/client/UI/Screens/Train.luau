@@ -28,7 +28,7 @@ local Places = require(script.Parent.Places)
 local C = Theme.Color
 local at = Fit.at
 local MIDDLE, CENTER, RIGHT = Vector2.new(0.5, 0.5), Enum.TextXAlignment.Center, Enum.TextXAlignment.Right
-local BEAT = 1.1 -- seconds between two hits in the picture
+
 
 local Train = {}
 
@@ -65,7 +65,7 @@ local function scene(panel: Frame, inner: any, view: any, row: Posts.Row, wide: 
 	local waited = 0
 	Motion.each(fighter, function(dt)
 		waited += dt
-		if waited > BEAT then
+		if waited > Yard.pulse(row.target) then
 			waited = 0
 			Motion.to(fighter, "quick", { Position = UDim2.fromScale(0.4, 0.4) })
 			task.delay(0.13, function()
@@ -104,9 +104,9 @@ local function earns(page: Frame, view: any, api: any, row: Posts.Row, y: number
 		end
 		return Page.loud(box, "number", letters, text, color, { Size = at(1, 0, 0, big), Position = at(0, 7 + stone, 0.5, -5) })
 	end
-	cell(1, "Every minute", "+" .. Fmt.number(rate), C.goldPale, magic.deep, page)
+	cell(1, "Power / min", "+" .. Fmt.number(rate), C.goldPale, magic.deep, page)
 	local sum = if here then now.earned or 0 else rate * 60
-	local running = cell(2, if here then "So far" else "Every hour", "+" .. Fmt.number(sum), C.white, C.ink, page)
+	local running = cell(2, if here then "Power earned" else "Power / hour", "+" .. Fmt.number(sum), C.white, C.ink, page)
 	if here then
 		Motion.each(running, function(_, t)
 			running.Text = "+" .. Fmt.number(sum + t * rate / 60)
@@ -117,7 +117,7 @@ local function earns(page: Frame, view: any, api: any, row: Posts.Row, y: number
 	end, nil, "ui.page")
 	b.Name = "Details"
 	local found = if here and now.found then now.found.n else 0
-	cell(3, if found > 0 then "Emblems" else "Finds mostly", if found > 0 then tostring(found) else `Rank {rank.name}`, if found > 0 then C.white else rank.color, C.ink, b)
+	cell(3, if found > 0 then "Emblems" else "Likely loot", if found > 0 then tostring(found) else `Rank {rank.name}`, if found > 0 then C.white else rank.color, C.ink, b)
 	local info = Icon.draw(b, "info", if roomy then 22 else 15, C.goldPale, C.ink)
 	info.AnchorPoint, info.Position, info.ZIndex = Vector2.new(1, 0), at(1, -6, 0, 6), 5
 end
@@ -125,7 +125,7 @@ end
 -- a ring around the target asks for a strike in time. This says how much that brings, and glows with it
 local function warmth(panel: Frame, view: any, row: Posts.Row, roomy: boolean)
 	local heat, size = if Posts.using(view, row) then view.training.heat or 0 else 0, if roomy then 20 else 15
-	local words = if heat > 0 then string.format("In time: x%.2f", Yard.warm(heat)) else `Strike in time: x{Yard.heat.most}`
+	local words = if Posts.using(view, row) then string.format("Training  ×%.2f", Yard.warm(heat)) elseif row.open then "Ready to train" else "Preview"
 	local wide = #words * size * 0.42 + size * 0.7
 	Page.chip(panel, words, if heat > 0 then C.gold:Lerp(C.danger, heat / Yard.heat.steps * 0.6) else C.goldPale, at(1, -wide / 2 - size, 0, size * 1.1), size, wide, { ZIndex = 4 })
 end
@@ -135,7 +135,7 @@ local function trained(page: Frame, view: any, row: Posts.Row, y: number, w: num
 	local pad, small = Page.pad, if roomy then 21 else 16
 	local beast, own = Content.beast[view.beast], view.beasts[view.beast]
 	if not beast or not own then
-		Make.text(page, "label", small, "A beast at your side doubles it", Page.quiet, { Size = at(0, w, 0, small + 2), Position = at(0, pad, 0, y) })
+		Make.text(page, "label", small, "Your book can train alone", Page.quiet, { Size = at(0, w, 0, small + 2), Position = at(0, pad, 0, y) })
 		return
 	end
 	local level, have, need = Yard.beastLevel(own)
@@ -153,7 +153,10 @@ local function left(page: Frame, spread: any, inner: any, api: any, row: Posts.R
 	local infoH, trainH = if roomy then 84 else 54, if roomy then 54 else 34
 	local tall = h - buttonH - infoH - trainH - 3 * gap
 	local place = if row.kind == "rebirth" then `Rebirth {row.rebirth}` else `Level {row.level}`
-	local panel = Page.picture(page, roomy, w, tall, look.magic, Posts.name(row), if row.price then `{place}, yours forever` else place)
+	local hint = if Posts.using(view,row) then `Match the rings for up to {Yard.heat.most}x power`
+		elseif row.open then "Earn power automatically"
+		elseif row.price then place .. "  •  Optional" else row.need
+	local panel = Page.picture(page, roomy, w, tall, look.magic, Posts.name(row), hint)
 	scene(panel, inner, view, row, w, tall)
 	warmth(panel, view, row, roomy)
 	local y = pad + tall + gap
@@ -164,18 +167,22 @@ local function left(page: Frame, spread: any, inner: any, api: any, row: Posts.R
 	local size, spot, text = at(0, w, 0, buttonH), at(0, pad, 0, h + pad - buttonH), if roomy then 32 else 24
 	local word = Posts.state(view, row)
 	if Posts.using(view, row) then
-		Button.color(page, "Stop", size, spot, C.danger, function()
+		local half = (w - gap) / 2
+		Button.gold(page, if Places.grinding() then "See rings" else "Visit yard", at(0,half,0,buttonH), spot, function()
+			if Places.grinding() then api.close() else api.visit("grind") end
+		end, { text = text, icon = "train" })
+		Button.color(page, "Stop", at(0,half,0,buttonH), spot + at(0,half+gap,0,0), C.danger, function()
 			Link.call(Link.Actions, "ask", "Train", "", "")
 		end, { text = text })
 	elseif row.open then
 		-- far away from the stations a second button leads to them
 		local half = if Places.grinding() then w else (w - gap) / 2
-		Button.gold(page, "Grind", at(0, half, 0, buttonH), spot, function()
+		Button.gold(page, if view.training then "Switch" else "Start training", at(0, half, 0, buttonH), spot, function()
 			Link.sound("ui.perfect")
 			Link.call(Link.Actions, "ask", "Train", row.id, "")
-		end, { text = text, icon = "train" })
+		end, { text = text, icon = if half == w then "train" else nil })
 		if half < w then
-			Button.color(page, "Go there", at(0, half, 0, buttonH), spot + at(0, half + gap, 0, 0), spread.color, function()
+			Button.color(page, "Visit yard", at(0, half, 0, buttonH), spot + at(0, half + gap, 0, 0), spread.color, function()
 				api.visit("grind")
 			end, { text = text })
 		end
@@ -185,7 +192,7 @@ local function left(page: Frame, spread: any, inner: any, api: any, row: Posts.R
 		end, { text = text })
 		local words = b:FindFirstChild("Words", true) :: TextLabel
 		Price.of(Content.shopItem[row.item :: string], function(robux)
-			words.Text = `Buy for {Price.word(robux)}`
+			words.Text = if view.noCharge then "Claim free" else `Buy for {Price.word(robux)}`
 		end)
 	else
 		Button.enable(Button.ink(page, word, size, spot, function() end, { text = text, icon = "lock" }), false)
@@ -198,31 +205,37 @@ local function cell(page: Frame, view: any, row: Posts.Row, x: number, y: number
 	local bright = row.open or Posts.sells(view, row)
 	local b = Button.bare(page, at(0, w, 0, h), at(0, x, 0, y), fn)
 	b.Name = row.id
-	local panel = Plate.panel(b, UDim2.fromScale(1, 1), UDim2.new(), if bright then look.magic.deep else C.night, 2)
+	local face = if now or on then look.magic.deep else C.ink:Lerp(if bright then look.magic.deep else C.night,0.45)
+	local panel = Plate.panel(b, UDim2.fromScale(1, 1), UDim2.new(), face, 2)
 	panel.ClipsDescendants = true
-	local turning = Plate.rays(panel, at(0, w * 3, 0, w * 3), at(0.5, -w * 1.5, 0.42, -w * 1.5), look.magic.main, if bright then 0.4 else 0.1, 8)
-	if now or row.kind == "premium" then
-		Motion.turn(turning, 40)
+	local accent = if on or now then C.goldPale elseif bright then look.color else C.textQuiet
+	if on or now then
+		Plate.rays(panel, at(0,w*3,0,w*3),at(0.5,-w*1.5,0.45,-w*1.5),look.magic.main,0.2,7)
 	end
+	Make.box(panel, at(1,-10,0,1), at(0,5,0,4), {BackgroundColor3=accent,BackgroundTransparency=0.36})
+	local size = math.clamp(h*0.21,13,24)
+	local symbol = if now then "train" elseif row.open then (if on then "check" else "power") elseif bright then "crown" else "lock"
+	local stamp = Icon.draw(panel,symbol,size,accent,face)
+	stamp.AnchorPoint,stamp.Position = MIDDLE,at(0.5,0,0.21,0)
 	local edge = panel:FindFirstChildOfClass("UIStroke") :: UIStroke
 	if on then
 		edge.Color, edge.Thickness = C.gold, math.max(2, 3.6 * Fit.unit)
 		b.ZIndex = 3
 	end
 	local words = Posts.times(row)
-	local big = math.min(h * 0.44, w * 0.42, w / #words / 0.52)
-	local number = Page.loud(panel, "number", big, words, if now then C.gold elseif bright then C.white else C.oldPage, { Size = at(1, 0, 0, big), Position = at(0, 0, 0.42, -big / 2), TextXAlignment = CENTER, ZIndex = 3 })
+	local big = math.min(h * 0.32, w * 0.4, w / #words / 0.52)
+	local number = Page.loud(panel, "number", big, words, if now then C.gold elseif bright then C.white else C.oldPage, { Size = at(1, 0, 0, big), Position = at(0, 0, 0.49, -big / 2), TextXAlignment = CENTER, ZIndex = 3 })
 	if now and Motion.idle() then
 		Motion.sway(number, 0.5, { TextSize = Fit.px(big * 1.12) })
 	end
 	local word, tone = Posts.state(view, row)
-	local small = math.clamp(h * 0.17, 15, 24)
+	local small = math.clamp(h * 0.19, 13, 22)
 	if now then
-		word = "Yours now"
+		word = "Training"
 	elseif word == "" then
-		word, tone = "Free", C.goldPale
+		word, tone = if on then "Selected" else "Free", C.goldPale
 	end
-	Page.loud(panel, "label", math.min(small, w / #word / 0.43), word, tone, { Size = at(1, 0, 0, small), Position = at(0, 0, 1, -small - h * 0.09), TextXAlignment = CENTER, ZIndex = 3 })
+	Page.loud(panel, "label", math.min(small, (w - 4) / #word / 0.48), word, tone, { Size = at(1, 0, 0, small), Position = at(0, 0, 1, -small - h * 0.09), TextXAlignment = CENTER, ZIndex = 3 })
 	if wait > 0 then
 		Motion.arrive(b, wait)
 	end
@@ -271,9 +284,12 @@ function Train.build(spread: any, clean: any, api: any, detail: any?)
 		local page = two:add(Make.box(spread.right, UDim2.fromScale(1, 1), nil, { Name = "Stations" }))
 		local group = list[open]
 		local size = if roomy then 58 else 42
-		Page.turner(page, group.word, pad, top, w, size, spread.color, list[open - 1] ~= nil, list[open + 1] ~= nil, function(way)
+		Page.turner(page, group.word .. " stations", pad, top, w, size, spread.color, list[open - 1] ~= nil, list[open + 1] ~= nil, function(way)
 			open += way
 			chosen = list[open].rows[1]
+			for _, choice in list[open].rows do
+				if choice.open and choice.times >= chosen.times then chosen = choice end
+			end
 			first = true
 			draw()
 		end)
@@ -281,9 +297,17 @@ function Train.build(spread: any, clean: any, api: any, detail: any?)
 		local from = top + size + gap
 		local across = if #group.rows > 4 then 4 else math.min(2, #group.rows)
 		local rows = math.ceil(#group.rows / across)
-		local cw, ch = (w - gap * (across - 1)) / across, (h + pad - from - gap * (rows - 1)) / rows
+		local band = if roomy then 29 else 21
+		local cw, ch = (w - gap * (across - 1)) / across, (h + pad - from - gap * (rows - 1)) / rows - band
 		for i, row in group.rows do
-			cell(page, view, row, pad + (i - 1) % across * (cw + gap), from + (i - 1) // across * (ch + gap), cw, ch, row.id == chosen.id, if first then 0.03 * i else 0, function()
+			local y = from + (i - 1) // across * (ch + band + gap)
+			if (i-1) % across == 0 then
+				local title = if row.price then "Optional  •  Robux" elseif row.kind == "rebirth" then "Rebirth rewards" else "Choose a free station"
+				local rule = Plate.rule(page,at(0,pad+w*0.69,0,y+band*0.4),w*0.29,C.goldDeep)
+				rule.AnchorPoint=Vector2.new(0,0.5)
+				Make.text(page,"label",if roomy then 19 else 15,title,Page.quiet,{Size=at(0,w*0.68,0,band-2),Position=at(0,pad,0,y-2)})
+			end
+			cell(page, view, row, pad + (i - 1) % across * (cw + gap), y+band, cw, ch, row.id == chosen.id, if first then 0.03 * i else 0, function()
 				if chosen.id ~= row.id then
 					chosen = row
 					draw()
