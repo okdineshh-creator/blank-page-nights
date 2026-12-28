@@ -45,7 +45,8 @@ Net.Events = {
 	"Toast", -- (text, tone) small message. tone: good bad plain
 	"Boards", -- ({ power = rows?, donated = rows?, time = rows?, mine = { [kind] = { rank?, value, beyond } } }), only what is new. A row is { rank, id, name, value, feat }. Rules/Titles puts feat and value into words
 }
--- What others wear are attributes on the Player: Book, BookLevel, Beast, BeastStar, Aspect, Second, Clan, Rank, Power, Area, Level, Vip.
+-- What others wear are attributes on the Player: Book, BookLevel, Beast, BeastStar, Aspect, Second, Clan, Rank, Power, Area, Level, Vip,
+-- and from the gifting menu Title, TitleColor, Cloak, Trim, CapeSign (Systems/Gifts).
 -- A Power Party is on while Workspace has the attribute PartyBy (a name); PartyEnds is the server time it stops.
 Net.Unreliable = {
 	"Snap", -- (buffer) enemy positions, ten times a second

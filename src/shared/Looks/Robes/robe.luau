@@ -12,7 +12,8 @@ local Ease = require(Shared.Kit.Ease)
 local Marks = require(script.Parent.marks)
 local SheetModule = require(Shared.Kit.Sheet)
 
-export type Wear = { clan: string, rank: number, fine: number, body: Avatar.Body }
+-- cloak, trim, sign: a cape made for one player, instead of the colours and the mark of the clan (Rules/Gifts)
+export type Wear = { clan: string, rank: number, fine: number, body: Avatar.Body, cloak: Color3?, trim: Color3?, sign: string? }
 
 local INK = Color3.fromHex("17141F")
 -- the stone in the clasp and everything that shines
@@ -21,14 +22,14 @@ local GEM: { [string]: string } = { lanternMoths = "FFB445", saltHerons = "6FD6F
 return function(s: SheetModule.Builder, o: Wear)
 	local clan = Clans[o.clan] or { cloak = Color3.fromHex("6E6A72"), trim = Color3.fromHex("CFC7B4") }
 	local b, rank, fine = o.body, o.rank, o.fine
-	local cape: Color3, trim: Color3 = clan.cloak, clan.trim
-	if rank >= 8 then
+	local cape: Color3, trim: Color3 = o.cloak or clan.cloak, o.trim or clan.trim
+	if rank >= 8 and not o.cloak then
 		cape = cape:Lerp(Color3.fromHex("0D0B1A"), 0.42)
 	end
 	s.colors.cape, s.colors.fold = cape:Lerp(Color3.new(1, 1, 1), 0.05), cape:Lerp(INK, 0.34)
 	s.colors.robe, s.colors.deep = cape:Lerp(INK, 0.66), cape:Lerp(INK, 0.84)
 	s.colors.trim, s.colors.rim = trim, trim:Lerp(Color3.fromHex("8A6A3C"), 0.42)
-	s.colors.leather, s.colors.glow = Color3.fromHex("3B2A22"), Color3.fromHex(GEM[o.clan] or "E8E2D2")
+	s.colors.leather, s.colors.glow = Color3.fromHex("3B2A22"), if o.cloak then trim else Color3.fromHex(GEM[o.clan] or "E8E2D2")
 	local c, h = b.chest, b.hips
 	local hw, hh, hd = c.X / 2, Avatar.shoulder(b), c.Z / 2 -- hh: the shoulders, seen from the middle of the chest
 	-- The cloth on the shoulders is measured on Roblox's plain body, where all four are 1. On a slim one it reaches less far over
@@ -284,7 +285,7 @@ return function(s: SheetModule.Builder, o: Wear)
 		local want = (if rank >= 6 then 2.24 else 1.78) * (0.5 + 0.5 * deep)
 		local row = math.clamp(math.round(want / tall + 0.5), 1, rows)
 		s:sew(cloth, row, middle, function(bone)
-			Marks[o.clan and clan.emblem or ""](s, bone, 0.62 * math.clamp(c.X / 1.6, 0.5, 1), fine, (row - 0.5) * tall - want)
+			Marks[o.sign or o.clan and clan.emblem or ""](s, bone, 0.62 * math.clamp(c.X / 1.6, 0.5, 1), fine, (row - 0.5) * tall - want)
 		end)
 	else
 		s:box(cells[2][2], { 0.8 * deep, 0.8 * deep, 0.1 }, { 0, -0.1, 0.03 }, "trim", { rot = { 0, 0, 45 }, shadow = false })

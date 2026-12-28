@@ -103,11 +103,21 @@ end
 local function tag(message: TextChatMessage): TextChatMessageProperties?
 	local source = message.TextSource
 	local player = source and Players:GetPlayerByUserId(source.UserId)
-	if not player or player:GetAttribute("Vip") ~= true then
+	if not player then
+		return nil
+	end
+	local front = if player:GetAttribute("Vip") == true then TAG else ""
+	-- a title from the owner of the game, filtered by the server
+	local title, tint = player:GetAttribute("Title"), player:GetAttribute("TitleColor")
+	if type(title) == "string" and typeof(tint) == "Color3" then
+		local safe = string.gsub(title, "[&<>\"']", { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;" })
+		front ..= `<font color="#{tint:ToHex()}"><b>[{safe}]</b></font> `
+	end
+	if front == "" then
 		return nil
 	end
 	local how = Instance.new("TextChatMessageProperties")
-	how.PrefixText = TAG .. message.PrefixText
+	how.PrefixText = front .. message.PrefixText
 	return how
 end
 

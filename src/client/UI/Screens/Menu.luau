@@ -1,7 +1,9 @@
 --!strict
 -- Opens the book at the right page and keeps track of where the player is. The forge is no page but a place of its own.
+local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
+local Developer = require(Shared:WaitForChild("Developer"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
 local Parts = script.Parent.Parent.Parts
@@ -34,11 +36,11 @@ local PAGES: { [string]: { file: string, tab: string } } = {
 	chances = { file = "Chances", tab = "book" },
 	beasts = { file = "Beasts", tab = "team" }, train = { file = "Train", tab = "team" }, allies = { file = "Allies", tab = "team" },
 	shop = { file = "Shop", tab = "shop" },
-	settings = { file = "Settings", tab = "more" }, boards = { file = "Boards", tab = "more" }, collection = { file = "Collection", tab = "more" },
+	settings = { file = "Settings", tab = "more" }, boards = { file = "Boards", tab = "more" }, collection = { file = "Collection", tab = "more" }, gifts = { file = "Gifts", tab = "more" }, -- gifts: only for the owner
 	donate = { file = "Donate", tab = "more" },
 }
 local FIRST = { home = "home", map = "map", loot = "loot", book = "book", team = "beasts", shop = "shop", more = "boards" }
-local ORDER = { "home", "rebirth", "map", "loot", "enhance", "power", "forge", "pages", "book", "skills", "altar", "library", "chances", "beasts", "train", "allies", "shop", "boards", "donate", "collection", "settings" }
+local ORDER = { "home", "rebirth", "map", "loot", "enhance", "power", "forge", "pages", "book", "skills", "altar", "library", "chances", "beasts", "train", "allies", "shop", "boards", "donate", "collection", "settings", "gifts" }
 
 local spread: Spread.Spread? = nil
 local letGo: { () -> () } = {} -- gives the controller back when the book closes
@@ -156,6 +158,9 @@ end
 function Menu.open(api: any, name: string, more: any?)
 	local page = PAGES[name]
 	if not page or Link.showing() then
+		return
+	end
+	if name == "gifts" and not Developer.is(Players.LocalPlayer) then
 		return
 	end
 	if name == "shop" and not Ready.shop(Link.State and Link.State.view) then

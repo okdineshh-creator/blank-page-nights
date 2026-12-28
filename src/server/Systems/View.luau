@@ -18,7 +18,7 @@ local View = {}
 local dirty: { [Person]: boolean } = {}
 local sent: { [Person]: { [string]: any } } = {}
 local extras: { (Person, { [string]: any }) -> () } = {}
-local PRIVATE = { codes = true, version = true, receipts = true, bought = true } -- never sent
+local PRIVATE = { codes = true, version = true, receipts = true, bought = true, gifted = true } -- never sent
 
 local function copy(value: any): any
 	if type(value) ~= "table" then

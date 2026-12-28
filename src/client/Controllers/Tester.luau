@@ -207,6 +207,13 @@ function Tester.start()
 		panel.Visible = not panel.Visible
 	end)
 	tab.AnchorPoint, tab.Position, tab.Rotation = Vector2.new(0.5, 0.5), UDim2.new(0, 14, 0.5, 0), -90
+	-- below it the way to the gifting menu, which is a page of the book
+	local gift = button(gui, "GIFT", 0, 0, 64, function()
+		panel.Visible = false
+		local UI = (require :: any)(script.Parent.Parent.UI)
+		UI.open("gifts")
+	end)
+	gift.AnchorPoint, gift.Position, gift.Rotation = Vector2.new(0.5, 0.5), UDim2.new(0, 14, 0.5, 72), -90
 	make("TextLabel", gui, {
 		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -4), Size = UDim2.fromOffset(160, 18), BackgroundTransparency = 1, Text = `Version {Config.Version}`,
 		TextColor3 = C.textOnInk, TextStrokeColor3 = C.ink, TextStrokeTransparency = 0.3, FontFace = F.bodyBold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,

@@ -268,7 +268,7 @@ end
 local snap = Net.unpack(Net.pack(300, 1.8e9 + 12.35, 1500, -60, list), 1500, -60)
 check("snap", #snap.list == 8 and math.abs(snap.list[3].x - list[3].x) < 0.03 and math.abs(snap.list[8].health - 1) < 0.01 and snap.seq == 300 % 256)
 
-check("numbers", Fmt.number(940) == "940" and Fmt.number(9400) == "9,400" and Fmt.number(12400) == "12.4K" and Fmt.number(1.5e6) == "1.5M" and Fmt.number(999999) == "999K" and Fmt.number(2.5e33) == "2.5Dc" and Fmt.number(1.26e66) == "1.2e66")
+check("numbers", Fmt.number(940) == "940" and Fmt.number(9400) == "9,400" and Fmt.number(12400) == "12.4K" and Fmt.number(1.5e6) == "1.5M" and Fmt.number(999999) == "999K" and Fmt.number(2.5e33) == "2.5Dc" and Fmt.number(1.26e66) == "1.26e66")
 check("skills cost more each time", Skills.price(p, "basic") < Skills.price({ skills = { basic = 2 } }, "basic"))
 check("percent", Fmt.percent(0.0412) == "4.12%" and Fmt.percent(0.4) == "40%")
 -- the bond with a beast

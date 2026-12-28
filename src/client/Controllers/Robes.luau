@@ -16,7 +16,7 @@ type Limb = { bone: string, index: number, part: BasePart, shift: CFrame }
 type Near = { player: Player, far: number }
 type Worn = {
 	character: Model, root: BasePart, limbs: { Limb }, body: Body, shape: string, head: BasePart?, feet: number,
-	rig: any, key: string, clan: string, rank: number, fine: number, lookAt: number, far: number,
+	rig: any, key: string, clan: string, rank: number, cape: string, fine: number, lookAt: number, far: number,
 }
 
 local FAR = 150 -- studs beyond which nobody can tell whether somebody wears a robe
@@ -133,10 +133,20 @@ local function hold(w: { limbs: { Limb }, root: BasePart, feet: number }, rig: a
 	rig.at = w.root.CFrame * CFrame.new(0, w.feet, 0)
 end
 
-local function sew(w: Worn, clan: string, rank: number, fine: number, fresh: boolean)
+-- a cape the owner of the game made for this player
+type Cape = { cloak: Color3?, trim: Color3?, sign: string? }
+local function capeOf(player: Player): (Cape, string)
+	local cloak, trim, sign = player:GetAttribute("Cloak"), player:GetAttribute("Trim"), player:GetAttribute("CapeSign")
+	if typeof(cloak) ~= "Color3" or typeof(trim) ~= "Color3" then
+		return {}, ""
+	end
+	return { cloak = cloak, trim = trim, sign = if type(sign) == "string" then sign else nil }, `{cloak:ToHex()}{trim:ToHex()}{sign or ""}`
+end
+
+local function sew(w: Worn, clan: string, rank: number, cape: Cape, fine: number, fresh: boolean)
 	local s = Kit.Sheet.new("robe")
 	Kit.Avatar.bones(s, w.body)
-	robe(s, { clan = clan, rank = rank, fine = fine, body = w.body })
+	robe(s, { clan = clan, rank = rank, fine = fine, body = w.body, cloak = cape.cloak, trim = cape.trim, sign = cape.sign })
 	local sheet = s:finish()
 	if w.rig then
 		w.rig:Destroy()
@@ -176,19 +186,20 @@ local function dress(player: Player, fine: number, now: number)
 	if not w then
 		w = {
 			character = character, root = root, limbs = limbs, body = body, shape = shape, head = part(character, "Head"), feet = feet,
-			rig = nil, key = "", clan = "", rank = 0, fine = 0, lookAt = now, far = 0,
+			rig = nil, key = "", clan = "", rank = 0, cape = "", fine = 0, lookAt = now, far = 0,
 		}
 		worn[player] = w :: Worn
 	end
 	local it = w :: Worn
 	local name, rank = if type(clan) == "string" then clan else "", rankOf(player)
-	local key = `{name} {rank} {fine} {shape}`
+	local cape, colours = capeOf(player)
+	local key = `{name} {rank} {colours} {fine} {shape}`
 	if key ~= it.key or (it.limbs[1] and not it.limbs[1].part.Parent) then
 		-- somebody who has just picked a clan or was reborn sees it happen. A closer look alone changes nothing
-		local fresh = it.key ~= "" and (name ~= it.clan or rank ~= it.rank)
+		local fresh = it.key ~= "" and (name ~= it.clan or rank ~= it.rank or colours ~= it.cape)
 		it.limbs, it.body, it.shape, it.feet, it.root = limbs, body, shape, feet, root
-		it.key, it.clan, it.rank, it.fine = key, name, rank, fine
-		sew(it, name, rank, fine, fresh)
+		it.key, it.clan, it.rank, it.cape, it.fine = key, name, rank, colours, fine
+		sew(it, name, rank, cape, fine, fresh)
 	end
 end
 

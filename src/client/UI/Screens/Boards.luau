@@ -210,7 +210,7 @@ function Boards.build(spread: any, clean: any, api: any, want: any)
 		left:clean()
 		right:clean()
 	end)
-	local top = Page.tabs(spread.right, Page.moreTabs, "boards", spread.w - 2 * Page.pad, spread.color, api.open)
+	local top = Page.tabs(spread.right, Page.more(), "boards", spread.w - 2 * Page.pad, spread.color, api.open)
 	local from, shown = 4, nil :: any
 	local function rest()
 		right:clean()

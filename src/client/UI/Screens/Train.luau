@@ -6,6 +6,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
+local Gifts = require(Shared:WaitForChild("Rules"):WaitForChild("Gifts"))
 local Yard = require(Shared:WaitForChild("Rules"):WaitForChild("Yard"))
 local Clean = require(Shared:WaitForChild("Util"):WaitForChild("Clean"))
 local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
@@ -139,7 +140,7 @@ local function trained(page: Frame, view: any, row: Posts.Row, y: number, w: num
 		return
 	end
 	local level, have, need = Yard.beastLevel(own)
-	Make.text(page, "label", small, `{beast.name}, trained to {level}`, C.textOnPage, { Size = at(0, w * 0.8, 0, small + 2), Position = at(0, pad, 0, y), TextTruncate = Enum.TextTruncate.AtEnd })
+	Make.text(page, "label", small, `{Gifts.beastName(beast.id, own)}, trained to {level}`, C.textOnPage, { Size = at(0, w * 0.8, 0, small + 2), Position = at(0, pad, 0, y), TextTruncate = Enum.TextTruncate.AtEnd })
 	Make.text(page, "number", small, string.format("x%.2f", Yard.beastTimes(own)), Page.quiet, { Size = at(0, w * 0.2, 0, small + 2), Position = at(0, pad + w * 0.8, 0, y), TextXAlignment = RIGHT })
 	Bar.new(page, w, if roomy then 17 else 12, at(0, pad, 0, y + small + (if roomy then 9 else 4)), { color = Posts.look(row).magic.main, border = 1.8 }):set(have / need, true)
 end

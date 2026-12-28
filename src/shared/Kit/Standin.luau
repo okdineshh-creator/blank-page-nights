@@ -11,7 +11,7 @@ local Stroll = require(script.Parent.Stroll)
 
 type Bond = { stage: number, main: Color3, light: Color3, wing: string? }
 
-return function(accent: Color3, wears: { clan: string?, rank: number?, fine: number?, bare: boolean?, bond: Bond?, pockets: boolean? }?)
+return function(accent: Color3, wears: { clan: string?, rank: number?, fine: number?, bare: boolean?, bond: Bond?, pockets: boolean?, cloak: Color3?, trim: Color3?, sign: string? }?)
 	local clan, rank, fine = wears and wears.clan or "lanternMoths", wears and wears.rank or 1, wears and wears.fine or 3
 	local s = Sheet.new(`standin {clan} {rank} {fine} {if wears and wears.bond then wears.bond.stage else 0}`)
 	local b = Avatar.plain
@@ -108,7 +108,7 @@ return function(accent: Color3, wears: { clan: string?, rank: number?, fine: num
 	local robes = looks and looks:FindFirstChild("Robes")
 	local robe, marks, pockets = robes and robes:FindFirstChild("robe"), robes and robes:FindFirstChild("bond"), robes and robes:FindFirstChild("pockets")
 	if robe and not (wears and wears.bare) then
-		(require :: any)(robe)(s, { clan = clan, rank = rank, fine = fine, body = b })
+		(require :: any)(robe)(s, { clan = clan, rank = rank, fine = fine, body = b, cloak = wears and wears.cloak, trim = wears and wears.trim, sign = wears and wears.sign })
 	end
 	local bond = wears and wears.bond
 	if marks and bond then

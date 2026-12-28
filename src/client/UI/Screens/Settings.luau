@@ -216,7 +216,7 @@ local function right(page: Frame, spread: any, top: number, part: number, turn: 
 end
 
 function Settings.build(spread: any, clean: any, api: any)
-	local top = Page.tabs(spread.right, Page.moreTabs, "settings", spread.w - 2 * Page.pad, spread.color, api.open)
+	local top = Page.tabs(spread.right, Page.more(), "settings", spread.w - 2 * Page.pad, spread.color, api.open)
 	left(spread.left, spread)
 	local inner = Clean.new()
 	clean:add(function()

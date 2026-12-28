@@ -965,6 +965,42 @@ Scenes.donateNone = donate(nil, 0)
 Scenes.boardsNew = page("boards", "early")
 Scenes.collection = page("collection", "mid")
 Scenes.settings = page("settings", "mid")
+-- the gifting menu of the owner, one picture for each chapter
+local function gifts(tab, press)
+	return { play = function(stage)
+		stage.player:SetAttribute("TestTools", true)
+		for i, name in { "Kestrel_09", "Mo", "ThornQueen", "InkWizard2015", "SaltyHeron", "xX_LongestNameEver_Xx", "Pip", "Lantern_Lou", "BookwormBen" } do
+			stage.sim:join(name, 200 + i).DisplayName = name
+		end
+		return page("gifts", "mid", function()
+			for _, word in press do
+				for _, thing in stage.player:FindFirstChild("PlayerGui"):GetDescendants() do
+					if thing.Name == word and thing:IsA("TextButton") and word ~= "Title" then
+						stage.tap(thing)
+						break
+					elseif thing.Name == word and thing:IsA("TextBox") then
+						thing.Text = if word == "Title" then "The Ink Emperor" else "Biscuit"
+						break
+					end
+				end
+				stage.run(0.2)
+			end
+		end, tab).play(stage)
+	end }
+end
+Scenes.giftsTitle = gifts("title", { "ThornQueen", "Colour Crimson", "Title" })
+Scenes.giftsCape = gifts("cape", { "Kestrel_09", "Cloth Night", "owl" })
+Scenes.giftsBeast = gifts("beast", { "Mo", "right" })
+Scenes.giftsStation = gifts("station", { "Pip", "Level 10", "Level 10", "Level 1", "x1.6K" })
+Scenes.giftsMore = gifts("other", { "Pip", "SS emblem" })
+Scenes.giftArrives = { play = function(stage)
+	local out = Scenes.town.play(stage)
+	stage.State.set({ gift = { news = { id = "", line = "" } } })
+	stage.run(0.3)
+	stage.State.set({ gift = { news = { id = "1", line = "the title The Ink Emperor" } } })
+	stage.run(0.5)
+	return { settle = 0.6, world = out.world }
+end }
 -- the shop. patch = what the player owns and which clocks run
 local function shop(patch, detail)
 	return page("shop", "mid", function(stage)
@@ -1124,9 +1160,11 @@ Scenes.tags = { play = function(stage)
 	local gui = Fit.layer("Sheet", 1)
 	for i, look in {
 		{ name = "PaperTiger04", rank = "Squire", power = 52400, clan = "lanternMoths", vip = false }, { name = "Kestrel_09", rank = "Star Knight", power = 8.4e12, clan = "saltHerons", vip = true },
-		{ name = "Mo", rank = "Rookie", power = 168, clan = "pennyHares", vip = false }, { name = "ThornQueen", rank = "First Quill", power = 6.1e21, clan = "thornOwls", vip = true },
+		{ name = "Mo", rank = "Rookie", power = 168, clan = "pennyHares", vip = false }, { name = "ThornQueen", rank = "First Quill", power = 6.1e21, clan = "thornOwls", vip = true, title = "The Ink Emperor", tint = stage.shared("Rules/Gifts").color.crimson.color },
+		{ name = "Kestrel_09", rank = "Star Knight", power = 8.4e12, clan = "saltHerons", vip = false, title = "Night Tamer", tint = stage.shared("Rules/Gifts").color.night.color },
+		{ name = "Mo", rank = "Rookie", power = 168, clan = "pennyHares", vip = false, title = "Best Friend of the Game", tint = stage.shared("Rules/Gifts").color.gold.color },
 	} do
-		Tags.draw(Make.box(gui, Fit.at(0, 300, 0, 62), Fit.at(0.5, if i % 2 == 1 then -310 else 10, 0, 90 + (i - 1) // 2 * 76)), look)
+		Tags.draw(Make.box(gui, Fit.at(0, 300, 0, 62), Fit.at(0.5, if i % 2 == 1 then -310 else 10, 0, 90 + (i - 1) // 2 * 96)), look)
 	end
 	return { settle = 0.6, world = out.world }
 end }

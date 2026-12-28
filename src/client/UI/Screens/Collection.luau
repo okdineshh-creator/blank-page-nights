@@ -105,7 +105,7 @@ function Collection.build(spread: any, clean: any, api: any)
 	end
 	local pad, roomy = Page.pad, spread.roomy
 	local w, h = spread.w - 2 * pad, spread.h - 2 * pad
-	local top = Page.tabs(spread.right, Page.moreTabs, "collection", w, spread.color, api.open)
+	local top = Page.tabs(spread.right, Page.more(), "collection", w, spread.color, api.open)
 	local inner, grid = Clean.new(), Clean.new()
 	clean:add(function()
 		inner:clean()

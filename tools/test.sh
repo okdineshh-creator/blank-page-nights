@@ -4,7 +4,7 @@
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p dist out/tests
 tools/bin/rojo build default.project.json -o dist/game.rbxl >/dev/null || exit 1
-TESTS="${*:-hours guests rules save shop boards loot heat tiers yard bond forms marks cloth pieces live checkup forging first land phone race devil deep long weeks grind crowd hostile shutdown daily books ten bosses lessons stroll}"
+TESTS="${*:-hours guests rules save shop boards loot heat tiers yard bond forms marks cloth pieces live checkup forging first land phone race devil deep long weeks grind crowd hostile shutdown daily books ten bosses lessons stroll gifts donate access powerboard update17 rejoin returning}"
 JOBS="${TEST_JOBS:-$(nproc 2>/dev/null || echo 4)}"
 [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || { echo "TEST_JOBS must be a positive integer"; exit 1; }
 for name in $TESTS; do

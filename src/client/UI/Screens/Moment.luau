@@ -9,6 +9,7 @@ local Fmt = require(Shared:WaitForChild("Util"):WaitForChild("Fmt"))
 local Rules = Shared:WaitForChild("Rules")
 local Bond = require(Rules:WaitForChild("Bond"))
 local Chapters = require(Rules:WaitForChild("Chapters"))
+local Gifts = require(Rules:WaitForChild("Gifts"))
 local Levels = require(Rules:WaitForChild("Levels"))
 local Parts = script.Parent.Parent.Parts
 local Burst = require(Parts.Burst)
@@ -248,7 +249,7 @@ function Moment.build(clean: any, api: any): ScreenGui
 		local now, before = view.beasts[id], if old then old[id] else nil
 		if now and before and now.star > before.star and gui.Enabled and not api.isOpen() then
 			local beast = Content.beast[id]
-			announce("Bond", Content.element[beast.element], "", Page.bondSigns[now.star], Bond.name(now.star) or "", `Your bond with {beast.name}`, "forge.star")
+			announce("Bond", Content.element[beast.element], "", Page.bondSigns[now.star], Bond.name(now.star) or "", `Your bond with {Gifts.beastName(id, now)}`, "forge.star")
 		end
 	end
 
@@ -258,6 +259,13 @@ function Moment.build(clean: any, api: any): ScreenGui
 		end))
 		clean:add(Run.on("follow", follows))
 	end
+	-- a gift from the owner of the game (Systems/Gifts). One that came before this screen is no news
+	clean:add(State.on("gift", function(view: any, old: any)
+		local news, last = view.gift.news, old and old.news
+		if last and news.id ~= last.id and news.line ~= "" and gui.Enabled then
+			announce("Gift", { main = C.goldDeep, light = C.goldPale }, "", "gift", "A gift for you", news.line, "ui.good", 3.4)
+		end
+	end))
 	clean:add(State.on("beasts", closer))
 	clean:add(State.on("*", function(view: any, old: any)
 		if old.rebirths ~= nil and view.rebirths > old.rebirths then

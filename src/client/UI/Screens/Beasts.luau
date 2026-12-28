@@ -7,6 +7,7 @@ local Content = require(Shared:WaitForChild("Content"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Rules = Shared:WaitForChild("Rules")
 local Bond = require(Rules:WaitForChild("Bond"))
+local Gifts = require(Rules:WaitForChild("Gifts"))
 local Loot = require(Rules:WaitForChild("Loot"))
 local Power = require(Rules:WaitForChild("Power"))
 local Rule = require(Rules:WaitForChild("Forge"))
@@ -70,7 +71,7 @@ end
 local function bond(page: Frame, roomy: boolean, y: number, w: number, h: number, beast: any, own: any, magic: any)
 	local b = Button.bare(page, at(0, w, 0, h), at(0, Page.pad, 0, y), function()
 		local have, need = Bond.progress(own)
-		Link.call(Link.Actions, "toast", if have and need then `Win {Fmt.number(need - have)} more waves with {beast.name}` else `You and {beast.name} are one`, "plain")
+		Link.call(Link.Actions, "toast", if have and need then `Win {Fmt.number(need - have)} more waves with {Gifts.beastName(beast.id, own)}` else `You and {Gifts.beastName(beast.id, own)} are one`, "plain")
 	end, nil, "ui.page")
 	b.Name = "Bond"
 	local panel = Plate.panel(b, UDim2.fromScale(1, 1), UDim2.new(), magic.deep:Lerp(C.ink, 0.45), 1.8)
@@ -163,7 +164,7 @@ local function one(page: Frame, spread: any, clean: any, api: any, id: string): 
 	local gap, bondH = if roomy then 14 else 7, if own then (if roomy then 74 else 48) else 0
 	local tall = h - buttonH - rowH - bondH - trainH - (if own then 4 else 2) * gap
 
-	local panel = Page.picture(page, roomy, w, tall, magic, if known then beast.name else "Not met yet", if known then beast.title elseif tier then "It may follow you after a boss" else "The forge can bring it to life")
+	local panel = Page.picture(page, roomy, w, tall, magic, if known then Gifts.beastName(id, own) else "Not met yet", if own and own.name then beast.name elseif known then beast.title elseif tier then "It may follow you after a boss" else "The forge can bring it to life")
 	local sign = Icon.draw(panel, Icon.ofElement(beast.element), tall * 0.86, magic.deep:Lerp(magic.main, 0.55), magic.deep, magic.deep:Lerp(magic.main, 0.28))
 	sign.AnchorPoint, sign.Position = MIDDLE, UDim2.fromScale(0.44, 0.42)
 	local model = Make.box(panel, at(0, tall * 1.02, 0.94, 0), UDim2.fromScale(0.46, 0.47), { AnchorPoint = MIDDLE, Name = "Model" })
@@ -357,7 +358,7 @@ function Beasts.build(spread: any, clean: any, api: any, detail: any?)
 			local own, dark = view.beasts[beast.id], Secret.is(view, beast.id)
 			local card = Card.new(page, grid, {
 				secret = dark, kind = "Beasts", id = beast.id, x = pad + (i - 1) % across * (cw + gap), y = gridY + (i - 1) // across * (ch + gap), w = cw, h = ch,
-				magic = magicOf(beast.id), name = if dark then "Devil" else beast.name, met = met(view, beast.id), veil = own == nil and not dark,
+				magic = magicOf(beast.id), name = if dark then "Devil" else Gifts.beastName(beast.id, own), met = met(view, beast.id), veil = own == nil and not dark,
 				rank = if own then Piece.seal(beast.id, own) else nil, star = if own then own.star else nil, level = if own then own.level else nil, wait = 0.06 + 0.04 * i, still = true,
 			}, function()
 				if chosen ~= beast.id then

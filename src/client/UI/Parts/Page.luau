@@ -1,6 +1,8 @@
 --!strict
 -- Small things most pages of the book share: loud words on pictures, page names, sister links and word chips.
+local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Developer = require(Shared:WaitForChild("Developer"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Burst = require(script.Parent.Burst)
 local Fit = require(script.Parent.Fit)
@@ -26,6 +28,15 @@ local Page = {
 }
 
 type Props = { [string]: any }
+
+-- the last chapter has one page more for the owner of the game
+function Page.more(): { { id: string, word: string } }
+	local list = table.clone(Page.moreTabs)
+	if Developer.is(Players.LocalPlayer) then
+		table.insert(list, { id = "gifts", word = "Gifts" })
+	end
+	return list
+end
 
 -- how many cards go in a row, so that they come out as big as they can: columns, width, height
 function Page.grid(count: number, w: number, h: number, gap: number): (number, number, number)

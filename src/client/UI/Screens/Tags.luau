@@ -21,15 +21,16 @@ local Walls = require(script.Parent.Walls)
 local C = Theme.Color
 local at, px = Fit.at, Fit.px
 local MIDDLE = Vector2.new(0.5, 0.5)
-local WIDE, HIGH = 300, 62
+local WIDE, HIGH = 340, 62
+local TITLE = 30 -- a title from the owner of the game stands above all that
 local NEAR, FAR = 26, 95 -- studs: up to NEAR a tag has its full size, beyond FAR there is none
 local LEAST = 0.45 -- the smallest it gets
 local ABOVE = Vector3.new(0, 1.7, 0) -- how high it floats over the head
-local SEEN = { "Clan", "Rank", "Power", "Vip" } -- the attributes it shows
+local SEEN = { "Clan", "Rank", "Power", "Vip", "Title", "TitleColor" } -- the attributes it shows
 
 local Tags = {}
 
-export type Look = { name: string, rank: string, power: number, clan: string, vip: boolean }
+export type Look = { name: string, rank: string, power: number, clan: string, vip: boolean, title: string?, tint: Color3? }
 
 -- words with a dark edge, because they stand in front of the world
 local function loud(parent: Instance, kind: string, size: number, words: string, color: Color3, order: number)
@@ -39,8 +40,14 @@ end
 
 -- draws the tag itself, standing on the middle of its lower edge
 function Tags.draw(parent: Instance, look: Look): Frame
-	local box = Make.box(parent, at(0, WIDE, 0, HIGH), UDim2.fromScale(0.5, 1), { AnchorPoint = Vector2.new(0.5, 1), Name = "Tag" })
-	local all = Make.box(box, UDim2.new(0, 0, 1, 0), UDim2.fromScale(0.5, 0), { AnchorPoint = Vector2.new(0.5, 0), AutomaticSize = Enum.AutomaticSize.X, Name = "All" })
+	local box = Make.box(parent, at(0, WIDE, 0, HIGH + TITLE), UDim2.fromScale(0.5, 1), { AnchorPoint = Vector2.new(0.5, 1), Name = "Tag" })
+	if look.title and look.title ~= "" then
+		local tint = look.tint or C.gold
+		local size = math.min(25, WIDE / math.max(1, utf8.len(look.title) or #look.title) / 0.52)
+		local line = Make.text(box, "title", size, look.title, tint, { Size = at(1, 0, 0, TITLE), TextXAlignment = Enum.TextXAlignment.Center, Name = "Title" })
+		Make.outline(line, if Make.over(tint) == C.ink then C.ink else C.pageWhite, 2.4)
+	end
+	local all = Make.box(box, at(0, 0, 0, HIGH), UDim2.fromScale(0.5, 1), { AnchorPoint = Vector2.new(0.5, 1), AutomaticSize = Enum.AutomaticSize.X, Name = "All" })
 	Make.list(all, true, 5)
 	-- the clan as a stone in its colours
 	local clan = Content.clan[look.clan]
@@ -77,7 +84,7 @@ local function lookOf(player: Player): Look
 	local function get(name: string): any
 		return player:GetAttribute(name)
 	end
-	return { name = player.DisplayName, rank = tostring(get("Rank") or ""), power = tonumber(get("Power")) or 0, clan = tostring(get("Clan") or ""), vip = get("Vip") == true }
+	return { name = player.DisplayName, rank = tostring(get("Rank") or ""), power = tonumber(get("Power")) or 0, clan = tostring(get("Clan") or ""), vip = get("Vip") == true, title = get("Title"), tint = get("TitleColor") }
 end
 
 function Tags.build(clean: any, _: any): ScreenGui
@@ -121,7 +128,7 @@ function Tags.build(clean: any, _: any): ScreenGui
 		end
 		local billboard = Make.new("BillboardGui", me:WaitForChild("PlayerGui"), {
 			Name = "PlayerTag", AlwaysOnTop = false, LightInfluence = 0, ResetOnSpawn = false, Enabled = false, MaxDistance = FAR,
-			Size = UDim2.fromOffset(px(WIDE), px(HIGH)), StudsOffsetWorldSpace = ABOVE, SizeOffset = Vector2.new(0, 0.5), ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+			Size = UDim2.fromOffset(px(WIDE), px(HIGH + TITLE)), StudsOffsetWorldSpace = ABOVE, SizeOffset = Vector2.new(0, 0.5), ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		})
 		local tag: Tag = { gui = billboard, links = {} }
 		tags[player] = tag
@@ -180,7 +187,7 @@ function Tags.build(clean: any, _: any): ScreenGui
 				if on and player == me then
 					local p = camera:WorldToViewportPoint(head.CFrame.Position + ABOVE)
 					local free = if tag.gui.Enabled then 0 else px(14) -- a little more room to come back, so that it does not flicker
-					on = not Walls.covers(p.X, p.Y + free, px(WIDE * 0.75) * size, px(HIGH) * size + free * 2)
+					on = not Walls.covers(p.X, p.Y + free, px(WIDE * 0.75) * size, px(if me:GetAttribute("Title") then HIGH + TITLE else HIGH) * size + free * 2)
 				end
 			end
 			tag.gui.Enabled = on

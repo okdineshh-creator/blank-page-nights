@@ -382,7 +382,7 @@ elseif mode == "robe" then
 	local Rigs = sim:need(CLIENT .. "Controllers/Rigs")
 	local Content = sim:need("ReplicatedStorage/Shared/Content")
 	local Standin = sim:need("ReplicatedStorage/Shared/Kit/Standin")
-	local film, fine, bonds, magic, bare = false, 3, { "0" }, "fire", false
+	local film, fine, bonds, magic, bare, cape = false, 3, { "0" }, "fire", false, {}
 	for i = #args, 3, -1 do
 		if args[i] == "film" then
 			film = true
@@ -395,6 +395,10 @@ elseif mode == "robe" then
 			table.remove(args, i)
 		elseif string.match(args[i], "^bond=") then
 			bonds = string.split(string.sub(args[i], 6), ",")
+			table.remove(args, i)
+		elseif string.match(args[i], "^cape=") then -- a cape from the gifting menu: cape=night,gold,owl
+			local three, color = string.split(string.sub(args[i], 6), ","), sim:need("ReplicatedStorage/Shared/Rules/Gifts").color
+			cape = { color[three[1]].color, color[three[2]].color, three[3] }
 			table.remove(args, i)
 		elseif string.match(args[i], "^magic=") then
 			magic = string.sub(args[i], 7)
@@ -420,7 +424,7 @@ elseif mode == "robe" then
 			local rank, stage = row[1], row[2]
 			local color = Content.element[magic]
 			local bond = if stage > 0 then { stage = stage, main = color.main, light = color.light, wing = if WINGS[magic] then "blade" else "skin" } else nil
-			local you = Rigs.build(Standin(Content.element.water.main, { clan = clan, rank = rank, fine = fine, bond = bond, bare = bare }), { at = CFrame.new(), detail = 3, colour = 1 })
+			local you = Rigs.build(Standin(Content.element.water.main, { clan = clan, rank = rank, fine = fine, bond = bond, bare = bare, cloak = cape[1], trim = cape[2], sign = cape[3] }), { at = CFrame.new(), detail = 3, colour = 1 })
 			local parts = 0
 			for _, item in you.shell.items do
 				parts += 1
