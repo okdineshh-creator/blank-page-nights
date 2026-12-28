@@ -1,6 +1,6 @@
 # The new main thumbnail (28 December 2026)
 
-There are two versions. The newest one has a real devil from the game, because the person answered the first one with "Use a better devil."
+There are two versions. The newest one has a real devil from the game, because the person answered the first one with "Use a better devil." They approved it on 28 December, 23:50 IST, and it is `ready-to-upload/thumbnail-1.png`.
 
 The painted faces are made once before anything else: `python new/face.py new/tex/face` and `python new/dface.py new/tex/devil` (the `.npy` files are not in the repository, because they are big and come out the same every time).
 

@@ -1,6 +1,6 @@
 # The picture studio
 
-Makes the icon and the thumbnails out of the game's own models, clips, effects and maps, rendered in Blender on the processor.
+Makes the icon and the thumbnails out of the game's own models, clips, effects and maps, rendered in Blender on the processor. The main thumbnail since 28 December has its own tools in [new-main](new-main/README.md): two big faces, drawn finer than the game's blocks.
 
 **Set up once** (about 3 minutes)
 1. Working copy of the game in `~/bpn` (`bash tools/get.sh`), with `tools/bin` from the shared folder.
@@ -15,6 +15,7 @@ Makes the icon and the thumbnails out of the game's own models, clips, effects a
 - `retouch.py in.png out.png x,y,rx,ry` paints a small thing out of a calm area. In picture 1 a dark drop hangs in the sky at `663,342,11,21` and half a blue sign stands at the left edge at `4,820,16,20`. Raise the contrast afterwards and look for a trace.
 - `board.py` makes the overview with phone sizes.
 - `pack.sh` writes the seven finished pictures under their final names and checks size and weight.
+- `ready_check.py --zip` packs the folder `ready-to-upload` again and checks it: sizes, the approved pictures, texts and forbidden words. Run it after every change there.
 - Rendering needs all processor cores: a full-size thumbnail takes 2 to 4 minutes on four cores, an icon half a minute to one and a half.
 
 **Files:** `poster_part.luau` poses the models with the real client code, `cyc.py` renders, `grade.py` finishes (glow, colours, letters), `sky.py` is the game's sky.
@@ -31,4 +32,4 @@ Makes the icon and the thumbnails out of the game's own models, clips, effects a
 
 **No letters in the pictures.** "F C A SS" was tried: "A" next to "SS" reads as a rude word, and a big "SS" beside a dark sun with rays can be taken for a hate symbol.
 
-**Keep out:** devils in any form, the horned statue in Kiln Deep (view at turn 180), the open Blank Book, anything from other games or series.
+**Keep out:** devils in any form (the one exception is the new main thumbnail, which the person asked for on 28 December), the horned statue in Kiln Deep (view at turn 180), the open Blank Book, anything from other games or series.
