@@ -2,7 +2,9 @@
 
 **To upload, use the folder [ready-to-upload](ready-to-upload/0-steps.md).** It holds the approved pictures, every text in its own file and the steps. This page keeps the reasons and the other options.
 
-Pictures, icon and title were approved on 25 Dec, 06:43 IST. The pictures were made from version 13, the numbers in the description were counted again in version 15. No devil is named or hinted at.
+Pictures, icon and title were approved on 25 Dec, 06:43 IST. The new main picture was ordered and approved on 28 Dec, 23:50 IST, and takes first place. It was made from version 17.1, the others from version 13. The numbers in the description were counted again in version 15.
+
+No text names a devil or hints at one. The new main picture is the only one that shows one, because the person asked for it. He is in the game that players have now.
 
 ## Title
 
@@ -67,29 +69,30 @@ The first paragraph is what phones show before somebody taps "more". It has 132 
 
 | File | What it shows | Alt text (paste it into the "alt" field) |
 |---|---|---|
-| thumbnail-1-the-call.png | Player, grimoire and an SS beast. The main picture | A player with a burning grimoire stands beside the Duskwyrm, a huge dragon with a skull face and an eclipse between its horns, at sunset |
+| thumbnail-1-new-main.png | Player and the Infernal Overlord. The main picture since 28 Dec | A grinning player with a burning fist beside a crowned monster with big horns, glowing eyes and long claws |
 | thumbnail-2-the-boss.png | A boss fight | A player between Old Kilnjaw, a furnace boss with glowing teeth, and their own beast, the blue deep sea fish Drownlight |
 | thumbnail-3-the-four.png | Four beasts, from rank F to rank SS | Four beasts side by side, each bigger than the last: Ember Hound, Shardtail, Hollow Stag and Duskwyrm |
 | thumbnail-4-the-leap.png | The first beast of a fire player | The Ember Hound leaps through fire at knights with bell heads while its player casts from a burning book |
 | thumbnail-5-the-aurora.png | An A beast in Mirrorwinter | The Hollow Stag rears up under green and purple northern lights, a player in a long cape beside it |
+| thumbnail-1-the-call.png | Player, grimoire and an SS beast. The main picture until 28 Dec, stays uploaded in last place | A player with a burning grimoire stands beside the Duskwyrm, a huge dragon with a skull face and an eclipse between its horns, at sunset |
 | icon-1-ember-hound.png | The icon | |
 | icon-2-duskwyrm.png | Not taken: the Duskwyrm roars | |
 
-All seven side by side, big and at phone size: overview-thumbnails.jpg and overview-icons.jpg.
+Side by side, big and at phone size: overview-thumbnails.jpg and overview-icons.jpg.
 
 Later, once the game has been recorded in Studio or on a phone: Roblox also takes gameplay videos for the game page and Home. They must be real gameplay without voice-over, and there are three free uploads a month.
 
-## Rules we follow (Roblox's own pages, read on 25 Dec)
+## Rules we follow (Roblox's own pages, read on 25 Dec, the one about thumbnails again on 28 Dec)
 
 - Icon: square, at least 512 x 512. Ours are 1024 x 1024.
 - Thumbnails: 16:9, 1920 x 1080, under 3 MB each, up to 10. Roblox tests 2 to 5 of them on Home and shows each player the one that works best. Without a custom thumbnail a game is not recommended on Home at all.
 - Name: keep it, do not repeat words, one or two emojis at most.
 - Description: say what the game is in the first sentence, no list of buttons, no hashtags.
-- Everything must really be in the game. Models, places and clips are the game's own, taken from version 13. No beast is taller than it gets in a fight there: Ember Hound 8 studs, Shardtail 13, Drownlight 14, Hollow Stag 17, Duskwyrm 18, next to a player of 5.5. The lands were compared with the colours a player sees in the first fight (80 percent of the full colour): pictures 1 to 4 look the same. The northern lights in picture 5 shine from the first minute since 06:17 IST, so the version we publish must be newer than 14.
+- Everything must really be in the game. Models, places and clips are the game's own, taken from version 13. In the new main picture, faces, hair, horns, claws and fire are drawn finer than the game's blocks, like the pictures of the big anime games. No beast is taller than it gets in a fight there: Ember Hound 8 studs, Shardtail 13, Drownlight 14, Hollow Stag 17, Duskwyrm 18, next to a player of 5.5. The lands were compared with the colours a player sees in the first fight (80 percent of the full colour): pictures 1 to 4 look the same. The northern lights in picture 5 shine from the first minute since 06:17 IST, so the version we publish must be newer than 14.
 - Good to know: our project folder writes a hidden note into every picture file, saying that Claude provided it. It holds no name or other personal detail, and nobody sees it in the picture.
 
-Sources: [thumbnails](https://create.roblox.com/docs/production/publishing/thumbnails), [icons](https://create.roblox.com/docs/production/publishing/experience-icons), [name and description](https://create.roblox.com/docs/production/publishing/publish-games-and-places), [descriptions](https://create.roblox.com/docs/production/publishing/descriptions.md), [genres](https://create.roblox.com/docs/production/publishing/experience-genres), [Promotional Text](https://devforum.roblox.com/t/beta-promotional-text/4973915), [recommendations need a thumbnail](https://devforum.roblox.com/t/homepage-recommendation-eligibility-now-requires-a-custom-thumbnail/4945086).
+Sources: [thumbnails](https://create.roblox.com/docs/production/publishing/thumbnails), [icons](https://create.roblox.com/docs/production/publishing/experience-icons), [name and description](https://create.roblox.com/docs/production/publishing/publish-games-and-places), [descriptions](https://create.roblox.com/docs/production/publishing/descriptions.md), [genres](https://create.roblox.com/docs/production/publishing/experience-genres), [Promotional Text](https://devforum.roblox.com/t/beta-promotional-text/4973915), [recommendations need a thumbnail](https://devforum.roblox.com/t/homepage-recommendation-eligibility-now-requires-a-custom-thumbnail/4945086), [change pictures without the browser](https://create.roblox.com/docs/cloud/guides/experience-icons-and-thumbnails).
 
-## Where to put it, after your final yes
+## Where to put it
 
 All steps are in [ready-to-upload/0-steps.md](ready-to-upload/0-steps.md).
