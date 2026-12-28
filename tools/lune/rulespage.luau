@@ -274,7 +274,9 @@ w("- **Training** goes on in the lobby for as long as you are in the game.")
 w(`- **Offline pay** is {percent(Config.Offline.share)} of your farm speed for up to {Config.Offline.hours} hours. Roblox disconnects idle players after 20 minutes, so this takes over from there.`)
 
 head(2, "Leaderboards and ranks")
-w("Three big boards stand in the lobby: most time played, most power and most Robux spent. Each shows the best eight with face, name, title and greatest deed, and statues of the first three stand in front.")
+w(`Three big boards stand in the lobby: most power, most Robux donated and most time played. Each shows the best eight with face, name, title and greatest deed, and statues of the first three stand in front. The lists change every {Config.Boards.every // 60} minutes in all servers at the same moment, a donation is on its board at once.`)
+w("")
+w(`Donations: {table.concat(Config.Donate.amounts, ", ")} Robux, or any number from {Config.Donate.least} to {Fmt.whole(Config.Donate.most)}. They bring nothing in the game. How it works: docs/DONATIONS.md.`)
 w("")
 do
 	local t = {}

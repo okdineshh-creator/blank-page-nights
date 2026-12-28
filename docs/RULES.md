@@ -1,6 +1,6 @@
 # Blank Page Nights: the rules
 
-*Version 0.17.1. This page comes from the game data. The target is 10 players per server. Roblox enforces the limit set in Creator Hub.*
+*Version 0.18.0. This page comes from the game data. The target is 10 players per server. Roblox enforces the limit set in Creator Hub.*
 
 ## The game in one minute
 1. The Unwriter wiped the colour out of the world. You are an ink knight with one blank book.
@@ -437,7 +437,9 @@ Allies stand in your squad and give the boosts from the tables above, 3 at a tim
 - **Offline pay** is 25% of your farm speed for up to 8 hours. Roblox disconnects idle players after 20 minutes, so this takes over from there.
 
 ## Leaderboards and ranks
-Three big boards stand in the lobby: most time played, most power and most Robux spent. Each shows the best eight with face, name, title and greatest deed, and statues of the first three stand in front.
+Three big boards stand in the lobby: most power, most Robux donated and most time played. Each shows the best eight with face, name, title and greatest deed, and statues of the first three stand in front. The lists change every 5 minutes in all servers at the same moment, a donation is on its board at once.
+
+Donations: 5, 10, 20, 30, 50, 80, 100 Robux, or any number from 5 to 10,000. They bring nothing in the game. How it works: docs/DONATIONS.md.
 
 Your title grows with your rebirths: Rookie, Squire (1), Knight (3), High Knight (6), Star Knight (10), Crown Knight (20), Dawn Knight (30), Night Sovereign (45), Living Legend (60), Endless (80). The ten strongest are called First Quill.
 

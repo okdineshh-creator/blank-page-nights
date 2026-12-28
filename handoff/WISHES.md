@@ -72,6 +72,7 @@ Shorter and older: `docs/SPEC_FROM_OWNER.md`. What replaced what: `docs/DECISION
 - 00:23 "Power level resets when the player uses rebirth. Every 5 to 6 rebirths, unlock a new mechanic with an even bigger power level multiplier ... Each rebirth is tied to 6 levels." 03:20 "Add a Robux option for $59 that skips all rebirth resets". Confirmed: 59 Robux.
 - 00:17 No hard limit on power: "I want to literally max out my power level."
 - 03:20 Shops to walk up to: selling, enhancing, skills (bag, luck, strength, dropping). Three big boards with face, name and achievement: longest time played, power level, Robux spent.
+- 28 Dec 21:53 (newest for the boards) "Add a donate button that sits comfortably on the screen, and also add it to the leaderboard ... The first one is for maximum power level, showing who has the highest, and it should refresh every 5 minutes ... The donate options should be 5, 10, 20, 30, 50, 80, 100 and custom ... Add a leaderboard for top donators, showing each player's name and how many Robux they've donated." Only two of the three boards were named, the third is time played (our reading, told them). 23:12: donations are only support.
 - 03:37 The owner sent Roblox's eight signals for recommending a game: many who see it also play it, they do not leave at once, they come back, how long they play, play with friends, real sessions, spend on several days, Robux spent. The daily gifts, the friend bonus and the short way into the first fight are built for that.
 
 ## 10. World, light, UI, sound

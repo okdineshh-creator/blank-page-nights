@@ -18,6 +18,7 @@ Every file begins with two lines that say what it is for. `bash tools/files.sh s
 | First fight | `Systems/Lessons`, `Config.Opening`, phone: `Controllers/Tempo` | Slow motion lessons, always won |
 | Pay | `Systems/Pay`, `Rules/Economy`, `Config.Pay` | The only way to give or take ink and power |
 | Robux | `Systems/Shop`, `Rules/Shop`, `Content/Shop`, `Content/ShopIds` | A payment is written into the save together with what it gives, so nothing is lost or given twice. Number 0 in ShopIds hides an item |
+| Donations and boards | `Systems/Donations`, `Rules/Donate`, `Config.Donate`; `Systems/Boards`, `Rules/Turns`, `Config.Boards` | See `docs/DONATIONS.md`. Payments come in through `Shop.also`, so there is one place that takes money |
 | Off switches | `Systems/Flags`, `Config.Flags` | Turn a part off in the running game from Studio's command bar: `require(game.ServerScriptService.Server.Systems.Flags).set("name", false)` |
 | Phone | `Controllers/State`, `Actions`, `RunView`, `Input`, `Camera`, `Pose`, `Gate`, `Guide` | State = what the server says about me, Actions = everything I may ask for, RunView = my fight. Screens only read State and RunView and only press Actions |
 | Trying out | `Controllers/Tester`, `Controllers/Checkup`, `Systems/Cheats` | The TEST tab. Exists only in Studio, `tests/live` makes sure of that |
